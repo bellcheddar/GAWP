@@ -40,13 +40,23 @@ public struct SelectionEngine {
     public let structure: Structure
     /// Named selections from `call that X` (`GRAMMAR.md` §4).
     public var named: [String: Selection]
+    /// The other structures in the session, and the frozen alignments between
+    /// them. Absent when only one structure is loaded, in which case the §9.2
+    /// comparison filters say so rather than guessing.
+    public var peers: StructureSet?
+    /// What this structure is called in the session, for `of X` and for the
+    /// error messages the comparison filters produce.
+    public var selfName: String
     /// Grid cell size, and so the largest distance a single query may use.
     private let gridCutoff: Float = 12.0
     private let grid: NeighbourGrid
 
-    public init(structure: Structure, named: [String: Selection] = [:]) {
+    public init(structure: Structure, named: [String: Selection] = [:],
+                peers: StructureSet? = nil, selfName: String? = nil) {
         self.structure = structure
         self.named = named
+        self.peers = peers
+        self.selfName = selfName ?? structure.id
         self.grid = NeighbourGrid(x: structure.atoms.x, y: structure.atoms.y,
                                   z: structure.atoms.z,
                                   atoms: Array(0..<structure.atomCount),
@@ -194,9 +204,19 @@ public struct SelectionEngine {
         switch f.kind {
 
         case .inScope:
-            // `in chain A`, `in the mutant`. Chain scope is all we can resolve
-            // against one structure; a structure scope is a session concern.
+            // `in chain A`, `in the mutant`. A structure name scopes to a whole
+            // member rather than to a chain.
+            if let scope = structureScope(f.operands[0]) { return scope }
             return try reference(f.operands[0], hint: .chains)
+
+        case .ofStructure:
+            // `residues of the mutant`. Naming this structure selects all of
+            // it; naming another selects none OF THIS ONE, which is the
+            // composable answer — the caller runs the engine for that member.
+            guard let scope = structureScope(f.operands[0]) else {
+                throw SelectionError.unresolvedReference(f.operands[0])
+            }
+            return scope
 
         case .named:
             return try reference(f.operands[0], hint: nil)
@@ -233,13 +253,82 @@ public struct SelectionEngine {
         case .flag:
             return try flag(f.operands[0], base: base, granular: granular)
 
-        // These compare structures, so they need the session's other structures
-        // and the frozen chain correspondence from task 1.11. Not resolvable
-        // against one structure, and saying so is better than guessing.
-        case .ofStructure, .thatMoved, .mutatedFrom, .presentIn, .missingFrom,
-             .equivalent, .atMember, .when, .byProperty:
+        case .thatMoved:
+            let (threshold, other) = Self.movedOperands(f)
+            // `that moved` with no distance means "moved at all"; a 0.5 Å floor
+            // keeps coordinate noise out of the answer rather than selecting
+            // the whole chain.
+            return try comparator(other, f).moved(threshold: threshold ?? 0.5, from: other)
+
+        case .mutatedFrom:
+            let other = f.operands[0]
+            return try comparator(other, f).mutated(from: other)
+
+        case .presentIn:
+            let other = f.operands[0]
+            return try comparator(other, f).shared(with: other, present: true)
+
+        case .missingFrom:
+            let other = f.operands[0]
+            return try comparator(other, f).shared(with: other, present: false)
+
+        // `equivalent` resolves against another structure's selection, `at
+        // member` indexes an ensemble, `when` is a trajectory predicate and
+        // `by property` is a ranking rather than a mask. Each needs machinery
+        // that is not yet built, and an empty selection would draw nothing
+        // while looking like an answer.
+        case .equivalent, .atMember, .when, .byProperty:
             throw SelectionError.unsupportedFilter(f.canonical)
         }
+    }
+
+    /// `of the mutant` / `in wild type`: all of this structure, or none of it.
+    private func structureScope(_ name: String) -> Selection? {
+        let n = name.lowercased()
+        let me = selfName.lowercased()
+        if n == me || n == "the " + me || "the " + n == me
+            || n == structure.id.lowercased() {
+            return Selection.all(universe: structure.atomCount)
+        }
+        // A name that belongs to another member of the session: none of THIS
+        // structure is "of" it.
+        if let peers, peers.structure(name) != nil || peers.structure(stripArticle(n)) != nil {
+            return Selection(universe: structure.atomCount)
+        }
+        return nil
+    }
+
+    private func stripArticle(_ s: String) -> String {
+        s.hasPrefix("the ") ? String(s.dropFirst(4)) : s
+    }
+
+    private func comparator(_ other: String, _ f: Filter) throws -> Comparator {
+        guard let peers else { throw CompareError.noContext(f.canonical) }
+        // Accept "wild type" and "the mutant" alike.
+        let name = peers.structure(other) != nil ? other : stripArticle(other.lowercased())
+        guard peers.structure(name) != nil else {
+            throw CompareError.noSuchStructure(other)
+        }
+        return Comparator(set: peers, selfName: selfName, selfStructure: structure)
+    }
+
+    /// `that moved` carries an optional distance and an optional reference, in
+    /// that order, so the operand list is 0, 1 or 2 long and a single operand
+    /// is ambiguous until you look at it.
+    static func movedOperands(_ f: Filter) -> (Float?, String) {
+        func measure(_ s: String) -> Float? {
+            let head = s.split(separator: " ").first.map(String.init) ?? s
+            guard let v = Float(head) else { return nil }
+            return v
+        }
+        if f.operands.count >= 2 {
+            return (measure(f.operands[0]), f.operands[1])
+        }
+        if let only = f.operands.first {
+            if let m = measure(only) { return (m, "") }
+            return (nil, only)
+        }
+        return (nil, "")
     }
 
     private func distance(_ measure: String, _ f: Filter) throws -> Float {

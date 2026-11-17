@@ -83,29 +83,36 @@ green. MLX installed and benchmarked. Base model pinned.
 | # | Task | Acceptance criteria |
 |---|------|--------------------|
 | 1.0 | Scaffold: `Package.swift`, targets, CI script, `uv` env in `ml/` | `swift build` and `swift test` succeed on empty suites; `uv sync` succeeds |
-| 1.1 | **Encode `GRAMMAR.md` §12 as failing tests** | 4 worked examples + ~60 unit cases present and failing for the right reason |
-| 1.2 | Lexer + token model; abbreviation expansion; en-GB/en-US; unit canonicalisation (`5A`→`5 Å`) | `h wat >5 of lig` → `hide water more than 5 Å from the ligand` |
-| 1.3 | Noun-phrase parser: entities, keyword-led filters, implicit AND, unary negation, flat lists | every §5 filter parses; nested booleans **rejected with a clear error** |
-| 1.4 | Pronoun/reference register (`it`, `that`, `them`, `those`); `call that` for all result kinds | §5.3–5.4 cases pass |
-| 1.5 | Verb table (16 verbs), modifiers, frame scope, continuation lines | all §4 and §8.2 shapes parse |
-| 1.6 | Canonicaliser: input → canonical English, stable and idempotent | `canon(canon(x)) == canon(x)` for the whole corpus |
-| 1.7 | **Freeze machinery**: vague-term resolution records, version stamps, `re-resolve` | §6 format round-trips; replay uses frozen binding, never re-resolves |
-| 1.8 | `.gawp` file format: header with locale + version stamps, `#` comments, indented `->` bindings | byte-identical save/load/save |
-| 1.9 | mmCIF + BinaryCIF reader: entities, assemblies, altlocs, unobserved residues, CCD refs, author *and* label numbering | parses all fixtures; author numbering is the default frame (`GRAMMAR.md` §9.1) |
-| 1.10 | Selection engine over parsed structures; GPU-ready SoA attribute arrays | every filter resolves to a correct residue/atom set on fixtures |
-| 1.11 | Non-destructive alignment: transform + frozen chain correspondence, coordinates untouched | `align` then `unalign` returns bitwise-identical coordinates |
-| 1.12 | **`.pml` reader** (migration + Phase 3 data generator) | the PyMOL script in `GRAMMAR.md` §12.1 converts to the canonical GAWP beside it |
-| 1.13 | Entity resolver skeleton + content-addressed cache + **egress ledger** + air-gap switch | air-gap mode blocks all egress; ledger records every attempt; tests offline |
-| 1.14 | **FSM export**: grammar → decoding automaton consumable by Python | `ml/eval` can mask tokens against it; every corpus statement accepted |
-| 1.15 | `gawp-cli`: `run`, `parse`, `canon`, `freeze`, `convert`, `bench` | each has `--help` and a test |
-| 1.16 | **MLX install + throughput benchmark** (`LLM.md` §5) | measured TFLOPS and s/step for 1.7B LoRA recorded in `BENCHMARKS.md` |
-| 1.17 | **Base model trial**: `Qwen/Qwen3-1.7B` (instruct) vs `Qwen/Qwen3-1.7B-Base`, 2k-step smoke LoRA on 20k synthetic pairs, logged to W&B project `gawp` as `gawp_qwen3-1.7b_20k_r1` and `gawp_qwen3-1.7b-base_20k_r1` | exact-match for both recorded; winner pinned in `LLM.md` §3 |
+| 1.1 | **Encode `GRAMMAR.md` §12 as failing tests** | 4 worked examples + ~60 unit cases present and failing for the right reason | **✅**
+| 1.2 | Lexer + token model; abbreviation expansion; en-GB/en-US; unit canonicalisation (`5A`→`5 Å`) | `h wat >5 of lig` → `hide water more than 5 Å from the ligand` | **✅**
+| 1.3 | Noun-phrase parser: entities, keyword-led filters, implicit AND, unary negation, flat lists | every §5 filter parses; nested booleans **rejected with a clear error** | **✅**
+| 1.4 | Pronoun/reference register (`it`, `that`, `them`, `those`); `call that` for all result kinds | §5.3–5.4 cases pass | **✅**
+| 1.5 | Verb table (16 verbs), modifiers, frame scope, continuation lines | all §4 and §8.2 shapes parse | **✅**
+| 1.6 | Canonicaliser: input → canonical English, stable and idempotent | `canon(canon(x)) == canon(x)` for the whole corpus | **✅**
+| 1.7 | **Freeze machinery**: vague-term resolution records, version stamps, `re-resolve` | §6 format round-trips; replay uses frozen binding, never re-resolves | **✅**
+| 1.8 | `.gawp` file format: header with locale + version stamps, `#` comments, indented `->` bindings | byte-identical save/load/save | **✅**
+| 1.9 | mmCIF + BinaryCIF reader: entities, assemblies, altlocs, unobserved residues, CCD refs, author *and* label numbering | parses all fixtures; author numbering is the default frame (`GRAMMAR.md` §9.1) | **✅**
+| 1.10 | Selection engine over parsed structures; GPU-ready SoA attribute arrays | every filter resolves to a correct residue/atom set on fixtures | **✅**
+| 1.11 | Non-destructive alignment: transform + frozen chain correspondence, coordinates untouched | `align` then `unalign` returns bitwise-identical coordinates | **✅**
+| 1.12 | **`.pml` reader** (migration + Phase 3 data generator) | the PyMOL script in `GRAMMAR.md` §12.1 converts to the canonical GAWP beside it | **✅**
+| 1.13 | Entity resolver skeleton + content-addressed cache + **egress ledger** + air-gap switch | air-gap mode blocks all egress; ledger records every attempt; tests offline | **✅**
+| 1.14 | **FSM export**: grammar → decoding automaton consumable by Python | `ml/eval` can mask tokens against it; every corpus statement accepted | **✅**
+| 1.15 | `gawp-cli`: `run`, `parse`, `canon`, `freeze`, `convert`, `bench` | each has `--help` and a test | **✅**
+| 1.16 | **MLX install + throughput benchmark** (`LLM.md` §5) | measured TFLOPS and s/step for 1.7B LoRA recorded in `BENCHMARKS.md` | **✅**
+| 1.17 | **Base model trial**: `Qwen/Qwen3-1.7B` (instruct) vs `Qwen/Qwen3-1.7B-Base`, 2k-step smoke LoRA on 20k synthetic pairs, logged to W&B project `gawp` as `gawp_qwen3-1.7b_20k_r1` and `gawp_qwen3-1.7b-base_20k_r1` | exact-match for both recorded; winner pinned in `LLM.md` §3 | **round 2 training**
 
 **Out of scope** — rendering, UI, real training, any connector beyond the resolver
 skeleton.
 
 **Exit gate G1** — proceed automatically if §12 corpus is green, `swift test` passes,
 and one base model wins by ≥2 points exact-match.
+
+**Status 2026-11-17.** Tasks 1.1–1.16 complete; 138 tests in 28 suites green.
+1.17 is on its second round: round 1 was discarded because the corpus split by
+pair rather than by target (99.7% of held-out targets had been trained on) and
+because the base arm diverged at lr 1e-4, scoring 0% exact where the UNTRAINED
+base scored 25%. Round 2 splits by target and by template and drops the base
+arm to lr 2e-5. See `BENCHMARKS.md` for both failures in full.
 **Stop** only if the two base models are within 2 points (a genuine product
 trade-off between latency and accuracy).
 

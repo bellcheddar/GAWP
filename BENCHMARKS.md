@@ -113,5 +113,44 @@ was discarded instead of re-dispatched), and splicing unobserved residues
 renumbered the residue list while the atom table held residue *indices*, so
 every atom pointed at its neighbour's residue.
 
-Pending in this phase: 1.10 selection engine · 1.11 alignment ·
-1.13 resolver and egress ledger · 1.17 round-2 evaluation and gate G1.
+### 2026-11-17 — selection engine (task 1.10)
+
+| Item | Value |
+|---|---|
+| Neighbour grid vs O(n²) brute force | identical sets at 2, 4 and 6 Å on 5 probes |
+| `within` vs explicit distance computation | identical |
+| `beyond` ∪ `within` | exactly the universe, no overlap |
+| GPU attribute footprint | **17.1 B/atom** (budget ~20 B/atom, `RENDERER.md`) |
+| 2RH1 `residues within 5 Å of CAU` | Trp109, Asp113, Val114, Val117, Phe193, Thr195 — the β2 pocket |
+
+### 2026-11-17 — alignment (task 1.11)
+
+| Item | Value |
+|---|---|
+| Known transform recovered | yes, det(R) = +1 (no reflection) |
+| Eigenvalue RMSD vs measured after transform | agree to < 1e-3 Å |
+| 1UBI → 1UBQ, CA | **0.09 Å over 76 atoms**, 100% identity, chains A→A |
+| 1UBI → 1UBQ, backbone | 0.09 Å over 305 atoms |
+| `align` then `unalign` | **bitwise identical** (Float arrays compared with ==) |
+| Correspondence across a 100-residue numbering offset | preserved |
+
+### 2026-11-17 — resolver, cache and egress (task 1.13)
+
+| Item | Value |
+|---|---|
+| Air-gap mode | transport never called; 0 requests depart |
+| Sequence endpoint without consent | blocked; standing consent for it is **dropped by the policy initialiser** |
+| Cache hit | class `local`, transport not called |
+| Default transport | `NoTransport` — fails closed |
+| User-Agent | fixed `GAWP/1.0`, not settable from outside |
+
+Two findings the fixtures made unarguable:
+
+| Entry | What SIFTS shows |
+|---|---|
+| **2RH1** chain A | **three** segments — ADRB2 1–230, **T4 lysozyme 2–162 (fusion partner)**, ADRB2 264–365. The resolver recovers the construct: lysozyme in place of ICL3. |
+| **1UBQ** author 1 | **UniProt 609** of polyubiquitin-C. A UniProt-indexed annotation transferred by author number is off by **608**. |
+
+The second is `GRAMMAR.md` §9.1's whole argument, measured on a real entry.
+
+Pending in this phase: **1.17 round-2 evaluation and gate G1** only.

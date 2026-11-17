@@ -1,0 +1,217 @@
+// A session's structures, and the comparisons between them (`GRAMMAR.md` §9.2).
+//
+// `GRAMMAR.md` §9.1 is categorical: cross-structure equivalence only ever goes
+// through a frozen alignment. So this type refuses to answer a comparison
+// between two structures that have not been aligned, rather than falling back
+// on matching residue numbers. Falling back is the tempting behaviour and it is
+// precisely the bug — two constructs at different numbering offsets would
+// compare residue 238 to residue 238 and produce a confident wrong answer.
+//
+// §9.2 also fixes the shape of the comparisons: no sticky "current comparison",
+// every filter takes its complement explicitly. So nothing here is stateful
+// beyond holding the structures and the alignments between them.
+
+import Foundation
+import GAWPGrammar
+
+public struct StructureSet: Sendable {
+    /// Keyed by lowercased name, since the grammar is case-insensitive on names
+    /// but echoes what the user typed.
+    private var members: [String: PlacedStructure] = [:]
+    private var displayNames: [String: String] = [:]
+    /// Keyed "mobile|reference".
+    private var alignments: [String: Alignment] = [:]
+
+    public init() {}
+
+    public mutating func add(_ s: Structure, as name: String) {
+        let k = name.lowercased()
+        members[k] = PlacedStructure(s)
+        displayNames[k] = name
+    }
+
+    public var names: [String] { displayNames.values.sorted() }
+    public func structure(_ name: String) -> PlacedStructure? { members[name.lowercased()] }
+    public func displayName(_ name: String) -> String {
+        displayNames[name.lowercased()] ?? name
+    }
+
+    /// Records an alignment. Coordinates are not touched: the mobile member
+    /// gains a transform, which `unalign` later drops.
+    public mutating func record(_ a: Alignment, mobile: String, reference: String) {
+        let mk = mobile.lowercased()
+        alignments["\(mk)|\(reference.lowercased())"] = a
+        members[mk]?.align(to: a)
+    }
+
+    @discardableResult
+    public mutating func align(_ mobile: String, to reference: String,
+                               by selector: AtomSelector = .caAtoms,
+                               frozen: String = Aligner.today()) throws -> Alignment {
+        guard let m = structure(mobile) else { throw CompareError.noSuchStructure(mobile) }
+        guard let r = structure(reference) else {
+            throw CompareError.noSuchStructure(reference)
+        }
+        let a = try Aligner.align(mobile: m.structure, named: displayName(mobile),
+                                  to: r.structure, named: displayName(reference),
+                                  by: selector, frozen: frozen)
+        record(a, mobile: mobile, reference: reference)
+        return a
+    }
+
+    public mutating func unalign(_ name: String) {
+        let k = name.lowercased()
+        members[k]?.unalign()
+        for key in alignments.keys where key.hasPrefix("\(k)|") {
+            alignments.removeValue(forKey: key)
+        }
+    }
+
+    /// The alignment relating two members, in either direction.
+    /// `inverted` is true when the stored alignment runs the other way and its
+    /// transform must be inverted to bring `a` into `b`'s frame.
+    public func relation(_ a: String, _ b: String)
+        -> (alignment: Alignment, inverted: Bool)? {
+        let ka = a.lowercased(), kb = b.lowercased()
+        if let al = alignments["\(ka)|\(kb)"] { return (al, false) }
+        if let al = alignments["\(kb)|\(ka)"] { return (al, true) }
+        return nil
+    }
+}
+
+public enum CompareError: Error, CustomStringConvertible, Equatable {
+    case noSuchStructure(String)
+    case notAligned(String, String)
+    case noContext(String)
+
+    public var description: String {
+        switch self {
+        case .noSuchStructure(let n): "nothing in this session is called '\(n)'"
+        case .notAligned(let a, let b):
+            // The remedy is named, because this refusal is the point, not a
+            // limitation: GRAMMAR.md §9.1 routes every cross-structure claim
+            // through a frozen alignment.
+            "\(a) and \(b) have not been aligned, so GAWP will not compare them. "
+            + "Run `align \(a) to \(b) by their CA atoms` first."
+        case .noContext(let f):
+            "the filter '\(f)' compares structures, but only one structure is loaded"
+        }
+    }
+}
+
+/// Resolves the §9.2 comparison filters for one member against another.
+struct Comparator {
+    let set: StructureSet
+    let selfName: String
+    let selfStructure: Structure
+
+    /// Residue-index pairs between self and `other`, from the frozen alignment.
+    /// Non-polymer residues are not in a sequence alignment, so they are paired
+    /// spatially instead — which is what a crystallographer means by "the same
+    /// water": the one that sits in the same place after superposition.
+    private func correspondence(to other: String) throws
+        -> (peer: Structure, toPeerFrame: Transform, residueMap: [Int: Int]) {
+        guard let peer = set.structure(other) else {
+            throw CompareError.noSuchStructure(other)
+        }
+        guard let rel = set.relation(selfName, other) else {
+            throw CompareError.notAligned(set.displayName(selfName),
+                                          set.displayName(other))
+        }
+        // Bring self into the peer's frame.
+        let t = rel.inverted ? rel.alignment.transform.inverted() : rel.alignment.transform
+        var map: [Int: Int] = [:]
+        for p in rel.alignment.residuePairs {
+            if rel.inverted { map[Int(p.reference)] = Int(p.mobile) }
+            else { map[Int(p.mobile)] = Int(p.reference) }
+        }
+        return (peer.structure, t, map)
+    }
+
+    /// Spatial partner for a residue with no sequence equivalence (a water, an
+    /// ion, a ligand copy). Cutoff is deliberately tight: a water 1.5 Å away is
+    /// a different water.
+    private func spatialPartner(_ residueIndex: Int, in peer: Structure,
+                                frame t: Transform, cutoff: Float = 1.2) -> Int? {
+        let r = selfStructure.residues[residueIndex]
+        guard let a = r.atoms.first else { return nil }
+        let p = t.apply(x: selfStructure.atoms.x[a], y: selfStructure.atoms.y[a],
+                        z: selfStructure.atoms.z[a])
+        var best: (Int, Float)? = nil
+        for (j, pr) in peer.residues.enumerated() where pr.compID == r.compID {
+            guard let b = pr.atoms.first else { continue }
+            let dx = peer.atoms.x[b] - p.x
+            let dy = peer.atoms.y[b] - p.y
+            let dz = peer.atoms.z[b] - p.z
+            let d2 = dx*dx + dy*dy + dz*dz
+            if d2 <= cutoff * cutoff, best == nil || d2 < best!.1 { best = (j, d2) }
+        }
+        return best?.0
+    }
+
+    private func isPolymer(_ i: Int) -> Bool {
+        let r = selfStructure.residues[i]
+        if let e = selfStructure.entities[r.entityID] { return e.type == .polymer }
+        return ComponentRef.standard.contains(r.compID)
+    }
+
+    /// Residues of self whose equivalent in `other` sits more than `threshold`
+    /// away, measured in the common frame.
+    func moved(threshold: Float, from other: String) throws -> Selection {
+        let (peer, t, map) = try correspondence(to: other)
+        var out = Selection(universe: selfStructure.atomCount)
+        for (i, r) in selfStructure.residues.enumerated() where r.isObserved {
+            guard let j = map[i] ?? (isPolymer(i) ? nil
+                                     : spatialPartner(i, in: peer, frame: t)) else { continue }
+            // Compare the CA where there is one, else the first atom: a
+            // sidechain flip should not read as a backbone shift.
+            guard let a = r.atoms.first(where: { selfStructure.atomName($0) == "CA" })
+                    ?? r.atoms.first,
+                  let b = peer.residues[j].atoms.first(where: { peer.atomName($0) == "CA" })
+                    ?? peer.residues[j].atoms.first else { continue }
+            let p = t.apply(x: selfStructure.atoms.x[a], y: selfStructure.atoms.y[a],
+                            z: selfStructure.atoms.z[a])
+            let dx = p.x - peer.atoms.x[b], dy = p.y - peer.atoms.y[b]
+            let dz = p.z - peer.atoms.z[b]
+            if (dx*dx + dy*dy + dz*dz).squareRoot() > threshold {
+                for at in r.atoms { out.insert(at) }
+            }
+        }
+        return out
+    }
+
+    /// Residues of self whose equivalent in `other` is a different component.
+    func mutated(from other: String) throws -> Selection {
+        let (peer, _, map) = try correspondence(to: other)
+        var out = Selection(universe: selfStructure.atomCount)
+        for (i, r) in selfStructure.residues.enumerated() {
+            guard let j = map[i] else { continue }
+            if peer.residues[j].compID != r.compID {
+                for at in r.atoms { out.insert(at) }
+            }
+        }
+        return out
+    }
+
+    /// Residues of self that have (or lack) an equivalent in `other`.
+    func shared(with other: String, present: Bool) throws -> Selection {
+        let (peer, t, map) = try correspondence(to: other)
+        var out = Selection(universe: selfStructure.atomCount)
+        for (i, r) in selfStructure.residues.enumerated() {
+            let has: Bool
+            if let j = map[i] {
+                // Aligned to a gap counts as absent: an unobserved partner is
+                // not a present one.
+                has = peer.residues[j].isObserved
+            } else if !isPolymer(i) {
+                has = spatialPartner(i, in: peer, frame: t) != nil
+            } else {
+                has = false
+            }
+            if has == present {
+                for at in r.atoms { out.insert(at) }
+            }
+        }
+        return out
+    }
+}

@@ -24,6 +24,7 @@ func usage() -> Never {
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
       connectors               list connectors with their egress class and licence
+      compare <a> <b> <phrase> align two structures and run a §9.2 comparison
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -247,6 +248,35 @@ do {
             shown += 1
         }
         print("   -> egress: \(ledger.departed.count) request(s) left this machine")
+
+    case "compare":
+        guard rest.count >= 3 else { usage() }
+        func read(_ path: String) throws -> Structure {
+            let u = URL(fileURLWithPath: path)
+            return ["bcif", "bin"].contains(u.pathExtension.lowercased())
+                ? try BinaryCIFReader().read(contentsOf: u)
+                : try MMCIFReader().read(contentsOf: u)
+        }
+        let mob = try read(rest[0]), ref = try read(rest[1])
+        let phrase = rest.dropFirst(2).joined(separator: " ")
+        var scene = StructureSet()
+        scene.add(ref, as: ref.id)
+        scene.add(mob, as: mob.id)
+        let al = try scene.align(mob.id, to: ref.id)
+        print("align \(mob.id) to \(ref.id) by their \(al.selector.rawValue)")
+        print(al.report)
+        let eng = SelectionEngine(structure: mob, peers: scene, selfName: mob.id)
+        let statement = try Canon.parse(
+            phrase.hasPrefix("select ") ? phrase : "select " + phrase)
+        guard let object = statement.object else { usage() }
+        let picked = try eng.resolve(object)
+        print("\n\(statement.render())")
+        print("  atoms          \(picked.count) of \(mob.atomCount)")
+        print("  residues       \(mob.residueIndices(of: picked).count) of \(mob.residueCount)")
+        let names = mob.residueIndices(of: picked).prefix(10).map {
+            mob.residues[$0].label(chainID: mob.chains[mob.residues[$0].chainIndex].authAsymID)
+        }
+        if !names.isEmpty { print("  first          \(names.joined(separator: " "))") }
 
     case "diff":
         guard let path = rest.first else { usage() }
