@@ -68,9 +68,13 @@ public enum ShrakeRupley {
     /// area and shields the protein underneath, which on 1UBQ moves the total
     /// from ~4,800 Å² to ~5,700 Å² and makes the number incomparable with
     /// every published value. Stripping bulk solvent is the convention.
+    /// `subset` restricts BOTH the surface measured and the atoms that occlude
+    /// it, which is what makes a buried-area calculation possible: the area of
+    /// chain A alone means chain B is not there to shield it.
     public static func compute(_ s: Structure, points: Int = defaultPoints,
                                probe: Float = probeRadius,
-                               includeSolvent: Bool = false) -> SASA {
+                               includeSolvent: Bool = false,
+                               subset: Selection? = nil) -> SASA {
         let n = s.atomCount
         var perAtom = [Float](repeating: 0, count: n)
         guard n > 0 else {
@@ -85,6 +89,7 @@ public enum ShrakeRupley {
         let solvent: Set<String> = ["HOH", "DOD", "WAT"]
         let heavy = (0..<n).filter {
             guard s.atoms.elementZ[$0] != 1 else { return false }
+            if let subset, !subset.contains($0) { return false }
             if !includeSolvent, solvent.contains(s.residue(ofAtom: $0).compID) {
                 return false
             }

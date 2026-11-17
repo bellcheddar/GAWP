@@ -27,6 +27,7 @@ func usage() -> Never {
       compare <a> <b> <phrase> align two structures and run a §9.2 comparison
       dssp <file>              secondary structure from coordinates alone
       sasa <file>              solvent-accessible surface area
+      measure <file> <kind> <A> [<B>]   §3 measurement with frozen criteria
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -343,6 +344,44 @@ do {
                          r.authSeqID.map(String.init) ?? "?", area.perResidue[i],
                          area.relative[i] ?? 0))
         }
+
+    case "measure":
+        guard rest.count >= 3 else { usage() }
+        let mu = URL(fileURLWithPath: rest[0])
+        let mz = ["bcif", "bin"].contains(mu.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: mu)
+            : try MMCIFReader().read(contentsOf: mu)
+        let eng2 = SelectionEngine(structure: mz)
+        func pick(_ phrase: String) throws -> Selection {
+            let st = try Canon.parse("select " + phrase)
+            guard let o = st.object else { throw SelectionError.unresolvedReference(phrase) }
+            return try eng2.resolve(o)
+        }
+        let kindWord = rest[1]
+        let selA = try pick(rest[2])
+        let selB = rest.count > 3 ? try pick(rest[3]) : selA
+        let m: MeasureResult
+        switch kindWord {
+        case "hbonds", "hydrogen": m = Measure.hydrogenBonds(mz, between: selA, and: selB)
+        case "contacts": m = Measure.contacts(mz, between: selA, and: selB)
+        case "clashes": m = Measure.clashes(mz, between: selA, and: selB)
+        case "buried": m = Measure.buriedArea(mz, between: selA, and: selB)
+        case "distance": m = Measure.distance(mz, from: selA, to: selB)
+        case "rg": m = Measure.radiusOfGyration(mz, of: selA)
+        default: print("kinds: hbonds contacts clashes buried distance rg"); exit(2)
+        }
+        print("measure \(kindWord) — \(selA.count) vs \(selB.count) atoms")
+        print(m.report)
+        for p in m.pairs.prefix(10) {
+            let ra = mz.residue(ofAtom: p.a), rb = mz.residue(ofAtom: p.b)
+            print(String(format: "     %@%@/%@ %@ ··· %@%@/%@ %@   %.2f Å%@",
+                         ra.compID, ra.authSeqID.map(String.init) ?? "?",
+                         mz.chains[ra.chainIndex].authAsymID, mz.atomName(p.a),
+                         rb.compID, rb.authSeqID.map(String.init) ?? "?",
+                         mz.chains[rb.chainIndex].authAsymID, mz.atomName(p.b),
+                         p.value, p.usedHydrogen ? "  (H)" : ""))
+        }
+        if m.pairs.count > 10 { print("     … \(m.pairs.count - 10) more") }
 
     case "diff":
         guard let path = rest.first else { usage() }
