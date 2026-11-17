@@ -1,0 +1,353 @@
+// Non-destructive alignment (task 1.11, `GRAMMAR.md` §9).
+//
+// PyMOL's `align` moves coordinates and gives you no way to tell afterwards
+// whether what you are looking at is original. That is a silent reproducibility
+// hole: a figure made from an aligned session cannot be audited.
+//
+// GAWP records a transform and never touches a coordinate. The correspondence
+// is frozen alongside it, because `GRAMMAR.md` §9.1 makes every cross-structure
+// claim — "the equivalent residue of wild type" — go through a named alignment
+// rather than through numbering luck. Two constructs at different offsets are
+// the normal case in a real programme, and that one rule kills a whole class of
+// silent figure errors.
+
+import Foundation
+
+public enum AlignError: Error, CustomStringConvertible, Equatable {
+    case noPolymerChains(structure: String)
+    case noCorrespondence(mobile: String, reference: String)
+    case tooFewPairs(found: Int)
+
+    public var description: String {
+        switch self {
+        case .noPolymerChains(let s): "\(s) has no polymer chain to align"
+        case .noCorrespondence(let m, let r):
+            "no chain of \(m) corresponds to a chain of \(r): nothing to superpose"
+        case .tooFewPairs(let n):
+            "only \(n) atom pair(s) in correspondence; three are needed to define a rotation"
+        }
+    }
+}
+
+/// Which atoms carry the superposition.
+public enum AtomSelector: String, Sendable, Equatable {
+    case caAtoms = "CA atoms"
+    case backboneAtoms = "backbone atoms"
+    case allAtoms = "all atoms"
+
+    func names(for compID: String) -> Set<String>? {
+        switch self {
+        case .caAtoms: ["CA"]
+        case .backboneAtoms: ResidueChemistry.backboneAtoms
+        case .allAtoms: nil          // nil means "every name present in both"
+        }
+    }
+}
+
+/// One frozen chain correspondence.
+public struct ChainPair: Sendable, Equatable {
+    public let mobile: String        // author asym id
+    public let reference: String
+    public let identity: Float       // fraction of aligned columns that match
+    public let alignedResidues: Int
+}
+
+/// A frozen residue correspondence, in residue indices into each structure.
+public struct ResiduePair: Sendable, Equatable {
+    public let mobile: Int32
+    public let reference: Int32
+}
+
+public struct Alignment: Sendable, Equatable {
+    public let mobileID: String
+    public let referenceID: String
+    public let transform: Transform
+    public let chainPairs: [ChainPair]
+    /// The full residue correspondence. Kept, not recomputed on demand, because
+    /// `GRAMMAR.md` §9.1's "equivalent residue" must give the same answer in ten
+    /// years as it does today, and a recomputed alignment can drift when the
+    /// scoring changes.
+    public let residuePairs: [ResiduePair]
+    public let atomPairCount: Int
+    public let rmsd: Float
+    public let selector: AtomSelector
+    public let frozen: String
+
+    /// The echo `GRAMMAR.md` §9 specifies, verbatim in shape.
+    public var report: String {
+        var lines = [String]()
+        lines.append(String(format: "   -> RMSD %.2f Å over %d atoms", rmsd, atomPairCount))
+        let chains = chainPairs.map { "\($0.mobile)→\($0.reference)" }.joined(separator: ", ")
+        if !chains.isEmpty { lines.append("   -> chains \(chains)") }
+        lines.append("   -> transform recorded                      [frozen \(frozen)]")
+        return lines.joined(separator: "\n")
+    }
+
+    /// The reference-structure residue equivalent to a mobile residue, or nil
+    /// when the alignment put it in a gap. nil is the honest answer: an
+    /// unaligned residue has no equivalent, and inventing the nearest one is
+    /// how cross-construct figures go quietly wrong.
+    public func equivalent(ofMobileResidue i: Int) -> Int? {
+        residuePairs.first { Int($0.mobile) == i }.map { Int($0.reference) }
+    }
+    public func equivalent(ofReferenceResidue i: Int) -> Int? {
+        residuePairs.first { Int($0.reference) == i }.map { Int($0.mobile) }
+    }
+}
+
+public enum Aligner {
+
+    /// Superposes `mobile` onto `reference` without touching either.
+    public static func align(mobile: Structure, named mobileName: String? = nil,
+                             to reference: Structure, named referenceName: String? = nil,
+                             by selector: AtomSelector = .caAtoms,
+                             frozen: String = Aligner.today()) throws -> Alignment {
+        let mName = mobileName ?? mobile.id
+        let rName = referenceName ?? reference.id
+
+        let mChains = polymerChains(mobile)
+        let rChains = polymerChains(reference)
+        guard !mChains.isEmpty else { throw AlignError.noPolymerChains(structure: mName) }
+        guard !rChains.isEmpty else { throw AlignError.noPolymerChains(structure: rName) }
+
+        // Pair chains by sequence identity, best first. A Hungarian assignment
+        // would be optimal; greedy is deterministic, and for the case this is
+        // for — the same protein in two crystals — they agree.
+        struct Candidate { let m: Int; let r: Int; let score: Float; let pairs: [ResiduePair] }
+        var candidates: [Candidate] = []
+        for mi in mChains {
+            for ri in rChains {
+                let (pairs, identity) = correspondence(
+                    mobile: mobile, mobileChain: mi,
+                    reference: reference, referenceChain: ri)
+                guard !pairs.isEmpty else { continue }
+                candidates.append(Candidate(m: mi, r: ri, score: identity, pairs: pairs))
+            }
+        }
+        // Deterministic ordering: score, then chain ids, so the frozen record is
+        // reproducible rather than dependent on dictionary order.
+        candidates.sort {
+            if $0.score != $1.score { return $0.score > $1.score }
+            if mobile.chains[$0.m].authAsymID != mobile.chains[$1.m].authAsymID {
+                return mobile.chains[$0.m].authAsymID < mobile.chains[$1.m].authAsymID
+            }
+            return reference.chains[$0.r].authAsymID < reference.chains[$1.r].authAsymID
+        }
+
+        var usedM = Set<Int>(), usedR = Set<Int>()
+        var chainPairs: [ChainPair] = []
+        var residuePairs: [ResiduePair] = []
+        for c in candidates {
+            guard !usedM.contains(c.m), !usedR.contains(c.r) else { continue }
+            usedM.insert(c.m); usedR.insert(c.r)
+            chainPairs.append(ChainPair(
+                mobile: mobile.chains[c.m].authAsymID,
+                reference: reference.chains[c.r].authAsymID,
+                identity: c.score, alignedResidues: c.pairs.count))
+            residuePairs.append(contentsOf: c.pairs)
+        }
+        guard !chainPairs.isEmpty else {
+            throw AlignError.noCorrespondence(mobile: mName, reference: rName)
+        }
+
+        // Atom pairs from the residue correspondence.
+        var mPts: [(x: Float, y: Float, z: Float)] = []
+        var rPts: [(x: Float, y: Float, z: Float)] = []
+        for p in residuePairs {
+            let mr = mobile.residues[Int(p.mobile)]
+            let rr = reference.residues[Int(p.reference)]
+            let wanted = selector.names(for: mr.compID)
+            // Index the reference residue's atoms by name once.
+            var rByName: [String: Int] = [:]
+            for a in rr.atoms { rByName[reference.atomName(a)] = a }
+            for a in mr.atoms {
+                let name = mobile.atomName(a)
+                if let wanted, !wanted.contains(name) { continue }
+                guard let b = rByName[name] else { continue }
+                // Altlocs would double-count; take only the primary conformer.
+                guard mobile.atoms.altLoc[a] == 0 || mobile.atoms.altLoc[a] == UInt8(ascii: "A"),
+                      reference.atoms.altLoc[b] == 0 || reference.atoms.altLoc[b] == UInt8(ascii: "A")
+                else { continue }
+                mPts.append((mobile.atoms.x[a], mobile.atoms.y[a], mobile.atoms.z[a]))
+                rPts.append((reference.atoms.x[b], reference.atoms.y[b], reference.atoms.z[b]))
+            }
+        }
+        guard mPts.count >= 3, let sup = Superpose.horn(mobile: mPts, reference: rPts) else {
+            throw AlignError.tooFewPairs(found: mPts.count)
+        }
+
+        return Alignment(
+            mobileID: mName, referenceID: rName, transform: sup.transform,
+            chainPairs: chainPairs, residuePairs: residuePairs,
+            atomPairCount: sup.pairCount, rmsd: sup.rmsd,
+            selector: selector, frozen: frozen)
+    }
+
+    public static func today() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f.string(from: Date())
+    }
+
+    // MARK: - chains and sequences
+
+    static func polymerChains(_ s: Structure) -> [Int] {
+        (0..<s.chains.count).filter { i in
+            if let e = s.entities[s.chains[i].entityID] { return e.type == .polymer }
+            // No entity record: fall back to whether it looks like a polymer.
+            return s.residues[s.chains[i].residues]
+                .contains { ComponentRef.standard.contains($0.compID) }
+        }
+    }
+
+    /// Residue correspondence for one chain pair, by global sequence alignment.
+    ///
+    /// Scoring is identity-based (match/mismatch/gap), not BLOSUM. The case this
+    /// serves is the same protein in two forms — mutant against wild type, apo
+    /// against holo — where identity scoring is exact and a substitution matrix
+    /// buys nothing. Distant homologues need a structural aligner, which is a
+    /// different tool and a later task.
+    static func correspondence(mobile: Structure, mobileChain: Int,
+                               reference: Structure, referenceChain: Int)
+        -> ([ResiduePair], Float) {
+        // Only observed residues can be superposed; an unobserved one has no
+        // coordinates, so it is excluded from the sequence here rather than
+        // silently contributing a zero.
+        let mIdx = mobile.residues[mobile.chains[mobileChain].residues].indices.filter {
+            mobile.residues[$0].isObserved && oneLetter(mobile.residues[$0].compID) != nil
+        }
+        let rIdx = reference.residues[reference.chains[referenceChain].residues].indices.filter {
+            reference.residues[$0].isObserved && oneLetter(reference.residues[$0].compID) != nil
+        }
+        guard !mIdx.isEmpty, !rIdx.isEmpty else { return ([], 0) }
+
+        let a = mIdx.map { oneLetter(mobile.residues[$0].compID)! }
+        let b = rIdx.map { oneLetter(reference.residues[$0].compID)! }
+        let columns = needlemanWunsch(a, b)
+
+        var pairs: [ResiduePair] = []
+        var matches = 0
+        for (i, j) in columns {
+            pairs.append(ResiduePair(mobile: Int32(mIdx[i]), reference: Int32(rIdx[j])))
+            if a[i] == b[j] { matches += 1 }
+        }
+        let identity = pairs.isEmpty ? 0 : Float(matches) / Float(pairs.count)
+        return (pairs, identity)
+    }
+
+    /// Global alignment, returning the aligned (i, j) column pairs only.
+    /// Linear gap penalty: the sequences here are the same protein, so gaps are
+    /// short termini and loops rather than long indels, and affine gaps would
+    /// add a parameter without changing the answer.
+    static func needlemanWunsch(_ a: [Character], _ b: [Character]) -> [(Int, Int)] {
+        let n = a.count, m = b.count
+        let match: Int32 = 2, mismatch: Int32 = -1, gap: Int32 = -2
+        var score = [Int32](repeating: 0, count: (n + 1) * (m + 1))
+        // 0 = diagonal, 1 = up (gap in b), 2 = left (gap in a)
+        var trace = [UInt8](repeating: 0, count: (n + 1) * (m + 1))
+
+        for i in 1...max(n, 1) where n > 0 {
+            score[i * (m + 1)] = Int32(i) * gap
+            trace[i * (m + 1)] = 1
+        }
+        for j in 1...max(m, 1) where m > 0 {
+            score[j] = Int32(j) * gap
+            trace[j] = 2
+        }
+        guard n > 0, m > 0 else { return [] }
+
+        for i in 1...n {
+            for j in 1...m {
+                let diag = score[(i - 1) * (m + 1) + (j - 1)]
+                    + (a[i - 1] == b[j - 1] ? match : mismatch)
+                let up = score[(i - 1) * (m + 1) + j] + gap
+                let left = score[i * (m + 1) + (j - 1)] + gap
+                var best = diag, dir: UInt8 = 0
+                if up > best { best = up; dir = 1 }
+                if left > best { best = left; dir = 2 }
+                score[i * (m + 1) + j] = best
+                trace[i * (m + 1) + j] = dir
+            }
+        }
+
+        var out: [(Int, Int)] = []
+        var i = n, j = m
+        while i > 0 && j > 0 {
+            switch trace[i * (m + 1) + j] {
+            case 0: out.append((i - 1, j - 1)); i -= 1; j -= 1
+            case 1: i -= 1
+            default: j -= 1
+            }
+        }
+        return out.reversed()
+    }
+
+    /// Three-letter to one-letter. Returns nil for anything that is not a
+    /// standard polymer residue, which is how ligands and waters are kept out
+    /// of a sequence alignment.
+    static func oneLetter(_ comp: String) -> Character? { oneLetterTable[comp] }
+
+    static let oneLetterTable: [String: Character] = [
+        "ALA":"A","ARG":"R","ASN":"N","ASP":"D","CYS":"C","GLN":"Q","GLU":"E",
+        "GLY":"G","HIS":"H","ILE":"I","LEU":"L","LYS":"K","MET":"M","PHE":"F",
+        "PRO":"P","SER":"S","THR":"T","TRP":"W","TYR":"Y","VAL":"V",
+        // Common modified residues, mapped to their parent so a selenomethionine
+        // structure still aligns against its native counterpart.
+        "MSE":"M","SEC":"U","PYL":"O","HYP":"P","CSO":"C","CME":"C","PTR":"Y",
+        "SEP":"S","TPO":"T","KCX":"K","MLY":"K","M3L":"K","ALY":"K",
+        // Nucleotides.
+        "A":"A","C":"C","G":"G","U":"U","DA":"A","DC":"C","DG":"G","DT":"T","DU":"U",
+    ]
+}
+
+// MARK: - applying a transform without mutating anything
+
+/// A structure plus the transforms currently applied to it.
+///
+/// The structure is a value and is never written to. `unalign` drops a
+/// transform rather than inverting coordinates, so the coordinates that come
+/// back are the ones that were read from the file — bit for bit, not to within
+/// rounding.
+public struct PlacedStructure: Sendable {
+    public let structure: Structure
+    public private(set) var alignment: Alignment?
+
+    public init(_ structure: Structure, alignment: Alignment? = nil) {
+        self.structure = structure
+        self.alignment = alignment
+    }
+
+    public var transform: Transform { alignment?.transform ?? .identity }
+    public var isAligned: Bool { alignment != nil }
+
+    public mutating func align(to alignment: Alignment) { self.alignment = alignment }
+    public mutating func unalign() { alignment = nil }
+
+    /// Coordinates as the renderer should draw them. With no alignment this
+    /// returns the file's own values untouched.
+    public func position(ofAtom i: Int) -> SIMD3<Float> {
+        let a = structure.atoms
+        guard let t = alignment?.transform else {
+            return SIMD3(a.x[i], a.y[i], a.z[i])
+        }
+        return t.apply(x: a.x[i], y: a.y[i], z: a.z[i])
+    }
+
+    /// Attribute arrays with the transform baked in, for upload. The source
+    /// structure is still unmodified; this is a derived buffer.
+    public func renderAttributes(visible: Selection? = nil,
+                                 radiusScale: Float = 1.0) -> RenderAttributes {
+        var attrs = structure.renderAttributes(visible: visible, radiusScale: radiusScale)
+        guard let t = alignment?.transform, !t.isIdentity else { return attrs }
+        var pr = attrs.positionRadius
+        for i in 0..<pr.count {
+            let p = t.apply(x: pr[i].x, y: pr[i].y, z: pr[i].z)
+            pr[i] = PositionRadius(x: p.x, y: p.y, z: p.z, radius: pr[i].radius)
+        }
+        attrs = RenderAttributes(positionRadius: pr, colourIndex: attrs.colourIndex,
+                                 visible: attrs.visible, ramp: attrs.ramp)
+        return attrs
+    }
+}

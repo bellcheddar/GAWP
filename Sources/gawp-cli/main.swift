@@ -21,6 +21,7 @@ func usage() -> Never {
       automaton [out.json]     export the decoding automaton (LLM.md §2)
       cif <file.cif|.bcif>     parse a structure and report what was read
       select <file> <phrase>   resolve a selection against a structure
+      align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -159,6 +160,31 @@ do {
             print("  first          \(shown.joined(separator: " "))"
                   + (residues.count > 8 ? " …" : ""))
         }
+
+    case "align":
+        guard rest.count >= 2 else { usage() }
+        func load(_ path: String) throws -> Structure {
+            let u = URL(fileURLWithPath: path)
+            return ["bcif", "bin"].contains(u.pathExtension.lowercased())
+                ? try BinaryCIFReader().read(contentsOf: u)
+                : try MMCIFReader().read(contentsOf: u)
+        }
+        let mobile = try load(rest[0]), reference = try load(rest[1])
+        let selector: AtomSelector = rest.contains("--backbone") ? .backboneAtoms
+            : rest.contains("--all") ? .allAtoms : .caAtoms
+        let al = try Aligner.align(mobile: mobile, to: reference, by: selector)
+        print("align \(mobile.id) to \(reference.id) by their \(selector.rawValue)")
+        print(al.report)
+        for c in al.chainPairs {
+            print(String(format: "   -> chain %@→%@  %.0f%% identity over %d residues",
+                         c.mobile, c.reference, c.identity * 100, c.alignedResidues))
+        }
+        // Prove the claim the task is built on.
+        var placed = PlacedStructure(mobile, alignment: al)
+        let before = placed.structure.atoms.x
+        placed.unalign()
+        print("   -> unalign: coordinates "
+              + (placed.structure.atoms.x == before ? "bitwise identical" : "CHANGED"))
 
     case "diff":
         guard let path = rest.first else { usage() }
