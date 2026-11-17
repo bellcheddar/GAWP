@@ -22,6 +22,8 @@ func usage() -> Never {
       cif <file.cif|.bcif>     parse a structure and report what was read
       select <file> <phrase>   resolve a selection against a structure
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
+      resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
+      connectors               list connectors with their egress class and licence
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -185,6 +187,66 @@ do {
         placed.unalign()
         print("   -> unalign: coordinates "
               + (placed.structure.atoms.x == before ? "bitwise identical" : "CHANGED"))
+
+    case "connectors":
+        // Manual padding: String(format:) %s takes a C string, and handing it
+        // a Swift String segfaults rather than failing to compile.
+        func pad(_ s: String, _ n: Int) -> String {
+            s.count >= n ? s : s + String(repeating: " ", count: n - s.count)
+        }
+        print(pad("connector", 16) + pad("host", 27) + pad("endpoint", 11)
+              + pad("egress", 13) + pad("licence", 13) + "version")
+        for c in Connectors.all {
+            for e in c.endpoints {
+                print(pad(c.id, 16) + pad(c.host, 27) + pad(e.id, 11)
+                      + pad(e.egress.rawValue, 13) + pad(c.licence, 13) + c.version)
+            }
+        }
+        print("\nSequence and coordinate endpoints need explicit per-action consent")
+        print("naming the destination (DATASOURCES.md §1.2). Air-gap mode blocks all.")
+
+    case "resolve":
+        guard rest.count >= 2 else { usage() }
+        let sURL = URL(fileURLWithPath: rest[0])
+        let structure = ["bcif", "bin"].contains(sURL.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: sURL)
+            : try MMCIFReader().read(contentsOf: sURL)
+        let siftsData = try Data(contentsOf: URL(fileURLWithPath: rest[1]))
+
+        // Air-gapped: this runs entirely on the file given, to show that the
+        // resolver works with the network off (DATASOURCES.md §1.1).
+        let ledger = EgressLedger()
+        let resolver = EntityResolver(fetcher: Fetcher(
+            cache: try ContentCache(root: FileManager.default.temporaryDirectory
+                .appendingPathComponent("gawp-cache")),
+            ledger: ledger, policy: .airGap))
+        let mapping = try await resolver.seed(siftsData, pdbID: structure.id,
+                                              sourceVersion: Connectors.sifts.version)
+        print("resolve \(structure.id)   [air-gapped]")
+        for chain in Set(structure.chains.map(\.authAsymID)).sorted() {
+            let frozen = FrozenResolution(subject: structure.id, mapping: mapping)
+            let report = frozen.report(authorChain: chain)
+            if !report.isEmpty, mapping.accessions(authorChain: chain).count > 0 {
+                print(report)
+            }
+        }
+        // The numbering hop, on real residues.
+        print("   -- numbering frames --")
+        var shown = 0
+        for (i, r) in structure.residues.enumerated()
+        where r.isObserved && r.labelSeqID != nil && shown < 4 {
+            let chain = structure.chains[r.chainIndex].authAsymID
+            guard let hit = mapping.uniprotNumber(labelSeq: r.labelSeqID!,
+                                                  authorChain: chain) else { continue }
+            print(String(format: "   %@%@/%@  author %@  label %@  →  %@ %d",
+                         r.compID, r.authSeqID.map(String.init) ?? "?", chain,
+                         r.authSeqID.map(String.init) ?? "?",
+                         r.labelSeqID.map(String.init) ?? "?",
+                         hit.accession, hit.number))
+            _ = i
+            shown += 1
+        }
+        print("   -> egress: \(ledger.departed.count) request(s) left this machine")
 
     case "diff":
         guard let path = rest.first else { usage() }

@@ -1,0 +1,267 @@
+// Declarative connectors and the one gate every fetch passes through
+// (`DATASOURCES.md` §1.5, §1.2).
+//
+// 60+ sources exist and more arrive yearly, so a connector is data — base URL,
+// rate limit, licence, egress classification — not bespoke Swift. Two things
+// fall out of that: a user can add an internal source without a release, and
+// the egress ledger gets its classification for free rather than from a comment
+// someone forgot to update.
+//
+// `Fetcher` is the gate. Nothing in GAWP calls a Transport directly, so there
+// is exactly one place where "did this leave the machine" is decided, logged
+// and cached.
+
+import Foundation
+
+/// A declared endpoint on a source.
+public struct Endpoint: Sendable, Codable, Equatable {
+    public let id: String
+    /// Path template, `{accession}` substituted. Kept as a template so the
+    /// ledger can log the path without the connector building URLs by hand.
+    public let path: String
+    public let kind: String
+    /// What this endpoint sends. Declared, not inferred.
+    public let egress: EgressClass
+
+    public init(id: String, path: String, kind: String, egress: EgressClass) {
+        self.id = id; self.path = path; self.kind = kind; self.egress = egress
+    }
+}
+
+public struct ConnectorManifest: Sendable, Codable, Equatable {
+    public let id: String
+    public let name: String
+    public let host: String
+    public let scheme: String
+    public let endpoints: [Endpoint]
+    /// Minimum seconds between requests, per the source's published policy.
+    public let minRequestInterval: Double
+    public let licence: String
+    /// The source's current release, which becomes part of every cache key.
+    public let version: String
+    /// True when a local tool can answer the same question. §1.2 says prefer
+    /// local compute, so the resolver can refuse to go out when this is set.
+    public let hasLocalEquivalent: Bool
+
+    public init(id: String, name: String, host: String, scheme: String = "https",
+                endpoints: [Endpoint], minRequestInterval: Double = 0.2,
+                licence: String, version: String, hasLocalEquivalent: Bool = false) {
+        self.id = id; self.name = name; self.host = host; self.scheme = scheme
+        self.endpoints = endpoints; self.minRequestInterval = minRequestInterval
+        self.licence = licence; self.version = version
+        self.hasLocalEquivalent = hasLocalEquivalent
+    }
+
+    public func endpoint(_ id: String) -> Endpoint? { endpoints.first { $0.id == id } }
+
+    public func url(_ endpoint: Endpoint, accession: String) -> URL? {
+        let path = endpoint.path.replacingOccurrences(
+            of: "{accession}",
+            with: accession.addingPercentEncoding(
+                withAllowedCharacters: .urlPathAllowed) ?? accession)
+        return URL(string: "\(scheme)://\(host)\(path)")
+    }
+}
+
+/// How bytes are actually fetched. A protocol so that tests never touch the
+/// network (BUILD.md R7) and so an air-gapped build can be shipped with no
+/// transport at all.
+public protocol Transport: Sendable {
+    func get(_ url: URL, headers: [String: String]) async throws -> Data
+}
+
+/// Refuses everything. The default, so that forgetting to install a transport
+/// fails closed rather than open.
+public struct NoTransport: Transport {
+    public init() {}
+    public func get(_ url: URL, headers: [String: String]) async throws -> Data {
+        throw FetchError.noTransport
+    }
+}
+
+public enum FetchError: Error, CustomStringConvertible, Equatable {
+    case noTransport
+    case blocked(EgressDecision, host: String)
+    case unknownEndpoint(String)
+    case badURL
+    case transport(String)
+
+    public var description: String {
+        switch self {
+        case .noTransport:
+            "no network transport is installed; GAWP is running on cache and local compute only"
+        case .blocked(let d, let host):
+            switch d {
+            case .blockedByAirGap:
+                "air-gap mode is on: nothing was sent to \(host)"
+            case .blockedNeedsConsent:
+                "this request would send data to \(host) and needs your explicit permission"
+            case .blockedByPolicy:
+                "\(host) is not in this session's allowed hosts"
+            default: "request to \(host) was refused (\(d.rawValue))"
+            }
+        case .unknownEndpoint(let e): "no endpoint '\(e)' on this connector"
+        case .badURL: "the connector produced an unusable URL"
+        case .transport(let m): "network error: \(m)"
+        }
+    }
+}
+
+/// The single gate. Cache first, then policy, then transport — and a ledger
+/// entry either way.
+public actor Fetcher {
+    private let cache: ContentCache
+    private let ledger: EgressLedger
+    private var policy: NetworkPolicy
+    private let transport: Transport
+    private var lastRequest: [String: Date] = [:]
+
+    /// A generic client name. `DATASOURCES.md` §3 is explicit that the user's
+    /// identity must never ride along on a request, so there is no way to set
+    /// this to an email address from outside.
+    public static let userAgent = "GAWP/1.0"
+
+    public init(cache: ContentCache, ledger: EgressLedger,
+                policy: NetworkPolicy = .default, transport: Transport = NoTransport()) {
+        self.cache = cache
+        self.ledger = ledger
+        self.policy = policy
+        self.transport = transport
+    }
+
+    public func setPolicy(_ p: NetworkPolicy) { policy = p }
+    public func currentPolicy() -> NetworkPolicy { policy }
+
+    /// Fetches, preferring the cache. `consentGiven` must be the result of
+    /// actually asking the user about this action, naming the destination.
+    public func fetch(_ manifest: ConnectorManifest, endpointID: String,
+                      accession: String, reason: String,
+                      consentGiven: Bool = false) async throws -> Data {
+        guard let endpoint = manifest.endpoint(endpointID) else {
+            throw FetchError.unknownEndpoint(endpointID)
+        }
+        let key = CacheKey(source: manifest.id, accession: accession,
+                           kind: endpoint.kind, version: manifest.version)
+
+        // Cache first, always. A cached answer is class `.local`: nothing left.
+        if cache.contains(key) {
+            let data = try cache.read(key)
+            ledger.record(EgressRecord(
+                timestamp: Date(), connector: manifest.id, host: manifest.host,
+                path: endpoint.path, egressClass: .local,
+                decision: .servedFromCache, reason: reason,
+                payloadDescription: "cache hit for \(accession)",
+                payloadBytes: 0, payloadDigest: nil))
+            return data
+        }
+
+        guard let url = manifest.url(endpoint, accession: accession) else {
+            throw FetchError.badURL
+        }
+
+        let decision = policy.decide(egressClass: endpoint.egress,
+                                     host: manifest.host,
+                                     consentGiven: consentGiven)
+        // What would be sent, described rather than quoted.
+        let payload = "\(endpoint.egress.rawValue): \(accession)"
+        func log(_ d: EgressDecision, bytes: Int = 0, digest: String? = nil) {
+            ledger.record(EgressRecord(
+                timestamp: Date(), connector: manifest.id, host: manifest.host,
+                path: url.path, egressClass: endpoint.egress, decision: d,
+                reason: reason, payloadDescription: payload,
+                payloadBytes: bytes, payloadDigest: digest))
+        }
+
+        guard decision.didLeaveMachine else {
+            log(decision)
+            throw FetchError.blocked(decision, host: manifest.host)
+        }
+
+        // Rate limit per the manifest's declared policy, not a global guess.
+        if let last = lastRequest[manifest.id] {
+            let wait = manifest.minRequestInterval - Date().timeIntervalSince(last)
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1e9)) }
+        }
+        lastRequest[manifest.id] = Date()
+
+        do {
+            let data = try await transport.get(url, headers: ["User-Agent": Self.userAgent])
+            log(decision, bytes: data.count, digest: ContentCache.digest(data))
+            try cache.write(data, for: key, origin: url.absoluteString)
+            return data
+        } catch {
+            log(.failed)
+            throw FetchError.transport(String(describing: error))
+        }
+    }
+
+    /// Cache-only read, for the offline path. Never consults the policy because
+    /// it cannot reach the network by construction.
+    public func cached(_ manifest: ConnectorManifest, endpointID: String,
+                       accession: String) throws -> Data {
+        guard let endpoint = manifest.endpoint(endpointID) else {
+            throw FetchError.unknownEndpoint(endpointID)
+        }
+        return try cache.read(CacheKey(source: manifest.id, accession: accession,
+                                       kind: endpoint.kind, version: manifest.version))
+    }
+}
+
+// MARK: - the connectors Phase 1 ships
+
+public enum Connectors {
+
+    /// Structures. Accession-only: asking for a public entry reveals interest
+    /// in a published structure and nothing else.
+    public static let rcsb = ConnectorManifest(
+        id: "rcsb", name: "RCSB PDB", host: "files.rcsb.org",
+        endpoints: [
+            Endpoint(id: "mmcif", path: "/download/{accession}.cif",
+                     kind: "mmcif", egress: .accession),
+        ],
+        licence: "CC0 1.0", version: "2026-11")
+
+    public static let rcsbModels = ConnectorManifest(
+        id: "rcsb-models", name: "RCSB Model Server", host: "models.rcsb.org",
+        endpoints: [
+            Endpoint(id: "bcif", path: "/{accession}.bcif",
+                     kind: "bcif", egress: .accession),
+        ],
+        licence: "CC0 1.0", version: "2026-11")
+
+    /// SIFTS — the keystone of the resolver (`DATASOURCES.md` §1.4).
+    public static let sifts = ConnectorManifest(
+        id: "sifts", name: "PDBe SIFTS", host: "www.ebi.ac.uk",
+        endpoints: [
+            Endpoint(id: "mappings", path: "/pdbe/api/mappings/uniprot/{accession}",
+                     kind: "sifts", egress: .accession),
+        ],
+        licence: "CC-BY 4.0", version: "2026-11")
+
+    public static let uniprot = ConnectorManifest(
+        id: "uniprot", name: "UniProt", host: "rest.uniprot.org",
+        endpoints: [
+            Endpoint(id: "entry", path: "/uniprotkb/{accession}.json",
+                     kind: "uniprot", egress: .accession),
+            // Posting a sequence to a search service is a different egress
+            // class from asking about an accession, and is declared as such.
+            Endpoint(id: "blast", path: "/blast", kind: "blast", egress: .sequence),
+        ],
+        licence: "CC-BY 4.0", version: "2026_05",
+        hasLocalEquivalent: true)      // bundle MMseqs2 instead
+
+    public static let alphafold = ConnectorManifest(
+        id: "afdb", name: "AlphaFold DB", host: "alphafold.ebi.ac.uk",
+        endpoints: [
+            Endpoint(id: "prediction", path: "/files/AF-{accession}-F1-model_v4.cif",
+                     kind: "mmcif", egress: .accession),
+        ],
+        licence: "CC-BY 4.0", version: "v4")
+
+    public static let all: [ConnectorManifest] =
+        [rcsb, rcsbModels, sifts, uniprot, alphafold]
+
+    public static func named(_ id: String) -> ConnectorManifest? {
+        all.first { $0.id == id }
+    }
+}
