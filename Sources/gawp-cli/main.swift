@@ -158,13 +158,13 @@ do {
         let attrs = structure.renderAttributes(visible: sel)
         print("  GPU resident   \(attrs.residentBytes) bytes "
               + "(\(String(format: "%.1f", Double(attrs.residentBytes) / Double(max(structure.atomCount, 1)))) B/atom)")
-        let shown = residues.prefix(8).map {
+        let shown = residues.prefix(20).map {
             structure.residues[$0].label(
                 chainID: structure.chains[structure.residues[$0].chainIndex].authAsymID)
         }
         if !shown.isEmpty {
             print("  first          \(shown.joined(separator: " "))"
-                  + (residues.count > 8 ? " …" : ""))
+                  + (residues.count > 20 ? " …" : ""))
         }
 
     case "align":

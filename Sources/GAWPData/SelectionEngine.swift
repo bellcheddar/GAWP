@@ -176,10 +176,42 @@ public struct SelectionEngine {
                 }
             }
 
-        // An interface needs two defined sides and a pocket needs a computed
-        // surface. Both are later work; failing loudly beats drawing nothing
-        // while looking like an answer.
-        case .interface, .pocket:
+        case .interface:
+            // Residues that lose solvent accessibility because another chain is
+            // there. This is the operational definition — "buried by a
+            // partner" — rather than a distance shell, because a distance
+            // shell includes residues that face the partner across a gap and
+            // are not actually in contact with it.
+            //
+            // Needs at least two chains. With one chain there is no interface,
+            // and saying so beats returning an empty selection that looks like
+            // an answer.
+            let chains = Set(s.chains.map(\.authAsymID))
+            guard chains.count >= 2 else {
+                throw SelectionError.unsupportedEntity(
+                    "the interface — this structure has only one chain")
+            }
+            let whole = sasa ?? ShrakeRupley.compute(s)
+            var out = Selection(universe: s.atomCount)
+            for id in chains {
+                let own = s.selection { a in
+                    s.chains[s.residue(ofAtom: a).chainIndex].authAsymID == id
+                }
+                let alone = ShrakeRupley.compute(s, subset: own)
+                for (i, r) in s.residues.enumerated() where !r.atoms.isEmpty {
+                    guard s.chains[r.chainIndex].authAsymID == id else { continue }
+                    // 1 Å² of lost area is above the sampling noise at the
+                    // default point count and below any real contact.
+                    if alone.perResidue[i] - whole.perResidue[i] > 1.0 {
+                        for a in r.atoms { out.insert(a) }
+                    }
+                }
+            }
+            return out
+
+        // A pocket needs a cavity-detection pass, which is later work. Failing
+        // loudly beats drawing nothing while looking like an answer.
+        case .pocket:
             throw SelectionError.unsupportedEntity(entity.canonical)
 
         // Session-level nouns: these name structures, not parts of one.

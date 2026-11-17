@@ -153,4 +153,55 @@ Two findings the fixtures made unarguable:
 
 The second is `GRAMMAR.md` §9.1's whole argument, measured on a real entry.
 
+### 2026-11-17 — intrinsic annotations (ANNOTATION.md layer ①)
+
+Built while the GPU was busy. All three are validated against published values
+rather than against their own output.
+
+**DSSP (Kabsch–Sander).** Electrostatic H-bond energy, bridge/ladder
+definitions, DSSP's priority order.
+
+| Structure | Assignment | Published |
+|---|---|---|
+| 1UBQ | β 2–7, 12–16, 41–45, 48–49, 66–71; α 23–33; 3₁₀ 57–58; coil tail | the ubiquitin β-grasp, each within 1 residue |
+| 1CRN | α 7–16, 23–29; β 2–3, 33–34 | the crambin fold |
+| 2RH1 | **7 long helices** in the receptor, unbroken; Asp113 in TM3 | the 7TM architecture |
+
+**SASA (Shrake–Rupley), probe 1.4 Å.**
+
+| Item | Value |
+|---|---|
+| Isolated carbon | 4π(1.70+1.40)² to within 1% |
+| Two spheres 0.5 Å apart | union area 4πr² + 2πrd to within 2% |
+| 1UBQ total, 960 / 256 points | **4,871 / 4,873 Å²** (literature ~4,800) |
+| Convergence 256 vs 960 | **0.04%** — 256 is the shipped default |
+| With ordered waters counted | 5,712 Å² — outside the published range, hence stripped by default |
+| Most buried residues | Ile3, Val5, Ile23, Leu43, Ile61, Leu67 — ubiquitin's core |
+
+**Measurements**, criteria frozen per `SYMMETRY_MAPS.md` §3.
+
+| Measurement | Value | Check |
+|---|---|---|
+| 2RH1 carazolol H-bonds | **Asp113 (×2), Ser203, Asn312 (×2), Tyr316** | the published binding site |
+| 1UBQ H-bonds | 69 (51 with a determinate hydrogen) | DSSP finds 54 backbone by its *energy* criterion — different cutoffs, which is §3's whole point |
+| 1UBQ radius of gyration | **11.79 Å** | literature ~11.8 Å |
+| Clashes 1UBQ / 1CRN / 2RH1 | **0 / 0 / 1** | a refined structure has essentially none |
+| 2RH1 interface | symmetric, 14 chain-A + 2 chain-B residues | both sides present |
+
+Four bugs these checks caught, all of which produced plausible-looking wrong
+answers:
+
+1. Ligand N/O were acceptors only, which **hid carazolol's Asp113 interaction**
+   — the most important contact in the 2RH1 paper.
+2. Treating both atoms as donor and acceptor then **double-counted** every bond.
+3. Clashes read **386 for ubiquitin** where MolProbity gives a handful: all were
+   peptide bonds, 1-3 pairs across them, hydrogen bonds, or disulfide-adjacent.
+4. Residue adjacency was tested on the **array index**, which equals sequence
+   adjacency only in a gapless chain — so a real clash across a disordered loop
+   would have been excluded.
+
+And one in my own analysis rather than the code: the two-sphere union area is
+4πr² **+** 2πrd, not −. The minus sign predicts zero area for two separated
+spheres.
+
 Pending in this phase: **1.17 round-2 evaluation and gate G1** only.

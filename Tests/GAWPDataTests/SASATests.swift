@@ -192,3 +192,72 @@ struct SASATests {
         #expect(both.subtracting(try pick("select hydrophobic residues")).isEmpty)
     }
 }
+
+@Suite("Interface")
+struct InterfaceTests {
+
+    private func pick(_ t: String, _ s: Structure, _ a: SASA) throws -> Selection {
+        let engine = SelectionEngine(structure: s, sasa: a)
+        return try engine.resolve(try #require(Canon.parse(t).object))
+    }
+
+    /// An interface is defined by lost solvent accessibility, not by a distance
+    /// shell. A shell includes residues that face the partner across a gap and
+    /// never touch it; burial is the thing being asked about.
+    @Test("the interface is symmetric — both sides are in it")
+    func symmetric() throws {
+        var dir = URL(fileURLWithPath: #filePath)
+        dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
+        dir.deleteLastPathComponent()
+        let s = try MMCIFReader().read(
+            contentsOf: dir.appendingPathComponent("fixtures/cif/2rh1.cif"))
+        let area = ShrakeRupley.compute(s)
+        let iface = try pick("select the interface", s, area)
+        #expect(!iface.isEmpty)
+
+        // Every chain that contributes must be represented: an interface with
+        // only one side is a bug, not an interface.
+        let chains = Set(s.residueIndices(of: iface).map {
+            s.chains[s.residues[$0].chainIndex].authAsymID
+        })
+        #expect(chains.count >= 2, "only chains \(chains) in the interface")
+        #expect(chains.contains("A"))
+        #expect(chains.contains("B"))
+
+        // Each interface residue must genuinely lose area to the rest. The
+        // per-chain SASA is computed ONCE per chain rather than once per
+        // residue — the first version of this test recomputed it inside the
+        // loop and took 40 seconds on its own.
+        var aloneByChain: [String: SASA] = [:]
+        for id in chains {
+            let own = s.selection { a in
+                s.chains[s.residue(ofAtom: a).chainIndex].authAsymID == id
+            }
+            // Same point count the engine used, because the 1 Å² threshold is
+            // above 256-point noise but below 64-point noise — verifying at a
+            // coarser sampling than the decision was made at fails spuriously.
+            aloneByChain[id] = ShrakeRupley.compute(s, subset: own)
+        }
+        for i in s.residueIndices(of: iface) {
+            let id = s.chains[s.residues[i].chainIndex].authAsymID
+            let alone = try #require(aloneByChain[id])
+            #expect(alone.perResidue[i] > area.perResidue[i],
+                    "residue \(i) does not lose area")
+        }
+    }
+
+    @Test("a single-chain structure has no interface, and says so")
+    func singleChainRefuses() throws {
+        var dir = URL(fileURLWithPath: #filePath)
+        dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
+        dir.deleteLastPathComponent()
+        let s = try MMCIFReader().read(
+            contentsOf: dir.appendingPathComponent("fixtures/cif/1ubq.cif"))
+        // An empty selection here would look like "no interface residues"
+        // rather than "the question does not apply".
+        let err = #expect(throws: SelectionError.self) {
+            _ = try self.pick("select the interface", s, ShrakeRupley.compute(s))
+        }
+        #expect(err?.description.contains("one chain") == true)
+    }
+}
