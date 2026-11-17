@@ -267,3 +267,152 @@ struct MMCIFReaderTests {
         }
     }
 }
+
+@Suite("MessagePack")
+struct MessagePackTests {
+
+    @Test("the scalar forms BinaryCIF uses")
+    func scalars() throws {
+        // fixmap{1}: "a" -> positive fixint 5
+        #expect(try MessagePack.decode([0x81, 0xA1, 0x61, 0x05])["a"]?.intValue == 5)
+        // negative fixint
+        #expect(try MessagePack.decode([0xFF]).intValue == -1)
+        // uint16 big-endian, int32 negative, float64
+        #expect(try MessagePack.decode([0xCD, 0x01, 0x00]).intValue == 256)
+        #expect(try MessagePack.decode([0xD2, 0xFF, 0xFF, 0xFF, 0xFE]).intValue == -2)
+        #expect(try MessagePack.decode([0xCB, 0x3F, 0xF0, 0, 0, 0, 0, 0, 0]).doubleValue == 1.0)
+        #expect(try MessagePack.decode([0xC0]).intValue == nil)
+        // bin 8
+        #expect(try MessagePack.decode([0xC4, 0x02, 0xAA, 0xBB]).binaryValue == [0xAA, 0xBB])
+    }
+
+    @Test("truncated input is an error, not a crash")
+    func truncated() {
+        #expect(throws: MessagePackError.self) {
+            _ = try MessagePack.decode([0xCD, 0x01])   // uint16 missing a byte
+        }
+    }
+}
+
+@Suite("BinaryCIF")
+struct BinaryCIFTests {
+
+    @Test("1ubq.bcif decodes to the same structure as 1ubq.cif")
+    func matchesMMCIF() throws {
+        let a = try MMCIFReader().read(try fixture("1ubq.cif"))
+        let b = try BinaryCIFReader().read(try fixture("1ubq.bcif"))
+
+        #expect(a.id == b.id)
+        #expect(a.atomCount == b.atomCount)
+        #expect(a.residueCount == b.residueCount)
+        #expect(a.chains.count == b.chains.count)
+        #expect(a.modelNumbers == b.modelNumbers)
+
+        // Coordinates must agree to the precision mmCIF writes (3 decimals).
+        for i in 0..<a.atomCount {
+            #expect(abs(a.atoms.x[i] - b.atoms.x[i]) < 5e-4, "atom \(i) x")
+            #expect(abs(a.atoms.y[i] - b.atoms.y[i]) < 5e-4, "atom \(i) y")
+            #expect(abs(a.atoms.z[i] - b.atoms.z[i]) < 5e-4, "atom \(i) z")
+            #expect(abs(a.atoms.bFactor[i] - b.atoms.bFactor[i]) < 5e-3, "atom \(i) B")
+            #expect(a.atoms.elementZ[i] == b.atoms.elementZ[i], "atom \(i) element")
+            #expect(a.atomName(i) == b.atomName(i), "atom \(i) name")
+            #expect(a.atoms.altLoc[i] == b.atoms.altLoc[i], "atom \(i) altloc")
+        }
+        // And the residue identities, in both numbering frames.
+        for i in 0..<a.residueCount {
+            #expect(a.residues[i].compID == b.residues[i].compID, "residue \(i) comp")
+            #expect(a.residues[i].authSeqID == b.residues[i].authSeqID, "residue \(i) auth")
+            #expect(a.residues[i].labelSeqID == b.residues[i].labelSeqID, "residue \(i) label")
+            #expect(a.residues[i].isObserved == b.residues[i].isObserved, "residue \(i) observed")
+        }
+    }
+
+    @Test("the encoding chain undoes delta, run-length and integer packing")
+    func encodings() throws {
+        // A column written as Delta then IntegerPacking then ByteArray must come
+        // back as the original run: this is the combination the PDB uses for
+        // atom ids and sequence numbers.
+        let doc = try BinaryCIFReader().document(from: try fixture("1ubq.bcif"))
+        let site = try #require(doc.first["atom_site"])
+        #expect(site.rowCount == 660)
+        // Serial numbers are 1..660 consecutively.
+        #expect(site.int("id", 0) == 1)
+        #expect(site.int("id", 659) == 660)
+        // A run-length-encoded column: every row of 1ubq is model 1.
+        #expect(site.int("pdbx_PDB_model_num", 0) == 1)
+        #expect(site.int("pdbx_PDB_model_num", 659) == 1)
+        // A StringArray column.
+        #expect(site.string("type_symbol", 0) == "N")
+        // A masked column: label_alt_id is `.` throughout 1ubq.
+        #expect(site.value("label_alt_id", 0) == .inapplicable)
+    }
+
+    @Test("entities, components and assemblies survive the binary container")
+    func metadata() throws {
+        let s = try BinaryCIFReader().read(try fixture("1ubq.bcif"))
+        #expect(s.entities["1"]?.type == .polymer)
+        #expect(s.components["HOH"] != nil)
+        #expect(s.defaultAssembly?.id == "1")
+        #expect(s.residues.first?.compID == "MET")
+        #expect(s.residues.first?.authSeqID == 1)
+    }
+
+    @Test("a non-BinaryCIF blob is a clear error")
+    func notBinaryCIF() {
+        #expect(throws: (any Error).self) {
+            _ = try BinaryCIFReader().read(Data("data_t\n_entry.id T\n".utf8))
+        }
+    }
+}
+
+@Suite("real-world mmCIF edge cases")
+struct RealWorldTests {
+
+    /// 2RH1, the beta-2 adrenergic receptor: a GPCR with disordered loops, a
+    /// T4-lysozyme fusion, negative author numbering from the construct, and
+    /// many label chains behind two author chains. Every one of those is a
+    /// thing a viewer gets wrong if it keeps only one numbering frame.
+    @Test("unobserved residues are detected in a real structure")
+    func unobservedInRealFile() throws {
+        let s = try MMCIFReader().read(try fixture("2rh1.cif"))
+        #expect(s.id == "2RH1")
+        #expect(s.unobservedResidueCount == 58)
+        #expect(s.observedResidueCount == 507)
+        #expect(s.residueCount == 565)
+        // Unobserved residues carry no atoms but keep their identity.
+        let gaps = s.residues.filter { !$0.isObserved }
+        #expect(gaps.allSatisfy { $0.atoms.isEmpty })
+        #expect(gaps.allSatisfy { $0.compID != "UNK" || $0.labelSeqID != nil })
+    }
+
+    @Test("author numbering may be negative and is still the default frame")
+    func negativeAuthorNumbering() throws {
+        let s = try MMCIFReader().read(try fixture("2rh1.cif"))
+        // The construct numbers its leading residues below 1.
+        #expect(s.residues.contains { ($0.authSeqID ?? 0) < 0 })
+        #expect(s.residues.first?.authSeqID == -6)
+    }
+
+    @Test("many label chains can sit behind one author chain")
+    func labelVersusAuthorChains() throws {
+        let s = try MMCIFReader().read(try fixture("2rh1.cif"))
+        let authors = Set(s.chains.map(\.authAsymID))
+        #expect(authors == ["A", "B"])
+        // Label chains split by entity, so there are far more of them.
+        #expect(s.chains.count > authors.count)
+        #expect(Set(s.chains.map(\.labelAsymID)).count == s.chains.count)
+        // Asking by author id returns every label chain under it.
+        #expect(s.chains(authAsymID: "A").count > 1)
+    }
+
+    @Test("every atom still maps to its own residue in a file with gaps")
+    func atomResidueConsistencyWithGaps() throws {
+        let s = try MMCIFReader().read(try fixture("2rh1.cif"))
+        for i in 0..<s.atomCount {
+            let ri = Int(s.atoms.residueIndex[i])
+            #expect(ri >= 0 && ri < s.residueCount)
+            #expect(s.residues[ri].atoms.contains(i), "atom \(i) outside residue \(ri)")
+            #expect(s.residues[ri].isObserved, "atom \(i) maps to an unobserved residue")
+        }
+    }
+}

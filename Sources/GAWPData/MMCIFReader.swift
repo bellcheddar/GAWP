@@ -34,6 +34,13 @@ public struct MMCIFReader {
         return try build(doc.first, fallbackID: fallbackID)
     }
 
+    /// Builds a Structure from an already-parsed document. BinaryCIF decodes to
+    /// the same document model, so both containers share one build path and
+    /// cannot drift apart.
+    public func read(_ doc: CIFDocument, fallbackID: String = "") throws -> Structure {
+        try build(doc.first, fallbackID: fallbackID)
+    }
+
     public func read(text: String, id fallbackID: String = "") throws -> Structure {
         let doc = try CIFDocument.parse(text)
         return try build(doc.first, fallbackID: fallbackID)

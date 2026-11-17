@@ -1,6 +1,7 @@
 import Foundation
 import GAWPGrammar
 import GAWPMigrate
+import GAWPData
 
 // gawp-cli — headless driver (BUILD.md task 1.15).
 // Subcommands: canon, parse, run, convert, bench, --version
@@ -18,6 +19,7 @@ func usage() -> Never {
       validate                 read statements on stdin, verify each is canonical
       convert <file.pml>       translate a PyMOL script to canonical GAWP
       automaton [out.json]     export the decoding automaton (LLM.md §2)
+      cif <file.cif|.bcif>     parse a structure and report what was read
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -98,6 +100,34 @@ do {
                   + "\(a.states.reduce(0) { $0 + $1.transitions.count }) transitions")
         } else {
             print(try a.json())
+        }
+
+    case "cif":
+        guard let path = rest.first else { usage() }
+        let url = URL(fileURLWithPath: path)
+        let isBinary = ["bcif", "bin"].contains(url.pathExtension.lowercased())
+        let s = isBinary
+            ? try BinaryCIFReader().read(contentsOf: url)
+            : try MMCIFReader().read(contentsOf: url)
+        print("\(s.id)\(s.title.map { " — " + $0 } ?? "")")
+        print("  container      \(isBinary ? "BinaryCIF" : "mmCIF")")
+        print("  atoms          \(s.atomCount)")
+        print("  residues       \(s.residueCount) "
+              + "(\(s.observedResidueCount) observed, \(s.unobservedResidueCount) unobserved)")
+        print("  chains         \(s.chains.count) "
+              + "[\(Set(s.chains.map(\.authAsymID)).sorted().joined(separator: " "))]")
+        print("  entities       \(s.entities.count)")
+        print("  components     \(s.components.count)")
+        print("  models         \(s.modelNumbers.count)")
+        if let a = s.defaultAssembly {
+            print("  assembly       \(a.id)"
+                  + (a.oligomericCount.map { " (\($0)-mer)" } ?? "")
+                  + " — \(a.gens.count) generator(s)")
+        }
+        if let first = s.residues.first, let last = s.residues.last {
+            // Author numbering is the default frame (GRAMMAR.md §9.1).
+            print("  author range   \(first.compID)\(first.authSeqID.map(String.init) ?? "?")"
+                  + " .. \(last.compID)\(last.authSeqID.map(String.init) ?? "?")")
         }
 
     case "diff":
