@@ -30,7 +30,7 @@ public enum EntityType: String, Sendable {
     }
 }
 
-public struct Entity: Sendable {
+public struct StructureEntity: Sendable {
     public let id: String
     public let type: EntityType
     public let description: String?
@@ -150,7 +150,7 @@ public struct Structure: Sendable {
     public let atoms: AtomTable
     public let residues: [Residue]
     public let chains: [Chain]
-    public let entities: [String: Entity]
+    public let entities: [String: StructureEntity]
     public let components: [String: ComponentRef]
     public let assemblies: [Assembly]
     public let operations: [String: SymmetryOperation]

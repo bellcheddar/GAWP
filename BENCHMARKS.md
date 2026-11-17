@@ -39,6 +39,79 @@ Append-only measurement log (BUILD.md R4). All figures measured on the build hos
 | W&B auth | `api.wandb.ai` in `~/.netrc` |
 | HF auth | user `Dellboy` |
 
-Pending in this phase: 1.9 mmCIF · 1.10 selection engine · 1.11 alignment ·
-1.12 `.pml` reader · 1.13 resolver and egress ledger · 1.14 FSM export ·
-1.16 MLX throughput · 1.17 base-model trial.
+### 2026-11-17 — host environment: iCloud eviction on the import path
+
+`import transformers` stalled indefinitely at **0% CPU**. transformers 5.x walks
+all of its own `.py` files at import to build an import structure; the venv sat
+under `~/Documents`, which iCloud Drive syncs and evicts to placeholders, so
+each of those files became a network fetch.
+
+| Item | Value |
+|---|---|
+| transformers `.py` files walked at import | 5,458 |
+| Measured read latency, evicted file | **806 ms** |
+| Implied cost of one `import transformers` | **~70 min**, at 0% CPU |
+| Same import, venv outside `~/Documents` | **1.7 s** |
+| Model weights / data / Swift sources | local and fast — only the venv was cold |
+
+Training survived it because mlx-lm touches a dozen of those files, not all of
+them. Fix: `UV_PROJECT_ENVIRONMENT=$HOME/.gawp-venv/ml`, exported by the
+training runners. **The old `ml/.venv` is left in place and should be deleted —
+it is a rebuildable artifact that is still syncing ~5,500 files to iCloud.**
+
+### 2026-11-17 — Phase 1 training, round 1 (both arms unusable)
+
+Recorded because both failures were silent, and the second was nearly accepted.
+
+| Item | Value |
+|---|---|
+| tokens/step (est. 4,096) | **~570** — statements are ~18 tokens |
+| s/step (est. 2.1–2.8) | **~1.7** |
+| tok/s (est. ~1,500) | **~330** instruct, **~480** base |
+| Effective TFLOPS (est. 15–20) | **~3.4** — launch-latency bound, not compute bound |
+| Wall clock per 2,000-iter run | ~57 min instruct, ~40 min base |
+
+**Round 1 was discarded for two independent reasons.**
+
+1. *The corpus split by pair, not by target.* 19,000 train pairs covered 5,155
+   targets, so **99.7% of held-out validation targets had been trained on**
+   (911/914) while prompts were 0% overlapping. Validation measured recall of a
+   memorised string, not composition. Both arms logged ~0.000 val loss, which
+   would have made gate G1 undecidable for reasons unrelated to the models.
+2. *The base arm diverged.* Loss spiked 2.87 → 4.31 by iter 50, collapsed to a
+   flat **1.31**, and never moved again over 1,900 further steps. The trained
+   adapter scored **0/25 exact** and emitted garbage (`loads 1abc as wild
+   type` plus a stray CJK scalar) while the **untrained** base model scored
+   **2/8**. Training made it strictly worse — a hyperparameter failure, not
+   evidence against base models.
+
+Round 2 therefore splits by target (valid) and by template (sealed test), and
+drops the base arm's learning rate 5× to 2e-5. Everything else is held constant.
+
+| Round 2 corpus | pairs | targets | templates |
+|---|---|---|---|
+| train | 14,375 | 3,554 | 28 |
+| valid (target-disjoint) | 1,271 | 308 | 22 |
+| test (template-disjoint, sealed) | 4,354 | 1,296 | 4 |
+
+Target overlap train/valid and train/test is **0**, asserted in the generator
+rather than warned about, because leakage is a silent failure.
+
+### 2026-11-17 — structure readers (task 1.9)
+
+| Item | Value |
+|---|---|
+| Fixtures parsed | `1ubq.cif`, `1crn.cif`, `2rh1.cif`, `1ubq.bcif` |
+| BinaryCIF vs mmCIF, same entry | **all 660 atoms agree** on x/y/z, B, element, name, altloc; residues agree in both numbering frames |
+| 2RH1 unobserved residues | **58 of 565** detected from `pdbx_poly_seq_scheme` |
+| 2RH1 numbering | author range starts at **−6**; **18 label chains behind 2 author chains** |
+| Test assertions | 96 in 16 suites |
+
+Two reader bugs worth remembering, both silent rather than loud: a `loop_`
+directly following another loop's body was dropped (the token ending a loop body
+was discarded instead of re-dispatched), and splicing unobserved residues
+renumbered the residue list while the atom table held residue *indices*, so
+every atom pointed at its neighbour's residue.
+
+Pending in this phase: 1.10 selection engine · 1.11 alignment ·
+1.13 resolver and egress ledger · 1.17 round-2 evaluation and gate G1.

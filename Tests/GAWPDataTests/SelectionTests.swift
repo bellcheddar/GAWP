@@ -1,0 +1,274 @@
+import Testing
+import Foundation
+import GAWPGrammar
+@testable import GAWPData
+
+private func cif(_ name: String) throws -> Structure {
+    var dir = URL(fileURLWithPath: #filePath)
+    dir.deleteLastPathComponent(); dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
+    return try MMCIFReader().read(
+        contentsOf: dir.appendingPathComponent("fixtures/cif/\(name)"))
+}
+
+/// Resolves a statement's object the way the app will: parse, then select.
+/// Goes through the ObjectPhrase rather than the NounPhrase, because an object
+/// can also be a bare reference ("the interface", a named selection).
+private func select(_ text: String, _ s: Structure) throws -> Selection {
+    let st = try Canon.parse(text)
+    guard let object = st.object else {
+        throw SelectionError.unresolvedReference("statement has no object")
+    }
+    return try SelectionEngine(structure: s).resolve(object)
+}
+
+@Suite("Selection bitset")
+struct SelectionBitsetTests {
+
+    @Test("set algebra, including the complement's tail bits")
+    func algebra() {
+        var a = Selection(universe: 70)      // deliberately not a multiple of 64
+        a.insert(0); a.insert(5); a.insert(69)
+        #expect(a.count == 3)
+        #expect(a.atomIndices == [0, 5, 69])
+
+        var b = Selection(universe: 70)
+        b.insert(5); b.insert(10)
+        #expect(a.intersection(b).atomIndices == [5])
+        #expect(a.union(b).atomIndices == [0, 5, 10, 69])
+        #expect(a.subtracting(b).atomIndices == [0, 69])
+
+        // The complement must not include indices past the universe, which is
+        // where a bitset quietly invents atoms.
+        #expect(a.inverted().count == 70 - 3)
+        #expect(!a.inverted().contains(69))
+        #expect(a.inverted().atomIndices.allSatisfy { $0 < 70 })
+    }
+
+    @Test("out-of-range indices are ignored, not trapped")
+    func bounds() {
+        var a = Selection(universe: 8)
+        a.insert(-1); a.insert(100)
+        #expect(a.isEmpty)
+        #expect(!a.contains(100))
+    }
+}
+
+@Suite("Neighbour grid")
+struct NeighbourGridTests {
+
+    /// The grid is an optimisation, so it is checked against the definition:
+    /// an O(n^2) sweep over every pair. Any disagreement is a wrong picture.
+    @Test("grid agrees with brute force on a real structure")
+    func matchesBruteForce() throws {
+        let s = try cif("1ubq.cif")
+        let grid = NeighbourGrid(x: s.atoms.x, y: s.atoms.y, z: s.atoms.z,
+                                 atoms: Array(0..<s.atomCount), cellSize: 6.0)
+        for probe in [0, 100, 341, 500, 659] {
+            for radius in [Float(2.0), 4.0, 6.0] {
+                let got = Set(grid.neighbours(ofX: s.atoms.x[probe], s.atoms.y[probe],
+                                              s.atoms.z[probe], radius: radius))
+                var want = Set<Int>()
+                for i in 0..<s.atomCount {
+                    let dx = s.atoms.x[i] - s.atoms.x[probe]
+                    let dy = s.atoms.y[i] - s.atoms.y[probe]
+                    let dz = s.atoms.z[i] - s.atoms.z[probe]
+                    if dx * dx + dy * dy + dz * dz <= radius * radius { want.insert(i) }
+                }
+                #expect(got == want, "probe \(probe) at \(radius) Å")
+            }
+        }
+    }
+}
+
+@Suite("Selection engine")
+struct SelectionEngineTests {
+
+    @Test("entity nouns pick the right atoms")
+    func entities() throws {
+        let s = try cif("1ubq.cif")
+        // 1ubq: 602 protein atoms, 58 ordered waters, 660 total.
+        #expect(try select("select water", s).count == 58)
+        #expect(try select("select the protein", s).count == 602)
+        #expect(try select("select atoms", s).count == 660)
+        // No hydrogens in a 1.8 Å X-ray structure.
+        #expect(try select("select hydrogens", s).isEmpty)
+
+        // Backbone plus sidechains must partition the protein exactly: every
+        // protein atom is one or the other, and none is both.
+        let prot = try select("select the protein", s)
+        let bb = try select("select backbone", s)
+        let sc = try select("select sidechains", s)
+        #expect(bb.union(sc) == prot)
+        #expect(bb.intersection(sc).isEmpty)
+    }
+
+    @Test("chain scope resolves by author id")
+    func chainScope() throws {
+        let s = try cif("2rh1.cif")
+        let a = try select("select atoms in chain A", s)
+        let b = try select("select atoms in chain B", s)
+        #expect(!a.isEmpty)
+        #expect(!b.isEmpty)
+        #expect(a.intersection(b).isEmpty)
+        #expect(a.union(b).count == s.atomCount)
+        // An author chain spans several label chains, so this is not 1:1.
+        #expect(s.chains(authAsymID: "A").count > 1)
+    }
+
+    @Test("a residue range uses author numbering")
+    func range() throws {
+        let s = try cif("1ubq.cif")
+        let sel = try select("select residues from 10 to 50", s)
+        let residues = s.residueIndices(of: sel)
+        #expect(residues.count == 41)
+        for r in residues {
+            let n = try #require(s.residues[r].authSeqID)
+            #expect(n >= 10 && n <= 50)
+        }
+    }
+
+    @Test("within is a residue-level test for a residue noun, atom-level for atoms")
+    func granularity() throws {
+        let s = try cif("1ubq.cif")
+        // Picking a water as the target gives a small, checkable shell.
+        let byResidue = try select("select residues within 4 Å of HOH", s)
+        let byAtom = try select("select atoms within 4 Å of HOH", s)
+        // Residue granularity grows the set to whole residues, so it is a
+        // superset of the atom-level answer.
+        #expect(byAtom.count <= byResidue.count)
+        #expect(byAtom.subtracting(byResidue).isEmpty)
+        // And every residue-level atom belongs to a residue with an atom in range.
+        #expect(byResidue == s.expandedToResidues(byAtom))
+    }
+
+    @Test("within is verified against an explicit distance computation")
+    func withinIsCorrect() throws {
+        let s = try cif("1ubq.cif")
+        let engine = SelectionEngine(structure: s)
+        let st = try Canon.parse("select atoms within 5 Å of HOH")
+        let got = try engine.resolve(try #require(st.object?.nounPhrase))
+
+        let waters = (0..<s.atomCount).filter { s.residue(ofAtom: $0).compID == "HOH" }
+        var want = Set<Int>()
+        for w in waters {
+            for i in 0..<s.atomCount {
+                let dx = s.atoms.x[i] - s.atoms.x[w]
+                let dy = s.atoms.y[i] - s.atoms.y[w]
+                let dz = s.atoms.z[i] - s.atoms.z[w]
+                if dx * dx + dy * dy + dz * dz <= 25.0 { want.insert(i) }
+            }
+        }
+        #expect(Set(got.atomIndices) == want)
+    }
+
+    @Test("beyond is the exact complement of within at the same granularity")
+    func beyondComplementsWithin() throws {
+        let s = try cif("1ubq.cif")
+        let within = try select("select residues within 6 Å of HOH", s)
+        let beyond = try select("select residues more than 6 Å from HOH", s)
+        #expect(within.intersection(beyond).isEmpty)
+        #expect(within.union(beyond).count == s.atomCount)
+    }
+
+    @Test("negation subtracts rather than inverting the whole set")
+    func negation() throws {
+        let s = try cif("1ubq.cif")
+        let all = try select("select residues", s)
+        let inRange = try select("select residues from 10 to 50", s)
+        let notInRange = try select("select residues not from 10 to 50", s)
+        #expect(inRange.intersection(notInRange).isEmpty)
+        #expect(inRange.union(notInRange) == all)
+    }
+
+    @Test("implicit AND composes filters")
+    func implicitAnd() throws {
+        let s = try cif("1ubq.cif")
+        let both = try select("select residues from 1 to 40 within 6 Å of HOH", s)
+        let a = try select("select residues from 1 to 40", s)
+        let b = try select("select residues within 6 Å of HOH", s)
+        #expect(both == a.intersection(b))
+    }
+
+    @Test("chemistry flags select by residue identity")
+    func flags() throws {
+        let s = try cif("1ubq.cif")
+        let hydrophobic = try select("select hydrophobic residues", s)
+        for r in s.residueIndices(of: hydrophobic) {
+            #expect(ResidueChemistry.hydrophobic.contains(s.residues[r].compID))
+        }
+        let charged = try select("select charged residues", s)
+        #expect(!charged.isEmpty)
+        // Ubiquitin's aromatics, counted from the fixture: Phe4, Phe45,
+        // Tyr59, His68. No tryptophan.
+        let aromatic = try select("select aromatic residues", s)
+        #expect(s.residueIndices(of: aromatic).count == 4)
+    }
+
+    @Test("a property filter compares a residue's mean, not each atom")
+    func propertyFilter() throws {
+        let s = try cif("1ubq.cif")
+        let sel = try select("select residues with B-factor above 20", s)
+        for r in s.residueIndices(of: sel) {
+            let atoms = s.residues[r].atoms
+            let mean = atoms.reduce(Float(0)) { $0 + s.atoms.bFactor[$1] } / Float(atoms.count)
+            #expect(mean > 20)
+        }
+        // Atom granularity compares each atom instead.
+        let byAtom = try select("select atoms with B-factor above 20", s)
+        for a in byAtom.atomIndices { #expect(s.atoms.bFactor[a] > 20) }
+    }
+
+    @Test("touching is a van der Waals contact, not a centre distance")
+    func touching() throws {
+        let s = try cif("1ubq.cif")
+        let sel = try select("select residues touching HOH", s)
+        #expect(!sel.isEmpty)
+        // A contact set must be tighter than a 5 Å centre-distance shell.
+        let shell = try select("select residues within 5 Å of HOH", s)
+        #expect(sel.count < shell.count)
+        // The target itself is excluded.
+        let waters = try select("select water", s)
+        #expect(sel.intersection(waters).isEmpty)
+    }
+
+    @Test("what GAWP cannot compute yet fails loudly")
+    func unsupported() throws {
+        let s = try cif("1ubq.cif")
+        // Secondary structure needs an assignment pass; an empty selection here
+        // would silently draw nothing instead of saying so.
+        #expect(throws: SelectionError.self) { _ = try select("select helices", s) }
+        #expect(throws: SelectionError.self) { _ = try select("select the interface", s) }
+        #expect(throws: SelectionError.self) {
+            _ = try select("select conserved residues", s)
+        }
+        // A property the file does not carry is refused, not approximated.
+        #expect(throws: SelectionError.self) {
+            _ = try select("select residues with conservation above 5", s)
+        }
+        // A name that is not in the structure.
+        #expect(throws: SelectionError.self) {
+            _ = try select("select residues within 4 Å of ZZZ", s)
+        }
+    }
+
+    @Test("a distance beyond the grid cutoff is refused, not silently wrong")
+    func gridCutoff() throws {
+        let s = try cif("1ubq.cif")
+        // The grid is built with 12 Å cells; a larger query would miss atoms.
+        #expect(throws: SelectionError.self) {
+            _ = try select("select residues within 20 Å of HOH", s)
+        }
+    }
+
+    @Test("selections work on a structure with unobserved residues")
+    func withGaps() throws {
+        let s = try cif("2rh1.cif")
+        let prot = try select("select the protein", s)
+        // No atom of an unobserved residue can be selected, because there are none.
+        for r in s.residueIndices(of: prot) {
+            #expect(s.residues[r].isObserved)
+        }
+        let lig = try select("select the ligand", s)
+        #expect(!lig.isEmpty)
+    }
+}

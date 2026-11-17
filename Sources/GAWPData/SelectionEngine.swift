@@ -1,0 +1,424 @@
+// NounPhrase -> Selection.
+//
+// The engine is the only place that turns parsed grammar into atom indices, so
+// it is also the only place that decides granularity. That decision is made by
+// the NOUN, which is the whole point of `GRAMMAR.md` §5: `atoms within 4 Å of
+// ATP` is a set of atoms, `residues within 4 Å of ATP` is a set of residues,
+// and the user picks which by saying which. PyMOL makes you remember `byres`.
+//
+// Filters compose by implicit AND (`GRAMMAR.md` §5.2) and each may be negated
+// on its own. Nested booleans are not expressible, so there is no tree to walk
+// here — just a fold over a list.
+
+import Foundation
+import GAWPGrammar
+
+public enum SelectionError: Error, CustomStringConvertible, Equatable {
+    case unsupportedEntity(String)
+    case unsupportedFilter(String)
+    case unresolvedReference(String)
+    case propertyNotLoaded(String)
+    case malformedOperand(filter: String, operand: String)
+
+    public var description: String {
+        switch self {
+        case .unsupportedEntity(let e):
+            "'\(e)' needs data GAWP has not computed yet"
+        case .unsupportedFilter(let f):
+            "the filter '\(f)' needs data GAWP has not computed yet"
+        case .unresolvedReference(let r):
+            "nothing in this structure is called '\(r)'"
+        case .propertyNotLoaded(let p):
+            "this structure carries no \(p) values"
+        case .malformedOperand(let f, let o):
+            "filter '\(f)' got an operand it cannot read: '\(o)'"
+        }
+    }
+}
+
+public struct SelectionEngine {
+    public let structure: Structure
+    /// Named selections from `call that X` (`GRAMMAR.md` §4).
+    public var named: [String: Selection]
+    /// Grid cell size, and so the largest distance a single query may use.
+    private let gridCutoff: Float = 12.0
+    private let grid: NeighbourGrid
+
+    public init(structure: Structure, named: [String: Selection] = [:]) {
+        self.structure = structure
+        self.named = named
+        self.grid = NeighbourGrid(x: structure.atoms.x, y: structure.atoms.y,
+                                  z: structure.atoms.z,
+                                  atoms: Array(0..<structure.atomCount),
+                                  cellSize: gridCutoff)
+    }
+
+    // MARK: - entry
+
+    public func resolve(_ np: NounPhrase) throws -> Selection {
+        var base = try baseSet(np.entity)
+        let granular = Self.isResidueGranular(np.entity)
+
+        // An explicit list is a union of names: `chains A and B`.
+        if !np.list.isEmpty {
+            var union = Selection(universe: structure.atomCount)
+            for name in np.list {
+                union = union.union(try reference(name, hint: np.entity))
+            }
+            base = base.intersection(union)
+        }
+
+        for f in np.filters {
+            let pass = try apply(f, to: base, granular: granular)
+            base = f.negated ? base.subtracting(pass) : base.intersection(pass)
+        }
+        return base
+    }
+
+    public func resolve(_ object: ObjectPhrase) throws -> Selection {
+        switch object {
+        case .noun(let n): return try resolve(n)
+        case .reference(let r), .literal(let r):
+            if let s = named[r.lowercased()] { return s }
+            return try reference(r, hint: nil)
+        }
+    }
+
+    // MARK: - entities
+
+    /// Whether the noun names residues or atoms. This is what makes `byres`
+    /// unnecessary in GAWP.
+    static func isResidueGranular(_ e: Entity) -> Bool {
+        switch e {
+        case .atoms, .hydrogens, .metals: false
+        default: true
+        }
+    }
+
+    private func baseSet(_ entity: Entity) throws -> Selection {
+        let s = structure
+        switch entity {
+        case .atoms, .residues, .chains:
+            return Selection.all(universe: s.atomCount)
+
+        case .protein:
+            return s.selection { isPolymerAminoAcid(s.residue(ofAtom: $0)) }
+
+        case .water:
+            return s.selection { ["HOH", "DOD", "WAT"].contains(s.residue(ofAtom: $0).compID) }
+
+        case .hydrogens:
+            return s.selection { s.atoms.elementZ[$0] == 1 }
+
+        case .metals:
+            return s.selection { Self.metals.contains(s.atoms.elementZ[$0]) }
+
+        case .ligand:
+            // A ligand is what is left once polymer, water, hydrogens and the
+            // crystallisation additives are set aside. `SYMMETRY_MAPS.md` keeps
+            // additives separable rather than silently hidden, so they are
+            // excluded here but remain selectable by name.
+            return s.selection { a in
+                let r = s.residue(ofAtom: a)
+                guard !isPolymerAminoAcid(r) else { return false }
+                guard !["HOH", "DOD", "WAT"].contains(r.compID) else { return false }
+                guard !Self.metals.contains(s.atoms.elementZ[a]) else { return false }
+                guard !Self.additives.contains(r.compID) else { return false }
+                return s.atoms.isHetatm[a]
+            }
+
+        case .sidechains:
+            return s.selection { a in
+                let r = s.residue(ofAtom: a)
+                guard isPolymerAminoAcid(r) else { return false }
+                return !ResidueChemistry.backboneAtoms.contains(s.atomName(a))
+            }
+
+        case .backbone:
+            return s.selection { a in
+                let r = s.residue(ofAtom: a)
+                guard isPolymerAminoAcid(r) else { return false }
+                return ResidueChemistry.backboneAtoms.contains(s.atomName(a))
+            }
+
+        // Secondary structure needs an assignment pass (DSSP-equivalent), and
+        // interfaces and pockets need a computed surface. Both are Phase 2
+        // (`RENDERER.md`, `ANNOTATION.md` layer ②). Failing loudly here is
+        // better than quietly returning nothing and drawing an empty picture.
+        case .helices, .sheets, .loops:
+            throw SelectionError.unsupportedEntity(entity.canonical)
+        case .interface, .pocket:
+            throw SelectionError.unsupportedEntity(entity.canonical)
+
+        // Session-level nouns: these name structures, not parts of one.
+        case .structures, .predictions, .models, .frames, .seeds, .classes, .both:
+            throw SelectionError.unsupportedEntity(entity.canonical)
+        }
+    }
+
+    private func isPolymerAminoAcid(_ r: Residue) -> Bool {
+        if let e = structure.entities[r.entityID] { return e.type == .polymer }
+        return ComponentRef.standard.contains(r.compID)
+    }
+
+    /// Entity phrases that may appear as the target of a distance filter.
+    static let targetPhrases: [String: Entity] = [
+        "the ligand": .ligand, "ligand": .ligand,
+        "the protein": .protein, "protein": .protein,
+        "water": .water, "waters": .water,
+        "hydrogens": .hydrogens, "metals": .metals,
+        "sidechains": .sidechains, "backbone": .backbone,
+        "the interface": .interface, "the pocket": .pocket,
+    ]
+
+    static let metals: Set<UInt8> = [3,11,12,19,20,25,26,27,28,29,30,42,47,48,55,56,80]
+    /// Common crystallisation and cryo additives. Excluded from `the ligand`
+    /// but still selectable by name, because `SYMMETRY_MAPS.md` requires
+    /// additives to be separable rather than silently dropped.
+    ///
+    /// The line is drawn at "did the crystallographer add this to get crystals".
+    /// Cholesterol (CLR) and glycans (GLC/NAG) stay on the ligand side: they are
+    /// part of the biology of a membrane receptor, not bench chemistry. This is
+    /// a convention, and a user who disagrees can name the component directly.
+    static let additives: Set<String> = [
+        "GOL","EDO","PEG","PG4","PGE","SO4","PO4","ACT","ACY","DMS","MPD","TRS",
+        "EPE","IMD","CIT","MES","FMT","NO3","BU1","BU2","ACM","MOH","IPA","TLA",
+        "CL","BR","IOD","NA","K","MG","CA","ZN","UNX","UNL",
+    ]
+
+    // MARK: - filters
+
+    private func apply(_ f: Filter, to base: Selection,
+                       granular: Bool) throws -> Selection {
+        let s = structure
+        switch f.kind {
+
+        case .inScope:
+            // `in chain A`, `in the mutant`. Chain scope is all we can resolve
+            // against one structure; a structure scope is a session concern.
+            return try reference(f.operands[0], hint: .chains)
+
+        case .named:
+            return try reference(f.operands[0], hint: nil)
+
+        case .range:
+            guard let lo = Int(f.operands[0]), let hi = Int(f.operands[1]) else {
+                throw SelectionError.malformedOperand(filter: f.canonical,
+                                                      operand: f.operands.joined(separator: " "))
+            }
+            // Author numbering is the default frame (`GRAMMAR.md` §9.1).
+            return s.selection { a in
+                guard let n = s.residue(ofAtom: a).authSeqID else { return false }
+                return n >= min(lo, hi) && n <= max(lo, hi)
+            }
+
+        case .within, .beyond:
+            let d = try distance(f.operands[0], f)
+            let target = try reference(f.operands[1], hint: nil)
+            let near = try withinDistance(d, of: target, granular: granular)
+            // `beyond` is the complement of `within` over the SAME granularity,
+            // so a residue with one atom inside the shell is not also outside it.
+            return f.kind == .within ? near : near.inverted()
+
+        case .touching:
+            // Contact, not centre distance: two atoms touch when their van der
+            // Waals spheres do, plus a small tolerance. `SYMMETRY_MAPS.md`
+            // freezes the tolerance so a figure is reproducible.
+            let target = try reference(f.operands[0], hint: nil)
+            return try contacting(target, tolerance: 0.5, granular: granular)
+
+        case .withProperty:
+            return try property(f, granular: granular)
+
+        case .flag:
+            return try flag(f.operands[0], base: base, granular: granular)
+
+        // These compare structures, so they need the session's other structures
+        // and the frozen chain correspondence from task 1.11. Not resolvable
+        // against one structure, and saying so is better than guessing.
+        case .ofStructure, .thatMoved, .mutatedFrom, .presentIn, .missingFrom,
+             .equivalent, .atMember, .when, .byProperty:
+            throw SelectionError.unsupportedFilter(f.canonical)
+        }
+    }
+
+    private func distance(_ measure: String, _ f: Filter) throws -> Float {
+        // Measures arrive canonicalised as "5 Å" / "4.5 Å".
+        let numeric = measure.split(separator: " ").first.map(String.init) ?? measure
+        guard let v = Float(numeric) else {
+            throw SelectionError.malformedOperand(filter: f.canonical, operand: measure)
+        }
+        guard v <= gridCutoff else {
+            throw SelectionError.malformedOperand(
+                filter: f.canonical,
+                operand: "\(measure) exceeds the \(Int(gridCutoff)) Å neighbour-grid cutoff")
+        }
+        return v
+    }
+
+    private func withinDistance(_ d: Float, of target: Selection,
+                                granular: Bool) throws -> Selection {
+        let s = structure
+        var hit = Selection(universe: s.atomCount)
+        for t in target.atomIndices {
+            for n in grid.neighbours(ofX: s.atoms.x[t], s.atoms.y[t], s.atoms.z[t], radius: d) {
+                hit.insert(n)
+            }
+        }
+        return granular ? s.expandedToResidues(hit) : hit
+    }
+
+    private func contacting(_ target: Selection, tolerance: Float,
+                            granular: Bool) throws -> Selection {
+        let s = structure
+        var hit = Selection(universe: s.atomCount)
+        for t in target.atomIndices {
+            let rt = Element.radius(z: s.atoms.elementZ[t])
+            // Query at the largest possible contact distance, then test exactly.
+            let probe = min(rt + 2.1 + tolerance, gridCutoff)
+            for n in grid.neighbours(ofX: s.atoms.x[t], s.atoms.y[t], s.atoms.z[t],
+                                     radius: probe) {
+                let dx = s.atoms.x[n] - s.atoms.x[t]
+                let dy = s.atoms.y[n] - s.atoms.y[t]
+                let dz = s.atoms.z[n] - s.atoms.z[t]
+                let limit = rt + Element.radius(z: s.atoms.elementZ[n]) + tolerance
+                if dx * dx + dy * dy + dz * dz <= limit * limit { hit.insert(n) }
+            }
+        }
+        hit = hit.subtracting(target)
+        return granular ? s.expandedToResidues(hit) : hit
+    }
+
+    private func property(_ f: Filter, granular: Bool) throws -> Selection {
+        let s = structure
+        let name = f.operands[0]
+        let above = f.operands[1] == "above"
+        guard let threshold = Float(f.operands[2].split(separator: " ").first.map(String.init)
+                                    ?? f.operands[2]) else {
+            throw SelectionError.malformedOperand(filter: f.canonical, operand: f.operands[2])
+        }
+
+        // pLDDT is written into the B-factor column by AlphaFold, so the two
+        // share a source but NOT a meaning: high B is bad, high pLDDT is good.
+        // Conflating them would inverse a ramp, so each is named separately and
+        // anything GAWP has not loaded is refused rather than approximated.
+        let values: [Float]
+        switch name {
+        case "B-factor", "pLDDT": values = s.atoms.bFactor
+        case "occupancy":         values = s.atoms.occupancy
+        default: throw SelectionError.propertyNotLoaded(name)
+        }
+
+        if !granular {
+            return s.selection { above ? values[$0] > threshold : values[$0] < threshold }
+        }
+        // For a residue-granular noun the residue's MEAN is compared, not each
+        // atom: "residues with B-factor above 50" is a statement about residues.
+        var out = Selection(universe: s.atomCount)
+        for r in s.residues where !r.atoms.isEmpty {
+            var sum: Float = 0
+            for a in r.atoms { sum += values[a] }
+            let mean = sum / Float(r.atoms.count)
+            if above ? mean > threshold : mean < threshold {
+                for a in r.atoms { out.insert(a) }
+            }
+        }
+        return out
+    }
+
+    private func flag(_ word: String, base: Selection,
+                      granular: Bool) throws -> Selection {
+        let s = structure
+        func byResidueName(_ set: Set<String>) -> Selection {
+            s.selection { set.contains(s.residue(ofAtom: $0).compID) }
+        }
+        switch word {
+        case "hydrophobic": return byResidueName(ResidueChemistry.hydrophobic)
+        case "charged":     return byResidueName(ResidueChemistry.charged)
+        case "polar":       return byResidueName(ResidueChemistry.polar)
+        case "aromatic":    return byResidueName(ResidueChemistry.aromatic)
+
+        case "buried", "exposed":
+            // A neighbour count, not a solvent-accessible surface. It ranks
+            // residues the same way SASA does for the clear cases and differs
+            // at the margin, so it is labelled a derived annotation
+            // (`ANNOTATION.md` layer ②) and will be replaced by a real SASA in
+            // Phase 2 rather than left to look like a measurement.
+            let threshold = 26
+            var out = Selection(universe: s.atomCount)
+            for r in s.residues where !r.atoms.isEmpty {
+                var cx: Float = 0, cy: Float = 0, cz: Float = 0
+                for a in r.atoms { cx += s.atoms.x[a]; cy += s.atoms.y[a]; cz += s.atoms.z[a] }
+                let n = Float(r.atoms.count)
+                let near = grid.neighbours(ofX: cx / n, cy / n, cz / n, radius: 8.0)
+                    .filter { s.atoms.elementZ[$0] != 1 && Int(s.atoms.residueIndex[$0]) != r.chainIndex }
+                let buried = near.count >= threshold
+                if buried == (word == "buried") {
+                    for a in r.atoms { out.insert(a) }
+                }
+            }
+            return out
+
+        // Conservation, variability and flexibility are transferred or computed
+        // annotations, not properties of coordinates (`ANNOTATION.md` layers ②
+        // and ③). `clashing` needs the validation report.
+        case "conserved", "variable", "flexible", "rigid", "clashing":
+            throw SelectionError.unsupportedFilter(word)
+        default:
+            throw SelectionError.unsupportedFilter(word)
+        }
+    }
+
+    // MARK: - references
+
+    /// Resolves a name that appeared inside a filter: a chain, a component, a
+    /// named selection, or an entity phrase.
+    private func reference(_ raw: String, hint: Entity?) throws -> Selection {
+        let s = structure
+        let text = raw.trimmingCharacters(in: .whitespaces)
+        let lower = text.lowercased()
+
+        if let n = named[lower] { return n }
+
+        // "chain A", "chains A and B"
+        if lower.hasPrefix("chain ") || lower.hasPrefix("chains ") {
+            let ids = text.split(separator: " ").dropFirst()
+                .map { String($0) }.filter { $0 != "and" && $0 != "," }
+                .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",")) }
+            var out = Selection(universe: s.atomCount)
+            var matched = false
+            for id in ids {
+                let sel = s.selection { a in
+                    s.chains[s.residue(ofAtom: a).chainIndex].authAsymID == id
+                }
+                if !sel.isEmpty { matched = true }
+                out = out.union(sel)
+            }
+            guard matched else { throw SelectionError.unresolvedReference(text) }
+            return out
+        }
+
+        // An entity phrase used as a target: "the ligand", "the protein", "water".
+        // Only the phrases that can name a target are listed; the grammar's full
+        // synonym table is its own business and stays behind its module.
+        if let e = Self.targetPhrases[lower] {
+            return try baseSet(e)
+        }
+
+        // A component id: ATP, HEM, HOH. Case-insensitive because users type
+        // `atp` and the PDB stores `ATP`.
+        let upper = text.uppercased()
+        if s.components[upper] != nil || s.residues.contains(where: { $0.compID == upper }) {
+            let sel = s.selection { s.residue(ofAtom: $0).compID == upper }
+            if !sel.isEmpty { return sel }
+        }
+
+        // A bare chain id, when the hint says chains: `in A`.
+        if hint == .chains, text.count <= 4 {
+            let sel = s.selection { s.chains[s.residue(ofAtom: $0).chainIndex].authAsymID == text }
+            if !sel.isEmpty { return sel }
+        }
+
+        throw SelectionError.unresolvedReference(text)
+    }
+}

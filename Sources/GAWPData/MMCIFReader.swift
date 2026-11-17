@@ -191,7 +191,7 @@ public struct MMCIFReader {
 
     // MARK: - categories
 
-    private func readEntities(_ b: CIFDataBlock) -> [String: Entity] {
+    private func readEntities(_ b: CIFDataBlock) -> [String: StructureEntity] {
         var seqs: [String: String] = [:]
         if let p = b["entity_poly"] {
             for r in 0..<p.rowCount {
@@ -202,11 +202,11 @@ public struct MMCIFReader {
                 }
             }
         }
-        var out: [String: Entity] = [:]
+        var out: [String: StructureEntity] = [:]
         guard let e = b["entity"] else { return out }
         for r in 0..<e.rowCount {
             guard let id = e.string("id", r) else { continue }
-            out[id] = Entity(id: id,
+            out[id] = StructureEntity(id: id,
                              type: EntityType(cif: e.string("type", r)),
                              description: e.string("pdbx_description", r),
                              sequence: seqs[id])

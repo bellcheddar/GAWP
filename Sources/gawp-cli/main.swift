@@ -20,6 +20,7 @@ func usage() -> Never {
       convert <file.pml>       translate a PyMOL script to canonical GAWP
       automaton [out.json]     export the decoding automaton (LLM.md §2)
       cif <file.cif|.bcif>     parse a structure and report what was read
+      select <file> <phrase>   resolve a selection against a structure
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -128,6 +129,35 @@ do {
             // Author numbering is the default frame (GRAMMAR.md §9.1).
             print("  author range   \(first.compID)\(first.authSeqID.map(String.init) ?? "?")"
                   + " .. \(last.compID)\(last.authSeqID.map(String.init) ?? "?")")
+        }
+
+    case "select":
+        guard rest.count >= 2 else { usage() }
+        let url = URL(fileURLWithPath: rest[0])
+        let structure = ["bcif", "bin"].contains(url.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: url)
+            : try MMCIFReader().read(contentsOf: url)
+        let phrase = rest.dropFirst().joined(separator: " ")
+        // Accept either a bare noun phrase or a whole statement.
+        let statement = try Canon.parse(
+            phrase.hasPrefix("select ") ? phrase : "select " + phrase)
+        guard let object = statement.object else { usage() }
+        let engine = SelectionEngine(structure: structure)
+        let sel = try engine.resolve(object)
+        let residues = structure.residueIndices(of: sel)
+        print("\(statement.render())")
+        print("  atoms          \(sel.count) of \(structure.atomCount)")
+        print("  residues       \(residues.count) of \(structure.residueCount)")
+        let attrs = structure.renderAttributes(visible: sel)
+        print("  GPU resident   \(attrs.residentBytes) bytes "
+              + "(\(String(format: "%.1f", Double(attrs.residentBytes) / Double(max(structure.atomCount, 1)))) B/atom)")
+        let shown = residues.prefix(8).map {
+            structure.residues[$0].label(
+                chainID: structure.chains[structure.residues[$0].chainIndex].authAsymID)
+        }
+        if !shown.isEmpty {
+            print("  first          \(shown.joined(separator: " "))"
+                  + (residues.count > 8 ? " …" : ""))
         }
 
     case "diff":
