@@ -1,0 +1,564 @@
+# GAWP Command Grammar — Specification v0.1
+
+**GAWP** · Graphical Atomic Workbench for Proteins
+Status: design draft · 2026-11-17 · Marc C. Deller
+
+---
+
+## 0. Thesis
+
+The command language is plain English that a **parser** handles deterministically.
+The LLM authors it; the LLM never executes it.
+
+Everything in this document follows from one goal: a `.gawp` script must be
+simultaneously **readable prose** and an **exact machine record** — reproducible
+byte-for-byte in ten years, offline, with no model present.
+
+---
+
+## 1. Why not PyMOL / ChimeraX
+
+```
+select site, byres (polymer.protein within 5 of (resn ATP and not elem H))
+```
+
+Seven specific failures:
+
+| # | Sin | Consequence |
+|---|-----|-------------|
+| 1 | Punctuation soup (`,` `()` `.`) | unreadable to newcomers |
+| 2 | `,` overloaded — arg separator *and* name delimiter, position-dependent | silent misparse |
+| 3 | Cryptic stems — `resn`/`resi`/`elem`/`byres`/`polymer.protein` | memorisation tax |
+| 4 | Mixed fixity — `byres(...)` wraps, `within 5 of` infixes | no mental model |
+| 5 | Boolean precedence without parens | **silently wrong selections** |
+| 6 | Hidden state — meaning depends on which objects are loaded/enabled | scripts not portable |
+| 7 | Untyped — errors surface as empty selections, not messages | undebuggable |
+
+The **verbs were never the problem**. `show` / `hide` / `color` are fine.
+The problem is the **noun phrases**. That is where this grammar spends its budget.
+
+ChimeraX's `#1.2/A:45-67@CA` is tighter but is a *path specifier* — dense,
+learnable, opaque, and it leaks the data model into the user's face.
+
+---
+
+## 2. Architecture — two tiers, mandatory echo
+
+| Tier | Input | Handled by | Deterministic |
+|------|-------|-----------|---------------|
+| **1 Canonical** | controlled English | plain parser, **no model** | yes, forever |
+| **2 Freeform** | anything the user says | small LLM normalises to Tier 1 | model-dependent, **always echoed** |
+
+Controlled natural language = a formal grammar whose terminals are English words.
+Reads like prose, parses like code. Precedent: Gherkin, SQL, **Inform 7**.
+
+### The AppleScript trap
+AppleScript reads like English and is miserable, because you can never predict
+*which* English works and there is no visible canonical form to learn from.
+
+GAWP avoids it by **always echoing the canonical line**. The user learns the
+dialect by osmosis. The model proposes; the script records.
+
+### Consequences
+- scripts replay identically with no model, offline, on any hardware
+- scripts are verifiable by reading — no inference required
+- the model can be swapped or upgraded freely; scripts never rot
+- any claim the model makes must come from a tool call, with provenance
+
+### Input ergonomics
+Abbreviate on input, prose on output. Experts must not feel patronised.
+
+```
+you type:     h wat >5 of lig
+script says:  hide water more than 5 Å from the ligand
+```
+
+Units canonicalise too: `5A`, `5 ang`, `5 angstroms` → `5 Å`.
+British and American spellings both accepted (`colour`/`color`); canonical is
+whichever the user's locale prefers, stored consistently per-script.
+
+---
+
+## 3. Sentence shape
+
+```
+VERB  the THING  [as STYLE]  [in COLOUR]  [with MODIFIER]  [over FRAME-SCOPE]
+```
+
+```ebnf
+statement     := verb object-phrase? modifier* frame-scope? comment?
+              |  "call that" name
+              |  "call those" name
+              |  "re-resolve" name
+
+comment       := "#" text
+```
+
+One statement per line. Indent to continue a noun phrase:
+
+```
+select charged residues in chain A
+    within 8 Å of the ligand
+    not buried
+call that the rim
+```
+
+---
+
+## 4. Verbs — closed set of 16
+
+| Verb | Shape |
+|------|-------|
+| `load` | `load 1abc` · `load mutant.cif as the mutant` · `load x.pdb with x.xtc as the simulation` |
+| `show` | `show NOUN [as STYLE] [in COLOUR] [with DECORATION]` |
+| `hide` | `hide NOUN` |
+| `colour` | `colour NOUN in COLOUR` · `colour NOUN by PROPERTY` |
+| `select` | `select NOUN` → sets the `that`/`them` register |
+| `call` | `call that NAME` · `call those NAME` |
+| `measure` | `measure KIND between NOUN and NOUN` |
+| `align` | `align NOUN to NOUN [by their ATOMS]` |
+| `unalign` | `unalign STRUCTURE` |
+| `compare` | `compare STRUCT to STRUCT [by PROPERTY]` |
+| `label` | `label NOUN with PROPERTY` |
+| `look at` | `look at NOUN [from DIRECTION]` |
+| `spin` | `spin [about AXIS] [for N seconds]` |
+| `compute` | `compute KIND for NOUN [over FRAME-SCOPE]` |
+| `export` | `export [at WxH] [as FORMAT]` |
+| `re-resolve` | `re-resolve NAME` |
+
+Input-only, never written to script: **`work on STRUCTURE`** (see §7).
+
+---
+
+## 5. Noun phrases
+
+```ebnf
+noun-phrase   := [count] entity list? filter*
+
+entity        := "atoms" | "residues" | "chains" | "sidechains" | "backbone"
+              |  "the protein" | "the ligand" | "water" | "hydrogens" | "metals"
+              |  "helices" | "sheets" | "loops" | "the interface" | "the pocket"
+              |  "structures" | "predictions" | "models"
+
+list          := id ("," id)* (("and" | "or") id)?        # union, FLAT, no nesting
+```
+
+### 5.1 Filters — all keyword-led
+
+Every filter begins with a distinct keyword, so the grammar parses
+unambiguously with no lookahead and no model.
+
+```ebnf
+filter        := "not"? filter-term
+
+filter-term   := "in" scope
+              |  "from" int "to" int
+              |  "named" id
+              |  "within" dist "of" object-phrase
+              |  "more than" dist "from" object-phrase
+              |  "touching" object-phrase
+              |  "with" property comparator value
+              |  "of" structure-ref
+              |  "that moved" comparator dist "from" structure-ref
+              |  "mutated from" structure-ref
+              |  "present in" structure-ref
+              |  "missing from" structure-ref
+              |  "the equivalent" entity "of" structure-ref
+              |  "at" member-ref
+              |  "buried" | "exposed"
+              |  "charged" | "polar" | "hydrophobic" | "aromatic"
+              |  "conserved" | "variable"
+              |  "flexible" | "rigid"
+              |  "clashing" | "mutated" | "moved"
+```
+
+Example of a single legal noun phrase:
+
+```
+hydrophobic residues buried in chain A within 8 Å of the ligand
+```
+
+### 5.2 Booleans — DECIDED
+
+- **Juxtaposition means AND.** Filters intersect, left to right.
+- **Unary negation on a single filter is legal** — `not buried`, `without hydrogens`.
+  It binds to exactly one filter. No precedence risk.
+- **Boolean combination is banned.** No nested `and`/`or`, no parentheses.
+- Complex logic is expressed as **named steps**:
+
+```
+select residues within 5 Å of ATP
+call that the site
+select charged residues in the site
+    not buried
+colour them red
+```
+
+#### `and` has three unrelated jobs — keep them separate
+
+```
+chains A and B                     # union — plural entity LIST
+charged residues not buried        # intersection — juxtaposed FILTERS
+measure contacts between A and B   # neither — verb ARGUMENTS
+```
+
+**Rule: `and` only ever joins items in a list, never filters.**
+
+### 5.3 References and pronouns
+
+```ebnf
+reference     := "it" | "that" | "them" | "those" entity? | name
+```
+
+The parser keeps a deterministic last-result register. No model needed.
+Pronouns eliminate most of the reason people write nested selections.
+
+### 5.4 `call that` generalises
+
+`call that X` names **any** result — selections, structures, frame sets,
+transforms, averages. One mechanism, everywhere.
+
+---
+
+## 6. Vague terms and freezing — DECIDED
+
+"the binding site" is **not deterministic**. Replaying a script against an
+updated structure or a better detector could resolve it differently, silently
+breaking a published figure. That would be worse than PyMOL, not better.
+
+**Vague terms resolve once. The resolution is written into the script.**
+
+```
+colour the binding site red
+   -> binding site = A/45-49, A/72, A/118-121
+      [frozen 2026-11-17, pocket-CNN v1.2]
+```
+
+- the file is readable prose **and** an exact machine record
+- replay uses the frozen binding — identical figure, forever
+- version stamps are **part of the file format**, not comments
+- `re-resolve the binding site` is the only way to update it
+- the UI must expose a **"everything frozen in this script"** panel, or frozen
+  bindings become invisible technical debt in a 200-line figure script
+
+Vague terms requiring resolvers include: `the binding site`, `the pocket`,
+`the interface`, `the catalytic triad`, `the hinge`, `the HRD motif`,
+`the oxyanion hole`, and every superlative (`the best`, `the top 5`).
+
+### Errors propose, never guess
+
+```
+> colour the catalytic triad green
+
+  I don't have "catalytic triad" for 1abc.
+  Chymotrypsin-like fold detected — did you mean His57, Asp102, Ser195?
+  [use these]  [pick in viewer]  [define it myself]
+```
+
+Never resolve a vague term silently. Propose, confirm, freeze.
+
+---
+
+## 7. Multi-structure
+
+### 7.1 Three axes — do not conflate
+
+| Axis | What it is | English | Source |
+|------|-----------|---------|--------|
+| **Identity** | different entities | `the mutant`, `1abc` | separate files/fetches |
+| **Member** | samples of one thing, one true at a time | `frame 40`, `model 3`, `seed 7` | MD, NMR, AF/Boltz, EM classes |
+| **Alternate** | conformations coexisting **simultaneously** | `conformer A` | crystallographic altloc |
+
+Altlocs are **both present at once**, occupancy-weighted. They are not frames.
+Conflating them is how a figure silently shows half a disordered sidechain.
+
+### 7.2 Naming
+
+```
+load 7xyz as the mutant
+load 1abc as wild type
+load boltz_run_7/*.cif as the predictions
+load petase.pdb with petase_md.xtc as the simulation
+```
+
+- no `as` clause → name from accession or filename stem
+- **names may not contain reserved words**: `as in with of at from to within over`
+- quote to escape: `as "the apo form at pH 5"`
+- leading articles stripped on parse: `of mutant` == `of the mutant`
+
+### 7.3 No hidden state — `work on` is expanded away
+
+```
+work on the mutant            # input convenience, NEVER written to script
+
+you type:     show chain A as cartoon
+script says:  show chain A of the mutant as cartoon
+```
+
+**Every script line is self-contained.** Reorder, delete, or copy any line and
+the meaning never changes. PyMOL's sin #6 stays dead.
+
+### 7.4 Groups — filters generalise to structures
+
+The `with PROPERTY COMPARATOR VALUE` filter needs no new syntax to work on
+structures instead of residues:
+
+```
+hide predictions with ipTM below 0.7
+show the top 5 predictions by ipTM
+colour the predictions by PAE
+align the predictions to 1abc
+```
+
+Collective determiners: `each`, `all`, `any`, `the best`, `the worst`,
+`the top N`, `the first`, `the last`. All superlatives freeze.
+
+### 7.5 Hierarchy depth — capped at two
+
+**group → structure → member.** Deeper nesting is forbidden.
+
+English degrades past two levels (`seed 3 of prediction 17 of the predictions`
+is already unpleasant; three levels is unreadable). Deeper hierarchies flatten
+into additional named groups. The escape hatch is Python.
+
+This is a constraint on the data model chosen to protect the grammar, not the
+reverse — readability of the noun phrase is the product thesis.
+
+---
+
+## 8. Members and frames
+
+### 8.1 Vocabulary adapts to provenance
+
+One internal concept, domain-correct English chosen by what the file is:
+
+| Load | Canonical word |
+|------|---------------|
+| XTC / DCD / NetCDF | `frame` |
+| NMR multi-model PDB | `model` |
+| AlphaFold / Boltz output | `seed` |
+| cryo-EM class series | `class` |
+
+All synonyms accepted on input and canonicalised — `frame 3` against an NMR
+ensemble records as `model 3`. The grammar speaks the dialect of the data.
+
+### 8.2 Frame scope — composes as a modifier
+
+```ebnf
+member-ref    := ("frame"|"model"|"seed"|"class"|"state") (int | "first" | "last")
+alt-ref       := "conformer" id
+
+frame-scope   := "at" member-ref
+              |  "over" member-ref "to" member-ref
+              |  "over the" ("first"|"last") int members
+              |  "over the trajectory"
+              |  "in every" ordinal member
+              |  "when" condition               # resolver → freezes to a frame list
+
+aggregate     := "averaged" | "the average" | "the median" | "the spread" | "RMSF"
+```
+
+```
+at frame 40                     over frames 1 to 500
+at the first frame              over the last 100 frames
+over the trajectory             in every 10th frame
+when the pocket is open         # frozen frame list
+```
+
+---
+
+## 9. Alignment — frozen, non-destructive
+
+In PyMOL, `align` **moves coordinates** and the session gives no way to tell
+whether what you see is original. Silent reproducibility hole.
+
+In GAWP, alignment records a **named transform**; coordinates are never touched.
+
+```
+align the mutant to wild type by their CA atoms
+   -> RMSD 1.24 Å over 243 atoms
+   -> chains A→A, B→C
+   -> transform recorded                      [frozen 2026-11-17]
+```
+
+`unalign the mutant` drops it. The transform is frozen data in the script, so
+the superposition is as reproducible as the selection.
+
+### 9.1 Numbering rule — load-bearing
+
+**`residue 238` always means author numbering of the named structure.**
+Never a global index. Never `label_seq_id`.
+
+Cross-structure equivalence only ever goes through a frozen alignment:
+
+```
+show residue 238 of the mutant and the equivalent residue of wild type
+```
+
+In a program with ten constructs at different numbering offsets, this one rule
+kills an entire class of silent figure errors.
+
+### 9.2 Comparison filters take explicit complements
+
+No sticky "current comparison" — no hidden state.
+
+```
+show residues of the mutant that moved more than 2 Å from wild type
+show residues mutated from wild type
+show waters present in wild type but missing from the mutant
+```
+
+---
+
+## 10. Escape hatches — ship in this order
+
+| Order | Hatch | Cost | Why this slot |
+|-------|-------|------|---------------|
+| 1 | **PyMOL selection passthrough** | days | reuses the `.pml` parser already needed for migration — nearly free |
+| 2 | **Embedded Python** (PyMOL `cmd.*` shim) | weeks–months | where serious users and the whole plugin story live |
+| 3 | **Swift plugin API** | v2, deliberately last | a plugin API is a **frozen ABI**; cannot freeze one while the scene model, selection semantics and renderer still move |
+
+```
+select pymol`byres (polymer within 5 of organic)`
+call that the site
+```
+
+Ship Swift plugins early and you either break every plugin at v1.3 or support
+a design you have already outgrown. Python plugins can be refactored under you;
+compiled ones cannot.
+
+---
+
+## 11. File format
+
+- plain text, UTF-8, extension `.gawp`
+- one statement per line; `#` comments
+- indented continuation lines extend a noun phrase
+- frozen bindings as indented `->` lines with bracketed version stamps
+- diffs beautifully in git: a reviewer sees exactly which residues changed
+  between submission and revision
+
+Figure provenance is additionally embedded in exported PNG/PDF metadata, so a
+reviewer can regenerate Figure 3 from the figure itself.
+
+---
+
+## 12. Test corpus
+
+The examples below are the parser's **first regression suite** and the seed set
+for synthesising LLM training pairs.
+
+### 12.1 Ligand-site figure
+
+```
+load 1abc
+show the protein as cartoon in light grey, 60% transparent
+show ATP as sticks with yellow carbons
+show sidechains within 4.5 Å of ATP as sticks with cyan carbons
+   -> 7 residues · A/Lys72 Asp86 Glu91 Phe146 Leu18 Val25 Thr183
+measure hydrogen bonds between ATP and those sidechains
+look at ATP
+export at 1200x900
+```
+
+PyMOL equivalent is 14 lines of punctuation soup. `with yellow carbons`
+replaces the universal-but-weird `and elem C` idiom.
+
+### 12.2 Co-crystal comparison — the daily SBDD job
+
+```
+load 7xyz as the mutant
+load 1abc as wild type
+align the mutant to wild type by their CA atoms
+   -> RMSD 1.24 Å over 243 atoms, chains A→A B→C        [frozen]
+
+show both as cartoon, 70% transparent
+colour wild type in light grey
+colour the mutant in salmon
+
+show residues of the mutant that moved more than 2 Å from wild type as sticks
+   -> 6 residues · A/Phe146 Leu18 Val25 Thr183 Lys72 Asp86
+label them with their names
+look at the ligand of the mutant
+export at 1200x900
+```
+
+### 12.3 Boltz triage — the workflow nothing does well today
+
+```
+load boltz_run_7/*.cif as the predictions
+   -> 512 structures, 5 seeds each
+
+align the predictions to 1abc
+hide predictions with ipTM below 0.7
+   -> 43 remain
+show the top 5 predictions by ipTM as cartoon
+colour them by PAE
+label them with ipTM
+look at the interface
+```
+
+### 12.4 PETase MD
+
+```
+load petase.pdb with petase_md.xtc as the simulation
+   -> 10,000 frames
+
+colour residues by RMSF over the trajectory
+show residues that moved more than 3 Å over the trajectory as sticks
+   -> 11 residues · A/Ser160 Asp206 His237 …             [frozen]
+
+select frames when the pocket is open
+   -> 2,847 frames                                       [frozen, pocket-CNN v1.2]
+call those the open frames
+compute the average structure over the open frames
+call that the open state
+compare the open state to frame 1 by RMSD
+```
+
+---
+
+## 13. Resolved items
+
+All items formerly open are now specified.
+
+| # | Item | Resolution |
+|---|------|-----------|
+| 1 | Symmetry & assemblies | **Closed** — `SYMMETRY_MAPS.md` §1 |
+| 2 | Chemistry-level vague terms | **Closed** — `ANNOTATION.md` §3; a motif is a named resolver |
+| 3 | Maps and volumes | **Closed** — `SYMMETRY_MAPS.md` §2 |
+| 4 | Style vocabulary | **Closed** — `STYLE.md` |
+| 5 | Measurement kinds | **Closed** — `SYMMETRY_MAPS.md` §3 |
+| 6 | Spelling canonicalisation | **Closed** — locale stamp in script header; `SYMMETRY_MAPS.md` §4 |
+
+### Grammar additions made by those documents
+
+```ebnf
+filter-term   += conserved | "in a pocket" | glycosylated | phosphorylated
+              |  "not observed" | engineered | "in the membrane"
+              |  "a crystal contact" | "well supported by density"
+              |  "touching a symmetry mate"
+
+numbering     := author | uniprot | generic           # GPCRdb, KLIFS, IMGT, …
+style         := (see STYLE.md §11 — fourteen styles)
+colour        := (see STYLE.md §11 — 12 hues x 5 steps, OKLCH)
+verbs         += "use" style-sheet | "sharpen" | "slice" | "unalign"
+```
+
+## 14. Decision log
+
+| Date | Decision |
+|------|----------|
+| 2026-11-17 | Two-tier architecture; LLM out of the parse path |
+| 2026-11-17 | Implicit AND + named steps only; unary negation legal; no parens |
+| 2026-11-17 | `and` joins list items only, never filters |
+| 2026-11-17 | Vague terms freeze on first use, with version stamps |
+| 2026-11-17 | All three escape hatches, sequenced PyMOL → Python → Swift |
+| 2026-11-17 | `work on` is input-only and expanded away; no hidden state in scripts |
+| 2026-11-17 | Alignment non-destructive, transform frozen in script |
+| 2026-11-17 | Author numbering always; cross-structure equivalence via frozen alignment |
+| 2026-11-17 | Member vocabulary adapts to file provenance |
+| 2026-11-17 | Hierarchy capped at two levels: group → structure → member |
+| 2026-11-17 | All six open items closed across STYLE.md, ANNOTATION.md, SYMMETRY_MAPS.md |
+| 2026-11-17 | Generic residue numbering is a first-class numbering frame (ANNOTATION.md) |
+| 2026-11-17 | Default view on load is biological assembly 1, discrepancy stated |

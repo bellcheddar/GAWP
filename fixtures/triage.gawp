@@ -1,0 +1,11 @@
+# gawp 0.1 · locale en-GB
+# GRAMMAR.md §12.3 — Boltz triage
+load boltz_run_7/*.cif as the predictions
+   -> 512 structures, 5 seeds each
+align the predictions to 1abc
+hide predictions with ipTM below 0.7
+   -> 43 remain
+show the top 5 predictions by ipTM as cartoon
+colour them by PAE
+label them with ipTM
+look at the interface

@@ -1,0 +1,220 @@
+# GAWP Symmetry, Maps, Measurements & Locale — Specification v0.1
+
+**GAWP** · Graphical Atomic Workbench for Proteins
+Status: design draft · 2026-11-17 · Marc C. Deller
+Closes `GRAMMAR.md` §13 open items 1, 3, 5 and 6
+Companions: `GRAMMAR.md` · `RENDERER.md` · `ANNOTATION.md` · `STYLE.md`
+
+---
+
+# 1. Symmetry and assemblies
+
+## 1.1 Three sources, one mechanism
+
+| Source | From | Typical count |
+|--------|------|---------------|
+| **Biological assembly** | `pdbx_struct_assembly` + `pdbx_struct_oper_list` | 2–60 |
+| **Crystallographic** | space group + cell → symops + lattice translations | unbounded |
+| **Helical** | `pdbx_helical_symmetry` — rise and twist | unbounded |
+
+All three reduce to **a list of 4×4 transforms attached to a structure**.
+`RENDERER.md` §7 renders them as instanced draws, so a 2M-atom capsid is
+35k atoms × 60 instances at the cost of one copy of geometry.
+
+## 1.2 Instances are not a hierarchy level
+
+`GRAMMAR.md` §7.6 caps hierarchy at two levels (group → structure → member).
+**Instances are an orthogonal axis**, not a third level: a transform list on a
+structure, carrying per-instance provenance —
+
+```
+identity | assembly op k | symop k + lattice translation (u,v,w) | helical op n
+```
+
+## 1.3 Grammar
+
+```
+show the biological assembly
+show assembly 2                          # entries often declare several
+show the symmetry mates within 5 Å
+   -> 4 mates · symops 2,3 · translations (0,0,0),(1,0,0)      [frozen]
+show the unit cell
+show a 2×2×2 supercell
+hide the symmetry mates
+show 3 turns of the filament            # helical
+select residues touching a symmetry mate
+```
+
+Symmetry expansion is deterministic from the file and needs no freeze.
+**`symmetry mates within 5 Å` resolves to a specific operator-and-translation set,
+and that freezes.**
+
+## 1.4 Default on load — DECIDED
+
+PyMOL and ChimeraX show the file contents (the asymmetric unit). Mol* and the RCSB
+viewer show assembly 1.
+
+**GAWP defaults to assembly 1 and states the discrepancy in the badge:**
+
+```
+1abc · assembly 1 · 2 copies   (ASU contains 1 chain)
+```
+
+Rationale is model honesty: the most common silent figure error in the field is
+publishing half a dimer because the ASU held one chain. Defaulting to the
+biologically meaningful object **and naming the difference** fixes it. Switching is
+one click and the choice is written into the script.
+
+## 1.5 What symmetry is actually for
+
+Not "show mates" as an end in itself. Two real daily questions:
+
+| Question | Mechanism |
+|----------|-----------|
+| **Is this interface real?** | crystal contact vs biological interface, PISA-style — feeds `ANNOTATION.md` §7 |
+| **Is my ligand on a special position or at a crystal contact?** | constant worry in fragment work, currently answered by generating mates and squinting |
+
+The useful selector is contact-driven, and the filter term `a crystal contact`
+(`ANNOTATION.md` §8) is exactly this.
+
+---
+
+# 2. Maps and volumes
+
+## 2.1 The silent-wrong-map trap
+
+`.map` / `.mrc` / CCP4 are straightforward. **MTZ is not** — it holds reflections,
+so a map needs an FFT, which needs amplitude and phase columns. `FWT/PHWT` gives
+2mFo-DFc; `DELFWT/PHDELWT` gives the difference map. Choose wrong and you are
+looking at a different map with no indication.
+
+**Auto-detect conventional PHENIX/REFMAC column names, state the choice, freeze it.**
+
+```
+load refine_001.mtz as the map
+   -> FWT/PHWT → 2mFo-DFc, 1.9 Å, grid 0.3 Å                   [frozen]
+```
+
+## 2.2 Four decisions
+
+| # | Decision | Rationale |
+|---|----------|-----------|
+| 1 | **Carve by default** | a whole map is visual fog; default to a carve radius around the selection or view |
+| 2 | **Difference maps get signed, paired contours automatically** | detect Fo-Fc and set +3σ green / −3σ red symmetrically unasked — the most-used operation in ligand fitting, currently four commands |
+| 3 | **Sigma and absolute both, explicitly** | crystallographers think in σ, cryo-EM in absolute. **State what σ is computed over** (whole map, by convention) because it changes the number and nobody says which they used |
+| 4 | **Contour level is a uniform** (`RENDERER.md` §3) | dragging it is instant — the feature a Coot refugee notices in ten seconds |
+
+```
+show the difference map at 3 sigma
+   -> +3σ green, −3σ red, carved 2 Å around the ligand
+```
+
+## 2.3 Further verbs
+
+```
+sharpen the map by −50 Å²
+colour the map by local resolution
+slice the map through ATP
+show the map as mesh
+show the map within 2 Å of ATP
+```
+
+Plus half-map comparison, FSC, and masks.
+
+## 2.4 Where this closes a loop
+
+Per-residue real-space correlation is computed from map plus model and **feeds the
+density-support annotation layer** (`ANNOTATION.md` §7). That is what makes
+
+```
+select residues not well supported by density
+```
+
+work. Maps stop being a separate feature and become **the evidence base for model
+honesty**.
+
+## 2.5 Scope boundary — stated deliberately
+
+**Interactive rebuilding is ISOLDE's defended territory and v1 does not fight it.**
+
+Be excellent at *looking at* maps — instant contours, carving, difference maps,
+density-support annotation — and leave real-space refinement alone until the core
+is unarguable. Naming this boundary now prevents a year of effort aimed at
+ChimeraX's strongest flank.
+
+---
+
+# 3. Measurement kinds
+
+## 3.1 Catalogue
+
+```
+measure distance between CA of Lys72 and the ATP phosphate
+measure the angle between X, Y and Z
+measure the dihedral …
+measure hydrogen bonds between ATP and the site
+measure contacts between chain A and chain B
+measure clashes in the mutant
+measure the buried area between the mutant and wild type
+measure RMSD between the open state and frame 1
+measure the radius of gyration of the protein
+measure the centre of mass of the ligand
+```
+
+## 3.2 Three rules
+
+**① Every measurement is a named, frozen result** with a visual form.
+`call that the catalytic distance` works, and results export as a table alongside
+the figure.
+
+**② H-bond criteria are explicit and frozen.** PyMOL, ChimeraX and PISA report
+different H-bond counts for the same structure **because their cutoffs differ**,
+and none of them state it.
+
+```
+measure hydrogen bonds between ATP and the site
+   -> 4 bonds · donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120°         [frozen]
+```
+
+Now two people get the same answer and a reviewer can see why.
+
+**③ Clashes use validation conventions** — MolProbity-compatible overlap
+thresholds — so GAWP's number matches the wwPDB report rather than being a fourth
+opinion.
+
+---
+
+# 4. Locale and spelling
+
+Both spellings always parse: `colour`/`color`, `grey`/`gray`,
+`neighbour`/`neighbor`, `centre`/`center`.
+
+The canonical form follows a **locale stamp written into the script header** at
+creation:
+
+```
+# gawp 0.1 · locale en-GB
+```
+
+Default from system locale, overridable, and stamped so a script reads
+**consistently** for whoever opens it rather than switching dialect mid-file.
+
+---
+
+# 5. Decision log
+
+| Date | Decision |
+|------|----------|
+| 2026-11-17 | Symmetry from three sources reduces to one transform list per structure |
+| 2026-11-17 | Instances are an orthogonal axis, not a third hierarchy level |
+| 2026-11-17 | Default on load is **assembly 1**, with the ASU discrepancy stated in the badge |
+| 2026-11-17 | Symmetry-mate *selections* freeze their operator/translation set |
+| 2026-11-17 | MTZ amplitude/phase column choice auto-detected, stated and frozen |
+| 2026-11-17 | Maps carve by default |
+| 2026-11-17 | Difference maps get signed paired contours automatically |
+| 2026-11-17 | σ computed over the whole map, by stated convention |
+| 2026-11-17 | Per-residue RSCC feeds the model-honesty annotation layer |
+| 2026-11-17 | v1 does not attempt interactive real-space rebuilding (ISOLDE's territory) |
+| 2026-11-17 | Measurements are named, frozen results; H-bond criteria explicit and frozen |
+| 2026-11-17 | Clash thresholds MolProbity-compatible |
+| 2026-11-17 | Locale stamped in the script header; both spellings parse |

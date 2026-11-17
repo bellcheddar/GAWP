@@ -1,0 +1,281 @@
+# GAWP Style & Colour Vocabulary — Specification v0.1
+
+**GAWP** · Graphical Atomic Workbench for Proteins
+Status: design draft · 2026-11-17 · Marc C. Deller
+Closes `GRAMMAR.md` §13 open item 4
+Companions: `GRAMMAR.md` · `INTERFACE.md` · `RENDERER.md` · `DATASOURCES.md` · `ANNOTATION.md`
+
+---
+
+## 0. Diagnosis
+
+PyMOL's colour vocabulary is a junk drawer:
+
+```
+grey80 · gray80 · tv_blue · deepsalmon · smudge · palecyan
+slate · wheat · firebrick · density · brightorange
+```
+
+100+ names, no system, two spellings of grey, none guessable. Worse, they are
+**sRGB-naive**: `green` is perceptually far brighter than `blue`, so a structure
+coloured by chain has one chain visually shouting. A real figure-quality defect
+nobody attributes to the colour table. And the default is green carbons.
+
+---
+
+## 1. Colour — systematic, not a name list
+
+**12 hues × 5 steps.** Derivable rather than memorised.
+
+```
+hues      red · orange · yellow · lime · green · teal
+          cyan · blue · indigo · violet · magenta · pink
+steps     pale · light · (base) · deep · dark
+neutrals  white · grey 10%…90% · black
+```
+
+`pale cyan` · `deep blue` · `dark violet` · `grey 80%` · `#5B9CFF`
+
+### Defined in OKLCH, not sRGB
+
+At a given step **every hue has the same perceived lightness**. Colour six chains
+and none dominates. A one-off cost in the palette definition that quietly improves
+every figure the app ever makes.
+
+Legacy PyMOL/ChimeraX names are accepted on input and canonicalised —
+`deepsalmon` parses, records as `deep pink`.
+
+---
+
+## 2. Styles — closed set of fourteen
+
+| Group | Styles |
+|-------|--------|
+| Atomic | `lines` · `sticks` · `ball and stick` · `spheres` · `dots` |
+| Polymer | `cartoon` · `ribbon` · `tube` · `worm` · `trace` |
+| Surface | `surface` · `mesh` |
+| Volume | `volume` · `slice` |
+
+`worm` rather than PyMOL's `putty`; `putty` and `sausage` accepted as input
+synonyms. **Legacy jargon is accepted on input and canonicalised to plain
+English** — a migration feature and how the vocabulary stays teachable.
+
+H-bonds, distances and labels are deliberately **not** styles. A hydrogen bond is
+the visual form of a `measure` result, so it belongs to that verb.
+
+---
+
+## 3. Decorations
+
+```
+with yellow carbons          with outlines            with 2 Å carve
+with hydrogens               with shadows             with a 1.4 Å probe
+60% transparent              with ambient occlusion   with sidechains
+with labels                  with flat sheets         without arrows
+```
+
+Two are load-bearing and painful today:
+
+| Decoration | Why |
+|-----------|-----|
+| **`with outlines`** | cel-shaded edges; enormously popular for figures, currently needs `ray_trace_mode` plus guesswork |
+| **`with 2 Å carve`** | surface clipped to a selection's neighbourhood — the most common surface idiom in med-chem figures |
+
+---
+
+## 4. Ramps
+
+Domain convention beats aesthetics. Each property gets a *correct* default.
+
+| Property | Default ramp | Rationale |
+|----------|-------------|-----------|
+| **pLDDT** | **AlphaFold bands** (orange/yellow/cyan/blue at 50/70/90) | read instantly by everyone; deviating is harmful |
+| **PAE** | AF green–white scale | ditto |
+| conservation | ConSurf 9-bin maroon→cyan | convention |
+| B-factor | sequential, viridis family | |
+| charge / electrostatics | **diverging red–white–blue, symmetric about zero** | asymmetric scaling on signed data lies |
+| RMSF / flexibility | sequential | |
+| chain / secondary structure | categorical, colourblind-safe | identity, not magnitude |
+| element | CPK, **carbon = the object's theme colour** | not a fixed green |
+| density support (RSCC) | sequential with a hard threshold marker | |
+
+### Three rules
+
+**① Sequential for magnitude, diverging for signed, categorical for identity.**
+Never rainbow for a sequential quantity — jet is perceptually non-monotonic and is
+*still* PyMOL's `spectrum` default. Offer rainbow when explicitly asked; reviewers
+sometimes want it.
+
+**② Always emit a legend.** PyMOL colours by B-factor and says nothing about the
+scale. A property-coloured figure without a scale is uninterpretable. GAWP
+auto-generates a placeable legend chip.
+
+**③ Normalisation is explicit and frozen.**
+
+```
+colour the predictions by PAE from 0 to 30
+   -> range 0–30 Å                                [frozen]
+```
+
+Default is per-structure min/max, but **two structures each auto-scaled to their
+own range are not comparable** — and they get compared constantly, including in
+print. Making the range explicit and frozen kills that error class outright, and
+costs nothing because the freeze machinery already exists.
+
+---
+
+## 5. Defaults
+
+| Loaded | Default appearance |
+|--------|-------------------|
+| single chain | light grey cartoon; ligand element-coloured with a distinct carbon |
+| multiple chains | categorical palette, colourblind-safe, perceptually even |
+| **predicted model** | **coloured by pLDDT** |
+| group of predictions | coloured by confidence, sorted |
+
+### The predicted-model default is deliberate
+
+**If you load an AlphaFold or Boltz model, the first thing you should see is which
+parts to believe.** A uniform colour invites over-trust, the field's current
+systemic problem. Overridable, but the default should be the honest one.
+
+---
+
+## 6. Materials and lighting — named, not sliders
+
+For `RENDERER.md` tiers B and C:
+
+```
+materials   matte (default) · glossy · metallic · glass · waxy · clay · toon
+lighting    three point (default) · flat · rim · dramatic · ambient only
+```
+
+`show the protein as cartoon in waxy deep blue`
+
+`clay` — AO only, no specular — is the best material for reading shape and almost
+nobody knows to build it by hand. Tier A approximates all materials so the look
+stays continuous rather than snapping when the camera settles.
+
+---
+
+## 7. The figure owns its background
+
+The app viewport is dark for working; journals want white.
+
+**Resolution: the figure's background is a property of the figure, not the app.**
+The working viewport shows the figure's white background sitting inside the dark app
+chrome, exactly like Lightroom's canvas. What you compose is what exports, and
+nobody is surprised at submission.
+
+---
+
+## 8. Export
+
+### Journal presets
+
+```
+export as a Nature single column      # 89 mm, 300 dpi min, 600 for line art
+export as a Cell double column
+export as a slide                     # 16:9
+export as a poster
+```
+
+Shipping set: Nature · Science · Cell · PNAS · eLife · ACS/JACS · IUCr · slide ·
+poster · thesis.
+
+### Minimum legible type
+
+The exporter **warns, or refuses**, if any label would land below ~5 pt at final
+size. A figure whose labels end up 4 pt is wasted work, and no tool currently checks.
+
+### Hybrid vector/raster
+
+Cartoons, ribbons, labels and measurement lines export as **true vectors** via a 2D
+projection pass; surfaces and volumes raster; the two composite. PyMOL's output is
+always raster, so this is a visible quality difference on any journal page.
+
+---
+
+## 9. Colourblind safety as a live check
+
+Default categorical palettes are Okabe–Ito derived. Plus a
+**`simulate deuteranopia`** toggle (and protanopia/tritanopia) — one shader pass,
+and it would be used constantly once it exists.
+
+~8% of men have red–green CVD, and the standard red/green apo-holo figure is
+illegible to them.
+
+This is also why `ANNOTATION.md` §7 encodes trust as texture rather than colour:
+**never put information in hue alone when it can be avoided.**
+
+---
+
+## 10. Style sheets
+
+A named, versioned, shareable bundle of palette, styles, materials, lighting and
+export preset.
+
+```
+use the Elora style
+```
+
+Every figure in a paper matches, and a lab gets a visual identity without
+copy-pasting `.pml` fragments between students. Same declarative distribution model
+as connectors (`DATASOURCES.md` §1.5) and annotation packs (`ANNOTATION.md` §5) —
+three subsystems, one pattern.
+
+---
+
+## 11. Grammar delta
+
+```ebnf
+style       := lines | sticks | "ball and stick" | spheres | dots
+            |  cartoon | ribbon | tube | worm | trace
+            |  surface | mesh | volume | slice
+colour      := [step] hue | "grey" percent | hex
+            |  "by" property ["from" value "to" value]
+step        := pale | light | deep | dark
+hue         := red | orange | yellow | lime | green | teal
+            |  cyan | blue | indigo | violet | magenta | pink
+material    := matte | glossy | metallic | glass | waxy | clay | toon
+lighting    := "three point" | flat | rim | dramatic | "ambient only"
+decoration  := "with" (carbons | outlines | shadows | carve | probe
+            |  hydrogens | sidechains | labels | arrows | …)
+verbs       += "use" style-sheet
+```
+
+---
+
+## 12. Shipping order
+
+**v1 — everything needed to make a *correct* figure**
+12×5 OKLCH palette · all fourteen styles · transparency · `with carbons` ·
+`with carve` · `with outlines` · pLDDT and PAE ramps with explicit frozen ranges ·
+auto legends · figure-owned background · journal presets with the type-size check
+
+**v1.1 — everything needed to make a *beautiful* one**
+materials · lighting presets · hybrid vector export · CVD simulation · style sheets
+
+**Ramp normalisation and the auto legend are quietly the two highest-value items on
+the whole list**, because they fix published-figure errors rather than appearance.
+
+---
+
+## 13. Decision log
+
+| Date | Decision |
+|------|----------|
+| 2026-11-17 | Systematic 12 hues × 5 steps palette; no legacy name list |
+| 2026-11-17 | Palette defined in OKLCH — equal perceived lightness per step |
+| 2026-11-17 | Legacy PyMOL/ChimeraX names accepted on input, canonicalised |
+| 2026-11-17 | Closed set of fourteen styles; measurements are not styles |
+| 2026-11-17 | pLDDT/PAE ramps follow AlphaFold convention exactly |
+| 2026-11-17 | Ramp range is explicit and frozen; no silent per-structure autoscaling in comparisons |
+| 2026-11-17 | Every property-coloured figure emits a legend |
+| 2026-11-17 | Predicted models default to colour-by-pLDDT |
+| 2026-11-17 | Element colouring: carbon takes the object's theme colour, never fixed green |
+| 2026-11-17 | Materials and lighting are named presets, not slider sets |
+| 2026-11-17 | The figure owns its background, independent of app chrome |
+| 2026-11-17 | Export enforces a minimum legible type size |
+| 2026-11-17 | Hybrid vector/raster export; cartoons are vectors |
+| 2026-11-17 | Style sheets as a declarative, shareable bundle |

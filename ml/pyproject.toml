@@ -1,0 +1,16 @@
+[project]
+name = "gawp-ml"
+version = "0.1.0"
+description = "GAWP translator: training-data generation, LoRA training, evaluation"
+requires-python = ">=3.11"
+dependencies = [
+    "mlx>=0.32.4",
+    "mlx-lm[train]>=0.32.2",
+    "numpy",
+    "pyyaml",
+    "tqdm",
+    "datasets",
+]
+
+[tool.uv]
+package = false

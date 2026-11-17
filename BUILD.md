@@ -1,0 +1,272 @@
+# GAWP Build Specification — Four Phases
+
+**GAWP** · Graphical Atomic Workbench for Proteins
+Target: **v1 = Canvas + Script workspaces** (`INTERFACE.md` §8)
+Mode: **unattended autonomous build**, minimal gates
+Host: Mac Studio M2 Ultra · 60-core GPU · 128 GB · macOS 27.2.1 · Swift 6.4.2
+Created: 2026-11-17 · Marc C. Deller
+
+Specs are the source of truth: `GRAMMAR.md` · `INTERFACE.md` · `RENDERER.md` ·
+`DATASOURCES.md` · `ANNOTATION.md` · `STYLE.md` · `SYMMETRY_MAPS.md` · `LLM.md`
+
+---
+
+## 0. Operating rules for the autonomous build
+
+These bind every phase.
+
+| # | Rule |
+|---|------|
+| **R1** | **Specs are truth.** If implementation must deviate, update the spec **in the same commit** with a dated decision-log row. Never let code and spec silently diverge. |
+| **R2** | **No silent stubs.** Anything unimplemented `throws`/`fatalError`s with a clear message. Never return a plausible wrong answer. A missing feature must be loud. |
+| **R3** | **Tests before implementation** for the grammar. `GRAMMAR.md` §12 is already the regression corpus — encode it first, watch it fail, then build. |
+| **R4** | **Benchmarks are gates, not notes.** Every performance claim in `RENDERER.md` becomes a recorded measurement in `BENCHMARKS.md`. Within 20% of target → proceed and log. Worse than 20% → stop. |
+| **R5** | **Commit per task**, conventional commits, one branch per phase (`phase-1-core` …). Phase merges to `main` only with all acceptance criteria green. |
+| **R6** | **Determinism first.** Parser, canonicaliser, freeze and replay must be byte-reproducible before any model work begins. |
+| **R7** | **No network in tests.** Fixtures are committed. Connector tests use recorded responses. |
+| **R8** | **Stop conditions are narrow** (§6). Otherwise choose the option most consistent with the specs, log the choice, continue. |
+
+### Repository layout
+
+```
+GAWP/
+  Package.swift
+  Sources/
+    GAWPCore/        # mmCIF, topology, selection engine — no UI, no Metal
+    GAWPGrammar/     # lexer, parser, canonicaliser, freeze, FSM export
+    GAWPMigrate/     # .pml / .cxc readers
+    GAWPData/        # connectors, entity resolver, cache, egress ledger
+    GAWPRender/      # Metal
+    GAWPUI/          # SwiftUI
+    gawp-cli/        # headless driver: tests, data generation, batch render
+  Tests/
+    GAWPGrammarTests/  GAWPCoreTests/  GAWPMigrateTests/  GAWPRenderTests/
+  ml/
+    pyproject.toml   # uv-managed, Python 3.12
+    gen/             # training-data generators
+    train/           # mlx-lm configs
+    eval/            # eval harness
+  fixtures/          # committed mmCIF, MTZ, maps, .pml, recorded API responses
+  BENCHMARKS.md      # append-only measurement log
+  *.md               # the eight specs
+```
+
+### Host toolchain note
+
+`swift-testing` macros require the full Xcode toolchain. On this host `xcode-select`
+points at `CommandLineTools`, where the macro plugin is not resolvable. `scripts/ci.sh`
+therefore exports `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` rather than
+changing system state with `xcode-select -s` (which needs sudo). Run all builds and
+tests through `scripts/ci.sh`, or export `DEVELOPER_DIR` first.
+
+`gawp-cli` is load-bearing: it makes Phase 1 fully testable headlessly, and Phase 3
+data generation and evaluation run without a GUI.
+
+---
+
+# Phase 1 · Core
+
+**Objective** — the specification becomes executable truth. No GPU, no model, no UI.
+
+**Hard end state**
+`gawp-cli run fixtures/figure3.gawp --dry-run` parses, canonicalises, freezes and
+round-trips every statement in `GRAMMAR.md` §12 byte-identically. `swift test`
+green. MLX installed and benchmarked. Base model pinned.
+
+### Tasks
+
+| # | Task | Acceptance criteria |
+|---|------|--------------------|
+| 1.0 | Scaffold: `Package.swift`, targets, CI script, `uv` env in `ml/` | `swift build` and `swift test` succeed on empty suites; `uv sync` succeeds |
+| 1.1 | **Encode `GRAMMAR.md` §12 as failing tests** | 4 worked examples + ~60 unit cases present and failing for the right reason |
+| 1.2 | Lexer + token model; abbreviation expansion; en-GB/en-US; unit canonicalisation (`5A`→`5 Å`) | `h wat >5 of lig` → `hide water more than 5 Å from the ligand` |
+| 1.3 | Noun-phrase parser: entities, keyword-led filters, implicit AND, unary negation, flat lists | every §5 filter parses; nested booleans **rejected with a clear error** |
+| 1.4 | Pronoun/reference register (`it`, `that`, `them`, `those`); `call that` for all result kinds | §5.3–5.4 cases pass |
+| 1.5 | Verb table (16 verbs), modifiers, frame scope, continuation lines | all §4 and §8.2 shapes parse |
+| 1.6 | Canonicaliser: input → canonical English, stable and idempotent | `canon(canon(x)) == canon(x)` for the whole corpus |
+| 1.7 | **Freeze machinery**: vague-term resolution records, version stamps, `re-resolve` | §6 format round-trips; replay uses frozen binding, never re-resolves |
+| 1.8 | `.gawp` file format: header with locale + version stamps, `#` comments, indented `->` bindings | byte-identical save/load/save |
+| 1.9 | mmCIF + BinaryCIF reader: entities, assemblies, altlocs, unobserved residues, CCD refs, author *and* label numbering | parses all fixtures; author numbering is the default frame (`GRAMMAR.md` §9.1) |
+| 1.10 | Selection engine over parsed structures; GPU-ready SoA attribute arrays | every filter resolves to a correct residue/atom set on fixtures |
+| 1.11 | Non-destructive alignment: transform + frozen chain correspondence, coordinates untouched | `align` then `unalign` returns bitwise-identical coordinates |
+| 1.12 | **`.pml` reader** (migration + Phase 3 data generator) | the PyMOL script in `GRAMMAR.md` §12.1 converts to the canonical GAWP beside it |
+| 1.13 | Entity resolver skeleton + content-addressed cache + **egress ledger** + air-gap switch | air-gap mode blocks all egress; ledger records every attempt; tests offline |
+| 1.14 | **FSM export**: grammar → decoding automaton consumable by Python | `ml/eval` can mask tokens against it; every corpus statement accepted |
+| 1.15 | `gawp-cli`: `run`, `parse`, `canon`, `freeze`, `convert`, `bench` | each has `--help` and a test |
+| 1.16 | **MLX install + throughput benchmark** (`LLM.md` §5) | measured TFLOPS and s/step for 1.7B LoRA recorded in `BENCHMARKS.md` |
+| 1.17 | **Base model trial**: 1.7B instruct vs base, 2k-step smoke LoRA on 20k synthetic pairs | exact-match for both recorded; winner pinned in `LLM.md` §3 |
+
+**Out of scope** — rendering, UI, real training, any connector beyond the resolver
+skeleton.
+
+**Exit gate G1** — proceed automatically if §12 corpus is green, `swift test` passes,
+and one base model wins by ≥2 points exact-match.
+**Stop** only if the two base models are within 2 points (a genuine product
+trade-off between latency and accuracy).
+
+---
+
+# Phase 2 · Renderer and Canvas
+
+**Objective** — prove every number in `RENDERER.md`. Atoms on screen, interactively,
+at spec.
+
+**Hard end state**
+The app opens, loads a 2M-atom assembly, holds **120 Hz measured**, and renders
+correct pictures from canonical commands typed into a plain field. Every
+`RENDERER.md` §9 budget line is a recorded measurement.
+
+### Tasks
+
+| # | Task | Acceptance criteria |
+|---|------|--------------------|
+| 2.1 | `CAMetalLayer` host in SwiftUI; triple buffering; three command queues; `MTLSharedEvent` sync | render thread never blocks (instrumented assertion) |
+| 2.2 | **Impostor pipeline**: analytic ray–sphere, true depth, analytic normals | perfect spheres at 1000× zoom; no tessellation artifacts |
+| 2.3 | Ray–cylinder bonds; swept-quad cartoon ribbons | all polymer styles render |
+| 2.4 | mmCIF → `MTLStorageModeShared` buffers, **zero upload step** | ≤20 bytes/atom measured; 2M atoms ≤40 MB geometry |
+| 2.5 | **Instanced assemblies + symmetry** (`SYMMETRY_MAPS.md` §1) | capsid = 35k atoms × 60 instances, one geometry copy; assembly 1 default with ASU discrepancy badge |
+| 2.6 | Camera, ProMotion presentation scheduling, trackpad/mouse navigation | no judder at variable refresh |
+| 2.7 | **GPU ID-buffer picking** + lasso | exact pick at 2M atoms, one frame latency |
+| 2.8 | Attribute arrays GPU-side; in-shader colouring from ramp texture | `colour by` is a uniform swap, no re-upload (instrumented) |
+| 2.9 | **OKLCH palette** (`STYLE.md` §1): 12 hues × 5 steps + greys + hex; legacy name mapping | equal measured perceived lightness per step |
+| 2.10 | Ramps per `STYLE.md` §4 incl. AlphaFold pLDDT/PAE bands; **explicit frozen ranges**; auto legend | comparing two structures uses one shared frozen range |
+| 2.11 | All 14 styles (`STYLE.md` §2) | each renders; `worm`/`putty`/`sausage` synonyms canonicalise |
+| 2.12 | SSAO; **dynamic resolution scaling** during interaction | 0.7× while dragging, full res when settled |
+| 2.13 | Transparency: order-independent (weighted blended or depth peeling) | 50% surface over cartoon correct, not approximate |
+| 2.14 | SwiftUI shell: title bar, **17px stroke-1.6 monoline icon set**, tool rail, transient glass inspector, progressive workspace tabs | matches `INTERFACE.md` §2 and §7; tabs appear only when data exists |
+| 2.15 | Two independently designed palettes incl. **inverted ribbon depth ramp** | `INTERFACE.md` §7.2 satisfied in both themes |
+| 2.16 | Benchmark harness → `BENCHMARKS.md` | every `RENDERER.md` §9 line measured on this host |
+
+**Out of scope** — surfaces, volumes, path tracer, the model, Timeline, Sheet.
+
+**Exit gate G2** — proceed automatically if 2M atoms holds ≥96 Hz (120 Hz −20%) and
+all other budgets are within 20%.
+**Stop** if the frame budget misses by more than 20%, since that is a genuine
+architecture fork (reduce target, change approach, or accept lower).
+
+---
+
+# Phase 3 · Model and command layer
+
+**Objective** — speak English, get correct scripts and correct pictures.
+
+**Hard end state**
+The trained translator passes every `LLM.md` §6 gate, constrained decoding yields
+100% grammar validity, and the docked command layer echoes the compiled script
+before anything executes.
+
+### Tasks
+
+| # | Task | Acceptance criteria |
+|---|------|--------------------|
+| 3.1 | **Constrained decoder** — FSM logit mask over the Phase 1 automaton | 100% grammar validity on 10k random decodes, **measured before training** |
+| 3.2 | Generator ①: grammar synthesis, **target-first**, ~1.5M | zero invalid targets by construction; diversity report |
+| 3.3 | Generator ②: PDB-grounded instantiation, ~200k | all chain/residue/ligand identifiers real |
+| 3.4 | Generator ③: mined `.pml` → canonical via Phase 1 reader → intent, ~50k | ≥90% of scraped scripts convert cleanly |
+| 3.5 | Generator ④: ambiguity + refusal set ~30k, multi-turn ~20k | ask-vs-answer boundary labelled explicitly |
+| 3.6 | Sampler → high-diversity 250k train split; held-out eval incl. an unseen family | no train/eval leakage (hash check) |
+| 3.7 | **LoRA training run** per `LLM.md` §5 | 3 epochs complete; loss curve and wall-clock in `BENCHMARKS.md` |
+| 3.8 | **Eval harness** implementing all seven `LLM.md` §6 metrics | report emitted; execution-equivalence runs through `gawp-cli` |
+| 3.9 | Fuse adapter → 4-bit quantise → **re-run full eval** | exact-match regression ≤1 point, else keep bf16 |
+| 3.10 | Ambient command layer UI (`INTERFACE.md` §6): docked bottom-centre, expands upward, compiled echo, result cards, provenance chips | no state change without a script line (instrumented) |
+| 3.11 | Script workspace (`INTERFACE.md` §3): cards, disable/edit/reorder, frozen bindings in amber, "everything frozen" panel | reorder cannot change meaning (self-contained statements) |
+| 3.12 | Model version stamping into script headers | `LLM.md` §7 format present in every authored file |
+| 3.13 | Planner: 24–30B @ 4-bit on demand, grammar + tool schemas in context | multi-step request yields a reviewable script, never direct mutation |
+
+**Out of scope** — surfaces, volumes, export, annotation beyond what Phase 1 parses.
+
+**Exit gate G3** — proceed automatically if all `LLM.md` §6 gates pass, **including
+0% silent wrong-residue**.
+**Stop** if any gate fails after two remediation attempts (more data, then more
+epochs), since the next lever is model size — a product decision.
+
+---
+
+# Phase 4 · Figures and depth
+
+**Objective** — a publication figure that is measurably better than PyMOL's, and
+reproducible.
+
+**Hard end state**
+`fixtures/figure3.gawp` produces a Nature-single-column figure with vector cartoons,
+a legend, frozen provenance in its metadata, and byte-identical output on replay.
+
+### Tasks
+
+| # | Task | Acceptance criteria |
+|---|------|--------------------|
+| 4.1 | **Sparse bricked SDF surfaces, raymarched** (`RENDERER.md` §3) | probe/carve are uniforms; surface visible during drag; only affected bricks recompute |
+| 4.2 | Marching cubes **on export only** | geometry emitted for vector figures |
+| 4.3 | Volumes: MRC/CCP4 3D textures, raymarched isosurface, **contour as uniform** | slider drag with no lag |
+| 4.4 | **MTZ → FFT** with column auto-detection, stated and frozen (`SYMMETRY_MAPS.md` §2.1) | `FWT/PHWT` detected and recorded; wrong-column class of error impossible |
+| 4.5 | Difference maps: automatic signed paired contours, carve by default | Fo-Fc detected → +3σ green / −3σ red unasked |
+| 4.6 | Per-residue RSCC → **density-support annotation** | `select residues not well supported by density` works |
+| 4.7 | Annotation layer ① intrinsic: DSSP, SASA, contacts, H-bonds, clashes, Ramachandran | all computed offline |
+| 4.8 | Annotation layer ④ asserted: user annotations, versioned, frozen, exportable | survives save/load; shareable |
+| 4.9 | **Model-honesty flags** from mmCIF alone (`ANNOTATION.md` §7): unobserved, altlocs, additives, expression tags, engineered mutations | encoded as **texture, never colour** |
+| 4.10 | **Annotation ribbon** (`ANNOTATION.md` §9): sequence, secondary structure, observed/unobserved tracks, bidirectional 3D linking | hover highlights; click selects; drag selects |
+| 4.11 | Measurements (`SYMMETRY_MAPS.md` §3) with **explicit frozen H-bond criteria** and MolProbity-compatible clash thresholds | criteria appear in the frozen record |
+| 4.12 | **Tier B progressive accumulation** — true AO, soft shadows, DOF | converges ~250 ms; image visibly settles |
+| 4.13 | **Tier C path tracer** via Metal RT custom intersection functions + denoise; tessellated fallback behind a flag | publication render <1 s; same scene data as tier B |
+| 4.14 | Materials and lighting presets (`STYLE.md` §6) | tier A approximates them continuously |
+| 4.15 | **Figure owns its background** (`STYLE.md` §7) | white figure ground inside dark app chrome; WYSIWYG on export |
+| 4.16 | Export: journal presets, **minimum legible type check**, **hybrid vector/raster** | Nature single column at 300 dpi; cartoons are vectors; sub-5pt labels refused |
+| 4.17 | Figure provenance embedded in PNG/PDF metadata | reviewer can regenerate from the figure |
+| 4.18 | Connectors tier 0 (`DATASOURCES.md` §4): RCSB, PDBe+SIFTS, AlphaFold DB, CCD, EMDB | all pass offline tests against recorded fixtures; egress ledger populated |
+
+**Out of scope (post-v1)** — Timeline and Sheet workspaces, UniProt/InterPro and
+annotation layer ③, family packs, style sheets, CVD simulation, interactive
+rebuilding (`SYMMETRY_MAPS.md` §2.5).
+
+**Exit gate G4 — real stop.** v1 release review: benchmark table, eval report,
+figure comparison against PyMOL for the same scene, and the `INTERFACE.md` §7.3
+Python-tells checklist re-run by eye.
+
+---
+
+# 5. Phase dependency and effort
+
+Phases are strictly sequential; each depends on the prior one's artifacts.
+
+| Phase | Compute-bound work | Note |
+|-------|-------------------|------|
+| 1 | ~1 h MLX bench + ~2 h smoke LoRA | otherwise CPU/code-bound |
+| 2 | benchmark runs only | code-bound |
+| 3 | **~12 h training** + ~6 h data generation | the only long unattended compute |
+| 4 | path-tracer tuning | code-bound |
+
+---
+
+# 6. Stop conditions
+
+Stop and ask **only** for:
+
+1. **G1** — base models within 2 points exact-match (latency vs accuracy trade-off).
+2. **G2** — frame budget misses by >20% (architecture fork).
+3. **G3** — any `LLM.md` §6 gate fails after two remediation attempts (model size is a product decision).
+4. **G4** — v1 release review.
+5. **Anything costing money** — paid APIs, licensed data (DrugBank, COSMIC, CCDC, PhosphoSitePlus), cloud compute.
+6. **Anything leaving the machine** — publishing a repo, pushing to a remote, posting to an external service, sending any structure or sequence anywhere.
+7. **Anything destructive** outside `GAWP/` and its scratch directories.
+8. **A spec contradiction** that cannot be resolved by choosing the more specified option.
+
+Everything else: choose per the specs, log it, continue.
+
+---
+
+# 7. Definition of done per phase
+
+Each phase ends with, in one commit:
+
+- all acceptance criteria green
+- `swift test` passing, no skipped tests
+- `BENCHMARKS.md` updated with measurements on this host
+- specs updated for any deviation, with a dated decision-log row
+- a runnable demo command written into this file under the phase
+
+```
+Phase 1   gawp-cli run fixtures/figure3.gawp --dry-run
+Phase 2   gawp open fixtures/capsid.cif --bench
+Phase 3   gawp ask "show the ATP site as sticks with cyan carbons"
+Phase 4   gawp-cli run fixtures/figure3.gawp --export nature-single
+```

@@ -1,0 +1,242 @@
+# GAWP Language Model — Specification v0.1
+
+**GAWP** · Graphical Atomic Workbench for Proteins
+Status: design draft · 2026-11-17 · Marc C. Deller
+Companions: `GRAMMAR.md` · `RENDERER.md` · `ANNOTATION.md` · `DATASOURCES.md`
+
+---
+
+## 0. Verified environment
+
+| | |
+|---|---|
+| **Hardware** | Mac Studio M2 Ultra · 24 CPU (16P/8E) · **60-core GPU** · 32-core ANE · **128 GB** unified · ~800 GB/s · 564 GB free |
+| **Toolchain** | macOS 27.2.1 · Swift 6.4.2 · Python 3.12.8 (anaconda) · uv 0.12.19 |
+| **MLX** | `mlx` **0.32.4**, `mlx-lm` **0.32.2** (both mid-Oct 2026) · requires Python ≥3.11, transformers ≥5.7.0 · **not yet installed** |
+
+**Unverified:** the exact current-generation base checkpoint. Community re-quants
+reference a `Qwen3.8` family (Sept–Oct 2026) but official repos were not confirmed.
+**The spec does not depend on the exact checkpoint** — only on size class and
+licence. Phase 1 of the build pins it empirically.
+
+---
+
+## 1. Three jobs, one trained model
+
+`GRAMMAR.md` §2: the LLM is a compiler, not an oracle. In practice three jobs of
+very different difficulty. Conflating them is the mistake.
+
+| Job | Difficulty | Approach |
+|-----|-----------|----------|
+| **① Translate** freeform English → canonical Tier 1 | narrow, closed output | **fine-tuned 1.7B + constrained decoding** |
+| **② Resolve** vague terms ("the hinge") | needs domain facts | **tool lookup** (KLIFS/UniProt) — never model recall |
+| **③ Plan / narrate** multi-step figures, confidence cards | open composition | **off-the-shelf 24–30B @ 4-bit**, on demand, **no training** |
+
+Job ② is deliberately not a model job — that is the purpose of the resolver
+registry (`ANNOTATION.md` §3). Job ③ needs no training because the translator
+already guarantees syntax; the planner only decides *what*, with the grammar and
+tool schemas in context.
+
+> **Exactly one model gets trained.** That is what makes this tractable on one
+> machine.
+
+---
+
+## 2. The decision worth more than scale
+
+**Grammar-constrained decoding.** An EBNF→FSM logit mask applied at every decode
+step, so the model **physically cannot emit an invalid canonical statement**.
+
+This collapses the task from "generate correct syntax" to "choose the right token
+among the valid ones". It is why 1.7B suffices where people reach for 70B, and it
+makes the 100% grammar-validity guarantee **structural rather than aspirational**.
+
+MLX supports custom logit processors — a few hundred lines, not a research project.
+
+**Build this before training anything.** It changes what the model must learn.
+
+---
+
+## 3. Model choice
+
+### Translator
+
+**A 1.7B-class dense instruct model, Apache-2.0.** Qwen3-family is the default
+pick: permissive licence, strong structured-output behaviour, first-class MLX
+support, pre-quantised `mlx-community` variants.
+
+| Question | Answer |
+|----------|--------|
+| Why not bigger? | runs on **every utterance**, must feel instant. Target **<150 ms** end-to-end. 1.7B clears it trivially; 30B cannot |
+| Why not smaller? | below ~1B you lose the paraphrase robustness that is the entire reason to use a pretrained LM instead of a hand-written parser |
+| LoRA or full FT? | **LoRA r=32, all layers.** The base model's value *is* understanding phrasings never trained on; a full fine-tune on 250k narrow examples sharpens exact-match and quietly destroys that |
+| Instruct or base? | **Instruct**, for paraphrase robustness and solved chat templating. Flagged as an **empirical call** — base + LoRA sometimes transduces more cleanly without refusal baggage. Phase 1 tests both |
+
+### Planner
+
+Off-the-shelf 24–30B general instruct at 4-bit (~17 GB), loaded on demand.
+No fine-tune. Comfortable alongside the renderer on 128 GB.
+
+---
+
+## 4. Training data
+
+Four generators, by volume.
+
+### ① Grammar-driven synthesis, backwards — ~1.5M
+
+Sample valid canonical statements from the EBNF, **then** paraphrase each into
+freeform English with a frontier model.
+
+**Direction matters enormously.** Synthesising the target first means the label is
+**correct by construction** and an invalid target is impossible.
+
+### ② PDB-grounded instantiation — ~200k
+
+Instantiate templates against real mmCIF entries so chain IDs, residue numbers and
+ligand codes are real. Without this the model learns to emit plausible-but-fictional
+residue identifiers — **the worst failure mode available to it**.
+
+### ③ Mined `.pml` scripts — ~50k
+
+GitHub holds tens of thousands of PyMOL scripts. Run them through **the
+deterministic `.pml` parser built for migration anyway** (`GRAMMAR.md` §10) to get
+canonical GAWP, then have a frontier model write the natural-language intent.
+
+Gives the real-world distribution of what people actually do, and **the migration
+layer pays for itself twice**.
+
+### ④ The ambiguity set — ~30k + ~20k multi-turn
+
+Cases where correct behaviour is to **ask**, not answer: "colour the important
+bits", "show the interesting residues", a motif absent from this structure.
+
+Train the ask/answer boundary explicitly or the model guesses — and **a confident
+wrong residue is the one output that destroys trust.**
+
+Multi-turn covers pronoun resolution (`now colour them red`).
+
+### Mix
+
+Generate ~1.8M; train on a **high-diversity sampled 250k**; hold the rest for eval
+and curriculum. Past a few hundred thousand examples a narrow transduction task with
+constrained decoding stops improving.
+
+Frontier-model paraphrase generation is one-time, offline, involves no customer
+data — precisely the division of labour that lets the **shipped** model run
+air-gapped.
+
+---
+
+## 5. Hyperparameters
+
+### Throughput arithmetic
+
+A 1.7B LoRA step needs ≈3× forward FLOPs (fwd + bwd through frozen weights, no
+weight grads). Packing short commands at seq 128 × batch 32 = 4096 tokens/step:
+
+```
+3 × 2 × 1.7e9 × 4096   ≈  4.2e13 FLOP/step
+M2 Ultra, MLX bf16, realistically 15–20 TFLOPS achieved
+                       ≈  2.1–2.8 s/step
+```
+
+250k examples × ~80 tokens = 20M tokens/epoch ≈ 4,900 steps ≈ **3.5–4 h/epoch**.
+
+### Settings
+
+| Parameter | Value |
+|-----------|-------|
+| model | 1.7B dense instruct, **bf16** (no QLoRA needed — 128 GB is ample) |
+| LoRA rank / alpha | **32 / 64**, all attention + MLP projections |
+| `--num-layers` | **all** (~28). "Top 16 only" is a memory workaround not needed here |
+| batch / seq | **32 / 128**, packed |
+| LR / schedule | **1e-4**, cosine decay, 200-step warmup |
+| **epochs** | **3** — ~15,000 steps, **~12 h, one overnight run** |
+| checkpoints | every 500 steps, eval-gated |
+| OOM ladder | quantised base → lower `--batch-size` → `--grad-checkpoint` → shorter seq |
+
+QLoRA needs **no flag** in `mlx-lm` — pointing `--model` at a quantised checkpoint
+enables it automatically. Not needed at 1.7B; it is the lever if escalating to 4B
+(≈2.5× slower, ~30 h for 3 epochs — still a weekend).
+
+---
+
+## 6. Evaluation gates
+
+A compiler gets compiler standards.
+
+| Metric | Gate |
+|--------|------|
+| **Grammar validity** | **100%** — less means the decoder is broken, not the model |
+| **Exact match**, canonical output, in-distribution | **≥99%** |
+| **Execution equivalence** — same scene state even if text differs | ≥99.5% |
+| **Held-out family** (train kinase/GPCR, test unseen family) | ≥95% — proves grammar learned, not vocabulary |
+| **Silent wrong-residue rate** | **0%** · non-negotiable |
+| **Ambiguity calibration** — asks rather than guesses | ask-rate ≥90% on the ambiguous set |
+| Adversarial: PyMOL syntax, typos, en-GB/en-US, shorthand | ≥95% |
+
+> **A refusal is always better than a confident wrong residue.**
+
+---
+
+## 7. Shipping
+
+### Run the translator on GPU via MLX, not ANE
+
+Explicitly against the ANE story elsewhere, so stated plainly: ANE excels at
+convnets and is the right target for the vision/structure models in `RENDERER.md`
+§5 (pocket detection, map denoising, 3Di embeddings). **Transformer decode is
+memory-bandwidth-bound**, and MLX on the 60-core GPU beats a Core ML conversion on
+both latency and engineering cost.
+
+Claiming ANE for the LLM would be marketing, not architecture.
+
+### Pipeline
+
+```
+train bf16 → fuse adapter → quantise to 4-bit → RE-RUN THE FULL EVAL SUITE
+```
+
+Exact-match sometimes regresses a point or two under quantisation. Know before
+shipping.
+
+### Version stamping
+
+```
+# gawp 0.1 · locale en-GB · authored with gawp-translate-1.7b v0.3
+```
+
+Tier 1 replay is deterministic forever; Tier 2 **authoring** is not. The stamp makes
+that distinction auditable.
+
+---
+
+## 8. Risks
+
+| # | Risk | Mitigation |
+|---|------|-----------|
+| 1 | **Training distribution ≠ real phrasing** | failed translations log locally; explicit opt-in to donate phrasings. Telemetry **off by default** — that is the privacy pitch |
+| 2 | **Grammar evolves** | constrained decoding means a new term is immediately *parseable* before the model is fluent, so degradation is graceful. Version-lock grammar to model; regenerate data per release |
+| 3 | **Checkpoint churn** — the base will be superseded in months | the **data generator and eval suite are the durable assets**. Retraining on a new base should be a one-day job |
+| 4 | **15–20 TFLOPS is an estimate, not a measurement** | first action in Phase 1 is a throughput benchmark; every timing above scales from it |
+
+---
+
+## 9. Decision log
+
+| Date | Decision |
+|------|----------|
+| 2026-11-17 | Three jobs; exactly one model trained |
+| 2026-11-17 | Grammar-constrained decoding built before any training |
+| 2026-11-17 | Translator: 1.7B dense instruct, Apache-2.0, LoRA r=32 all layers |
+| 2026-11-17 | Planner: off-the-shelf 24–30B @ 4-bit, no training |
+| 2026-11-17 | Vague-term resolution is tool lookup, never model recall |
+| 2026-11-17 | Training data synthesised target-first; labels correct by construction |
+| 2026-11-17 | `.pml` migration parser doubles as a training-data generator |
+| 2026-11-17 | Ambiguity/ask-boundary trained explicitly |
+| 2026-11-17 | 3 epochs over 250k sampled examples, ~12 h on M2 Ultra |
+| 2026-11-17 | Zero silent-wrong-residue rate is a hard release gate |
+| 2026-11-17 | Translator runs on GPU via MLX, **not** ANE |
+| 2026-11-17 | Eval suite re-run after 4-bit quantisation |
+| 2026-11-17 | Model version stamped into every authored script |

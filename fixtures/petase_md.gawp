@@ -1,0 +1,13 @@
+# gawp 0.1 · locale en-GB
+# GRAMMAR.md §12.4 — PETase MD
+load petase.pdb with petase_md.xtc as the simulation
+   -> 10,000 frames
+colour residues by RMSF over the trajectory
+show residues that moved more than 3 Å over the trajectory as sticks
+   -> 11 residues · A/Ser160 Asp206 His237 [frozen]
+select frames when the pocket is open
+   -> 2,847 frames [frozen, pocket-CNN v1.2]
+call those the open frames
+compute the average structure over the open frames
+call that the open state
+compare the open state to frame 1 by RMSD

@@ -1,0 +1,228 @@
+# GAWP Interface Design — Specification v0.1
+
+**GAWP** · Graphical Atomic Workbench for Proteins
+Status: design draft · 2026-11-17 · Marc C. Deller
+Companion to `GRAMMAR.md` v0.1
+Interactive prototype: https://claude.ai/artifact/7UhDZSg5WQ15TeEt4rP5dj
+
+---
+
+## 0. Thesis
+
+**One shell, four workspaces, one command layer.** Not five apps.
+
+Five organising philosophies were drawn and evaluated (Canvas, Script, Timeline,
+Ambient, Contact sheet). Shipping any one alone produces a tool that is excellent
+at one job and obstructive at the others. The structure that ships is Lightroom's:
+a single shell with named workspaces, and a command surface present in all of them.
+
+The fail state is **looking like it was built in Python**. That is a visual claim,
+so it is settled with drawings rather than prose (see §7).
+
+---
+
+## 1. Architecture
+
+| Layer | Decision |
+|-------|----------|
+| **Shell** | **Canvas.** Full-bleed viewport, transient inspectors, no permanent panel furniture. The other three workspaces are drawn inside it. Title bar, tool rail and command layer never move between workspaces. |
+| **Workspaces** | **Script (⌘2), Timeline (⌘3), Sheet (⌘4)** — each a mode within the Canvas shell, not a separate window or document type. |
+| **Command layer** | **Always present, docked bottom-centre.** A layer, not a mode. ⌘K in any workspace. |
+| **Invariant** | Nothing may change state without writing a line into the canonical English script. |
+
+### 1.1 Progressive workspaces
+
+**A workspace tab only appears when its data exists.**
+
+| Loaded | Tabs shown |
+|--------|-----------|
+| one crystal structure | Canvas · Script |
+| + a trajectory or NMR ensemble | + Timeline |
+| + a group (Boltz run, co-crystal series) | + Sheet |
+
+This resolves the risk flagged against three of the five concepts — a timeline is
+dead weight for a static structure, a contact sheet is dead weight for one model —
+without a preferences pane. **The tab bar becomes an honest readout of what the
+data actually is.**
+
+### 1.2 Why each workspace exists
+
+| # | Workspace | Steals from | Optimised for |
+|---|-----------|-------------|---------------|
+| 1 | **Canvas** | Figma, Sketch | figure-making, exploration |
+| 2 | **Script** | Observable, Linear | reproducibility, teaching |
+| 3 | **Timeline** | Final Cut Pro, Ableton | MD, ensembles, movies, EM classes |
+| 4 | **Sheet** | Lightroom, Capture One | Boltz/AF campaigns, co-crystal series |
+| — | **Command layer** | Raycast, Spotlight | the model, speed, dictation |
+
+---
+
+## 2. Canvas — the shell
+
+- Full-bleed viewport. No menu bar furniture, no docked panel stack, no object list,
+  no modal dialogs.
+- **Tool rail**, left, 47px: the eight things reached for constantly
+  (select · lasso · measure — cartoon · sticks · surface — map).
+- **Transient glass inspector**, top right: appears on selection, follows what was
+  picked, names the residues. Dismisses when the selection clears.
+- Scale bar bottom right. Structure badge top left.
+
+**Risk managed:** discoverability. The rail carries the constant actions and the
+workspace tabs advertise the rest, so **⌘K is never the only route** to a feature.
+
+---
+
+## 3. Script workspace
+
+- Left panel: the canonical English script as a stack of cards, one statement each.
+- Every line can be **disabled, edited in place, or dragged to reorder**; the view
+  re-renders. Self-contained statements (`GRAMMAR.md` §7.3) make reordering safe.
+- **Frozen bindings are visible**, indented under their own line, in amber, with
+  version stamps. Provenance is never hidden.
+- Header shows the count of lines and how many are frozen.
+- A `.gawp` script panel is also the required **"everything frozen in this script"**
+  surface from `GRAMMAR.md` §6.
+
+**Why it is not PyMOL:** PyMOL's log is write-only history of what you already did.
+Here the script *is* the live state, and it is the artifact handed to a reviewer.
+
+**Risk managed:** reads as an IDE. It is a workspace, not the default, so nobody
+who just wants to spin a structure ever sees a code panel.
+
+---
+
+## 4. Timeline workspace
+
+- Viewport above, transport and tracks below.
+- Tracks: **FRAMES · SELECTIONS · CAMERA · LABELS**. Clips are draggable.
+- Scrub at 120 Hz on the trackpad. Camera moves, selections and labels are
+  **keyframed clips**, so a movie is edited rather than programmed.
+- Transport shows frame index, total, and simulation time.
+- Export presets to ProRes / H.265 at 4K.
+
+**Why it is not PyMOL:** movie-making is a first-class timeline instead of `mset`
+and `mview` incantations, and a trajectory stops being an awkward guest.
+
+Uses the member vocabulary from `GRAMMAR.md` §8.1 — the track label reads FRAMES,
+MODELS, SEEDS or CLASSES according to what was loaded.
+
+---
+
+## 5. Sheet workspace
+
+- Filter chips across the top, expressing the same English used on residues
+  (`ipTM above 0.7`, `aligned to 1abc`, `clashing`).
+- Contact-sheet grid of the survivors, each with an ID and a confidence score,
+  colour-coded by band.
+- **Loupe panel** right: the selected member plus its metrics (ipTM, pTM, mean
+  pLDDT, interface PAE, clashes, RMSD to reference, seed spread).
+- Filmstrip along the bottom.
+- Keep / reject / shortlist are single keystrokes.
+
+**Why it is not PyMOL:** 512 predictions in PyMOL are an object list and a Python
+loop. Here **the set is the unit of work** and the metrics sit beside the picture.
+
+This is the prediction-triage workflow nothing currently does well.
+
+---
+
+## 6. Command layer
+
+- **Docked bottom-centre**, collapsed to a thin pill reading the workspace-appropriate
+  prompt ("Ask or command…", "Filter the set…").
+- **Decision: docked, not centred.** A centred Spotlight-style panel photographs
+  better but covers the structure while working, and this is a tool people sit in
+  for hours.
+- Expands **upward** on ⌘K into: the utterance, the **compiled canonical script
+  echoed before anything runs**, and a result card.
+- Results are **inspectable cards** — a PAE matrix, residue chips, metrics — never
+  chat prose. Every factual claim carries a provenance chip (`GRAMMAR.md` §2).
+- Placeholder prompt changes per workspace; the layer itself never moves.
+
+**Risk managed:** hostage to model latency and accuracy. Because it is a layer over
+four working workspaces rather than the whole interface, a slow or wrong answer
+still leaves a usable app.
+
+---
+
+## 7. Looking native
+
+### 7.1 Decided
+
+| Item | Decision |
+|------|----------|
+| **Icon language** | One monoline set, 17px, **stroke-width 1.6 throughout** — rail, workspace tabs, transport. Drawn for this app. No borrowed toolkit glyphs. |
+| **Typography** | A real type scale with weight contrast. `font-variant-numeric: tabular-nums` on every number. |
+| **Spacing** | 8pt grid, obeyed without exception. |
+| **Colour** | One accent hue. Semantic colour (confidence bands, warnings) kept separate from the accent. |
+| **Materials** | Translucent inspectors that sample what sits behind them. |
+| **Motion** | 120 Hz interaction. Nothing ever shows a spinner. |
+
+### 7.2 Two palettes, designed separately
+
+Light and dark are built independently, **not inverted**. What changes:
+
+- viewport ground, glass materials, chips, borders
+- **the ribbon depth ramp inverts**: dark goes 26% → 68% lightness as geometry comes
+  toward the viewer; light goes 74% → 32% and gains saturation instead
+
+An inverted dark theme produces grey mush on a light viewport. This is the single
+most visible instance of the general rule.
+
+### 7.3 Review checklist — the Python tells
+
+Re-run this list against the real app periodically. They creep back one control
+at a time.
+
+| Tell | Replacement |
+|------|-------------|
+| Toolbars of 16px icons stacked three rows deep | one monoline set, single stroke weight |
+| Grey gradient panel headers with 1px bevels | translucent materials sampling the backdrop |
+| Tabbed property panels, tree widgets with disclosure triangles | transient inspectors, progressive workspaces |
+| A modal dialog for every parameter | inline editing |
+| 11px system font, no hierarchy | real type scale, weight contrast, tabular figures |
+| Controls flush against panel edges, inconsistent padding | 8pt grid without exception |
+| No animation, or animation that stutters | 120 Hz, no spinners |
+| A dark theme that is a numerically inverted light theme | two palettes designed independently |
+
+---
+
+## 8. Build order
+
+1. **Canvas** — proves the Metal renderer.
+2. **Script** — proves the grammar.
+   Together these two are v1. They are also the only two that every user needs.
+3. **Timeline** — additive, v1.1.
+4. **Sheet** — additive, v1.1.
+
+The command layer is built alongside Canvas, because the echo-before-run contract
+has to exist from the first statement the app ever executes.
+
+---
+
+## 9. Open items
+
+| # | Item | Note |
+|---|------|------|
+| 1 | Keyboard map | full shortcut table; ⌘1–4 for workspaces is fixed, the rest is not |
+| 2 | Multi-window / multi-display | one shell per structure set, or tabs within one window |
+| 3 | Vision Pro | shared density map via SharePlay — deferred past v1 |
+| 4 | iPad sidecar | Pencil lasso selection directly on the structure |
+| 5 | Live collaboration | Figma-style shared cursors for pointing at residues in a meeting |
+| 6 | Figure compositor | multi-panel layout, insets, leader-line labels, journal presets — large, high-value, needs its own study |
+| 7 | Haptics | Magic Trackpad feedback on steric clashes during rebuilding |
+
+---
+
+## 10. Decision log
+
+| Date | Decision |
+|------|----------|
+| 2026-11-17 | Unified shell; Canvas is the skeleton, not one option among five |
+| 2026-11-17 | Script, Timeline, Sheet are workspaces on ⌘1–⌘4 within the Canvas shell |
+| 2026-11-17 | Workspace tabs are progressive — they appear only when their data exists |
+| 2026-11-17 | Command layer is a layer present in all workspaces, not a mode |
+| 2026-11-17 | Command layer docks bottom-centre, expanding upward; not centred |
+| 2026-11-17 | One monoline icon set, 17px, stroke-width 1.6 |
+| 2026-11-17 | Light and dark palettes designed independently; ribbon depth ramp inverts |
+| 2026-11-17 | Build order: Canvas + Script = v1; Timeline + Sheet = v1.1 |
