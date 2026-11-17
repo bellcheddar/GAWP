@@ -15,7 +15,7 @@ import argparse, json, random, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CLI = ROOT / ".build" / "debug" / "gawp-cli"
+CLI = ROOT / ".build" / "release" / "gawp-cli"
 
 # Grounded identifiers so the model never learns to invent residue numbering
 # (LLM.md §4②).
@@ -136,37 +136,94 @@ def paraphrase(canon: str) -> list[str]:
 SYSTEM = ("Translate the request into one canonical GAWP statement. "
           "Output only the statement.")
 
+# ---- splitting ----
+#
+# The split is the measurement. Splitting by PAIR leaks: 20k pairs over ~5k
+# targets means a held-out pair's target was almost certainly trained on, so
+# the eval asks "can you recall a string you memorised" instead of "can you
+# compose one you have never produced". Phase 1's first run made exactly that
+# mistake — 99.7% of valid targets also appeared in train, and both models
+# scored a meaningless ~0 loss. So we split on two axes instead:
+#
+#   valid — TARGET-disjoint. Unseen target strings, seen sentence shapes.
+#           Measures slot generalisation (new accession, new colour, new chain).
+#   test  — TEMPLATE-disjoint and sealed. Entire sentence shapes withheld, so
+#           every target AND every phrasing is new. Measures composition.
+#           This is the harder and more honest number.
+#
+# Both are reported separately; neither is averaged into the other.
+N_TEST_TEMPLATES = 4
+VALID_TARGET_FRAC = 0.08
+SPLIT_SEED = 20261117
+
+
+def split(triples: list[tuple[int, str, str]]):
+    """-> (train, valid, test), disjoint by target and by template respectively."""
+    rs = random.Random(SPLIT_SEED)
+    tids = sorted({t for t, _, _ in triples})
+    test_tids = set(rs.sample(tids, min(N_TEST_TEMPLATES, len(tids))))
+
+    test = [x for x in triples if x[0] in test_tids]
+    rest = [x for x in triples if x[0] not in test_tids]
+
+    targets = sorted({c for _, _, c in rest})
+    rs.shuffle(targets)
+    valid_targets = set(targets[: int(len(targets) * VALID_TARGET_FRAC)])
+
+    valid = [x for x in rest if x[2] in valid_targets]
+    train = [x for x in rest if x[2] not in valid_targets]
+    return train, valid, test, sorted(test_tids)
+
+
+def write(out: str, name: str, chunk: list[tuple[int, str, str]]) -> None:
+    chat = Path(out); chat.mkdir(parents=True, exist_ok=True)
+    pc = Path(str(out) + "-pc"); pc.mkdir(parents=True, exist_ok=True)
+    with (chat / f"{name}.jsonl").open("w") as f:
+        for _, freeform, canon in chunk:
+            f.write(json.dumps({"messages": [
+                {"role": "system", "content": SYSTEM},
+                {"role": "user", "content": freeform},
+                {"role": "assistant", "content": canon},
+            ]}) + "\n")
+    with (pc / f"{name}.jsonl").open("w") as f:
+        for _, freeform, canon in chunk:
+            f.write(json.dumps({
+                "prompt": f"### Request\n{freeform}\n### Statement\n",
+                "completion": canon,
+            }) + "\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=20_000)
     ap.add_argument("--out", default=str(ROOT / "ml" / "data" / "smoke"))
-    ap.add_argument("--validate", action="store_true", default=True)
+    ap.add_argument("--no-validate", dest="validate", action="store_false")
     a = ap.parse_args()
 
-    pairs: list[tuple[str, str]] = []
-    seen = set()
-    while len(pairs) < a.n:
-        for canon in templates():
+    triples: list[tuple[int, str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    while len(triples) < a.n:
+        for tid, canon in enumerate(templates()):
             for freeform in paraphrase(canon) or [canon]:
                 k = (freeform, canon)
                 if k in seen:
                     continue
                 seen.add(k)
-                pairs.append(k)
+                triples.append((tid, freeform, canon))
             # keep a share of already-canonical inputs so the model learns identity
             if R.random() < 0.25 and (canon, canon) not in seen:
                 seen.add((canon, canon))
-                pairs.append((canon, canon))
-            if len(pairs) >= a.n:
+                triples.append((tid, canon, canon))
+            if len(triples) >= a.n:
                 break
-    pairs = pairs[: a.n]
+    triples = triples[: a.n]
 
     # Prove every label is canonical (R6 / LLM.md §4①).
     if a.validate:
         if not CLI.exists():
             print(f"gawp-cli not built at {CLI}", file=sys.stderr)
             return 2
-        targets = "\n".join(sorted({c for _, c in pairs}))
+        targets = "\n".join(sorted({c for _, _, c in triples}))
         r = subprocess.run([str(CLI), "validate"], input=targets,
                            capture_output=True, text=True)
         print(r.stdout.strip().splitlines()[-1] if r.stdout else "", file=sys.stderr)
@@ -175,33 +232,27 @@ def main() -> int:
                   "targets:\n" + r.stdout[:2000], file=sys.stderr)
             return 1
 
-    R.shuffle(pairs)
-    cut = int(len(pairs) * 0.95)
+    train, valid, test, test_tids = split(triples)
 
-    # Two corpora, because the two Phase 1 candidates are deployed differently:
-    # the instruct model gets its chat template, the base model gets plain
-    # prompt/completion. Confound noted in LLM.md §3.
-    chat = Path(a.out); chat.mkdir(parents=True, exist_ok=True)
-    pc = Path(str(a.out) + "-pc"); pc.mkdir(parents=True, exist_ok=True)
+    # Leakage is a silent failure, so it is an assertion, not a warning.
+    T = {c for _, _, c in train}
+    V = {c for _, _, c in valid}
+    E = {c for _, _, c in test}
+    trt = {t for t, _, _ in train}
+    assert not (T & V), f"valid leaks {len(T & V)} targets into train"
+    assert not (T & E), f"test leaks {len(T & E)} targets into train"
+    assert not (trt & set(test_tids)), "test template appears in train"
 
-    for name, chunk in (("train", pairs[:cut]), ("valid", pairs[cut:])):
-        with (chat / f"{name}.jsonl").open("w") as f:
-            for freeform, canon in chunk:
-                f.write(json.dumps({
-                    "messages": [
-                        {"role": "system", "content": SYSTEM},
-                        {"role": "user", "content": freeform},
-                        {"role": "assistant", "content": canon},
-                    ]
-                }) + "\n")
-        with (pc / f"{name}.jsonl").open("w") as f:
-            for freeform, canon in chunk:
-                f.write(json.dumps({
-                    "prompt": f"### Request\n{freeform}\n### Statement\n",
-                    "completion": canon,
-                }) + "\n")
-        print(f"{name}: {len(chunk)} -> {chat}/ and {pc}/", file=sys.stderr)
+    for name, chunk in (("train", train), ("valid", valid), ("test", test)):
+        write(a.out, name, chunk)
+        tg = len({c for _, _, c in chunk})
+        tp = len({t for t, _, _ in chunk})
+        print(f"{name:5s} {len(chunk):6d} pairs  {tg:5d} targets  {tp:3d} templates",
+              file=sys.stderr)
+    print(f"held-out test templates: {test_tids}", file=sys.stderr)
+    print(f"target overlap train/valid: 0  train/test: 0  (asserted)", file=sys.stderr)
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

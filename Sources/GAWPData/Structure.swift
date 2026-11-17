@@ -1,0 +1,210 @@
+// The parsed structure model.
+//
+// Layout is struct-of-arrays, not array-of-structs, for two reasons that both
+// come from `RENDERER.md`: the renderer uploads positions, radii and colours as
+// separate Metal buffers, and a trajectory keeps one position array per frame
+// against a single shared topology. An array of atom objects would force a
+// gather on every frame and a copy on every upload.
+//
+// Numbering: author and label frames are BOTH retained for every residue.
+// `GRAMMAR.md` §9.1 makes author numbering the default frame — it is what the
+// paper says and what the user types — but label numbering is what the mmCIF
+// dictionary keys on, and SIFTS maps through it, so discarding either one makes
+// a whole class of cross-reference impossible later.
+
+import Foundation
+
+public enum EntityType: String, Sendable {
+    case polymer, nonPolymer = "non-polymer", water, branched, macrolide
+    case unknown
+
+    init(cif: String?) {
+        switch cif?.lowercased() {
+        case "polymer": self = .polymer
+        case "non-polymer": self = .nonPolymer
+        case "water": self = .water
+        case "branched": self = .branched
+        case "macrolide": self = .macrolide
+        default: self = .unknown
+        }
+    }
+}
+
+public struct Entity: Sendable {
+    public let id: String
+    public let type: EntityType
+    public let description: String?
+    /// One-letter sequence for polymers, when the file states one.
+    public let sequence: String?
+}
+
+/// A chemical component reference. The definition itself lives in the CCD; this
+/// records only that the structure cites it, plus whatever the file inlined.
+public struct ComponentRef: Sendable {
+    public let id: String            // e.g. "ATP", "HOH", "MET"
+    public let type: String?         // e.g. "L-peptide linking", "non-polymer"
+    public let name: String?
+    public let formula: String?
+    /// True for the 20 standard amino acids and the 5 standard nucleotides.
+    public var isStandardResidue: Bool { ComponentRef.standard.contains(id) }
+    static let standard: Set<String> = [
+        "ALA","ARG","ASN","ASP","CYS","GLN","GLU","GLY","HIS","ILE","LEU","LYS",
+        "MET","PHE","PRO","SER","THR","TRP","TYR","VAL",
+        "A","C","G","U","DA","DC","DG","DT","DU",
+    ]
+}
+
+public struct Residue: Sendable {
+    public let compID: String
+    /// Author numbering — the default frame (`GRAMMAR.md` §9.1).
+    public let authSeqID: Int?
+    /// Label numbering — the dictionary's own frame, used by SIFTS.
+    public let labelSeqID: Int?
+    public let insCode: String?
+    public let chainIndex: Int
+    public let entityID: String
+    /// False when the sequence declares this residue but no atom was observed —
+    /// a disordered loop, not a deletion. `ANNOTATION.md` renders these as a
+    /// texture, never a colour, so absence is never mistaken for a measurement.
+    public let isObserved: Bool
+    /// Atom indices in the parent table. Empty when unobserved.
+    public let atoms: Range<Int>
+
+    /// How the user refers to it: author chain + author number + insertion code.
+    public func label(chainID: String) -> String {
+        let n = authSeqID.map(String.init) ?? labelSeqID.map(String.init) ?? "?"
+        return "\(compID)\(n)\(insCode ?? "")/\(chainID)"
+    }
+}
+
+public struct Chain: Sendable {
+    /// Author chain id ("A") — what the user types.
+    public let authAsymID: String
+    /// Label chain id, which splits author chains by entity.
+    public let labelAsymID: String
+    public let entityID: String
+    public let residues: Range<Int>
+}
+
+/// One generated copy in a biological assembly: apply `operExpression` to
+/// `asymIDs`. Kept symbolic rather than expanded, because `SYMMETRY_MAPS.md`
+/// makes assembly 1 the default view and a 60-mer capsid must not multiply the
+/// atom table by 60 on load.
+public struct AssemblyGen: Sendable {
+    public let asymIDs: [String]
+    public let operExpression: String
+}
+
+public struct Assembly: Sendable {
+    public let id: String
+    public let details: String?
+    public let oligomericCount: Int?
+    public let gens: [AssemblyGen]
+}
+
+/// A 3x4 row-major transform from `pdbx_struct_oper_list`.
+public struct SymmetryOperation: Sendable {
+    public let id: String
+    public let type: String?
+    public let matrix: [Float]   // 12 values: r00 r01 r02 t0 r10 ... t2
+
+    public static let identity = SymmetryOperation(
+        id: "1", type: "identity operation",
+        matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0])
+}
+
+/// Atoms, column-major. Every array has `count` elements and shares indices.
+public struct AtomTable: Sendable {
+    public var x: [Float] = []
+    public var y: [Float] = []
+    public var z: [Float] = []
+    public var occupancy: [Float] = []
+    public var bFactor: [Float] = []
+    /// Atomic number; 0 when the element symbol was absent or unrecognised.
+    public var elementZ: [UInt8] = []
+    /// ASCII altloc, 0 when none. Kept per atom because altlocs are per atom,
+    /// not per residue — a single sidechain can be partly ordered.
+    public var altLoc: [UInt8] = []
+    public var nameID: [Int32] = []        // index into Structure.atomNames
+    public var residueIndex: [Int32] = []
+    public var serial: [Int32] = []
+    public var modelNumber: [Int32] = []
+    /// True when the row came from HETATM rather than ATOM.
+    public var isHetatm: [Bool] = []
+
+    public var count: Int { x.count }
+
+    mutating func reserve(_ n: Int) {
+        x.reserveCapacity(n); y.reserveCapacity(n); z.reserveCapacity(n)
+        occupancy.reserveCapacity(n); bFactor.reserveCapacity(n)
+        elementZ.reserveCapacity(n); altLoc.reserveCapacity(n)
+        nameID.reserveCapacity(n); residueIndex.reserveCapacity(n)
+        serial.reserveCapacity(n); modelNumber.reserveCapacity(n)
+        isHetatm.reserveCapacity(n)
+    }
+}
+
+public struct Structure: Sendable {
+    public let id: String
+    public let title: String?
+    public let atoms: AtomTable
+    public let residues: [Residue]
+    public let chains: [Chain]
+    public let entities: [String: Entity]
+    public let components: [String: ComponentRef]
+    public let assemblies: [Assembly]
+    public let operations: [String: SymmetryOperation]
+    /// Interned atom names, indexed by `AtomTable.nameID`.
+    public let atomNames: [String]
+    /// Distinct `pdbx_PDB_model_num` values, ascending. One for crystallography,
+    /// many for NMR ensembles and for a trajectory read as models.
+    public let modelNumbers: [Int32]
+
+    public var atomCount: Int { atoms.count }
+    public var residueCount: Int { residues.count }
+    public var observedResidueCount: Int { residues.lazy.filter(\.isObserved).count }
+    public var unobservedResidueCount: Int { residueCount - observedResidueCount }
+
+    /// Chains by author id. Several label chains can share one author id, so
+    /// this returns every match.
+    public func chains(authAsymID: String) -> [Chain] {
+        chains.filter { $0.authAsymID == authAsymID }
+    }
+
+    public func atomName(_ atomIndex: Int) -> String {
+        let i = Int(atoms.nameID[atomIndex])
+        return i >= 0 && i < atomNames.count ? atomNames[i] : ""
+    }
+
+    public func residue(ofAtom atomIndex: Int) -> Residue {
+        residues[Int(atoms.residueIndex[atomIndex])]
+    }
+
+    /// The default assembly per `SYMMETRY_MAPS.md`: assembly "1" when present.
+    public var defaultAssembly: Assembly? {
+        assemblies.first { $0.id == "1" } ?? assemblies.first
+    }
+}
+
+/// Element symbol -> atomic number. Covers the elements that occur in the PDB;
+/// anything else reads as 0 and renders with the unknown-element radius rather
+/// than failing the load.
+public enum Element {
+    static let z: [String: UInt8] = [
+        "H":1,"HE":2,"LI":3,"BE":4,"B":5,"C":6,"N":7,"O":8,"F":9,"NE":10,
+        "NA":11,"MG":12,"AL":13,"SI":14,"P":15,"S":16,"CL":17,"AR":18,"K":19,
+        "CA":20,"SC":21,"TI":22,"V":23,"CR":24,"MN":25,"FE":26,"CO":27,"NI":28,
+        "CU":29,"ZN":30,"GA":31,"GE":32,"AS":33,"SE":34,"BR":35,"KR":36,
+        "RB":37,"SR":38,"Y":39,"ZR":40,"NB":41,"MO":42,"TC":43,"RU":44,"RH":45,
+        "PD":46,"AG":47,"CD":48,"IN":49,"SN":50,"SB":51,"TE":52,"I":53,"XE":54,
+        "CS":55,"BA":56,"LA":57,"CE":58,"PR":59,"ND":60,"SM":62,"EU":63,"GD":64,
+        "TB":65,"DY":66,"HO":67,"ER":68,"TM":69,"YB":70,"LU":71,"HF":72,"TA":73,
+        "W":74,"RE":75,"OS":76,"IR":77,"PT":78,"AU":79,"HG":80,"TL":81,"PB":82,
+        "BI":83,"PO":84,"RA":88,"AC":89,"TH":90,"PA":91,"U":92,"NP":93,"PU":94,
+        "AM":95,"CM":96,"D":1,   // deuterium reads as hydrogen
+    ]
+    public static func number(_ symbol: String?) -> UInt8 {
+        guard let s = symbol?.uppercased(), !s.isEmpty else { return 0 }
+        return z[s] ?? 0
+    }
+}

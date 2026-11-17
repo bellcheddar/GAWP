@@ -1,0 +1,338 @@
+// mmCIF -> Structure.
+//
+// Every category this reads is optional in practice. Files from refinement
+// programs, from the PDB's own "minimal" exports and from AlphaFold all omit
+// different things, so the reader degrades rather than throws: a missing
+// `pdbx_poly_seq_scheme` costs the unobserved-residue flags, not the load.
+// The one hard requirement is `_atom_site`.
+
+import Foundation
+
+public enum MMCIFError: Error, CustomStringConvertible, Equatable {
+    case noAtomSite
+    case atomSiteMissingCoordinates
+
+    public var description: String {
+        switch self {
+        case .noAtomSite: "file has no _atom_site category: no coordinates to read"
+        case .atomSiteMissingCoordinates:
+            "_atom_site is present but lacks Cartn_x/y/z"
+        }
+    }
+}
+
+public struct MMCIFReader {
+
+    public init() {}
+
+    public func read(contentsOf url: URL) throws -> Structure {
+        try read(Data(contentsOf: url), id: url.deletingPathExtension().lastPathComponent)
+    }
+
+    public func read(_ data: Data, id fallbackID: String = "") throws -> Structure {
+        let doc = try CIFDocument.parse(data)
+        return try build(doc.first, fallbackID: fallbackID)
+    }
+
+    public func read(text: String, id fallbackID: String = "") throws -> Structure {
+        let doc = try CIFDocument.parse(text)
+        return try build(doc.first, fallbackID: fallbackID)
+    }
+
+    // MARK: -
+
+    private func build(_ block: CIFDataBlock, fallbackID: String) throws -> Structure {
+        guard let site = block["atom_site"], site.rowCount > 0 else {
+            throw MMCIFError.noAtomSite
+        }
+        guard site.column("Cartn_x") != nil,
+              site.column("Cartn_y") != nil,
+              site.column("Cartn_z") != nil else {
+            throw MMCIFError.atomSiteMissingCoordinates
+        }
+
+        let id = block["entry"]?.string("id", 0) ?? (block.name.isEmpty ? fallbackID : block.name)
+        let title = block["struct"]?.string("title", 0)
+
+        let entities = readEntities(block)
+        let components = readComponents(block)
+        let (assemblies, operations) = readAssemblies(block)
+
+        // --- atoms, residues and chains in one pass over _atom_site ---
+        //
+        // Rows are grouped by (model, label_asym_id, label_seq_id/auth_seq_id,
+        // ins_code). mmCIF guarantees atoms of one residue are contiguous in
+        // practice, but not by dictionary rule, so the grouping key is compared
+        // against the previous row rather than assumed.
+        var atoms = AtomTable()
+        atoms.reserve(site.rowCount)
+        var residues: [Residue] = []
+        var chains: [Chain] = []
+        var names: [String] = []
+        var nameIndex: [String: Int32] = [:]
+        var models = Set<Int32>()
+
+        func intern(_ n: String) -> Int32 {
+            if let i = nameIndex[n] { return i }
+            let i = Int32(names.count)
+            names.append(n); nameIndex[n] = i
+            return i
+        }
+
+        struct ResKey: Equatable {
+            var model: Int32; var labelAsym: String; var authSeq: Int?
+            var labelSeq: Int?; var ins: String?; var comp: String
+        }
+        struct ChainKey: Equatable { var model: Int32; var labelAsym: String }
+
+        var currentRes: ResKey? = nil
+        var resStartAtom = 0
+        var currentChain: ChainKey? = nil
+        var chainStartRes = 0
+        var chainAuthAsym = ""
+        var chainEntity = ""
+
+        func closeResidue(_ k: ResKey, endAtom: Int) {
+            residues.append(Residue(
+                compID: k.comp, authSeqID: k.authSeq, labelSeqID: k.labelSeq,
+                insCode: k.ins, chainIndex: chains.count, entityID: chainEntity,
+                isObserved: true, atoms: resStartAtom..<endAtom))
+        }
+        func closeChain(endRes: Int) {
+            guard let c = currentChain else { return }
+            chains.append(Chain(authAsymID: chainAuthAsym, labelAsymID: c.labelAsym,
+                                entityID: chainEntity, residues: chainStartRes..<endRes))
+        }
+
+        for r in 0..<site.rowCount {
+            let model = Int32(site.int("pdbx_PDB_model_num", r) ?? 1)
+            models.insert(model)
+
+            let labelAsym = site.string("label_asym_id", r) ?? ""
+            let authAsym = site.string("auth_asym_id", r) ?? labelAsym
+            let comp = site.string("label_comp_id", r)
+                ?? site.string("auth_comp_id", r) ?? "UNK"
+            let authSeq = site.int("auth_seq_id", r)
+            let labelSeq = site.int("label_seq_id", r)
+            let ins = site.string("pdbx_PDB_ins_code", r)
+            let entityID = site.string("label_entity_id", r) ?? ""
+
+            let ck = ChainKey(model: model, labelAsym: labelAsym)
+            if ck != currentChain {
+                if let cr = currentRes { closeResidue(cr, endAtom: atoms.count); currentRes = nil }
+                closeChain(endRes: residues.count)
+                currentChain = ck
+                chainStartRes = residues.count
+                chainAuthAsym = authAsym
+                chainEntity = entityID
+            }
+
+            let rk = ResKey(model: model, labelAsym: labelAsym, authSeq: authSeq,
+                            labelSeq: labelSeq, ins: ins, comp: comp)
+            if rk != currentRes {
+                if let cr = currentRes { closeResidue(cr, endAtom: atoms.count) }
+                currentRes = rk
+                resStartAtom = atoms.count
+            }
+
+            // An altloc of "." means "no alternate", which is not the same as an
+            // altloc literally named ".".
+            let alt = site.value("label_alt_id", r)
+            let altByte: UInt8 = {
+                guard let s = alt?.string, let c = s.unicodeScalars.first, c.isASCII
+                else { return 0 }
+                return UInt8(c.value)
+            }()
+
+            let name = site.string("label_atom_id", r) ?? site.string("auth_atom_id", r) ?? ""
+            atoms.x.append(site.float("Cartn_x", r) ?? 0)
+            atoms.y.append(site.float("Cartn_y", r) ?? 0)
+            atoms.z.append(site.float("Cartn_z", r) ?? 0)
+            atoms.occupancy.append(site.float("occupancy", r) ?? 1)
+            atoms.bFactor.append(site.float("B_iso_or_equiv", r) ?? 0)
+            atoms.elementZ.append(Element.number(site.string("type_symbol", r)))
+            atoms.altLoc.append(altByte)
+            atoms.nameID.append(intern(name))
+            atoms.residueIndex.append(Int32(residues.count))
+            atoms.serial.append(Int32(site.int("id", r) ?? r + 1))
+            atoms.modelNumber.append(model)
+            atoms.isHetatm.append((site.string("group_PDB", r) ?? "ATOM") == "HETATM")
+        }
+        if let cr = currentRes { closeResidue(cr, endAtom: atoms.count) }
+        closeChain(endRes: residues.count)
+
+        // --- unobserved residues ---
+        //
+        // Splicing gaps into the residue list renumbers it, and the atom table
+        // holds residue INDICES, so the remap must be applied to the atoms or
+        // every atom silently points at its neighbour's residue.
+        let (merged, remap) = merge(observed: residues, chains: &chains,
+                                    scheme: block["pdbx_poly_seq_scheme"])
+        residues = merged
+        if let remap {
+            for i in 0..<atoms.count {
+                atoms.residueIndex[i] = remap[Int(atoms.residueIndex[i])]
+            }
+        }
+
+        return Structure(
+            id: id, title: title, atoms: atoms, residues: residues, chains: chains,
+            entities: entities, components: components, assemblies: assemblies,
+            operations: operations, atomNames: names,
+            modelNumbers: models.sorted())
+    }
+
+    // MARK: - categories
+
+    private func readEntities(_ b: CIFDataBlock) -> [String: Entity] {
+        var seqs: [String: String] = [:]
+        if let p = b["entity_poly"] {
+            for r in 0..<p.rowCount {
+                guard let e = p.string("entity_id", r) else { continue }
+                if let s = p.string("pdbx_seq_one_letter_code_can", r)
+                    ?? p.string("pdbx_seq_one_letter_code", r) {
+                    seqs[e] = s.filter { !$0.isWhitespace }
+                }
+            }
+        }
+        var out: [String: Entity] = [:]
+        guard let e = b["entity"] else { return out }
+        for r in 0..<e.rowCount {
+            guard let id = e.string("id", r) else { continue }
+            out[id] = Entity(id: id,
+                             type: EntityType(cif: e.string("type", r)),
+                             description: e.string("pdbx_description", r),
+                             sequence: seqs[id])
+        }
+        return out
+    }
+
+    private func readComponents(_ b: CIFDataBlock) -> [String: ComponentRef] {
+        var out: [String: ComponentRef] = [:]
+        guard let c = b["chem_comp"] else { return out }
+        for r in 0..<c.rowCount {
+            guard let id = c.string("id", r) else { continue }
+            out[id] = ComponentRef(id: id, type: c.string("type", r),
+                                   name: c.string("name", r),
+                                   formula: c.string("formula", r))
+        }
+        return out
+    }
+
+    private func readAssemblies(_ b: CIFDataBlock)
+        -> ([Assembly], [String: SymmetryOperation]) {
+        var ops: [String: SymmetryOperation] = [:]
+        if let o = b["pdbx_struct_oper_list"] {
+            for r in 0..<o.rowCount {
+                guard let id = o.string("id", r) else { continue }
+                var m = [Float](repeating: 0, count: 12)
+                var ok = true
+                for i in 0..<3 {
+                    for j in 0..<3 {
+                        guard let v = o.float("matrix[\(i+1)][\(j+1)]", r) else { ok = false; break }
+                        m[i * 4 + j] = v
+                    }
+                    if let t = o.float("vector[\(i+1)]", r) { m[i * 4 + 3] = t }
+                }
+                ops[id] = SymmetryOperation(id: id, type: o.string("type", r),
+                                            matrix: ok ? m : SymmetryOperation.identity.matrix)
+            }
+        }
+        var gens: [String: [AssemblyGen]] = [:]
+        if let g = b["pdbx_struct_assembly_gen"] {
+            for r in 0..<g.rowCount {
+                guard let aid = g.string("assembly_id", r) else { continue }
+                let asyms = (g.string("asym_id_list", r) ?? "")
+                    .split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
+                gens[aid, default: []].append(
+                    AssemblyGen(asymIDs: asyms,
+                                operExpression: g.string("oper_expression", r) ?? "1"))
+            }
+        }
+        var out: [Assembly] = []
+        if let a = b["pdbx_struct_assembly"] {
+            for r in 0..<a.rowCount {
+                guard let id = a.string("id", r) else { continue }
+                out.append(Assembly(id: id, details: a.string("details", r),
+                                    oligomericCount: a.int("oligomeric_count", r),
+                                    gens: gens[id] ?? []))
+            }
+        } else if !gens.isEmpty {
+            // Some files carry _gen without the parent category.
+            for (id, g) in gens.sorted(by: { $0.key < $1.key }) {
+                out.append(Assembly(id: id, details: nil, oligomericCount: nil, gens: g))
+            }
+        }
+        return (out, ops)
+    }
+
+    // MARK: - unobserved residues
+
+    /// Splices sequence-declared but unobserved residues into the residue list.
+    ///
+    /// `pdbx_poly_seq_scheme` lists every residue of every polymer entity and
+    /// sets `pdb_mon_id` to `?` where nothing was modelled. That is the only
+    /// place the information appears, and it is the difference between "this
+    /// loop is disordered" and "this construct lacks these residues" — a
+    /// distinction `ANNOTATION.md`'s model-honesty layer depends on.
+    /// Returns the new residue list and, when it differs from the input, a map
+    /// from old residue index to new.
+    private func merge(observed: [Residue], chains: inout [Chain],
+                       scheme: CIFCategory?) -> ([Residue], [Int32]?) {
+        guard let s = scheme, s.rowCount > 0 else { return (observed, nil) }
+
+        // Gather the scheme's declared residues per label chain, in order.
+        var declared: [String: [(seq: Int, comp: String, authSeq: Int?, ins: String?)]] = [:]
+        for r in 0..<s.rowCount {
+            guard let asym = s.string("asym_id", r), let seq = s.int("seq_id", r) else { continue }
+            let comp = s.string("mon_id", r) ?? "UNK"
+            let modelled = s.value("pdb_mon_id", r)?.string != nil
+            if modelled { continue }   // present in `observed` already
+            declared[asym, default: []].append(
+                (seq, comp, s.int("auth_seq_num", r) ?? s.int("pdb_seq_num", r),
+                 s.string("pdb_ins_code", r)))
+        }
+        guard !declared.isEmpty else { return (observed, nil) }
+
+        // Rebuild residues chain by chain, inserting gaps at their sequence
+        // positions, and rewrite each chain's residue range as we go.
+        var out: [Residue] = []
+        out.reserveCapacity(observed.count + declared.values.reduce(0) { $0 + $1.count })
+        var newChains: [Chain] = []
+        newChains.reserveCapacity(chains.count)
+        var remap = [Int32](repeating: 0, count: observed.count)
+
+        for (ci, chain) in chains.enumerated() {
+            let start = out.count
+            var gaps = declared[chain.labelAsymID] ?? []
+            gaps.sort { $0.seq < $1.seq }
+            var gi = 0
+            let members = observed[chain.residues]
+
+            func flushGaps(before seq: Int?) {
+                while gi < gaps.count, seq == nil || gaps[gi].seq < seq! {
+                    let g = gaps[gi]; gi += 1
+                    out.append(Residue(
+                        compID: g.comp, authSeqID: g.authSeq, labelSeqID: g.seq,
+                        insCode: g.ins, chainIndex: ci, entityID: chain.entityID,
+                        isObserved: false, atoms: 0..<0))
+                }
+            }
+            for (offset, r) in members.enumerated() {
+                flushGaps(before: r.labelSeqID)
+                remap[chain.residues.lowerBound + offset] = Int32(out.count)
+                out.append(Residue(
+                    compID: r.compID, authSeqID: r.authSeqID, labelSeqID: r.labelSeqID,
+                    insCode: r.insCode, chainIndex: ci, entityID: r.entityID,
+                    isObserved: r.isObserved, atoms: r.atoms))
+            }
+            flushGaps(before: nil)
+            newChains.append(Chain(authAsymID: chain.authAsymID,
+                                   labelAsymID: chain.labelAsymID,
+                                   entityID: chain.entityID,
+                                   residues: start..<out.count))
+        }
+        chains = newChains
+        return (out, remap)
+    }
+}
