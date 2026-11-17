@@ -9,7 +9,7 @@ struct ReferenceTests {
     func pronouns() throws {
         var s = Session()
         _ = try s.canonicalise("select residues within 5 Å of ATP")
-        #expect(try s.canonicalise("colour them red") == "colour them red")
+        #expect(try s.canonicalise("colour them red") == "colour them in red")
         #expect(s.lastResult != nil)
     }
 

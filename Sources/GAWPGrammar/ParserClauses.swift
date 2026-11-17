@@ -1,0 +1,392 @@
+import Foundation
+
+// GRAMMAR.md §5.1 filters and §3 modifiers.
+extension Parser {
+
+    // MARK: head detection (non-consuming)
+
+    func filterHead() -> String? {
+        guard let c = cur else { return nil }
+        if c.lower == "not", let n = peek(1) {
+            return Vocab.flagFilters.contains(n.lower) || isFilterKeyword(n.lower) ? "not" : nil
+        }
+        // "mutated from", "that moved", "present in", "missing from" outrank the
+        // same-named flag filters.
+        if let n = peek(1) {
+            if c.lower == "mutated" && n.lower == "from" { return "mutated" }
+            if c.lower == "present" && n.lower == "in" { return "present" }
+            if c.lower == "missing" && n.lower == "from" { return "missing" }
+        }
+        if Vocab.flagFilters.contains(c.lower) { return c.lower }
+
+        switch c.lower {
+        case "in":
+            // `in chain A` is a filter; `in light grey` is a modifier.
+            guard let n = peek(1) else { return nil }
+            if n.lower == "chain" || n.lower == "chains" { return "in" }
+            return colourAhead(1) == nil ? "in" : nil
+        case "with":
+            // `with ipTM below 0.7` is a filter; `with cyan carbons` is a modifier.
+            if let c2 = peek(2), Vocab.comparators.contains(c2.lower) { return "with" }
+            if let c2 = peek(2), c2.lower == "above" || c2.lower == "below" { return "with" }
+            return nil
+        case "at":
+            guard let n = peek(1) else { return nil }
+            return ["frame", "model", "seed", "class", "state"].contains(n.lower) ? "at" : nil
+        case "of", "within", "touching", "named", "when", "from", "that", "mutated",
+             "present", "missing", "more":
+            return isFilterKeyword(c.lower) ? c.lower : nil
+        default:
+            return nil
+        }
+    }
+
+    private func isFilterKeyword(_ w: String) -> Bool {
+        ["in", "of", "within", "touching", "named", "when", "from", "that",
+         "mutated", "present", "missing", "more", "with", "at"].contains(w)
+    }
+
+    func modifierHead() -> String? {
+        guard let c = cur else { return nil }
+        if c.kind == .comma { return "," }
+        if c.kind == .percent { return "%" }
+        switch c.lower {
+        case "as", "to", "over", "between", "about", "for", "by": return c.lower
+        case "in": return colourAhead(1) != nil ? "in" : nil
+        case "with": return filterHead() == nil ? "with" : nil
+        case "at": return filterHead() == nil ? "at" : nil
+        default:
+            // Bare colour shorthand: `colour them red` -> `colour them in red`.
+            return colourAhead(0) != nil ? "bare-colour" : nil
+        }
+    }
+
+    // MARK: filters
+
+    mutating func parseFilters() throws -> [Filter] {
+        var out: [Filter] = []
+        while filterHead() != nil {
+            var negated = false
+            if isWord("not") { negated = true; i += 1 }
+            guard let f = try parseOneFilter(negated: negated) else { break }
+            out.append(f)
+        }
+        // GRAMMAR.md §5.2 — `and`/`or` never joins filters.
+        if !out.isEmpty, let c = cur, c.lower == "and" || c.lower == "or" {
+            throw GrammarError.nestedBoolean("\(c.raw) joining filters")
+        }
+        return out
+    }
+
+    private mutating func parseOneFilter(negated: Bool) throws -> Filter? {
+        guard let c = cur else { return nil }
+
+        // Multi-word heads first (see filterHead).
+        if let n = peek(1) {
+            if c.lower == "mutated" && n.lower == "from" {
+                i += 2
+                let s = try consumeName()
+                return Filter(kind: .mutatedFrom, negated: negated,
+                              canonical: "mutated from \(s)", operands: [s])
+            }
+            if c.lower == "present" && n.lower == "in" {
+                i += 2
+                let s = try consumeName()
+                return Filter(kind: .presentIn, negated: negated,
+                              canonical: "present in \(s)", operands: [s])
+            }
+            if c.lower == "missing" && n.lower == "from" {
+                i += 2
+                let s = try consumeName()
+                return Filter(kind: .missingFrom, negated: negated,
+                              canonical: "missing from \(s)", operands: [s])
+            }
+        }
+        if Vocab.flagFilters.contains(c.lower) {
+            let w = advance().lower
+            return Filter(kind: .flag, negated: negated, canonical: w, operands: [w])
+        }
+
+        switch c.lower {
+        case "in":
+            i += 1
+            let scope = try consumeName()
+            return Filter(kind: .inScope, negated: negated,
+                          canonical: "in \(scope)", operands: [scope])
+
+        case "of":
+            i += 1
+            var s = try consumeName()
+            if !s.hasPrefix("the "), !s.contains(" "),
+               s.allSatisfy({ $0.isLowercase || $0 == "-" }) {
+                s = "the " + s
+            }
+            return Filter(kind: .ofStructure, negated: negated,
+                          canonical: "of \(s)", operands: [s])
+
+        case "named":
+            i += 1
+            let n = try consumeName()
+            return Filter(kind: .named, negated: negated,
+                          canonical: "named \(n)", operands: [n])
+
+        case "within":
+            i += 1
+            let m = try consumeMeasure()
+            try expect("of")
+            let obj = try consumeName()
+            return Filter(kind: .within, negated: negated,
+                          canonical: "within \(m) of \(obj)", operands: [m, obj])
+
+        case "more":
+            try expect("more"); try expect("than")
+            let m = try consumeMeasure()
+            // `>5 of lig` shorthand uses `of` where canonical English uses `from`.
+            if isWord("of") { i += 1 } else { try expect("from") }
+            let obj = try consumeName()
+            return Filter(kind: .beyond, negated: negated,
+                          canonical: "more than \(m) from \(obj)", operands: [m, obj])
+
+        case "touching":
+            i += 1
+            let obj = try consumeName()
+            return Filter(kind: .touching, negated: negated,
+                          canonical: "touching \(obj)", operands: [obj])
+
+        case "from":
+            i += 1
+            guard let a = cur, a.kind == .number else {
+                throw GrammarError.expected("a residue number", got: cur?.raw ?? "end")
+            }
+            i += 1
+            try expect("to")
+            guard let b = cur, b.kind == .number else {
+                throw GrammarError.expected("a residue number", got: cur?.raw ?? "end")
+            }
+            i += 1
+            return Filter(kind: .range, negated: negated,
+                          canonical: "from \(a.raw) to \(b.raw)", operands: [a.raw, b.raw])
+
+        case "with":
+            i += 1
+            let prop = try consumeProperty()
+            guard let cmp = cur, Vocab.comparators.contains(cmp.lower) else {
+                throw GrammarError.expected("above or below", got: cur?.raw ?? "end")
+            }
+            i += 1
+            guard let v = cur, v.kind == .number || v.kind == .measure else {
+                throw GrammarError.expected("a value", got: cur?.raw ?? "end")
+            }
+            i += 1
+            return Filter(kind: .withProperty, negated: negated,
+                          canonical: "with \(prop) \(cmp.lower) \(v.raw)",
+                          operands: [prop, cmp.lower, v.raw])
+
+        case "that":
+            try expect("that"); try expect("moved")
+            var text = "that moved"
+            var ops: [String] = []
+            if isWord("more") {
+                try expect("more"); try expect("than")
+                let m = try consumeMeasure()
+                text += " more than \(m)"; ops.append(m)
+            }
+            if isWord("from") {
+                i += 1
+                let s = try consumeName()
+                ops.append(s)
+                text += " from \(s)"
+            }
+            return Filter(kind: .thatMoved, negated: negated,
+                          canonical: text, operands: ops)
+
+        case "mutated":
+            try expect("mutated"); try expect("from")
+            let s = try consumeName()
+            return Filter(kind: .mutatedFrom, negated: negated,
+                          canonical: "mutated from \(s)", operands: [s])
+
+        case "present":
+            try expect("present"); try expect("in")
+            let s = try consumeName()
+            return Filter(kind: .presentIn, negated: negated,
+                          canonical: "present in \(s)", operands: [s])
+
+        case "missing":
+            try expect("missing"); try expect("from")
+            let s = try consumeName()
+            return Filter(kind: .missingFrom, negated: negated,
+                          canonical: "missing from \(s)", operands: [s])
+
+        case "at":
+            i += 1
+            let kindWord = advance().lower
+            guard let n = cur, n.kind == .number else {
+                throw GrammarError.expected("a member index", got: cur?.raw ?? "end")
+            }
+            i += 1
+            return Filter(kind: .atMember, negated: negated,
+                          canonical: "at \(kindWord) \(n.raw)", operands: [kindWord, n.raw])
+
+        case "when":
+            i += 1
+            var words: [String] = []
+            while !done { words.append(advance().raw) }
+            let cond = words.joined(separator: " ")
+            return Filter(kind: .when, negated: negated,
+                          canonical: "when \(cond)", operands: [cond])
+
+        default:
+            return nil
+        }
+    }
+
+    // MARK: modifiers
+
+    mutating func parseModifiers() throws -> [Modifier] {
+        var out: [Modifier] = []
+        while let head = modifierHead() {
+            switch head {
+            case ",":
+                i += 1
+                guard let p = cur, p.kind == .percent else {
+                    throw GrammarError.expected("a transparency percentage", got: cur?.raw ?? "end")
+                }
+                i += 1
+                try expect("transparent")
+                out.append(Modifier(kind: .transparency,
+                                    canonical: "\(p.raw) transparent",
+                                    operands: [p.raw], commaPrefixed: true))
+            case "as":
+                i += 1
+                if let style = matchStyle() {
+                    out.append(Modifier(kind: .asStyle, canonical: "as \(style)", operands: [style]))
+                } else {
+                    let name = try consumeName()
+                    out.append(Modifier(kind: .asName, canonical: "as \(name)", operands: [name]))
+                }
+            case "in", "bare-colour":
+                if head == "in" { i += 1 }
+                guard let colour = matchColour() else {
+                    throw GrammarError.expected("a colour", got: cur?.raw ?? "end")
+                }
+                out.append(Modifier(kind: .inColour, canonical: "in \(colour)", operands: [colour]))
+            case "by":
+                i += 1
+                if isWord("their") {
+                    i += 1
+                    let what = try consumeName()
+                    out.append(Modifier(kind: .byAtoms, canonical: "by their \(what)", operands: [what]))
+                } else {
+                    let prop = try consumeProperty()
+                    out.append(Modifier(kind: .byProperty, canonical: "by \(prop)", operands: [prop]))
+                }
+            case "with":
+                i += 1
+                if isWord("their") {
+                    i += 1
+                    let what = try consumeName()
+                    out.append(Modifier(kind: .withDecoration,
+                                        canonical: "with their \(what)", operands: [what]))
+                } else {
+                    let dec = try consumeName()
+                    let kind: Modifier.Kind = dec.contains(".") ? .withFile : .withDecoration
+                    out.append(Modifier(kind: kind, canonical: "with \(dec)", operands: [dec]))
+                }
+            case "to":
+                i += 1
+                let target = try consumeName()
+                out.append(Modifier(kind: .toTarget, canonical: "to \(target)", operands: [target]))
+            case "over":
+                i += 1
+                let what = try consumeName()
+                out.append(Modifier(kind: .overFrames, canonical: "over \(what)", operands: [what]))
+            case "between":
+                i += 1
+                let a = try consumeName()
+                try expect("and")
+                let b = try consumeName()
+                out.append(Modifier(kind: .betweenAnd,
+                                    canonical: "between \(a) and \(b)", operands: [a, b]))
+            case "about":
+                i += 1
+                let axis = advance().raw
+                out.append(Modifier(kind: .aboutAxis, canonical: "about \(axis)", operands: [axis]))
+            case "for":
+                i += 1
+                var words: [String] = []
+                while !done { words.append(advance().raw) }
+                let d = words.joined(separator: " ")
+                out.append(Modifier(kind: .forDuration, canonical: "for \(d)", operands: [d]))
+            case "at":
+                i += 1
+                let size = advance().raw
+                out.append(Modifier(kind: .atSize, canonical: "at \(size)", operands: [size]))
+            default:
+                return out
+            }
+        }
+        return out
+    }
+
+    // MARK: pieces
+
+    mutating func expect(_ word: String) throws {
+        guard let c = cur, c.lower == word else {
+            throw GrammarError.expected("\"\(word)\"", got: cur?.raw ?? "end of statement")
+        }
+        i += 1
+    }
+
+    mutating func consumeMeasure() throws -> String {
+        guard let c = cur else { throw GrammarError.unexpectedEnd("a distance") }
+        if c.kind == .measure { i += 1; return renderMeasure(c.value!, c.unit!) }
+        if c.kind == .number {
+            i += 1
+            if let u = cur, u.kind == .unit { i += 1; return renderMeasure(c.value!, u.unit!) }
+            return renderMeasure(c.value!, "Å")   // bare number defaults to Å
+        }
+        throw GrammarError.expected("a distance", got: c.raw)
+    }
+
+    mutating func consumeProperty() throws -> String {
+        guard let c = cur else { throw GrammarError.unexpectedEnd("a property") }
+        let key = c.lower
+        if let display = Vocab.propertyDisplay[key] { i += 1; return display }
+        if Vocab.properties.contains(key) { i += 1; return c.raw }
+        // Multi-word properties and acronyms keep their author capitalisation.
+        if c.kind == .word { i += 1; return c.raw }
+        throw GrammarError.expected("a property", got: c.raw)
+    }
+
+    mutating func matchStyle() -> String? {
+        if let s = matchPhrase(Vocab.stylePhrases) { return s }
+        if let c = cur, let syn = Vocab.styleSynonyms[c.lower] { i += 1; return syn }
+        return nil
+    }
+
+    /// Non-consuming colour lookahead.
+    func colourAhead(_ k: Int) -> String? {
+        var p = self; p.i += k
+        return p.matchColour()
+    }
+
+    mutating func matchColour() -> String? {
+        guard let c = cur else { return nil }
+        if let legacy = Vocab.legacyColours[c.lower] { i += 1; return legacy }
+        if c.raw.hasPrefix("#") { i += 1; return c.raw }
+
+        if Vocab.steps.contains(c.lower), let n = peek(1),
+           Vocab.hues.contains(n.lower) || Vocab.neutrals.contains(n.lower) {
+            let step = advance().lower, hue = advance().lower
+            return "\(step) \(hue)"
+        }
+        if Vocab.hues.contains(c.lower) { i += 1; return c.lower }
+        if Vocab.neutrals.contains(c.lower) {
+            let n = advance().lower
+            if let p = cur, p.kind == .percent { i += 1; return "\(n) \(p.raw)" }
+            return n
+        }
+        return nil
+    }
+}

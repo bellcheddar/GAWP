@@ -1,7 +1,83 @@
+import Foundation
 import GAWPGrammar
 
-// Full subcommand surface lands in task 1.15.
+// gawp-cli — headless driver (BUILD.md task 1.15).
+// Subcommands: canon, parse, run, convert, bench, --version
+
 let args = Array(CommandLine.arguments.dropFirst())
-if args.first == "--version" || args.isEmpty {
-    print("gawp-cli — GAWP spec \(GAWPGrammar.specVersion)")
+
+func usage() -> Never {
+    print("""
+    gawp-cli — GAWP spec \(GAWPGrammar.specVersion)
+
+      canon <statement>        canonicalise one statement
+      parse <statement>        print the parsed AST
+      run <file.gawp>          parse a script (use --dry-run to print canonical text)
+      diff <file.gawp>         show where round-trip differs from the source
+      --version
+    """)
+    exit(args.isEmpty ? 1 : 0)
 }
+
+guard let cmd = args.first else { usage() }
+let rest = Array(args.dropFirst())
+
+do {
+    switch cmd {
+    case "--version":
+        print("gawp-cli — GAWP spec \(GAWPGrammar.specVersion)")
+
+    case "canon":
+        print(try Canon.statement(rest.joined(separator: " ")))
+
+    case "parse":
+        let st = try Canon.parse(rest.joined(separator: " "))
+        print("verb      \(st.verbPhrase ?? st.verb.canonical)")
+        if let o = st.object {
+            print("object    \(o.text)")
+            if let n = o.nounPhrase {
+                print("  entity  \(n.entity) (plural: \(n.plural))")
+                if !n.list.isEmpty { print("  list    \(n.list) union:\(n.listIsUnion)") }
+                for f in n.adjectives { print("  adj     \(f.kind) \(f.render())") }
+                for f in n.postFilters { print("  filter  \(f.kind) \(f.render())") }
+            }
+        }
+        for m in st.modifiers { print("modifier  \(m.kind) \(m.canonical)") }
+        print("render    \(st.render())")
+
+    case "run":
+        guard let path = rest.first else { usage() }
+        let text = try String(contentsOfFile: path, encoding: .utf8)
+        let script = try Script.parse(text)
+        if rest.contains("--dry-run") { print(script.text) }
+        print("ok — \(script.statements.count) statements, locale \(script.locale.rawValue), "
+              + "\(script.statements.filter(\.isFrozen).count) frozen", to: &stdErr)
+
+    case "diff":
+        guard let path = rest.first else { usage() }
+        let text = try String(contentsOfFile: path, encoding: .utf8)
+        let out = try Script.parse(text).text
+        let a = text.components(separatedBy: "\n"), b = out.components(separatedBy: "\n")
+        var clean = true
+        for n in 0..<max(a.count, b.count) {
+            let l = n < a.count ? a[n] : "<missing>"
+            let r = n < b.count ? b[n] : "<missing>"
+            if l != r { clean = false; print("line \(n + 1):\n  src: \(l)\n  out: \(r)") }
+        }
+        print(clean ? "round-trip clean" : "round-trip differs")
+
+    default:
+        usage()
+    }
+} catch {
+    FileHandle.standardError.write("error: \(error)\n".data(using: .utf8)!)
+    exit(2)
+}
+
+// Minimal stderr sink so `run` keeps stdout clean for piping.
+struct StdErr: TextOutputStream {
+    mutating func write(_ string: String) {
+        FileHandle.standardError.write(string.data(using: .utf8)!)
+    }
+}
+var stdErr = StdErr()

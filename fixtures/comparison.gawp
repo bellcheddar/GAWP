@@ -6,7 +6,7 @@ align the mutant to wild type by their CA atoms
    -> RMSD 1.24 Å over 243 atoms, chains A->A B->C [frozen]
 show both as cartoon, 70% transparent
 colour wild type in light grey
-colour the mutant in salmon
+colour the mutant in light pink
 show residues of the mutant that moved more than 2 Å from wild type as sticks
    -> 6 residues · A/Phe146 Leu18 Val25 Thr183 Lys72 Asp86
 label them with their names

@@ -1,0 +1,139 @@
+/// GRAMMAR.md §4 — the closed verb set. `work on` is deliberately absent: it is
+/// input-only and expanded away by the canonicaliser (§7.3).
+public enum Verb: String, CaseIterable, Sendable, Equatable {
+    case load, show, hide, colour, select, call, measure, align, unalign
+    case compare, label, lookAt, spin, compute, export, reResolve
+
+    public var canonical: String {
+        switch self {
+        case .lookAt: return "look at"
+        case .reResolve: return "re-resolve"
+        default: return rawValue
+        }
+    }
+}
+
+public enum Entity: String, Sendable, Equatable, CaseIterable {
+    case atoms, residues, chains, sidechains, backbone
+    case protein, ligand, water, hydrogens, metals
+    case helices, sheets, loops, interface, pocket
+    case structures, predictions, models, frames, seeds, classes, both
+
+    public var canonical: String {
+        switch self {
+        case .protein: return "the protein"
+        case .ligand: return "the ligand"
+        case .interface: return "the interface"
+        case .pocket: return "the pocket"
+        default: return rawValue
+        }
+    }
+
+    /// Singular form, used when a noun phrase names one thing (`chain A`).
+    public var singular: String {
+        switch self {
+        case .atoms: return "atom"
+        case .residues: return "residue"
+        case .chains: return "chain"
+        case .helices: return "helix"
+        case .sheets: return "sheet"
+        case .loops: return "loop"
+        case .structures: return "structure"
+        case .predictions: return "prediction"
+        case .models: return "model"
+        case .frames: return "frame"
+        case .metals: return "metal"
+        default: return canonical
+        }
+    }
+}
+
+/// A keyword-led filter. GRAMMAR.md §5.1.
+///
+/// `canonical` carries this filter's rendered form so round-trip is exact, while
+/// `kind` and `operands` give the selection engine (task 1.10) what it needs.
+public struct Filter: Equatable, Sendable {
+    public enum Kind: String, Sendable {
+        case inScope, range, named, within, beyond, touching, withProperty
+        case ofStructure, thatMoved, mutatedFrom, presentIn, missingFrom
+        case equivalent, atMember, flag, when, byProperty
+    }
+    public var kind: Kind
+    public var negated: Bool
+    public var canonical: String
+    public var operands: [String]
+
+    public func render() -> String { negated ? "not " + canonical : canonical }
+}
+
+public struct CountSpec: Equatable, Sendable {
+    public var superlative: String?   // "the top", "the best", "the first"
+    public var number: Int?
+}
+
+public struct NounPhrase: Equatable, Sendable {
+    public var count: CountSpec?
+    public var entity: Entity
+    /// Whether the author wrote the plural form; rendering preserves it.
+    public var plural: Bool = true
+    /// Whether a definite article was written (`the predictions` vs `predictions`).
+    /// Both appear in GRAMMAR.md §12, so the author's choice is preserved.
+    public var definite: Bool = false
+    public var list: [String] = []
+    public var listIsUnion: Bool = false
+    /// Flag filters written adjectivally before the entity ("hydrophobic residues").
+    public var adjectives: [Filter] = []
+    /// Keyword-led filters following the entity.
+    public var postFilters: [Filter] = []
+
+    /// All filters, in reading order. Juxtaposition means AND (GRAMMAR.md §5.2).
+    public var filters: [Filter] { adjectives + postFilters }
+}
+
+public enum ObjectPhrase: Equatable, Sendable {
+    case noun(NounPhrase)
+    case reference(String)
+    case literal(String)
+
+    public var nounPhrase: NounPhrase? {
+        if case .noun(let n) = self { return n }
+        return nil
+    }
+    public var text: String {
+        switch self {
+        case .noun(let n): return Renderer.noun(n)
+        case .reference(let r), .literal(let r): return r
+        }
+    }
+}
+
+/// Modifiers and verb arguments. Same pragmatic shape as `Filter`.
+public struct Modifier: Equatable, Sendable {
+    public enum Kind: String, Sendable {
+        case asStyle, inColour, byProperty, withDecoration, atSize
+        case transparency, toTarget, byAtoms, betweenAnd, asName, withFile
+        case fromDirection, aboutAxis, forDuration, overFrames, atMember, forTarget
+    }
+    public var kind: Kind
+    public var canonical: String
+    public var operands: [String]
+    /// Rendered with a leading comma (STYLE.md transparency idiom).
+    public var commaPrefixed: Bool = false
+}
+
+public struct Statement: Equatable, Sendable {
+    public var verb: Verb
+    /// Overrides `verb.canonical` on render for the two-word `call that` /
+    /// `call those` forms (GRAMMAR.md §4).
+    public var verbPhrase: String?
+    public var object: ObjectPhrase?
+    public var modifiers: [Modifier] = []
+    public var bindings: [FreezeBinding] = []
+    public var trailingComment: String?
+
+    public var isFrozen: Bool { !bindings.isEmpty }
+
+    public func render(locale: ScriptLocale = .enGB) -> String {
+        Renderer.statement(self, locale: locale)
+    }
+}

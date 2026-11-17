@@ -1,0 +1,159 @@
+/// GRAMMAR.md §4, §5 — the closed vocabulary. Every multi-word terminal is listed
+/// here and matched longest-first by the parser.
+enum Vocab {
+
+    // MARK: Verbs (GRAMMAR.md §4 — exactly 16)
+
+    static let verbPhrases: [(String, Verb)] = [
+        ("re-resolve", .reResolve), ("look at", .lookAt),
+        ("call that", .call), ("call those", .call),
+        ("load", .load), ("show", .show), ("hide", .hide), ("colour", .colour),
+        ("select", .select), ("measure", .measure), ("align", .align),
+        ("unalign", .unalign), ("compare", .compare), ("label", .label),
+        ("spin", .spin), ("compute", .compute), ("export", .export),
+    ]
+
+    /// Input-only abbreviations and legacy synonyms (GRAMMAR.md §2).
+    static let verbSynonyms: [String: String] = [
+        "h": "hide", "s": "show", "sel": "select", "col": "colour",
+        "c": "colour", "m": "measure", "l": "label", "exp": "export",
+        "fetch": "load", "open": "load", "orient": "look at",
+        "center": "look at", "centre": "look at", "zoom": "look at",
+        "ray": "export", "png": "export", "super": "align", "cealign": "align",
+        "reresolve": "re-resolve",
+    ]
+
+    // MARK: Entities (GRAMMAR.md §5)
+
+    static let entityPhrases: [(String, Entity)] = [
+        ("the protein", .protein), ("the ligand", .ligand),
+        ("the interface", .interface), ("the pocket", .pocket),
+        ("ball and stick", .atoms),  // guarded: only after `as`
+        ("sidechains", .sidechains), ("side chains", .sidechains),
+        ("backbone", .backbone), ("hydrogens", .hydrogens),
+        ("residues", .residues), ("residue", .residues),
+        ("atoms", .atoms), ("atom", .atoms),
+        ("chains", .chains), ("chain", .chains),
+        ("water", .water), ("waters", .water),
+        ("metals", .metals), ("metal", .metals),
+        ("helices", .helices), ("helix", .helices),
+        ("sheets", .sheets), ("sheet", .sheets),
+        ("loops", .loops), ("loop", .loops),
+        ("structures", .structures), ("structure", .structures),
+        ("predictions", .predictions), ("prediction", .predictions),
+        ("models", .models), ("model", .models),
+        ("frames", .frames), ("frame", .frames),
+        ("seeds", .seeds), ("classes", .classes),
+        ("both", .both),
+    ]
+
+    static let entitySynonyms: [String: String] = [
+        "wat": "water", "h2o": "water", "hoh": "water",
+        "hydro": "hydrogens", "hydrogen": "hydrogens", "h": "hydrogens",
+        "lig": "the ligand", "ligand": "the ligand",
+        "prot": "the protein", "protein": "the protein", "polymer": "the protein",
+        "sc": "sidechains", "bb": "backbone",
+        "res": "residues", "resi": "residues", "resn": "residues",
+    ]
+
+    // MARK: Filters (GRAMMAR.md §5.1) — all keyword-led
+
+    /// Flag filters take no operand.
+    static let flagFilters: Set<String> = [
+        "buried", "exposed", "charged", "polar", "hydrophobic", "aromatic",
+        "conserved", "variable", "flexible", "rigid", "clashing", "mutated",
+        "moved", "observed", "glycosylated", "phosphorylated", "engineered",
+    ]
+
+    /// Multi-word filter heads, matched longest-first.
+    static let filterHeads: [String] = [
+        "that moved more than", "that moved", "mutated from", "present in",
+        "missing from", "the equivalent", "more than", "within", "touching",
+        "named", "with", "of", "in", "from", "at frame", "at model",
+        "at seed", "at class", "at", "when", "by",
+    ]
+
+    static let comparators: [String] = ["above", "below", "at least", "at most"]
+
+    // MARK: Styles (STYLE.md §2 — fourteen)
+
+    static let stylePhrases: [String] = [
+        "ball and stick", "lines", "sticks", "spheres", "dots",
+        "cartoon", "ribbon", "tube", "worm", "trace",
+        "surface", "mesh", "volume", "slice",
+    ]
+    static let styleSynonyms: [String: String] = [
+        "putty": "worm", "sausage": "worm", "b_factor_putty": "worm",
+        "nonbonded": "lines", "wire": "lines", "stick": "sticks",
+        "sphere": "spheres", "cpk": "spheres", "vdw": "spheres",
+        "nb_spheres": "spheres", "dot": "dots", "ribbons": "ribbon",
+        "cartoons": "cartoon", "isomesh": "mesh", "isosurface": "surface",
+    ]
+
+    // MARK: Colour (STYLE.md §1 — 12 hues x 5 steps)
+
+    static let hues: [String] = [
+        "red", "orange", "yellow", "lime", "green", "teal",
+        "cyan", "blue", "indigo", "violet", "magenta", "pink",
+    ]
+    static let steps: [String] = ["pale", "light", "deep", "dark"]
+    static let neutrals: [String] = ["white", "black", "grey"]
+
+    /// Legacy PyMOL/ChimeraX names, canonicalised (STYLE.md §1).
+    static let legacyColours: [String: String] = [
+        "deepsalmon": "deep pink", "salmon": "light pink", "smudge": "pale lime",
+        "palecyan": "pale cyan", "paleyellow": "pale yellow",
+        "lightblue": "light blue", "lightpink": "light pink",
+        "slate": "light indigo", "firebrick": "dark red",
+        "brightorange": "orange", "wheat": "pale orange",
+        "tv_blue": "blue", "tv_red": "red", "tv_green": "green",
+        "tv_yellow": "yellow", "tv_orange": "orange",
+        "marine": "deep blue", "olive": "dark lime", "density": "dark indigo",
+        "gray80": "grey 80%", "grey80": "grey 80%",
+        "gray70": "grey 70%", "grey70": "grey 70%",
+        "gray50": "grey 50%", "grey50": "grey 50%",
+        "gray20": "grey 20%", "grey20": "grey 20%",
+    ]
+
+    // MARK: Properties for `colour by` / `with <property>`
+
+    static let properties: [String] = [
+        "b-factor", "bfactor", "occupancy", "plddt", "pae", "iptm", "ptm",
+        "conservation", "charge", "electrostatics", "rmsf", "rmsd",
+        "chain", "element", "secondary structure", "depth", "rscc",
+        "local resolution", "flexibility", "hydrophobicity",
+    ]
+
+    /// Canonical capitalisation for properties that are acronyms or hyphenated.
+    static let propertyDisplay: [String: String] = [
+        "b-factor": "B-factor", "bfactor": "B-factor", "plddt": "pLDDT",
+        "pae": "PAE", "iptm": "ipTM", "ptm": "pTM", "rmsf": "RMSF",
+        "rmsd": "RMSD", "rscc": "RSCC",
+    ]
+
+    // MARK: Decorations (STYLE.md §3)
+
+    static let decorationHeads: [String] = [
+        "yellow carbons", "cyan carbons", "carbons", "outlines", "shadows",
+        "ambient occlusion", "carve", "probe", "hydrogens", "sidechains",
+        "labels", "arrows", "flat sheets", "their names", "names",
+        "hydrogen bonds", "contacts", "clashes",
+    ]
+
+    // MARK: Pronouns (GRAMMAR.md §5.3)
+
+    /// SYMMETRY_MAPS.md §3.1 — measurement kinds, matched longest-first.
+    static let measureKinds: [String] = [
+        "hydrogen bonds", "buried area", "radius of gyration", "centre of mass",
+        "contacts", "clashes", "distance", "angle", "dihedral", "rmsd",
+    ]
+
+    static let pronouns: Set<String> = ["it", "that", "them", "those", "these"]
+
+    static let articles: Set<String> = ["the", "a", "an"]
+
+    static let units: [String: String] = [
+        "a": "Å", "å": "Å", "ang": "Å", "angstrom": "Å", "angstroms": "Å",
+        "degree": "°", "degrees": "°", "deg": "°",
+    ]
+}

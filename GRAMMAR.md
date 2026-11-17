@@ -474,7 +474,7 @@ align the mutant to wild type by their CA atoms
 
 show both as cartoon, 70% transparent
 colour wild type in light grey
-colour the mutant in salmon
+colour the mutant in light pink
 
 show residues of the mutant that moved more than 2 Å from wild type as sticks
    -> 6 residues · A/Phe146 Leu18 Val25 Thr183 Lys72 Asp86
@@ -562,3 +562,4 @@ verbs         += "use" style-sheet | "sharpen" | "slice" | "unalign"
 | 2026-11-17 | All six open items closed across STYLE.md, ANNOTATION.md, SYMMETRY_MAPS.md |
 | 2026-11-17 | Generic residue numbering is a first-class numbering frame (ANNOTATION.md) |
 | 2026-11-17 | Default view on load is biological assembly 1, discrepancy stated |
+| 2026-11-17 | §12.2 corpus updated: `salmon` is a legacy colour name and canonicalises to `light pink` per STYLE.md §1. Legacy names remain accepted on input. |

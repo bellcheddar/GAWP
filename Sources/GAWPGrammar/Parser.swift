@@ -1,0 +1,229 @@
+import Foundation
+
+/// Recursive-descent parser. GRAMMAR.md §3–§8.
+///
+/// Every filter is keyword-led, so the grammar parses with no lookahead beyond a
+/// longest-match on multi-word terminals.
+struct Parser {
+    var t: [Token]
+    var i = 0
+
+    init(_ tokens: [Token]) { self.t = tokens }
+
+    // MARK: cursor
+
+    var done: Bool { i >= t.count }
+    var cur: Token? { done ? nil : t[i] }
+    func peek(_ k: Int = 0) -> Token? { i + k < t.count ? t[i + k] : nil }
+    mutating func advance() -> Token { defer { i += 1 } ; return t[i] }
+
+    func isWord(_ s: String, at k: Int = 0) -> Bool { peek(k)?.lower == s }
+
+    /// Longest-match a multi-word phrase from `phrases` at the cursor.
+    mutating func matchPhrase(_ phrases: [String]) -> String? {
+        let sorted = phrases.sorted { $0.split(separator: " ").count > $1.split(separator: " ").count }
+        for phrase in sorted {
+            let words = phrase.split(separator: " ").map(String.init)
+            guard i + words.count <= t.count else { continue }
+            var ok = true
+            for (n, w) in words.enumerated() where t[i + n].lower != w { ok = false; break }
+            if ok { i += words.count; return phrase }
+        }
+        return nil
+    }
+
+    /// Returns true when a definite article was consumed.
+    @discardableResult
+    mutating func skipArticles() -> Bool {
+        var definite = false
+        while let c = cur, Vocab.articles.contains(c.lower) {
+            if c.lower == "the" { definite = true }
+            i += 1
+        }
+        return definite
+    }
+
+    // MARK: statement
+
+    static func statement(_ input: String) throws -> Statement {
+        if input.contains("(") || input.contains(")") {
+            throw GrammarError.nestedBoolean(input)
+        }
+        var p = Parser(try Lexer.tokenise(input))
+        return try p.parseStatement(raw: input)
+    }
+
+    mutating func parseStatement(raw: String) throws -> Statement {
+        guard let first = cur else { throw GrammarError.unexpectedEnd("a verb") }
+
+        // Expand verb abbreviations and legacy synonyms in place.
+        if let syn = Vocab.verbSynonyms[first.lower] {
+            let expanded = syn.split(separator: " ").map {
+                Token(kind: .word, raw: String($0), lower: String($0), value: nil, unit: nil)
+            }
+            t.replaceSubrange(i...i, with: expanded)
+        }
+
+        var verbPhrase: String?
+        if matchPhrase(["call that"]) != nil { verbPhrase = "call that" }
+        else if matchPhrase(["call those"]) != nil { verbPhrase = "call those" }
+
+        var verb: Verb
+        if verbPhrase != nil {
+            verb = .call
+        } else {
+            guard let name = matchPhrase(Vocab.verbPhrases.map(\.0)),
+                  let v = Vocab.verbPhrases.first(where: { $0.0 == name })?.1 else {
+                throw GrammarError.unknownVerb(first.raw)
+            }
+            verb = v
+        }
+
+        var st = Statement(verb: verb)
+        st.verbPhrase = verbPhrase
+
+        // `call that <name>` / `re-resolve <name>` / `unalign <name>` take a bare name.
+        if verbPhrase != nil || verb == .reResolve || verb == .unalign {
+            st.object = .literal(try consumeName())
+            return st
+        }
+
+        if verb == .measure {
+            if let kind = matchPhrase(Vocab.measureKinds) {
+                st.object = .literal(Vocab.propertyDisplay[kind] ?? kind)
+            } else if !done, modifierHead() == nil {
+                st.object = .literal(try consumeName())
+            }
+        } else if !done, modifierHead() == nil {
+            st.object = try parseObjectPhrase()
+        }
+        st.modifiers = try parseModifiers()
+
+        if !done {
+            throw GrammarError.expected("end of statement", got: cur!.raw)
+        }
+        return st
+    }
+
+    // MARK: object phrase
+
+    mutating func parseObjectPhrase() throws -> ObjectPhrase {
+        // Pronouns (GRAMMAR.md §5.3)
+        if let c = cur, Vocab.pronouns.contains(c.lower) {
+            var ref = advance().lower
+            // `those sidechains`
+            if let n = cur, Vocab.entityPhrases.contains(where: { $0.0 == n.lower }) {
+                ref += " " + advance().lower
+            }
+            return .reference(ref)
+        }
+
+        let save = i
+        if let np = try parseNounPhrase() { return .noun(np) }
+        i = save
+        return .literal(try consumeName())
+    }
+
+    /// `the top 5 predictions`, `chains A and B`, `residues within 5 Å of ATP`
+    mutating func parseNounPhrase() throws -> NounPhrase? {
+        var count: CountSpec?
+
+        let save = i
+        var definite = skipArticles()
+        if let sup = matchPhrase(["top", "best", "worst", "first", "last"]) {
+            var c = CountSpec(superlative: "the " + sup, number: nil)
+            if let n = cur, n.kind == .number { c.number = Int(n.value!); i += 1 }
+            count = c
+        } else if let n = cur, n.kind == .number,
+                  let nxt = peek(1), Vocab.entityPhrases.contains(where: { $0.0 == nxt.lower }) {
+            count = CountSpec(superlative: nil, number: Int(n.value!)); i += 1
+        } else {
+            i = save
+            definite = skipArticles()
+        }
+
+        // Flag filters may be written adjectivally: "hydrophobic residues buried".
+        var adjectives: [Filter] = []
+        while let c = cur {
+            if c.lower == "not", let n = peek(1), Vocab.flagFilters.contains(n.lower),
+               let after = peek(2), Vocab.entityPhrases.contains(where: { $0.0 == after.lower })
+                                    || Vocab.flagFilters.contains(after.lower) {
+                i += 1
+                let w = advance().lower
+                adjectives.append(Filter(kind: .flag, negated: true, canonical: w, operands: [w]))
+                continue
+            }
+            guard Vocab.flagFilters.contains(c.lower), let n = peek(1),
+                  Vocab.entityPhrases.contains(where: { $0.0 == n.lower })
+                  || Vocab.flagFilters.contains(n.lower)
+                  || Vocab.entitySynonyms[n.lower] != nil else { break }
+            let w = advance().lower
+            adjectives.append(Filter(kind: .flag, negated: false, canonical: w, operands: [w]))
+        }
+
+        // Entity, longest match. "ball and stick" is a style, never an entity here.
+        let entityNames = Vocab.entityPhrases.map(\.0).filter { $0 != "ball and stick" }
+        var entity: Entity?
+        var wrotePlural = true
+        if let name = matchPhrase(entityNames) {
+            entity = Vocab.entityPhrases.first { $0.0 == name }?.1
+            if let e = entity { wrotePlural = (name == e.canonical) }
+        } else if let c = cur, let syn = Vocab.entitySynonyms[c.lower] {
+            i += 1
+            entity = Vocab.entityPhrases.first { $0.0 == syn }?.1
+                ?? Vocab.entityPhrases.first { $0.0 == syn.replacingOccurrences(of: "the ", with: "") }?.1
+        }
+        guard let entity else { i = save; return nil }
+        _ = adjectives
+
+        var np = NounPhrase(count: count, entity: entity, plural: wrotePlural,
+                            definite: definite)
+        np.adjectives = adjectives
+
+        // Identifier list: `chains A and B`, `chains A, B or C`
+        if entity == .chains || entity == .models || entity == .frames {
+            while let c = cur, c.isIdentifierish || c.kind == .number {
+                np.list.append(advance().raw)
+                if let n = cur, n.kind == .comma { i += 1; continue }
+                if isWord("and") { np.listIsUnion = true; i += 1; continue }
+                if isWord("or") { np.listIsUnion = false; i += 1; continue }
+                break
+            }
+            if np.list.count == 1 { np.listIsUnion = true }
+        }
+
+        np.postFilters = try parseFilters()
+        if !np.postFilters.isEmpty || !np.adjectives.isEmpty {
+            if let c = cur, c.lower == "and" || c.lower == "or" {
+                throw GrammarError.nestedBoolean("\(c.raw) joining filters")
+            }
+        }
+        return np
+    }
+
+    /// A bare name: an accession, path, ligand code or structure name.
+    /// Consumes greedily up to a modifier, filter or conjunction boundary.
+    mutating func consumeName() throws -> String {
+        var words: [String] = []
+        if let c = cur, c.lower == "the" { words.append(advance().raw) }
+        while let c = cur {
+            if c.kind == .comma { break }
+            // Conjunctions and comparatives are hard boundaries: `and` belongs to a
+            // verb argument or list, never to a name (GRAMMAR.md §5.2).
+            if ["and", "or", "than"].contains(c.lower) { break }
+            if words.filter({ $0.lowercased() != "the" }).count > 0,
+               modifierHead() != nil || filterHead() != nil { break }
+            words.append(advance().raw)
+        }
+        if words.isEmpty { throw GrammarError.unexpectedEnd("a name") }
+        // A one-word name that is an entity synonym expands to its canonical form.
+        if words.count == 1, let syn = Vocab.entitySynonyms[words[0].lowercased()] {
+            return syn
+        }
+        return words.joined(separator: " ")
+    }
+
+    private mutating func skipArticlesCapturing(_ words: inout [String]) {
+        if let c = cur, c.lower == "the" { words.append(advance().raw) }
+    }
+}
