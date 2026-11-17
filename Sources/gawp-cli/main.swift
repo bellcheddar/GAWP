@@ -15,6 +15,7 @@ func usage() -> Never {
       parse <statement>        print the parsed AST
       run <file.gawp>          parse a script (use --dry-run to print canonical text)
       diff <file.gawp>         show where round-trip differs from the source
+      validate                 read statements on stdin, verify each is canonical
       convert <file.pml>       translate a PyMOL script to canonical GAWP
       automaton [out.json]     export the decoding automaton (LLM.md §2)
       --version
@@ -55,6 +56,28 @@ do {
         if rest.contains("--dry-run") { print(script.text) }
         print("ok — \(script.statements.count) statements, locale \(script.locale.rawValue), "
               + "\(script.statements.filter(\.isFrozen).count) frozen", to: &stdErr)
+
+    case "validate":
+        // Reads statements from stdin, one per line. Exits non-zero if any fails,
+        // so a generator can prove every label it produced is canonical.
+        var checked = 0, bad = 0
+        while let line = readLine(strippingNewline: true) {
+            let l = line.trimmingCharacters(in: .whitespaces)
+            if l.isEmpty || l.hasPrefix("#") { continue }
+            checked += 1
+            do {
+                let canon = try Canon.statement(l)
+                if canon != l {
+                    bad += 1
+                    print("NOT-CANONICAL  \(l)\n           ->  \(canon)")
+                }
+            } catch {
+                bad += 1
+                print("INVALID        \(l)\n           ->  \(error)")
+            }
+        }
+        print("checked \(checked), \(bad) problem(s)")
+        if bad > 0 { exit(1) }
 
     case "convert":
         guard let path = rest.first else { usage() }

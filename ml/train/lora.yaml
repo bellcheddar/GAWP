@@ -1,0 +1,10 @@
+# GAWP translator LoRA — LLM.md §5.
+#
+# Note on `scale`: mlx-lm applies it as a raw multiplier on the adapter output,
+# not as alpha/rank. Its tested default is rank 8 / scale 20.0, so rank is raised
+# to 32 per LLM.md §5 while keeping mlx-lm's scale convention rather than
+# computing 64/32 = 2.0, which would be a large and untested deviation.
+lora_parameters:
+  rank: 32
+  scale: 20.0
+  dropout: 0.0

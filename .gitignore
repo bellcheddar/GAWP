@@ -6,6 +6,8 @@ ml/.venv/
 ml/data/
 ml/out/
 ml/models/
+ml/logs/
+ml/wandb/
 __pycache__/
 *.pyc
 .cache/
