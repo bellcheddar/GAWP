@@ -94,7 +94,7 @@ green. MLX installed and benchmarked. Base model pinned.
 | 1.14 | **FSM export**: grammar → decoding automaton consumable by Python | `ml/eval` can mask tokens against it; every corpus statement accepted |
 | 1.15 | `gawp-cli`: `run`, `parse`, `canon`, `freeze`, `convert`, `bench` | each has `--help` and a test |
 | 1.16 | **MLX install + throughput benchmark** (`LLM.md` §5) | measured TFLOPS and s/step for 1.7B LoRA recorded in `BENCHMARKS.md` |
-| 1.17 | **Base model trial**: `Qwen/Qwen3-1.7B` (instruct) vs `Qwen/Qwen3-1.7B-Base`, 2k-step smoke LoRA on 20k synthetic pairs, logged to W&B project `SAVVY` | exact-match for both recorded; winner pinned in `LLM.md` §3 |
+| 1.17 | **Base model trial**: `Qwen/Qwen3-1.7B` (instruct) vs `Qwen/Qwen3-1.7B-Base`, 2k-step smoke LoRA on 20k synthetic pairs, logged to W&B project `gawp` as `gawp_qwen3-1.7b_20k_r1` and `gawp_qwen3-1.7b-base_20k_r1` | exact-match for both recorded; winner pinned in `LLM.md` §3 |
 
 **Out of scope** — rendering, UI, real training, any connector beyond the resolver
 skeleton.
@@ -257,8 +257,9 @@ Stop and ask **only** for:
    - Only artifacts GAWP itself produced go up: adapters, fused models, eval
      reports, synthetic training data. **No structures, sequences, customer data or
      spec documents.**
-   - W&B project **`SAVVY`**, runs named `savvy-<phase>-<task>`; HF repos
-     `Dellboy/SAVVY-*`. House convention: single all-caps British slang word.
+   - W&B project **`gawp`**; HF repos `Dellboy/gawp_*`. Artifact naming follows
+     the house convention **`project_model_tokens_round`** (LLM.md §0.1), e.g.
+     `gawp_qwen3-1.7b_250k_r1`.
 7. **Anything destructive** outside `GAWP/` and its scratch directories.
 8. **A spec contradiction** that cannot be resolved by choosing the more specified option.
 

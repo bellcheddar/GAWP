@@ -1,5 +1,6 @@
 import Foundation
 import GAWPGrammar
+import GAWPMigrate
 
 // gawp-cli — headless driver (BUILD.md task 1.15).
 // Subcommands: canon, parse, run, convert, bench, --version
@@ -14,6 +15,7 @@ func usage() -> Never {
       parse <statement>        print the parsed AST
       run <file.gawp>          parse a script (use --dry-run to print canonical text)
       diff <file.gawp>         show where round-trip differs from the source
+      convert <file.pml>       translate a PyMOL script to canonical GAWP
       automaton [out.json]     export the decoding automaton (LLM.md §2)
       --version
     """)
@@ -53,6 +55,17 @@ do {
         if rest.contains("--dry-run") { print(script.text) }
         print("ok — \(script.statements.count) statements, locale \(script.locale.rawValue), "
               + "\(script.statements.filter(\.isFrozen).count) frozen", to: &stdErr)
+
+    case "convert":
+        guard let path = rest.first else { usage() }
+        let pml = try String(contentsOfFile: path, encoding: .utf8)
+        let r = try GAWPMigrate.fromPymol(pml)
+        print(r.script)
+        if !r.skipped.isEmpty {
+            FileHandle.standardError.write(
+                "skipped \(r.skipped.count) command(s):\n  \(r.skipped.joined(separator: "\n  "))\n"
+                    .data(using: .utf8)!)
+        }
 
     case "automaton":
         let a = Automaton.build()

@@ -21,22 +21,28 @@ licence. Phase 1 of the build pins it empirically.
 
 ---
 
-## 0.1 Name
+## 0.1 Artifact naming
 
-The translator is **SAVVY** — house convention is a single all-caps British slang
-word (GAWP, NOBBLE, CODSWALLOP, GOBSMACKED, WHITTLE, BOFFIN). *Savvy*: understanding,
-comprehension. **GAWP stares; SAVVY understands.**
+House convention: **`project_model_tokens_round`**.
+
+| Field | Value |
+|-------|-------|
+| `project` | `gawp` |
+| `model` | base checkpoint, lowercased (`qwen3-1.7b`, `qwen3-1.7b-base`) |
+| `tokens` | training-set size (`20k`, `250k`) |
+| `round` | training round, `r1`, `r2`, … |
 
 | Artifact | Name |
 |----------|------|
-| Translator model | `SAVVY-1.7B` |
-| LoRA adapter | `SAVVY-1.7B-lora` |
-| HF repos | `Dellboy/SAVVY-1.7B`, `Dellboy/SAVVY-1.7B-lora` — **private by default** |
-| W&B project | `SAVVY` |
-| W&B runs | `savvy-<phase>-<task>` (e.g. `savvy-p1-smoke-instruct`) |
-| Training data | `Dellboy/SAVVY-corpus` (private) |
+| Phase 1 smoke, instruct | `gawp_qwen3-1.7b_20k_r1` |
+| Phase 1 smoke, base | `gawp_qwen3-1.7b-base_20k_r1` |
+| Phase 3 production | `gawp_qwen3-1.7b_250k_r1` |
+| HF repos | `Dellboy/<name>` and `Dellboy/<name>-lora` — **private by default** |
+| W&B project | `gawp` · run name = the artifact name |
+| Training data | `Dellboy/gawp_corpus_250k` (private) |
 
-The planner (job ③) is off-the-shelf and untrained, so it carries no house name.
+The planner (job ③) is off-the-shelf and untrained, so it is referenced by its
+upstream id only.
 
 ---
 
@@ -223,7 +229,7 @@ shipping.
 ### Version stamping
 
 ```
-# gawp 0.1 · locale en-GB · authored with SAVVY-1.7B v0.3
+# gawp 0.1 · locale en-GB · authored with gawp_qwen3-1.7b_250k_r1
 ```
 
 Tier 1 replay is deterministic forever; Tier 2 **authoring** is not. The stamp makes
@@ -246,7 +252,7 @@ that distinction auditable.
 
 | Date | Decision |
 |------|----------|
-| 2026-11-17 | Translator named **SAVVY** per house convention (single all-caps British slang word) |
+| 2026-11-17 | Artifacts named `project_model_tokens_round` per house convention |
 | 2026-11-17 | Three jobs; exactly one model trained |
 | 2026-11-17 | Grammar-constrained decoding built before any training |
 | 2026-11-17 | Translator: 1.7B dense instruct, Apache-2.0, LoRA r=32 all layers |

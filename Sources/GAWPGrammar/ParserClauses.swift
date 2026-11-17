@@ -303,11 +303,18 @@ extension Parser {
                 out.append(Modifier(kind: .overFrames, canonical: "over \(what)", operands: [what]))
             case "between":
                 i += 1
-                let a = try consumeName()
-                try expect("and")
-                let b = try consumeName()
+                // `and` here is a verb argument separator, never a filter joiner
+                // (GRAMMAR.md §5.2), so split on it before parsing either side.
+                guard let andAt = (i..<t.count).first(where: { t[$0].lower == "and" }) else {
+                    throw GrammarError.expected("\"and\" between two operands",
+                                                got: cur?.raw ?? "end of statement")
+                }
+                let a = try Parser.objectPhrase(Array(t[i..<andAt]))
+                let b = try Parser.objectPhrase(Array(t[(andAt + 1)..<t.count]))
+                i = t.count
                 out.append(Modifier(kind: .betweenAnd,
-                                    canonical: "between \(a) and \(b)", operands: [a, b]))
+                                    canonical: "between \(a.text) and \(b.text)",
+                                    operands: [a.text, b.text]))
             case "about":
                 i += 1
                 let axis = advance().raw

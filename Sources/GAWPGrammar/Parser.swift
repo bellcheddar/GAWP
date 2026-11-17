@@ -105,6 +105,17 @@ struct Parser {
         return st
     }
 
+    /// Parse a complete object phrase from a token slice, used for verb arguments
+    /// that are split on a separator before parsing (e.g. `between A and B`).
+    static func objectPhrase(_ tokens: [Token]) throws -> ObjectPhrase {
+        var p = Parser(tokens)
+        let o = try p.parseObjectPhrase()
+        guard p.done else {
+            throw GrammarError.expected("end of operand", got: p.cur!.raw)
+        }
+        return o
+    }
+
     // MARK: object phrase
 
     mutating func parseObjectPhrase() throws -> ObjectPhrase {
