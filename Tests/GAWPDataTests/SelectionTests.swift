@@ -234,10 +234,12 @@ struct SelectionEngineTests {
     @Test("what GAWP cannot compute yet fails loudly")
     func unsupported() throws {
         let s = try cif("1ubq.cif")
-        // Secondary structure needs an assignment pass; an empty selection here
-        // would silently draw nothing instead of saying so.
-        #expect(throws: SelectionError.self) { _ = try select("select helices", s) }
+        // Secondary structure IS resolvable now (DSSP, ANNOTATION.md layer ①),
+        // so `helices` no longer throws — see DSSPTests. An interface still
+        // needs two defined sides, and an empty selection there would silently
+        // draw nothing instead of saying so.
         #expect(throws: SelectionError.self) { _ = try select("select the interface", s) }
+        #expect(throws: SelectionError.self) { _ = try select("select the pocket", s) }
         #expect(throws: SelectionError.self) {
             _ = try select("select conserved residues", s)
         }

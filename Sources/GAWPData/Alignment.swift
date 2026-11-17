@@ -287,7 +287,7 @@ public enum Aligner {
     /// Three-letter to one-letter. Returns nil for anything that is not a
     /// standard polymer residue, which is how ligands and waters are kept out
     /// of a sequence alignment.
-    static func oneLetter(_ comp: String) -> Character? { oneLetterTable[comp] }
+    public static func oneLetter(_ comp: String) -> Character? { oneLetterTable[comp] }
 
     static let oneLetterTable: [String: Character] = [
         "ALA":"A","ARG":"R","ASN":"N","ASP":"D","CYS":"C","GLN":"Q","GLU":"E",

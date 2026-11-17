@@ -25,6 +25,7 @@ func usage() -> Never {
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
       connectors               list connectors with their egress class and licence
       compare <a> <b> <phrase> align two structures and run a §9.2 comparison
+      dssp <file>              secondary structure from coordinates alone
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -277,6 +278,44 @@ do {
             mob.residues[$0].label(chainID: mob.chains[mob.residues[$0].chainIndex].authAsymID)
         }
         if !names.isEmpty { print("  first          \(names.joined(separator: " "))") }
+
+    case "dssp":
+        guard let path = rest.first else { usage() }
+        let u = URL(fileURLWithPath: path)
+        let sx = ["bcif", "bin"].contains(u.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: u)
+            : try MMCIFReader().read(contentsOf: u)
+        let ss = DSSP.assign(sx)
+        print("\(sx.id)  \(ss.summary)   \(ss.hbonds.count) backbone H-bonds")
+        // One line per chain: sequence over assignment, author-numbered.
+        for ci in 0..<sx.chains.count {
+            let range = sx.chains[ci].residues
+            let residues = range.filter { Aligner.oneLetter(sx.residues[$0].compID) != nil }
+            guard residues.count > 2 else { continue }
+            let seq = String(residues.map { Aligner.oneLetter(sx.residues[$0].compID) ?? "X" })
+            let code = String(residues.map { ss.kind($0).rawValue })
+            let first = sx.residues[residues.first!].authSeqID.map(String.init) ?? "?"
+            print("chain \(sx.chains[ci].authAsymID) from \(first)")
+            var k = 0
+            while k < seq.count {
+                let hi = min(k + 60, seq.count)
+                let a = seq.index(seq.startIndex, offsetBy: k)
+                let b = seq.index(seq.startIndex, offsetBy: hi)
+                print("  seq  " + String(seq[a..<b]))
+                print("  ss   " + String(code[a..<b]))
+                k = hi
+            }
+        }
+        // The runs, which is what a cartoon draws.
+        let runs = ss.segments(in: sx).filter { !$0.kind.isLoop && $0.range.count >= 2 }
+        print("segments:")
+        for r in runs.prefix(14) {
+            let a = sx.residues[r.range.lowerBound]
+            let b = sx.residues[r.range.upperBound - 1]
+            print("  \(r.kind.describing.padding(toLength: 10, withPad: " ", startingAt: 0))"
+                  + " \(a.compID)\(a.authSeqID.map(String.init) ?? "?")"
+                  + "–\(b.compID)\(b.authSeqID.map(String.init) ?? "?")")
+        }
 
     case "diff":
         guard let path = rest.first else { usage() }

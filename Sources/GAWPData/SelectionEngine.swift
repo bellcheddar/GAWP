@@ -47,16 +47,22 @@ public struct SelectionEngine {
     /// What this structure is called in the session, for `of X` and for the
     /// error messages the comparison filters produce.
     public var selfName: String
+    /// DSSP assignment, computed once per structure and passed in rather than
+    /// recomputed per query — a session issues many selections against one
+    /// structure, and the assignment never changes.
+    public var secondary: SecondaryStructure?
     /// Grid cell size, and so the largest distance a single query may use.
     private let gridCutoff: Float = 12.0
     private let grid: NeighbourGrid
 
     public init(structure: Structure, named: [String: Selection] = [:],
-                peers: StructureSet? = nil, selfName: String? = nil) {
+                peers: StructureSet? = nil, selfName: String? = nil,
+                secondary: SecondaryStructure? = nil) {
         self.structure = structure
         self.named = named
         self.peers = peers
         self.selfName = selfName ?? structure.id
+        self.secondary = secondary
         self.grid = NeighbourGrid(x: structure.atoms.x, y: structure.atoms.y,
                                   z: structure.atoms.z,
                                   atoms: Array(0..<structure.atomCount),
@@ -151,12 +157,25 @@ public struct SelectionEngine {
                 return ResidueChemistry.backboneAtoms.contains(s.atomName(a))
             }
 
-        // Secondary structure needs an assignment pass (DSSP-equivalent), and
-        // interfaces and pockets need a computed surface. Both are Phase 2
-        // (`RENDERER.md`, `ANNOTATION.md` layer ②). Failing loudly here is
-        // better than quietly returning nothing and drawing an empty picture.
         case .helices, .sheets, .loops:
-            throw SelectionError.unsupportedEntity(entity.canonical)
+            // DSSP, computed from the coordinates alone (`ANNOTATION.md` layer
+            // ①). `loops` is everything that is neither helix nor sheet, and
+            // only within the polymer: a water is not a loop.
+            let ss = secondary ?? DSSP.assign(s)
+            return s.selection { a in
+                let ri = Int(s.atoms.residueIndex[a])
+                guard isPolymerAminoAcid(s.residues[ri]) else { return false }
+                let k = ss.kind(ri)
+                switch entity {
+                case .helices: return k.isHelix
+                case .sheets: return k.isSheet
+                default: return k.isLoop
+                }
+            }
+
+        // An interface needs two defined sides and a pocket needs a computed
+        // surface. Both are later work; failing loudly beats drawing nothing
+        // while looking like an answer.
         case .interface, .pocket:
             throw SelectionError.unsupportedEntity(entity.canonical)
 
