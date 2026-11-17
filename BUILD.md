@@ -246,7 +246,18 @@ Stop and ask **only** for:
 3. **G3** — any `LLM.md` §6 gate fails after two remediation attempts (model size is a product decision).
 4. **G4** — v1 release review.
 5. **Anything costing money** — paid APIs, licensed data (DrugBank, COSMIC, CCDC, PhosphoSitePlus), cloud compute.
-6. **Anything leaving the machine** — publishing a repo, pushing to a remote, posting to an external service, sending any structure or sequence anywhere.
+6. **Anything leaving the machine** — publishing a repo, pushing to a git remote,
+   posting to an external service, sending any structure or sequence anywhere.
+   **Exception, authorised 2026-11-17:** training runs log to **Weights & Biases**
+   and trained models/adapters publish to **Hugging Face** under the account's own
+   namespace. Credentials are already on the host (`~/.netrc` for `api.wandb.ai`,
+   `~/.cache/huggingface/token`). Constraints:
+   - **HF repos are created private by default.** Making one public is a separate
+     decision for the user, not a build step.
+   - Only artifacts GAWP itself produced go up: adapters, fused models, eval
+     reports, synthetic training data. **No structures, sequences, customer data or
+     spec documents.**
+   - W&B project `gawp-translate`, runs named for their phase and task.
 7. **Anything destructive** outside `GAWP/` and its scratch directories.
 8. **A spec contradiction** that cannot be resolved by choosing the more specified option.
 
@@ -270,3 +281,11 @@ Phase 2   gawp open fixtures/capsid.cif --bench
 Phase 3   gawp ask "show the ATP site as sticks with cyan carbons"
 Phase 4   gawp-cli run fixtures/figure3.gawp --export nature-single
 ```
+
+---
+
+# 8. Authorisation log
+
+| Date | Grant |
+|------|-------|
+| 2026-11-17 | W&B logging and Hugging Face model publishing authorised by the user (stop condition 6 amended). HF repos private by default; only GAWP-produced artifacts. |
