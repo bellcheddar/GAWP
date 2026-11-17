@@ -1,0 +1,1798 @@
+{
+  "start" : "start",
+  "states" : [
+    {
+      "accepting" : false,
+      "name" : "start",
+      "transitions" : [
+        {
+          "symbol" : "re-resolve",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "look at",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "call that",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "call those",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "load",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "show",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "hide",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "colour",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "select",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "measure",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "align",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "unalign",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "compare",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "label",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "spin",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "compute",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "export",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "call that",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "call those",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "work on",
+          "to" : "afterVerb"
+        }
+      ]
+    },
+    {
+      "accepting" : false,
+      "name" : "afterVerb",
+      "transitions" : [
+        {
+          "symbol" : "the",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "a",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "an",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "the protein",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ligand",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the interface",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the pocket",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ball and stick",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sidechains",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "side chains",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "backbone",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogens",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "residues",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "residue",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chains",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chain",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "water",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "waters",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "metals",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "metal",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "helices",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "helix",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sheet",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "loops",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "loop",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "structures",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "structure",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "predictions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "prediction",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "models",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "model",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "frames",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "frame",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "seeds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "classes",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "both",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "it",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "that",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "them",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "these",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "those",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "aromatic",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "buried",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "charged",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "clashing",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "conserved",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "engineered",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "exposed",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "flexible",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "glycosylated",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "hydrophobic",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "moved",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "mutated",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "observed",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "phosphorylated",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "polar",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "rigid",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "variable",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "<identifier>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<name>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<number>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the top",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "the best",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "the worst",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "the first",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "the last",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "hydrogen bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "buried area",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "radius of gyration",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "centre of mass",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "contacts",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "clashes",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "distance",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "angle",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "dihedral",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "rmsd",
+          "to" : "afterEntity"
+        }
+      ]
+    },
+    {
+      "accepting" : false,
+      "name" : "afterArticle",
+      "transitions" : [
+        {
+          "symbol" : "the protein",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ligand",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the interface",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the pocket",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ball and stick",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sidechains",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "side chains",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "backbone",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogens",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "residues",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "residue",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chains",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chain",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "water",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "waters",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "metals",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "metal",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "helices",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "helix",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sheet",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "loops",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "loop",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "structures",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "structure",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "predictions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "prediction",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "models",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "model",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "frames",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "frame",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "seeds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "classes",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "both",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<identifier>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<name>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "aromatic",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "buried",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "charged",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "clashing",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "conserved",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "engineered",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "exposed",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "flexible",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "glycosylated",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "hydrophobic",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "moved",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "mutated",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "observed",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "phosphorylated",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "polar",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "rigid",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "variable",
+          "to" : "afterArticle"
+        }
+      ]
+    },
+    {
+      "accepting" : true,
+      "name" : "afterEntity",
+      "transitions" : [
+        {
+          "symbol" : "<identifier>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<number>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : ",",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "and",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "or",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "aromatic",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "buried",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "charged",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "clashing",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "conserved",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "engineered",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "exposed",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "flexible",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "glycosylated",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrophobic",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "moved",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mutated",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "observed",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "phosphorylated",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "polar",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "rigid",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "variable",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "not",
+          "to" : "afterNot"
+        },
+        {
+          "symbol" : "in",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "of",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "named",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "touching",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "within",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "more than",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "from",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "with",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "at frame",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "at model",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "at seed",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "at class",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "when",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "that moved",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "mutated from",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "present in",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "missing from",
+          "to" : "afterFilterHead"
+        },
+        {
+          "symbol" : "as",
+          "to" : "afterModifierHead"
+        },
+        {
+          "symbol" : "in",
+          "to" : "afterModifierHead"
+        },
+        {
+          "symbol" : "by",
+          "to" : "afterModifierHead"
+        },
+        {
+          "symbol" : "with",
+          "to" : "afterModifierHead"
+        },
+        {
+          "symbol" : "to",
+          "to" : "afterModifierHead"
+        },
+        {
+          "symbol" : "over",
+          "to" : "afterModifierHead"
+        },
+        {
+          "symbol" : "between",
+          "to" : "afterModifierHead"
+        },
+        {
+          "symbol" : "about",
+          "to" : "afterModifierHead"
+        },
+        {
+          "symbol" : "for",
+          "to" : "afterModifierHead"
+        },
+        {
+          "symbol" : "at",
+          "to" : "afterModifierHead"
+        }
+      ]
+    },
+    {
+      "accepting" : false,
+      "name" : "afterNot",
+      "transitions" : [
+        {
+          "symbol" : "aromatic",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "buried",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "charged",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "clashing",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "conserved",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "engineered",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "exposed",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "flexible",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "glycosylated",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrophobic",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "moved",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mutated",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "observed",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "phosphorylated",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "polar",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "rigid",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "variable",
+          "to" : "afterEntity"
+        }
+      ]
+    },
+    {
+      "accepting" : false,
+      "name" : "afterFilterHead",
+      "transitions" : [
+        {
+          "symbol" : "<identifier>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<name>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<number>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<measure>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chain",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chains",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the",
+          "to" : "afterFilterHead"
+        }
+      ]
+    },
+    {
+      "accepting" : false,
+      "name" : "afterModifierHead",
+      "transitions" : [
+        {
+          "symbol" : "ball and stick",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "lines",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sticks",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "spheres",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "dots",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cartoon",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ribbon",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "tube",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "worm",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "trace",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "surface",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mesh",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "volume",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "slice",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "red",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "orange",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "yellow",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "lime",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "green",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "teal",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cyan",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "blue",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "indigo",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "violet",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "magenta",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pink",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "white",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "black",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "grey",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pale",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "light",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "deep",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "dark",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "their",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "the",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "yellow carbons",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cyan carbons",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carbons",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "outlines",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "shadows",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ambient occlusion",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carve",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "probe",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogens",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sidechains",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "labels",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "arrows",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "flat sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "their names",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "names",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "contacts",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "clashes",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "B-factor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "B-factor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "occupancy",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pLDDT",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "PAE",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ipTM",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pTM",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "conservation",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "charge",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electrostatics",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "RMSF",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "RMSD",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chain",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "element",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "secondary structure",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "depth",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "RSCC",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "local resolution",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "flexibility",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrophobicity",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<identifier>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<name>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<number>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<measure>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<percent>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<dimension>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<hex>",
+          "to" : "afterEntity"
+        }
+      ]
+    },
+    {
+      "accepting" : false,
+      "name" : "afterMod",
+      "transitions" : [
+        {
+          "symbol" : "ball and stick",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "lines",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sticks",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "spheres",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "dots",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cartoon",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ribbon",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "tube",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "worm",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "trace",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "surface",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mesh",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "volume",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "slice",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "red",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "orange",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "yellow",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "lime",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "green",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "teal",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cyan",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "blue",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "indigo",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "violet",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "magenta",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pink",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "white",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "black",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "grey",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pale",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "light",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "deep",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "dark",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "their",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "the",
+          "to" : "afterMod"
+        },
+        {
+          "symbol" : "yellow carbons",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cyan carbons",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carbons",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "outlines",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "shadows",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ambient occlusion",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carve",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "probe",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogens",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sidechains",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "labels",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "arrows",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "flat sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "their names",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "names",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "contacts",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "clashes",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "B-factor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "B-factor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "occupancy",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pLDDT",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "PAE",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ipTM",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pTM",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "conservation",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "charge",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electrostatics",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "RMSF",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "RMSD",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chain",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "element",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "secondary structure",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "depth",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "RSCC",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "local resolution",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "flexibility",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrophobicity",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<identifier>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<name>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<number>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<measure>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<percent>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<dimension>",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "<hex>",
+          "to" : "afterEntity"
+        }
+      ]
+    }
+  ],
+  "version" : "0.1",
+  "vocabulary" : {
+    "decorations" : [
+      "yellow carbons",
+      "cyan carbons",
+      "carbons",
+      "outlines",
+      "shadows",
+      "ambient occlusion",
+      "carve",
+      "probe",
+      "hydrogens",
+      "sidechains",
+      "labels",
+      "arrows",
+      "flat sheets",
+      "their names",
+      "names",
+      "hydrogen bonds",
+      "contacts",
+      "clashes"
+    ],
+    "entities" : [
+      "the protein",
+      "the ligand",
+      "the interface",
+      "the pocket",
+      "ball and stick",
+      "sidechains",
+      "side chains",
+      "backbone",
+      "hydrogens",
+      "residues",
+      "residue",
+      "atoms",
+      "atom",
+      "chains",
+      "chain",
+      "water",
+      "waters",
+      "metals",
+      "metal",
+      "helices",
+      "helix",
+      "sheets",
+      "sheet",
+      "loops",
+      "loop",
+      "structures",
+      "structure",
+      "predictions",
+      "prediction",
+      "models",
+      "model",
+      "frames",
+      "frame",
+      "seeds",
+      "classes",
+      "both"
+    ],
+    "flags" : [
+      "aromatic",
+      "buried",
+      "charged",
+      "clashing",
+      "conserved",
+      "engineered",
+      "exposed",
+      "flexible",
+      "glycosylated",
+      "hydrophobic",
+      "moved",
+      "mutated",
+      "observed",
+      "phosphorylated",
+      "polar",
+      "rigid",
+      "variable"
+    ],
+    "hues" : [
+      "red",
+      "orange",
+      "yellow",
+      "lime",
+      "green",
+      "teal",
+      "cyan",
+      "blue",
+      "indigo",
+      "violet",
+      "magenta",
+      "pink"
+    ],
+    "measureKinds" : [
+      "hydrogen bonds",
+      "buried area",
+      "radius of gyration",
+      "centre of mass",
+      "contacts",
+      "clashes",
+      "distance",
+      "angle",
+      "dihedral",
+      "rmsd"
+    ],
+    "neutrals" : [
+      "white",
+      "black",
+      "grey"
+    ],
+    "placeholders" : [
+      "<number>",
+      "<measure>",
+      "<name>",
+      "<identifier>",
+      "<percent>",
+      "<dimension>",
+      "<hex>"
+    ],
+    "pronouns" : [
+      "it",
+      "that",
+      "them",
+      "these",
+      "those"
+    ],
+    "properties" : [
+      "B-factor",
+      "B-factor",
+      "occupancy",
+      "pLDDT",
+      "PAE",
+      "ipTM",
+      "pTM",
+      "conservation",
+      "charge",
+      "electrostatics",
+      "RMSF",
+      "RMSD",
+      "chain",
+      "element",
+      "secondary structure",
+      "depth",
+      "RSCC",
+      "local resolution",
+      "flexibility",
+      "hydrophobicity"
+    ],
+    "steps" : [
+      "pale",
+      "light",
+      "deep",
+      "dark"
+    ],
+    "styles" : [
+      "ball and stick",
+      "lines",
+      "sticks",
+      "spheres",
+      "dots",
+      "cartoon",
+      "ribbon",
+      "tube",
+      "worm",
+      "trace",
+      "surface",
+      "mesh",
+      "volume",
+      "slice"
+    ],
+    "verbs" : [
+      "re-resolve",
+      "look at",
+      "call that",
+      "call those",
+      "load",
+      "show",
+      "hide",
+      "colour",
+      "select",
+      "measure",
+      "align",
+      "unalign",
+      "compare",
+      "label",
+      "spin",
+      "compute",
+      "export",
+      "call that",
+      "call those",
+      "work on"
+    ]
+  }
+}

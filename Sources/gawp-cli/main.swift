@@ -14,6 +14,7 @@ func usage() -> Never {
       parse <statement>        print the parsed AST
       run <file.gawp>          parse a script (use --dry-run to print canonical text)
       diff <file.gawp>         show where round-trip differs from the source
+      automaton [out.json]     export the decoding automaton (LLM.md §2)
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -52,6 +53,16 @@ do {
         if rest.contains("--dry-run") { print(script.text) }
         print("ok — \(script.statements.count) statements, locale \(script.locale.rawValue), "
               + "\(script.statements.filter(\.isFrozen).count) frozen", to: &stdErr)
+
+    case "automaton":
+        let a = Automaton.build()
+        if let out = rest.first(where: { !$0.hasPrefix("-") }) {
+            try a.json().write(toFile: out, atomically: true, encoding: .utf8)
+            print("wrote \(out) — \(a.states.count) states, "
+                  + "\(a.states.reduce(0) { $0 + $1.transitions.count }) transitions")
+        } else {
+            print(try a.json())
+        }
 
     case "diff":
         guard let path = rest.first else { usage() }

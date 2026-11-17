@@ -21,6 +21,25 @@ licence. Phase 1 of the build pins it empirically.
 
 ---
 
+## 0.1 Name
+
+The translator is **SAVVY** — house convention is a single all-caps British slang
+word (GAWP, NOBBLE, CODSWALLOP, GOBSMACKED, WHITTLE, BOFFIN). *Savvy*: understanding,
+comprehension. **GAWP stares; SAVVY understands.**
+
+| Artifact | Name |
+|----------|------|
+| Translator model | `SAVVY-1.7B` |
+| LoRA adapter | `SAVVY-1.7B-lora` |
+| HF repos | `Dellboy/SAVVY-1.7B`, `Dellboy/SAVVY-1.7B-lora` — **private by default** |
+| W&B project | `SAVVY` |
+| W&B runs | `savvy-<phase>-<task>` (e.g. `savvy-p1-smoke-instruct`) |
+| Training data | `Dellboy/SAVVY-corpus` (private) |
+
+The planner (job ③) is off-the-shelf and untrained, so it carries no house name.
+
+---
+
 ## 1. Three jobs, one trained model
 
 `GRAMMAR.md` §2: the LLM is a compiler, not an oracle. In practice three jobs of
@@ -204,7 +223,7 @@ shipping.
 ### Version stamping
 
 ```
-# gawp 0.1 · locale en-GB · authored with gawp-translate-1.7b v0.3
+# gawp 0.1 · locale en-GB · authored with SAVVY-1.7B v0.3
 ```
 
 Tier 1 replay is deterministic forever; Tier 2 **authoring** is not. The stamp makes
@@ -227,6 +246,7 @@ that distinction auditable.
 
 | Date | Decision |
 |------|----------|
+| 2026-11-17 | Translator named **SAVVY** per house convention (single all-caps British slang word) |
 | 2026-11-17 | Three jobs; exactly one model trained |
 | 2026-11-17 | Grammar-constrained decoding built before any training |
 | 2026-11-17 | Translator: 1.7B dense instruct, Apache-2.0, LoRA r=32 all layers |
