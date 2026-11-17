@@ -51,13 +51,16 @@ public struct SelectionEngine {
     /// recomputed per query — a session issues many selections against one
     /// structure, and the assignment never changes.
     public var secondary: SecondaryStructure?
+    /// Solvent accessibility, likewise computed once. Costlier than DSSP, so a
+    /// session should hold it rather than let each query rebuild it.
+    public var sasa: SASA?
     /// Grid cell size, and so the largest distance a single query may use.
     private let gridCutoff: Float = 12.0
     private let grid: NeighbourGrid
 
     public init(structure: Structure, named: [String: Selection] = [:],
                 peers: StructureSet? = nil, selfName: String? = nil,
-                secondary: SecondaryStructure? = nil) {
+                secondary: SecondaryStructure? = nil, sasa: SASA? = nil) {
         self.structure = structure
         self.named = named
         self.peers = peers
@@ -447,20 +450,16 @@ public struct SelectionEngine {
         case "aromatic":    return byResidueName(ResidueChemistry.aromatic)
 
         case "buried", "exposed":
-            // A neighbour count, not a solvent-accessible surface. It ranks
-            // residues the same way SASA does for the clear cases and differs
-            // at the margin, so it is labelled a derived annotation
-            // (`ANNOTATION.md` layer ②) and will be replaced by a real SASA in
-            // Phase 2 rather than left to look like a measurement.
-            let threshold = 26
+            // Real solvent accessibility (Shrake–Rupley), compared on the
+            // RELATIVE value: 30 Å² is buried for tryptophan and fully exposed
+            // for glycine, so absolute area cannot answer the question.
+            let area = sasa ?? ShrakeRupley.compute(s)
             var out = Selection(universe: s.atomCount)
-            for r in s.residues where !r.atoms.isEmpty {
-                var cx: Float = 0, cy: Float = 0, cz: Float = 0
-                for a in r.atoms { cx += s.atoms.x[a]; cy += s.atoms.y[a]; cz += s.atoms.z[a] }
-                let n = Float(r.atoms.count)
-                let near = grid.neighbours(ofX: cx / n, cy / n, cz / n, radius: 8.0)
-                    .filter { s.atoms.elementZ[$0] != 1 && Int(s.atoms.residueIndex[$0]) != r.chainIndex }
-                let buried = near.count >= threshold
+            for (i, r) in s.residues.enumerated() where !r.atoms.isEmpty {
+                // A residue with no reference maximum has no relative
+                // accessibility, so it is neither buried nor exposed rather
+                // than defaulted into one of them.
+                guard let buried = area.isBuried(residue: i) else { continue }
                 if buried == (word == "buried") {
                     for a in r.atoms { out.insert(a) }
                 }

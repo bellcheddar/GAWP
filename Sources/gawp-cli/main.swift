@@ -26,6 +26,7 @@ func usage() -> Never {
       connectors               list connectors with their egress class and licence
       compare <a> <b> <phrase> align two structures and run a §9.2 comparison
       dssp <file>              secondary structure from coordinates alone
+      sasa <file>              solvent-accessible surface area
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -315,6 +316,32 @@ do {
             print("  \(r.kind.describing.padding(toLength: 10, withPad: " ", startingAt: 0))"
                   + " \(a.compID)\(a.authSeqID.map(String.init) ?? "?")"
                   + "–\(b.compID)\(b.authSeqID.map(String.init) ?? "?")")
+        }
+
+    case "sasa":
+        guard let path = rest.first else { usage() }
+        let u = URL(fileURLWithPath: path)
+        let sy = ["bcif", "bin"].contains(u.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: u)
+            : try MMCIFReader().read(contentsOf: u)
+        for pts in [64, 256, 960] {
+            let a = ShrakeRupley.compute(sy, points: pts)
+            let withW = ShrakeRupley.compute(sy, points: pts, includeSolvent: true)
+            print(String(format: "  %4d points  total %.0f Å²  (with solvent %.0f Å²)",
+                         pts, a.total, withW.total))
+        }
+        let area = ShrakeRupley.compute(sy)
+        let buried = (0..<sy.residueCount).filter { area.isBuried(residue: $0) == true }
+        let exposed = (0..<sy.residueCount).filter { area.isBuried(residue: $0) == false }
+        print("  buried \(buried.count)  exposed \(exposed.count)  "
+              + "unscored \(sy.residueCount - buried.count - exposed.count)")
+        let ranked = buried.sorted { (area.relative[$0] ?? 1) < (area.relative[$1] ?? 1) }
+        print("  most buried:")
+        for i in ranked.prefix(8) {
+            let r = sy.residues[i]
+            print(String(format: "    %@%@  %.1f Å²  rel %.3f", r.compID,
+                         r.authSeqID.map(String.init) ?? "?", area.perResidue[i],
+                         area.relative[i] ?? 0))
         }
 
     case "diff":
