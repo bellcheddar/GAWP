@@ -16,3 +16,6 @@ dependencies = [
 
 [tool.uv]
 package = false
+# Must be a uv-managed interpreter: on anaconda's python, MLX finds anaconda's
+# MPICH libmpi.dylib and aborts (it requires Open MPI).
+python-preference = "only-managed"

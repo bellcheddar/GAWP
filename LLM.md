@@ -155,18 +155,34 @@ air-gapped.
 
 ## 5. Hyperparameters
 
-### Throughput arithmetic
+### Throughput — MEASURED 2026-11-17 on the build host
 
-A 1.7B LoRA step needs ≈3× forward FLOPs (fwd + bwd through frozen weights, no
-weight grads). Packing short commands at seq 128 × batch 32 = 4096 tokens/step:
+The pre-build estimate assumed 4096 tokens/step and 15–20 TFLOPS. **Both were
+wrong**, and in opposite directions:
 
-```
-3 × 2 × 1.7e9 × 4096   ≈  4.2e13 FLOP/step
-M2 Ultra, MLX bf16, realistically 15–20 TFLOPS achieved
-                       ≈  2.1–2.8 s/step
-```
+| | Estimated | Measured |
+|---|---|---|
+| tokens/step | 4,096 | **~570** |
+| s/step | 2.1–2.8 | **~1.7** |
+| tok/s | ~1,500 | **~330** |
+| effective TFLOPS | 15–20 | **~3.4** |
 
-250k examples × ~80 tokens = 20M tokens/epoch ≈ 4,900 steps ≈ **3.5–4 h/epoch**.
+Why: GAWP statements are short (~18 tokens), so a batch of 32 packs ~570 tokens,
+not 4,096. At that size the step is **launch-latency and memory bound, not compute
+bound**, so GPU utilisation is low. Fewer FLOPs per step and much lower efficiency
+roughly cancel, leaving wall-clock close to the estimate by accident.
+
+Trainable parameters at rank 32 over all layers: **34.9M / 1,721M = 2.03%**.
+
+### Revised plan
+
+- Phase 1 smoke (2,000 steps): **~57 min per run**
+- Phase 3 production (3 epochs over 250k ≈ 15,000 steps): **~7 h — still one
+  overnight run**, as specced.
+
+So the plan holds. **Open optimisation for Phase 3:** raise `--batch-size` well
+above 32 (memory is nowhere near the limit at 128 GB) to improve utilisation.
+Worth a short sweep before committing to the production run.
 
 ### Settings
 
@@ -244,7 +260,7 @@ that distinction auditable.
 | 1 | **Training distribution ≠ real phrasing** | failed translations log locally; explicit opt-in to donate phrasings. Telemetry **off by default** — that is the privacy pitch |
 | 2 | **Grammar evolves** | constrained decoding means a new term is immediately *parseable* before the model is fluent, so degradation is graceful. Version-lock grammar to model; regenerate data per release |
 | 3 | **Checkpoint churn** — the base will be superseded in months | the **data generator and eval suite are the durable assets**. Retraining on a new base should be a one-day job |
-| 4 | **15–20 TFLOPS is an estimate, not a measurement** | first action in Phase 1 is a throughput benchmark; every timing above scales from it |
+| 4 | ~~15–20 TFLOPS is an estimate~~ **Measured: ~3.4 TFLOPS, ~330 tok/s** | resolved 2026-11-17. Short sequences leave the GPU underutilised; wall-clock plan unaffected. Batch-size sweep is an open Phase 3 optimisation. |
 
 ---
 
@@ -261,7 +277,8 @@ that distinction auditable.
 | 2026-11-17 | Training data synthesised target-first; labels correct by construction |
 | 2026-11-17 | `.pml` migration parser doubles as a training-data generator |
 | 2026-11-17 | Ambiguity/ask-boundary trained explicitly |
-| 2026-11-17 | 3 epochs over 250k sampled examples, ~12 h on M2 Ultra |
+| 2026-11-17 | 3 epochs over 250k sampled examples; measured ~7 h on this host |
+| 2026-11-17 | ml venv must use a uv-managed interpreter — MLX aborts on anaconda MPICH |
 | 2026-11-17 | Zero silent-wrong-residue rate is a hard release gate |
 | 2026-11-17 | Translator runs on GPU via MLX, **not** ANE |
 | 2026-11-17 | Eval suite re-run after 4-bit quantisation |

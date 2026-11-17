@@ -59,6 +59,11 @@ therefore exports `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` rat
 changing system state with `xcode-select -s` (which needs sudo). Run all builds and
 tests through `scripts/ci.sh`, or export `DEVELOPER_DIR` first.
 
+The `ml/` virtualenv **must** be built on a **uv-managed** interpreter
+(`python-preference = "only-managed"` in `ml/pyproject.toml`). Built on the host's
+anaconda python, MLX dlopens anaconda's MPICH `libmpi.dylib`, prints
+`[mpi] MPI found but it does not appear to be Open MPI`, and aborts with SIGABRT.
+
 `gawp-cli` is load-bearing: it makes Phase 1 fully testable headlessly, and Phase 3
 data generation and evaluation run without a GUI.
 
