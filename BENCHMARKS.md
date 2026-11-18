@@ -3239,3 +3239,47 @@ Both files are kept, and `fixtures/pdb/README.md` labels which is which:
 `EGRESS.log` **as evidence, not as a record to rely on**. Re-fetching the
 fixtures through the audited path would tidy the record and destroy the
 evidence, so it has not been done.
+
+### 2026-11-18 — Round 5 training: loss curve and wall clock (task 3.7)
+
+`gawp_qwen3-1.7b_250k_r5`, LoRA r=32 on all layers, 34.865M trainable (2.026%
+of 1.72B), batch 128 × 900 iters, max seq 128, lr 1e-4, adam, seed 20261118.
+Hyperparameters identical to round 4 so the corpus is the only variable.
+
+**Wall clock: 4,957 s (82.6 min)** on the M2 Ultra, measured from the W&B run
+start to the adapter's mtime rather than inferred from throughput. 2,082,900
+tokens at ~430 tok/s, plus three validation passes at ~109 s each.
+
+| iter | train | iter | train |
+|-----:|------:|-----:|------:|
+| 50 | 1.701 | 500 | 0.001 |
+| 100 | 0.107 | 550 | 0.000 |
+| 150 | 0.027 | 600 | 0.002 |
+| 200 | 0.017 | 650 | 0.000 |
+| 250 | 0.006 | 700 | 0.000 |
+| 300 | 0.004 | 750 | 0.000 |
+| 350 | 0.003 | 800 | 0.000 |
+| 400 | 0.002 | 850 | 0.000 |
+| 450 | 0.001 | 900 | 0.000 |
+
+| iter | validation |
+|-----:|-----------:|
+| 1 | 5.958 |
+| 500 | 0.018 |
+| 900 | **0.012** |
+
+**Reading it honestly: the curve says the schedule is too long, not that the
+model is well trained.** Train loss is at 0.004 by iter 300 and indistinguishable
+from zero from 550 onward — the last 350 iterations moved nothing measurable.
+Validation improved 0.018 → 0.012 between 500 and 900, which is real but small
+against roughly 32 minutes of compute.
+
+That is consistent with every earlier round and with this file's standing
+conclusion: **this model was never capacity- or schedule-limited.** Round 2
+reached val 0.043 and its gate failures traced to *label bugs*, not
+undertraining. A shorter run would almost certainly produce the same gates, and
+the honest next experiment is to cut iterations rather than add them.
+
+Fused bf16 3.2 GB, 4-bit 948 MB. Both are being scored through the shipping
+two-pass decoder, per task 3.9's criterion — exact-match regression ≤1 point or
+keep bf16.
