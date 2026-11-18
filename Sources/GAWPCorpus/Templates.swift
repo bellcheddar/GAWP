@@ -97,247 +97,242 @@ public enum Templates {
     /// each vocabulary item appears in several shapes so that holding out one
     /// template cannot remove a lexical mapping from the training data. That
     /// redundancy is the G1 fix.
-    public static let all: [Template] = {
-        var t: [Template] = []
-        func add(_ id: String, _ pattern: String, _ features: String...) {
-            t.append(Template(id: id, pattern: pattern,
-                              features: Set(features)))
-        }
+    /// The template set.
+    ///
+    /// Split into small functions returning explicit `Template` literals in
+    /// groups of twenty. This was done while chasing a build that never
+    /// finished, on the theory that one closure of ~98 variadic `add(...)`
+    /// calls was stalling the type checker. That theory was WRONG — the build
+    /// was blocked on a lock held by hung test processes, and the original form
+    /// compiled fine. The split is kept because explicit literals read better
+    /// and group cleanly, not because it fixed anything.
+    ///
+    /// Deliberately redundant: each vocabulary item appears in several shapes,
+    /// so holding out one template cannot remove a lexical mapping from
+    /// training. That redundancy is the gate G1 fix, and `singleTemplateWords`
+    /// fails the build if any word is left with one home.
+    public static let all: [Template] = group0() + group1() + group2() + group3() + group4()
 
-        // --- load ---
-        add("load.bare", "load {accession}", "verb:load")
-        add("load.as", "load {accession} as {structureName}",
-            "verb:load", "mod:asName")
-        // `load A and B` is not in the grammar — GRAMMAR.md §4 gives load a
-        // single argument. The generator's own validity check caught it.
-        add("load.look", "load {accession}", "verb:load")
+    private static func group0() -> [Template] {
+        [
+            Template(id: "load.bare", pattern: "load {accession}",
+                     features: ["verb:load"]),
+            Template(id: "load.as", pattern: "load {accession} as {structureName}",
+                     features: ["verb:load", "mod:asName"]),
+            Template(id: "load.look", pattern: "load {accession}",
+                     features: ["verb:load"]),
+            Template(id: "show.entity", pattern: "show {entity} as {style}",
+                     features: ["verb:show", "mod:asStyle"]),
+            Template(id: "show.entity.colour", pattern: "show {entity} as {style} in {colour}",
+                     features: ["verb:show", "mod:asStyle", "mod:inColour"]),
+            Template(id: "show.protein", pattern: "show the protein as {style} in {colour}",
+                     features: ["verb:show", "entity:protein"]),
+            Template(id: "show.ligand", pattern: "show the ligand as {style} in {colour}",
+                     features: ["verb:show", "entity:ligand"]),
+            Template(id: "show.ligand.named", pattern: "show {ligand} as sticks with {hue} carbons",
+                     features: ["verb:show", "decoration:carbons"]),
+            Template(id: "show.chain", pattern: "show chain {chain} as {style} in {colour}",
+                     features: ["verb:show", "filter:chain"]),
+            Template(id: "show.chains", pattern: "show chains {chain} and {chain} as {style}",
+                     features: ["verb:show", "list"]),
+            Template(id: "show.transparent", pattern: "show {entity} as {style} in {colour}, {percent} transparent",
+                     features: ["verb:show", "mod:transparency"]),
+            Template(id: "show.material", pattern: "show the protein as {style} in {material} {colour}",
+                     features: ["verb:show", "material"]),
+            Template(id: "show.sidechains.near", pattern: "show sidechains within {distance} of {ligand} as sticks with {hue} carbons",
+                     features: ["verb:show", "filter:within", "decoration:carbons"]),
+            Template(id: "show.of.structure", pattern: "show {entity} of {structureName} as {style}",
+                     features: ["verb:show", "filter:ofStructure"]),
+            Template(id: "show.decorated", pattern: "show the protein as cartoon with {decoration}",
+                     features: ["verb:show", "mod:withDecoration"]),
+            Template(id: "show.range", pattern: "show residues from {residueRange} as {style}",
+                     features: ["verb:show", "filter:range"]),
+            Template(id: "show.flag", pattern: "show {flag} residues as {style} in {colour}",
+                     features: ["verb:show", "filter:flag"]),
+            Template(id: "show.top", pattern: "show the top {count} predictions by ipTM as cartoon",
+                     features: ["verb:show", "count", "mod:byProperty"]),
+            Template(id: "hide.entity", pattern: "hide {entity}",
+                     features: ["verb:hide"]),
+            Template(id: "hide.chain", pattern: "hide chain {chain}",
+                     features: ["verb:hide", "filter:chain"]),
+        ]
+    }
 
-        // --- show, by entity ---
-        add("show.entity", "show {entity} as {style}", "verb:show", "mod:asStyle")
-        add("show.entity.colour", "show {entity} as {style} in {colour}",
-            "verb:show", "mod:asStyle", "mod:inColour")
-        add("show.protein", "show the protein as {style} in {colour}",
-            "verb:show", "entity:protein")
-        add("show.ligand", "show the ligand as {style} in {colour}",
-            "verb:show", "entity:ligand")
-        add("show.ligand.named", "show {ligand} as sticks with {hue} carbons",
-            "verb:show", "decoration:carbons")
-        add("show.chain", "show chain {chain} as {style} in {colour}",
-            "verb:show", "filter:chain")
-        add("show.chains", "show chains {chain} and {chain} as {style}",
-            "verb:show", "list")
-        add("show.transparent",
-            "show {entity} as {style} in {colour}, {percent} transparent",
-            "verb:show", "mod:transparency")
-        add("show.material", "show the protein as {style} in {material} {colour}",
-            "verb:show", "material")
-        add("show.sidechains.near",
-            "show sidechains within {distance} of {ligand} as sticks with {hue} carbons",
-            "verb:show", "filter:within", "decoration:carbons")
-        add("show.of.structure", "show {entity} of {structureName} as {style}",
-            "verb:show", "filter:ofStructure")
-        add("show.decorated", "show the protein as cartoon with {decoration}",
-            "verb:show", "mod:withDecoration")
-        add("show.range", "show residues from {residueRange} as {style}",
-            "verb:show", "filter:range")
-        add("show.flag", "show {flag} residues as {style} in {colour}",
-            "verb:show", "filter:flag")
-        add("show.top", "show the top {count} predictions by ipTM as cartoon",
-            "verb:show", "count", "mod:byProperty")
+    private static func group1() -> [Template] {
+        [
+            Template(id: "hide.beyond.ligand", pattern: "hide water more than {distance} from the ligand",
+                     features: ["verb:hide", "filter:beyond", "entity:ligand"]),
+            Template(id: "hide.beyond.named", pattern: "hide water more than {distance} from {ligand}",
+                     features: ["verb:hide", "filter:beyond"]),
+            Template(id: "hide.beyond.chain", pattern: "hide {entity} more than {distance} from chain {chain}",
+                     features: ["verb:hide", "filter:beyond", "filter:chain"]),
+            Template(id: "hide.flag", pattern: "hide {flag} residues",
+                     features: ["verb:hide", "filter:flag"]),
+            Template(id: "select.entity", pattern: "select {entity}",
+                     features: ["verb:select"]),
+            Template(id: "select.within.ligand", pattern: "select {entity} within {distance} of the ligand",
+                     features: ["verb:select", "filter:within", "entity:ligand"]),
+            Template(id: "select.within.named", pattern: "select {entity} within {distance} of {ligand}",
+                     features: ["verb:select", "filter:within"]),
+            Template(id: "select.within.chain", pattern: "select {entity} within {distance} of chain {chain}",
+                     features: ["verb:select", "filter:within", "filter:chain"]),
+            Template(id: "select.range", pattern: "select residues from {residueRange}",
+                     features: ["verb:select", "filter:range"]),
+            Template(id: "select.property", pattern: "select residues with {property} {comparator} {size}",
+                     features: ["verb:select", "filter:withProperty"]),
+            Template(id: "select.flag.in.chain", pattern: "select {flag} residues in chain {chain}",
+                     features: ["verb:select", "filter:flag", "filter:inScope"]),
+            Template(id: "select.flag.not.flag", pattern: "select {flag} residues not {flag}",
+                     features: ["verb:select", "filter:flag", "negation"]),
+            Template(id: "select.touching", pattern: "select {entity} touching chain {chain}",
+                     features: ["verb:select", "filter:touching"]),
+            Template(id: "select.of.ligand", pattern: "select {entity} of the ligand",
+                     features: ["verb:select", "entity:ligand", "filter:ofStructure"]),
+            Template(id: "select.named", pattern: "select {entity} named {ligand}",
+                     features: ["verb:select", "filter:named"]),
+            Template(id: "select.moved", pattern: "select residues of {structureName} that moved more than {distance} from {structureName}",
+                     features: ["verb:select", "filter:thatMoved"]),
+            Template(id: "select.mutated", pattern: "select residues mutated from {structureName}",
+                     features: ["verb:select", "filter:mutatedFrom"]),
+            Template(id: "select.present", pattern: "select water present in {structureName}",
+                     features: ["verb:select", "filter:presentIn"]),
+            Template(id: "select.missing", pattern: "select water missing from {structureName}",
+                     features: ["verb:select", "filter:missingFrom"]),
+            Template(id: "colour.entity", pattern: "colour {entity} in {colour}",
+                     features: ["verb:colour"]),
+        ]
+    }
 
-        // --- hide ---
-        add("hide.entity", "hide {entity}", "verb:hide")
-        add("hide.chain", "hide chain {chain}", "verb:hide", "filter:chain")
-        add("hide.beyond.ligand",
-            "hide water more than {distance} from the ligand",
-            "verb:hide", "filter:beyond", "entity:ligand")
-        add("hide.beyond.named",
-            "hide water more than {distance} from {ligand}",
-            "verb:hide", "filter:beyond")
-        add("hide.beyond.chain",
-            "hide {entity} more than {distance} from chain {chain}",
-            "verb:hide", "filter:beyond", "filter:chain")
-        add("hide.flag", "hide {flag} residues", "verb:hide", "filter:flag")
+    private static func group2() -> [Template] {
+        [
+            Template(id: "colour.protein", pattern: "colour the protein in {colour}",
+                     features: ["verb:colour", "entity:protein"]),
+            Template(id: "colour.ligand", pattern: "colour the ligand in {colour}",
+                     features: ["verb:colour", "entity:ligand"]),
+            Template(id: "colour.chain", pattern: "colour chain {chain} in {colour}",
+                     features: ["verb:colour", "filter:chain"]),
+            Template(id: "colour.by", pattern: "colour {entity} by {property}",
+                     features: ["verb:colour", "mod:byProperty"]),
+            Template(id: "colour.by.range", pattern: "colour {entity} by {property} from 0 to {size}",
+                     features: ["verb:colour", "mod:byProperty", "frozenRange"]),
+            Template(id: "colour.near.ligand", pattern: "colour residues within {distance} of the ligand in {colour}",
+                     features: ["verb:colour", "filter:within", "entity:ligand"]),
+            Template(id: "measure.hbonds", pattern: "measure hydrogen bonds between {ligand} and chain {chain}",
+                     features: ["verb:measure", "measureKind"]),
+            Template(id: "measure.hbonds.ligand", pattern: "measure hydrogen bonds between the ligand and the protein",
+                     features: ["verb:measure", "measureKind", "entity:ligand", "entity:protein"]),
+            Template(id: "measure.contacts", pattern: "measure contacts between chain {chain} and chain {chain}",
+                     features: ["verb:measure", "measureKind"]),
+            Template(id: "measure.clashes", pattern: "measure clashes in {structureName}",
+                     features: ["verb:measure", "measureKind", "measureScope"]),
+            Template(id: "measure.rg", pattern: "measure the radius of gyration of {entity}",
+                     features: ["verb:measure", "measureKind", "measureScope"]),
+            Template(id: "measure.com", pattern: "measure the centre of mass of {entity}",
+                     features: ["verb:measure", "measureKind", "measureScope"]),
+            Template(id: "measure.buried", pattern: "measure the buried area between {structureName} and {structureName}",
+                     features: ["verb:measure", "measureKind"]),
+            Template(id: "align.by.ca", pattern: "align {structureName} to {structureName} by their CA atoms",
+                     features: ["verb:align", "mod:byAtoms"]),
+            Template(id: "align.by.backbone", pattern: "align {structureName} to {structureName} by their backbone atoms",
+                     features: ["verb:align", "mod:byAtoms"]),
+            Template(id: "unalign", pattern: "unalign {structureName}",
+                     features: ["verb:unalign"]),
+            Template(id: "compare.to", pattern: "compare {structureName} to {structureName}",
+                     features: ["verb:compare"]),
+            Template(id: "compare.by", pattern: "compare {structureName} to {structureName} by {property}",
+                     features: ["verb:compare", "mod:byProperty"]),
+            Template(id: "look.at.ligand", pattern: "look at the ligand",
+                     features: ["verb:lookAt", "entity:ligand"]),
+            Template(id: "look.at.named", pattern: "look at {ligand}",
+                     features: ["verb:lookAt"]),
+        ]
+    }
 
-        // --- select ---
-        add("select.entity", "select {entity}", "verb:select")
-        add("select.within.ligand",
-            "select {entity} within {distance} of the ligand",
-            "verb:select", "filter:within", "entity:ligand")
-        add("select.within.named",
-            "select {entity} within {distance} of {ligand}",
-            "verb:select", "filter:within")
-        add("select.within.chain",
-            "select {entity} within {distance} of chain {chain}",
-            "verb:select", "filter:within", "filter:chain")
-        add("select.range", "select residues from {residueRange}",
-            "verb:select", "filter:range")
-        add("select.property",
-            "select residues with {property} {comparator} {size}",
-            "verb:select", "filter:withProperty")
-        add("select.flag.in.chain",
-            "select {flag} residues in chain {chain}",
-            "verb:select", "filter:flag", "filter:inScope")
-        add("select.flag.not.flag", "select {flag} residues not {flag}",
-            "verb:select", "filter:flag", "negation")
-        add("select.touching", "select {entity} touching chain {chain}",
-            "verb:select", "filter:touching")
-        add("select.of.ligand", "select {entity} of the ligand",
-            "verb:select", "entity:ligand", "filter:ofStructure")
-        add("select.named", "select {entity} named {ligand}",
-            "verb:select", "filter:named")
-        add("select.moved",
-            "select residues of {structureName} that moved more than {distance} from {structureName}",
-            "verb:select", "filter:thatMoved")
-        add("select.mutated", "select residues mutated from {structureName}",
-            "verb:select", "filter:mutatedFrom")
-        add("select.present", "select water present in {structureName}",
-            "verb:select", "filter:presentIn")
-        add("select.missing", "select water missing from {structureName}",
-            "verb:select", "filter:missingFrom")
+    private static func group3() -> [Template] {
+        [
+            Template(id: "look.at.chain", pattern: "look at chain {chain}",
+                     features: ["verb:lookAt", "filter:chain"]),
+            Template(id: "label.names", pattern: "label chain {chain} with their names",
+                     features: ["verb:label", "mod:withDecoration"]),
+            Template(id: "label.entity", pattern: "label {entity} with their names",
+                     features: ["verb:label"]),
+            Template(id: "export.size", pattern: "export at {size}",
+                     features: ["verb:export"]),
+            Template(id: "spin", pattern: "spin about {axis} for {seconds} seconds",
+                     features: ["verb:spin", "mod:aboutAxis", "mod:forDuration"]),
+            Template(id: "compute.average", pattern: "compute the average structure over the open frames",
+                     features: ["verb:compute"]),
+            Template(id: "call.that", pattern: "call that {selectionName}",
+                     features: ["verb:call"]),
+            Template(id: "re-resolve", pattern: "re-resolve {selectionName}",
+                     features: ["verb:reResolve"]),
+            Template(id: "show.sidechains.plain", pattern: "show sidechains as sticks in {colour}",
+                     features: ["verb:show", "entity:sidechains"]),
+            Template(id: "select.sidechains.near", pattern: "select sidechains within {distance} of {ligand}",
+                     features: ["verb:select", "entity:sidechains", "filter:within"]),
+            Template(id: "align.backbone.alt", pattern: "align {structureName} to {structureName} by their backbone atoms",
+                     features: ["verb:align", "mod:byAtoms"]),
+            Template(id: "align.ca.alt", pattern: "align {structureName} to {structureName} by their CA atoms",
+                     features: ["verb:align", "mod:byAtoms"]),
+            Template(id: "measure.contacts.ligand", pattern: "measure contacts between the ligand and the protein",
+                     features: ["verb:measure", "measureKind"]),
+            Template(id: "measure.clashes.alt", pattern: "measure clashes in {structureName}",
+                     features: ["verb:measure", "measureScope"]),
+            Template(id: "measure.buried.alt", pattern: "measure the buried area between chain {chain} and chain {chain}",
+                     features: ["verb:measure", "measureKind"]),
+            Template(id: "measure.rg.alt", pattern: "measure the radius of gyration of {entity}",
+                     features: ["verb:measure", "measureScope"]),
+            Template(id: "measure.com.alt", pattern: "measure the centre of mass of {entity}",
+                     features: ["verb:measure", "measureScope"]),
+            Template(id: "compute.average.alt", pattern: "compute the average structure over the open frames",
+                     features: ["verb:compute"]),
+            Template(id: "export.alt", pattern: "export at {size}",
+                     features: ["verb:export"]),
+            Template(id: "spin.alt", pattern: "spin about {axis} for {seconds} seconds",
+                     features: ["verb:spin", "mod:aboutAxis"]),
+        ]
+    }
 
-        // --- colour ---
-        add("colour.entity", "colour {entity} in {colour}", "verb:colour")
-        add("colour.protein", "colour the protein in {colour}",
-            "verb:colour", "entity:protein")
-        add("colour.ligand", "colour the ligand in {colour}",
-            "verb:colour", "entity:ligand")
-        add("colour.chain", "colour chain {chain} in {colour}",
-            "verb:colour", "filter:chain")
-        add("colour.by", "colour {entity} by {property}",
-            "verb:colour", "mod:byProperty")
-        add("colour.by.range", "colour {entity} by {property} from 0 to {size}",
-            "verb:colour", "mod:byProperty", "frozenRange")
-        add("colour.near.ligand",
-            "colour residues within {distance} of the ligand in {colour}",
-            "verb:colour", "filter:within", "entity:ligand")
-
-        // --- measure ---
-        add("measure.hbonds",
-            "measure hydrogen bonds between {ligand} and chain {chain}",
-            "verb:measure", "measureKind")
-        add("measure.hbonds.ligand",
-            "measure hydrogen bonds between the ligand and the protein",
-            "verb:measure", "measureKind", "entity:ligand", "entity:protein")
-        add("measure.contacts",
-            "measure contacts between chain {chain} and chain {chain}",
-            "verb:measure", "measureKind")
-        add("measure.clashes", "measure clashes in {structureName}",
-            "verb:measure", "measureKind", "measureScope")
-        add("measure.rg", "measure the radius of gyration of {entity}",
-            "verb:measure", "measureKind", "measureScope")
-        add("measure.com", "measure the centre of mass of {entity}",
-            "verb:measure", "measureKind", "measureScope")
-        add("measure.buried",
-            "measure the buried area between {structureName} and {structureName}",
-            "verb:measure", "measureKind")
-
-        // --- align, compare ---
-        add("align.by.ca",
-            "align {structureName} to {structureName} by their CA atoms",
-            "verb:align", "mod:byAtoms")
-        add("align.by.backbone",
-            "align {structureName} to {structureName} by their backbone atoms",
-            "verb:align", "mod:byAtoms")
-        add("unalign", "unalign {structureName}", "verb:unalign")
-        // GRAMMAR.md §4: `compare STRUCT to STRUCT [by PROPERTY]` — `to`, not
-        // `and`. Another one the validity check caught.
-        add("compare.to", "compare {structureName} to {structureName}",
-            "verb:compare")
-        add("compare.by", "compare {structureName} to {structureName} by {property}",
-            "verb:compare", "mod:byProperty")
-
-        // --- the rest of the verbs ---
-        add("look.at.ligand", "look at the ligand", "verb:lookAt", "entity:ligand")
-        add("look.at.named", "look at {ligand}", "verb:lookAt")
-        add("look.at.chain", "look at chain {chain}", "verb:lookAt", "filter:chain")
-        add("label.names", "label chain {chain} with their names",
-            "verb:label", "mod:withDecoration")
-        add("label.entity", "label {entity} with their names", "verb:label")
-        add("export.size", "export at {size}", "verb:export")
-        add("spin", "spin about {axis} for {seconds} seconds",
-            "verb:spin", "mod:aboutAxis", "mod:forDuration")
-        // GRAMMAR.md §4: `compute KIND for NOUN [over FRAME-SCOPE]`. Compute's
-        // kinds are not measure's, which the validity check made plain.
-        add("compute.average",
-            "compute the average structure over the open frames", "verb:compute")
-        add("call.that", "call that {selectionName}", "verb:call")
-        add("re-resolve", "re-resolve {selectionName}", "verb:reResolve")
-
-        // --- redundancy pass: the G1 fix, as data ---
-        //
-        // Every word above must appear in at least TWO templates. Round 1's
-        // corpus failed because `the ligand` as the object of a `from` clause
-        // lived in exactly one template, so holding it out deleted the mapping
-        // `lig` → `the ligand` from training entirely. These templates exist to
-        // give each word a second home; `coverageReport` fails the build if any
-        // word is left with one.
-        add("show.sidechains.plain", "show sidechains as sticks in {colour}",
-            "verb:show", "entity:sidechains")
-        add("select.sidechains.near",
-            "select sidechains within {distance} of {ligand}",
-            "verb:select", "entity:sidechains", "filter:within")
-        add("align.backbone.alt",
-            "align {structureName} to {structureName} by their backbone atoms",
-            "verb:align", "mod:byAtoms")
-        add("align.ca.alt", "align {structureName} to {structureName} by their CA atoms",
-            "verb:align", "mod:byAtoms")
-        add("measure.contacts.ligand",
-            "measure contacts between the ligand and the protein",
-            "verb:measure", "measureKind")
-        add("measure.clashes.alt", "measure clashes in {structureName}",
-            "verb:measure", "measureScope")
-        add("measure.buried.alt",
-            "measure the buried area between chain {chain} and chain {chain}",
-            "verb:measure", "measureKind")
-        add("measure.rg.alt", "measure the radius of gyration of {entity}",
-            "verb:measure", "measureScope")
-        add("measure.com.alt", "measure the centre of mass of {entity}",
-            "verb:measure", "measureScope")
-        add("compute.average.alt",
-            "compute the average structure over the open frames", "verb:compute")
-        add("export.alt", "export at {size}", "verb:export")
-        add("spin.alt", "spin about {axis} for {seconds} seconds",
-            "verb:spin", "mod:aboutAxis")
-        add("unalign.alt", "unalign {structureName}", "verb:unalign")
-        add("call.that.alt", "call that {selectionName}", "verb:call")
-        add("re-resolve.alt", "re-resolve {selectionName}", "verb:reResolve")
-        add("show.top.alt", "show the top {count} predictions by ipTM as {style}",
-            "verb:show", "count")
-        add("hide.predictions", "hide predictions with ipTM below 0.{count}",
-            "verb:hide", "filter:withProperty")
-        add("select.touching.alt", "select residues touching chain {chain}",
-            "verb:select", "filter:touching")
-        add("select.named.alt", "select {entity} named {ligand}",
-            "verb:select", "filter:named")
-        add("select.moved.alt",
-            "select residues of {structureName} that moved more than {distance} from {structureName}",
-            "verb:select", "filter:thatMoved")
-        add("select.mutated.alt", "select {entity} mutated from {structureName}",
-            "verb:select", "filter:mutatedFrom")
-        add("select.present.alt", "select {entity} present in {structureName}",
-            "verb:select", "filter:presentIn")
-        add("select.missing.alt", "select {entity} missing from {structureName}",
-            "verb:select", "filter:missingFrom")
-        add("select.flag.not.alt", "select {entity} not {flag}",
-            "verb:select", "negation")
-        add("show.transparent.alt",
-            "show the protein as surface in {colour}, {percent} transparent",
-            "verb:show", "mod:transparency")
-        add("show.chains.alt", "show chains {chain} and {chain} as {style} in {colour}",
-            "verb:show", "list")
-        add("colour.by.iptm", "colour the predictions by ipTM",
-            "verb:colour", "mod:byProperty")
-        add("select.below", "select residues with {property} below {size}",
-            "verb:select", "filter:withProperty")
-        add("show.surface", "show the protein as surface in {colour}",
-            "verb:show", "style:surface")
-        add("show.surface.carve",
-            "show the protein as surface in {colour}, {percent} transparent",
-            "verb:show", "style:surface", "mod:transparency")
-        return t
-
-    }()
+    private static func group4() -> [Template] {
+        [
+            Template(id: "unalign.alt", pattern: "unalign {structureName}",
+                     features: ["verb:unalign"]),
+            Template(id: "call.that.alt", pattern: "call that {selectionName}",
+                     features: ["verb:call"]),
+            Template(id: "re-resolve.alt", pattern: "re-resolve {selectionName}",
+                     features: ["verb:reResolve"]),
+            Template(id: "show.top.alt", pattern: "show the top {count} predictions by ipTM as {style}",
+                     features: ["verb:show", "count"]),
+            Template(id: "hide.predictions", pattern: "hide predictions with ipTM below 0.{count}",
+                     features: ["verb:hide", "filter:withProperty"]),
+            Template(id: "select.touching.alt", pattern: "select residues touching chain {chain}",
+                     features: ["verb:select", "filter:touching"]),
+            Template(id: "select.named.alt", pattern: "select {entity} named {ligand}",
+                     features: ["verb:select", "filter:named"]),
+            Template(id: "select.moved.alt", pattern: "select residues of {structureName} that moved more than {distance} from {structureName}",
+                     features: ["verb:select", "filter:thatMoved"]),
+            Template(id: "select.mutated.alt", pattern: "select {entity} mutated from {structureName}",
+                     features: ["verb:select", "filter:mutatedFrom"]),
+            Template(id: "select.present.alt", pattern: "select {entity} present in {structureName}",
+                     features: ["verb:select", "filter:presentIn"]),
+            Template(id: "select.missing.alt", pattern: "select {entity} missing from {structureName}",
+                     features: ["verb:select", "filter:missingFrom"]),
+            Template(id: "select.flag.not.alt", pattern: "select {entity} not {flag}",
+                     features: ["verb:select", "negation"]),
+            Template(id: "show.transparent.alt", pattern: "show the protein as surface in {colour}, {percent} transparent",
+                     features: ["verb:show", "mod:transparency"]),
+            Template(id: "show.chains.alt", pattern: "show chains {chain} and {chain} as {style} in {colour}",
+                     features: ["verb:show", "list"]),
+            Template(id: "colour.by.iptm", pattern: "colour the predictions by ipTM",
+                     features: ["verb:colour", "mod:byProperty"]),
+            Template(id: "select.below", pattern: "select residues with {property} below {size}",
+                     features: ["verb:select", "filter:withProperty"]),
+            Template(id: "show.surface", pattern: "show the protein as surface in {colour}",
+                     features: ["verb:show", "style:surface"]),
+            Template(id: "show.surface.carve", pattern: "show the protein as surface in {colour}, {percent} transparent",
+                     features: ["verb:show", "style:surface", "mod:transparency"]),
+        ]
+    }
 
     /// Every vocabulary item the templates mention, with how many distinct
     /// templates mention it. The G1 guard.

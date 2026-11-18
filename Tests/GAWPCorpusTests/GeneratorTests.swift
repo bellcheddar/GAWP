@@ -54,13 +54,15 @@ struct GeneratorTests {
     @Test("the diversity report measures what task 3.2 asks for")
     func diversityReport() throws {
         var g = Generator()
-        let pairs = try g.generate(count: 900)
+        let pairs = try g.generate(count: 2400)
         let r = DiversityReport.of(pairs)
-        #expect(r.pairCount == 900)
+        #expect(r.pairCount == 2400)
         // Every input is distinct: a corpus of repeats teaches nothing.
-        #expect(r.uniqueInputs == 900)
+        #expect(r.uniqueInputs == 2400)
         // Many distinct targets, not a handful repeated.
-        #expect(r.uniqueTargets > 300, "only \(r.uniqueTargets) unique targets")
+        // Each target yields several paraphrases, so unique targets run well
+        // below the pair count by design.
+        #expect(r.uniqueTargets > 400, "only \(r.uniqueTargets) unique targets")
         // Nearly every template contributes.
         // A small sample will not reach every template; the full run in
         // `gawp-cli generate` uses 97 of 98.
@@ -96,12 +98,37 @@ struct GeneratorTests {
 
     /// A dropped target hides a broken template. The generator must refuse the
     /// whole corpus instead.
+    /// A dropped target hides a broken template, so the whole corpus is
+    /// refused instead.
+    ///
+    /// This test found a real grammar hole rather than a generator bug. The
+    /// `as` clause fell back to consuming a bare NAME when no style matched,
+    /// for any verb, so `show the protein as nonsense-style` parsed and
+    /// round-tripped. GRAMMAR.md §4 gives `as <name>` to `load` alone, and the
+    /// fall-back is now restricted to it — which matters most for constrained
+    /// decoding, whose mask comes from this parser and would otherwise have
+    /// called `show the protein as banana` a valid completion.
     @Test("an invalid template is refused, not filtered out")
     func refusesBadTemplates() {
         var g = Generator(templates: [
             Template(id: "broken", pattern: "show the protein as nonsense-style")
         ])
         #expect(throws: GeneratorError.self) { _ = try g.generate(count: 10) }
+    }
+
+    /// The other half of the same hole: `load` must KEEP its naming clause.
+    @Test("load still takes a name, every other verb needs a style")
+    func asClauseBelongsToLoad() throws {
+        #expect(try Canon.parse("load mutant.cif as the mutant").render()
+                == "load mutant.cif as the mutant")
+        #expect(try Canon.parse("show the protein as cartoon").render()
+                == "show the protein as cartoon")
+        #expect(throws: (any Error).self) {
+            _ = try Canon.parse("show the protein as banana")
+        }
+        #expect(throws: (any Error).self) {
+            _ = try Canon.parse("colour the protein as banana")
+        }
     }
 
     /// Identifiers must be real so the model never learns to invent residue

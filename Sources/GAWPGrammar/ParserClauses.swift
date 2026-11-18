@@ -243,7 +243,15 @@ extension Parser {
 
     // MARK: modifiers
 
-    mutating func parseModifiers() throws -> [Modifier] {
+    /// `verb` is needed to disambiguate `as`. GRAMMAR.md §4 gives `as <name>`
+    /// to `load` alone (`load mutant.cif as the mutant`); every other `as` in
+    /// the spec introduces a style. Without the verb, the `as` clause fell back
+    /// to consuming a bare name for ANY verb, so `show the protein as
+    /// nonsense-style` parsed and round-tripped — and because constrained
+    /// decoding derives its mask from this parser, the mask would have called
+    /// `show the protein as banana` valid too. A corpus test asserting that a
+    /// deliberately broken template is refused is what caught it.
+    mutating func parseModifiers(verb: Verb? = nil) throws -> [Modifier] {
         var out: [Modifier] = []
         while let head = modifierHead() {
             switch head {
@@ -260,10 +268,14 @@ extension Parser {
             case "as":
                 i += 1
                 if let style = matchStyle() {
-                    out.append(Modifier(kind: .asStyle, canonical: "as \(style)", operands: [style]))
-                } else {
+                    out.append(Modifier(kind: .asStyle, canonical: "as \(style)",
+                                        operands: [style]))
+                } else if verb == .load {
                     let name = try consumeName()
-                    out.append(Modifier(kind: .asName, canonical: "as \(name)", operands: [name]))
+                    out.append(Modifier(kind: .asName, canonical: "as \(name)",
+                                        operands: [name]))
+                } else {
+                    throw GrammarError.expected("a style", got: cur?.raw ?? "end")
                 }
             case "in", "bare-colour":
                 if head == "in" { i += 1 }

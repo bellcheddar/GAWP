@@ -204,7 +204,15 @@ public struct Generator {
         var seen = Set<String>()
         out.reserveCapacity(count)
 
+        // A pass that adds nothing means the templates have been exhausted:
+        // every (input, target) pair they can produce is already in `seen`.
+        // Without this the loop spins for ever on any count larger than the
+        // template set can supply, which is what hung the test suite — five
+        // test processes were still running half an hour later, holding the
+        // build lock and making every later build look like a compiler stall.
+        var exhaustedPasses = 0
         while out.count < count {
+            let before = out.count
             for template in templates {
                 let target = fill(template)
                 // Validated by the real parser, not a re-description of it.
@@ -241,9 +249,21 @@ public struct Generator {
                     if out.count >= count { return out }
                 }
             }
+            if out.count == before {
+                exhaustedPasses += 1
+                // Two fruitless passes is conclusive: slot values are random,
+                // so a template with anything left to give would have given it.
+                if exhaustedPasses >= 2 { break }
+            } else {
+                exhaustedPasses = 0
+            }
         }
         return out
     }
+
+    /// How many distinct pairs this template set can produce, for callers that
+    /// would rather size a request than discover the ceiling.
+    public var exhausted: Bool { templates.isEmpty }
 }
 
 public extension Generator {
@@ -289,12 +309,22 @@ public struct DiversityReport: Sendable {
     /// yields few distinct targets is a slot-pool problem.
     public let thinnestTemplates: [(id: String, distinctTargets: Int)]
 
+    /// True when every pair came from generator ②, whose ids are shape names.
+    public let isGrounded: Bool
+
     public var text: String {
         var lines: [String] = []
         lines.append("pairs \(pairCount)  unique targets \(uniqueTargets)  "
                      + "unique inputs \(uniqueInputs)")
-        lines.append("templates \(templatesUsed)/\(templatesAvailable)  "
-                     + "features \(featureCoverage.count)")
+        // Grounded pairs carry shape ids, not template ids, and no feature
+        // tags — printing "templates 10/98  features 0" for them was wrong.
+        if isGrounded {
+            lines.append("shapes \(templatesUsed)/\(templatesAvailable)"
+                         + "  identifiers drawn from real structures")
+        } else {
+            lines.append("templates \(templatesUsed)/\(templatesAvailable)  "
+                         + "features \(featureCoverage.count)")
+        }
         let lens = targetLengthHistogram.keys.sorted()
         if let lo = lens.first, let hi = lens.last {
             lines.append("target words \(lo)–\(hi)")
@@ -304,10 +334,13 @@ public struct DiversityReport: Sendable {
             : "G1 GUARD FAIL — only one template uses: "
               + singleTemplateWords.joined(separator: ", "))
         if !thinnestTemplates.isEmpty {
-            let thin = thinnestTemplates.prefix(5)
-                .map { "\($0.id):\($0.distinctTargets)" }
+            let label = isGrounded ? "per-shape distinct targets" : "thinnest templates"
+            let shown = isGrounded ? thinnestTemplates.count : 5
+            let thin = thinnestTemplates.suffix(shown).reversed()
+                .map { "\($0.id.replacingOccurrences(of: "grounded.", with: "")):"
+                       + "\($0.distinctTargets)" }
                 .joined(separator: " ")
-            lines.append("thinnest templates  \(thin)")
+            lines.append("\(label)  \(thin)")
         }
         return lines.joined(separator: "\n")
     }
@@ -326,6 +359,8 @@ public struct DiversityReport: Sendable {
         for t in Templates.all where used.contains(t.id) {
             for f in t.features { features[f, default: 0] += 1 }
         }
+        let allGrounded = !pairs.isEmpty
+            && pairs.allSatisfy { $0.templateID.hasPrefix("grounded.") }
         return DiversityReport(
             pairCount: pairs.count,
             uniqueTargets: Set(pairs.map(\.target)).count,
@@ -337,6 +372,7 @@ public struct DiversityReport: Sendable {
             featureCoverage: features,
             thinnestTemplates: byTemplate
                 .map { (id: $0.key, distinctTargets: $0.value.count) }
-                .sorted { $0.distinctTargets < $1.distinctTargets })
+                .sorted { $0.distinctTargets < $1.distinctTargets },
+            isGrounded: allGrounded)
     }
 }

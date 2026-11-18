@@ -604,6 +604,54 @@ do {
             for line in produced.prefix(12) { print("  \(line)") }
         }
 
+    case "grounded":
+        // Generator ② (task 3.3). Reads the committed fixtures — no network,
+        // per BUILD.md R7 — and draws every identifier from a real structure.
+        let dir = URL(fileURLWithPath: rest.first(where: { !$0.hasPrefix("-")
+                                            && Int($0) == nil
+                                            && !$0.hasSuffix(".jsonl") })
+                                        ?? "fixtures/cif")
+        let described = try Grounding.fromFixtures(directory: dir)
+        print("structures \(described.count)")
+        for d in described {
+            print("  \(d.accession)  chains \(d.chains.joined(separator: ","))"
+                + "  ligands \(d.ligands.isEmpty ? "—" : d.ligands.joined(separator: ","))"
+                + "  residues \(d.residueCount)"
+                + (d.hasWater ? "  +water" : ""))
+        }
+        guard !described.isEmpty else {
+            FileHandle.standardError.write(Data("no structures found in \(dir.path)\n".utf8))
+            exit(1)
+        }
+        let gn = rest.compactMap { Int($0) }.first ?? 20_000
+        var gg = GroundedGenerator(structures: described)
+        let gpairs = try gg.generate(count: gn)
+        let greport = DiversityReport.of(
+            gpairs,
+            templatesAvailable: GroundedGenerator.Shape.allCases.count)
+        print("")
+        print(greport.text)
+        if let out = rest.first(where: { $0.hasSuffix(".jsonl") }) {
+            var text = ""
+            for p in gpairs {
+                let esc = { (v: String) in
+                    v.replacingOccurrences(of: "\\", with: "\\\\")
+                     .replacingOccurrences(of: "\"", with: "\\\"")
+                }
+                text += "{\"input\":\"\(esc(p.input))\","
+                text += "\"target\":\"\(esc(p.target))\","
+                text += "\"template\":\"\(p.templateID)\"}\n"
+            }
+            try text.write(toFile: out, atomically: true, encoding: .utf8)
+            print("wrote \(out)")
+        }
+        if rest.contains("--sample") {
+            print("\nsample:")
+            for p in gpairs.shuffled().prefix(12) {
+                print("  \(p.target)")
+            }
+        }
+
     case "generate":
         let n = rest.compactMap { Int($0) }.first ?? 10_000
         var gen = Generator()

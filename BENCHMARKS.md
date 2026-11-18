@@ -622,3 +622,70 @@ four were vocabulary or spec forms the parser could not actually accept:
 And two template errors of mine the validity check caught rather than letting
 through: `load A and B` (load takes one argument) and `compare A and B`
 (`GRAMMAR.md` §4 gives `compare STRUCT to STRUCT`).
+
+### 2026-11-18 — Phase 3 task 3.3: generator ② (PDB-grounded)
+
+Every identifier drawn from a real structure, read from the four committed
+fixtures. Offline by construction (BUILD.md R7).
+
+| Structure | Chains | Ligands of interest | Observed residues | Solvent |
+|---|---|---|---|---|
+| 1CRN | A | — | 46 | no |
+| 1UBI | A | — | 76 | yes |
+| 1UBQ | A | — | 76 | yes |
+| 2RH1 | A | 12P, CAU, CLR, GLC, PLM | 442 | yes |
+
+2RH1's ligands are read correctly: carazolol (CAU), cholesterol (CLR) and
+palmitic acid (PLM) are genuinely present, while sulfate and glycerol are
+excluded as bench chemistry — a corpus in which `show the ligand` means
+glycerol teaches that glycerol is what people care about. Its author numbering
+also runs into the 1000s, which is real (the T4-lysozyme fusion) and is exactly
+the kind of fact an invented identifier would never reproduce.
+
+| Measurement | Value |
+|---|---|
+| Balanced corpus | **51,581 pairs**, 11,794 unique targets |
+| Unbalanced ceiling | 101,584 pairs, **89,281 unique targets** |
+| Shapes firing | **10 of 12** |
+| Every identifier real | **asserted by test**, not assumed |
+
+**Task 3.3's ~200k target is not reachable from four fixtures, and that is a
+fixture-count limit rather than a generator one.** Balanced, the corpus caps at
+about 51.6k pairs; unbalanced it reaches 101.6k but is then nine-tenths residue
+ranges. Two shapes (`chainInterface`, `alignChains`) cannot fire at all,
+because all four fixtures have a single author chain. Reaching 200k with real
+variety needs on the order of a hundred structures — **left for the author to
+decide**, since it means adding fetched PDB entries to the repository.
+
+**Balancing by equal shares does not work and stalls.** The first version
+capped every shape at `count/12` and waited for all twelve to reach it; the
+small shapes never can — `waterOfAccession` has exactly one target per
+structure with solvent, so three in all, against ~10^5 for `residueRange` — and
+a 200k request returned 18k. A ceiling on domination (no shape above a quarter)
+plus per-shape exhaustion tracking is the achievable form of the same intent.
+
+**Grammar gap 16, found by a corpus test rather than by reading the grammar.**
+The `as` clause fell back to consuming a bare NAME whenever no style matched,
+for any verb, so `show the protein as nonsense-style` parsed AND round-tripped.
+GRAMMAR.md §4 gives `as <name>` to `load` alone. This mattered well beyond the
+corpus: constrained decoding derives its mask from this parser, so the mask
+would have called `show the protein as banana` a valid completion. The test
+that caught it was a deliberately-broken-template refusal check, which failed
+because nothing was thrown.
+
+Task 3.1's figure was re-measured after the fix: **100.00% valid on 10,000
+decodes** (9,676 produced, 324 abandoned), now against a parser that rejects
+nonsense styles, which makes the same number mean more.
+
+**Two bugs of my own, recorded because both cost real time.**
+
+1. `Generator.generate` had NO loop bound, so any count above what the
+   templates can supply spun for ever. This hung the test suite; five test
+   processes were still running later, holding the SwiftPM build lock.
+2. I then misdiagnosed that lock as a type-checker blowup, and rewrote
+   `Templates.all` from variadic `add(...)` calls into explicit literal groups
+   to "fix" it. The original compiled fine — killing the stale processes took
+   the build to 1.83 s. The rewrite is kept because it reads better, and its
+   comment now says so rather than claiming a fix.
+
+383 tests green.

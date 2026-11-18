@@ -148,7 +148,7 @@ struct Parser {
         }
         // `+=`, not `=`: the measure branch may already have appended a
         // scope modifier, and assigning here silently discarded it.
-        st.modifiers += try parseModifiers()
+        st.modifiers += try parseModifiers(verb: verb)
 
         if !done {
             throw GrammarError.expected("end of statement", got: cur!.raw)
