@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+@testable import GAWPStyle
 
 @Suite("The app's own surface · INTERFACE.md §7.3 tells 2 and 4")
 struct AppSurfaceTests {
@@ -16,11 +17,29 @@ struct AppSurfaceTests {
     /// failing here, which is exactly what §7.3 warns about — "they creep back
     /// one control at a time".
     static func appSource() throws -> String {
+        try Self.code(at: "Sources/GAWPApp/GAWPApp.swift")
+    }
+
+    /// Source with COMMENTS STRIPPED.
+    ///
+    /// The first version of these tests scanned the raw file and failed on
+    /// their own documentation: `ToolIcons.swift` contains the words "SF
+    /// Symbols" in a comment explaining why SF Symbols are not used, and the
+    /// banned-string check matched it. A test that cannot tell a prohibition
+    /// from its explanation is testing prose, not code — and the fix is not to
+    /// stop writing the explanation.
+    static func code(at relative: String) throws -> String {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-        return try String(contentsOf: root.appendingPathComponent(
-            "Sources/GAWPApp/GAWPApp.swift"), encoding: .utf8)
+        let text = try String(contentsOf: root.appendingPathComponent(relative),
+                              encoding: .utf8)
+        return text.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line -> String in
+                guard let i = line.range(of: "//") else { return String(line) }
+                return String(line[line.startIndex..<i.lowerBound])
+            }
+            .joined(separator: "\n")
     }
 
     /// TELL 2 — "grey gradient panel headers with 1px bevels" → "translucent
@@ -81,5 +100,64 @@ struct AppSurfaceTests {
         #expect(!src.contains("padding(12)"))
         #expect(!src.contains("padding(10)"))
         #expect(!src.contains("font(.system(size: 11"))
+    }
+}
+
+@Suite("The icon set · INTERFACE.md §7.1, tell 1")
+struct ToolIconTests {
+
+    /// §7.1: "One monoline set, 17px, stroke-width 1.6 throughout. **Drawn for
+    /// this app. No borrowed toolkit glyphs.**"
+    ///
+    /// The rail shipped with single capital letters standing in for icons, and
+    /// rendering the chrome to look at it showed what that produced:
+    /// **S L M C S S M** — three S's and two M's, because select/sticks/surface
+    /// and measure/map collide on their first letter. An ambiguous placeholder
+    /// is worse than an obviously missing one.
+    ///
+    /// SF Symbols would have been the quick answer and is precisely what §7.1
+    /// rules out: a toolkit set carries another app's drawing conventions and
+    /// stroke weights.
+    @Test("every tool has its own glyph and no two are the same")
+    func glyphsAreDistinct() throws {
+        let src = try Self.iconSource()
+        // One case per tool, so adding a tool cannot silently inherit another's
+        // glyph through a `default:`.
+        for tool in Shell.Tool.allCases {
+            #expect(src.contains("case .\(tool.rawValue):"),
+                    "no glyph drawn for \(tool.rawValue)")
+        }
+        #expect(!src.contains("default:"),
+                "a default case would give a new tool someone else's glyph")
+    }
+
+    /// No borrowed glyphs: the whole point of §7.1's last sentence.
+    @Test("no toolkit glyph set is used")
+    func noBorrowedGlyphs() throws {
+        let src = try Self.iconSource()
+        for borrowed in ["Image(systemName:", "systemSymbolName",
+                         "NSImage(named:", "SF Symbols"] {
+            #expect(!src.contains(borrowed),
+                    "the rail borrows \(borrowed) — §7.1 forbids it")
+        }
+        // Drawn as paths, stroked once.
+        #expect(src.contains("Path"))
+        #expect(src.contains("StrokeStyle"))
+    }
+
+    /// One stroke weight and one size, both read from `IconMetrics` so the
+    /// glyphs cannot drift away from the grid they are sized against.
+    @Test("size and stroke come from the metrics, not from literals")
+    func metricsAreTheSource() throws {
+        let src = try Self.iconSource()
+        #expect(src.contains("IconMetrics.size"))
+        #expect(src.contains("IconMetrics.strokeWidth"))
+        // A second lineWidth would be a second stroke weight.
+        let strokes = src.components(separatedBy: "lineWidth:").count - 1
+        #expect(strokes == 1, "\(strokes) stroke widths; §7.1 allows one")
+    }
+
+    static func iconSource() throws -> String {
+        try AppSurfaceTests.code(at: "Sources/GAWPApp/ToolIcons.swift")
     }
 }

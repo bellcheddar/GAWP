@@ -4377,3 +4377,40 @@ morning. The remaining item is a visual confirmation of 2 and 4 — a look, not 
 investigation.
 
 718 tests green.
+
+### 2026-11-18 — Looking at the chrome found tell 1 failing
+
+`screencapture` cannot produce an image here, so the chrome is rendered
+**headlessly**: `GAWPApp --screenshot <path> [light|dark]` draws the view
+through SwiftUI's `ImageRenderer`, which needs no window server at all. That
+turned §7.3's "re-run this list against the real app" from impossible into a
+command.
+
+**And looking at it immediately found tell 1 failing.** The tool rail was
+showing single capital letters: **S L M C S S M** — three S's and two M's,
+because select/sticks/surface and measure/map collide on their first letter.
+§7.1 asks for "one monoline set, 17px, stroke-width 1.6 throughout. **Drawn for
+this app. No borrowed toolkit glyphs**", and letters are neither. **An ambiguous
+placeholder is worse than an obviously missing one**, and no source-level test
+would have caught it — the code was perfectly consistent, it just produced
+something unreadable.
+
+Seven glyphs now drawn as paths, each saying what the tool *does* rather than
+naming it: a pointer, a lasso loop, a dimension line with end ticks, a ribbon
+sweep, two bonded atoms, a dome over a baseline, a sampled grid. SF Symbols
+would have been the quick answer and is exactly what §7.1 rules out — a toolkit
+set carries another app's conventions and stroke weights.
+
+**Then my own tests failed on their own documentation.** The banned-string
+checks scanned the raw file, and `ToolIcons.swift` contains the words "SF
+Symbols" in a comment explaining why SF Symbols are *not* used. A test that
+cannot tell a prohibition from its explanation is testing prose — and the fix is
+to strip comments before scanning, not to stop writing the explanation.
+
+Two regions of the capture are yellow placeholders: `ImageRenderer` cannot draw
+an `NSViewRepresentable` (the Metal viewport) or a `TextField`. Those are
+capture limits, **not app faults**, and saying so precisely matters more than a
+clean-looking screenshot.
+
+**Python tells: eight of eight now checked**, five by value, two structurally
+*and* by eye, one by eye. 721 tests green.

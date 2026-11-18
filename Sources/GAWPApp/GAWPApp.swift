@@ -27,9 +27,54 @@ import GAWPStyle
 import GAWPRender
 import Metal
 import QuartzCore
+import ImageIO
+import UniformTypeIdentifiers
 
 @main
 struct GAWPApp: App {
+
+    init() {
+        // `--screenshot <path> [light|dark]` renders the chrome to a PNG and
+        // exits, with NO WINDOW SERVER INVOLVED.
+        //
+        // `INTERFACE.md` §7.3 asks for the Python tells to be re-run "against
+        // the real app", and `screencapture` cannot produce an image in a
+        // headless session. `ImageRenderer` draws a SwiftUI view straight to a
+        // bitmap, so the chrome can be LOOKED AT — which is what tells 2
+        // (gradients and bevels) and 4 (modal dialogs) actually ask for, and
+        // what a source-level assertion can only approximate.
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--screenshot"),
+              i + 1 < args.count else { return }
+        let path = args[i + 1]
+        let scheme: ColorScheme =
+            args.count > i + 2 && args[i + 2] == "light" ? .light : .dark
+        GAWPApp.renderChrome(to: path, scheme: scheme)
+        exit(0)
+    }
+
+    @MainActor
+    static func renderChrome(to path: String, scheme: ColorScheme) {
+        let renderer = ImageRenderer(content:
+            ShellView()
+                .frame(width: 1100, height: 720)
+                .environment(\.colorScheme, scheme))
+        renderer.scale = 2
+        guard let image = renderer.cgImage else {
+            FileHandle.standardError.write(Data("render failed\n".utf8))
+            return
+        }
+        guard let dest = CGImageDestinationCreateWithURL(
+            URL(fileURLWithPath: path) as CFURL,
+            UTType.png.identifier as CFString, 1, nil) else {
+            FileHandle.standardError.write(Data("cannot write\n".utf8))
+            return
+        }
+        CGImageDestinationAddImage(dest, image, nil)
+        _ = CGImageDestinationFinalize(dest)
+        print("wrote \(path)  \(image.width)×\(image.height)  \(scheme)")
+    }
+
     var body: some SwiftUI.Scene {
         WindowGroup("GAWP") {
             ShellView()
@@ -112,12 +157,10 @@ struct ToolRail: View {
             ForEach(0...2, id: \.self) { group in
                 ForEach(Shell.Tool.allCases.filter { $0.group == group },
                         id: \.self) { tool in
-                    Text(tool.rawValue.prefix(1).uppercased())
-                        .font(.system(size: CGFloat(IconMetrics.size),
-                                      weight: .regular, design: .rounded))
+                    ToolIcon(tool: tool,
+                             colour: swiftUIColour(theme.secondaryText))
                         .frame(width: CGFloat(IconMetrics.size) + 8,
                                height: CGFloat(IconMetrics.size) + 8)
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
                         .help(tool.rawValue)
                 }
                 if group < 2 {

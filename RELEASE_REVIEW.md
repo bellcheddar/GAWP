@@ -86,16 +86,28 @@ taste: a gradient or a modal cannot creep back without failing a test, which is
 precisely what §7.3 warns about.
 
 `screencapture` cannot produce an image in this session ("could not create image
-from display" — the screen-recording permission, or no attached display), so a
-**visual** confirmation of 2 and 4 is the one thing still outstanding, and it is
-a look rather than an investigation.
+from display"), so the chrome is rendered **headlessly** instead:
+`GAWPApp --screenshot <path> [light|dark]` draws the view through SwiftUI's
+`ImageRenderer`, which needs no window server. Both palettes are committed under
+`figures/`.
+
+**Looking at it found tell 1 failing.** The tool rail was showing single capital
+letters — **S L M C S S M**, three S's and two M's, because select/sticks/surface
+and measure/map collide on their first letter. §7.1 asks for "one monoline set …
+drawn for this app. No borrowed toolkit glyphs", and letters are neither. Seven
+glyphs are now drawn as paths: a pointer, a lasso loop, a dimension line, a
+ribbon, two bonded atoms, a dome, a sampled grid.
+
+Two regions of the capture are yellow placeholders. Those are `ImageRenderer`
+limits — it cannot draw an `NSViewRepresentable` (the Metal viewport) or a
+`TextField` — **not app faults**. The window-server path renders both.
 
 | # | Tell | Status |
 |---|---|---|
-| 1 | 16px icons, three rows deep | **PASS** — one set at 17px, single 1.6 stroke |
-| 2 | Grey gradient headers, 1px bevels | **PASS, structurally** — no gradient, shadow or bevel construct exists in the app source; chrome is a flat theme fill |
+| 1 | 16px icons, three rows deep | **PASS** — seven glyphs drawn as paths for this app, one 17px size, one 1.6 stroke, no borrowed set |
+| 2 | Grey gradient headers, 1px bevels | **PASS, seen** — chrome rendered headlessly and inspected; flat theme fills, no gradient or bevel |
 | 3 | Tabbed panels, tree widgets | **PASS** — tabs derived from session contents; absent, not disabled |
-| 4 | A modal dialog per parameter | **PASS, structurally** — no `.sheet`, `.alert`, `.popover`, `NSAlert` or `runModal` anywhere; the command bar is the only input |
+| 4 | A modal dialog per parameter | **PASS, seen** — one command bar, no dialogs anywhere in the rendered chrome or the source |
 | 5 | 11px font, no hierarchy | **PASS** — `TypeScale`, 13pt body on a 1.2 ratio, six roles, weight contrast, tabular figures |
 | 6 | Inconsistent padding | **PASS** — 8pt grid, `snap`/`isOnGrid`, idempotent |
 | 7 | No animation, or stutters | **checkable now** — app runs the real pipelines; 8.3 ms budget met with 3.5× margin |
