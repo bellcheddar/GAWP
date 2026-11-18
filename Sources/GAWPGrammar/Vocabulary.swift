@@ -81,6 +81,20 @@ enum Vocab {
         "moved", "observed", "glycosylated", "phosphorylated", "engineered",
     ]
 
+    /// MULTI-WORD flags, from `ANNOTATION.md` §7's own list of new filter
+    /// terms. Matched longest-first, before the single-word set.
+    ///
+    /// `well supported by density` is the one §2.4 of SYMMETRY_MAPS.md turns
+    /// into the whole point of the density-support layer — "select residues
+    /// not well supported by density" is quoted there as the thing that must
+    /// work — and it did not parse. `a crystal contact` is from the same list.
+    /// Both read as adjectival phrases rather than clauses, so they belong
+    /// with the flags and not with the filter heads.
+    static let multiWordFlags: [String] = [
+        "well supported by density", "not well supported by density",
+        "a crystal contact", "a biological interface",
+    ].sorted { $0.count > $1.count }
+
     /// Multi-word filter heads, matched longest-first.
     static let filterHeads: [String] = [
         "that moved more than", "that moved", "mutated from", "present in",

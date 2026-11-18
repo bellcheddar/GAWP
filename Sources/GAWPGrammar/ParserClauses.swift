@@ -8,7 +8,24 @@ extension Parser {
     func filterHead() -> String? {
         guard let c = cur else { return nil }
         if c.lower == "not", let n = peek(1) {
-            return Vocab.flagFilters.contains(n.lower) || isFilterKeyword(n.lower) ? "not" : nil
+            if Vocab.flagFilters.contains(n.lower)
+                || isFilterKeyword(n.lower) { return "not" }
+            // A MULTI-WORD flag after `not`. Without this,
+            // `not well supported by density` — the example SYMMETRY_MAPS.md
+            // §2.4 names as the thing that must work — reached no code at all:
+            // this early return runs BEFORE the switch, so a `case "not"`
+            // added further down was dead code behind it.
+            for phrase in Vocab.multiWordFlags {
+                let words = phrase.split(separator: " ").map(String.init)
+                var ok = true
+                for (k, w) in words.enumerated() {
+                    guard let t = peek(k + 1), t.lower == w else {
+                        ok = false; break
+                    }
+                }
+                if ok { return "not" }
+            }
+            return nil
         }
         // "mutated from", "that moved", "present in", "missing from" outrank the
         // same-named flag filters.
@@ -38,6 +55,17 @@ extension Parser {
             // and so never saw it.
             return ["frame", "model", "seed", "class", "state"].contains(n.lower)
                 ? "at" : nil
+        case "well", "a":
+            // Heads of the multi-word flags in ANNOTATION.md §7's list.
+            for phrase in Vocab.multiWordFlags where phrase.hasPrefix(c.lower) {
+                let words = phrase.split(separator: " ").map(String.init)
+                var ok = true
+                for (n, w) in words.enumerated() {
+                    guard let t = peek(n), t.lower == w else { ok = false; break }
+                }
+                if ok { return c.lower }
+            }
+            return nil
         case "without":
             // GRAMMAR.md §5.4: "Unary negation on a single filter is legal —
             // `not buried`, `without hydrogens`." The second form was
@@ -104,6 +132,20 @@ extension Parser {
 
     private mutating func parseOneFilter(negated: Bool) throws -> Filter? {
         guard let c = cur else { return nil }
+
+        // MULTI-WORD FLAGS first, longest-first, because `well supported by
+        // density` would otherwise be read as the word `well` followed by a
+        // `by` clause — and `not well supported by density` is the example
+        // SYMMETRY_MAPS.md §2.4 names as the thing that must work.
+        if let phrase = matchPhrase(Vocab.multiWordFlags) {
+            // A phrase that spells its own negation carries it, rather than
+            // being double-negated by an outer `not`.
+            let spellsNegation = phrase.hasPrefix("not ")
+            let canonical = spellsNegation
+                ? String(phrase.dropFirst(4)) : phrase
+            return Filter(kind: .flag, negated: negated || spellsNegation,
+                          canonical: canonical, operands: [canonical])
+        }
 
         // `without <entity>`: excludes that entity from the selection. It is
         // already a negation, so `not without hydrogens` is not a form.

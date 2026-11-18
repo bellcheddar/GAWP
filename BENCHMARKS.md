@@ -1936,3 +1936,48 @@ tell 7.
 
 Constrained decoding re-measured after the grammar grew: **100.00% valid** on
 4,000 decodes. 523 tests green.
+
+### 2026-11-18 — Phase 4 task 4.6: per-residue RSCC → density support
+
+§2.4: "Per-residue real-space correlation is computed from map plus model and
+**feeds the density-support annotation layer**. That is what makes `select
+residues not well supported by density` work. Maps stop being a separate
+feature and become **the evidence base for model honesty**."
+
+**That exact sentence did not parse**, which is the second time this phase a
+spec's headline example was unreachable.
+
+55. **Multi-word flags were not implemented.** `ANNOTATION.md` §7 lists `well
+    supported by density` and `a crystal contact` among its new filter terms,
+    and both read as adjectival phrases rather than clauses, so they belong
+    with the flags. Added, matched longest-first — `well supported by density`
+    would otherwise parse as the word `well` followed by a `by` clause.
+56. **`not` + a multi-word flag reached no code at all.** `filterHead` has an
+    early `not` return *before* its switch, so the `case "not"` I first added
+    further down was **dead code behind it** — the build succeeded and the
+    behaviour did not change, which is the worst combination. Single-word
+    negated flags never needed it because they are handled by a separate
+    adjective loop in `parseNounPhrase`, and that loop cannot see a phrase.
+
+RSCC itself has a standard failure mode and both halves of it are guarded
+rather than assumed:
+
+- **A confident number from too few points.** Below a stated minimum the
+  measurement is marked unreliable instead of reported as a low score.
+- **A flat map has no variance to correlate.** `correlation` returns **nil, not
+  zero** — zero correlation and undefined correlation mean different things,
+  and collapsing them would mark an *unmeasurable* residue as unsupported.
+
+So the flag has **three** outcomes: true, false, and unknown. Folding unknown
+into either answer is how a model-honesty layer starts telling comfortable
+lies — which is precisely what §7 exists to prevent.
+
+Overlapping atom envelopes are de-duplicated per residue, because counting a
+shared point twice would bias the correlation toward whatever the backbone
+does. Asserted by a test rather than left as an intention.
+
+The threshold (0.8, the conventional validation-report line) and the envelope
+travel with the result as a describable record: a threshold nobody can see
+decides which residues a reader doubts.
+
+530 tests green.
