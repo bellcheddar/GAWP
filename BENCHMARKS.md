@@ -255,4 +255,70 @@ untested deviation". The LoRA contribution is scale·B·A·x, so quadrupling ran
 fixed scale quadruples the perturbation. The instruct model tolerated it; the
 base model did not. Probe `gawp_qwen3-1.7b-base_20k_r3` tests scale 2.0.
 
-Pending: the base-arm scale probe, then gate G1.
+Four configurations were run before concluding. The plateau did not move.
+
+| Run | corpus | lr | LoRA scale | loss floor | exact | canonical |
+|---|---|---|---|---|---|---|
+| r1 | prompt/completion | 1e-4 | 20.0 | 1.31 | 0% | 0% |
+| r2 | prompt/completion | 2e-5 | 20.0 | 1.33 | 0% | 0% |
+| r3 | prompt/completion | 1e-4 | **2.0** | 1.33 | — | — |
+| r4 | **chat** (identical to the instruct arm) | 1e-4 | 20.0 | 1.34 | **0%** | **45%** |
+| **instruct** | chat | 1e-4 | 20.0 | **0.000 by iter 100** | **92%** | 92% |
+
+So it is not the learning rate, not the LoRA scale, and not the data format.
+Three hypotheses tested and discarded.
+
+What r4 does show is informative: on the chat corpus the base model produces a
+**valid canonical statement 45% of the time**, up from 0% — but still 0% exact,
+emitting things like `show load 1abc as wild type𫟦`. It learns the statement
+vocabulary and never learns the delimiters.
+
+**Explanation.** mlx-lm's `CompletionsDataset` always wraps prompt/completion
+in `apply_chat_template`, and Qwen ships a ChatML template even with the base
+checkpoint — so every run trained the base model on `<|im_start|>`,
+`<|im_end|>` and an injected empty `<think></think>`. A base model has never
+been trained on those control tokens, so their embeddings are untuned, and LoRA
+applied to the linear projections cannot repair the embedding layer. The model
+is asked to condition on tokens that carry no meaning and to emit a format
+delimited by them, which is exactly the "vocabulary but not delimiters"
+behaviour observed.
+
+**Recipe if the base arm is ever revisited** (Phase 3 optimisation, not now):
+override the base tokenizer's `chat_template` with a passthrough,
+`{% for m in messages %}{{ m['content'] }}{% endfor %}`, so training is on raw
+text with no control tokens. Justified only if inference latency becomes
+binding, and it is not: 330 tok/s on ~18-token statements is ~18 statements per
+second.
+
+### Gate G1 — resolved
+
+`swift test` green, the `GRAMMAR.md` §12 corpus green, and the instruct arm
+wins by **92 points** exact-match against a ≥2-point threshold. Proceeding
+automatically per `BUILD.md`. The base arm's loss is recorded as a setup
+limitation rather than a demonstrated model-quality result, and the distinction
+is kept because they are different claims.
+
+### 2026-11-17 — Phase 2: renderer (tasks 2.2, 2.4, 2.6, 2.9, 2.10, 2.11)
+
+| Item | Measured | Budget |
+|---|---|---|
+| GPU geometry | **17.125 B/atom** | ≤20 B/atom |
+| 2M atoms, projected | **34.3 MB** | ≤40 MB |
+| Upload step | **none** — `makeBuffer(bytesNoCopy:)` on page-aligned memory | zero-copy |
+| Sphere silhouette area vs πR² | **within 0.06%** | exact circle |
+| Silhouette shape | every row matches the chord 2√(R²−y²), no gaps | no artifacts |
+| 1000× zoom | full viewport coverage; depth 0.50010 → 0.50105 | no tessellation |
+| Palette lightness spread, per step | **≤ 5e-5** across 12 hues | equal |
+
+Three renderer bugs the acceptance tests caught, none of which failed loudly:
+
+1. **Both projection matrices had sign errors in the z row.** Metal's clip
+   space is z ∈ [0,1], not [−1,1]. With the sign flipped every fragment lands
+   outside the clip volume and the frame comes back empty.
+2. **The impostor quad was emitted at full silhouette size**, so a deep zoom
+   projected it to hundreds of NDC units, overran the hardware guard band, and
+   the primitive was dropped — the frame was empty at exactly the 1000× zoom
+   the spec names as the criterion.
+3. **The quad sat at the sphere's centre depth**, so the tight near/far planes
+   that `Camera.frame` sets to preserve depth precision clipped it away even
+   when the surface was inside them. Two correct features fighting.

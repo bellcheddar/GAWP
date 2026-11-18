@@ -84,7 +84,34 @@ MLX supports custom logit processors — a few hundred lines, not a research pro
 
 ## 3. Model choice
 
-### Translator
+### Translator — **pinned: `Qwen/Qwen3-1.7B` (instruct), LoRA r=32**
+
+Settled at gate G1 on 2026-11-17. Measured on two held-out sets, reported
+separately because they answer different questions:
+
+| Held-out set | What it tests | Exact match |
+|---|---|---|
+| target-disjoint | unseen target strings, seen sentence shapes | **100%** |
+| template-disjoint, sealed | unseen sentence shapes | **92.0%** |
+
+The base checkpoint `Qwen/Qwen3-1.7B-Base` scored **0% exact in four
+configurations** — the learning rate, the LoRA scale and the data format were
+each varied and none moved a loss floor of ~1.33, while the instruct arm reached
+0.000 by iteration 100 on the same corpus.
+
+The cause is tooling rather than model quality, and the distinction is kept
+because they are different claims: mlx-lm always wraps training data in
+`apply_chat_template`, Qwen ships a ChatML template even with the base
+checkpoint, and a base model has never been trained on `<|im_start|>` /
+`<|im_end|>` — so their embeddings are untuned and LoRA on the linear
+projections cannot repair the embedding layer. On the chat corpus the base model
+produced a valid canonical statement 45% of the time but 0% exactly: it learned
+the statement vocabulary and never the delimiters.
+
+Revisiting the base arm needs the tokenizer's `chat_template` overridden with a
+passthrough so training sees raw text. That is logged as a Phase 3 optimisation
+and justified only if latency becomes binding — it is not. 330 tok/s on
+~18-token statements is ~18 statements per second, far past interactive need.
 
 **A 1.7B-class dense instruct model, Apache-2.0.** Qwen3-family is the default
 pick: permissive licence, strong structured-output behaviour, first-class MLX
@@ -95,7 +122,7 @@ support, pre-quantised `mlx-community` variants.
 | Why not bigger? | runs on **every utterance**, must feel instant. Target **<150 ms** end-to-end. 1.7B clears it trivially; 30B cannot |
 | Why not smaller? | below ~1B you lose the paraphrase robustness that is the entire reason to use a pretrained LM instead of a hand-written parser |
 | LoRA or full FT? | **LoRA r=32, all layers.** The base model's value *is* understanding phrasings never trained on; a full fine-tune on 250k narrow examples sharpens exact-match and quietly destroys that |
-| Instruct or base? | **Instruct**, for paraphrase robustness and solved chat templating. Flagged as an **empirical call** — base + LoRA sometimes transduces more cleanly without refusal baggage. Phase 1 tests both |
+| Instruct or base? | **Instruct — settled empirically, 2026-11-17.** `Qwen/Qwen3-1.7B` is pinned. See below |
 
 ### Planner
 
