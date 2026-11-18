@@ -4027,3 +4027,27 @@ machine offline made a decision a single dialog should not override, while
 `.local` stays allowed so the app keeps working.
 
 692 tests green.
+
+### 2026-11-18 — Abbreviations swept from the live tables
+
+Task 1.2's criterion is one worked example (`h wat >5 of lig` → `hide water
+more than 5 Å from the ligand`), which proves the mechanism on one path. The
+tables themselves are now swept, so an abbreviation that expands to something
+unparseable is caught and **adding one is covered automatically** — the same
+principle as the planner's context and the `.pml` converter's article: read the
+live vocabulary, never carry a copy.
+
+**`h` is in both tables** — `hide` as a verb, `hydrogens` as an entity —
+resolved by *position*. Its own test, because a single-table lookup would
+silently pick one meaning and make the other unreachable, and the failure would
+surface as a parse error on perfectly good input. Asserted three ways: `h water`
+is hide, `hide h` is hydrogens, `h h` is both at once.
+
+Legacy PyMOL verbs (`fetch`, `orient`, `zoom`, `ray`, `png`, `super`, `cealign`)
+are asserted to land on the GAWP verb that does the **equivalent** thing, not
+merely on *some* verb — a migrating user's muscle memory has to produce what
+they meant.
+
+697 tests green. Coverage at the end of the session: `GAWPEval` 0.41 → **0.96**,
+`GAWPCorpus` 0.44 → **0.51**, `GAWPMigrate` 0.24 → **0.49**, `GAWPGrammar`
+0.39 → **0.52**.
