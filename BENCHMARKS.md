@@ -2253,3 +2253,42 @@ measurement result reaching the script is squarely a shell concern rather than
 a layering violation.
 
 569 tests green.
+
+### 2026-11-18 — Phase 4 task 4.12: tier B progressive accumulation
+
+`RENDERER.md` §2: "Tier B is the differentiator and nobody currently does it:
+the image visibly **settles** over ~20 frames rather than showing a
+preview-quality placeholder."
+
+**The behaviour being built is not "render better when idle".** It is that the
+image is *continuously valid while improving* — every intermediate frame is a
+correct image at a lower sample count, never a placeholder to be replaced. That
+distinction is the whole user-visible difference: a settling image can be looked
+at while it settles, and a placeholder cannot.
+
+Three decisions follow, and all three are testable without a GPU:
+
+- **A running MEAN, not a sum.** `mean += (sample − mean) / n` keeps the buffer
+  displayable at every step. A sum would need a division before display, would
+  grow without bound, and — the real objection — would invite showing the
+  un-normalised buffer, which is exactly the placeholder behaviour §2 is
+  written against. A test asserts the buffer is a valid image at all twenty
+  sample counts, not just the last.
+- **Any change resets, and the REASON is recorded.** Accumulating across a
+  change blends two different scenes into an image of neither, which reads as a
+  bug and is worse than starting again. The causes are named rather than a bare
+  boolean, so the available optimisation — a style change that moves no geometry
+  could in principle keep accumulating — stays visible instead of being lost to
+  a generic `reset()`.
+- **The per-sample budget is DERIVED** from §2's 250 ms and the sample target,
+  so changing the target cannot silently break the budget: 250 ms over 20
+  samples is 12.5 ms each, and a target of 50 gives 5 ms.
+
+§2's dynamic resolution belongs to the same state machine — "0.7× while
+dragging, full res when settled… nearly free, and is most of how 120 Hz is held
+on a capsid" — because **the resolution switch is exactly the transition that
+must reset accumulation**: samples taken at 0.7× are not samples of the same
+image. Tier A is asserted never to accumulate at all, since its budget is 8.3 ms
+and its samples are of a moving camera.
+
+579 tests green.
