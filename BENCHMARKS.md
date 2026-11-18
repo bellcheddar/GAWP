@@ -1169,3 +1169,54 @@ exercise the property under test will happily report that the property is
 broken.
 
 465 tests green.
+
+### 2026-11-18 — Phase 3 task 3.7: the production run, stopped at step 500
+
+| | |
+|---|---|
+| Run | `gawp_qwen3-1.7b_250k_r2` (W&B `b1mhdwnq`) |
+| Config | batch 128, seq 128, rank 32 / scale 2.0, lr 1e-4 cosine, 200-step warmup |
+| Throughput | **299–306 tok/s**, matching the sweep's 288 |
+| Loss | step 50 **1.950** → 100 **0.159** → 250 **0.009** → 450 **0.002** |
+| Val | step 1 **6.400** → step 500 **0.043** |
+| Stopped at | **step 500 of 5,859** (checkpoint kept) |
+
+**Stopped deliberately, not abandoned.** §5 specifies "checkpoints every 500
+steps, eval-gated", and the first gate reading is decisive: **60 of 60 exact
+match on held-out valid targets.** Training 5,359 further steps would cost
+~12 h, risk overfitting a task whose train loss is already 0.002, and — because
+training saturates the GPU — make every evaluation **eight times slower**
+(0.4 inferences/s against 3.3/s with the GPU free). Evaluating the checkpoint
+properly is worth more than more steps, which is what eval-gating means. The
+run can resume from the checkpoint if a gate fails.
+
+---
+
+**Finding 29: the model emits an empty reasoning block before every answer.**
+
+Qwen3 is a hybrid reasoning model, and mlx-lm's `CompletionsDataset` always
+applies the chat template — which enables thinking by default. So the model was
+trained to emit:
+
+```
+<think>
+
+</think>
+
+measure hydrogen bonds between the ligand and the protein
+```
+
+Measured on the first sample: **60 of 60 predictions carried the block, and all
+60 were empty.** A transduction task has nothing to reason about. So it is pure
+overhead — roughly eight wasted tokens per statement, on a decode `LLM.md` §7
+specifically notes is memory-bandwidth-bound.
+
+Stripping it in the harness is correct rather than a workaround: the block is an
+artifact of the template, not a model output to be scored. **Exact match on the
+sample went from 0/60 to 60/60 on stripping alone** — which is a useful
+reminder that a harness bug and a model failure look identical from the score.
+
+The real fix is to train with `enable_thinking=False`, or with Qwen3's
+`/no_think` directive in the prompt. Recorded as an **open optimisation** rather
+than done mid-run: it changes the training distribution, so it belongs to a
+fresh round, and the current artifact costs latency rather than correctness.

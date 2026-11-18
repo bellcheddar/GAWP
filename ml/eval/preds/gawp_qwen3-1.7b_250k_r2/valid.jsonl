@@ -1,0 +1,42 @@
+{"prompt": "m hydrogen bonds between the ligand and the protein", "reference": "measure hydrogen bonds between the ligand and the protein", "prediction": "measure hydrogen bonds between the ligand and the protein", "bucket": "main"}
+{"prompt": "measure hydrogen bonds between lig and the protein", "reference": "measure hydrogen bonds between the ligand and the protein", "prediction": "measure hydrogen bonds between the ligand and the protein", "bucket": "main"}
+{"prompt": "measure hydrogen bonds between ligand and the protein", "reference": "measure hydrogen bonds between the ligand and the protein", "prediction": "measure hydrogen bonds between the ligand and the protein", "bucket": "main"}
+{"prompt": "measure hydrogen bonds between the ligand and polymer", "reference": "measure hydrogen bonds between the ligand and the protein", "prediction": "measure hydrogen bonds between the ligand and the protein", "bucket": "main"}
+{"prompt": "measure hydrogen bonds between the ligand and prot", "reference": "measure hydrogen bonds between the ligand and the protein", "prediction": "measure hydrogen bonds between the ligand and the protein", "bucket": "main"}
+{"prompt": "measure hydrogen bonds between the ligand and protein", "reference": "measure hydrogen bonds between the ligand and the protein", "prediction": "measure hydrogen bonds between the ligand and the protein", "bucket": "main"}
+{"prompt": "m the centre of mass of the protein", "reference": "measure the centre of mass of the protein", "prediction": "measure the centre of mass of the protein", "bucket": "main"}
+{"prompt": "measure the centre of mass of polymer", "reference": "measure the centre of mass of the protein", "prediction": "measure the centre of mass of the protein", "bucket": "main"}
+{"prompt": "measure the centre of mass of prot", "reference": "measure the centre of mass of the protein", "prediction": "measure the centre of mass of the protein", "bucket": "main"}
+{"prompt": "measure the centre of mass of protein", "reference": "measure the centre of mass of the protein", "prediction": "measure the centre of mass of the protein", "bucket": "main"}
+{"prompt": "display charged residues as volume in violet", "reference": "show charged residues as volume in violet", "prediction": "show charged residues as volume in violet", "bucket": "main"}
+{"prompt": "s charged residues as volume in violet", "reference": "show charged residues as volume in violet", "prediction": "show charged residues as volume in violet", "bucket": "main"}
+{"prompt": "show charged res as volume in violet", "reference": "show charged residues as volume in violet", "prediction": "show charged residues as volume in violet", "bucket": "main"}
+{"prompt": "show charged resi as volume in violet", "reference": "show charged residues as volume in violet", "prediction": "show charged residues as volume in violet", "bucket": "main"}
+{"prompt": "col sidechains in pale indigo", "reference": "colour sidechains in pale indigo", "prediction": "colour sidechains in pale indigo", "bucket": "main"}
+{"prompt": "color sidechains in pale indigo", "reference": "colour sidechains in pale indigo", "prediction": "colour sidechains in pale indigo", "bucket": "main"}
+{"prompt": "colour sc in pale indigo", "reference": "colour sidechains in pale indigo", "prediction": "colour sidechains in pale indigo", "bucket": "main"}
+{"prompt": "colour side chains in pale indigo", "reference": "colour sidechains in pale indigo", "prediction": "colour sidechains in pale indigo", "bucket": "main"}
+{"prompt": "display the protein as surface in matte magenta", "reference": "show the protein as surface in matte magenta", "prediction": "show the protein as surface in matte magenta", "bucket": "main"}
+{"prompt": "s the protein as surface in matte magenta", "reference": "show the protein as surface in matte magenta", "prediction": "show the protein as surface in matte magenta", "bucket": "main"}
+{"prompt": "show polymer as surface in matte magenta", "reference": "show the protein as surface in matte magenta", "prediction": "show the protein as surface in matte magenta", "bucket": "main"}
+{"prompt": "show prot as surface in matte magenta", "reference": "show the protein as surface in matte magenta", "prediction": "show the protein as surface in matte magenta", "bucket": "main"}
+{"prompt": "show protein as surface in matte magenta", "reference": "show the protein as surface in matte magenta", "prediction": "show the protein as surface in matte magenta", "bucket": "main"}
+{"prompt": "pick sidechains present in the predictions", "reference": "select sidechains present in the predictions", "prediction": "select sidechains present in the predictions", "bucket": "main"}
+{"prompt": "sel sidechains present in the predictions", "reference": "select sidechains present in the predictions", "prediction": "select sidechains present in the predictions", "bucket": "main"}
+{"prompt": "select sc present in the predictions", "reference": "select sidechains present in the predictions", "prediction": "select sidechains present in the predictions", "bucket": "main"}
+{"prompt": "select side chains present in the predictions", "reference": "select sidechains present in the predictions", "prediction": "select sidechains present in the predictions", "bucket": "main"}
+{"prompt": "m the buried area between the closed state and the holo form", "reference": "measure the buried area between the closed state and the holo form", "prediction": "measure the buried area between the closed state and the holo form", "bucket": "main"}
+{"prompt": "align the mutant to the closed state by their backbone atoms", "reference": "align the mutant to the closed state by their backbone atoms", "prediction": "align the mutant to the closed state by their backbone atoms", "bucket": "main"}
+{"prompt": "pick residues with RMSF below 44", "reference": "select residues with RMSF below 44", "prediction": "select residues with RMSF below 44", "bucket": "main"}
+{"prompt": "sel residues with RMSF below 44", "reference": "select residues with RMSF below 44", "prediction": "select residues with RMSF below 44", "bucket": "main"}
+{"prompt": "select res with RMSF below 44", "reference": "select residues with RMSF below 44", "prediction": "select residues with RMSF below 44", "bucket": "main"}
+{"prompt": "select resi with RMSF below 44", "reference": "select residues with RMSF below 44", "prediction": "select residues with RMSF below 44", "bucket": "main"}
+{"prompt": "pick residues within 6 \u00c5 of the ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "sel residues within 6 \u00c5 of the ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "select res within 6 \u00c5 of the ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "select resi within 6 \u00c5 of the ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "select residues <6 of the ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "select residues within 6 angstroms of the ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "select residues within 6 \u00c5 of lig", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "select residues within 6 \u00c5 of ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "select residues within 6A of the ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}

@@ -15,6 +15,27 @@ import time
 from pathlib import Path
 
 
+def strip_reasoning(text: str) -> str:
+    """Removes Qwen3's reasoning block.
+
+    Qwen3 is a hybrid reasoning model and mlx-lm's `CompletionsDataset` always
+    applies the chat template, which enables thinking by default — so the model
+    was trained to emit `<think>\n\n</think>\n\n` before every answer. On this
+    corpus the block is ALWAYS EMPTY (60/60 in the first sample), because a
+    transduction task has nothing to reason about, so it is pure overhead:
+    around eight wasted tokens per statement on a decode that LLM.md §7 notes
+    is memory-bandwidth-bound.
+
+    Stripping it here is correct rather than a workaround — the block is an
+    artifact of the template, not a model output to be scored. The real fix is
+    to train with `enable_thinking=False`, which is recorded as an open
+    optimisation rather than done mid-run.
+    """
+    if "</think>" in text:
+        text = text.split("</think>", 1)[1]
+    return text.strip()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -55,6 +76,7 @@ def main() -> int:
             text = generate(model, tokenizer, prompt=prompt,
                             max_tokens=args.max_tokens, sampler=sampler,
                             verbose=False)
+            text = strip_reasoning(text)
             fh.write(json.dumps({
                 "prompt": r["prompt"],
                 "reference": r["completion"],
