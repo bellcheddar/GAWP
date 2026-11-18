@@ -246,3 +246,455 @@
 {"prompt": "color water by RSCC from 0 to 87", "reference": "colour water by RSCC from 0 to 87", "prediction": "colour water by RSCC from 0 to 87", "bucket": "adversarial"}
 {"prompt": "show resiudes from 127 to 146 as mesh", "reference": "show residues from 127 to 146 as mesh", "prediction": "show residues from 127 to 146 as mesh", "bucket": "adversarial"}
 {"prompt": "color residues by pTM from 0 to 73", "reference": "colour residues by pTM from 0 to 73", "prediction": "colour residues by pTM from 0 to 73", "bucket": "adversarial"}
+{"prompt": "colour resiues by pLDDT from 0 to 86", "reference": "colour residues by pLDDT from 0 to 86", "prediction": "colour residues by pLDDT from 0 to 86", "bucket": "adversarial"}
+{"prompt": "show resi from 68 to 150 as dots", "reference": "show residues from 68 to 150 as dots", "prediction": "show residues from 68 to 150 as dots", "bucket": "adversarial"}
+{"prompt": "color water by RSCC from 0 to 32", "reference": "colour water by RSCC from 0 to 32", "prediction": "colour water by RSCC from 0 to 32", "bucket": "adversarial"}
+{"prompt": "show residues ffrom 62 to 108 in chain A as mesh", "reference": "show residues from 62 to 108 in chain A as mesh", "prediction": "show residues from 62 to 108 in chain A as mesh", "bucket": "adversarial"}
+{"prompt": "hide solvent more than 8 \u00c5 from 13P", "reference": "hide water more than 8 \u00c5 from 13P", "prediction": "hide water more than 8 \u00c5 from 13P", "bucket": "adversarial"}
+{"prompt": "  colour the protein by PAE from 0 to 74   ", "reference": "colour the protein by PAE from 0 to 74", "prediction": "colour the protein by PAE from 0 to 74", "bucket": "adversarial"}
+{"prompt": "colour water by chain fro 0 to 63", "reference": "colour water by chain from 0 to 63", "prediction": "colour water by chain from 0 to 63", "bucket": "adversarial"}
+{"prompt": "show  residues  from  32  to  126  in  chain  A  as  sticks", "reference": "show residues from 32 to 126 in chain A as sticks", "prediction": "show residues from 32 to 126 in chain A as sticks", "bucket": "adversarial"}
+{"prompt": "  show residues from 252 to 255 in chain C as mesh   ", "reference": "show residues from 252 to 255 in chain C as mesh", "prediction": "show residues from 252 to 255 in chain C as mesh", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 81 TO 138 AS LINES", "reference": "show residues from 81 to 138 as lines", "prediction": "show residues from 81 to 138 as lines", "bucket": "adversarial"}
+{"prompt": "colour metal by ipTM from 0 to 17", "reference": "colour metals by ipTM from 0 to 17", "prediction": "colour metals by ipTM from 0 to 17", "bucket": "adversarial"}
+{"prompt": "COLOUR METALS BY CHAIN FROM 0 TO 52", "reference": "colour metals by chain from 0 to 52", "prediction": "colour metals by chain from 0 to 52", "bucket": "adversarial"}
+{"prompt": "color metals by pLDDT from 0 to 77", "reference": "colour metals by pLDDT from 0 to 77", "prediction": "colour metals by pLDDT from 0 to 77", "bucket": "adversarial"}
+{"prompt": "show resi from 9 to 11 in chain A as lines", "reference": "show residues from 9 to 11 in chain A as lines", "prediction": "show residues from 9 to 11 in chain A as lines", "bucket": "adversarial"}
+{"prompt": "color atoms by RMSF from 0 to 23", "reference": "colour atoms by RMSF from 0 to 23", "prediction": "colour atoms by RMSF from 0 to 23", "bucket": "adversarial"}
+{"prompt": "color atoms by RSCC from 0 to 68", "reference": "colour atoms by RSCC from 0 to 68", "prediction": "colour atoms by RSCC from 0 to 68", "bucket": "adversarial"}
+{"prompt": "s residues from 19 to 123 as trace", "reference": "show residues from 19 to 123 as trace", "prediction": "show residues from 19 to 123 as trace", "bucket": "adversarial"}
+{"prompt": "show residues from 87 to 205 as ribbbon", "reference": "show residues from 87 to 205 as ribbon", "prediction": "show residues from 87 to 205 as ribbon", "bucket": "adversarial"}
+{"prompt": "h water more than 3.5 \u00c5 from BAX", "reference": "hide water more than 3.5 \u00c5 from BAX", "prediction": "hide water more than 3.5 \u00c5 from BAX", "bucket": "adversarial"}
+{"prompt": "show residues ffrom 125 to 230 as trace", "reference": "show residues from 125 to 230 as trace", "prediction": "show residues from 125 to 230 as trace", "bucket": "adversarial"}
+{"prompt": "color hydrogens by hydrophobicity from 0 to 84", "reference": "colour hydrogens by hydrophobicity from 0 to 84", "prediction": "colour hydrogens by hydrophobicity from 0 to 84", "bucket": "adversarial"}
+{"prompt": "show resi from 162 to 217 as ribbon", "reference": "show residues from 162 to 217 as ribbon", "prediction": "show residues from 162 to 217 as ribbon", "bucket": "adversarial"}
+{"prompt": "show resi from 144 to 180 as ribbon", "reference": "show residues from 144 to 180 as ribbon", "prediction": "show residues from 144 to 180 as ribbon", "bucket": "adversarial"}
+{"prompt": "show residues from 66 to 130 as dots.", "reference": "show residues from 66 to 130 as dots", "prediction": "show residues from 66 to 130 as dots", "bucket": "adversarial"}
+{"prompt": "show residues from 160 to 167 as spheres.", "reference": "show residues from 160 to 167 as spheres", "prediction": "show residues from 160 to 167 as spheres", "bucket": "adversarial"}
+{"prompt": "color sidechains by depth from 0 to 77", "reference": "colour sidechains by depth from 0 to 77", "prediction": "colour sidechains by depth from 0 to 77", "bucket": "adversarial"}
+{"prompt": "show residues fom 71 to 133 as cartoon", "reference": "show residues from 71 to 133 as cartoon", "prediction": "show residues from 71 to 133 as cartoon", "bucket": "adversarial"}
+{"prompt": "show residues from 22 to 48 as tube.", "reference": "show residues from 22 to 48 as tube", "prediction": "show residues from 22 to 48 as tube", "bucket": "adversarial"}
+{"prompt": "color metals by pLDDT from 0 to 42", "reference": "colour metals by pLDDT from 0 to 42", "prediction": "colour metals by pLDDT from 0 to 42", "bucket": "adversarial"}
+{"prompt": "s residues from 47 to 92 as worm", "reference": "show residues from 47 to 92 as worm", "prediction": "show residues from 47 to 92 as worm", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 17 TO 63 AS SPHERES", "reference": "show residues from 17 to 63 as spheres", "prediction": "show residues from 17 to 63 as spheres", "bucket": "adversarial"}
+{"prompt": "color atoms by hydrophobicity from 0 to 52", "reference": "colour atoms by hydrophobicity from 0 to 52", "prediction": "colour atoms by hydrophobicity from 0 to 52", "bucket": "adversarial"}
+{"prompt": "col water by pLDDT from 0 to 32", "reference": "colour water by pLDDT from 0 to 32", "prediction": "colour water by pLDDT from 0 to 32", "bucket": "adversarial"}
+{"prompt": "show  residues  from  65  to  103  as  ball  and  stick", "reference": "show residues from 65 to 103 as ball and stick", "prediction": "show residues from 65 to 103 as ball and stick", "bucket": "adversarial"}
+{"prompt": "sohw residues from 20 to 55 as volume", "reference": "show residues from 20 to 55 as volume", "prediction": "show residues from 20 to 55 as volume", "bucket": "adversarial"}
+{"prompt": "color the ligand by depth from 0 to 26", "reference": "colour the ligand by depth from 0 to 26", "prediction": "colour the ligand by depth from 0 to 26", "bucket": "adversarial"}
+{"prompt": "color the ligand by electrostatics from 0 to 80", "reference": "colour the ligand by electrostatics from 0 to 80", "prediction": "colour the ligand by electrostatics from 0 to 80", "bucket": "adversarial"}
+{"prompt": "  show residues from 8 to 116 as surface   ", "reference": "show residues from 8 to 116 as surface", "prediction": "show residues from 8 to 116 as surface", "bucket": "adversarial"}
+{"prompt": "colour lig by ipTM from 0 to 28", "reference": "colour the ligand by ipTM from 0 to 28", "prediction": "colour the ligand by ipTM from 0 to 28", "bucket": "adversarial"}
+{"prompt": "show residues frmo 64 to 148 as dots", "reference": "show residues from 64 to 148 as dots", "prediction": "show residues from 64 to 148 as dots", "bucket": "adversarial"}
+{"prompt": "show residues froom 505 to 534 in chain A as cartoon", "reference": "show residues from 505 to 534 in chain A as cartoon", "prediction": "show residues from 505 to 534 in chain A as cartoon", "bucket": "adversarial"}
+{"prompt": "shoow residues from 134 to 154 in chain A as slice", "reference": "show residues from 134 to 154 in chain A as slice", "prediction": "show residues from 134 to 154 in chain A as slice", "bucket": "adversarial"}
+{"prompt": "show the protein as surface in light piink, 40% transparent", "reference": "show the protein as surface in light pink, 40% transparent", "prediction": "show the protein as surface in light pink, 40% transparent", "bucket": "adversarial"}
+{"prompt": "colour  sidechains  by  B-factor  from  0  to  21", "reference": "colour sidechains by B-factor from 0 to 21", "prediction": "colour sidechains by B-factor from 0 to 21", "bucket": "adversarial"}
+{"prompt": "s residues from 24 to 93 as slice", "reference": "show residues from 24 to 93 as slice", "prediction": "show residues from 24 to 93 as slice", "bucket": "adversarial"}
+{"prompt": "show residues from 61 to 87 in ch A as ball and stick", "reference": "show residues from 61 to 87 in chain A as ball and stick", "prediction": "show residues from 61 to 87 in ch A as ball and stick", "bucket": "adversarial"}
+{"prompt": "ccolour metals by RMSD from 0 to 51", "reference": "colour metals by RMSD from 0 to 51", "prediction": "colour metals by RMSD from 0 to 51", "bucket": "adversarial"}
+{"prompt": "sohw residues from 33 to 137 as ball and stick", "reference": "show residues from 33 to 137 as ball and stick", "prediction": "show residues from 33 to 137 as ball and stick", "bucket": "adversarial"}
+{"prompt": "  show residues from 45 to 58 as worm   ", "reference": "show residues from 45 to 58 as worm", "prediction": "show residues from 45 to 58 as worm", "bucket": "adversarial"}
+{"prompt": "color water by B-factor from 0 to 59", "reference": "colour water by B-factor from 0 to 59", "prediction": "colour water by B-factor from 0 to 59", "bucket": "adversarial"}
+{"prompt": "color the protein by flexibility from 0 to 15", "reference": "colour the protein by flexibility from 0 to 15", "prediction": "colour the protein by flexibility from 0 to 15", "bucket": "adversarial"}
+{"prompt": "show residues from 24 to 104 as ball and sticck", "reference": "show residues from 24 to 104 as ball and stick", "prediction": "show residues from 24 to 104 as ball and stick", "bucket": "adversarial"}
+{"prompt": "show residues from 143 to 188 in chian A as worm", "reference": "show residues from 143 to 188 in chain A as worm", "prediction": "show residues from 143 to 188 in chain A as worm", "bucket": "adversarial"}
+{"prompt": "colour residues by RMSD rfom 0 to 33", "reference": "colour residues by RMSD from 0 to 33", "prediction": "colour residues by RMSD from 0 to 33", "bucket": "adversarial"}
+{"prompt": "color water by local resolution from 0 to 80", "reference": "colour water by local resolution from 0 to 80", "prediction": "colour water by local resolution from 0 to 80", "bucket": "adversarial"}
+{"prompt": "color the protein by element from 0 to 72", "reference": "colour the protein by element from 0 to 72", "prediction": "colour the protein by element from 0 to 72", "bucket": "adversarial"}
+{"prompt": "show residues froom 3 to 9 in chain A as spheres", "reference": "show residues from 3 to 9 in chain A as spheres", "prediction": "show residues from 3 to 9 in chain A as spheres", "bucket": "adversarial"}
+{"prompt": "s residues from 18 to 84 in chain A as ball and stick", "reference": "show residues from 18 to 84 in chain A as ball and stick", "prediction": "show residues from 18 to 84 in chain A as ball and stick", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 137 TO 236 AS CARTOON", "reference": "show residues from 137 to 236 as cartoon", "prediction": "show residues from 137 to 236 as cartoon", "bucket": "adversarial"}
+{"prompt": "show residues from 230 to 232 in chain E as ribbon.", "reference": "show residues from 230 to 232 in chain E as ribbon", "prediction": "show residues from 230 to 232 in chain E as ribbon", "bucket": "adversarial"}
+{"prompt": "COLOUR HYDROGENS BY IPTM FROM 0 TO 66", "reference": "colour hydrogens by ipTM from 0 to 66", "prediction": "colour hydrogens by ipTM from 0 to 66", "bucket": "adversarial"}
+{"prompt": "show residues from 108 to 205 as trce", "reference": "show residues from 108 to 205 as trace", "prediction": "show residues from 108 to 205 as trace", "bucket": "adversarial"}
+{"prompt": "s residues from 166 to 241 as spheres", "reference": "show residues from 166 to 241 as spheres", "prediction": "show residues from 166 to 241 as spheres", "bucket": "adversarial"}
+{"prompt": "sow residues from 141 to 184 as lines", "reference": "show residues from 141 to 184 as lines", "prediction": "show residues from 141 to 184 as lines", "bucket": "adversarial"}
+{"prompt": "  show residues from 143 to 248 as mesh   ", "reference": "show residues from 143 to 248 as mesh", "prediction": "show residues from 143 to 248 as mesh", "bucket": "adversarial"}
+{"prompt": "show residues from 142 to 148 as emsh", "reference": "show residues from 142 to 148 as mesh", "prediction": "show residues from 142 to 148 as mesh", "bucket": "adversarial"}
+{"prompt": "show resi from 1 to 76 as lines", "reference": "show residues from 1 to 76 as lines", "prediction": "show residues from 1 to 76 as lines", "bucket": "adversarial"}
+{"prompt": "COLOUR RESIDUES BY B-FACTOR FROM 0 TO 62", "reference": "colour residues by B-factor from 0 to 62", "prediction": "colour residues by B-factor from 0 to 62", "bucket": "adversarial"}
+{"prompt": "colour residues by B-factor from 0 to 18.", "reference": "colour residues by B-factor from 0 to 18", "prediction": "colour residues by B-factor from 0 to 18", "bucket": "adversarial"}
+{"prompt": "clour water by chain from 0 to 79", "reference": "colour water by chain from 0 to 79", "prediction": "colour water by chain from 0 to 79", "bucket": "adversarial"}
+{"prompt": "col metals by electrostatics from 0 to 89", "reference": "colour metals by electrostatics from 0 to 89", "prediction": "colour metals by electrostatics from 0 to 89", "bucket": "adversarial"}
+{"prompt": "color residues by secondary structure from 0 to 36", "reference": "colour residues by secondary structure from 0 to 36", "prediction": "colour residues by secondary structure from 0 to 36", "bucket": "adversarial"}
+{"prompt": "colur the ligand by occupancy from 0 to 68", "reference": "colour the ligand by occupancy from 0 to 68", "prediction": "colour the ligand by occupancy from 0 to 68", "bucket": "adversarial"}
+{"prompt": "col the ligand by ipTM from 0 to 33", "reference": "colour the ligand by ipTM from 0 to 33", "prediction": "colour the ligand by ipTM from 0 to 33", "bucket": "adversarial"}
+{"prompt": "colour  hydrogens  by  conservation  from  0  to  33", "reference": "colour hydrogens by conservation from 0 to 33", "prediction": "colour hydrogens by conservation from 0 to 33", "bucket": "adversarial"}
+{"prompt": "show residues from 172 to 329 in chain C as volumee", "reference": "show residues from 172 to 329 in chain C as volume", "prediction": "show residues from 172 to 329 in chain C as volume", "bucket": "adversarial"}
+{"prompt": "show resi from 26 to 109 as ribbon", "reference": "show residues from 26 to 109 as ribbon", "prediction": "show residues from 26 to 109 as ribbon", "bucket": "adversarial"}
+{"prompt": "shoow residues from 2 to 46 as ribbon", "reference": "show residues from 2 to 46 as ribbon", "prediction": "show residues from 2 to 46 as ribbon", "bucket": "adversarial"}
+{"prompt": "colour hydrogens by charge from 0 to 90.", "reference": "colour hydrogens by charge from 0 to 90", "prediction": "colour hydrogens by charge from 0 to 90", "bucket": "adversarial"}
+{"prompt": "  show residues from 187 to 275 as trace   ", "reference": "show residues from 187 to 275 as trace", "prediction": "show residues from 187 to 275 as trace", "bucket": "adversarial"}
+{"prompt": "colour metals by B-factor froom 0 to 74", "reference": "colour metals by B-factor from 0 to 74", "prediction": "colour metals by B-factor from 0 to 74", "bucket": "adversarial"}
+{"prompt": "colour prot by charge from 0 to 21", "reference": "colour the protein by charge from 0 to 21", "prediction": "colour the protein by charge from 0 to 21", "bucket": "adversarial"}
+{"prompt": "show residus from 108 to 109 in chain A as surface", "reference": "show residues from 108 to 109 in chain A as surface", "prediction": "show residues from 108 to 109 in chain A as surface", "bucket": "adversarial"}
+{"prompt": "s residues from 171 to 239 as tube", "reference": "show residues from 171 to 239 as tube", "prediction": "show residues from 171 to 239 as tube", "bucket": "adversarial"}
+{"prompt": "colour the ilgand by ipTM from 0 to 13", "reference": "colour the ligand by ipTM from 0 to 13", "prediction": "colour the ilgand by ipTM from 0 to 13", "bucket": "adversarial"}
+{"prompt": "col metals by pTM from 0 to 11", "reference": "colour metals by pTM from 0 to 11", "prediction": "colour metals by pTM from 0 to 11", "bucket": "adversarial"}
+{"prompt": "color water by RMSD from 0 to 37", "reference": "colour water by RMSD from 0 to 37", "prediction": "colour water by RMSD from 0 to 37", "bucket": "adversarial"}
+{"prompt": "show  residues  from  10  to  36  as  trace", "reference": "show residues from 10 to 36 as trace", "prediction": "show residues from 10 to 36 as trace", "bucket": "adversarial"}
+{"prompt": "col water by element from 0 to 89", "reference": "colour water by element from 0 to 89", "prediction": "colour water by element from 0 to 89", "bucket": "adversarial"}
+{"prompt": "  show residues from 115 to 198 as volume   ", "reference": "show residues from 115 to 198 as volume", "prediction": "show residues from 115 to 198 as volume", "bucket": "adversarial"}
+{"prompt": "colour  water  by  occupancy  from  0  to  82", "reference": "colour water by occupancy from 0 to 82", "prediction": "colour water by occupancy from 0 to 82", "bucket": "adversarial"}
+{"prompt": "colour prot by RSCC from 0 to 58", "reference": "colour the protein by RSCC from 0 to 58", "prediction": "colour the protein by RSCC from 0 to 58", "bucket": "adversarial"}
+{"prompt": "color sidechains by hydrophobicity from 0 to 13", "reference": "colour sidechains by hydrophobicity from 0 to 13", "prediction": "colour sidechains by hydrophobicity from 0 to 13", "bucket": "adversarial"}
+{"prompt": "s residues from 12 to 37 in chain I as trace", "reference": "show residues from 12 to 37 in chain I as trace", "prediction": "show residues from 12 to 37 in chain I as trace", "bucket": "adversarial"}
+{"prompt": "show resi from 20 to 41 in chain J as slice", "reference": "show residues from 20 to 41 in chain J as slice", "prediction": "show residues from 20 to 41 in chain J as slice", "bucket": "adversarial"}
+{"prompt": "color sidechains by B-factor from 0 to 22", "reference": "colour sidechains by B-factor from 0 to 22", "prediction": "colour sidechains by B-factor from 0 to 22", "bucket": "adversarial"}
+{"prompt": "color metals by RSCC from 0 to 58", "reference": "colour metals by RSCC from 0 to 58", "prediction": "colour metals by RSCC from 0 to 58", "bucket": "adversarial"}
+{"prompt": "show residues from 98 to 160 as dots.", "reference": "show residues from 98 to 160 as dots", "prediction": "show residues from 98 to 160 as dots", "bucket": "adversarial"}
+{"prompt": "col the protein by pLDDT from 0 to 57", "reference": "colour the protein by pLDDT from 0 to 57", "prediction": "colour the protein by pLDDT from 0 to 57", "bucket": "adversarial"}
+{"prompt": "show residues from 21 to 36 in chaain A as cartoon", "reference": "show residues from 21 to 36 in chain A as cartoon", "prediction": "show residues from 21 to 36 in chain A as cartoon", "bucket": "adversarial"}
+{"prompt": "colour lig by charge from 0 to 60", "reference": "colour the ligand by charge from 0 to 60", "prediction": "colour the ligand by charge from 0 to 60", "bucket": "adversarial"}
+{"prompt": "show residues from 48 to 189 in chan A as sticks", "reference": "show residues from 48 to 189 in chain A as sticks", "prediction": "show residues from 48 to 189 in channel A as sticks", "bucket": "adversarial"}
+{"prompt": "color residues by electrostatics from 0 to 26", "reference": "colour residues by electrostatics from 0 to 26", "prediction": "colour residues by electrostatics from 0 to 26", "bucket": "adversarial"}
+{"prompt": "s residues from 251 to 329 in chain A as worm", "reference": "show residues from 251 to 329 in chain A as worm", "prediction": "show residues from 251 to 329 in chain A as worm", "bucket": "adversarial"}
+{"prompt": "show resi from 110 to 130 in chain A as sticks", "reference": "show residues from 110 to 130 in chain A as sticks", "prediction": "show residues from 110 to 130 in chain A as sticks", "bucket": "adversarial"}
+{"prompt": "  colour atoms by RMSF from 0 to 49   ", "reference": "colour atoms by RMSF from 0 to 49", "prediction": "colour atoms by RMSF from 0 to 49", "bucket": "adversarial"}
+{"prompt": "hide solvent more than 8 \u00c5 from DAF", "reference": "hide water more than 8 \u00c5 from DAF", "prediction": "hide water more than 8 \u00c5 from DAF", "bucket": "adversarial"}
+{"prompt": "s residues from 127 to 208 as cartoon", "reference": "show residues from 127 to 208 as cartoon", "prediction": "show residues from 127 to 208 as cartoon", "bucket": "adversarial"}
+{"prompt": "color hydrogens by pLDDT from 0 to 64", "reference": "colour hydrogens by pLDDT from 0 to 64", "prediction": "colour hydrogens by pLDDT from 0 to 64", "bucket": "adversarial"}
+{"prompt": "colour water by B-factor fro 0 to 52", "reference": "colour water by B-factor from 0 to 52", "prediction": "colour water by B-factor from 0 to 52", "bucket": "adversarial"}
+{"prompt": "show resi from 179 to 192 as tube", "reference": "show residues from 179 to 192 as tube", "prediction": "show residues from 179 to 192 as tube", "bucket": "adversarial"}
+{"prompt": "color metals by secondary structure from 0 to 73", "reference": "colour metals by secondary structure from 0 to 73", "prediction": "colour metals by secondary structure from 0 to 73", "bucket": "adversarial"}
+{"prompt": "sohw sidechains as sticks in dark teal", "reference": "show sidechains as sticks in dark teal", "prediction": "show sidechains as sticks in dark teal", "bucket": "adversarial"}
+{"prompt": "show residues form 194 to 235 in chain A as sticks", "reference": "show residues from 194 to 235 in chain A as sticks", "prediction": "show residues from 194 to 235 in chain A as sticks", "bucket": "adversarial"}
+{"prompt": "show prot as surface in orange, 50% transparent", "reference": "show the protein as surface in orange, 50% transparent", "prediction": "show the protein as surface in orange, 50% transparent", "bucket": "adversarial"}
+{"prompt": "show resideus from 121 to 157 as dots", "reference": "show residues from 121 to 157 as dots", "prediction": "show residues from 121 to 157 as dots", "bucket": "adversarial"}
+{"prompt": "show resi from 57 to 151 as trace", "reference": "show residues from 57 to 151 as trace", "prediction": "show residues from 57 to 151 as trace", "bucket": "adversarial"}
+{"prompt": "color metals by chain from 0 to 21", "reference": "colour metals by chain from 0 to 21", "prediction": "colour metals by chain from 0 to 21", "bucket": "adversarial"}
+{"prompt": "color water by B-factor from 0 to 57", "reference": "colour water by B-factor from 0 to 57", "prediction": "colour water by B-factor from 0 to 57", "bucket": "adversarial"}
+{"prompt": "show resi from 77 to 109 as slice", "reference": "show residues from 77 to 109 as slice", "prediction": "show residues from 77 to 109 as slice", "bucket": "adversarial"}
+{"prompt": "colour the protein by chian from 0 to 41", "reference": "colour the protein by chain from 0 to 41", "prediction": "colour the protein by chain from 0 to 41", "bucket": "adversarial"}
+{"prompt": "show residues from 15 to 135 as surface.", "reference": "show residues from 15 to 135 as surface", "prediction": "show residues from 15 to 135 as surface", "bucket": "adversarial"}
+{"prompt": "show residues frm 83 to 89 in chain C as tube", "reference": "show residues from 83 to 89 in chain C as tube", "prediction": "show residues from 83 to 89 in chain C as tube", "bucket": "adversarial"}
+{"prompt": "show  residues  from  38  to  56  in  chain  I  as  dots", "reference": "show residues from 38 to 56 in chain I as dots", "prediction": "show residues from 38 to 56 in chain I as dots", "bucket": "adversarial"}
+{"prompt": "colour hydrogens by chain froom 0 to 60", "reference": "colour hydrogens by chain from 0 to 60", "prediction": "colour hydrogens by chain from 0 to 60", "bucket": "adversarial"}
+{"prompt": "color metals by depth from 0 to 52", "reference": "colour metals by depth from 0 to 52", "prediction": "colour metals by depth from 0 to 52", "bucket": "adversarial"}
+{"prompt": "  show residues from 27 to 119 as dots   ", "reference": "show residues from 27 to 119 as dots", "prediction": "show residues from 27 to 119 as dots", "bucket": "adversarial"}
+{"prompt": "show residues from 162 to 174 in chaiin A as volume", "reference": "show residues from 162 to 174 in chain A as volume", "prediction": "show residues from 162 to 174 in chain A as volume", "bucket": "adversarial"}
+{"prompt": "show residues from 101 to 197 in chain E as dtos", "reference": "show residues from 101 to 197 in chain E as dots", "prediction": "show residues from 101 to 197 in chain E as spheres", "bucket": "adversarial"}
+{"prompt": "color the ligand by pLDDT from 0 to 26", "reference": "colour the ligand by pLDDT from 0 to 26", "prediction": "colour the ligand by pLDDT from 0 to 26", "bucket": "adversarial"}
+{"prompt": "colour the ligand by electrostatics from 0 to 38.", "reference": "colour the ligand by electrostatics from 0 to 38", "prediction": "colour the ligand by electrostatics from 0 to 38", "bucket": "adversarial"}
+{"prompt": "show residues from 13 to 15 in ch B as spheres", "reference": "show residues from 13 to 15 in chain B as spheres", "prediction": "show residues from 13 to 15 in ch B as spheres", "bucket": "adversarial"}
+{"prompt": "show resi from 56 to 121 as tube", "reference": "show residues from 56 to 121 as tube", "prediction": "show residues from 56 to 121 as tube", "bucket": "adversarial"}
+{"prompt": "colour residues by depth from 0 to 73.", "reference": "colour residues by depth from 0 to 73", "prediction": "colour residues by depth from 0 to 73", "bucket": "adversarial"}
+{"prompt": "hide solvent more than 8 \u00c5 from ROC", "reference": "hide water more than 8 \u00c5 from ROC", "prediction": "hide water more than 8 \u00c5 from ROC", "bucket": "adversarial"}
+{"prompt": "  colour the protein by flexibility from 0 to 76   ", "reference": "colour the protein by flexibility from 0 to 76", "prediction": "colour the protein by flexibility from 0 to 76", "bucket": "adversarial"}
+{"prompt": "color sidechains by PAE from 0 to 85", "reference": "colour sidechains by PAE from 0 to 85", "prediction": "colour sidechains by PAE from 0 to 85", "bucket": "adversarial"}
+{"prompt": "  show residues from 98 to 210 as ribbon   ", "reference": "show residues from 98 to 210 as ribbon", "prediction": "show residues from 98 to 210 as ribbon", "bucket": "adversarial"}
+{"prompt": "colour h by occupancy from 0 to 37", "reference": "colour hydrogens by occupancy from 0 to 37", "prediction": "colour hydrogens by occupancy from 0 to 37", "bucket": "adversarial"}
+{"prompt": "colour metals by RSCC fromm 0 to 71", "reference": "colour metals by RSCC from 0 to 71", "prediction": "colour metals by RSCC from 0 to 71", "bucket": "adversarial"}
+{"prompt": "show residues from 48 to 82 as volume.", "reference": "show residues from 48 to 82 as volume", "prediction": "show residues from 48 to 82 as volume", "bucket": "adversarial"}
+{"prompt": "show residues from 10 to 58 as sitcks", "reference": "show residues from 10 to 58 as sticks", "prediction": "show residues from 10 to 58 as sticks", "bucket": "adversarial"}
+{"prompt": "show residues from 182 to 275 as emsh", "reference": "show residues from 182 to 275 as mesh", "prediction": "show residues from 182 to 275 as mesh", "bucket": "adversarial"}
+{"prompt": "show residues fro 143 to 226 as ribbon", "reference": "show residues from 143 to 226 as ribbon", "prediction": "show residues from 143 to 226 as ribbon", "bucket": "adversarial"}
+{"prompt": "color residues by chain from 0 to 66", "reference": "colour residues by chain from 0 to 66", "prediction": "colour residues by chain from 0 to 66", "bucket": "adversarial"}
+{"prompt": "show ressidues from 173 to 198 as cartoon", "reference": "show residues from 173 to 198 as cartoon", "prediction": "show residues from 173 to 198 as cartoon", "bucket": "adversarial"}
+{"prompt": "show residues from 472 to 480 in ch A as slice", "reference": "show residues from 472 to 480 in chain A as slice", "prediction": "show residues from 472 to 480 in ch A as slice", "bucket": "adversarial"}
+{"prompt": "  colour hydrogens by B-factor from 0 to 50   ", "reference": "colour hydrogens by B-factor from 0 to 50", "prediction": "colour hydrogens by B-factor from 0 to 50", "bucket": "adversarial"}
+{"prompt": "colour sidechains by element from 0 to 72.", "reference": "colour sidechains by element from 0 to 72", "prediction": "colour sidechains by element from 0 to 72", "bucket": "adversarial"}
+{"prompt": "s residues from 25 to 48 as sticks", "reference": "show residues from 25 to 48 as sticks", "prediction": "show residues from 25 to 48 as sticks", "bucket": "adversarial"}
+{"prompt": "  colour sidechains by B-factor from 0 to 20   ", "reference": "colour sidechains by B-factor from 0 to 20", "prediction": "colour sidechains by B-factor from 0 to 20", "bucket": "adversarial"}
+{"prompt": "show resi from 102 to 198 as lines", "reference": "show residues from 102 to 198 as lines", "prediction": "show residues from 102 to 198 as lines", "bucket": "adversarial"}
+{"prompt": "show residues frm 79 to 145 as lines", "reference": "show residues from 79 to 145 as lines", "prediction": "show residues from 79 to 145 as lines", "bucket": "adversarial"}
+{"prompt": "color atoms by local resolution from 0 to 39", "reference": "colour atoms by local resolution from 0 to 39", "prediction": "colour atoms by local resolution from 0 to 39", "bucket": "adversarial"}
+{"prompt": "  show residues from 57 to 104 as sticks   ", "reference": "show residues from 57 to 104 as sticks", "prediction": "show residues from 57 to 104 as sticks", "bucket": "adversarial"}
+{"prompt": "color water by depth from 0 to 18", "reference": "colour water by depth from 0 to 18", "prediction": "colour water by depth from 0 to 18", "bucket": "adversarial"}
+{"prompt": "show  residues  from  46  to  111  as  ball  and  stick", "reference": "show residues from 46 to 111 as ball and stick", "prediction": "show residues from 46 to 111 as ball and stick", "bucket": "adversarial"}
+{"prompt": "color sidechains by PAE from 0 to 36", "reference": "colour sidechains by PAE from 0 to 36", "prediction": "colour sidechains by PAE from 0 to 36", "bucket": "adversarial"}
+{"prompt": "show resi from 103 to 215 as sticks", "reference": "show residues from 103 to 215 as sticks", "prediction": "show residues from 103 to 215 as sticks", "bucket": "adversarial"}
+{"prompt": "color water by pTM from 0 to 55", "reference": "colour water by pTM from 0 to 55", "prediction": "colour water by pTM from 0 to 55", "bucket": "adversarial"}
+{"prompt": "color water by conservation from 0 to 65", "reference": "colour water by conservation from 0 to 65", "prediction": "colour water by conservation from 0 to 65", "bucket": "adversarial"}
+{"prompt": "color the ligand by pTM from 0 to 19", "reference": "colour the ligand by pTM from 0 to 19", "prediction": "colour the ligand by pTM from 0 to 19", "bucket": "adversarial"}
+{"prompt": "s residues from 10 to 77 as sticks", "reference": "show residues from 10 to 77 as sticks", "prediction": "show residues from 10 to 77 as sticks", "bucket": "adversarial"}
+{"prompt": "color water by element from 0 to 22", "reference": "colour water by element from 0 to 22", "prediction": "colour water by element from 0 to 22", "bucket": "adversarial"}
+{"prompt": "show residues from 432 to 491 in ch A as trace", "reference": "show residues from 432 to 491 in chain A as trace", "prediction": "show residues from 432 to 491 in ch A as trace", "bucket": "adversarial"}
+{"prompt": "color metals by PAE from 0 to 58", "reference": "colour metals by PAE from 0 to 58", "prediction": "colour metals by PAE from 0 to 58", "bucket": "adversarial"}
+{"prompt": "col the ligand by local resolution from 0 to 54", "reference": "colour the ligand by local resolution from 0 to 54", "prediction": "colour the ligand by local resolution from 0 to 54", "bucket": "adversarial"}
+{"prompt": "show  residues  from  31  to  35  in  chain  A  as  surface", "reference": "show residues from 31 to 35 in chain A as surface", "prediction": "show residues from 31 to 35 in chain A as surface", "bucket": "adversarial"}
+{"prompt": "hide solvent more than 4 \u00c5 from 570", "reference": "hide water more than 4 \u00c5 from 570", "prediction": "hide water more than 4 \u00c5 from 570", "bucket": "adversarial"}
+{"prompt": "color the ligand by RMSF from 0 to 81", "reference": "colour the ligand by RMSF from 0 to 81", "prediction": "colour the ligand by RMSF from 0 to 81", "bucket": "adversarial"}
+{"prompt": "colour the ligand by RSCC ffrom 0 to 60", "reference": "colour the ligand by RSCC from 0 to 60", "prediction": "colour the ligand by RSCC from 0 to 60", "bucket": "adversarial"}
+{"prompt": "color residues by RMSF from 0 to 15", "reference": "colour residues by RMSF from 0 to 15", "prediction": "colour residues by RMSF from 0 to 15", "bucket": "adversarial"}
+{"prompt": "col water by conservation from 0 to 21", "reference": "colour water by conservation from 0 to 21", "prediction": "colour water by conservation from 0 to 21", "bucket": "adversarial"}
+{"prompt": "coluor atoms by B-factor from 0 to 84", "reference": "colour atoms by B-factor from 0 to 84", "prediction": "colour atoms by B-factor from 0 to 84", "bucket": "adversarial"}
+{"prompt": "show resi from 121 to 307 in chain A as dots", "reference": "show residues from 121 to 307 in chain A as dots", "prediction": "show residues from 121 to 307 in chain A as dots", "bucket": "adversarial"}
+{"prompt": "color sidechains by electrostatics from 0 to 89", "reference": "colour sidechains by electrostatics from 0 to 89", "prediction": "colour sidechains by electrostatics from 0 to 89", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 43 TO 47 IN CHAIN B AS CARTOON", "reference": "show residues from 43 to 47 in chain B as cartoon", "prediction": "show residues from 43 to 47 in chain B as cartoon", "bucket": "adversarial"}
+{"prompt": "s residues from 423 to 433 in chain A as slice", "reference": "show residues from 423 to 433 in chain A as slice", "prediction": "show residues from 423 to 433 in chain A as slice", "bucket": "adversarial"}
+{"prompt": "color hydrogens by secondary structure from 0 to 39", "reference": "colour hydrogens by secondary structure from 0 to 39", "prediction": "colour hydrogens by secondary structure from 0 to 39", "bucket": "adversarial"}
+{"prompt": "color the protein by local resolution from 0 to 69", "reference": "colour the protein by local resolution from 0 to 69", "prediction": "colour the protein by local resolution from 0 to 69", "bucket": "adversarial"}
+{"prompt": "hsow residues from 187 to 234 as slice", "reference": "show residues from 187 to 234 as slice", "prediction": "show residues from 187 to 234 as slice", "bucket": "adversarial"}
+{"prompt": "s residues from 111 to 151 as cartoon", "reference": "show residues from 111 to 151 as cartoon", "prediction": "show residues from 111 to 151 as cartoon", "bucket": "adversarial"}
+{"prompt": "color metals by element from 0 to 23", "reference": "colour metals by element from 0 to 23", "prediction": "colour metals by element from 0 to 23", "bucket": "adversarial"}
+{"prompt": "show resi from 164 to 310 in chain A as slice", "reference": "show residues from 164 to 310 in chain A as slice", "prediction": "show residues from 164 to 310 in chain A as slice", "bucket": "adversarial"}
+{"prompt": "colour watre by secondary structure from 0 to 19", "reference": "colour water by secondary structure from 0 to 19", "prediction": "colour water by secondary structure from 0 to 19", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 176 TO 205 AS RIBBON", "reference": "show residues from 176 to 205 as ribbon", "prediction": "show residues from 176 to 205 as ribbon", "bucket": "adversarial"}
+{"prompt": "colour  water  by  element  from  0  to  72", "reference": "colour water by element from 0 to 72", "prediction": "colour water by element from 0 to 72", "bucket": "adversarial"}
+{"prompt": "  show residues from 76 to 133 as ball and stick   ", "reference": "show residues from 76 to 133 as ball and stick", "prediction": "show residues from 76 to 133 as ball and stick", "bucket": "adversarial"}
+{"prompt": "colour metals by RMSF from 0 to 25.", "reference": "colour metals by RMSF from 0 to 25", "prediction": "colour metals by RMSF from 0 to 25", "bucket": "adversarial"}
+{"prompt": "color metals by pLDDT from 0 to 75", "reference": "colour metals by pLDDT from 0 to 75", "prediction": "colour metals by pLDDT from 0 to 75", "bucket": "adversarial"}
+{"prompt": "show resi from 244 to 416 in chain B as sticks", "reference": "show residues from 244 to 416 in chain B as sticks", "prediction": "show residues from 244 to 416 in chain B as sticks", "bucket": "adversarial"}
+{"prompt": "color residues by flexibility from 0 to 69", "reference": "colour residues by flexibility from 0 to 69", "prediction": "colour residues by flexibility from 0 to 69", "bucket": "adversarial"}
+{"prompt": "col atoms by RSCC from 0 to 67", "reference": "colour atoms by RSCC from 0 to 67", "prediction": "colour atoms by RSCC from 0 to 67", "bucket": "adversarial"}
+{"prompt": "color the ligand by secondary structure from 0 to 84", "reference": "colour the ligand by secondary structure from 0 to 84", "prediction": "colour the ligand by secondary structure from 0 to 84", "bucket": "adversarial"}
+{"prompt": "show resi from 1 to 35 in chain D as mesh", "reference": "show residues from 1 to 35 in chain D as mesh", "prediction": "show residues from 1 to 35 in chain D as mesh", "bucket": "adversarial"}
+{"prompt": "col atoms by local resolution from 0 to 39", "reference": "colour atoms by local resolution from 0 to 39", "prediction": "colour atoms by local resolution from 0 to 39", "bucket": "adversarial"}
+{"prompt": "sohw residues from 123 to 200 as dots", "reference": "show residues from 123 to 200 as dots", "prediction": "show residues from 123 to 200 as dots", "bucket": "adversarial"}
+{"prompt": "colour water by local resolutino from 0 to 80", "reference": "colour water by local resolution from 0 to 80", "prediction": "colour water by local resolution from 0 to 80", "bucket": "adversarial"}
+{"prompt": "color the protein by occupancy from 0 to 21", "reference": "colour the protein by occupancy from 0 to 21", "prediction": "colour the protein by occupancy from 0 to 21", "bucket": "adversarial"}
+{"prompt": "show resi from 48 to 75 in chain A as spheres", "reference": "show residues from 48 to 75 in chain A as spheres", "prediction": "show residues from 48 to 75 in chain A as spheres", "bucket": "adversarial"}
+{"prompt": "show residues from 119 to 219 as lins", "reference": "show residues from 119 to 219 as lines", "prediction": "show residues from 119 to 219 as lines", "bucket": "adversarial"}
+{"prompt": "show resi from 66 to 250 in chain A as spheres", "reference": "show residues from 66 to 250 in chain A as spheres", "prediction": "show residues from 66 to 250 in chain A as spheres", "bucket": "adversarial"}
+{"prompt": "color the ligand by conservation from 0 to 84", "reference": "colour the ligand by conservation from 0 to 84", "prediction": "colour the ligand by conservation from 0 to 84", "bucket": "adversarial"}
+{"prompt": "show resi from 138 to 140 in chain F as cartoon", "reference": "show residues from 138 to 140 in chain F as cartoon", "prediction": "show residues from 138 to 140 in chain F as cartoon", "bucket": "adversarial"}
+{"prompt": "colour  the  ligand  by  electrostatics  from  0  to  58", "reference": "colour the ligand by electrostatics from 0 to 58", "prediction": "colour the ligand by electrostatics from 0 to 58", "bucket": "adversarial"}
+{"prompt": "show  residues  from  177  to  228  as  dots", "reference": "show residues from 177 to 228 as dots", "prediction": "show residues from 177 to 228 as dots", "bucket": "adversarial"}
+{"prompt": "show the protei as surface in light orange, 30% transparent", "reference": "show the protein as surface in light orange, 30% transparent", "prediction": "show the protein as surface in light orange, 30% transparent", "bucket": "adversarial"}
+{"prompt": "show resi from 183 to 246 in chain A as slice", "reference": "show residues from 183 to 246 in chain A as slice", "prediction": "show residues from 183 to 246 in chain A as slice", "bucket": "adversarial"}
+{"prompt": "hide  water  more  than  6  \u00c5  from  9CR", "reference": "hide water more than 6 \u00c5 from 9CR", "prediction": "hide water more than 6 \u00c5 from 9CR", "bucket": "adversarial"}
+{"prompt": "color the protein by pLDDT from 0 to 43", "reference": "colour the protein by pLDDT from 0 to 43", "prediction": "colour the protein by pLDDT from 0 to 43", "bucket": "adversarial"}
+{"prompt": "color sidechains by RSCC from 0 to 85", "reference": "colour sidechains by RSCC from 0 to 85", "prediction": "colour sidechains by RSCC from 0 to 85", "bucket": "adversarial"}
+{"prompt": "coolour sidechains by depth from 0 to 72", "reference": "colour sidechains by depth from 0 to 72", "prediction": "colour sidechains by depth from 0 to 72", "bucket": "adversarial"}
+{"prompt": "s residues from 162 to 188 as spheres", "reference": "show residues from 162 to 188 as spheres", "prediction": "show residues from 162 to 188 as spheres", "bucket": "adversarial"}
+{"prompt": "COLOUR HYDROGENS BY PAE FROM 0 TO 89", "reference": "colour hydrogens by PAE from 0 to 89", "prediction": "colour hydrogens by PAE from 0 to 89", "bucket": "adversarial"}
+{"prompt": "color the ligand by electrostatics from 0 to 23", "reference": "colour the ligand by electrostatics from 0 to 23", "prediction": "colour the ligand by electrostatics from 0 to 23", "bucket": "adversarial"}
+{"prompt": "s residues from 98 to 119 as lines", "reference": "show residues from 98 to 119 as lines", "prediction": "show residues from 98 to 119 as lines", "bucket": "adversarial"}
+{"prompt": "show resiudes from 109 to 183 as tube", "reference": "show residues from 109 to 183 as tube", "prediction": "show residues from 109 to 183 as tube", "bucket": "adversarial"}
+{"prompt": "col water by occupancy from 0 to 60", "reference": "colour water by occupancy from 0 to 60", "prediction": "colour water by occupancy from 0 to 60", "bucket": "adversarial"}
+{"prompt": "show residues froom 18 to 56 in chain A as lines", "reference": "show residues from 18 to 56 in chain A as lines", "prediction": "show residues from 18 to 56 in chain A as lines", "bucket": "adversarial"}
+{"prompt": "show residues from 17 to 129 as dots.", "reference": "show residues from 17 to 129 as dots", "prediction": "show residues from 17 to 129 as dots", "bucket": "adversarial"}
+{"prompt": "color metals by RMSF from 0 to 66", "reference": "colour metals by RMSF from 0 to 66", "prediction": "colour metals by RMSF from 0 to 66", "bucket": "adversarial"}
+{"prompt": "show resi from 58 to 64 as volume", "reference": "show residues from 58 to 64 as volume", "prediction": "show residues from 58 to 64 as volume", "bucket": "adversarial"}
+{"prompt": "colour  hydrogens  by  PAE  from  0  to  43", "reference": "colour hydrogens by PAE from 0 to 43", "prediction": "colour hydrogens by PAE from 0 to 43", "bucket": "adversarial"}
+{"prompt": "color sidechains by PAE from 0 to 74", "reference": "colour sidechains by PAE from 0 to 74", "prediction": "colour sidechains by PAE from 0 to 74", "bucket": "adversarial"}
+{"prompt": "show resi from 18 to 47 as worm", "reference": "show residues from 18 to 47 as worm", "prediction": "show residues from 18 to 47 as worm", "bucket": "adversarial"}
+{"prompt": "show residues from 54 to 75 as trace.", "reference": "show residues from 54 to 75 as trace", "prediction": "show residues from 54 to 75 as trace", "bucket": "adversarial"}
+{"prompt": "show residues from 28 to 96 in ch A as ball and stick", "reference": "show residues from 28 to 96 in chain A as ball and stick", "prediction": "show residues from 28 to 96 in ch A as ball and stick", "bucket": "adversarial"}
+{"prompt": "  show residues from 123 to 218 as volume   ", "reference": "show residues from 123 to 218 as volume", "prediction": "show residues from 123 to 218 as volume", "bucket": "adversarial"}
+{"prompt": "  show residues from 885 to 900 in chain A as lines   ", "reference": "show residues from 885 to 900 in chain A as lines", "prediction": "show residues from 885 to 900 in chain A as lines", "bucket": "adversarial"}
+{"prompt": "color residues by B-factor from 0 to 33", "reference": "colour residues by B-factor from 0 to 33", "prediction": "colour residues by B-factor from 0 to 33", "bucket": "adversarial"}
+{"prompt": "show resi from 115 to 194 as volume", "reference": "show residues from 115 to 194 as volume", "prediction": "show residues from 115 to 194 as volume", "bucket": "adversarial"}
+{"prompt": "colour the protein by secondary structure frmo 0 to 76", "reference": "colour the protein by secondary structure from 0 to 76", "prediction": "colour the protein by secondary structure from 0 to 76", "bucket": "adversarial"}
+{"prompt": "show resi from 217 to 229 in chain H as surface", "reference": "show residues from 217 to 229 in chain H as surface", "prediction": "show residues from 217 to 229 in chain H as surface", "bucket": "adversarial"}
+{"prompt": "color the protein by charge from 0 to 11", "reference": "colour the protein by charge from 0 to 11", "prediction": "colour the protein by charge from 0 to 11", "bucket": "adversarial"}
+{"prompt": "color the protein by charge from 0 to 26", "reference": "colour the protein by charge from 0 to 26", "prediction": "colour the protein by charge from 0 to 26", "bucket": "adversarial"}
+{"prompt": "show resi from 25 to 51 as slice", "reference": "show residues from 25 to 51 as slice", "prediction": "show residues from 25 to 51 as slice", "bucket": "adversarial"}
+{"prompt": "coolur hydrogens by conservation from 0 to 86", "reference": "colour hydrogens by conservation from 0 to 86", "prediction": "colour hydrogens by conservation from 0 to 86", "bucket": "adversarial"}
+{"prompt": "colour polymer by depth from 0 to 61", "reference": "colour the protein by depth from 0 to 61", "prediction": "colour the protein by depth from 0 to 61", "bucket": "adversarial"}
+{"prompt": "colour hydrogens by ch from 0 to 39", "reference": "colour hydrogens by chain from 0 to 39", "prediction": "colour hydrogens by chain from 0 to 39", "bucket": "adversarial"}
+{"prompt": "colour metals by depth fromm 0 to 28", "reference": "colour metals by depth from 0 to 28", "prediction": "colour metals by depth from 0 to 28", "bucket": "adversarial"}
+{"prompt": "show  the  protein  as  surface  in  dark  orange,  80%  transparent", "reference": "show the protein as surface in dark orange, 80% transparent", "prediction": "show the protein as surface in dark orange, 80% transparent", "bucket": "adversarial"}
+{"prompt": "color the protein by PAE from 0 to 10", "reference": "colour the protein by PAE from 0 to 10", "prediction": "colour the protein by PAE from 0 to 10", "bucket": "adversarial"}
+{"prompt": "colour water by MRSF from 0 to 28", "reference": "colour water by RMSF from 0 to 28", "prediction": "colour water by MRSF from 0 to 28", "bucket": "adversarial"}
+{"prompt": "shoow residues from 198 to 315 as mesh", "reference": "show residues from 198 to 315 as mesh", "prediction": "show residues from 198 to 315 as mesh", "bucket": "adversarial"}
+{"prompt": "hide solvent more than 3.5 \u00c5 from OLC", "reference": "hide water more than 3.5 \u00c5 from OLC", "prediction": "hide water more than 3.5 \u00c5 from OLC", "bucket": "adversarial"}
+{"prompt": "colour the prrotein by ipTM from 0 to 47", "reference": "colour the protein by ipTM from 0 to 47", "prediction": "colour the protein by ipTM from 0 to 47", "bucket": "adversarial"}
+{"prompt": "  colour residues by pTM from 0 to 61   ", "reference": "colour residues by pTM from 0 to 61", "prediction": "colour residues by pTM from 0 to 61", "bucket": "adversarial"}
+{"prompt": "  show residues from 70 to 79 as slice   ", "reference": "show residues from 70 to 79 as slice", "prediction": "show residues from 70 to 79 as slice", "bucket": "adversarial"}
+{"prompt": "colour atoms by flexiibility from 0 to 28", "reference": "colour atoms by flexibility from 0 to 28", "prediction": "colour atoms by flexibility from 0 to 28", "bucket": "adversarial"}
+{"prompt": "colour aotms by electrostatics from 0 to 20", "reference": "colour atoms by electrostatics from 0 to 20", "prediction": "colour atoms by electrostatics from 0 to 20", "bucket": "adversarial"}
+{"prompt": "s residues from 195 to 250 in chain A as volume", "reference": "show residues from 195 to 250 in chain A as volume", "prediction": "show residues from 195 to 250 in chain A as volume", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 217 TO 222 IN CHAIN A AS SPHERES", "reference": "show residues from 217 to 222 in chain A as spheres", "prediction": "show residues from 217 to 222 in chain A as spheres", "bucket": "adversarial"}
+{"prompt": "color the protein by RSCC from 0 to 49", "reference": "colour the protein by RSCC from 0 to 49", "prediction": "colour the protein by RSCC from 0 to 49", "bucket": "adversarial"}
+{"prompt": "colourr the protein by element from 0 to 68", "reference": "colour the protein by element from 0 to 68", "prediction": "colour the protein by element from 0 to 68", "bucket": "adversarial"}
+{"prompt": "show resi from 78 to 377 in chain A as spheres", "reference": "show residues from 78 to 377 in chain A as spheres", "prediction": "show residues from 78 to 377 in chain A as spheres", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 24 TO 91 AS WORM", "reference": "show residues from 24 to 91 as worm", "prediction": "show residues from 24 to 91 as worm", "bucket": "adversarial"}
+{"prompt": "color the ligand by B-factor from 0 to 63", "reference": "colour the ligand by B-factor from 0 to 63", "prediction": "colour the ligand by B-factor from 0 to 63", "bucket": "adversarial"}
+{"prompt": "colour water by occupancy froom 0 to 34", "reference": "colour water by occupancy from 0 to 34", "prediction": "colour water by occupancy from 0 to 34", "bucket": "adversarial"}
+{"prompt": "color residues by secondary structure from 0 to 24", "reference": "colour residues by secondary structure from 0 to 24", "prediction": "colour residues by secondary structure from 0 to 24", "bucket": "adversarial"}
+{"prompt": "s residues from 22 to 46 in chain A as spheres", "reference": "show residues from 22 to 46 in chain A as spheres", "prediction": "show residues from 22 to 46 in chain A as spheres", "bucket": "adversarial"}
+{"prompt": "sho residues from 38 to 92 as slice", "reference": "show residues from 38 to 92 as slice", "prediction": "show residues from 38 to 92 as slice", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 95 TO 209 AS VOLUME", "reference": "show residues from 95 to 209 as volume", "prediction": "show residues from 95 to 209 as volume", "bucket": "adversarial"}
+{"prompt": "color residues by local resolution from 0 to 44", "reference": "colour residues by local resolution from 0 to 44", "prediction": "colour residues by local resolution from 0 to 44", "bucket": "adversarial"}
+{"prompt": "color sidechains by charge from 0 to 57", "reference": "colour sidechains by charge from 0 to 57", "prediction": "colour sidechains by charge from 0 to 57", "bucket": "adversarial"}
+{"prompt": "show resdiues from 322 to 323 in chain A as ribbon", "reference": "show residues from 322 to 323 in chain A as ribbon", "prediction": "show residues from 322 to 323 in chain A as ribbon", "bucket": "adversarial"}
+{"prompt": "colour atoms by electrostatics from 0 to 20.", "reference": "colour atoms by electrostatics from 0 to 20", "prediction": "colour atoms by electrostatics from 0 to 20", "bucket": "adversarial"}
+{"prompt": "show resi from 157 to 204 as worm", "reference": "show residues from 157 to 204 as worm", "prediction": "show residues from 157 to 204 as worm", "bucket": "adversarial"}
+{"prompt": "showw residues from 221 to 250 in chain A as ribbon", "reference": "show residues from 221 to 250 in chain A as ribbon", "prediction": "show residues from 221 to 250 in chain A as ribbon", "bucket": "adversarial"}
+{"prompt": "color sidechains by element from 0 to 35", "reference": "colour sidechains by element from 0 to 35", "prediction": "colour sidechains by element from 0 to 35", "bucket": "adversarial"}
+{"prompt": "COLOUR THE PROTEIN BY ELEMENT FROM 0 TO 75", "reference": "colour the protein by element from 0 to 75", "prediction": "colour the protein by element from 0 to 75", "bucket": "adversarial"}
+{"prompt": "COLOUR RESIDUES BY RSCC FROM 0 TO 41", "reference": "colour residues by RSCC from 0 to 41", "prediction": "colour residues by RSCC from 0 to 41", "bucket": "adversarial"}
+{"prompt": "  colour hydrogens by chain from 0 to 24   ", "reference": "colour hydrogens by chain from 0 to 24", "prediction": "colour hydrogens by chain from 0 to 24", "bucket": "adversarial"}
+{"prompt": "color the protein by flexibility from 0 to 16", "reference": "colour the protein by flexibility from 0 to 16", "prediction": "colour the protein by flexibility from 0 to 16", "bucket": "adversarial"}
+{"prompt": "show resi from 184 to 291 as lines", "reference": "show residues from 184 to 291 as lines", "prediction": "show residues from 184 to 291 as lines", "bucket": "adversarial"}
+{"prompt": "show resi from 73 to 129 in chain A as dots", "reference": "show residues from 73 to 129 in chain A as dots", "prediction": "show residues from 73 to 129 in chain A as dots", "bucket": "adversarial"}
+{"prompt": "colour  residues  by  pLDDT  from  0  to  70", "reference": "colour residues by pLDDT from 0 to 70", "prediction": "colour residues by pLDDT from 0 to 70", "bucket": "adversarial"}
+{"prompt": "hide water more than 4 \u00c5 from BCR.", "reference": "hide water more than 4 \u00c5 from BCR", "prediction": "hide water more than 4 \u00c5 from BCR", "bucket": "adversarial"}
+{"prompt": "show resi from 160 to 166 as volume", "reference": "show residues from 160 to 166 as volume", "prediction": "show residues from 160 to 166 as volume", "bucket": "adversarial"}
+{"prompt": "colour resi by conservation from 0 to 25", "reference": "colour residues by conservation from 0 to 25", "prediction": "colour residues by conservation from 0 to 25", "bucket": "adversarial"}
+{"prompt": "  colour the ligand by flexibility from 0 to 63   ", "reference": "colour the ligand by flexibility from 0 to 63", "prediction": "colour the ligand by flexibility from 0 to 63", "bucket": "adversarial"}
+{"prompt": "colour sidechain by electrostatics from 0 to 29", "reference": "colour sidechains by electrostatics from 0 to 29", "prediction": "colour sidechains by electrostatics from 0 to 29", "bucket": "adversarial"}
+{"prompt": "col sidechains by depth from 0 to 19", "reference": "colour sidechains by depth from 0 to 19", "prediction": "colour sidechains by depth from 0 to 19", "bucket": "adversarial"}
+{"prompt": "show residues fro 292 to 296 in chain A as lines", "reference": "show residues from 292 to 296 in chain A as lines", "prediction": "show residues from 292 to 296 in chain A as lines", "bucket": "adversarial"}
+{"prompt": "color metals by chain from 0 to 71", "reference": "colour metals by chain from 0 to 71", "prediction": "colour metals by chain from 0 to 71", "bucket": "adversarial"}
+{"prompt": "color sidechains by electrostatics from 0 to 54", "reference": "colour sidechains by electrostatics from 0 to 54", "prediction": "colour sidechains by electrostatics from 0 to 54", "bucket": "adversarial"}
+{"prompt": "hide solvent more than 8 \u00c5 from FOL", "reference": "hide water more than 8 \u00c5 from FOL", "prediction": "hide water more than 8 \u00c5 from FOL", "bucket": "adversarial"}
+{"prompt": "color the ligand by local resolution from 0 to 83", "reference": "colour the ligand by local resolution from 0 to 83", "prediction": "colour the ligand by local resolution from 0 to 83", "bucket": "adversarial"}
+{"prompt": "show residues from 16 to 126 in chain A as linnes", "reference": "show residues from 16 to 126 in chain A as lines", "prediction": "show residues from 16 to 126 in chain A as lines", "bucket": "adversarial"}
+{"prompt": "colour the ligad by secondary structure from 0 to 62", "reference": "colour the ligand by secondary structure from 0 to 62", "prediction": "colour the ligand by secondary structure from 0 to 62", "bucket": "adversarial"}
+{"prompt": "  colour residues by pTM from 0 to 13   ", "reference": "colour residues by pTM from 0 to 13", "prediction": "colour residues by pTM from 0 to 13", "bucket": "adversarial"}
+{"prompt": "colour hydro by secondary structure from 0 to 22", "reference": "colour hydrogens by secondary structure from 0 to 22", "prediction": "colour hydrogens by secondary structure from 0 to 22", "bucket": "adversarial"}
+{"prompt": "color atoms by ipTM from 0 to 43", "reference": "colour atoms by ipTM from 0 to 43", "prediction": "colour atoms by ipTM from 0 to 43", "bucket": "adversarial"}
+{"prompt": "color the protein by occupancy from 0 to 86", "reference": "colour the protein by occupancy from 0 to 86", "prediction": "colour the protein by occupancy from 0 to 86", "bucket": "adversarial"}
+{"prompt": "show resi from 191 to 207 as lines", "reference": "show residues from 191 to 207 as lines", "prediction": "show residues from 191 to 207 as lines", "bucket": "adversarial"}
+{"prompt": "colour sc by hydrophobicity from 0 to 41", "reference": "colour sidechains by hydrophobicity from 0 to 41", "prediction": "colour sidechains by hydrophobicity from 0 to 41", "bucket": "adversarial"}
+{"prompt": "show  residues  from  18  to  132  as  cartoon", "reference": "show residues from 18 to 132 as cartoon", "prediction": "show residues from 18 to 132 as cartoon", "bucket": "adversarial"}
+{"prompt": "colour sidechain by pLDDT from 0 to 82", "reference": "colour sidechains by pLDDT from 0 to 82", "prediction": "colour sidechains by pLDDT from 0 to 82", "bucket": "adversarial"}
+{"prompt": "show residues from 74 to 163 as ribboon", "reference": "show residues from 74 to 163 as ribbon", "prediction": "show residues from 74 to 163 as ribbons", "bucket": "adversarial"}
+{"prompt": "hide solvent more than 4.5 \u00c5 from MTX", "reference": "hide water more than 4.5 \u00c5 from MTX", "prediction": "hide water more than 4.5 \u00c5 from MTX", "bucket": "adversarial"}
+{"prompt": "show residues ffrom 71 to 104 in chain A as worm", "reference": "show residues from 71 to 104 in chain A as worm", "prediction": "show residues from 71 to 104 in chain A as worm", "bucket": "adversarial"}
+{"prompt": "show residues froom 40 to 111 as ball and stick", "reference": "show residues from 40 to 111 as ball and stick", "prediction": "show residues from 40 to 111 as ball and stick", "bucket": "adversarial"}
+{"prompt": "s residues from 16 to 76 as lines", "reference": "show residues from 16 to 76 as lines", "prediction": "show residues from 16 to 76 as lines", "bucket": "adversarial"}
+{"prompt": "show residues from 255 to 257 in ch A as lines", "reference": "show residues from 255 to 257 in chain A as lines", "prediction": "show residues from 255 to 257 in ch A as lines", "bucket": "adversarial"}
+{"prompt": "color the protein by RMSD from 0 to 63", "reference": "colour the protein by RMSD from 0 to 63", "prediction": "colour the protein by RMSD from 0 to 63", "bucket": "adversarial"}
+{"prompt": "show resi from 115 to 214 as volume", "reference": "show residues from 115 to 214 as volume", "prediction": "show residues from 115 to 214 as volume", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 21 TO 123 AS TUBE", "reference": "show residues from 21 to 123 as tube", "prediction": "show residues from 21 to 123 as tube", "bucket": "adversarial"}
+{"prompt": "s residues from 93 to 161 as lines", "reference": "show residues from 93 to 161 as lines", "prediction": "show residues from 93 to 161 as lines", "bucket": "adversarial"}
+{"prompt": "colour prot by secondary structure from 0 to 41", "reference": "colour the protein by secondary structure from 0 to 41", "prediction": "colour the protein by secondary structure from 0 to 41", "bucket": "adversarial"}
+{"prompt": "color hydrogens by RSCC from 0 to 10", "reference": "colour hydrogens by RSCC from 0 to 10", "prediction": "colour hydrogens by RSCC from 0 to 10", "bucket": "adversarial"}
+{"prompt": "colour  the  protein  by  secondary  structure  from  0  to  76", "reference": "colour the protein by secondary structure from 0 to 76", "prediction": "colour the protein by secondary structure from 0 to 76", "bucket": "adversarial"}
+{"prompt": "colour residues by depth frmo 0 to 90", "reference": "colour residues by depth from 0 to 90", "prediction": "colour residues by depth from 0 to 90", "bucket": "adversarial"}
+{"prompt": "col the ligand by RMSD from 0 to 36", "reference": "colour the ligand by RMSD from 0 to 36", "prediction": "colour the ligand by RMSD from 0 to 36", "bucket": "adversarial"}
+{"prompt": "color sidechains by ipTM from 0 to 61", "reference": "colour sidechains by ipTM from 0 to 61", "prediction": "colour sidechains by ipTM from 0 to 61", "bucket": "adversarial"}
+{"prompt": "show resi from 125 to 203 as ribbon", "reference": "show residues from 125 to 203 as ribbon", "prediction": "show residues from 125 to 203 as ribbon", "bucket": "adversarial"}
+{"prompt": "show resideus from 141 to 240 as cartoon", "reference": "show residues from 141 to 240 as cartoon", "prediction": "show residues from 141 to 240 as cartoon", "bucket": "adversarial"}
+{"prompt": "colour resi by RMSF from 0 to 56", "reference": "colour residues by RMSF from 0 to 56", "prediction": "colour residues by RMSF from 0 to 56", "bucket": "adversarial"}
+{"prompt": "colour solvent by depth from 0 to 50", "reference": "colour water by depth from 0 to 50", "prediction": "colour water by depth from 0 to 50", "bucket": "adversarial"}
+{"prompt": "show residuse from 43 to 73 in chain E as dots", "reference": "show residues from 43 to 73 in chain E as dots", "prediction": "show residues from 43 to 73 in chain E as dots", "bucket": "adversarial"}
+{"prompt": "color residues by hydrophobicity from 0 to 25", "reference": "colour residues by hydrophobicity from 0 to 25", "prediction": "colour residues by hydrophobicity from 0 to 25", "bucket": "adversarial"}
+{"prompt": "color hydrogens by flexibility from 0 to 73", "reference": "colour hydrogens by flexibility from 0 to 73", "prediction": "colour hydrogens by flexibility from 0 to 73", "bucket": "adversarial"}
+{"prompt": "show residues from 119 to 138 in chani B as trace", "reference": "show residues from 119 to 138 in chain B as trace", "prediction": "show residues from 119 to 138 in chani B as trace", "bucket": "adversarial"}
+{"prompt": "col atoms by PAE from 0 to 68", "reference": "colour atoms by PAE from 0 to 68", "prediction": "colour atoms by PAE from 0 to 68", "bucket": "adversarial"}
+{"prompt": "show resi from 182 to 243 as spheres", "reference": "show residues from 182 to 243 as spheres", "prediction": "show residues from 182 to 243 as spheres", "bucket": "adversarial"}
+{"prompt": "sshow residues from 6 to 59 as slice", "reference": "show residues from 6 to 59 as slice", "prediction": "show residues from 6 to 59 as slice", "bucket": "adversarial"}
+{"prompt": "h water more than 8 \u00c5 from CLA", "reference": "hide water more than 8 \u00c5 from CLA", "prediction": "hide water more than 8 \u00c5 from CLA", "bucket": "adversarial"}
+{"prompt": "col atoms by RMSF from 0 to 16", "reference": "colour atoms by RMSF from 0 to 16", "prediction": "colour atoms by RMSF from 0 to 16", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 50 TO 55 IN CHAIN A AS DOTS", "reference": "show residues from 50 to 55 in chain A as dots", "prediction": "show residues from 50 to 55 in chain A as dots", "bucket": "adversarial"}
+{"prompt": "col metals by depth from 0 to 68", "reference": "colour metals by depth from 0 to 68", "prediction": "colour metals by depth from 0 to 68", "bucket": "adversarial"}
+{"prompt": "show sidechain as cartoon", "reference": "show sidechains as cartoon", "prediction": "show sidechains as cartoon", "bucket": "adversarial"}
+{"prompt": "show  the  protein  as  surface  in  deep  teal,  80%  transparent", "reference": "show the protein as surface in deep teal, 80% transparent", "prediction": "show the protein as surface in deep teal, 80% transparent", "bucket": "adversarial"}
+{"prompt": "color the ligand by conservation from 0 to 77", "reference": "colour the ligand by conservation from 0 to 77", "prediction": "colour the ligand by conservation from 0 to 77", "bucket": "adversarial"}
+{"prompt": "show resi from 90 to 171 in chain A as sticks", "reference": "show residues from 90 to 171 in chain A as sticks", "prediction": "show residues from 90 to 171 in chain A as sticks", "bucket": "adversarial"}
+{"prompt": "sshow residues from 114 to 148 as mesh", "reference": "show residues from 114 to 148 as mesh", "prediction": "show residues from 114 to 148 as mesh", "bucket": "adversarial"}
+{"prompt": "  show residues from 143 to 211 as tube   ", "reference": "show residues from 143 to 211 as tube", "prediction": "show residues from 143 to 211 as tube", "bucket": "adversarial"}
+{"prompt": "colour organic by charge from 0 to 40", "reference": "colour the ligand by charge from 0 to 40", "prediction": "colour the ligand by charge from 0 to 40", "bucket": "adversarial"}
+{"prompt": "s residues from 42 to 140 as surface", "reference": "show residues from 42 to 140 as surface", "prediction": "show residues from 42 to 140 as surface", "bucket": "adversarial"}
+{"prompt": "colour lig by depth from 0 to 72", "reference": "colour the ligand by depth from 0 to 72", "prediction": "colour the ligand by depth from 0 to 72", "bucket": "adversarial"}
+{"prompt": "colour the ligand by element frm 0 to 75", "reference": "colour the ligand by element from 0 to 75", "prediction": "colour the ligand by element from 0 to 75", "bucket": "adversarial"}
+{"prompt": "show residues from 198 to 212 as stikcs", "reference": "show residues from 198 to 212 as sticks", "prediction": "show residues from 198 to 212 as sticks", "bucket": "adversarial"}
+{"prompt": "show resi from 152 to 227 as volume", "reference": "show residues from 152 to 227 as volume", "prediction": "show residues from 152 to 227 as volume", "bucket": "adversarial"}
+{"prompt": "show resi from 144 to 236 as sticks", "reference": "show residues from 144 to 236 as sticks", "prediction": "show residues from 144 to 236 as sticks", "bucket": "adversarial"}
+{"prompt": "show residuess from 87 to 158 as surface", "reference": "show residues from 87 to 158 as surface", "prediction": "show residues from 87 to 158 as surface", "bucket": "adversarial"}
+{"prompt": "COLOUR RESIDUES BY PLDDT FROM 0 TO 32", "reference": "colour residues by pLDDT from 0 to 32", "prediction": "colour residues by PLDDT from 0 to 32", "bucket": "adversarial"}
+{"prompt": "  colour sidechains by B-factor from 0 to 88   ", "reference": "colour sidechains by B-factor from 0 to 88", "prediction": "colour sidechains by B-factor from 0 to 88", "bucket": "adversarial"}
+{"prompt": "show  residues  from  2  to  100  as  dots", "reference": "show residues from 2 to 100 as dots", "prediction": "show residues from 2 to 100 as dots", "bucket": "adversarial"}
+{"prompt": "color hydrogens by conservation from 0 to 90", "reference": "colour hydrogens by conservation from 0 to 90", "prediction": "colour hydrogens by conservation from 0 to 90", "bucket": "adversarial"}
+{"prompt": "show resi from 254 to 271 in chain A as ball and stick", "reference": "show residues from 254 to 271 in chain A as ball and stick", "prediction": "show residues from 254 to 271 in chain A as ball and stick", "bucket": "adversarial"}
+{"prompt": "color metals by RMSF from 0 to 47", "reference": "colour metals by RMSF from 0 to 47", "prediction": "colour metals by RMSF from 0 to 47", "bucket": "adversarial"}
+{"prompt": "show residues from 90 to 193 as cartoon.", "reference": "show residues from 90 to 193 as cartoon", "prediction": "show residues from 90 to 193 as cartoon", "bucket": "adversarial"}
+{"prompt": "s residues from 9 to 75 as spheres", "reference": "show residues from 9 to 75 as spheres", "prediction": "show residues from 9 to 75 as spheres", "bucket": "adversarial"}
+{"prompt": "show resi from 79 to 102 as slice", "reference": "show residues from 79 to 102 as slice", "prediction": "show residues from 79 to 102 as slice", "bucket": "adversarial"}
+{"prompt": "show resi from 35 to 117 as worm", "reference": "show residues from 35 to 117 as worm", "prediction": "show residues from 35 to 117 as worm", "bucket": "adversarial"}
+{"prompt": "color residues by pTM from 0 to 59", "reference": "colour residues by pTM from 0 to 59", "prediction": "colour residues by pTM from 0 to 59", "bucket": "adversarial"}
+{"prompt": "s residues from 44 to 245 in chain A as surface", "reference": "show residues from 44 to 245 in chain A as surface", "prediction": "show residues from 44 to 245 in chain A as surface", "bucket": "adversarial"}
+{"prompt": "show resi from 60 to 88 as ribbon", "reference": "show residues from 60 to 88 as ribbon", "prediction": "show residues from 60 to 88 as ribbon", "bucket": "adversarial"}
+{"prompt": "show resi from 237 to 252 in chain A as trace", "reference": "show residues from 237 to 252 in chain A as trace", "prediction": "show residues from 237 to 252 in chain A as trace", "bucket": "adversarial"}
+{"prompt": "s residues from 25 to 111 as ribbon", "reference": "show residues from 25 to 111 as ribbon", "prediction": "show residues from 25 to 111 as ribbon", "bucket": "adversarial"}
+{"prompt": "show resi from 38 to 97 as worm", "reference": "show residues from 38 to 97 as worm", "prediction": "show residues from 38 to 97 as worm", "bucket": "adversarial"}
+{"prompt": "colour resi by electrostatics from 0 to 37", "reference": "colour residues by electrostatics from 0 to 37", "prediction": "colour residues by electrostatics from 0 to 37", "bucket": "adversarial"}
+{"prompt": "show resi from 166 to 226 as spheres", "reference": "show residues from 166 to 226 as spheres", "prediction": "show residues from 166 to 226 as spheres", "bucket": "adversarial"}
+{"prompt": "colour resi by charge from 0 to 28", "reference": "colour residues by charge from 0 to 28", "prediction": "colour residues by charge from 0 to 28", "bucket": "adversarial"}
+{"prompt": "show  residues  from  102  to  175  as  surface", "reference": "show residues from 102 to 175 as surface", "prediction": "show residues from 102 to 175 as surface", "bucket": "adversarial"}
+{"prompt": "color the protein by depth from 0 to 40", "reference": "colour the protein by depth from 0 to 40", "prediction": "colour the protein by depth from 0 to 40", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 103 TO 124 IN CHAIN C AS CARTOON", "reference": "show residues from 103 to 124 in chain C as cartoon", "prediction": "show residues from 103 to 124 in chain C as cartoon", "bucket": "adversarial"}
+{"prompt": "color the ligand by chain from 0 to 71", "reference": "colour the ligand by chain from 0 to 71", "prediction": "colour the ligand by chain from 0 to 71", "bucket": "adversarial"}
+{"prompt": "show residues fromm 29 to 31 in chain A as surface", "reference": "show residues from 29 to 31 in chain A as surface", "prediction": "show residues from 29 to 31 in chain A as surface", "bucket": "adversarial"}
+{"prompt": "show resi from 62 to 88 as tube", "reference": "show residues from 62 to 88 as tube", "prediction": "show residues from 62 to 88 as tube", "bucket": "adversarial"}
+{"prompt": "show residues from 51 to 121 in cchain L as slice", "reference": "show residues from 51 to 121 in chain L as slice", "prediction": "show residues from 51 to 121 in cchain L as slice", "bucket": "adversarial"}
+{"prompt": "color atoms by pLDDT from 0 to 30", "reference": "colour atoms by pLDDT from 0 to 30", "prediction": "colour atoms by pLDDT from 0 to 30", "bucket": "adversarial"}
+{"prompt": "colour metals by RMSSF from 0 to 70", "reference": "colour metals by RMSF from 0 to 70", "prediction": "colour metals by RMSSF from 0 to 70", "bucket": "adversarial"}
+{"prompt": "show resi from 8 to 113 in chain B as spheres", "reference": "show residues from 8 to 113 in chain B as spheres", "prediction": "show residues from 8 to 113 in chain B as spheres", "bucket": "adversarial"}
+{"prompt": "color water by RSCC from 0 to 86", "reference": "colour water by RSCC from 0 to 86", "prediction": "colour water by RSCC from 0 to 86", "bucket": "adversarial"}
+{"prompt": "h water more than 4.5 \u00c5 from GAL", "reference": "hide water more than 4.5 \u00c5 from GAL", "prediction": "hide water more than 4.5 \u00c5 from GAL", "bucket": "adversarial"}
+{"prompt": "show residuess from 456 to 460 in chain A as mesh", "reference": "show residues from 456 to 460 in chain A as mesh", "prediction": "show residues from 456 to 460 in chain A as mesh", "bucket": "adversarial"}
+{"prompt": "  colour water by RSCC from 0 to 74   ", "reference": "colour water by RSCC from 0 to 74", "prediction": "colour water by RSCC from 0 to 74", "bucket": "adversarial"}
+{"prompt": "show sidechain as sticks in light orange", "reference": "show sidechains as sticks in light orange", "prediction": "show sidechains as sticks in light orange", "bucket": "adversarial"}
+{"prompt": "  show residues from 110 to 134 in chain A as trace   ", "reference": "show residues from 110 to 134 in chain A as trace", "prediction": "show residues from 110 to 134 in chain A as trace", "bucket": "adversarial"}
+{"prompt": "show  residues  from  200  to  207  as  tube", "reference": "show residues from 200 to 207 as tube", "prediction": "show residues from 200 to 207 as tube", "bucket": "adversarial"}
+{"prompt": "show resi from 80 to 161 as tube", "reference": "show residues from 80 to 161 as tube", "prediction": "show residues from 80 to 161 as tube", "bucket": "adversarial"}
+{"prompt": "color sidechains by hydrophobicity from 0 to 63", "reference": "colour sidechains by hydrophobicity from 0 to 63", "prediction": "colour sidechains by hydrophobicity from 0 to 63", "bucket": "adversarial"}
+{"prompt": "color residues by chain from 0 to 86", "reference": "colour residues by chain from 0 to 86", "prediction": "colour residues by chain from 0 to 86", "bucket": "adversarial"}
+{"prompt": "  show residues from 18 to 36 as ball and stick   ", "reference": "show residues from 18 to 36 as ball and stick", "prediction": "show residues from 18 to 36 as ball and stick", "bucket": "adversarial"}
+{"prompt": "color atoms by B-factor from 0 to 90", "reference": "colour atoms by B-factor from 0 to 90", "prediction": "colour atoms by B-factor from 0 to 90", "bucket": "adversarial"}
+{"prompt": "colour  atoms  by  secondary  structure  from  0  to  40", "reference": "colour atoms by secondary structure from 0 to 40", "prediction": "colour atoms by secondary structure from 0 to 40", "bucket": "adversarial"}
+{"prompt": "show  residues  from  165  to  199  in  chain  G  as  sticks", "reference": "show residues from 165 to 199 in chain G as sticks", "prediction": "show residues from 165 to 199 in chain G as sticks", "bucket": "adversarial"}
+{"prompt": "color the protein by RMSF from 0 to 89", "reference": "colour the protein by RMSF from 0 to 89", "prediction": "colour the protein by RMSF from 0 to 89", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 293 TO 301 IN CHAIN A AS BALL AND STICK", "reference": "show residues from 293 to 301 in chain A as ball and stick", "prediction": "show residues from 293 to 301 in chain A as ball and stick", "bucket": "adversarial"}
+{"prompt": "show resi from 137 to 150 as trace", "reference": "show residues from 137 to 150 as trace", "prediction": "show residues from 137 to 150 as trace", "bucket": "adversarial"}
+{"prompt": "colour the ligand by conservation frmo 0 to 39", "reference": "colour the ligand by conservation from 0 to 39", "prediction": "colour the ligand by conservation from 0 to 39", "bucket": "adversarial"}
+{"prompt": "show reidues from 55 to 119 as tube", "reference": "show residues from 55 to 119 as tube", "prediction": "show reidues", "bucket": "adversarial"}
+{"prompt": "show resi from 19 to 29 in chain I as lines", "reference": "show residues from 19 to 29 in chain I as lines", "prediction": "show residues from 19 to 29 in chain I as lines", "bucket": "adversarial"}
+{"prompt": "color metals by flexibility from 0 to 54", "reference": "colour metals by flexibility from 0 to 54", "prediction": "colour metals by flexibility from 0 to 54", "bucket": "adversarial"}
+{"prompt": "show resi from 14 to 46 as surface", "reference": "show residues from 14 to 46 as surface", "prediction": "show residues from 14 to 46 as surface", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 200 TO 216 AS SLICE", "reference": "show residues from 200 to 216 as slice", "prediction": "show residues from 200 to 216 as slice", "bucket": "adversarial"}
+{"prompt": "colour organic by B-factor from 0 to 56", "reference": "colour the ligand by B-factor from 0 to 56", "prediction": "colour the ligand by B-factor from 0 to 56", "bucket": "adversarial"}
+{"prompt": "show  residues  from  159  to  219  as  slice", "reference": "show residues from 159 to 219 as slice", "prediction": "show residues from 159 to 219 as slice", "bucket": "adversarial"}
+{"prompt": "show residuues from 142 to 186 as volume", "reference": "show residues from 142 to 186 as volume", "prediction": "show residues from 142 to 186 as volume", "bucket": "adversarial"}
+{"prompt": "  show residues from 99 to 156 as mesh   ", "reference": "show residues from 99 to 156 as mesh", "prediction": "show residues from 99 to 156 as mesh", "bucket": "adversarial"}
+{"prompt": "show resi from 34 to 37 in chain A as surface", "reference": "show residues from 34 to 37 in chain A as surface", "prediction": "show residues from 34 to 37 in chain A as surface", "bucket": "adversarial"}
+{"prompt": "show resi from 51 to 76 as dots", "reference": "show residues from 51 to 76 as dots", "prediction": "show residues from 51 to 76 as dots", "bucket": "adversarial"}
+{"prompt": "show  residues  from  80  to  90  in  chain  A  as  dots", "reference": "show residues from 80 to 90 in chain A as dots", "prediction": "show residues from 80 to 90 in chain A as dots", "bucket": "adversarial"}
+{"prompt": "color atoms by charge from 0 to 69", "reference": "colour atoms by charge from 0 to 69", "prediction": "colour atoms by charge from 0 to 69", "bucket": "adversarial"}
+{"prompt": "  show residues from 52 to 153 as worm   ", "reference": "show residues from 52 to 153 as worm", "prediction": "show residues from 52 to 153 as worm", "bucket": "adversarial"}
+{"prompt": "col metals by ipTM from 0 to 67", "reference": "colour metals by ipTM from 0 to 67", "prediction": "colour metals by ipTM from 0 to 67", "bucket": "adversarial"}
+{"prompt": "col metals by conservation from 0 to 18", "reference": "colour metals by conservation from 0 to 18", "prediction": "colour metals by conservation from 0 to 18", "bucket": "adversarial"}
+{"prompt": "s residues from 92 to 194 as volume", "reference": "show residues from 92 to 194 as volume", "prediction": "show residues from 92 to 194 as volume", "bucket": "adversarial"}
+{"prompt": "color sidechains by PAE from 0 to 32", "reference": "colour sidechains by PAE from 0 to 32", "prediction": "colour sidechains by PAE from 0 to 32", "bucket": "adversarial"}
+{"prompt": "show the liggand as spheres", "reference": "show the ligand as spheres", "prediction": "show the ligand as spheres", "bucket": "adversarial"}
+{"prompt": "show  residues  from  32  to  80  as  worm", "reference": "show residues from 32 to 80 as worm", "prediction": "show residues from 32 to 80 as worm", "bucket": "adversarial"}
+{"prompt": "show resi from 163 to 212 as tube", "reference": "show residues from 163 to 212 as tube", "prediction": "show residues from 163 to 212 as tube", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 90 TO 188 AS SPHERES", "reference": "show residues from 90 to 188 as spheres", "prediction": "show residues from 90 to 188 as spheres", "bucket": "adversarial"}
+{"prompt": "colour the ligand by conservatino from 0 to 86", "reference": "colour the ligand by conservation from 0 to 86", "prediction": "colour the ligand by conservation from 0 to 86", "bucket": "adversarial"}
+{"prompt": "colour resi by pLDDT from 0 to 33", "reference": "colour residues by pLDDT from 0 to 33", "prediction": "colour residues by pLDDT from 0 to 33", "bucket": "adversarial"}
+{"prompt": "s residues from 110 to 198 as dots", "reference": "show residues from 110 to 198 as dots", "prediction": "show residues from 110 to 198 as dots", "bucket": "adversarial"}
+{"prompt": "color the protein by element from 0 to 76", "reference": "colour the protein by element from 0 to 76", "prediction": "colour the protein by element from 0 to 76", "bucket": "adversarial"}
+{"prompt": "  show residues from 159 to 222 in chain A as dots   ", "reference": "show residues from 159 to 222 in chain A as dots", "prediction": "show residues from 159 to 222 in chain A as dots", "bucket": "adversarial"}
+{"prompt": "show resi from 116 to 193 as surface", "reference": "show residues from 116 to 193 as surface", "prediction": "show residues from 116 to 193 as surface", "bucket": "adversarial"}
+{"prompt": "s residues from 31 to 39 in chain K as worm", "reference": "show residues from 31 to 39 in chain K as worm", "prediction": "show residues from 31 to 39 in chain K as worm", "bucket": "adversarial"}
+{"prompt": "colour solvent by ipTM from 0 to 58", "reference": "colour water by ipTM from 0 to 58", "prediction": "colour water by ipTM from 0 to 58", "bucket": "adversarial"}
+{"prompt": "color water by flexibility from 0 to 54", "reference": "colour water by flexibility from 0 to 54", "prediction": "colour water by flexibility from 0 to 54", "bucket": "adversarial"}
+{"prompt": "hide water moer than 4.5 \u00c5 from LHG", "reference": "hide water more than 4.5 \u00c5 from LHG", "prediction": "hide water more than 4.5 \u00c5 from LHG", "bucket": "adversarial"}
+{"prompt": "color residues by charge from 0 to 39", "reference": "colour residues by charge from 0 to 39", "prediction": "colour residues by charge from 0 to 39", "bucket": "adversarial"}
+{"prompt": "s residues from 192 to 259 as lines", "reference": "show residues from 192 to 259 as lines", "prediction": "show residues from 192 to 259 as lines", "bucket": "adversarial"}
+{"prompt": "show residues frm 34 to 154 as lines", "reference": "show residues from 34 to 154 as lines", "prediction": "show residues from 34 to 154 as lines", "bucket": "adversarial"}
+{"prompt": "COLOUR METALS BY PLDDT FROM 0 TO 86", "reference": "colour metals by pLDDT from 0 to 86", "prediction": "colour metals by PLDDT from 0 to 86", "bucket": "adversarial"}
+{"prompt": "ccolour metals by flexibility from 0 to 73", "reference": "colour metals by flexibility from 0 to 73", "prediction": "colour metals by flexibility from 0 to 73", "bucket": "adversarial"}
+{"prompt": "colour water by local resolution from 0 to 54.", "reference": "colour water by local resolution from 0 to 54", "prediction": "colour water by local resolution from 0 to 54", "bucket": "adversarial"}
+{"prompt": "s residues from 121 to 219 as cartoon", "reference": "show residues from 121 to 219 as cartoon", "prediction": "show residues from 121 to 219 as cartoon", "bucket": "adversarial"}
+{"prompt": "s residues from 16 to 178 in chain B as dots", "reference": "show residues from 16 to 178 in chain B as dots", "prediction": "show residues from 16 to 178 in chain B as dots", "bucket": "adversarial"}
+{"prompt": "s residues from 29 to 71 as sticks", "reference": "show residues from 29 to 71 as sticks", "prediction": "show residues from 29 to 71 as sticks", "bucket": "adversarial"}
+{"prompt": "COLOUR THE LIGAND BY OCCUPANCY FROM 0 TO 63", "reference": "colour the ligand by occupancy from 0 to 63", "prediction": "colour the ligand by occupancy from 0 to 63", "bucket": "adversarial"}
+{"prompt": "SHOW RESIDUES FROM 87 TO 247 IN CHAIN A AS BALL AND STICK", "reference": "show residues from 87 to 247 in chain A as ball and stick", "prediction": "show residues from 87 to 247 in chain A as ball and stick", "bucket": "adversarial"}
+{"prompt": "show residues from 119 to 132 in chain A as cartooon", "reference": "show residues from 119 to 132 in chain A as cartoon", "prediction": "show residues from 119 to 132 in chain A as cartoon", "bucket": "adversarial"}
+{"prompt": "sho residues from 98 to 122 in chain A as spheres", "reference": "show residues from 98 to 122 in chain A as spheres", "prediction": "show residues from 98 to 122 in chain A as spheres", "bucket": "adversarial"}
+{"prompt": "sshow residues from 120 to 173 as spheres", "reference": "show residues from 120 to 173 as spheres", "prediction": "show residues from 120 to 173 as spheres", "bucket": "adversarial"}
+{"prompt": "color residues by ipTM from 0 to 75", "reference": "colour residues by ipTM from 0 to 75", "prediction": "colour residues by ipTM from 0 to 75", "bucket": "adversarial"}
+{"prompt": "sohw residues from 822 to 953 in chain A as spheres", "reference": "show residues from 822 to 953 in chain A as spheres", "prediction": "show residues from 822 to 953 in chain A as spheres", "bucket": "adversarial"}
+{"prompt": "colour  metals  by  charge  from  0  to  27", "reference": "colour metals by charge from 0 to 27", "prediction": "colour metals by charge from 0 to 27", "bucket": "adversarial"}
+{"prompt": "colour solvent by hydrophobicity from 0 to 73", "reference": "colour water by hydrophobicity from 0 to 73", "prediction": "colour water by hydrophobicity from 0 to 73", "bucket": "adversarial"}
+{"prompt": "colour hydro by hydrophobicity from 0 to 44", "reference": "colour hydrogens by hydrophobicity from 0 to 44", "prediction": "colour hydrogens by hydrophobicity from 0 to 44", "bucket": "adversarial"}
+{"prompt": "color water by RMSF from 0 to 57", "reference": "colour water by RMSF from 0 to 57", "prediction": "colour water by RMSF from 0 to 57", "bucket": "adversarial"}
+{"prompt": "show resi from 855 to 926 in chain A as ball and stick", "reference": "show residues from 855 to 926 in chain A as ball and stick", "prediction": "show residues from 855 to 926 in chain A as ball and stick", "bucket": "adversarial"}
+{"prompt": "color hydrogens by RMSD from 0 to 68", "reference": "colour hydrogens by RMSD from 0 to 68", "prediction": "colour hydrogens by RMSD from 0 to 68", "bucket": "adversarial"}
+{"prompt": "color water by ipTM from 0 to 67", "reference": "colour water by ipTM from 0 to 67", "prediction": "colour water by ipTM from 0 to 67", "bucket": "adversarial"}
+{"prompt": "color residues by B-factor from 0 to 11", "reference": "colour residues by B-factor from 0 to 11", "prediction": "colour residues by B-factor from 0 to 11", "bucket": "adversarial"}
+{"prompt": "color residues by hydrophobicity from 0 to 55", "reference": "colour residues by hydrophobicity from 0 to 55", "prediction": "colour residues by hydrophobicity from 0 to 55", "bucket": "adversarial"}
+{"prompt": "color atoms by ipTM from 0 to 61", "reference": "colour atoms by ipTM from 0 to 61", "prediction": "colour atoms by ipTM from 0 to 61", "bucket": "adversarial"}
+{"prompt": "show resideus from 63 to 172 as dots", "reference": "show residues from 63 to 172 as dots", "prediction": "show residues from 63 to 172 as dots", "bucket": "adversarial"}
+{"prompt": "show  residues  from  117  to  118  in  chain  C  as  sticks", "reference": "show residues from 117 to 118 in chain C as sticks", "prediction": "show residues from 117 to 118 in chain C as sticks", "bucket": "adversarial"}
+{"prompt": "show residues from 51 to 101 as mesh.", "reference": "show residues from 51 to 101 as mesh", "prediction": "show residues from 51 to 101 as mesh", "bucket": "adversarial"}
+{"prompt": "colour resi by secondary structure from 0 to 34", "reference": "colour residues by secondary structure from 0 to 34", "prediction": "colour residues by secondary structure from 0 to 34", "bucket": "adversarial"}
+{"prompt": "hsow residues from 200 to 267 as mesh", "reference": "show residues from 200 to 267 as mesh", "prediction": "show residues from 200 to 267 as mesh", "bucket": "adversarial"}
