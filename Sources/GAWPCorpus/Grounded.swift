@@ -204,6 +204,17 @@ public struct GroundedGenerator {
         case residueRange, residueNamed, ligandSticks
         case nearLigand, beyondLigand, waterNearLigand
         case chainInterface, measureLigandChain, alignChains
+        // Added once 110 grounded structures were available. The first run
+        // over them produced 137,898 of the 200,000 §4 asks for, and the
+        // shortfall was NOT fixture count: 27× the structures had given only
+        // 2.7× the pairs, so the pool was saturating on SHAPE diversity.
+        // `waterOfAccession` has one target per structure however many
+        // structures there are, while these shapes MULTIPLY — a range by a
+        // style, a residue type by a chain, a chain by an accession — so each
+        // scales with the fixture set instead of adding a flat count.
+        case residueRangeStyled, residueRangeColoured, residueRangeOfAccession
+        case residueNamedInChain, residueNamedStyled
+        case hideChainOfAccession, chainWithinChain, measureResidues
     }
 
     public mutating func generate(count: Int) throws -> [Pair] {
@@ -348,6 +359,53 @@ public struct GroundedGenerator {
         case .residueNamed:
             guard let t = s.residueTypes.randomElement(using: &rng) else { return nil }
             return "select residues named " + t
+
+        // The multiplying shapes. Every identifier is still drawn from the
+        // structure, which is task 3.3's actual acceptance criterion: "all
+        // chain/residue/ligand identifiers real".
+        case .residueRangeStyled:
+            guard let c = pickChain(s), let r = s.range(in: c, using: &rng)
+            else { return nil }
+            return "show residues from " + String(r.lo) + " to " + String(r.hi)
+                 + " in chain " + c + " as " + pickStyle()
+        case .residueRangeColoured:
+            guard let c = pickChain(s), let r = s.range(in: c, using: &rng)
+            else { return nil }
+            return "colour residues from " + String(r.lo) + " to " + String(r.hi)
+                 + " in chain " + c + " in " + pickHue()
+        case .residueRangeOfAccession:
+            guard let c = pickChain(s), let r = s.range(in: c, using: &rng)
+            else { return nil }
+            return "colour residues from " + String(r.lo) + " to " + String(r.hi)
+                 + " in chain " + c + " of " + s.accession + " in " + pickHue()
+        case .residueNamedInChain:
+            guard let c = pickChain(s),
+                  let t = s.residueTypes.randomElement(using: &rng)
+            else { return nil }
+            return "select residues named " + t + " in chain " + c
+        case .residueNamedStyled:
+            guard let c = pickChain(s),
+                  let t = s.residueTypes.randomElement(using: &rng)
+            else { return nil }
+            return "show residues named " + t + " in chain " + c
+                 + " as " + pickStyle()
+        case .hideChainOfAccession:
+            guard let c = pickChain(s) else { return nil }
+            return "hide chain " + c + " of " + s.accession
+        case .chainWithinChain:
+            // Needs two DISTINCT chains, so a monomer yields nothing — which
+            // is why the fixture set deliberately includes multimers.
+            guard s.chains.count >= 2,
+                  let a = pickChain(s), let b = pickChain(s), a != b,
+                  let d = Self.distances.randomElement(using: &rng)
+            else { return nil }
+            return "select chain " + a + " within " + d + " of chain " + b
+        case .measureResidues:
+            guard let c = pickChain(s), let r = s.range(in: c, using: &rng)
+            else { return nil }
+            return "measure the distance between residue " + String(r.lo)
+                 + " in chain " + c + " and residue " + String(r.hi)
+                 + " in chain " + c
         case .ligandSticks:
             guard let l = pickLigand(s) else { return nil }
             return "show " + l + " as sticks with " + pickHue() + " carbons"

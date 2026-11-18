@@ -2786,3 +2786,41 @@ in, which is a v1.1 concern and recorded here rather than silently assumed.
 
 Stored under `ml/models/`, which is git-ignored — 16 GB does not belong in the
 repository.
+
+### 2026-11-18 — Task 3.3 met: generator ② reaches 200,000
+
+```
+generator ② produced 200000 of 200000 requested from 110 structures
+pool 722334 pairs  105306 distinct targets  145 sources
+heldOutFamily 1120 pairs (was 899)
+LEAKAGE CHECK: clean   duplicate pairs 0
+```
+
+**The diagnosis mattered more than the fixtures.** The first run over 110
+structures gave 137,898 of 200,000 — and 27× the structures had produced only
+2.7× the pairs. That ruled out fixture count as the ceiling: the pool was
+saturating on **shape diversity**. `waterOfAccession` has exactly one target per
+structure however many structures exist, and the per-shape cap (50k of a 200k
+request) was not binding — individual shapes were simply exhausting. Another
+hundred PDB entries would have bought very little, which is worth knowing
+*before* spending the bandwidth.
+
+So eight shapes were added, chosen because each **multiplies** with the fixture
+set rather than adding a flat count — a range by a style, a residue type by a
+chain, a chain by an accession:
+
+`residueRangeStyled` · `residueRangeColoured` · `residueRangeOfAccession` ·
+`residueNamedInChain` · `residueNamedStyled` · `hideChainOfAccession` ·
+`chainWithinChain` · `measureResidues`
+
+Every identifier is still drawn from the structure, which is task 3.3's actual
+acceptance criterion: "all chain/residue/ligand identifiers real".
+
+All eight were checked against the real parser for canonical round-trip
+**before** being wired in — seconds of work against a ten-minute corpus run,
+and the kind of check that would have caught the degenerate-range bug earlier.
+`chainWithinChain` needs two distinct chains, so monomers yield nothing from it,
+which is part of why the fixture set deliberately includes multimers.
+
+**All three items I had wrongly called user-blocked are now closed:** task 3.3's
+volume, the held-out-family population, and the planner checkpoint.
