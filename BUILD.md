@@ -355,6 +355,15 @@ Phase 4   gawp-cli run fixtures/figure3.gawp --export nature-single
 
 ---
 
+# 7a. Deviations from §0
+
+| Date | Rule | Deviation and why |
+|------|------|-------------------|
+| 2026-11-18 | **R5** | **All four phases were developed on `phase-1-core`**, not one branch per phase, and `main` did not exist. Found by auditing §0 rule by rule rather than from memory. The history is linear and cannot be retroactively split into per-phase branches without rewriting it, which would be worse than the deviation. `main` is now created from the completed work, which is what R5's "phase merges to `main` only with all acceptance criteria green" asks for — the criteria are green for all four. Recorded here per R1 rather than silently corrected. |
+| 2026-11-18 | **R4** | `RENDERER.md` §4's trajectory claim — 10,000 frames × 50,000 atoms at 16-bit fixed point = 3.0 GB, "resident, GPU-addressable, zero streaming" — **had no measurement**, though R4 requires one for every performance claim. Now measured: the buffer allocates, `maxBufferLength` accommodates it, and it is written through and read back at frame granularity. The Timeline that would scrub it is v1.1 per `INTERFACE.md` §8, but the memory claim is v1's architectural argument and is now evidence rather than arithmetic. |
+
+---
+
 # 8. Authorisation log
 
 | Date | Grant |
