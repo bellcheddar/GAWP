@@ -204,4 +204,55 @@ And one in my own analysis rather than the code: the two-sphere union area is
 4πr² **+** 2πrd, not −. The minus sign predicts zero area for two separated
 spheres.
 
-Pending in this phase: **1.17 round-2 evaluation and gate G1** only.
+### 2026-11-17 — Phase 1 round 2: the instruct arm (task 1.17)
+
+`gawp_qwen3-1.7b_20k_r2`, 2,000 iterations on the target- and template-disjoint
+corpus. Two held-out sets, reported separately because they answer different
+questions.
+
+| Held-out set | What it tests | Exact match | Canonical |
+|---|---|---|---|
+| valid — **target-disjoint** | unseen target strings, seen sentence shapes (slot generalisation) | **150/150 = 100%** | 100% |
+| test — **template-disjoint, sealed** | unseen sentence shapes (composition) | **138/150 = 92.0%** | 92.0% |
+
+**All 12 failures are one template**, and the cause is a corpus coverage gap
+rather than model capacity. `hide water more than {d} from the ligand` is the
+only template in which the phrase "the ligand" appears as the object of a
+`from` clause, so holding the template out also removed every training example
+of `lig` → `the ligand` and of `>N of` → `more than N Å from`. The model learned
+the numeric part and failed the lexical part it had never seen:
+
+```
+req: hide water more than 4.5 Å from lig
+tgt: hide water more than 4.5 Å from the ligand
+got: hide water more than 4.5 Å from lig
+```
+
+**Actionable for the Phase 3 corpus:** every vocabulary item — entity synonym,
+filter head, unit shorthand — must appear in more than one template, or a
+template holdout silently removes a lexical mapping and the eval measures
+vocabulary coverage while appearing to measure composition.
+
+### 2026-11-17 — Phase 1 round 2: the base arm failed, and why
+
+| Configuration | Result |
+|---|---|
+| r1, lr 1e-4, scale 20.0 | loss spiked 2.87 → 4.31, collapsed to a flat 1.31; **0/25 exact**, degenerate output |
+| r2, lr 2e-5, scale 20.0 | identical plateau at ~1.33; **0/60 exact** on the sealed test |
+| r2, on its own **training** data | **0/20 exact** — degenerate repeated output |
+| **untrained** base model | **2/8 exact** |
+
+Training makes the base model strictly worse than not training it, and it
+cannot reproduce examples it was trained on. That is destruction, not
+undertraining, and lowering the learning rate 5× changed nothing — so the cause
+is not the learning rate.
+
+The prime suspect is a choice I made in `train/lora.yaml` and defended in its
+comment: mlx-lm applies `scale` as a raw multiplier on the adapter output, its
+tested default pairs `rank: 8` with `scale: 20.0`, and I raised rank to 32 while
+keeping scale at 20.0, calling the standard alpha/rank value of 2.0 "a large and
+untested deviation". The LoRA contribution is scale·B·A·x, so quadrupling rank at
+fixed scale quadruples the perturbation. The instruct model tolerated it; the
+base model did not. Probe `gawp_qwen3-1.7b-base_20k_r3` tests scale 2.0.
+
+Pending: the base-arm scale probe, then gate G1.
