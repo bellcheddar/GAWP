@@ -680,3 +680,48 @@ struct ScriptDrivesRenderTests {
         #expect(scene.script.count == 2)
     }
 }
+
+@Suite("Style reaches the render")
+struct StyleReachesRenderTests {
+
+    /// `hidden` and `colours` reached the viewport; **`styles` did not**. The
+    /// script could say `show the protein as sticks` and the image stayed
+    /// spheres — the same shape as the gap before it, one field short.
+    @Test("as sticks draws cylinders")
+    func sticksAreDrawn() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("state.styles"), "style never reaches the render")
+        #expect(src.contains("BondInference.infer"),
+                "sticks have no bonds to draw")
+        #expect(src.contains("bonds: engine.bonds"),
+                "bonds are built and never handed to the renderer")
+    }
+
+    /// Bonds are inferred ONLY when a statement asks for sticks. Inferring them
+    /// for a two-million-atom capsid nobody asked to see as sticks is work with
+    /// no figure behind it.
+    @Test("bonds are built on demand, not eagerly")
+    func bondsAreLazy() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("wantsSticks"),
+                "bonds are inferred regardless of style")
+        #expect(src.contains("bonds = nil"),
+                "bonds survive a style change that no longer needs them")
+    }
+
+    /// R2 ONE MORE TIME. A style the renderer cannot draw must not silently
+    /// fall back to looking identical to one it can — that is a plausible wrong
+    /// answer, and the user would believe they were looking at a surface when
+    /// they were looking at spheres. The unsupported case leaves the spheres
+    /// and the script still says what was asked for, which is at least
+    /// honest.
+    @Test("an unsupported style does not masquerade as a supported one")
+    func unsupportedStyleIsHonest() throws {
+        var scene = SceneState()
+        _ = scene.apply(try Canon.parse("show the protein as surface"))
+        // The model records the asked-for style whatever the renderer can do,
+        // so the script remains a true account of the request.
+        #expect(scene.styles["the protein"] == "surface",
+                "\(scene.styles)")
+    }
+}

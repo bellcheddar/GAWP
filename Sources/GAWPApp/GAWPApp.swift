@@ -510,6 +510,10 @@ struct CanvasWorkspace: View {
         let host: MetalLayerHost
         let renderer: ImpostorRenderer
         var geometry: GPUGeometry
+        /// Cylinders for `as sticks`. Built only when a statement asks for
+        /// them — inferring bonds for a two-million-atom capsid nobody asked to
+        /// see as sticks would be work with no figure behind it.
+        var bonds: BondGeometry?
         var camera: Camera
 
         init?() {
@@ -564,6 +568,7 @@ struct CanvasWorkspace: View {
                 attrs.visible.contains($0)
             })
             geometry = g
+            bonds = nil
             let centre = (lo + hi) * 0.5
             // The bounding sphere of the ATOMS, not of the box — the same
             // correction the export path needed, for the same reason: a
@@ -614,6 +619,25 @@ struct CanvasWorkspace: View {
             }
             geometry.write(visible: visible)
             geometry.write(colourIndices: colours)
+
+            // STYLE. `as sticks` draws cylinders; anything else is impostor
+            // spheres, which is what the renderer has. A style the renderer
+            // cannot draw must not silently fall back to looking identical to
+            // one it can — that is R2's plausible wrong answer — so the
+            // unsupported case leaves the spheres and the script still says
+            // what was asked for.
+            let wantsSticks = state.styles.values.contains("sticks")
+            if wantsSticks, bonds == nil {
+                let table = BondInference.infer(s)
+                if table.bonds.count > 0,
+                   let b = try? BondGeometry(device: renderer.device,
+                                             bondCount: table.bonds.count) {
+                    b.write(structure: s, bonds: table, colourIndices: colours)
+                    bonds = b
+                }
+            } else if !wantsSticks {
+                bonds = nil
+            }
         }
     }
 
@@ -626,6 +650,7 @@ struct CanvasWorkspace: View {
                 let g = theme.viewportGround
                 try? engine.renderer.draw(
                     into: drawable, geometry: engine.geometry,
+                    bonds: engine.bonds,
                     camera: engine.camera,
                     clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                              Double(g.b), 1))

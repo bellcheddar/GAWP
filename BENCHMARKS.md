@@ -4819,3 +4819,24 @@ code, never by running anything, because **running produced the right answer
 every time** — the answer just never reached the screen.
 
 752 tests green; `ci.sh` green including the signed bundle.
+
+### 2026-11-18 — Style reaches the render
+
+Hidden and colours reached the viewport; **styles did not**. The script could
+say `show the protein as sticks` and the image stayed spheres — the same shape
+as the gap before it, one field short.
+
+`as sticks` now draws cylinders. Bonds are inferred **only when a statement asks
+for them**: inferring them for a two-million-atom capsid nobody asked to see as
+sticks is work with no figure behind it, and a style change that no longer needs
+them drops them again.
+
+**R2 once more, in a form worth stating.** A style the renderer cannot yet draw
+must not silently fall back to looking identical to one it can. Surface and mesh
+leave the spheres in place, and the script still records what was asked for —
+the user can see that they asked for a surface and did not get one. The
+alternative is a plausible wrong answer of the worst kind: believing you are
+looking at a solvent-excluded surface when you are looking at van der Waals
+spheres, which are different claims about the molecule.
+
+755 tests green; `ci.sh` green including the signed bundle.
