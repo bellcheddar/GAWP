@@ -292,6 +292,21 @@ do {
         }
         if !names.isEmpty { print("  first          \(names.joined(separator: " "))") }
 
+    case "rama":
+        let url = URL(fileURLWithPath: rest.first ?? "fixtures/cif/1ubq.cif")
+        let st = try MMCIFReader().read(contentsOf: url)
+        let pts = Ramachandran.analyse(st)
+        let sum = Ramachandran.summarise(pts)
+        print("n=\(sum.total) favoured=\(sum.favoured) allowed=\(sum.allowed) outlier=\(sum.outliers)")
+        if rest.contains("--outliers") {
+            for p in pts where p.region != .favoured {
+                print(String(format: "  %@ %@ φ=%7.1f ψ=%7.1f  %@",
+                             st.residues[p.residueIndex].compID,
+                             p.category.rawValue, p.phi, p.psi,
+                             p.region.rawValue))
+            }
+        }
+
     case "dssp":
         guard let path = rest.first else { usage() }
         let u = URL(fileURLWithPath: path)

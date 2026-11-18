@@ -1981,3 +1981,60 @@ travel with the result as a describable record: a threshold nobody can see
 decides which residues a reader doubts.
 
 530 tests green.
+
+### 2026-11-18 — Phase 4 task 4.7: annotation layer ① completed (Ramachandran)
+
+`ANNOTATION.md` §1 layer ① is "the coordinates alone", always available,
+computed offline. DSSP, SASA, contacts, H-bonds and clashes were built in
+Phase 1; Ramachandran was the missing piece.
+
+| Structure | Favoured | Allowed | Outliers |
+|---|---|---|---|
+| 1UBQ (1.8 Å) | **67** | 7 | **0** |
+| 1CRN (0.54 Å) | **38** | 6 | **0** |
+
+**57. The dihedral had its sign inverted, and the lesson is about the test
+rather than the bug.**
+
+φ and ψ came out negated: ubiquitin's β-sheet sat at (+120, −140) instead of
+(−120, +135), so a *correct* classifier called **46 of 74 residues outliers**.
+The cause was omitting the negation of `b0` in the torsion formula.
+
+What matters is that **my synthetic tests could not have caught it.** cis and
+trans are sign-symmetric, and the ±90 case only asserted that the two senses
+*differ* — a global inversion satisfies every assertion. Only real coordinates
+with known conformations found it, and only because I printed the distribution
+instead of trusting the pass. The test now also carries an **absolute**
+reference: a right-handed arrangement about +z must give a positive torsion.
+**A synthetic test of a signed quantity needs an absolute reference, not a
+relative one.**
+
+The first instinct was to widen the regions, which would have "fixed" the
+failure by making the classifier useless. Printing the actual φ/ψ values took
+about a minute and pointed at the real cause.
+
+**Honesty about what the classification is.** MolProbity classifies against
+smoothed probability contours from a large curated reference set; GAWP does not
+ship those. So `isMolProbityEquivalent` is **`false`** and `basis` reads
+"published broad φ/ψ regions, not MolProbity smoothed contours" — carried as
+values, not comments, so a figure legend can state it and nobody can read the
+region names as a MolProbity claim. §7's premise is that trust claims must be
+auditable, and **a trust annotation that is itself untrustworthy is worse than
+none, because a reader cannot tell.**
+
+Three further decisions:
+
+- **Glycine, proline and pre-proline are judged separately.** Glycine has no
+  side chain and genuinely occupies regions that would be outliers for anything
+  else; a classifier ignoring that flags ordinary glycines constantly, which is
+  how a validation display trains people to ignore it.
+- **A residue with no φ/ψ is omitted, never reported as zero.** Zero plots at
+  the origin, which is an outlier region — a placeholder would invent outliers
+  out of missing data. The same failure as reporting an unmeasurable RSCC as a
+  low score.
+- **Chain breaks are respected.** They look like adjacency in the residue array
+  and are not; a torsion across one is a plausible number computed from
+  unbonded atoms. Asserted against 2RH1, whose fusion construct has real
+  numbering jumps.
+
+539 tests green.
