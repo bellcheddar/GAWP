@@ -446,6 +446,50 @@ do {
             print("  " + filled.line)
         }
         print("")
+        print("§9 SSAO line (budget ~1.0 ms):")
+        do {
+            let rr = try ImpostorRenderer()
+            let ao = try SSAOPass(device: rr.device)
+            let n = 500_000
+            let gg = try GPUGeometry(device: rr.device, atomCount: n)
+            let cl = RenderBenchmark.syntheticAssembly(atoms: n)
+            let pp = gg.positionRadius.contents()
+                .bindMemory(to: Float.self, capacity: n * 4)
+            for (i, a) in cl.enumerated() {
+                pp[i*4] = a.0.x; pp[i*4+1] = a.0.y
+                pp[i*4+2] = a.0.z; pp[i*4+3] = a.1
+            }
+            gg.write(colourIndices: [UInt8](repeating: 20, count: n))
+            gg.write(visible: [Bool](repeating: true, count: n))
+            let bb = Camera.boundingSphere(cl.map { SIMD4($0.0.x, $0.0.y, $0.0.z, $0.1) })
+            var cc = Camera(isOrthographic: false)
+            cc.frame(centre: bb.centre, radius: bb.radius)
+            _ = try rr.render(geometry: gg, camera: cc, width: 1920, height: 1080)
+            if let dt = rr.lastDepthTexture {
+                var none: [UInt8]? = nil
+                var ts: [Double] = []
+                for _ in 0..<20 {
+                    ts.append(try ao.run(depth: dt, camera: cc, readBack: &none).milliseconds)
+                }
+                ts.sort()
+                print(String(format: "  ssao %d samples @ 1920x1080  median %.2f ms  min %.2f ms",
+                             ao.sampleCount, ts[ts.count/2], ts[0]))
+                // And at the interactive resolution the policy drops to.
+                let d = ResolutionPolicy.default.dimensions(width: 1920, height: 1080,
+                                                            interacting: true)
+                _ = try rr.render(geometry: gg, camera: cc, width: d.width, height: d.height)
+                if let dt2 = rr.lastDepthTexture {
+                    var ts2: [Double] = []
+                    for _ in 0..<20 {
+                        ts2.append(try ao.run(depth: dt2, camera: cc, readBack: &none).milliseconds)
+                    }
+                    ts2.sort()
+                    print(String(format: "  ssao at 0.7x (%dx%d)            median %.2f ms",
+                                 d.width, d.height, ts2[ts2.count/2]))
+                }
+            }
+        }
+        print("")
         print("SYMMETRY_MAPS.md §1.1: a capsid as 35k atoms × 60 instances:")
         let inst = try RenderBenchmark.instancedAssembly()
         print("  " + inst.result.line)

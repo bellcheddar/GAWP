@@ -203,8 +203,10 @@ public final class ImpostorRenderer {
                                     usage: [.renderTarget, .shaderRead])
         let idTex = try texture(Self.idFormat, width, height,
                                 usage: [.renderTarget, .shaderRead])
+        // The depth texture is shader-readable because the SSAO pass
+        // reconstructs position and normal from it rather than from a G-buffer.
         let depthTex = try texture(Self.depthFormat, width, height,
-                                   usage: [.renderTarget])
+                                   usage: [.renderTarget, .shaderRead])
 
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = colourTex
@@ -301,9 +303,14 @@ public final class ImpostorRenderer {
             depthTex.getBytes($0.baseAddress!, bytesPerRow: width * 4,
                               from: region, mipmapLevel: 0)
         }
+        lastDepthTexture = depthTex
         return Frame(width: width, height: height, colour: colour,
                      ids: ids, depth: depth)
     }
+
+    /// The depth attachment from the most recent `render`, so a post-process
+    /// pass can read it without the caller re-plumbing the render pass.
+    public private(set) var lastDepthTexture: MTLTexture?
 
     /// Renders without reading the pixels back, and returns the GPU time for
     /// the pass in milliseconds. The readback is excluded deliberately: it is a

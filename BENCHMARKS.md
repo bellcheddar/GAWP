@@ -405,3 +405,44 @@ And one case where a test premise of mine was wrong rather than the code: 2RH1's
 residues are contiguous in the **label** frame — the β2AR/T4-lysozyme fusion is
 one polymer entity and only the **author** numbering jumps to 1002. One
 continuous ribbon is correct, and that is now asserted positively.
+
+### 2026-11-17 — Phase 2 task 2.12: SSAO and dynamic resolution
+
+| Item | Measured | §9 budget |
+|---|---|---|
+| SSAO, 12 samples, no blur | 0.15 ms | — |
+| **SSAO, 24 samples + depth-aware blur** | **0.37 ms** | **~1.0 ms** |
+| …at the interactive 0.7× (1344×756) | 0.23 ms | — |
+
+The first number is why the second exists. Raw SSAO at an affordable sample
+count is visibly noisy, and 0.15 ms against a 1.0 ms budget is headroom that
+should be spent on quality rather than banked — so the sample count doubled and
+a depth-aware blur was added. A plain box blur would bleed occlusion across
+silhouettes and halo the edge of every atom, which is worse than the noise it
+removes, so a neighbour contributes only when its depth is close to the centre's.
+
+Reconstruction is from depth alone — no normal buffer, no second geometry pass.
+For impostor spheres that is exact rather than approximate, because the depth
+surface *is* the sphere surface, with no interpolated geometry to disagree with.
+
+The AO target clears to **white**, not black. A cleared-to-black buffer whose
+pass failed to run would darken the entire frame, which reads as a lighting bug
+rather than a missing pass.
+
+Dynamic resolution is 0.7× while the camera moves, 1.0× once settled. 0.7 per
+axis is roughly half the pixels — half the cost for a change most people cannot
+see while the view is moving — and AO is the blurriest term in the frame, so it
+is the cheapest quality to give up.
+
+### Frame budget so far, atoms only
+
+| Stage | §9 | Measured (M2 Ultra) |
+|---|---|---|
+| impostor raster, 2M atoms | ~1.5 ms | **2.06 ms** |
+| SSAO | ~1.0 ms | **0.37 ms** |
+| UI composite | ~0.5 ms | not built (task 2.14) |
+| surface / volume raymarch | ~4.5 ms | not built |
+
+An atoms-only frame therefore costs about **2.4 ms** of the 8.3 ms budget on
+this host, leaving roughly 6 ms. **G2 still cannot be closed**: transparency
+(2.13) and the UI composite (2.14) are unbuilt, so two §9 lines are unmeasured.
