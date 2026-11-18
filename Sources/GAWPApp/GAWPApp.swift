@@ -98,6 +98,10 @@ struct ShellView: View {
     @State private var script = ScriptWorkspace()
     @State private var utterance = ""
     @State private var cards: [CommandLayer.Card] = []
+    /// The compiled echo, held UNRUN. §6: "the compiled canonical script
+    /// echoed **before anything runs**". This is §1's contract, and collapsing
+    /// compile-and-run into one action quietly removed it.
+    @State private var pending: CommandLayer.Echo?
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: Theme {
@@ -124,19 +128,30 @@ struct ShellView: View {
                         Placeholder(workspace: workspace, theme: theme)
                     }
                 }
-                CommandBar(utterance: $utterance, cards: cards, theme: theme,
-                           onSubmit: submit)
+                CommandBar(utterance: $utterance, cards: cards, pending: pending,
+                       workspace: workspace, theme: theme,
+                       onCompile: compile, onRun: run)
             }
         }
         .background(swiftUIColour(theme.chromeGround))
         .preferredColorScheme(nil)   // follow the system; both palettes exist
     }
 
-    /// The ONE place the app changes the scene, and it goes through
-    /// `CommandLayer` so §1's invariant — nothing changes without a script line
-    /// — holds by construction rather than by care.
-    private func submit() {
-        let echo = CommandLayer.compile(utterance)
+    /// COMPILE ONLY. §6: "the compiled canonical script echoed **before
+    /// anything runs**."
+    ///
+    /// This was one `submit()` that compiled and ran together, which removed
+    /// the contract §1 is built on — the user is meant to see what their words
+    /// became before the scene changes. `CommandLayer` had always separated
+    /// `compile` from `run`; the view was what collapsed them.
+    private func compile() {
+        pending = CommandLayer.compile(utterance)
+    }
+
+    /// RUN the echo the user has now seen. The one place the app changes the
+    /// scene, so §1's invariant holds by construction rather than by care.
+    private func run() {
+        guard let echo = pending else { return }
         guard let card = try? CommandLayer.run(echo, on: &scene) else { return }
         cards.append(card)
         // The workspace holds the same statements as cards, which is what §3's
@@ -146,10 +161,11 @@ struct ShellView: View {
             if let parsed = try? Canon.parse(line) { _ = script.append(parsed) }
         }
         utterance = ""
+        pending = nil
         contents.scriptStatementCount = scene.scene.script.count
-        // §1's invariant, checked where it is easiest to break: if a submit
-        // ever changed the scene without writing a line, the app should not
-        // quietly carry on.
+        // §1's invariant, checked where it is easiest to break: if a run ever
+        // changed the scene without writing a line, the app should not quietly
+        // carry on.
         assert(scene.invariantHolds,
                "a command changed the scene without writing a script line")
     }
@@ -216,34 +232,140 @@ struct WorkspaceTabs: View {
     }
 }
 
-/// §6: docked bottom-centre, expands upward, compiled echo above the field.
+/// §6: docked bottom-centre, expands upward, **the compiled canonical script
+/// echoed before anything runs**, and results as inspectable cards carrying
+/// provenance chips — never chat prose.
 struct CommandBar: View {
     @Binding var utterance: String
     let cards: [CommandLayer.Card]
+    let pending: CommandLayer.Echo?
+    let workspace: Workspace
     let theme: Theme
-    let onSubmit: () -> Void
+    let onCompile: () -> Void
+    let onRun: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit)) {
-            // Expands UPWARD: newest card nearest the field.
+            // Expands UPWARD: oldest card furthest from the field.
             ForEach(Array(cards.suffix(3).enumerated().reversed()),
                     id: \.offset) { _, card in
-                Text(card.title)
-                    .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                                  weight: .regular))
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                ResultCard(card: card, theme: theme)
             }
-            TextField("Say what the figure should show", text: $utterance)
+
+            // THE ECHO, before anything runs.
+            if let pending {
+                EchoView(echo: pending, theme: theme, onRun: onRun)
+            }
+
+            // §6: "placeholder prompt changes per workspace; the layer itself
+            // never moves." The prompt comes from the model, which already
+            // knows it — a hard-coded string here was a second place deciding
+            // what each workspace asks for.
+            TextField(CommandLayer.placeholder(for: workspace),
+                      text: $utterance)
                 .textFieldStyle(.plain)
                 .font(.system(size: CGFloat(TypeScale.size(.body))))
                 .foregroundStyle(swiftUIColour(theme.text))
-                .onSubmit(onSubmit)
+                .onSubmit(onCompile)
                 .padding(CGFloat(IconMetrics.gridUnit))
                 .background(swiftUIColour(theme.glass))
         }
         .padding(CGFloat(IconMetrics.gridUnit * 2))
         .frame(maxWidth: 720)
         .background(swiftUIColour(theme.chromeGround))
+    }
+}
+
+/// What the utterance compiled to, shown for review. Nothing has run yet.
+struct EchoView: View {
+    let echo: CommandLayer.Echo
+    let theme: Theme
+    let onRun: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            ForEach(Array(echo.lines.enumerated()), id: \.offset) { _, line in
+                Text(line)
+                    .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                  design: .monospaced))
+                    .foregroundStyle(swiftUIColour(theme.text))
+            }
+            if let problem = echo.problem {
+                // A question or a refusal is an ANSWER, not an error, and must
+                // not be styled as a failure.
+                Text(Self.describe(problem))
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+            HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                if let model = echo.authoredWith {
+                    ChipView(chip: .init(source: .authored, detail: model),
+                             theme: theme)
+                }
+                if echo.isRunnable {
+                    Button("Run", action: onRun)
+                        .buttonStyle(.plain)
+                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                      weight: .semibold))
+                        .foregroundStyle(swiftUIColour(theme.accent))
+                        .keyboardShortcut(.return, modifiers: .command)
+                }
+            }
+        }
+        .padding(CGFloat(IconMetrics.gridUnit))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(swiftUIColour(theme.glass))
+    }
+
+    static func describe(_ p: CommandLayer.Echo.Problem) -> String {
+        switch p {
+        case .notUnderstood(let s): s
+        case .question(let q): q
+        case .refused(let r): r
+        }
+    }
+}
+
+/// §6: "results are inspectable cards … never chat prose. Every factual claim
+/// carries a provenance chip."
+struct ResultCard: View {
+    let card: CommandLayer.Card
+    let theme: Theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            Text(card.title)
+                .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.text))
+            if !card.chips.isEmpty {
+                HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+                    ForEach(Array(card.chips.enumerated()), id: \.offset) { _, c in
+                        ChipView(chip: c, theme: theme)
+                    }
+                }
+            }
+        }
+        .padding(CGFloat(IconMetrics.gridUnit))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(swiftUIColour(theme.glass))
+    }
+}
+
+/// A provenance chip. `GRAMMAR.md` §2: every factual claim says where it came
+/// from — computed here, read from the file, named by the user, or authored by
+/// a model and not yet executed.
+struct ChipView: View {
+    let chip: CommandLayer.Chip
+    let theme: Theme
+
+    var body: some View {
+        Text("\(chip.source.rawValue) · \(chip.detail)")
+            .font(.system(size: CGFloat(TypeScale.size(.caption))))
+            .foregroundStyle(swiftUIColour(theme.secondaryText))
+            .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
+            .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
+            .background(swiftUIColour(theme.chip))
     }
 }
 

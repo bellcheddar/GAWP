@@ -250,3 +250,79 @@ struct ScriptPanelTests {
         #expect(src.contains("No statements yet"))
     }
 }
+
+@Suite("The command layer · INTERFACE.md §6 and §1's contract")
+struct CommandLayerSurfaceTests {
+
+    /// §1'S CENTRAL CONTRACT, and the one my view had quietly removed.
+    ///
+    /// §6: "Expands upward on ⌘K into: the utterance, **the compiled canonical
+    /// script echoed before anything runs**, and a result card." The point is
+    /// that a user sees what their words became *before* the scene changes.
+    ///
+    /// My `submit()` called `compile` and `run` back to back, so the echo
+    /// existed for microseconds and was never shown. `CommandLayer` had always
+    /// separated the two — `compile` returns an `Echo` and `run` takes one —
+    /// and the view was what collapsed them. Nothing failed: the invariant
+    /// assertion passed, every test passed, and the contract was gone.
+    @Test("compiling and running are separate actions")
+    func echoComesBeforeRun() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("func compile()"), "no compile-only path")
+        #expect(src.contains("func run()"), "no separate run path")
+        // The echo is held, not consumed immediately.
+        #expect(src.contains("pending"),
+                "the compiled echo is not held for review")
+        // And the submit key compiles rather than runs.
+        #expect(src.contains("onSubmit(onCompile)"),
+                "pressing return still runs without showing the echo")
+    }
+
+    /// §6: "Results are inspectable cards … **never chat prose**. Every factual
+    /// claim carries a provenance chip."
+    @Test("results are cards with provenance chips, not prose")
+    func resultsAreCards() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("struct ResultCard"))
+        #expect(src.contains("struct ChipView"))
+        #expect(src.contains("card.chips"),
+                "result cards do not render their chips")
+        #expect(src.contains("chip.source"),
+                "a chip does not say where its claim came from")
+    }
+
+    /// §6: "Placeholder prompt changes per workspace; the layer itself never
+    /// moves." `CommandLayer.placeholder(for:)` already knew each prompt and
+    /// the view hard-coded one string — a second place deciding what a
+    /// workspace asks for.
+    @Test("the prompt comes from the model, per workspace")
+    func promptIsPerWorkspace() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("CommandLayer.placeholder(for:"),
+                "the prompt is hard-coded rather than read per workspace")
+        // Checked at the TEXT FIELD rather than by banning a phrase. The
+        // first version banned the string anywhere and failed on the empty-
+        // script message, which legitimately says something similar — a
+        // banned-word check cannot tell a prompt from a sentence, so assert
+        // the structure instead.
+        #expect(!src.contains("TextField(\""),
+                "the text field still takes a literal prompt")
+        // The model really does differ by workspace, or the call is pointless.
+        let prompts = Set(Workspace.allCases.map {
+            CommandLayer.placeholder(for: $0)
+        })
+        #expect(prompts.count > 1,
+                "every workspace shows the same prompt: \(prompts)")
+    }
+
+    /// A question or a refusal is an ANSWER, not an error, and must not be
+    /// presented as a failure — the same distinction the scorer makes.
+    @Test("a question or refusal is not styled as an error")
+    func nonAnswersAreNotErrors() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("case .question"))
+        #expect(src.contains("case .refused"))
+        // Not runnable, so no Run button is offered for them.
+        #expect(src.contains("echo.isRunnable"))
+    }
+}

@@ -4610,3 +4610,44 @@ than showing nothing — R2 again, since a blank panel is indistinguishable from
 one that failed to load.
 
 728 tests green; `ci.sh` green end to end including the signed bundle.
+
+### 2026-11-18 — The view had quietly removed §1's contract
+
+Auditing `INTERFACE.md` §6 against the command bar found four gaps, and the
+first is the one that matters.
+
+**§6: "the compiled canonical script echoed BEFORE ANYTHING RUNS."** My
+`submit()` called `compile` and `run` back to back. The echo existed for
+microseconds and was never shown, so the user never saw what their words became
+before the scene changed — **which is the contract §1 is built on and the reason
+the command layer exists at all.**
+
+`CommandLayer` had always separated the two: `compile` returns an `Echo`, `run`
+takes one. **The view collapsed them.** And nothing failed — the invariant
+assertion passed, every test passed, the app worked. A safety property can be
+deleted without breaking anything, because what it protects against is a thing
+that has not happened yet.
+
+Three more, all the same shape as the script panel: the model knew and the view
+did not ask.
+
+- **`CommandLayer.placeholder(for:)` already knew each workspace's prompt**, and
+  the view hard-coded one string — a second place deciding what a workspace asks
+  for.
+- **Result cards rendered as plain text.** §6 is explicit: "inspectable cards …
+  **never chat prose**. Every factual claim carries a provenance chip." No chips
+  were drawn at all, so `GRAMMAR.md` §2's provenance requirement had no surface.
+- **A question or a refusal was indistinguishable from an error.** They are
+  answers, not failures — the same distinction the scorer makes, and getting it
+  wrong in the UI teaches the user that declining is a malfunction.
+
+Now: compile on return, echo held and shown, `Run` on ⌘↩, result cards with
+provenance chips, per-workspace prompts, and non-answers styled as answers.
+
+**My test for the prompt was wrong too** — it banned the phrase anywhere in the
+file and caught the empty-script message, which legitimately says something
+similar. A banned-word check cannot tell a prompt from a sentence, so it asserts
+the structure instead. Third time today a source-scanning test matched something
+legitimate.
+
+732 tests green.
