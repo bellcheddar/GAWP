@@ -15,7 +15,23 @@ struct Parser {
     var done: Bool { i >= t.count }
     var cur: Token? { done ? nil : t[i] }
     func peek(_ k: Int = 0) -> Token? { i + k < t.count ? t[i + k] : nil }
-    mutating func advance() -> Token { defer { i += 1 } ; return t[i] }
+    /// Consumes and returns the next token.
+    ///
+    /// Throwing rather than trapping. The first version returned `t[i]` with no
+    /// bounds check, so ANY unguarded call at end-of-input crashed the process
+    /// — `show at` was enough. A dozen call sites were unguarded. Making this
+    /// throw lets the compiler find all of them, and `unexpectedEnd` is also
+    /// the right answer semantically: `show at` is an incomplete statement, not
+    /// a wrong one, so constrained decoding treats it as a viable prefix.
+    mutating func advance() throws -> Token {
+        guard i < t.count else {
+            throw GrammarError.unexpectedEnd(
+                t.isEmpty ? "the statement is empty"
+                          : "the statement ends after \"\(t[t.count - 1].raw)\"")
+        }
+        defer { i += 1 }
+        return t[i]
+    }
 
     func isWord(_ s: String, at k: Int = 0) -> Bool { peek(k)?.lower == s }
 
@@ -121,10 +137,11 @@ struct Parser {
     mutating func parseObjectPhrase() throws -> ObjectPhrase {
         // Pronouns (GRAMMAR.md §5.3)
         if let c = cur, Vocab.pronouns.contains(c.lower) {
-            var ref = advance().lower
+            var ref = try advance().lower
             // `those sidechains`
             if let n = cur, Vocab.entityPhrases.contains(where: { $0.0 == n.lower }) {
-                ref += " " + advance().lower
+                let next = try advance().lower
+                ref += " " + next
             }
             return .reference(ref)
         }
@@ -160,7 +177,7 @@ struct Parser {
                let after = peek(2), Vocab.entityPhrases.contains(where: { $0.0 == after.lower })
                                     || Vocab.flagFilters.contains(after.lower) {
                 i += 1
-                let w = advance().lower
+                let w = try advance().lower
                 adjectives.append(Filter(kind: .flag, negated: true, canonical: w, operands: [w]))
                 continue
             }
@@ -168,7 +185,7 @@ struct Parser {
                   Vocab.entityPhrases.contains(where: { $0.0 == n.lower })
                   || Vocab.flagFilters.contains(n.lower)
                   || Vocab.entitySynonyms[n.lower] != nil else { break }
-            let w = advance().lower
+            let w = try advance().lower
             adjectives.append(Filter(kind: .flag, negated: false, canonical: w, operands: [w]))
         }
 
@@ -194,7 +211,7 @@ struct Parser {
         // Identifier list: `chains A and B`, `chains A, B or C`
         if entity == .chains || entity == .models || entity == .frames {
             while let c = cur, c.isIdentifierish || c.kind == .number {
-                np.list.append(advance().raw)
+                np.list.append(try advance().raw)
                 if let n = cur, n.kind == .comma { i += 1; continue }
                 if isWord("and") { np.listIsUnion = true; i += 1; continue }
                 if isWord("or") { np.listIsUnion = false; i += 1; continue }
@@ -216,7 +233,7 @@ struct Parser {
     /// Consumes greedily up to a modifier, filter or conjunction boundary.
     mutating func consumeName() throws -> String {
         var words: [String] = []
-        if let c = cur, c.lower == "the" { words.append(advance().raw) }
+        if let c = cur, c.lower == "the" { words.append(try advance().raw) }
         while let c = cur {
             if c.kind == .comma { break }
             // Conjunctions and comparatives are hard boundaries: `and` belongs to a
@@ -224,7 +241,7 @@ struct Parser {
             if ["and", "or", "than"].contains(c.lower) { break }
             if words.filter({ $0.lowercased() != "the" }).count > 0,
                modifierHead() != nil || filterHead() != nil { break }
-            words.append(advance().raw)
+            words.append(try advance().raw)
         }
         if words.isEmpty { throw GrammarError.unexpectedEnd("a name") }
         // A one-word name that is an entity synonym expands to its canonical form.
@@ -234,7 +251,7 @@ struct Parser {
         return words.joined(separator: " ")
     }
 
-    private mutating func skipArticlesCapturing(_ words: inout [String]) {
-        if let c = cur, c.lower == "the" { words.append(advance().raw) }
+    private mutating func skipArticlesCapturing(_ words: inout [String]) throws {
+        if let c = cur, c.lower == "the" { words.append(try advance().raw) }
     }
 }

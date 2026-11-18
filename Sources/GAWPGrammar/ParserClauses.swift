@@ -103,7 +103,7 @@ extension Parser {
             }
         }
         if Vocab.flagFilters.contains(c.lower) {
-            let w = advance().lower
+            let w = try advance().lower
             return Filter(kind: .flag, negated: negated, canonical: w, operands: [w])
         }
 
@@ -220,7 +220,7 @@ extension Parser {
 
         case "at":
             i += 1
-            let kindWord = advance().lower
+            let kindWord = try advance().lower
             guard let n = cur, n.kind == .number else {
                 throw GrammarError.expected("a member index", got: cur?.raw ?? "end")
             }
@@ -231,7 +231,7 @@ extension Parser {
         case "when":
             i += 1
             var words: [String] = []
-            while !done { words.append(advance().raw) }
+            while !done { words.append(try advance().raw) }
             let cond = words.joined(separator: " ")
             return Filter(kind: .when, negated: negated,
                           canonical: "when \(cond)", operands: [cond])
@@ -267,7 +267,7 @@ extension Parser {
                 }
             case "in", "bare-colour":
                 if head == "in" { i += 1 }
-                guard let colour = matchColour() else {
+                guard let colour = try matchColour() else {
                     throw GrammarError.expected("a colour", got: cur?.raw ?? "end")
                 }
                 out.append(Modifier(kind: .inColour, canonical: "in \(colour)", operands: [colour]))
@@ -333,17 +333,17 @@ extension Parser {
                                     operands: [a.text, b.text]))
             case "about":
                 i += 1
-                let axis = advance().raw
+                let axis = try advance().raw
                 out.append(Modifier(kind: .aboutAxis, canonical: "about \(axis)", operands: [axis]))
             case "for":
                 i += 1
                 var words: [String] = []
-                while !done { words.append(advance().raw) }
+                while !done { words.append(try advance().raw) }
                 let d = words.joined(separator: " ")
                 out.append(Modifier(kind: .forDuration, canonical: "for \(d)", operands: [d]))
             case "at":
                 i += 1
-                let size = advance().raw
+                let size = try advance().raw
                 out.append(Modifier(kind: .atSize, canonical: "at \(size)", operands: [size]))
             default:
                 return out
@@ -389,12 +389,17 @@ extension Parser {
     }
 
     /// Non-consuming colour lookahead.
+    ///
+    /// Swallows the error on purpose: a lookahead that runs past the end of
+    /// the statement has simply found no colour, which is a nil rather than a
+    /// failure. The caller is deciding whether a colour is there, not parsing
+    /// one.
     func colourAhead(_ k: Int) -> String? {
         var p = self; p.i += k
-        return p.matchColour()
+        return try? p.matchColour()
     }
 
-    mutating func matchColour() -> String? {
+    mutating func matchColour() throws -> String? {
         guard let c = cur else { return nil }
         if let legacy = Vocab.legacyColours[c.lower] { i += 1; return legacy }
         if c.raw.hasPrefix("#") { i += 1; return c.raw }
@@ -405,20 +410,20 @@ extension Parser {
         // modifier, and the canonical form keeps the word order the user typed.
         if Vocab.materials.contains(c.lower) {
             let save = i
-            let material = advance().lower
-            if let rest = matchColour() { return "\(material) \(rest)" }
+            let material = try advance().lower
+            if let rest = try matchColour() { return "\(material) \(rest)" }
             i = save
             return nil
         }
 
         if Vocab.steps.contains(c.lower), let n = peek(1),
            Vocab.hues.contains(n.lower) || Vocab.neutrals.contains(n.lower) {
-            let step = advance().lower, hue = advance().lower
+            let step = try advance().lower, hue = try advance().lower
             return "\(step) \(hue)"
         }
         if Vocab.hues.contains(c.lower) { i += 1; return c.lower }
         if Vocab.neutrals.contains(c.lower) {
-            let n = advance().lower
+            let n = try advance().lower
             if let p = cur, p.kind == .percent { i += 1; return "\(n) \(p.raw)" }
             return n
         }

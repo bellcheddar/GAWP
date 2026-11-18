@@ -21,6 +21,8 @@ func usage() -> Never {
       validate                 read statements on stdin, verify each is canonical
       convert <file.pml>       translate a PyMOL script to canonical GAWP
       automaton [out.json]     export the decoding automaton (LLM.md §2)
+      constrain [n]            sample n parser-constrained statements (task 3.1)
+      allowed <prefix…>        words that may legally follow a prefix
       cif <file.cif|.bcif>     parse a structure and report what was read
       select <file> <phrase>   resolve a selection against a structure
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
@@ -549,6 +551,56 @@ do {
         // Waters must be unbonded.
         let wat = (0..<bs.atomCount).filter { bs.residue(ofAtom: $0).compID == "HOH" }
         print("  water bonds    \(wat.reduce(0) { $0 + bt.valence(of: $1) }) (must be 0)")
+
+    case "allowed":
+        let prefix = rest
+        let words = Continuations.allowed(after: prefix).sorted()
+        print("prefix: \(prefix.joined(separator: " ").isEmpty ? "<empty>" : prefix.joined(separator: " "))")
+        print("may end here: \(Continuations.mayEnd(prefix))")
+        print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
+
+    case "constrain":
+        let n = rest.compactMap { Int($0) }.first ?? 1000
+        // Open classes the grammar accepts freely: the decoder is given a
+        // plausible value rather than enumerating them.
+        let accessions = ["1ubq", "2rh1", "4hhb", "1crn"]
+        let ligands = ["ATP", "HEM", "CAU", "NAD"]
+        let chains = ["A", "B", "C"]
+        var rng = SystemRandomNumberGenerator()
+        var produced: [String] = []
+        var failures = 0
+        for _ in 0..<n {
+            let words = Continuations.randomStatement(
+                using: &rng,
+                placeholder: { last in
+                    switch last {
+                    case "load", "fetch": accessions.randomElement()
+                    case "chain", "chains": chains.randomElement()
+                    case "of", "from", "between", "named": ligands.randomElement()
+                    case "above", "below", "than": String(Int.random(in: 1...90))
+                    case "to": String(Int.random(in: 1...400))
+                    default: nil
+                    }
+                })
+            if let words { produced.append(words.joined(separator: " ")) }
+            else { failures += 1 }
+        }
+        // Every produced statement went through the parser at every step, so
+        // the validity check below must come back clean by construction.
+        var invalid: [String] = []
+        for line in produced {
+            if (try? Canon.parse(line)) == nil { invalid.append(line) }
+        }
+        print("sampled \(n), produced \(produced.count), abandoned \(failures)")
+        print("valid \(produced.count - invalid.count)/\(produced.count) = "
+              + String(format: "%.2f%%",
+                       produced.isEmpty ? 0
+                        : 100.0 * Double(produced.count - invalid.count)
+                          / Double(produced.count)))
+        for line in invalid.prefix(5) { print("  INVALID  \(line)") }
+        if rest.contains("--print") {
+            for line in produced.prefix(12) { print("  \(line)") }
+        }
 
     case "diff":
         guard let path = rest.first else { usage() }

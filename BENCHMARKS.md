@@ -530,3 +530,42 @@ real window, which a headless test cannot provide. Task 2.16's criterion —
 G2 passes on the measured lines only. Blocking Phase 3 on a 0.5 ms line that
 requires a GUI session would be disproportionate, so this is recorded as the
 one open item rather than treated as a gate failure.
+
+### 2026-11-17 — Phase 3 task 3.1: constrained decoding, measured before training
+
+| Mask | Random decodes | Parse validity |
+|---|---|---|
+| Phase 1 automaton (8 states, word-level) | 2,000 accepted walks | **35%** (1,299 failed) |
+| **Parser-derived continuations** | **10,000** | **100%** (9,721 produced, 279 abandoned) |
+
+The first row is why the second exists, and it is exactly what "measured before
+training" is for. The Phase 1 automaton was built to ACCEPT the `GRAMMAR.md` §12
+corpus — a necessary condition and nowhere near a sufficient one. Eight states
+cannot track filter arity, verb-specific expectations or modifier order, so it
+admits a great deal the grammar rejects. As a constrained-decoding mask it would
+have let the model emit invalid canonical output two times in three.
+
+So the mask is derived from the **parser**, which makes 100% validity true by
+construction rather than approximated, and applies the same rule the automaton
+export already follows: anything derived from the live grammar cannot drift from
+it. The mechanism rests on one property of the existing errors — a parse that
+fails at end-of-input is an INCOMPLETE statement while one that fails on a real
+token is a WRONG one, and `GrammarError` already distinguishes them.
+
+**279 of 10,000 walks (2.8%) were abandoned**: the prefix was judged viable but
+had no legal continuation and could not end. That is a mask imperfection, not a
+validity failure, and it is recorded rather than hidden — a real decoder would
+either backtrack or look one step further ahead.
+
+**A crash the decoder found by fuzzing the parser.** `advance()` returned `t[i]`
+with no bounds check, so any unguarded call at end-of-input killed the process;
+a dozen call sites were unguarded and `show at` was enough to trigger one.
+Making it throw let the compiler find every site, and `unexpectedEnd` is also
+the semantically right answer: `show at` is an incomplete statement, not a wrong
+one, so constrained decoding now treats it as a viable prefix.
+
+Note on the continuation counts: `show the` offers 189 words, which looks loose
+but is honest. The grammar accepts arbitrary NAMES as an open class, so
+`show the about` really does parse — as showing a thing called "about". An open
+class cannot be constrained, and pretending otherwise would make the mask wrong
+rather than tighter.
