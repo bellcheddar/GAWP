@@ -320,3 +320,6 @@ that distinction auditable.
 | 2026-11-17 | Translator runs on GPU via MLX, **not** ANE |
 | 2026-11-17 | Eval suite re-run after 4-bit quantisation |
 | 2026-11-17 | Model version stamped into every authored script |
+| 2026-11-18 | Constrained decoding is a REPAIR, not a generation mode: decode free, mask only what the grammar rejects |
+| 2026-11-18 | `ask:`/`refuse:` are a channel the grammar does not govern and are exempt from the mask |
+
