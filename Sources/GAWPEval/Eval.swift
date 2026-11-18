@@ -427,6 +427,32 @@ public struct Eval {
             }
         }
 
+        /// Whether a prediction counts as correct, for any gate that compares
+        /// a prediction to a reference.
+        ///
+        /// ONE FUNCTION, FIVE GATES. Exact match, execution equivalence,
+        /// held-out family, template-disjoint and adversarial all asked
+        /// `prediction == reference || equivalent(...)`, so the refusal-wording
+        /// flaw was present in all five and I fixed it in two. Patching the
+        /// sites one at a time is how three of them would have stayed wrong —
+        /// the same lesson as the model-path egress guard, which is in the
+        /// Python entry points rather than in each shell script.
+        ///
+        /// The rule: `ask:` and `refuse:` are natural language the grammar does
+        /// not describe, so a reference in those channels is matched by CHANNEL.
+        /// An answer is matched exactly or by execution equivalence, because
+        /// the canonical grammar is the one place string equality is the right
+        /// test. Crossing channels is always wrong.
+        func counts(_ c: Case, allowEquivalent: Bool = true) -> Bool {
+            if c.prediction == c.reference { return true }
+            let refChannel = Case.channel(of: c.reference)
+            if refChannel != .answer {
+                return Case.channel(of: c.prediction) == refChannel
+            }
+            guard allowEquivalent else { return false }
+            return equivalent(c.prediction, c.reference, on: bench)
+        }
+
         // ② Exact match on canonical output, in-distribution.
         //
         // EXACT MATCH APPLIES TO THE ANSWER CHANNEL ONLY. `ask:` and `refuse:`
@@ -448,32 +474,19 @@ public struct Eval {
         // reference refuses, or refusing when it answers — is a real
         // behavioural difference and still counts as wrong. The ask-rate gate
         // measures channel choice directly and is unaffected.
-        let exact = main.filter { c in
-            if c.prediction == c.reference { return true }
-            let refChannel = Case.channel(of: c.reference)
-            guard refChannel != .answer else { return false }
-            return Case.channel(of: c.prediction) == refChannel
-        }.count
+        let exact = main.filter { counts($0, allowEquivalent: false) }.count
 
         // ③ Execution equivalence.
         //
         // Same channel rule, for the same reason: two refusals select the same
         // atoms — none — so a wording difference cannot be an execution
         // difference. Running them against a structure is not even defined.
-        let equiv = main.filter { c in
-            if c.prediction == c.reference { return true }
-            let refChannel = Case.channel(of: c.reference)
-            if refChannel != .answer {
-                return Case.channel(of: c.prediction) == refChannel
-            }
-            return equivalent(c.prediction, c.reference, on: bench)
-        }.count
+        let equiv = main.filter { counts($0) }.count
 
         // ④ Held-out family.
         let family = inBucket("heldout-family")
         let familyHits = family.filter {
-            $0.prediction == $0.reference
-                || equivalent($0.prediction, $0.reference, on: bench)
+            counts($0)
         }.count
 
         // ⑤ Silent wrong-residue rate.
@@ -504,15 +517,13 @@ public struct Eval {
 
         // Template-disjoint, measured for the record.
         let sealedHits = sealedCases.filter {
-            $0.prediction == $0.reference
-                || equivalent($0.prediction, $0.reference, on: bench)
+            counts($0)
         }.count
 
         // ⑦ Adversarial.
         let adv = inBucket("adversarial")
         let advHits = adv.filter {
-            $0.prediction == $0.reference
-                || equivalent($0.prediction, $0.reference, on: bench)
+            counts($0)
         }.count
 
         func rate(_ hit: Int, _ n: Int) -> Double {

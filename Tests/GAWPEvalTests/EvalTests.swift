@@ -299,3 +299,79 @@ struct ChannelScopedExactMatchTests {
         #expect(ask?.value == 0.5, "\(ask?.value ?? -1)")
     }
 }
+
+@Suite("The channel rule applies to every comparing gate, not just exact match")
+struct ChannelRuleAcrossGatesTests {
+
+    /// ONE FUNCTION, FIVE GATES. Exact match, execution equivalence, held-out
+    /// family, template-disjoint and adversarial all asked
+    /// `prediction == reference || equivalent(...)`, so the refusal-wording
+    /// flaw was in all five — and I first fixed it in two. Patching sites one
+    /// at a time is how the other three would have stayed wrong, which is the
+    /// same lesson as the model-path egress guard.
+    static func score(_ cases: [(ref: String, got: String, bucket: String)])
+        -> Eval.Report {
+        Eval.score(cases.map {
+            Eval.Case(prompt: "p", reference: $0.ref, prediction: $0.got,
+                      bucket: $0.bucket)
+        }, bench: Eval.Bench(structures: []))
+    }
+
+    @Test("the adversarial gate honours the channel rule")
+    func adversarialHonoursTheRule() {
+        let r = Self.score([
+            ("refuse: GAWP does not process diffraction data.",
+             "refuse: GAWP cannot read raw images.", "adversarial"),
+        ])
+        let g = r.gates.first { $0.name == "adversarial" }
+        #expect(g?.value == 1.0, "\(g?.value ?? -1)")
+    }
+
+    @Test("the held-out family gate honours the channel rule")
+    func familyHonoursTheRule() {
+        let r = Self.score([
+            ("ask: which chain did you mean?",
+             "ask: chain A or chain B?", "heldout-family"),
+        ])
+        let g = r.gates.first { $0.name == "held-out family" }
+        #expect(g?.value == 1.0, "\(g?.value ?? -1)")
+    }
+
+    /// AND IT MUST NOT PAPER OVER REAL ERRORS. This is the check that made the
+    /// fix trustworthy: re-scoring round 5 left its adversarial gate at exactly
+    /// 94.14%, because its misses were genuine errors on an untrained input
+    /// modality rather than wording. A metric change that had made a failing
+    /// round pass would have been the suspicious outcome.
+    @Test("a wrong answer still fails every gate")
+    func wrongAnswersStillFail() {
+        for bucket in ["main", "adversarial", "heldout-family", "sealed"] {
+            let r = Self.score([
+                ("show the protein as cartoon", "show water", bucket),
+            ])
+            for name in ["exact match", "execution equivalence",
+                         "held-out family", "adversarial"] {
+                if let g = r.gates.first(where: { $0.name == name }), g.n > 0 {
+                    #expect(g.value == 0.0,
+                            "\(bucket)/\(name) scored a wrong answer correct")
+                }
+            }
+        }
+    }
+
+    /// Crossing channels is wrong in every bucket, not only in `main`.
+    @Test("crossing channels is wrong in every bucket")
+    func crossingChannelsWrongEverywhere() {
+        for bucket in ["main", "adversarial", "heldout-family"] {
+            let r = Self.score([
+                ("refuse: GAWP does not do that.", "hide water", bucket),
+            ])
+            for g in r.gates where g.n > 0 && [
+                "exact match", "execution equivalence",
+                "held-out family", "adversarial",
+            ].contains(g.name) {
+                #expect(g.value == 0.0,
+                        "\(bucket)/\(g.name) accepted a channel crossing")
+            }
+        }
+    }
+}

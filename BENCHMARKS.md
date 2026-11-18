@@ -3606,3 +3606,47 @@ comparison.** "Does r6 pass §6" is well posed. "Is r6 better than r4" is not,
 across different corpora — and I spent part of this round trying to make that
 second question carry weight it cannot bear. Round 4 remains the shipping model
 until something passes all seven on its own terms.
+
+### 2026-11-18 — One function, five gates: I had fixed the flaw in two of them
+
+The refusal-wording flaw was not confined to exact match. Five gates asked the
+same question — `prediction == reference || equivalent(...)` — so all five had
+it, and **I fixed two and moved on**: exact match and execution equivalence.
+Held-out family, template-disjoint and adversarial were still comparing refusal
+strings.
+
+Patching sites one at a time is how the other three would have stayed wrong.
+It is the same lesson as the model-path egress guard, which went into the Python
+entry points rather than into each shell script: when the same question is asked
+in five places, the fix belongs in one function.
+
+All five now call `counts(_:)`. The rule in one place: `ask:` and `refuse:` are
+matched **by channel** because the grammar does not describe them; an answer is
+matched exactly or by execution equivalence, because the canonical grammar is
+the one place string equality is the right test; and crossing channels is always
+wrong.
+
+**The two checks that made the fix trustworthy:**
+
+- **r4 re-scores unchanged** — all seven still pass. Template-disjoint moved
+  91.14% → 92.43%, which is the fix working on a *reported* metric rather than a
+  gated one.
+- **r5's adversarial stayed at exactly 94.14%.** Its misses were genuine errors
+  on an untrained input modality, not wording. A metric change that had made a
+  failing round pass would have been the suspicious outcome, and this one did
+  not.
+
+| | r4 | r5 (re-scored) |
+|---|----|----------------|
+| grammar validity | 100.00% PASS | 100.00% PASS |
+| exact match | 99.86% PASS | 99.86% PASS |
+| execution equivalence | 99.86% PASS | 99.86% PASS |
+| held-out family | 100.00% PASS | 100.00% PASS |
+| silent wrong-residue | 0.00% PASS | **0.89% FAIL** |
+| ask-rate | 100.00% PASS | 100.00% PASS |
+| adversarial | 95.29% PASS | **94.14% FAIL** |
+
+Round 4 remains the shipping model. r5's two real failures are the generator ③
+allocation, which round 6 is retesting.
+
+660 tests green.
