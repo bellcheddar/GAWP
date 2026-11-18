@@ -659,6 +659,71 @@ do {
         print("may end here: \(Continuations.mayEnd(prefix))")
         print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
 
+    case "plan":
+        // Task 3.13 end to end. `Planner.swift` built the architecture with the
+        // model INJECTED; this wires the real 16 GB checkpoint to that seam
+        // through `ml/eval/planner_server.py`, so MLX still never enters Swift.
+        //
+        // The acceptance criterion is "multi-step request yields a REVIEWABLE
+        // SCRIPT, never direct mutation", and that is enforced by type rather
+        // than by discipline: `Plan` has no `apply()`, `plan()` takes no scene,
+        // and this command prints the script. There is nothing here that could
+        // mutate anything even if it tried.
+        guard let request = rest.first(where: { !$0.hasPrefix("--") }) else {
+            print("usage: gawp-cli plan \"<multi-step request>\"", to: &stdErr)
+            exit(2)
+        }
+        let modelPath = "models/planner_qwen3-30b-a3b_4bit"
+        let server = Process()
+        server.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        server.currentDirectoryURL = URL(fileURLWithPath: "ml")
+        server.arguments = ["uv", "run", "python", "eval/planner_server.py",
+                            "--model", modelPath]
+        var env = ProcessInfo.processInfo.environment
+        env["UV_PROJECT_ENVIRONMENT"] = env["UV_PROJECT_ENVIRONMENT"]
+            ?? (env["HOME"].map { $0 + "/.gawp-venv/ml" } ?? "")
+        env["UV_PYTHON_PREFERENCE"] = "only-managed"
+        env["TOKENIZERS_PARALLELISM"] = "false"
+        server.environment = env
+        let toServer = Pipe(), fromServer = Pipe()
+        server.standardInput = toServer
+        server.standardOutput = fromServer
+        try server.run()
+
+        // `Planner.Complete` is `@Sendable`, so the pipe state cannot live in
+        // main-actor locals captured by the closure. It goes in a small class
+        // instead — the same shape the recorded transport in the connector
+        // tests uses, and for the same reason.
+        let link = PlannerLink(to: toServer, from: fromServer)
+        // Wait for the load to finish rather than guessing from a timeout.
+        guard link.readLine() == "READY" else {
+            print("planner failed to load", to: &stdErr)
+            exit(1)
+        }
+
+        let planner = Planner(
+            model: modelPath,
+            context: Planner.Context.current(),
+            complete: { prompt in link.complete(prompt) })
+
+        let plan = planner.plan(request)
+        link.close()
+        server.terminate()
+
+        if let problem = plan.problem {
+            print("no script — \(problem)", to: &stdErr)
+            exit(1)
+        }
+        print("# planned by \(plan.authoredWith), REVIEW BEFORE RUNNING")
+        for line in plan.script { print(line) }
+        // Drift is reported, not hidden: a plan full of normalisations works
+        // but says the prompt is not teaching the vocabulary well.
+        for n in plan.normalised {
+            print("normalised  \"\(n.from)\" → \"\(n.to)\"", to: &stdErr)
+        }
+        print("\n\(plan.steps.count) step(s), reviewable: "
+              + "\(plan.isReviewable)", to: &stdErr)
+
     case "mask-server":
         // A long-lived mask server for a constrained decoder.
         //
@@ -1097,3 +1162,51 @@ struct StdErr: TextOutputStream {
     }
 }
 var stdErr = StdErr()
+
+/// Line-oriented bridge to `ml/eval/planner_server.py`.
+///
+/// `@unchecked Sendable` because the CLI drives it from one thread: the plan is
+/// requested, awaited and printed in sequence. Marking it so is a statement
+/// that the single-threaded use is the invariant, not an invitation to share it.
+final class PlannerLink: @unchecked Sendable {
+    /// Stands in for newlines, since the pipe is line-oriented and a plan is
+    /// inherently multi-line.
+    static let unitSep = "\u{1f}"
+
+    private let toServer: Pipe
+    private let fromServer: Pipe
+    private var buffer = Data()
+
+    init(to toServer: Pipe, from fromServer: Pipe) {
+        self.toServer = toServer
+        self.fromServer = fromServer
+    }
+
+    func readLine() -> String? {
+        while true {
+            if let i = buffer.firstIndex(of: UInt8(ascii: "\n")) {
+                let line = buffer[buffer.startIndex..<i]
+                buffer.removeSubrange(buffer.startIndex...i)
+                return String(data: line, encoding: .utf8)
+            }
+            let chunk = fromServer.fileHandleForReading.availableData
+            // Empty means the server closed: a nil completion, which
+            // `Planner.plan` reports as `notUnderstood` rather than inventing
+            // a plan.
+            if chunk.isEmpty { return nil }
+            buffer.append(chunk)
+        }
+    }
+
+    func complete(_ prompt: String) -> String? {
+        let flat = prompt.replacingOccurrences(of: "\n", with: Self.unitSep)
+        guard let data = (flat + "\n").data(using: .utf8) else { return nil }
+        toServer.fileHandleForWriting.write(data)
+        guard let reply = readLine() else { return nil }
+        return reply.replacingOccurrences(of: Self.unitSep, with: "\n")
+    }
+
+    func close() {
+        toServer.fileHandleForWriting.closeFile()
+    }
+}

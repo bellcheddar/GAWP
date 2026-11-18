@@ -44,6 +44,9 @@ public struct Planner: Sendable {
         public let styles: [String]
         public let colours: [String]
         public let filters: [String]
+        /// What `measure` accepts. A closed set, so naming it in the prompt
+        /// prevents a whole class of invented statement.
+        public let measurables: [String]
         /// Tool schemas: what can be resolved and by which resolver. §2 job ②
         /// is deliberately NOT a model job, so the planner is told what it may
         /// ask for rather than invited to recall facts.
@@ -68,6 +71,7 @@ public struct Planner: Sendable {
                     styles: GrammarVocabulary.styles,
                     colours: GrammarVocabulary.hues,
                     filters: GrammarVocabulary.filterKeywords,
+                    measurables: GrammarVocabulary.measurables,
                     tools: [
                         ToolSchema(name: "sifts", resolves: "PDB ↔ UniProt numbering",
                                    returns: "a residue mapping"),
@@ -95,15 +99,80 @@ public struct Planner: Sendable {
             Styles: \(styles.joined(separator: ", "))
             Colours: \(colours.joined(separator: ", "))
             Filters: \(filters.joined(separator: ", "))
+            `measure` accepts ONLY: \(measurables.joined(separator: ", "))
             Named already: \(known.isEmpty ? "(nothing)" : known.joined(separator: ", "))
 
             Tools that can resolve facts for you:
             \(tools.map { "  \($0.name): \($0.resolves) → \($0.returns)" }
                 .joined(separator: "\n"))
 
-            Never invent a residue number, chain id or ligand code. If a step
-            needs one you do not have, ask for it instead of guessing.
+            A statement is VERB + ENTITY + modifiers. A style is never an
+            entity: write `show the protein as cartoon`, never `show cartoon`.
+            That one confusion was the planner's first real failure — the
+            vocabulary lists were in context and it still used a style where an
+            entity belongs, because a list of words does not show their SHAPE.
+
+            Worked example, GRAMMAR.md §12.1's ligand-site figure:
+
+              show the protein as cartoon in light grey, 60% transparent
+              show ATP as sticks with yellow carbons
+              show sidechains within 4.5 Å of ATP as sticks with cyan carbons
+              measure hydrogen bonds between ATP and those sidechains
+              look at ATP
+
+            Note what the example teaches that a word list cannot: the entity
+            comes straight after the verb, `as <style>` and `in <colour>` are
+            modifiers that follow it, a filter like `within 4.5 Å of ATP`
+            attaches to the entity, and a later step can refer back to an
+            earlier selection.
+
+            Shapes that are easy to get wrong, each one a mistake the planner
+            has actually made:
+
+              name a selection   `call that the pocket`      (NOT `label … as "pocket"`)
+              refer back         `those sidechains`, `that`, `them`
+              label something    `label the pocket`          (takes no `as`)
+              distances          `5 Å`                       (NOT `5.0 Å`, not `angstroms`)
+
+            There are NO QUOTED STRINGS anywhere in the language. A name is
+            bare words, introduced by `call that`.
+
+            A NAME MUST BE DEFINED BEFORE IT IS USED, in an earlier step. Steps
+            run in order, so this is wrong:
+
+              show the pocket as sticks            ← nothing has defined it
+
+            and this is right:
+
+              select sidechains within 4.5 Å of ATP
+              call that the pocket
+              show the pocket as sticks with cyan carbons
+
+            Only the names listed above as "Named already" exist without a
+            `call that` step of your own.
+
+            Never invent a residue number, chain id, ligand code OR PDB
+            ACCESSION. If a step needs one you do not have, ask for it instead
+            of guessing.
+
+            Do not emit a `load` step at all unless the request names a
+            specific structure. The example above deliberately has none: when
+            it did, the planner copied the example's own `1abc` into a real
+            plan — a FABRICATED ACCESSION that parsed cleanly and would have
+            loaded the wrong protein. A few-shot example leaks its literals,
+            so this one carries none to leak.
             """
+        }
+    }
+
+    /// A step the planner wrote non-canonically, with what the grammar made
+    /// of it.
+    public struct Normalisation: Sendable, Equatable {
+        public let from: String
+        public let to: String
+        public init(from: String, to: String) {
+            self.from = from
+            self.to = to
         }
     }
 
@@ -125,6 +194,13 @@ public struct Planner: Sendable {
         /// The planner model, for the §7 stamp. A plan always has one: unlike
         /// canonical input, a plan is by definition authored.
         public let authoredWith: String
+
+        /// Steps the planner wrote non-canonically, and what they became.
+        ///
+        /// Kept so planner drift is VISIBLE. A plan with many of these is
+        /// working, but its prompt is not teaching the vocabulary well — and
+        /// that is worth seeing rather than silently absorbing.
+        public var normalised: [Normalisation] = []
 
         public enum Problem: Sendable, Equatable {
             /// A step needed a fact the planner was told not to invent.
@@ -188,12 +264,27 @@ public struct Planner: Sendable {
     /// Parses and VALIDATES the planner's output.
     static func parse(_ raw: String, request: String, model: String,
                       known: Set<String>) -> Plan {
+        // Names the PLAN defines, which grow as its steps are read.
+        //
+        // This was a real bug, and it made the most natural multi-step shape
+        // impossible: `known` was a `let`, so a `call that the pocket` step
+        // never made `the pocket` available to a later step, and every plan
+        // that defined and then used a name was rejected. The worked example in
+        // the preamble demonstrates exactly that shape, so the planner was
+        // following its instructions and being refused for it.
+        //
+        // `Session.execute` already does this at RUN time — `names[name] =
+        // prior` on a `.call` verb — so the planner was simply not modelling
+        // the semantics the runtime has. Mirrored here rather than reimplemented
+        // differently.
+        var known = known
         let lines = raw.components(separatedBy: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
 
         var steps: [Step] = []
         var rationale: String?
+        var normalised: [Normalisation] = []
 
         for line in lines {
             if line.hasPrefix("ask:") {
@@ -219,12 +310,27 @@ public struct Planner: Sendable {
                             problem: .invalidStep(line, reason: "does not parse"),
                             authoredWith: model)
             }
-            guard s.render() == line else {
-                return Plan(request: request, steps: [],
-                            problem: .invalidStep(
-                                line, reason: "not canonical — parses as "
-                                            + "\"\(s.render())\""),
-                            authoredWith: model)
+            // NORMALISE, do not reject.
+            //
+            // This guard used to fail the whole plan when a step parsed but was
+            // not already canonical. It was defensible — the planner is handed
+            // the exact vocabulary, so `gray` for `grey` means it ignored its
+            // instructions — but the failure mode was wrong: a four-step plan
+            // was discarded because one distance came back as `5.0 Å` instead
+            // of `5 Å`. The user got nothing, for a difference the parser had
+            // already resolved.
+            //
+            // `LLM.md` §3 settles it: the planner "only decides WHAT, with the
+            // grammar and translator guaranteeing syntax". Normalising IS the
+            // grammar guaranteeing syntax. And the user reviews the canonical
+            // rendering either way, so normalising never shows them something
+            // worse than rejection would have — it shows them something.
+            //
+            // The diagnostic value is kept rather than discarded: each
+            // normalisation is recorded, so planner drift stays visible instead
+            // of being silently absorbed.
+            if s.render() != line {
+                normalised.append(Normalisation(from: line, to: s.render()))
             }
             // The same check the command layer makes: a bare name the session
             // does not know is not executable, and a plan built on one would
@@ -236,6 +342,11 @@ public struct Planner: Sendable {
                                             + "which nothing has defined"),
                             authoredWith: model)
             }
+            // A `call that <name>` step defines that name for the steps after
+            // it, exactly as `Session.execute` does.
+            if s.verb == .call, let name = s.object?.text {
+                known.insert(name)
+            }
             steps.append(Step(statement: s,
                               rationale: rationale ?? "no rationale given"))
             rationale = nil
@@ -245,7 +356,9 @@ public struct Planner: Sendable {
             return Plan(request: request, steps: [],
                         problem: .notUnderstood(raw), authoredWith: model)
         }
-        return Plan(request: request, steps: steps, problem: nil,
-                    authoredWith: model)
+        var plan = Plan(request: request, steps: steps, problem: nil,
+                        authoredWith: model)
+        plan.normalised = normalised
+        return plan
     }
 }

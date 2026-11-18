@@ -2872,3 +2872,77 @@ does not, the lever is somewhere else, and that is the more valuable finding.
 Logging to W&B project `gawp` as run `gawp_qwen3-1.7b_250k_r5` (authorised
 2026-11-17). `ml/data/` and `ml/out/` are git-ignored, so neither the corpus nor
 the adapter enters the repository.
+
+### 2026-11-18 — Task 3.13 wired end to end, and two bugs it exposed
+
+The planner's architecture was built earlier with the model **injected**, and
+the weights deliberately not downloaded. Now they are, so this closes the seam:
+`ml/eval/planner_server.py` loads the 16 GB checkpoint once and answers prompts
+over a pipe, mirroring `mask-server`, so **MLX still never enters Swift**.
+`gawp-cli plan "<request>"` drives it through the real `Planner`.
+
+**The criterion is met.** `LLM.md` §3: "multi-step request yields a reviewable
+script, never direct mutation."
+
+```
+$ gawp-cli plan "make a publication figure of the ATP site: show the protein
+                 faintly, highlight the pocket residues, and put the ligand
+                 in sticks"
+normalised  "select residues within 5.0 Å of the ligand"
+          → "select residues within 5 Å of the ligand"
+
+6 step(s), reviewable: true
+# planned by models/planner_qwen3-30b-a3b_4bit, REVIEW BEFORE RUNNING
+show the protein as cartoon in light grey, 60% transparent
+select residues within 5 Å of the ligand
+call that the pocket residues
+show the pocket residues as sticks with cyan carbons
+show the ligand as sticks with yellow carbons
+look at the ligand
+```
+
+Enforced by type, not discipline: `Plan` has no `apply()` and `plan()` takes no
+scene, so nothing in this path could mutate anything if it tried.
+
+#### What running it for real found
+
+Four prompt gaps and **two genuine bugs**, in that order — and the order
+matters, because three successive prompt fixes produced the *same* rejection,
+which is what pointed at the parser rather than the model.
+
+**Bug 1 — `known` was a `let`, so multi-step planning was impossible.** A
+`call that the pocket` step never made `the pocket` available to a later step,
+and every plan that defined a name and then used it was rejected. That is the
+most natural multi-step shape, and the worked example in the planner's own
+preamble demonstrates exactly it — so the model was following its instructions
+and being refused for doing so. `Session.execute` already did this at run time
+(`names[name] = prior` on a `.call` verb); the planner simply was not modelling
+semantics the runtime already had.
+
+**Bug 2 — rejecting non-canonical steps discarded correct plans.** A six-step
+plan was failed whole because one distance came back as `5.0 Å`. §3 settles it:
+the planner "only decides *what*, with the grammar and translator guaranteeing
+syntax" — normalising **is** the grammar guaranteeing syntax. The user reviews
+the canonical rendering either way, so normalising never shows them anything
+worse than rejection would have; it shows them something. The diagnostic value
+is kept rather than thrown away: every normalisation is **recorded and
+reported**, so planner drift stays visible instead of being absorbed.
+
+#### The prompt gaps, which were real
+
+- `show cartoon` — a style used as an entity, with the vocabulary lists in
+  context. **A word list cannot teach shape**, so a worked example was added.
+- `measure distances from the ligand to …` — `measure` takes a **closed set** of
+  ten quantities that the prompt never named. Now exposed as
+  `GrammarVocabulary.measurables`, read from the live table like everything else.
+- `label those residues as "pocket"` — there are no quoted strings anywhere in
+  the language; a name is introduced by `call that`.
+- **`load 1abc` — a fabricated accession copied straight out of my own worked
+  example.** It parsed cleanly and would have loaded the wrong protein. A
+  few-shot example leaks its literals, so the example now carries none to leak,
+  and PDB accessions were added to the never-invent list.
+
+That last one is the one worth remembering: the example I wrote to prevent
+hallucination caused one.
+
+629 tests green.

@@ -91,18 +91,102 @@ struct PlannerTests {
     /// paraphrase the TRANSLATOR handles, not a verb), so it exercised the
     /// does-not-parse branch instead and the test proved nothing about
     /// canonicality.
-    @Test("a parseable but non-canonical step is rejected")
-    func nonCanonicalRejected() {
+    /// BEHAVIOUR CHANGED, deliberately. This test used to assert that a
+    /// parseable but non-canonical step FAILED THE WHOLE PLAN. That was
+    /// defensible — the planner is handed the exact vocabulary, so `gray` for
+    /// `grey` means it ignored its instructions — but the failure mode was
+    /// wrong: a six-step plan was discarded because one distance came back as
+    /// `5.0 Å`, and the user got nothing for a difference the parser had
+    /// already resolved.
+    ///
+    /// `LLM.md` §3 settles it: the planner "only decides *what*, with the
+    /// grammar and translator guaranteeing syntax". Normalising IS the grammar
+    /// guaranteeing syntax, and the user reviews the canonical rendering either
+    /// way — so normalising never shows them anything worse than rejection
+    /// would have. It shows them something.
+    ///
+    /// The diagnostic value is kept rather than thrown away: every
+    /// normalisation is recorded, so planner drift stays visible.
+    @Test("a parseable but non-canonical step is normalised, and the drift recorded")
+    func nonCanonicalNormalised() {
         for line in ["select residues within 5 angstroms of ATP",
                      "hide waters",
-                     "color the protein in gray"] {
+                     "colour the protein in gray"] {
             let plan = Self.planner(line).plan("show me the fold")
-            #expect(!plan.isReviewable, "\(line) was accepted")
-            guard case .invalidStep(_, let reason)? = plan.problem else {
-                Issue.record("expected invalidStep for \(line)"); continue
-            }
-            #expect(reason.contains("not canonical"), "\(line): \(reason)")
+            #expect(plan.isReviewable, "\(line) was rejected, not normalised")
+            #expect(plan.problem == nil)
+            // The step the user reviews is canonical.
+            let rendered = plan.script.joined(separator: " · ")
+            #expect(rendered != line,
+                    "\(line) was accepted unchanged rather than normalised")
+            #expect(try! Canon.parse(plan.script[0]).render() == plan.script[0],
+                    "\(plan.script[0]) is not canonical")
+            // And the drift is reported rather than absorbed.
+            #expect(plan.normalised.count == 1,
+                    "\(line) recorded \(plan.normalised.count) normalisations")
+            #expect(plan.normalised.first?.from == line)
         }
+    }
+
+    /// THE BUG THAT MADE MULTI-STEP PLANNING IMPOSSIBLE.
+    ///
+    /// `known` was a `let`, so a `call that the pocket` step never made
+    /// `the pocket` available to a later step — and every plan that defined a
+    /// name and then used it was rejected. That is the most natural multi-step
+    /// shape there is, and the worked example in the planner's own preamble
+    /// demonstrates exactly it, so the model was following its instructions
+    /// and being refused for doing so.
+    ///
+    /// `Session.execute` already did this at RUN time (`names[name] = prior`
+    /// on a `.call` verb), so the planner was simply not modelling semantics
+    /// the runtime already had.
+    ///
+    /// Found by running the real 30B planner end to end rather than by
+    /// reasoning about the code: three successive prompt fixes all produced the
+    /// same rejection, which is what pointed at the parser instead of the
+    /// model.
+    @Test("a name defined by an earlier step is usable by a later one")
+    func callThatDefinesAName() {
+        let script = """
+        select sidechains within 4.5 Å of ATP
+        call that the pocket
+        show the pocket as sticks with cyan carbons
+        """
+        let plan = Self.planner(script).plan("highlight the ATP site")
+        #expect(plan.isReviewable,
+                "\(String(describing: plan.problem))")
+        #expect(plan.steps.count == 3)
+        #expect(plan.script.last == "show the pocket as sticks with cyan carbons")
+    }
+
+    /// And the scoping is ORDERED: using a name before the step that defines it
+    /// must still fail, or the check would be worthless.
+    @Test("a name used before it is defined is still rejected")
+    func orderStillMatters() {
+        let script = """
+        show the pocket as sticks
+        select sidechains within 4.5 Å of ATP
+        call that the pocket
+        """
+        let plan = Self.planner(script).plan("highlight the site")
+        #expect(!plan.isReviewable, "forward reference was accepted")
+        guard case .invalidStep(_, let reason)? = plan.problem else {
+            let got = "expected invalidStep, got "
+                    + "\(String(describing: plan.problem))"
+            Issue.record("\(got)")
+            return
+        }
+        #expect(reason.contains("nothing has defined"), "\(reason)")
+    }
+
+    /// An already-canonical step records NO normalisation, or the signal would
+    /// be noise — every plan would look like it had drifted.
+    @Test("a canonical step records no normalisation")
+    func canonicalRecordsNothing() {
+        let plan = Self.planner("hide water").plan("tidy it up")
+        #expect(plan.isReviewable)
+        #expect(plan.normalised.isEmpty,
+                "\(plan.normalised) recorded for a canonical step")
     }
 
     /// And a line the parser rejects outright takes the other branch, with the

@@ -56,4 +56,13 @@ public enum GrammarVocabulary {
 
     /// Filter keywords, for the planner's context.
     public static var filterKeywords: [String] { Vocab.filterHeads }
+
+    /// What `measure` accepts — a CLOSED set.
+    ///
+    /// Exposed because the planner invented `measure distances from the ligand
+    /// to the pocket residues` while holding the verb list in context. A verb
+    /// list says `measure` is a word; it cannot say that `measure` takes one of
+    /// ten named quantities. Read from the live table for the same reason as
+    /// the rest: a hand-written copy in the prompt would drift.
+    public static var measurables: [String] { Vocab.measureKinds }
 }
