@@ -4926,3 +4926,40 @@ accelerate away from the pointer — it looks like a physics bug and is really
 an arithmetic one.
 
 765 tests green; `ci.sh` green including the signed bundle.
+
+### 2026-11-18 — Measuring the viewport instead of asserting it
+
+The previous entry fixed a viewport that had never drawn a frame. Fixing it on
+the same kind of evidence that missed it would have been the real mistake, so
+the app now MEASURES itself.
+
+`--open <accession>` loads a structure at launch and `--frametest <seconds>`
+reports what the display link actually produced:
+
+```
+frames 245 in 4.0s  (60.2 fps), 660 atoms
+```
+
+660 atoms is 1UBQ's full count, matching the CLI's own `602 of 660`. Sixty
+hertz rather than 120 is correct — the link follows the display the window is
+on.
+
+#### The measurement can fail
+
+A frame count alone passes just as happily with an empty viewport, which is
+precisely how the original bug hid. So the test asserts atoms too, and launched
+without `--open` it reports
+
+```
+frames 183 in 3.0s  (60.4 fps), 0 atoms
+NO STRUCTURE LOADED — frames drew an empty viewport
+```
+
+and exits 1. **A measurement that cannot fail the way the bug actually fails is
+not a measurement** — the lesson of every gap found today, finally written into
+a check rather than a comment.
+
+Wired into `ci.sh`. It needs a window server, so a headless session SKIPS it
+aloud rather than passing quietly: a check that cannot run must say so.
+
+765 tests green; `ci.sh` green end to end including the frame measurement.

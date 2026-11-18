@@ -87,6 +87,29 @@ struct GAWPApp: App {
     }
 }
 
+/// Counts frames the display link actually produced.
+///
+/// `@MainActor` because every tick comes from the display link on the main
+/// run loop; no locking needed and none pretended.
+@MainActor
+final class FrameCounter {
+    static let shared = FrameCounter()
+    private(set) var frames = 0
+    private var started: Date?
+
+    func tick() {
+        if started == nil { started = Date() }
+        frames += 1
+    }
+
+    /// Frames per second since the first frame, or 0 if none were drawn.
+    var rate: Double {
+        guard let started, frames > 1 else { return 0 }
+        let elapsed = Date().timeIntervalSince(started)
+        return elapsed > 0 ? Double(frames) / elapsed : 0
+    }
+}
+
 /// SwiftUI's view of `Shell` — the Canvas shell with the other workspaces drawn
 /// inside it (§2: "the other three workspaces are drawn inside it. Title bar,
 /// tool rail and command layer never move between workspaces").
@@ -120,6 +143,52 @@ struct ShellView: View {
     /// ribbon are all views OF it — keeping separate copies is how they end up
     /// disagreeing about what is on screen.
     @State private var structure: Structure?
+    /// `--open <accession>` loads a structure at launch.
+    ///
+    /// Added to make the viewport VERIFIABLE: `ImageRenderer` cannot capture a
+    /// `CAMetalLayer`, so the only honest way to show that a frame reaches the
+    /// screen is to launch the real app with something in it and photograph
+    /// the window. It is also just useful — `open -a GAWP --args --open 1ubq`.
+    /// `--frametest <seconds>` measures the frame driver and exits.
+    private var frametestSeconds: Double? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--frametest"), i + 1 < args.count
+        else { return nil }
+        return Double(args[i + 1])
+    }
+
+    private func runFrameTest(for seconds: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+            let n = FrameCounter.shared.frames
+            let rate = FrameCounter.shared.rate
+            // ATOMS AS WELL AS FRAMES. A frame count alone passes just as
+            // happily with an empty viewport, which is the exact failure this
+            // whole sequence has been about: a measurement that cannot fail
+            // the way the bug actually fails is not a measurement.
+            let atoms = structure?.atomCount ?? 0
+            print(String(format: "frames %d in %.1fs  (%.1f fps), %d atoms",
+                         n, seconds, rate, atoms))
+            if atoms == 0 {
+                print("NO STRUCTURE LOADED — frames drew an empty viewport")
+                exit(1)
+            }
+            // A viewport that produced NO frames is the bug this measures,
+            // so it exits non-zero and says so rather than printing a zero
+            // that a passing script would ignore.
+            if n == 0 {
+                print("NO FRAMES DRAWN — the display link never fired")
+                exit(1)
+            }
+            exit(0)
+        }
+    }
+
+    private var launchAccession: String? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--open"), i + 1 < args.count
+        else { return nil }
+        return args[i + 1]
+    }
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: Theme {
@@ -174,6 +243,10 @@ struct ShellView: View {
             }
         }
         .background(swiftUIColour(theme.chromeGround))
+        .onAppear {
+            if let a = launchAccession { loadStructure(named: a) }
+            if let seconds = frametestSeconds { runFrameTest(for: seconds) }
+        }
         .preferredColorScheme(nil)   // follow the system; both palettes exist
         // ⌘K from ANY workspace, per §1. A zero-size button rather than a
         // visible control, because §6 is explicit that the layer itself never
@@ -692,6 +765,16 @@ struct CanvasWorkspace: View {
                 // colour comes from the theme rather than being hard-coded —
                 // the viewport shows the figure's ground, not the app's.
                 let g = theme.viewportGround
+                // FRAME COUNTING, so "the viewport draws" is a measurement
+                // rather than a claim. `--frametest <seconds>` reports how
+                // many frames the display link actually produced and what the
+                // triple-buffer scheduler saw, then exits.
+                //
+                // This exists because the previous two commits asserted that
+                // the structure "reaches the viewport" when it reached a
+                // callback nobody called. A source-level test cannot tell
+                // those apart; a frame count can.
+                FrameCounter.shared.tick()
                 try? engine.renderer.draw(
                     into: drawable, geometry: engine.geometry,
                     bonds: engine.bonds, ribbon: engine.ribbon,

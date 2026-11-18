@@ -13,4 +13,21 @@ echo "── test  ──"; swift test
 # and only it exercises the xattr-strip-then-sign path that iCloud breaks. A
 # green CI that never built the thing a user launches is not green.
 echo "── bundle ──"; ./scripts/bundle.sh "$@"
+
+# THE VIEWPORT ACTUALLY DRAWS. Not a source-level assertion that the wiring
+# exists — a measurement of frames and atoms from the launched application.
+#
+# This exists because `MetalCanvas` declared a per-frame draw callback that
+# nothing ever called, and the whole test suite stayed green: every test
+# asserted the WIRING, which was real, and none asserted that a frame is
+# produced. A frame count can tell those apart and a source scan cannot.
+#
+# It needs a window server, so it is skipped rather than failed in a headless
+# session — a check that cannot run must say so instead of passing quietly.
+if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
+  echo "── frames ──"
+  ./build/GAWP.app/Contents/MacOS/GAWP --open 1ubq --frametest 3
+else
+  echo "── frames ── skipped: no window server (needs an Aqua session)"
+fi
 echo "── done  ──"
