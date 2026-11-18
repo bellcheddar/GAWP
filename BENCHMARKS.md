@@ -2091,3 +2091,57 @@ rather than misread, since guessing at a future file's meaning is how
 institutional knowledge gets silently corrupted.
 
 547 tests green.
+
+### 2026-11-18 — Phase 4 task 4.9: model-honesty flags from mmCIF alone
+
+`ANNOTATION.md` §7 calls this "the single biggest unaddressed failure mode in
+modern structural biology", and its table is a list of ways a figure misleads
+without anyone lying — "figures routinely show loops never observed", "most
+GPCR structures carry 4–10 thermostabilising mutations; nothing tells you this
+is not wild type".
+
+| Structure | Flags raised |
+|---|---|
+| 2RH1 | 58 unobserved (ghosted), 57 crystallisation additives (dotted) |
+| 1UBQ | 58 additives |
+| 1CRN | none — the entry carries no solvent |
+
+1CRN's zero is the same fact the grounded corpus generator found independently
+in task 3.3, which is a small piece of corroboration between two unrelated
+parts of the build.
+
+**§7's visual rule is the constraint that makes the layer usable**: "Encode
+trust as texture, not colour — ghosted or hatched for unobserved, outlined for
+engineered — so it never fights colour-by-property." If honesty flags used
+colour they would compete with every colour-by-property a user actually asked
+for, and one of the two would have to lose. A test asserts no texture name is a
+colour name.
+
+**The most important decision is what this does NOT claim.** §7 lists
+engineered mutations and fusion partners, and neither is derivable from mmCIF
+alone — both need a reference sequence the file does not carry. Reporting "none
+found" would be **lying by omission**: 2RH1, a GPCR with thermostabilising
+mutations *and* a T4 lysozyme fusion, would come back clean — the exact failure
+§7 exists to prevent. So they are declared `requiresExternalReference` and the
+summary prints "not determinable from this file", which also tells the caller
+what to go and get.
+
+**Two false positives avoided deliberately**, because a layer that cries wolf
+gets switched off:
+
+- **Glycine and alanine are never flagged for a missing side chain.** Glycine
+  has none and alanine's single methyl is always modelled with the backbone, so
+  flagging either would raise a permanent false positive.
+- **A His-tag is only flagged at a terminus.** A run of histidines *within* a
+  domain is a real feature of some proteins, so calling an internal cluster a
+  cloning artifact would be the honesty layer itself misleading.
+
+**A test-only `StructureBuilder` was added, and the reason is worth stating.**
+2RH1's fixture has **no altlocs** (every `label_alt_id` is `.`) and **no
+backbone-only residues**, so zero really is the correct answer there. Without
+synthetic structures the zero-occupancy, altloc and missing-sidechain paths
+would have been **untested while appearing exercised by a real file** — the
+most comfortable kind of gap. I checked the fixture before concluding the code
+was wrong.
+
+554 tests green.

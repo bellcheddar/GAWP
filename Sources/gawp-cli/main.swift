@@ -292,6 +292,12 @@ do {
         }
         if !names.isEmpty { print("  first          \(names.joined(separator: " "))") }
 
+    case "honesty":
+        let url = URL(fileURLWithPath: rest.first ?? "fixtures/cif/2rh1.cif")
+        let st = try MMCIFReader().read(contentsOf: url)
+        let flagged = ModelHonesty.analyse(st)
+        print(ModelHonesty.summarise(flagged).text)
+
     case "rama":
         let url = URL(fileURLWithPath: rest.first ?? "fixtures/cif/1ubq.cif")
         let st = try MMCIFReader().read(contentsOf: url)
