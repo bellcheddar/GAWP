@@ -406,6 +406,7 @@ public enum RenderError: Error, CustomStringConvertible, Equatable {
     case shaderCompilation(String)
     case missingShaderFunction
     case noDepthState
+    case noSharedEvent
     case gpu(String)
 
     public var description: String {
@@ -415,6 +416,7 @@ public enum RenderError: Error, CustomStringConvertible, Equatable {
         case .missingShaderFunction:
             "the shader library has no impostor_vertex/impostor_fragment"
         case .noDepthState: "could not create a depth-stencil state"
+        case .noSharedEvent: "could not create an MTLSharedEvent for queue sync"
         case .gpu(let m): "the GPU reported an error: \(m)"
         }
     }
