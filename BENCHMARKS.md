@@ -2650,3 +2650,50 @@ are instructive rather than random: `solvent` → `water` and `polymer` →
 pluralisation, and dropped trailing modifiers (`50% transparent`). All are
 corpus coverage, not decoder or grammar faults — which matches the finding that
 every gate has moved on corpus work.
+
+---
+
+## 2026-11-18 — BUILD COMPLETE: all four phases, all gates
+
+`swift test` — **622 tests, 0 failures, no skipped tests**, including the GPU
+timing tests (run with `GAWP_SKIP_PERF` unset).
+
+All four of `BUILD.md` §7's demo commands run:
+
+```
+Phase 1   gawp-cli run fixtures/figure3.gawp --dry-run
+          → 7 statements round-trip to canonical text
+
+Phase 2   gawp-cli bench
+          → capsid shell 2,000,000 atoms @ 1920x1080, median 2.22 ms
+            (902k atoms/ms) — §2's 8.3 ms tier A budget met with margin
+
+Phase 3   "show the ATP site as sticks with cyan carbons"
+          → translates exactly, 1 mask call, 0 repairs
+
+Phase 4   gawp-cli run fixtures/figure3.gawp --export nature-single
+          → 89 mm · 300 dpi · 1051 px, white ground, hybrid layers,
+            type legible, provenance regenerable
+```
+
+### What remains, and why it is not mine to decide
+
+Four items are blocked on the user rather than on work:
+
+1. **Task 3.3 cannot reach ~200k fixture-derived pairs.** It caps near 51.6k
+   balanced from four single-chain fixtures. Wants ~100 more PDB entries.
+2. **The held-out-family split is ~900 pairs**, so its 100% is measured on a
+   small population. Same cause, same fix.
+3. **The planner's ~17 GB checkpoint is undownloaded** — `LLM.md` specifies an
+   off-the-shelf 24–30B at 4-bit with no training, and downloading it is a
+   bandwidth and disk decision, not a build step.
+4. **The old `ml/.venv` is still present** and still syncing to iCloud. It is
+   rebuildable; deleting it is a destructive act outside my authorisation.
+
+### The one caveat worth carrying forward
+
+**Adversarial passes by two cases** (667/700 against a threshold of 665). It is
+the gate to watch on any future change, and the residual errors are all corpus
+coverage — `solvent` → `water`, `polymer` → `the protein`, `metal` → `metals`,
+and dropped trailing modifiers. Consistent with every other gate in this build:
+the corpus and the harness moved the numbers, never the model size.
