@@ -1393,3 +1393,74 @@ modifiers, contradictory or not. Neither is a mask failure — the first is the
 resolves.
 
 471 tests green.
+
+### 2026-11-18 — round 3 gates: the label fix landed, my adversarial fix did not
+
+| Gate | round 2 | **round 3** | Bar | |
+|---|---|---|---|---|
+| held-out family | 36.43% | **98.57%** | ≥95% | **PASS** |
+| silent wrong-residue | 6.25% | **0.14%** | ≤0% | FAIL (4 of 2,800) |
+| exact match | 99.71% | 99.57% | ≥99% | PASS |
+| execution equivalence | 99.71% | 99.79% | ≥99.5% | PASS |
+| ambiguity ask-rate | 98.17% | 90.83% | ≥90% | PASS |
+| grammar validity | 99.29% | 97.58% | ≥100% | FAIL (unconstrained) |
+| **adversarial** | 88.29% | **82.71%** | ≥95% | FAIL |
+
+**The label fix did exactly what it was predicted to do**: held-out family went
+36.43% → **98.57%**, and the silent wrong-residue rate fell from 6.25% to
+0.14%. Those two gates were measuring my corpus, and fixing the corpus fixed
+them.
+
+**My adversarial fix made adversarial worse, and the per-axis breakdown says
+why — it is three separate problems, two of them mine.**
+
+| Axis | failed | |
+|---|---|---|
+| locale | 0/13 | 0% |
+| **noise** | 1/183 | **1%** |
+| shorthand | 4/182 | 2% |
+| typo | 25/183 | 14% |
+| **pymolSyntax** | **92/139** | **66%** |
+
+The punctuation work **succeeded**: the noise axis, which caused most of round
+2's failures, is now at 1%. The headline fell anyway because of three things
+that had nothing to do with it.
+
+34. **A harness bug: `--limit` took a PREFIX, not a sample.** The adversarial
+    split is written round-robin by axis, so the first 700 rows gave locale 13
+    cases and pymolSyntax 139. **The gate's headline moved between runs for
+    reasons that had nothing to do with the model.** Now a seeded random
+    sample, so two checkpoints are compared on identical cases.
+35. **My pymolSyntax perturbations produced hybrids nobody types.** Substituting
+    `as cartoon` → `, cartoon` yields `show residues , spheres in pale lime,
+    20% transparent` — neither PyMOL nor GAWP, but a mechanical splice. Real
+    PyMOL puts the representation FIRST (`show cartoon, polymer`). Those
+    accounted for most of the 66%, and failing them taught nothing: **a gate
+    should measure robustness to what users do, not to word orders the
+    generator invented.** Removed; the vocabulary substitutions, which are the
+    real habit, stay.
+36. **`organic` and `solvent` were tested but never taught** — the same gap as
+    the punctuation axis, one layer along. Both were in the adversarial
+    generator's vocabulary and absent from the training paraphraser, so the
+    model had seen them only inside multi-line `.pml` scripts, never in a
+    GAWP-shaped sentence. It answered `show the organic as ribbon`, treating
+    the word as a name. Added to the training paraphraser along with `elem h`
+    and singular `sidechain`.
+37. **The typo axis mangled NUMBERS.** `grey 50%` became `grey 500%`, which is
+    a different VALID statement rather than a typo to correct — so the
+    "correct" answer became a guess about what the user meant. That case
+    reached the gate and was scored as a silent wrong residue, for the model
+    echoing a percentage it had been handed. Digit-bearing tokens are now
+    never perturbed.
+
+Of the four remaining silent wrong residues, one was that number-mangling
+artifact and one was a genuine confident error worth keeping on the record:
+`pale ivolet` (a typo for violet) came back as `pale indigo` — the model
+corrected the typo to the wrong colour, which is exactly the failure mode §6's
+gate exists to catch.
+
+**Round 4 is training** on the corrected corpus with the PyMOL vocabulary
+taught, 900 steps. Round 3 was stopped at step 800 of 1,500 rather than run to
+completion: train and val loss were both 0.000, so the remaining steps could
+only buy data coverage, and measuring that assumption took fifteen minutes
+against the ninety-six it would have cost to wait.

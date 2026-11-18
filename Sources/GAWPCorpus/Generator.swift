@@ -172,12 +172,18 @@ public struct Generator {
             ("colour ", ["color ", "col ", "colour "]),
             ("measure ", ["m ", "measure "]),
             ("look at ", ["look at ", "orient ", "zoom "]),
-            ("the ligand", ["lig", "ligand", "the ligand"]),
+            // `organic` and `solvent` were in the ADVERSARIAL generator's
+            // vocabulary and absent from this one, so the model was tested on
+            // PyMOL words it had only ever seen inside multi-line `.pml`
+            // scripts — never in a GAWP-shaped sentence. It answered `show the
+            // organic as ribbon`, treating the word as a name. Tested but
+            // never taught, the same gap as the punctuation axis.
+            ("the ligand", ["lig", "ligand", "the ligand", "organic"]),
             ("the protein", ["prot", "protein", "polymer", "the protein"]),
-            ("sidechains", ["sc", "side chains", "sidechains"]),
+            ("sidechains", ["sc", "side chains", "sidechains", "sidechain"]),
             ("residues", ["res", "resi", "residues"]),
-            ("water", ["wat", "waters", "h2o", "water"]),
-            ("hydrogens", ["h", "hydro", "hydrogens"]),
+            ("water", ["wat", "waters", "h2o", "water", "solvent"]),
+            ("hydrogens", ["h", "hydro", "hydrogens", "elem h"]),
         ]
         for (canon, variants) in swaps where s.contains(canon) {
             for v in variants where v != canon {

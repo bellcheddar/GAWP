@@ -66,7 +66,14 @@ def main() -> int:
             line = line.strip()
             if line:
                 rows.append(json.loads(line))
-    if args.limit:
+    if args.limit and args.limit < len(rows):
+        # A DETERMINISTIC RANDOM sample, not the first N. The adversarial split
+        # is written round-robin by axis, so taking a prefix gave one axis 13
+        # cases and another 139 — the gate's headline then moved between runs
+        # for reasons that had nothing to do with the model. Seeded, so two
+        # models are compared on identical cases.
+        import random
+        random.Random(20261118).shuffle(rows)
         rows = rows[: args.limit]
 
     out = Path(args.out)

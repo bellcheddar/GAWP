@@ -39,14 +39,26 @@ public struct Adversarial {
 
     /// PyMOL habits. Each is a different WAY of saying the same statement, not
     /// a different statement.
+    /// PyMOL habits a migrating user ACTUALLY types.
+    ///
+    /// The comma substitutions that were here — `as cartoon` → `, cartoon` —
+    /// are removed. They produced hybrids nobody types: real PyMOL puts the
+    /// representation FIRST (`show cartoon, polymer`), so `show residues ,
+    /// spheres in pale lime, 20% transparent` is neither PyMOL nor GAWP but a
+    /// mechanical splice of the two. They accounted for most of a 66% failure
+    /// rate on this axis, and failing them taught nothing: a gate should
+    /// measure robustness to what users do, not to word orders the generator
+    /// invented.
+    ///
+    /// What remains is the vocabulary, which is the real habit — `organic`,
+    /// `polymer`, `solvent` and `hydro` are the words PyMOL users reach for and
+    /// keep reaching for.
     static let pymolisms: [(String, String)] = [
-        ("show ", "show "), ("as cartoon", ", cartoon"),
-        ("as sticks", ", sticks"), ("as spheres", ", spheres"),
-        ("as surface", ", surface"), ("as lines", ", lines"),
         ("the protein", "polymer"), ("the ligand", "organic"),
         ("water", "solvent"), ("hydrogens", "hydro"),
-        ("sidechains", "sidechain"), ("within ", "w. "),
+        ("sidechains", "sidechain"), ("metals", "metal"),
         (" Å of ", " of "), ("colour ", "color "),
+        ("residues", "resi"), ("select ", "sele "),
     ]
 
     static let usSpellings: [(String, String)] = [
@@ -68,7 +80,15 @@ public struct Adversarial {
     mutating func typo(in s: String) -> String {
         var words = s.split(separator: " ", omittingEmptySubsequences: false)
             .map(String.init)
-        let candidates = words.indices.filter { words[$0].count >= 4 }
+        // NEVER mangle a token containing a digit. A mangled number is a
+        // DIFFERENT VALID STATEMENT, not a typo to be corrected: the noise axis
+        // turned `grey 50%` into `grey 500%`, and the "correct" answer became a
+        // guess about which the user meant. That case reached the evaluation
+        // and was scored as a silent wrong residue — the model echoing a valid
+        // percentage it had been given.
+        let candidates = words.indices.filter {
+            words[$0].count >= 4 && !words[$0].contains(where: \.isNumber)
+        }
         guard let i = candidates.randomElement(using: &rng) else { return s }
         var w = Array(words[i])
         switch Int.random(in: 0..<3, using: &rng) {

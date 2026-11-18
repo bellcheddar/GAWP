@@ -12,7 +12,7 @@ export WANDB_PROJECT=gawp
 export TOKENIZERS_PARALLELISM=false
 mkdir -p out logs
 
-NAME=gawp_qwen3-1.7b_250k_r3
+NAME=gawp_qwen3-1.7b_250k_r4
 
 # batch 128 from the 2026-11-18 sweep: largest that fits (256 OOMs), ~2× the
 # throughput of 32.
@@ -36,7 +36,7 @@ uv run python -m mlx_lm lora \
   --learning-rate 1e-4 \
   --mask-prompt \
   --seed 20261118 \
-  --iters 1500 \
+  --iters 900 \
   --steps-per-report 50 \
   --steps-per-eval 500 \
   --save-every 500 \
