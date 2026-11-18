@@ -464,3 +464,97 @@ struct GateFunctionTests {
         #expect(Eval.Case.isCanonicalScript("hide water"))
     }
 }
+
+@Suite("Styling-only errors and the mask analysis · the last untested gate helpers")
+struct StylingAndMaskTests {
+
+    static func bench() throws -> Eval.Bench {
+        let dir = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif")
+        let reader = MMCIFReader()
+        var out: [Structure] = []
+        for name in ["1ubq.cif", "2rh1.cif"] {
+            if let s = try? reader.read(
+                contentsOf: dir.appendingPathComponent(name)) {
+                out.append(s)
+            }
+        }
+        return Eval.Bench(structures: out)
+    }
+
+    static func c(_ ref: String, _ got: String) -> Eval.Case {
+        Eval.Case(prompt: "p", reference: ref, prediction: got, bucket: "main")
+    }
+
+    /// WHY THIS DISTINCTION IS LOAD-BEARING. `ANNOTATION.md`'s worst failure is
+    /// a confident wrong RESIDUE — the figure that selects the wrong part of
+    /// the protein and looks right. A wrong COLOUR on the correct residues is a
+    /// real defect and execution equivalence counts it, but it is not that
+    /// failure, and folding the two together would make the hard gate
+    /// unreadable: a flood of styling slips would bury the one case that
+    /// matters.
+    @Test("a wrong colour on the right atoms is styling, not a wrong residue")
+    func stylingOnlyIsNotAWrongResidue() throws {
+        let bench = try Self.bench()
+        let case1 = Self.c("colour the protein in red",
+                           "colour the protein in blue")
+        #expect(Eval.isStylingOnlyError(case1, on: bench),
+                "a colour swap on identical atoms was not reported as styling")
+        #expect(!Eval.isSilentWrongResidue(case1, on: bench),
+                "a colour swap was counted as a wrong residue")
+    }
+
+    /// The complement, and the one that must never be misfiled: different atoms
+    /// IS the silent failure, and it must not be excused as styling.
+    @Test("different atoms is a wrong residue, never styling")
+    func differentAtomsIsNotStyling() throws {
+        let bench = try Self.bench()
+        let case1 = Self.c("show the protein as cartoon",
+                           "show water as cartoon")
+        #expect(!Eval.isStylingOnlyError(case1, on: bench),
+                "a different selection was excused as styling")
+        #expect(Eval.isSilentWrongResidue(case1, on: bench),
+                "a different selection was not caught")
+    }
+
+    /// An identical prediction is neither — it is simply correct. Asserted
+    /// because a helper that fired on a correct answer would inflate both
+    /// counts and nobody would notice until the totals stopped adding up.
+    @Test("a correct prediction is neither styling nor wrong-residue")
+    func correctIsNeither() throws {
+        let bench = try Self.bench()
+        let case1 = Self.c("hide water", "hide water")
+        #expect(!Eval.isStylingOnlyError(case1, on: bench))
+        #expect(!Eval.isSilentWrongResidue(case1, on: bench))
+    }
+
+    /// A REFUSAL IS NOT A DEFECT. Declining is a legitimate answer, and
+    /// punishing it here would push the model toward guessing — the exact
+    /// behaviour §6 gates to zero.
+    @Test("a refusal is neither styling nor a wrong residue")
+    func refusalIsNotADefect() throws {
+        let bench = try Self.bench()
+        for got in ["refuse: GAWP cannot do that.", "ask: which chain?",
+                    "Refuse: no.", "  ask: which one?"] {
+            let case1 = Self.c("hide water", got)
+            #expect(!Eval.isStylingOnlyError(case1, on: bench), "\(got)")
+            #expect(!Eval.isSilentWrongResidue(case1, on: bench), "\(got)")
+        }
+    }
+
+    /// An UNEXECUTABLE prediction must not be scored as a silent wrong
+    /// residue: selecting nothing is a loud failure, not a quiet one, and
+    /// conflating them would let an empty selection masquerade as a confident
+    /// mistake.
+    @Test("a prediction that selects nothing is not a silent failure")
+    func emptySelectionIsNotSilent() throws {
+        let bench = try Self.bench()
+        // A legal statement that resolves to no atoms in these structures.
+        let case1 = Self.c("show the protein as cartoon",
+                           "show residues named XYZ as cartoon")
+        #expect(!Eval.isSilentWrongResidue(case1, on: bench),
+                "an empty selection was counted as a silent wrong residue")
+    }
+}

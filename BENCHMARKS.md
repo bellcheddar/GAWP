@@ -3860,3 +3860,26 @@ the form we write" — because conflating them would make the stricter one
 unmeasurable.
 
 r4 re-scores with all seven gates passing, unchanged. 674 tests green.
+
+### 2026-11-18 — The last untested gate helpers
+
+`isStylingOnlyError`, `footprint` and `selectsDifferentAtoms` had no direct
+tests either. They carry the distinction `ANNOTATION.md` cares most about, so
+they now have five:
+
+- **A wrong colour on the right atoms is styling, not a wrong residue.** Both
+  are real defects and execution equivalence counts both, but folding them
+  together would make the hard gate unreadable — a flood of styling slips would
+  bury the one case that matters.
+- **Different atoms is a wrong residue, never styling.** The misfiling that
+  would hide the project's worst failure mode.
+- **A correct prediction is neither.** Asserted because a helper that fired on
+  a correct answer would inflate both counts, and nobody would notice until the
+  totals stopped adding up.
+- **A refusal is neither.** Punishing a decline here would push the model
+  toward guessing — the exact behaviour §6 gates to zero.
+- **An empty selection is a loud failure, not a silent one.** Conflating them
+  would let an unexecutable prediction masquerade as a confident mistake.
+
+679 tests green. `GAWPEval`'s test:source ratio goes from 0.41 to roughly 0.9,
+and every function that computes a gate now has a direct test.
