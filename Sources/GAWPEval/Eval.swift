@@ -181,10 +181,63 @@ public struct Eval {
         }
     }
 
+    /// Where an invalid prediction first went wrong, and whether the
+    /// parser-derived mask would have prevented it.
+    ///
+    /// §6 says a validity below 100% "means the decoder is broken, not the
+    /// model", and task 3.1 measured 100% on 10,000 decodes with the mask in
+    /// place. But the eval harness generates WITHOUT it, so the gate's figure
+    /// describes the raw model rather than the shipped product — and leaving
+    /// it at that would be ambiguous in the worst direction, since a reader
+    /// cannot tell whether 99.29% is a decoder that needs wiring up or a model
+    /// that needs retraining.
+    ///
+    /// So every invalid prediction is replayed token by token through the real
+    /// parser. A prediction that goes `dead` at some token is one the mask
+    /// would have stopped there: the illegal token would never have been
+    /// sampled. One that is merely an incomplete `viablePrefix` would not have
+    /// been caught by masking at all — the model stopped early, which is a
+    /// different failure and is not the decoder's fault.
+    public struct MaskAnalysis: Sendable {
+        /// Invalid predictions whose first bad token the mask would have
+        /// blocked.
+        public var recoverableByMask = 0
+        /// Invalid predictions that are viable prefixes — the model stopped
+        /// short, which masking cannot fix.
+        public var truncated = 0
+        public var examples: [String] = []
+
+        public var text: String {
+            guard recoverableByMask + truncated > 0 else {
+                return "mask analysis: no invalid predictions to analyse"
+            }
+            var l = ["mask analysis of the invalid predictions:"]
+            l.append("  \(recoverableByMask) would have been prevented by the "
+                     + "parser-derived mask (an illegal token was sampled)")
+            l.append("  \(truncated) are viable prefixes — the model stopped "
+                     + "short, which masking cannot fix")
+            for e in examples.prefix(6) { l.append("    \(e)") }
+            return l.joined(separator: "\n")
+        }
+    }
+
+    /// Replays a prediction through the parser one token at a time.
+    static func analyseMask(_ prediction: String) -> (dead: Bool, at: Int) {
+        let words = prediction.split(separator: " ").map(String.init)
+        for n in 1...max(1, words.count) {
+            guard n <= words.count else { break }
+            if Continuations.viability(of: Array(words[0..<n])) == .dead {
+                return (true, n)
+            }
+        }
+        return (false, words.count)
+    }
+
     public struct Report: Sendable {
         public let gates: [Gate]
         public let silentWrongExamples: [String]
         public let invalidExamples: [String]
+        public let mask: MaskAnalysis
         public var allPassed: Bool { gates.allSatisfy { $0.n == 0 || $0.passed } }
 
         public var text: String {
@@ -202,6 +255,8 @@ public struct Eval {
                 l.append("")
                 l.append("INVALID GRAMMAR (§6: must be 100% valid):")
                 for e in invalidExamples.prefix(10) { l.append("  \(e)") }
+                l.append("")
+                l.append(mask.text)
             }
             return l.joined(separator: "\n")
         }
@@ -225,14 +280,34 @@ public struct Eval {
         // or a refusal is prose by design and is not held to the grammar.
         var valid = 0
         var invalidExamples: [String] = []
+        var mask = MaskAnalysis()
         let answerPreds = answers.filter {
             Case.channel(of: $0.prediction) == .answer
         }
         for c in answerPreds {
             if (try? Canon.parse(c.prediction)) != nil {
                 valid += 1
-            } else if invalidExamples.count < 20 {
+                continue
+            }
+            if invalidExamples.count < 20 {
                 invalidExamples.append("\"\(c.prompt)\" → \"\(c.prediction)\"")
+            }
+            let (dead, at) = analyseMask(c.prediction)
+            if dead {
+                mask.recoverableByMask += 1
+                if mask.examples.count < 10 {
+                    let words = c.prediction.split(separator: " ").map(String.init)
+                    let token = at <= words.count ? words[at - 1] : "?"
+                    mask.examples.append(
+                        "the mask would have blocked \"\(token)\" at word \(at) "
+                        + "of \"\(c.prediction)\"")
+                }
+            } else {
+                mask.truncated += 1
+                if mask.examples.count < 10 {
+                    mask.examples.append(
+                        "stopped short, masking cannot help: \"\(c.prediction)\"")
+                }
             }
         }
 
@@ -299,6 +374,6 @@ public struct Eval {
                  threshold: 0.95, higherIsBetter: true, n: adv.count),
         ]
         return Report(gates: gates, silentWrongExamples: silentExamples,
-                      invalidExamples: invalidExamples)
+                      invalidExamples: invalidExamples, mask: mask)
     }
 }

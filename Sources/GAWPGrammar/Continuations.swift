@@ -46,9 +46,57 @@ public enum Continuations {
                 return .viablePrefix
             case .expected(_, let got):
                 // "end" is the sentinel the parser uses when it ran out of
-                // input. Anything else means a real token was in the wrong
-                // place, which no continuation can repair.
-                return got == "end" ? .viablePrefix : .dead
+                // input — and it is spelled more than one way, which is itself
+                // a trap: the `between` clause reports "end of statement"
+                // rather than "end", so `measure hydrogen bonds between` was
+                // classified DEAD while the full statement parses.
+                if got.hasPrefix("end") { return .viablePrefix }
+                // A TRAILING CLAUSE KEYWORD always awaits an operand, so the
+                // statement is incomplete rather than wrong.
+                //
+                // `colour the protein in` was dead while `colour the protein in
+                // light grey` is complete: with nothing after `in` the parser
+                // does not recognise it as a modifier head at all and reports
+                // the leftover token. Every keyword that opens a clause has the
+                // same shape of failure, so they are handled as a class rather
+                // than one sentinel at a time.
+                // The asymmetry that decides how to classify a doubtful
+                // prefix: a false `viablePrefix` costs only exploration, since
+                // the finished statement is still validated by a full parse,
+                // while a false `dead` permanently removes part of the
+                // language from what the decoder can reach. So doubt resolves
+                // to viable.
+                if let last = words.last?.lowercased(),
+                   Self.clauseOpeners.contains(last) {
+                    return .viablePrefix
+                }
+                // A clause opener the parser could not consume means that
+                // clause is unfinished, wherever it sits. `colour atoms by
+                // B-factor from 0` reports the leftover `from`, because
+                // `from N to M` needs all four tokens — the statement is
+                // incomplete, not wrong.
+                if Self.clauseOpeners.contains(got.lowercased()) {
+                    return .viablePrefix
+                }
+                // A real token in the wrong place USUALLY cannot be repaired —
+                // but it can be the first word of a MULTI-WORD TERMINAL, and
+                // treating that as dead made the mask unsound in the other
+                // direction: sound, in that it never emits an invalid
+                // statement, but INCOMPLETE, because it could never reach one.
+                //
+                // `show atoms as ball` was dead while `show atoms as ball and
+                // stick` is complete, so under constrained decoding the model
+                // could not generate that style at all — nor `hydrogen bonds`,
+                // `radius of gyration`, `centre of mass`, `buried area`,
+                // `local resolution`, or any stepped colour. Task 3.1's 100%
+                // validity was therefore partly achieved by making a large
+                // part of the language unreachable, which is the opposite of
+                // what the mask is for.
+                //
+                // Found by replaying the evaluation's invalid predictions
+                // through the mask token by token and noticing it claimed it
+                // would have blocked a LEGAL word.
+                return beginsMultiWordTerminal(words) ? .viablePrefix : .dead
             case .unknownWord, .unknownVerb, .nestedBoolean,
                  .danglingReference, .malformedBinding:
                 return .dead
@@ -56,6 +104,68 @@ public enum Continuations {
         } catch {
             return .dead
         }
+    }
+
+    /// Words that open a clause and therefore cannot legally end a statement.
+    ///
+    /// A statement ending in one of these is an incomplete PREFIX, never a
+    /// dead end — the operand simply has not been generated yet. Without this
+    /// the mask blocked `in`, `between`, `of`, `within` and the rest, making
+    /// every clause that uses them unreachable under constrained decoding.
+    static let clauseOpeners: Set<String> = [
+        "in", "of", "as", "by", "with", "to", "over", "about", "for", "from",
+        "between", "within", "than", "and", "or", "named", "touching", "that",
+        "mutated", "present", "missing", "more", "at", "without",
+        "the", "their",
+    ]
+    // `above` and `below` are deliberately ABSENT. They are comparators that
+    // need a property BEFORE them, not clause openers awaiting an operand:
+    // `hide water above` can never become legal, while `select residues with
+    // B-factor above` is already viable through the end-of-input branch, since
+    // the parser reports a missing NUMBER rather than a misplaced token. Adding
+    // them made a genuinely dead prefix look viable, which an existing test
+    // caught.
+
+    /// Multi-word terminals the grammar accepts, longest first.
+    ///
+    /// Read from the live vocabulary tables rather than listed here, for the
+    /// same reason the corpus generator reads them: a copy drifts the moment a
+    /// style or measurement kind is added, and the drift would silently shrink
+    /// the reachable language again.
+    public static let multiWordTerminals: [String] = {
+        var out = Set<String>()
+        for p in Vocab.stylePhrases where p.contains(" ") { out.insert(p) }
+        for p in Vocab.measureKinds where p.contains(" ") { out.insert(p) }
+        for p in Vocab.entityPhrases.map(\.0) where p.contains(" ") { out.insert(p) }
+        for p in Vocab.properties where p.contains(" ") { out.insert(p) }
+        for p in Vocab.materials where p.contains(" ") { out.insert(p) }
+        // Stepped colours: `light grey`, `pale cyan`, `deep blue`, …
+        for step in Vocab.steps {
+            for hue in Vocab.hues { out.insert("\(step) \(hue)") }
+            for n in Vocab.neutrals { out.insert("\(step) \(n)") }
+        }
+        // Verb phrases and other fixed multi-word forms.
+        for p in Vocab.verbPhrases.map(\.0) where p.contains(" ") { out.insert(p) }
+        out.insert("call that")
+        out.insert("call those")
+        return out.sorted { $0.count > $1.count }
+    }()
+
+    /// Whether the TAIL of `words` is a proper prefix of a multi-word terminal,
+    /// so some continuation could still complete it.
+    static func beginsMultiWordTerminal(_ words: [String]) -> Bool {
+        let lower = words.map { $0.lowercased() }
+        // Try progressively longer tails: the offending token may be the first
+        // word of the terminal, or the second of three, and so on.
+        let maxTail = min(lower.count, 4)
+        for tailLength in 1...maxTail {
+            let tail = lower.suffix(tailLength).joined(separator: " ")
+            for terminal in multiWordTerminals
+            where terminal.count > tail.count && terminal.hasPrefix(tail + " ") {
+                return true
+            }
+        }
+        return false
     }
 
     /// Every word that may legally follow `prefix`.
@@ -135,6 +245,21 @@ public enum Continuations {
     /// names — which the grammar accepts freely and the automaton cannot
     /// enumerate.
     public static func randomStatement(
+        // 16, measured rather than assumed. When the mask became complete,
+        // abandonment rose from 3% to 26%, and the obvious explanation was
+        // that longer statements had become reachable and the walk was running
+        // out of room. Raising this to 24 was tried and made NO difference
+        // (7,470 produced against 7,410) while being several times slower, so
+        // the explanation was wrong.
+        //
+        // The real cause is corner-painting: a permissive mask lets the walk
+        // enter a prefix that is viable in isolation but has no legal
+        // continuation in context, and `allowed` then comes back empty. That is
+        // the exploration cost of resolving doubt to viable, and it is a
+        // property of this uniform random-walk HARNESS rather than of
+        // inference — a model's distribution does not wander into corners the
+        // way a uniform sampler does, and the mask is applied to its top-k
+        // tokens rather than the whole vocabulary.
         maxWords: Int = 16,
         stopProbability: Double = 0.4,
         using generator: inout some RandomNumberGenerator,

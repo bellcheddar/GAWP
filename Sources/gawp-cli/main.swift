@@ -562,6 +562,18 @@ do {
         print("may end here: \(Continuations.mayEnd(prefix))")
         print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
 
+    case "viability":
+        // Reports the parser-derived mask's verdict on each prefix of a
+        // statement, which is how a mask bug becomes visible.
+        let text = rest.joined(separator: " ")
+        let words = text.split(separator: " ").map(String.init)
+        for n in 1...max(1, words.count) {
+            let prefix = Array(words[0..<min(n, words.count)])
+            let v = Continuations.viability(of: prefix)
+            print("  \(String(describing: v).padding(toLength: 14, withPad: " ", startingAt: 0))"
+                  + prefix.joined(separator: " "))
+        }
+
     case "constrain":
         let n = rest.compactMap { Int($0) }.first ?? 1000
         // Open classes the grammar accepts freely: the decoder is given a
@@ -588,8 +600,29 @@ do {
             if let words { produced.append(words.joined(separator: " ")) }
             else { failures += 1 }
         }
-        // Every produced statement went through the parser at every step, so
-        // the validity check below must come back clean by construction.
+        // COVERAGE, not just validity. A mask can be sound and useless: the
+        // first version classified any multi-word terminal's prefix as dead,
+        // so `ball and stick`, `hydrogen bonds`, `radius of gyration` and every
+        // stepped colour were UNREACHABLE — 100% valid over a language with
+        // holes in it. The reachable set is the number that says whether the
+        // mask is actually doing its job.
+        let probes = ["ball and stick", "hydrogen bonds", "buried area",
+                      "radius of gyration", "centre of mass", "light grey",
+                      "pale cyan", "deep blue", "dark red", "between",
+                      "without", "ball and"]
+        var reached: [String: Int] = [:]
+        for line in produced {
+            for probe in probes where line.contains(probe) {
+                reached[probe, default: 0] += 1
+            }
+        }
+        print("multi-word terminal coverage:")
+        for probe in probes {
+            let n = reached[probe] ?? 0
+            print("  \(probe.padding(toLength: 20, withPad: " ", startingAt: 0))"
+                  + (n > 0 ? "\(n)" : "UNREACHED"))
+        }
+
         var invalid: [String] = []
         for line in produced {
             if (try? Canon.parse(line)) == nil { invalid.append(line) }

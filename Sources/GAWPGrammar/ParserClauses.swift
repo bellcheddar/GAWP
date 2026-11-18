@@ -376,8 +376,14 @@ extension Parser {
                 // `and` here is a verb argument separator, never a filter joiner
                 // (GRAMMAR.md §5.2), so split on it before parsing either side.
                 guard let andAt = (i..<t.count).first(where: { t[$0].lower == "and" }) else {
-                    throw GrammarError.expected("\"and\" between two operands",
-                                                got: cur?.raw ?? "end of statement")
+                    // INCOMPLETE, not wrong: `measure hydrogen bonds between
+                    // ATP` is a statement awaiting `and <operand>`, and more
+                    // tokens can still supply it. Reporting it as a misplaced
+                    // token made constrained decoding treat the prefix as DEAD,
+                    // so no `between … and …` statement was reachable under the
+                    // mask at all.
+                    throw GrammarError.unexpectedEnd(
+                        "\"and\" and a second operand after \"between\"")
                 }
                 let a = try Parser.objectPhrase(Array(t[i..<andAt]))
                 let b = try Parser.objectPhrase(Array(t[(andAt + 1)..<t.count]))

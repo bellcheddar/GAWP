@@ -1310,3 +1310,86 @@ a non-vocabulary token in 2,800 cases.
 epochs' 5,859: round 2 reached train loss 0.002 by step 500 and its failures
 were labels, not undertraining, so more data quality and a modest increase in
 steps is the lever the evidence supports.
+
+### 2026-11-18 — the constrained-decoding mask was sound but INCOMPLETE
+
+**This correction matters more than the number it changes.** Task 3.1 reported
+"100% valid on 10,000 decodes" with the parser-derived mask. That was true, and
+it was measured over a language with holes in it.
+
+`viability` classified any `expected(_, got: <real token>)` as `.dead`, and the
+first word of a multi-word terminal throws exactly that:
+
+```
+viablePrefix  show atoms as
+dead          show atoms as ball          ← WRONG
+dead          show atoms as ball and      ← WRONG
+complete      show atoms as ball and stick
+```
+
+So under the mask the decoder could never reach `ball and stick`, `hydrogen
+bonds`, `buried area`, `radius of gyration`, `centre of mass`, `local
+resolution`, or **any stepped colour**. The mask was **sound** — it never
+emitted an invalid statement — and **incomplete**: part of the 100% was
+achieved by making the language smaller, which is the opposite of what the mask
+is for.
+
+**How it was found.** Not by reading the code. The eval harness was extended to
+replay each invalid prediction through the mask token by token, to answer
+honestly whether §6's validity gate was a decoder gap or a model failure. It
+reported that the mask "would have blocked `ball` at word 4" — and `ball and
+stick` is a legal style. The instrument built to explain one number exposed a
+bug in another.
+
+Fixing it surfaced two more of the same shape:
+
+32. **`measure hydrogen bonds between` was dead.** The `between` clause reports
+    a missing operand as `"end of statement"` while the classifier recognised
+    only `"end"` — a sentinel spelled two ways. Every `between … and …`
+    statement was unreachable.
+33. **`colour the protein in` was dead.** `in` is not a modifier head until a
+    colour follows it, so with nothing after it the parser reports a leftover
+    token. Every clause introduced by a keyword had the same failure shape, so
+    they are now handled as a class.
+
+**The principle, which should have been there from the start:** a false
+`viablePrefix` costs only exploration, because the finished statement is still
+validated by a full parse. A false `dead` permanently removes language. **Doubt
+resolves to viable.**
+
+| Multi-word terminal | Before | After |
+|---|---|---|
+| `ball and stick` | **unreachable** | 35 |
+| `hydrogen bonds` | **unreachable** | 60 |
+| `buried area` | **unreachable** | 52 |
+| `radius of gyration` | **unreachable** | 25 |
+| `centre of mass` | **unreachable** | 468 |
+| stepped colours | **unreachable** | reached |
+| Validity | 100.00% | **100.00%** |
+
+**Two existing tests caught me over-correcting**, which is the useful half of
+this story:
+
+- I put `above` and `below` in the clause-opener set. They are comparators
+  needing a property BEFORE them: `hide water above` can never become legal,
+  and `select residues with B-factor above` was already viable through the
+  end-of-input branch. A test that asserted the dead case failed immediately.
+- Abandonment rose from 3% to 26%, and the obvious explanation — longer
+  statements now reachable, the walk running out of room — was wrong. Raising
+  the word limit from 16 to 24 changed nothing (7,470 produced against 7,410)
+  while being several times slower. The real cause is corner-painting: a
+  permissive mask lets a uniform random walk enter prefixes that are viable in
+  isolation and have no continuation in context. That is a property of this
+  sampling harness, not of inference, where the mask applies to a model's top-k
+  rather than the whole vocabulary.
+
+**And two cases I expected to be dead actually parse**, which is worth
+recording because the tests would otherwise have encoded my assumptions:
+`select residues with banana above 5` is accepted, because `consumeProperty`
+deliberately falls back to any bare word so an mmCIF file's own numeric column
+can be named; and `show the protein as cartoon as surface` takes two `as`
+modifiers, contradictory or not. Neither is a mask failure — the first is the
+"parsing is not executability" case the command layer rejects by checking what
+resolves.
+
+471 tests green.
