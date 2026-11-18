@@ -1,0 +1,231 @@
+// GPU geometry buffers (`RENDERER.md`, task 2.4).
+//
+// The budget is ~20 bytes per atom, and the mechanism is that there is no
+// upload step at all. On Apple silicon the CPU and GPU address the same
+// physical pages, so a structure read into page-aligned memory can be wrapped
+// as an `MTLBuffer` with `makeBuffer(bytesNoCopy:)` and drawn with no copy, no
+// blit encoder and no staging allocation. That is the unified-memory moat
+// `RENDERER.md` leans on: a 3 GB trajectory is resident rather than streamed.
+//
+// Layout decisions and why:
+//
+//  - Position and radius are interleaved as four floats. A `float3` in a Metal
+//    buffer is 16-byte aligned anyway, so the fourth lane exists whether or not
+//    it is written; spending it on the radius makes the hot attribute one fetch
+//    instead of two from different buffers.
+//  - Colour is one byte of palette index, not a float4. `STYLE.md` defines a
+//    closed palette, so recolouring a selection costs 1 byte/atom instead of
+//    16, which is the difference between a 2M-atom recolour being free and
+//    being a 32 MB rewrite.
+//  - Visibility is a bitmask, 1 bit/atom, because `hide` is the most frequently
+//    toggled attribute in a session and it should cost the least.
+
+import Foundation
+import Metal
+import GAWPData
+import GAWPStyle
+
+public enum GPUError: Error, CustomStringConvertible, Equatable {
+    case noDevice
+    case allocationFailed(bytes: Int)
+    case bufferTooLarge(bytes: Int, limit: Int)
+
+    public var description: String {
+        switch self {
+        case .noDevice: "no Metal device is available"
+        case .allocationFailed(let b):
+            "could not allocate \(b) bytes of page-aligned memory"
+        case .bufferTooLarge(let b, let limit):
+            "geometry needs \(b / 1_048_576) MB but this device's buffer limit "
+            + "is \(limit / 1_048_576) MB"
+        }
+    }
+}
+
+/// Page-aligned storage that can be handed to Metal without a copy.
+///
+/// `makeBuffer(bytesNoCopy:)` requires page alignment and a length that is a
+/// whole number of pages, and it does not take ownership — so the allocation
+/// has to outlive the buffer. This class owns it and frees it exactly once.
+public final class PageAlignedStorage {
+    public let pointer: UnsafeMutableRawPointer
+    public let byteCount: Int
+    /// Rounded up to a page boundary, which is what Metal requires.
+    public let allocatedBytes: Int
+
+    public static let pageSize = 16384      // Apple silicon
+
+    public init(byteCount: Int) throws {
+        let pages = (byteCount + Self.pageSize - 1) / Self.pageSize
+        let total = max(pages, 1) * Self.pageSize
+        var raw: UnsafeMutableRawPointer? = nil
+        let result = posix_memalign(&raw, Self.pageSize, total)
+        guard result == 0, let raw else {
+            throw GPUError.allocationFailed(bytes: total)
+        }
+        memset(raw, 0, total)
+        self.pointer = raw
+        self.byteCount = byteCount
+        self.allocatedBytes = total
+    }
+
+    deinit { free(pointer) }
+
+    public func bind<T>(as type: T.Type, count: Int) -> UnsafeMutableBufferPointer<T> {
+        UnsafeMutableBufferPointer(
+            start: pointer.bindMemory(to: type, capacity: count), count: count)
+    }
+}
+
+/// The buffers the renderer draws from.
+public final class GPUGeometry {
+    public let device: MTLDevice
+    public let atomCount: Int
+
+    /// (x, y, z, radius) per atom — 16 bytes.
+    public let positionRadius: MTLBuffer
+    /// Palette index per atom — 1 byte.
+    public let colourIndex: MTLBuffer
+    /// One bit per atom.
+    public let visibility: MTLBuffer
+
+    private let positionStore: PageAlignedStorage
+    private let colourStore: PageAlignedStorage
+    private let visibilityStore: PageAlignedStorage
+
+    /// Bytes actually resident on the GPU for this geometry, which is the
+    /// number `RENDERER.md` §9 budgets.
+    public var residentBytes: Int {
+        positionStore.byteCount + colourStore.byteCount + visibilityStore.byteCount
+    }
+    public var bytesPerAtom: Double {
+        atomCount > 0 ? Double(residentBytes) / Double(atomCount) : 0
+    }
+
+    public init(device: MTLDevice? = nil, atomCount: Int) throws {
+        guard let device = device ?? MTLCreateSystemDefaultDevice() else {
+            throw GPUError.noDevice
+        }
+        self.device = device
+        self.atomCount = atomCount
+
+        let positionBytes = atomCount * 16
+        let colourBytes = atomCount
+        let visibilityBytes = (atomCount + 7) / 8
+        let total = positionBytes + colourBytes + visibilityBytes
+        guard positionBytes <= device.maxBufferLength else {
+            throw GPUError.bufferTooLarge(bytes: positionBytes,
+                                          limit: device.maxBufferLength)
+        }
+        _ = total
+
+        positionStore = try PageAlignedStorage(byteCount: max(positionBytes, 1))
+        colourStore = try PageAlignedStorage(byteCount: max(colourBytes, 1))
+        visibilityStore = try PageAlignedStorage(byteCount: max(visibilityBytes, 1))
+
+        // bytesNoCopy: the GPU reads the same pages the CPU wrote. No upload,
+        // no blit, no staging buffer. The deallocator is nil because
+        // PageAlignedStorage owns the memory and outlives the buffer.
+        func wrap(_ store: PageAlignedStorage) throws -> MTLBuffer {
+            guard let b = device.makeBuffer(bytesNoCopy: store.pointer,
+                                            length: store.allocatedBytes,
+                                            options: .storageModeShared,
+                                            deallocator: nil) else {
+                throw GPUError.allocationFailed(bytes: store.allocatedBytes)
+            }
+            return b
+        }
+        positionRadius = try wrap(positionStore)
+        colourIndex = try wrap(colourStore)
+        visibility = try wrap(visibilityStore)
+    }
+
+    /// Writes positions and radii straight into the shared pages.
+    public func write(structure: Structure, radiusScale: Float = 1.0,
+                      transform: Transform = .identity) {
+        let n = min(atomCount, structure.atomCount)
+        let out = positionStore.bind(as: Float.self, count: atomCount * 4)
+        let a = structure.atoms
+        let identity = transform.isIdentity
+        for i in 0..<n {
+            let p: SIMD3<Float> = identity
+                ? SIMD3(a.x[i], a.y[i], a.z[i])
+                : transform.apply(x: a.x[i], y: a.y[i], z: a.z[i])
+            out[i * 4 + 0] = p.x
+            out[i * 4 + 1] = p.y
+            out[i * 4 + 2] = p.z
+            out[i * 4 + 3] = Element.radius(z: a.elementZ[i]) * radiusScale
+        }
+    }
+
+    /// Writes the colour indices. Takes indices, not colours: the palette lives
+    /// in a small texture the shader samples, so a recolour never touches the
+    /// position buffer (`RENDERER.md` task 2.8's "uniform swap, no re-upload").
+    public func write(colourIndices: [UInt8]) {
+        let n = min(atomCount, colourIndices.count)
+        let out = colourStore.bind(as: UInt8.self, count: atomCount)
+        for i in 0..<n { out[i] = colourIndices[i] }
+    }
+
+    /// Writes visibility as a bitmask from a selection-style bitset.
+    public func write(visible: [Bool]) {
+        let bytes = (atomCount + 7) / 8
+        let out = visibilityStore.bind(as: UInt8.self, count: bytes)
+        for i in 0..<bytes { out[i] = 0 }
+        for i in 0..<min(atomCount, visible.count) where visible[i] {
+            out[i >> 3] |= UInt8(1 << (i & 7))
+        }
+    }
+
+    /// Reads back a position, for tests and for picking.
+    public func position(_ i: Int) -> SIMD4<Float> {
+        let p = positionStore.bind(as: Float.self, count: atomCount * 4)
+        return SIMD4(p[i * 4], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3])
+    }
+    public func isVisible(_ i: Int) -> Bool {
+        let v = visibilityStore.bind(as: UInt8.self, count: (atomCount + 7) / 8)
+        return v[i >> 3] & UInt8(1 << (i & 7)) != 0
+    }
+    public func colour(_ i: Int) -> UInt8 {
+        colourStore.bind(as: UInt8.self, count: atomCount)[i]
+    }
+
+    /// The §9 budget line for a given atom count, without allocating it.
+    public static func projectedBytes(atoms: Int) -> Int {
+        atoms * 16 + atoms + (atoms + 7) / 8
+    }
+}
+
+/// The palette as a 1-D texture the shader samples, so `colour by` is a
+/// texture bind rather than a per-atom rewrite.
+public enum PaletteTexture {
+
+    /// Index 0 is reserved for "the style's default colour", so a zeroed
+    /// colour buffer draws something sensible rather than the first hue.
+    public static func indices() -> [Colour] {
+        [Palette.grey(percent: 80)] + Palette.all.map(\.colour)
+    }
+
+    public static func make(device: MTLDevice) throws -> MTLTexture {
+        let colours = indices()
+        let d = MTLTextureDescriptor()
+        d.textureType = .type1D
+        d.pixelFormat = .rgba8Unorm
+        d.width = colours.count
+        d.usage = .shaderRead
+        guard let t = device.makeTexture(descriptor: d) else {
+            throw GPUError.allocationFailed(bytes: colours.count * 4)
+        }
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(colours.count * 4)
+        for c in colours {
+            bytes.append(UInt8((max(0, min(1, c.r)) * 255).rounded()))
+            bytes.append(UInt8((max(0, min(1, c.g)) * 255).rounded()))
+            bytes.append(UInt8((max(0, min(1, c.b)) * 255).rounded()))
+            bytes.append(255)
+        }
+        t.replace(region: MTLRegionMake1D(0, colours.count),
+                  mipmapLevel: 0, withBytes: bytes, bytesPerRow: colours.count * 4)
+        return t
+    }
+}
