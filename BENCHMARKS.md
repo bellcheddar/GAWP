@@ -1554,3 +1554,74 @@ diagnosed from the gate reports rather than guessed:
 corpus or the harness.
 
 471 tests green.
+
+### 2026-11-18 — task 3.9: quantisation. **Keep bf16.**
+
+| Gate | fused bf16 | 4-bit | Δ |
+|---|---|---|---|
+| Exact match | **99.86%** | 98.71% | **−1.15 pts** |
+| Held-out family | **100.00%** | 96.57% | −3.43 |
+| **Silent wrong-residue** | **0.00%** | **0.07%** | **breaks the non-negotiable gate** |
+| Adversarial | **95.14%** | 93.86% | −1.28 → now fails |
+| Grammar validity | 97.66% | 97.25% | −0.41 |
+| Size | 3.2 GB | **934 MB** | 4.501 bits/weight |
+
+BUILD.md task 3.9: "exact-match regression ≤1 point, else keep bf16." It
+regresses **1.15 points**, and more decisively it takes the silent
+wrong-residue rate off zero and drops adversarial below its threshold. **The
+decision is bf16**, at three and a half times the size. §7 warned exactly this
+— "exact-match sometimes regresses a point or two under quantisation. Know
+before shipping" — and now it is known rather than assumed.
+
+### 2026-11-18 — closing the validity gate: the decoder, and a negative result
+
+§6: "Grammar validity | **100% — less means the decoder is broken, not the
+model**." Unconstrained decoding measures **97.66%**. Closing it needed the
+parser at every decoding step, so `gawp-cli mask-server` runs the real parser
+resident over stdio.
+
+**The first constrained decoder was a failure, and an instructive one.** It
+decoded whole WORDS from the mask's closed-class list and achieved exactly what
+it was built for:
+
+| | |
+|---|---|
+| Grammar validity | **100.00%** |
+| Exact match | **0.00%** |
+
+It could not emit `, 80% transparent`, because a comma and a percentage are not
+vocabulary words and the mask never offered them — so it chose a legal
+alternative and produced fluent nonsense: `show residues as mesh in orange with
+transparent carbons`. **A decoder that buys validity by destroying accuracy is
+not a decoder**, and the gate would have been "passed" by a system nobody could
+use. Worth recording because the number alone looked like success.
+
+The fix is two-part:
+
+40. **The mask must report OPEN CLASSES, and the parser decides which.** Rather
+    than a table keyed on the previous word, a probe value of each kind
+    (`42`, `50%`, `5 Å`, `Xaa1`, `,`) is appended and the prefix
+    re-classified: if it does not go dead, that class is legal there. The
+    decoder then lets the model choose the actual value.
+41. **Decoding is per TOKEN, with the parser consulted at word boundaries.** A
+    token is admissible when the word it is building still prefixes a legal
+    word, or consists of characters from an open class allowed at that point.
+    The model picks freely among admissible tokens, which preserves accuracy;
+    the grammar decides what is admissible, which guarantees validity.
+
+First measurement of the corrected decoder, 40 adversarial cases:
+
+| Gate | Value |
+|---|---|
+| **Grammar validity** | **100.00%** |
+| **Silent wrong-residue** | **0.00%** |
+| Adversarial | 92.50% (3 misses of 40) |
+
+Every case the word-level version mangled is now exact, including
+`, 80% transparent`, `gray 20%` → `grey 20%`, and the all-caps input. A full
+200-per-split run is in progress; the 40-case adversarial figure is too small
+to compare against the unconstrained 95.14% on 700.
+
+Cost: ~310 mask calls per statement. The parser is consulted constantly, which
+is affordable precisely because it is resident — one subprocess per token would
+not have been.

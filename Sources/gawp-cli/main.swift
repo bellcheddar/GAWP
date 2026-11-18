@@ -579,13 +579,37 @@ do {
         //        every legal continuation, TAB-separated because entries
         //        contain spaces ("ball and stick", "centre of mass") and a
         //        space-separated list of them cannot be parsed back.
+        // OPEN CLASSES matter as much as the closed vocabulary, and leaving
+        // them out broke the first constrained decoder completely. The mask
+        // offered only closed-class words, so a reference like
+        // `show residues as mesh in orange, 80% transparent` was unreachable —
+        // the comma and the percentage were never on offer — and the decoder
+        // picked a legal-but-wrong continuation instead: 100% valid, 0% exact.
+        // A decoder that buys validity by destroying accuracy is not a
+        // decoder.
+        //
+        // Which open class is admissible is decided by ASKING THE PARSER,
+        // not by a table keyed on the previous word. A probe value of each
+        // kind is appended and the prefix re-classified: if it does not go
+        // dead, that class is legal here. The probes are arbitrary
+        // representatives — the decoder then lets the model pick the actual
+        // value.
         setvbuf(stdout, nil, _IOLBF, 0)
+        let probes: [(String, String)] = [
+            ("NUM", "42"), ("PCT", "50%"), ("DIST", "5 Å"),
+            ("NAME", "Xaa1"), ("COMMA", ","),
+        ]
         while let line = readLine(strippingNewline: true) {
             let words = line.split(separator: " ").map(String.init)
                 .filter { !$0.isEmpty }
-            let v = Continuations.viability(of: words)
-            let mayEnd = v == .complete
-            let allowed = Continuations.allowed(after: words).sorted()
+            let mayEnd = Continuations.viability(of: words) == .complete
+            var allowed = Continuations.allowed(after: words).sorted()
+            for (tag, probe) in probes {
+                let probeWords = words + probe.split(separator: " ").map(String.init)
+                if Continuations.viability(of: probeWords) != .dead {
+                    allowed.append("@" + tag)
+                }
+            }
             print((mayEnd ? "END|" : "|") + allowed.joined(separator: "\t"))
         }
 

@@ -1,0 +1,700 @@
+{"prompt": "colour the metals of 2rh1 red", "reference": "colour metals of 2rh1 in red", "prediction": "colour metals of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "please colour the ligand of 2rh1 magenta", "reference": "colour the ligand of 2rh1 in magenta", "prediction": "colour the ligand of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the hydrogens of 3eml red", "reference": "colour hydrogens of 3eml in red", "prediction": "colour hydrogens of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "please hide the nuclear localisation signal in 2rh1", "reference": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 2rh1 yellow please", "reference": "colour residues of 2rh1 in yellow", "prediction": "colour residues of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": " load 2rh1 as the closed state", "reference": "load 2rh1 as the closed state", "prediction": "load 2rh1 as the closed state", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the mutant.", "reference": "load 3eml as the mutant", "prediction": "load 3eml as the mutant", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml orange", "reference": "colour water of 3eml in orange", "prediction": "colour water of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in lime.", "reference": "colour chain A of 2rh1 in lime", "prediction": "colour chain A of 2rh1 in lime", "bucket": "heldout-family"}
+{"prompt": "color the chains of 2rh1 pink", "reference": "colour chains of 2rh1 in pink", "prediction": "colour chains of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 2rh1 yellow", "reference": "colour residues of 2rh1 in yellow", "prediction": "colour residues of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 3eml blue", "reference": "colour atoms of 3eml in blue", "prediction": "colour atoms of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "please colour the hydrogens of 2rh1 blue", "reference": "colour hydrogens of 2rh1 in blue", "prediction": "colour hydrogens of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 2rh1 cyan please", "reference": "colour water of 2rh1 in cyan", "prediction": "colour water of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 2rh1 blue", "reference": "colour metals of 2rh1 in blue", "prediction": "colour metals of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "display water of 2rh1 as spheres", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml violet", "reference": "colour water of 3eml in violet", "prediction": "colour water of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as cartoon", "reference": "show chain A of 2rh1 as cartoon", "prediction": "show chain A of 2rh1 as cartoon", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in pink", "reference": "colour chain A of 2rh1 in pink", "prediction": "colour chain A of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 2rh1 yellow please", "reference": "colour water of 2rh1 in yellow", "prediction": "colour water of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 3eml yellow", "reference": "colour water of 3eml in yellow", "prediction": "colour water of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 3eml red please", "reference": "colour atoms of 3eml in red", "prediction": "colour atoms of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "colour the allosteric site in 2rh1 please", "reference": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 3eml blue", "reference": "colour atoms of 3eml in blue", "prediction": "colour atoms of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in violet ", "reference": "colour chain A of 2rh1 in violet", "prediction": "colour chain A of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "can you colour the protein of 2rh1 cyan", "reference": "colour the protein of 2rh1 in cyan", "prediction": "colour the protein of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "please highlight the catalytic triad in 2rh1", "reference": "ask: no catalytic triad is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no catalytic triad is annotated in 2rh1; name the residues if you know them.", "bucket": "heldout-family"}
+{"prompt": "highlight the disordered region in 2rh1", "reference": "ask: no disordered region is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no disordered region is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "s chain A of 2rh1 as tube", "reference": "show chain A of 2rh1 as tube", "prediction": "show chain A of 2rh1 as tube", "bucket": "heldout-family"}
+{"prompt": "please find the zinc finger in 3eml", "reference": "ask: no zinc finger is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no zinc finger is annotated in 3eml; name the residues if you find them.", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the holo form ", "reference": "load 3eml as the holo form", "prediction": "load 3eml as the holo form", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in yellow ", "reference": "colour chain A of 2rh1 in yellow", "prediction": "colour chain A of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "s water of 2rh1 as spheres", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as dots", "reference": "show chain A of 2rh1 as dots", "prediction": "show chain A of 2rh1 as dots", "bucket": "heldout-family"}
+{"prompt": "please colour the hydrogens of 2rh1 cyan", "reference": "colour hydrogens of 2rh1 in cyan", "prediction": "colour hydrogens of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 2rh1 red", "reference": "colour atoms of 2rh1 in red", "prediction": "colour atoms of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "please colour the chains of 2rh1 green", "reference": "colour chains of 2rh1 in green", "prediction": "colour chains of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "please colour the residues of 2rh1 green", "reference": "colour residues of 2rh1 in green", "prediction": "colour residues of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "please colour the backbone of 2rh1 pink", "reference": "colour backbone of 2rh1 in pink", "prediction": "colour backbone of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in red", "reference": "colour chain A of 2rh1 in red", "prediction": "colour chain A of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "hide the binding motif in 2rh1 please", "reference": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color chain A of 2rh1 in indigo", "reference": "colour chain A of 2rh1 in indigo", "prediction": "colour chain A of 2rh1 in indigo", "bucket": "heldout-family"}
+{"prompt": "please colour the residues of 3eml yellow", "reference": "colour residues of 3eml in yellow", "prediction": "colour residues of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "can you colour the sidechains of 2rh1 orange", "reference": "colour sidechains of 2rh1 in orange", "prediction": "colour sidechains of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": " load 2rh1 as the open state", "reference": "load 2rh1 as the open state", "prediction": "load 2rh1 as the open state", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 2rh1 red please", "reference": "colour metals of 2rh1 in red", "prediction": "colour metals of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as sticks ", "reference": "show chain A of 2rh1 as sticks", "prediction": "show chain A of 2rh1 as sticks", "bucket": "heldout-family"}
+{"prompt": "color chain A of 2rh1 in teal", "reference": "colour chain A of 2rh1 in teal", "prediction": "colour chain A of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "please colour the ligand of 3eml yellow", "reference": "colour the ligand of 3eml in yellow", "prediction": "colour the ligand of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "label the nuclear localisation signal in 2rh1", "reference": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have their sequence.", "bucket": "heldout-family"}
+{"prompt": "can you colour the ligand of 3eml yellow", "reference": "colour the ligand of 3eml in yellow", "prediction": "colour the ligand of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "color the backbone of 3eml red", "reference": "colour backbone of 3eml in red", "prediction": "colour backbone of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 3eml pink", "reference": "colour atoms of 3eml in pink", "prediction": "colour atoms of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "color the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have their names.", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as sticks", "reference": "show chain A of 2rh1 as sticks", "prediction": "show chain A of 2rh1 as sticks", "bucket": "heldout-family"}
+{"prompt": "hide the active site in 2rh1 please", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 3eml orange", "reference": "colour atoms of 3eml in orange", "prediction": "colour atoms of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 3eml orange", "reference": "colour metals of 3eml in orange", "prediction": "colour metals of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "can you highlight the nuclear localisation signal in 3eml", "reference": "ask: no nuclear localisation signal is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "label the active site in 3eml please", "reference": "ask: no active site is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no active site is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "show the P-loop in 3eml please", "reference": "ask: no P-loop is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no P-loop is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the chains of 3eml pink", "reference": "colour chains of 3eml in pink", "prediction": "colour chains of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "please colour the ligand of 3eml cyan", "reference": "colour the ligand of 3eml in cyan", "prediction": "colour the ligand of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 2rh1 magenta", "reference": "colour chains of 2rh1 in magenta", "prediction": "colour chains of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "color the ligand of 3eml cyan", "reference": "colour the ligand of 3eml in cyan", "prediction": "colour the ligand of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "Colour the residues of 2rh1 magenta", "reference": "colour residues of 2rh1 in magenta", "prediction": "colour residues of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 2rh1 blue", "reference": "colour metals of 2rh1 in blue", "prediction": "colour metals of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as sausage", "reference": "show chain A of 2rh1 as worm", "prediction": "show chain A of 2rh1 as worm", "bucket": "heldout-family"}
+{"prompt": "color the sidechains of 2rh1 red", "reference": "colour sidechains of 2rh1 in red", "prediction": "colour sidechains of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 3eml blue", "reference": "colour the ligand of 3eml in blue", "prediction": "colour the ligand of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 3eml orange please", "reference": "colour sidechains of 3eml in orange", "prediction": "colour sidechains of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "color chain A of 2rh1 in yellow", "reference": "colour chain A of 2rh1 in yellow", "prediction": "colour chain A of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 2rh1 pink", "reference": "colour atoms of 2rh1 in pink", "prediction": "colour atoms of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "please colour the protein of 3eml green", "reference": "colour the protein of 3eml in green", "prediction": "colour the protein of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "please colour the ligand of 2rh1 red", "reference": "colour the ligand of 2rh1 in red", "prediction": "colour the ligand of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 3eml green please", "reference": "colour sidechains of 3eml in green", "prediction": "colour sidechains of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 2rh1 blue", "reference": "colour atoms of 2rh1 in blue", "prediction": "colour atoms of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 2rh1 red please", "reference": "colour sidechains of 2rh1 in red", "prediction": "colour sidechains of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 2rh1 cyan", "reference": "colour metals of 2rh1 in cyan", "prediction": "colour metals of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "can you colour the protein of 3eml cyan", "reference": "colour the protein of 3eml in cyan", "prediction": "colour the protein of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as ribbon.", "reference": "show chain A of 2rh1 as ribbon", "prediction": "show chain A of 2rh1 as ribbon", "bucket": "heldout-family"}
+{"prompt": "Hide the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 2rh1 red", "reference": "colour sidechains of 2rh1 in red", "prediction": "colour sidechains of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 2rh1 teal please", "reference": "colour metals of 2rh1 in teal", "prediction": "colour metals of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "Colour the ligand of 2rh1 red", "reference": "colour the ligand of 2rh1 in red", "prediction": "colour the ligand of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 3eml violet", "reference": "colour water of 3eml in violet", "prediction": "colour water of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 3eml yellow please", "reference": "colour the ligand of 3eml in yellow", "prediction": "colour the ligand of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as lines", "reference": "show chain A of 2rh1 as lines", "prediction": "show chain A of 2rh1 as lines", "bucket": "heldout-family"}
+{"prompt": "please colour the atoms of 2rh1 blue", "reference": "colour atoms of 2rh1 in blue", "prediction": "colour atoms of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "color the residues of 3eml cyan", "reference": "colour residues of 3eml in cyan", "prediction": "colour residues of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 3eml orange", "reference": "colour water of 3eml in orange", "prediction": "colour water of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 2rh1 teal please", "reference": "colour sidechains of 2rh1 in teal", "prediction": "colour sidechains of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "Colour the atoms of 3eml cyan", "reference": "colour atoms of 3eml in cyan", "prediction": "colour atoms of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "color the protein of 3eml magenta", "reference": "colour the protein of 3eml in magenta", "prediction": "colour the protein of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "can you select the EF hand in 3eml", "reference": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": " load 3eml as the predictions", "reference": "load 3eml as the predictions", "prediction": "load 3eml as the predictions", "bucket": "heldout-family"}
+{"prompt": "can you colour the ligand of 2rh1 cyan", "reference": "colour the ligand of 2rh1 in cyan", "prediction": "colour the ligand of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 2rh1 pink", "reference": "colour backbone of 2rh1 in pink", "prediction": "colour backbone of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "please colour the protein of 3eml teal", "reference": "colour the protein of 3eml in teal", "prediction": "colour the protein of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 3eml teal", "reference": "colour metals of 3eml in teal", "prediction": "colour metals of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml yellow please", "reference": "colour the protein of 3eml in yellow", "prediction": "colour the protein of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in indigo", "reference": "colour chain A of 2rh1 in indigo", "prediction": "colour chain A of 2rh1 in indigo", "bucket": "heldout-family"}
+{"prompt": "please colour the atoms of 2rh1 pink", "reference": "colour atoms of 2rh1 in pink", "prediction": "colour atoms of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "Load 2rh1 as the closed state", "reference": "load 2rh1 as the closed state", "prediction": "load 2rh1 as the closed state", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as wireframe", "reference": "show chain A of 2rh1 as mesh", "prediction": "show chain A of 2rh1 as mesh", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 3eml green", "reference": "colour water of 3eml in green", "prediction": "colour water of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "color the waters of 2rh1 orange", "reference": "colour water of 2rh1 in orange", "prediction": "colour water of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "color the chains of 2rh1 yellow", "reference": "colour chains of 2rh1 in yellow", "prediction": "colour chains of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 2rh1 orange", "reference": "colour chains of 2rh1 in orange", "prediction": "colour chains of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in orange", "reference": "colour chain A of 2rh1 in orange", "prediction": "colour chain A of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 3eml violet please", "reference": "colour metals of 3eml in violet", "prediction": "colour metals of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 2rh1 pink please", "reference": "colour backbone of 2rh1 in pink", "prediction": "colour backbone of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 3eml orange", "reference": "colour metals of 3eml in orange", "prediction": "colour metals of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "can you colour the ligand of 3eml cyan", "reference": "colour the ligand of 3eml in cyan", "prediction": "colour the ligand of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in red", "reference": "colour chain A of 2rh1 in red", "prediction": "colour chain A of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "highlight the transmembrane helices in 2rh1", "reference": "ask: no transmembrane helices is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no transmembrane helices is annotated in 2rh1; name the residues if you name them.", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 2rh1 pink", "reference": "colour metals of 2rh1 in pink", "prediction": "colour metals of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "color the hydrogens of 2rh1 red", "reference": "colour hydrogens of 2rh1 in red", "prediction": "colour hydrogens of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "Show chain A of 2rh1 as ball and stick", "reference": "show chain A of 2rh1 as ball and stick", "prediction": "show chain A of 2rh1 as ball and stick", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 3eml red please", "reference": "colour metals of 3eml in red", "prediction": "colour metals of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "Colour the waters of 2rh1 cyan", "reference": "colour water of 2rh1 in cyan", "prediction": "colour water of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as the closed state.", "reference": "load 2rh1 as the closed state", "prediction": "load 2rh1 as the closed state", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as worm", "reference": "show chain A of 2rh1 as worm", "prediction": "show chain A of 2rh1 as worm", "bucket": "heldout-family"}
+{"prompt": "please colour the atoms of 3eml red", "reference": "colour atoms of 3eml in red", "prediction": "colour atoms of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in blue", "reference": "colour chain A of 2rh1 in blue", "prediction": "colour chain A of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as worm.", "reference": "show chain A of 2rh1 as worm", "prediction": "show chain A of 2rh1 as worm", "bucket": "heldout-family"}
+{"prompt": "colour the disordered region in 3eml please", "reference": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "s chain A of 2rh1 as surface", "reference": "show chain A of 2rh1 as surface", "prediction": "show chain A of 2rh1 as surface", "bucket": "heldout-family"}
+{"prompt": " load 2rh1 as the holo form", "reference": "load 2rh1 as the holo form", "prediction": "load 2rh1 as the holo form", "bucket": "heldout-family"}
+{"prompt": "color the hydrogens of 2rh1 violet", "reference": "colour hydrogens of 2rh1 in violet", "prediction": "colour hydrogens of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "Load 2rh1 as the predictions", "reference": "load 2rh1 as the predictions", "prediction": "load 2rh1 as the predictions", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 3eml violet", "reference": "colour metals of 3eml in violet", "prediction": "colour metals of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as cartoon", "reference": "show chain A of 2rh1 as cartoon", "prediction": "show chain A of 2rh1 as cartoon", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 3eml orange", "reference": "colour residues of 3eml in orange", "prediction": "colour residues of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as spheres", "reference": "show chain A of 2rh1 as spheres", "prediction": "show chain A of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as slice", "reference": "show chain A of 2rh1 as slice", "prediction": "show chain A of 2rh1 as slice", "bucket": "heldout-family"}
+{"prompt": "can you colour the hydrogens of 3eml teal", "reference": "colour hydrogens of 3eml in teal", "prediction": "colour hydrogens of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 pink please", "reference": "colour chains of 2rh1 in pink", "prediction": "colour chains of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as lines", "reference": "show chain A of 2rh1 as lines", "prediction": "show chain A of 2rh1 as lines", "bucket": "heldout-family"}
+{"prompt": "can you colour the protein of 3eml teal", "reference": "colour the protein of 3eml in teal", "prediction": "colour the protein of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "Show chain A of 2rh1 as mesh", "reference": "show chain A of 2rh1 as mesh", "prediction": "show chain A of 2rh1 as mesh", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 3eml cyan please", "reference": "colour residues of 3eml in cyan", "prediction": "colour residues of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 3eml violet please", "reference": "colour atoms of 3eml in violet", "prediction": "colour atoms of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "show water of 2rh1 as spheres ", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 3eml cyan", "reference": "colour metals of 3eml in cyan", "prediction": "colour metals of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 2rh1 magenta please", "reference": "colour the ligand of 2rh1 in magenta", "prediction": "colour the ligand of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "highlight the catalytic triad in 2rh1 please", "reference": "ask: no catalytic triad is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no catalytic triad is annotated in 2rh1; name the residues if you know them.", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as the holo form ", "reference": "load 2rh1 as the holo form", "prediction": "load 2rh1 as the holo form", "bucket": "heldout-family"}
+{"prompt": "color the hydrogens of 3eml teal", "reference": "colour hydrogens of 3eml in teal", "prediction": "colour hydrogens of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "Load 3eml as the closed state", "reference": "load 3eml as the closed state", "prediction": "load 3eml as the closed state", "bucket": "heldout-family"}
+{"prompt": "Load 2rh1 as wild type", "reference": "load 2rh1 as wild type", "prediction": "load 2rh1 as wild type", "bucket": "heldout-family"}
+{"prompt": "color the sidechains of 2rh1 green", "reference": "colour sidechains of 2rh1 in green", "prediction": "colour sidechains of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "color the sidechains of 2rh1 pink", "reference": "colour sidechains of 2rh1 in pink", "prediction": "colour sidechains of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 2rh1 green", "reference": "colour hydrogens of 2rh1 in green", "prediction": "colour hydrogens of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "Highlight the coiled coil in 3eml", "reference": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "Find the EF hand in 3eml", "reference": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the hydrogens of 2rh1 green", "reference": "colour hydrogens of 2rh1 in green", "prediction": "colour hydrogens of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 2rh1 violet", "reference": "colour hydrogens of 2rh1 in violet", "prediction": "colour hydrogens of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "please colour the ligand of 2rh1 cyan", "reference": "colour the ligand of 2rh1 in cyan", "prediction": "colour the ligand of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "Show water of 2rh1 as spheres", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 2rh1 cyan please", "reference": "colour the ligand of 2rh1 in cyan", "prediction": "colour the ligand of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 2rh1 blue", "reference": "colour atoms of 2rh1 in blue", "prediction": "colour atoms of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "color the waters of 3eml orange", "reference": "colour water of 3eml in orange", "prediction": "colour water of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "Show chain A of 2rh1 as lines", "reference": "show chain A of 2rh1 as lines", "prediction": "show chain A of 2rh1 as lines", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml blue", "reference": "colour the protein of 3eml in blue", "prediction": "colour the protein of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml red", "reference": "colour water of 3eml in red", "prediction": "colour water of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "find the coiled coil in 3eml", "reference": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 3eml orange please", "reference": "colour metals of 3eml in orange", "prediction": "colour metals of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "can you colour the residues of 3eml blue", "reference": "colour residues of 3eml in blue", "prediction": "colour residues of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 2rh1 cyan", "reference": "colour water of 2rh1 in cyan", "prediction": "colour water of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "please colour the sidechains of 2rh1 blue", "reference": "colour sidechains of 2rh1 in blue", "prediction": "colour sidechains of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "Colour the metals of 2rh1 violet", "reference": "colour metals of 2rh1 in violet", "prediction": "colour metals of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml blue please", "reference": "colour the protein of 3eml in blue", "prediction": "colour the protein of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "Colour the waters of 3eml yellow", "reference": "colour water of 3eml in yellow", "prediction": "colour water of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in blue.", "reference": "colour chain A of 2rh1 in blue", "prediction": "colour chain A of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "Colour the waters of 2rh1 blue", "reference": "colour water of 2rh1 in blue", "prediction": "colour water of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": " load 2rh1 as the mutant", "reference": "load 2rh1 as the mutant", "prediction": "load 2rh1 as the mutant", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 2rh1 teal", "reference": "colour water of 2rh1 in teal", "prediction": "colour water of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "please colour the ligand of 3eml blue", "reference": "colour the ligand of 3eml in blue", "prediction": "colour the ligand of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml red please", "reference": "colour water of 3eml in red", "prediction": "colour water of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the apo form.", "reference": "load 3eml as the apo form", "prediction": "load 3eml as the apo form", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as the predictions.", "reference": "load 2rh1 as the predictions", "prediction": "load 2rh1 as the predictions", "bucket": "heldout-family"}
+{"prompt": "color the hydrogens of 2rh1 blue", "reference": "colour hydrogens of 2rh1 in blue", "prediction": "colour hydrogens of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "can you colour the residues of 3eml red", "reference": "colour residues of 3eml in red", "prediction": "colour residues of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "please colour the chains of 3eml yellow", "reference": "colour chains of 3eml in yellow", "prediction": "colour chains of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "Colour the ligand of 3eml magenta", "reference": "colour the ligand of 3eml in magenta", "prediction": "colour the ligand of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "Show chain A of 2rh1 as cartoon", "reference": "show chain A of 2rh1 as cartoon", "prediction": "show chain A of 2rh1 as cartoon", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 3eml orange", "reference": "colour chains of 3eml in orange", "prediction": "colour chains of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "please colour the atoms of 3eml teal", "reference": "colour atoms of 3eml in teal", "prediction": "colour atoms of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "color the sidechains of 2rh1 blue", "reference": "colour sidechains of 2rh1 in blue", "prediction": "colour sidechains of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "Colour the chains of 2rh1 green", "reference": "colour chains of 2rh1 in green", "prediction": "colour chains of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "color the sidechains of 3eml orange", "reference": "colour sidechains of 3eml in orange", "prediction": "colour sidechains of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "select the active site in 2rh1 please", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "please find the binding motif in 2rh1", "reference": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the ligand of 2rh1 cyan", "reference": "colour the ligand of 2rh1 in cyan", "prediction": "colour the ligand of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "please hide the walker A motif in 2rh1", "reference": "ask: no walker A motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no walker A motif is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 teal", "reference": "colour chains of 2rh1 in teal", "prediction": "colour chains of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in magenta.", "reference": "colour chain A of 2rh1 in magenta", "prediction": "colour chain A of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "can you hide the binding motif in 2rh1", "reference": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no binding motif is annotated in 2rh1; name the residues if you have their sequence.", "bucket": "heldout-family"}
+{"prompt": "find the EF hand in 3eml please", "reference": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in teal", "reference": "colour chain A of 2rh1 in teal", "prediction": "colour chain A of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "can you colour the hydrogens of 2rh1 green", "reference": "colour hydrogens of 2rh1 in green", "prediction": "colour hydrogens of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "please colour the residues of 3eml cyan", "reference": "colour residues of 3eml in cyan", "prediction": "colour residues of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "Select the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the hydrogens of 3eml blue", "reference": "colour hydrogens of 3eml in blue", "prediction": "colour hydrogens of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml green", "reference": "colour water of 3eml in green", "prediction": "colour water of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml magenta please", "reference": "colour the protein of 3eml in magenta", "prediction": "colour the protein of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "Colour chain A of 2rh1 in red", "reference": "colour chain A of 2rh1 in red", "prediction": "colour chain A of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as surface ", "reference": "show chain A of 2rh1 as surface", "prediction": "show chain A of 2rh1 as surface", "bucket": "heldout-family"}
+{"prompt": "s chain A of 2rh1 as cartoon", "reference": "show chain A of 2rh1 as cartoon", "prediction": "show chain A of 2rh1 as cartoon", "bucket": "heldout-family"}
+{"prompt": "can you find the zinc finger in 3eml", "reference": "ask: no zinc finger is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no zinc finger is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as the predictions ", "reference": "load 2rh1 as the predictions", "prediction": "load 2rh1 as the predictions", "bucket": "heldout-family"}
+{"prompt": "can you label the active site in 3eml", "reference": "ask: no active site is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no active site is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 2rh1 yellow", "reference": "colour water of 2rh1 in yellow", "prediction": "colour water of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "please select the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 2rh1 orange please", "reference": "colour residues of 2rh1 in orange", "prediction": "colour residues of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 2rh1 violet", "reference": "colour metals of 2rh1 in violet", "prediction": "colour metals of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "s chain A of 2rh1 as sticks", "reference": "show chain A of 2rh1 as sticks", "prediction": "show chain A of 2rh1 as sticks", "bucket": "heldout-family"}
+{"prompt": "color the metals of 3eml teal", "reference": "colour metals of 3eml in teal", "prediction": "colour metals of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "Load 2rh1 as the holo form", "reference": "load 2rh1 as the holo form", "prediction": "load 2rh1 as the holo form", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 2rh1 blue please", "reference": "colour sidechains of 2rh1 in blue", "prediction": "colour sidechains of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 2rh1 green please", "reference": "colour atoms of 2rh1 in green", "prediction": "colour atoms of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as slice", "reference": "show chain A of 2rh1 as slice", "prediction": "show chain A of 2rh1 as slice", "bucket": "heldout-family"}
+{"prompt": "please hide the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "s chain A of 2rh1 as ribbon", "reference": "show chain A of 2rh1 as ribbon", "prediction": "show chain A of 2rh1 as ribbon", "bucket": "heldout-family"}
+{"prompt": "please colour the protein of 3eml cyan", "reference": "colour the protein of 3eml in cyan", "prediction": "colour the protein of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 orange please", "reference": "colour chains of 2rh1 in orange", "prediction": "colour chains of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "color the residues of 3eml yellow", "reference": "colour residues of 3eml in yellow", "prediction": "colour residues of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "color the waters of 2rh1 blue", "reference": "colour water of 2rh1 in blue", "prediction": "colour water of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "please colour the sidechains of 2rh1 orange", "reference": "colour sidechains of 2rh1 in orange", "prediction": "colour sidechains of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "please colour the sidechains of 2rh1 teal", "reference": "colour sidechains of 2rh1 in teal", "prediction": "colour sidechains of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "color the ligand of 2rh1 magenta", "reference": "colour the ligand of 2rh1 in magenta", "prediction": "colour the ligand of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "color the ligand of 3eml magenta", "reference": "colour the ligand of 3eml in magenta", "prediction": "colour the ligand of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 2rh1 pink", "reference": "colour chains of 2rh1 in pink", "prediction": "colour chains of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "color the metals of 3eml violet", "reference": "colour metals of 3eml in violet", "prediction": "colour metals of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 3eml cyan please", "reference": "colour the ligand of 3eml in cyan", "prediction": "colour the ligand of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "color the disordered region in 3eml", "reference": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 3eml teal please", "reference": "colour backbone of 3eml in teal", "prediction": "colour backbone of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "show water of 2rh1 as spheres.", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "please colour the backbone of 2rh1 cyan", "reference": "colour backbone of 2rh1 in cyan", "prediction": "colour backbone of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "can you colour the backbone of 3eml red", "reference": "colour backbone of 3eml in red", "prediction": "colour backbone of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "please colour the protein of 3eml yellow", "reference": "colour the protein of 3eml in yellow", "prediction": "colour the protein of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in pink.", "reference": "colour chain A of 2rh1 in pink", "prediction": "colour chain A of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "please colour the protein of 3eml magenta", "reference": "colour the protein of 3eml in magenta", "prediction": "colour the protein of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "please colour the protein of 2rh1 blue", "reference": "colour the protein of 2rh1 in blue", "prediction": "colour the protein of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as dots", "reference": "show chain A of 2rh1 as dots", "prediction": "show chain A of 2rh1 as dots", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 2rh1 pink", "reference": "colour atoms of 2rh1 in pink", "prediction": "colour atoms of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "color the waters of 2rh1 teal", "reference": "colour water of 2rh1 in teal", "prediction": "colour water of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "color the protein of 3eml yellow", "reference": "colour the protein of 3eml in yellow", "prediction": "colour the protein of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": " load 3eml as the holo form", "reference": "load 3eml as the holo form", "prediction": "load 3eml as the holo form", "bucket": "heldout-family"}
+{"prompt": " load 2rh1 as the predictions", "reference": "load 2rh1 as the predictions", "prediction": "load 2rh1 as the predictions", "bucket": "heldout-family"}
+{"prompt": "color the waters of 3eml green", "reference": "colour water of 3eml in green", "prediction": "colour water of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "can you colour the protein of 2rh1 red", "reference": "colour the protein of 2rh1 in red", "prediction": "colour the protein of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "color the backbone of 2rh1 orange", "reference": "colour backbone of 2rh1 in orange", "prediction": "colour backbone of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in teal", "reference": "colour chain A of 2rh1 in teal", "prediction": "colour chain A of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "please colour the residues of 3eml blue", "reference": "colour residues of 3eml in blue", "prediction": "colour residues of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "Colour the protein of 3eml green", "reference": "colour the protein of 3eml in green", "prediction": "colour the protein of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "color the hydrogens of 2rh1 cyan", "reference": "colour hydrogens of 2rh1 in cyan", "prediction": "colour hydrogens of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "please colour the atoms of 3eml blue", "reference": "colour atoms of 3eml in blue", "prediction": "colour atoms of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "color the chains of 2rh1 red", "reference": "colour chains of 2rh1 in red", "prediction": "colour chains of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in orange.", "reference": "colour chain A of 2rh1 in orange", "prediction": "colour chain A of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "Load 2rh1 as the simulation", "reference": "load 2rh1 as the simulation", "prediction": "load 2rh1 as the simulation", "bucket": "heldout-family"}
+{"prompt": "color the ligand of 3eml pink", "reference": "colour the ligand of 3eml in pink", "prediction": "colour the ligand of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "Colour the protein of 3eml cyan", "reference": "colour the protein of 3eml in cyan", "prediction": "colour the protein of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "please colour the residues of 2rh1 yellow", "reference": "colour residues of 2rh1 in yellow", "prediction": "colour residues of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 2rh1 green", "reference": "colour atoms of 2rh1 in green", "prediction": "colour atoms of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "color the residues of 2rh1 violet", "reference": "colour residues of 2rh1 in violet", "prediction": "colour residues of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the closed state.", "reference": "load 3eml as the closed state", "prediction": "load 3eml as the closed state", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml yellow please", "reference": "colour water of 3eml in yellow", "prediction": "colour water of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in pink ", "reference": "colour chain A of 2rh1 in pink", "prediction": "colour chain A of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 3eml yellow", "reference": "colour metals of 3eml in yellow", "prediction": "colour metals of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the holo form.", "reference": "load 3eml as the holo form", "prediction": "load 3eml as the holo form", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 2rh1 yellow", "reference": "colour chains of 2rh1 in yellow", "prediction": "colour chains of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "color the metals of 2rh1 teal", "reference": "colour metals of 2rh1 in teal", "prediction": "colour metals of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "Colour the metals of 3eml cyan", "reference": "colour metals of 3eml in cyan", "prediction": "colour metals of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in blue", "reference": "colour chain A of 2rh1 in blue", "prediction": "colour chain A of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": " load 2rh1 as the simulation", "reference": "load 2rh1 as the simulation", "prediction": "load 2rh1 as the simulation", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 2rh1 pink please", "reference": "colour atoms of 2rh1 in pink", "prediction": "colour atoms of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "show the catalytic triad in 3eml", "reference": "ask: no catalytic triad is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no catalytic triad is annotated in 3eml; name the residues if you find them.", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as wild type.", "reference": "load 2rh1 as wild type", "prediction": "load 2rh1 as wild type", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 2rh1 blue please", "reference": "colour the protein of 2rh1 in blue", "prediction": "colour the protein of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "display the catalytic triad in 3eml", "reference": "ask: no catalytic triad is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no catalytic triad is annotated in 3eml; name the residues if you find them.", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 2rh1 green please", "reference": "colour residues of 2rh1 in green", "prediction": "colour residues of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as ribbon", "reference": "show chain A of 2rh1 as ribbon", "prediction": "show chain A of 2rh1 as ribbon", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 3eml red", "reference": "colour chains of 3eml in red", "prediction": "colour chains of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "color the waters of 2rh1 cyan", "reference": "colour water of 2rh1 in cyan", "prediction": "colour water of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "please colour the allosteric site in 2rh1", "reference": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the simulation.", "reference": "load 3eml as the simulation", "prediction": "load 3eml as the simulation", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 3eml violet", "reference": "colour atoms of 3eml in violet", "prediction": "colour atoms of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in magenta ", "reference": "colour chain A of 2rh1 in magenta", "prediction": "colour chain A of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as mesh", "reference": "show chain A of 2rh1 as mesh", "prediction": "show chain A of 2rh1 as mesh", "bucket": "heldout-family"}
+{"prompt": "Colour the atoms of 2rh1 red", "reference": "colour atoms of 2rh1 in red", "prediction": "colour atoms of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as slice.", "reference": "show chain A of 2rh1 as slice", "prediction": "show chain A of 2rh1 as slice", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 2rh1 red", "reference": "colour metals of 2rh1 in red", "prediction": "colour metals of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 2rh1 orange", "reference": "colour residues of 2rh1 in orange", "prediction": "colour residues of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "please colour the ligand of 3eml pink", "reference": "colour the ligand of 3eml in pink", "prediction": "colour the ligand of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the open state ", "reference": "load 3eml as the open state", "prediction": "load 3eml as the open state", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 3eml magenta", "reference": "colour water of 3eml in magenta", "prediction": "colour water of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 2rh1 teal", "reference": "colour chains of 2rh1 in teal", "prediction": "colour chains of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "color the protein of 2rh1 red", "reference": "colour the protein of 2rh1 in red", "prediction": "colour the protein of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "color chain A of 2rh1 in violet", "reference": "colour chain A of 2rh1 in violet", "prediction": "colour chain A of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 3eml blue", "reference": "colour atoms of 3eml in blue", "prediction": "colour atoms of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 2rh1 red please", "reference": "colour atoms of 2rh1 in red", "prediction": "colour atoms of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 3eml green", "reference": "colour sidechains of 3eml in green", "prediction": "colour sidechains of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 3eml red", "reference": "colour hydrogens of 3eml in red", "prediction": "colour hydrogens of 3eml in red", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as sticks", "reference": "show chain A of 2rh1 as sticks", "prediction": "show chain A of 2rh1 as sticks", "bucket": "heldout-family"}
+{"prompt": "color the protein of 3eml blue", "reference": "colour the protein of 3eml in blue", "prediction": "colour the protein of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 2rh1 green", "reference": "colour atoms of 2rh1 in green", "prediction": "colour atoms of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 3eml pink please", "reference": "colour atoms of 3eml in pink", "prediction": "colour atoms of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "Colour the ligand of 2rh1 orange", "reference": "colour the ligand of 2rh1 in orange", "prediction": "colour the ligand of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "Colour the protein of 3eml red", "reference": "colour the protein of 3eml in red", "prediction": "colour the protein of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "Colour the protein of 2rh1 red", "reference": "colour the protein of 2rh1 in red", "prediction": "colour the protein of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": " load 3eml as the apo form", "reference": "load 3eml as the apo form", "prediction": "load 3eml as the apo form", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as mesh", "reference": "show chain A of 2rh1 as mesh", "prediction": "show chain A of 2rh1 as mesh", "bucket": "heldout-family"}
+{"prompt": "please select the EF hand in 3eml", "reference": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 2rh1 cyan", "reference": "colour water of 2rh1 in cyan", "prediction": "colour water of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in violet.", "reference": "colour chain A of 2rh1 in violet", "prediction": "colour chain A of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "can you colour the residues of 2rh1 yellow", "reference": "colour residues of 2rh1 in yellow", "prediction": "colour residues of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 red please", "reference": "colour chains of 2rh1 in red", "prediction": "colour chains of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "please colour the sidechains of 3eml orange", "reference": "colour sidechains of 3eml in orange", "prediction": "colour sidechains of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "label the nuclear localisation signal in 2rh1 please", "reference": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the hydrogens of 2rh1 yellow", "reference": "colour hydrogens of 2rh1 in yellow", "prediction": "colour hydrogens of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 3eml red please", "reference": "colour hydrogens of 3eml in red", "prediction": "colour hydrogens of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 3eml blue", "reference": "colour chains of 3eml in blue", "prediction": "colour chains of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "highlight the coiled coil in 3eml please", "reference": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 2rh1 orange", "reference": "colour water of 2rh1 in orange", "prediction": "colour water of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "please colour the sidechains of 2rh1 pink", "reference": "colour sidechains of 2rh1 in pink", "prediction": "colour sidechains of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 2rh1 red", "reference": "colour hydrogens of 2rh1 in red", "prediction": "colour hydrogens of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the sidechains of 3eml red", "reference": "colour sidechains of 3eml in red", "prediction": "colour sidechains of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the backbone of 2rh1 blue", "reference": "colour backbone of 2rh1 in blue", "prediction": "colour backbone of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml cyan please", "reference": "colour the protein of 3eml in cyan", "prediction": "colour the protein of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 2rh1 green", "reference": "colour water of 2rh1 in green", "prediction": "colour water of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 2rh1 blue", "reference": "colour sidechains of 2rh1 in blue", "prediction": "colour sidechains of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "can you colour the sidechains of 2rh1 teal", "reference": "colour sidechains of 2rh1 in teal", "prediction": "colour sidechains of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 pink", "reference": "colour chains of 2rh1 in pink", "prediction": "colour chains of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "can you colour the sidechains of 2rh1 blue", "reference": "colour sidechains of 2rh1 in blue", "prediction": "colour sidechains of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "please colour the hydrogens of 2rh1 red", "reference": "colour hydrogens of 2rh1 in red", "prediction": "colour hydrogens of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 2rh1 orange please", "reference": "colour sidechains of 2rh1 in orange", "prediction": "colour sidechains of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "Load 3eml as the simulation", "reference": "load 3eml as the simulation", "prediction": "load 3eml as the simulation", "bucket": "heldout-family"}
+{"prompt": "Label the active site in 3eml", "reference": "ask: no active site is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no active site is annotated in 3eml; name the residues if you have their names.", "bucket": "heldout-family"}
+{"prompt": "can you highlight the transmembrane helices in 2rh1", "reference": "ask: no transmembrane helices is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no transmembrane helices is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "please colour the hydrogens of 3eml teal", "reference": "colour hydrogens of 3eml in teal", "prediction": "colour hydrogens of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "can you colour the protein of 3eml yellow", "reference": "colour the protein of 3eml in yellow", "prediction": "colour the protein of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "Colour the backbone of 2rh1 magenta", "reference": "colour backbone of 2rh1 in magenta", "prediction": "colour backbone of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": " load 2rh1", "reference": "load 2rh1", "prediction": "load 2rh1", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 2rh1 cyan", "reference": "colour the ligand of 2rh1 in cyan", "prediction": "colour the ligand of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml green please", "reference": "colour water of 3eml in green", "prediction": "colour water of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "color the protein of 2rh1 cyan", "reference": "colour the protein of 2rh1 in cyan", "prediction": "colour the protein of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "colour the active site in 2rh1 please", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the waters of 2rh1 green", "reference": "colour water of 2rh1 in green", "prediction": "colour water of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as sticks.", "reference": "show chain A of 2rh1 as sticks", "prediction": "show chain A of 2rh1 as sticks", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml magenta please", "reference": "colour water of 3eml in magenta", "prediction": "colour water of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "Colour chain A of 2rh1 in yellow", "reference": "colour chain A of 2rh1 in yellow", "prediction": "colour chain A of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 3eml red", "reference": "colour metals of 3eml in red", "prediction": "colour metals of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "please colour the residues of 2rh1 magenta", "reference": "colour residues of 2rh1 in magenta", "prediction": "colour residues of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "s chain A of 2rh1 as volume", "reference": "show chain A of 2rh1 as volume", "prediction": "show chain A of 2rh1 as volume", "bucket": "heldout-family"}
+{"prompt": "hide the nuclear localisation signal in 2rh1", "reference": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "Colour the ligand of 2rh1 magenta", "reference": "colour the ligand of 2rh1 in magenta", "prediction": "colour the ligand of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "color the residues of 3eml red", "reference": "colour residues of 3eml in red", "prediction": "colour residues of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 3eml green", "reference": "colour water of 3eml in green", "prediction": "colour water of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as volume.", "reference": "show chain A of 2rh1 as volume", "prediction": "show chain A of 2rh1 as volume", "bucket": "heldout-family"}
+{"prompt": "Colour the residues of 3eml blue", "reference": "colour residues of 3eml in blue", "prediction": "colour residues of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "highlight the nuclear localisation signal in 3eml", "reference": "ask: no nuclear localisation signal is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the metals of 3eml cyan", "reference": "colour metals of 3eml in cyan", "prediction": "colour metals of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "can you colour the residues of 2rh1 orange", "reference": "colour residues of 2rh1 in orange", "prediction": "colour residues of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "Load 3eml as the holo form", "reference": "load 3eml as the holo form", "prediction": "load 3eml as the holo form", "bucket": "heldout-family"}
+{"prompt": "Load 2rh1 as the apo form", "reference": "load 2rh1 as the apo form", "prediction": "load 2rh1 as the apo form", "bucket": "heldout-family"}
+{"prompt": "color the sidechains of 3eml red", "reference": "colour sidechains of 3eml in red", "prediction": "colour sidechains of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the disordered region in 3eml", "reference": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 3eml orange please", "reference": "colour residues of 3eml in orange", "prediction": "colour residues of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "please colour the atoms of 3eml cyan", "reference": "colour atoms of 3eml in cyan", "prediction": "colour atoms of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 2rh1 orange", "reference": "colour water of 2rh1 in orange", "prediction": "colour water of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "color the allosteric site in 2rh1", "reference": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "please colour the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as ball and stick ", "reference": "show chain A of 2rh1 as ball and stick", "prediction": "show chain A of 2rh1 as ball and stick", "bucket": "heldout-family"}
+{"prompt": "Colour the metals of 2rh1 blue", "reference": "colour metals of 2rh1 in blue", "prediction": "colour metals of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "select the EF hand in 3eml please", "reference": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as the open state.", "reference": "load 2rh1 as the open state", "prediction": "load 2rh1 as the open state", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 2rh1 blue please", "reference": "colour metals of 2rh1 in blue", "prediction": "colour metals of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 2rh1 green", "reference": "colour water of 2rh1 in green", "prediction": "colour water of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "please colour the residues of 3eml red", "reference": "colour residues of 3eml in red", "prediction": "colour residues of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "please hide the P-loop in 2rh1", "reference": "ask: no P-loop is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no P-loop is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in orange ", "reference": "colour chain A of 2rh1 in orange", "prediction": "colour chain A of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "Colour the disordered region in 3eml", "reference": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 3eml violet please", "reference": "colour the ligand of 3eml in violet", "prediction": "colour the ligand of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 3eml magenta", "reference": "colour chains of 3eml in magenta", "prediction": "colour chains of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in cyan", "reference": "colour chain A of 2rh1 in cyan", "prediction": "colour chain A of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 3eml cyan", "reference": "colour atoms of 3eml in cyan", "prediction": "colour atoms of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 2rh1 yellow please", "reference": "colour hydrogens of 2rh1 in yellow", "prediction": "colour hydrogens of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "please colour the hydrogens of 2rh1 yellow", "reference": "colour hydrogens of 2rh1 in yellow", "prediction": "colour hydrogens of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 2rh1 red please", "reference": "colour the protein of 2rh1 in red", "prediction": "colour the protein of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the hydrogens of 2rh1 cyan", "reference": "colour hydrogens of 2rh1 in cyan", "prediction": "colour hydrogens of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "Colour the atoms of 3eml teal", "reference": "colour atoms of 3eml in teal", "prediction": "colour atoms of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "can you colour the backbone of 2rh1 orange", "reference": "colour backbone of 2rh1 in orange", "prediction": "colour backbone of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in green", "reference": "colour chain A of 2rh1 in green", "prediction": "colour chain A of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 2rh1 blue please", "reference": "colour hydrogens of 2rh1 in blue", "prediction": "colour hydrogens of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "please colour the atoms of 3eml violet", "reference": "colour atoms of 3eml in violet", "prediction": "colour atoms of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "please colour the chains of 2rh1 magenta", "reference": "colour chains of 2rh1 in magenta", "prediction": "colour chains of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "Colour the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have their names.", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 3eml red please", "reference": "colour sidechains of 3eml in red", "prediction": "colour sidechains of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "please colour the chains of 3eml teal", "reference": "colour chains of 3eml in teal", "prediction": "colour chains of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as vdw", "reference": "show chain A of 2rh1 as spheres", "prediction": "show chain A of 2rh1 with spheres", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 3eml red", "reference": "colour metals of 3eml in red", "prediction": "colour metals of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the sidechains of 2rh1 pink", "reference": "colour sidechains of 2rh1 in pink", "prediction": "colour sidechains of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "Colour the atoms of 3eml pink", "reference": "colour atoms of 3eml in pink", "prediction": "colour atoms of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 3eml red please", "reference": "colour residues of 3eml in red", "prediction": "colour residues of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 3eml violet", "reference": "colour metals of 3eml in violet", "prediction": "colour metals of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "please colour the residues of 2rh1 violet", "reference": "colour residues of 2rh1 in violet", "prediction": "colour residues of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 3eml magenta please", "reference": "colour backbone of 3eml in magenta", "prediction": "colour backbone of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "Colour the atoms of 3eml violet", "reference": "colour atoms of 3eml in violet", "prediction": "colour atoms of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "color the metals of 2rh1 violet", "reference": "colour metals of 2rh1 in violet", "prediction": "colour metals of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as trace", "reference": "show chain A of 2rh1 as trace", "prediction": "show chain A of 2rh1 as trace", "bucket": "heldout-family"}
+{"prompt": "Colour chain A of 2rh1 in magenta", "reference": "colour chain A of 2rh1 in magenta", "prediction": "colour chain A of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 2rh1 cyan", "reference": "colour atoms of 2rh1 in cyan", "prediction": "colour atoms of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as cartoon ", "reference": "show chain A of 2rh1 as cartoon", "prediction": "show chain A of 2rh1 as cartoon", "bucket": "heldout-family"}
+{"prompt": "Colour the hydrogens of 2rh1 blue", "reference": "colour hydrogens of 2rh1 in blue", "prediction": "colour hydrogens of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in yellow", "reference": "colour chain A of 2rh1 in yellow", "prediction": "colour chain A of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "color the ligand of 3eml blue", "reference": "colour the ligand of 3eml in blue", "prediction": "colour the ligand of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as the closed state ", "reference": "load 2rh1 as the closed state", "prediction": "load 2rh1 as the closed state", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in pink", "reference": "colour chain A of 2rh1 in pink", "prediction": "colour chain A of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "label the beta hairpin motif in 2rh1", "reference": "ask: no beta hairpin motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no beta hairpin motif is annotated in 2rh1; name the residues if you describe them.", "bucket": "heldout-family"}
+{"prompt": "color the sidechains of 2rh1 teal", "reference": "colour sidechains of 2rh1 in teal", "prediction": "colour sidechains of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in green", "reference": "colour chain A of 2rh1 in green", "prediction": "colour chain A of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 3eml orange", "reference": "colour atoms of 3eml in orange", "prediction": "colour atoms of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 2rh1 orange please", "reference": "colour the ligand of 2rh1 in orange", "prediction": "colour the ligand of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the apo form ", "reference": "load 3eml as the apo form", "prediction": "load 3eml as the apo form", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 3eml yellow please", "reference": "colour residues of 3eml in yellow", "prediction": "colour residues of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as volume", "reference": "show chain A of 2rh1 as volume", "prediction": "show chain A of 2rh1 as volume", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 3eml red", "reference": "colour sidechains of 3eml in red", "prediction": "colour sidechains of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as surface", "reference": "show chain A of 2rh1 as surface", "prediction": "show chain A of 2rh1 as surface", "bucket": "heldout-family"}
+{"prompt": " show water of 2rh1 as spheres", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 3eml yellow", "reference": "colour water of 3eml in yellow", "prediction": "colour water of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "hide the P-loop in 2rh1", "reference": "ask: no P-loop is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no P-loop is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the waters of 3eml magenta", "reference": "colour water of 3eml in magenta", "prediction": "colour water of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "colour the allosteric site in 2rh1", "reference": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the ligand of 2rh1 magenta", "reference": "colour the ligand of 2rh1 in magenta", "prediction": "colour the ligand of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the ligand of 3eml violet", "reference": "colour the ligand of 3eml in violet", "prediction": "colour the ligand of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "color the hydrogens of 3eml red", "reference": "colour hydrogens of 3eml in red", "prediction": "colour hydrogens of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in magenta", "reference": "colour chain A of 2rh1 in magenta", "prediction": "colour chain A of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 2rh1 pink please", "reference": "colour sidechains of 2rh1 in pink", "prediction": "colour sidechains of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as cpk", "reference": "show chain A of 2rh1 as spheres", "prediction": "show chain A of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "Colour the metals of 3eml teal", "reference": "colour metals of 3eml in teal", "prediction": "colour metals of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as tube", "reference": "show chain A of 2rh1 as tube", "prediction": "show chain A of 2rh1 as tube", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml magenta", "reference": "colour water of 3eml in magenta", "prediction": "colour water of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 3eml magenta please", "reference": "colour chains of 3eml in magenta", "prediction": "colour chains of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 2rh1 pink", "reference": "colour metals of 2rh1 in pink", "prediction": "colour metals of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml magenta", "reference": "colour the protein of 3eml in magenta", "prediction": "colour the protein of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "can you hide the walker A motif in 2rh1", "reference": "ask: no walker A motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no walker A motif is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "please colour the backbone of 3eml teal", "reference": "colour backbone of 3eml in teal", "prediction": "colour backbone of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as spheres ", "reference": "show chain A of 2rh1 as spheres", "prediction": "show chain A of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "Colour the metals of 3eml red", "reference": "colour metals of 3eml in red", "prediction": "colour metals of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as dots.", "reference": "show chain A of 2rh1 as dots", "prediction": "show chain A of 2rh1 as dots", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as tube", "reference": "show chain A of 2rh1 as tube", "prediction": "show chain A of 2rh1 as tube", "bucket": "heldout-family"}
+{"prompt": "color the ligand of 2rh1 orange", "reference": "colour the ligand of 2rh1 in orange", "prediction": "colour the ligand of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "please colour the chains of 2rh1 red", "reference": "colour chains of 2rh1 in red", "prediction": "colour chains of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "show water of 2rh1 as cpk", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "color the backbone of 3eml teal", "reference": "colour backbone of 3eml in teal", "prediction": "colour backbone of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "can you colour the allosteric site in 2rh1", "reference": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no allosteric site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the ligand of 3eml blue", "reference": "colour the ligand of 3eml in blue", "prediction": "colour the ligand of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "can you colour the protein of 3eml green", "reference": "colour the protein of 3eml in green", "prediction": "colour the protein of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "Colour the hydrogens of 3eml teal", "reference": "colour hydrogens of 3eml in teal", "prediction": "colour hydrogens of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as volume ", "reference": "show chain A of 2rh1 as volume", "prediction": "show chain A of 2rh1 as volume", "bucket": "heldout-family"}
+{"prompt": "color the backbone of 3eml magenta", "reference": "colour backbone of 3eml in magenta", "prediction": "colour backbone of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": " load 2rh1 as the apo form", "reference": "load 2rh1 as the apo form", "prediction": "load 2rh1 as the apo form", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 3eml teal", "reference": "colour metals of 3eml in teal", "prediction": "colour metals of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 3eml cyan", "reference": "colour metals of 3eml in cyan", "prediction": "colour metals of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 orange", "reference": "colour chains of 2rh1 in orange", "prediction": "colour chains of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 2rh1 pink", "reference": "colour metals of 2rh1 in pink", "prediction": "colour metals of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "can you colour the protein of 3eml red", "reference": "colour the protein of 3eml in red", "prediction": "colour the protein of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 3eml pink please", "reference": "colour the ligand of 3eml in pink", "prediction": "colour the ligand of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "show water of 2rh1 as vdw", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 3eml teal", "reference": "colour atoms of 3eml in teal", "prediction": "colour atoms of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml red please", "reference": "colour the protein of 3eml in red", "prediction": "colour the protein of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "col chain A of 2rh1 in lime", "reference": "colour chain A of 2rh1 in lime", "prediction": "colour chain A of 2rh1 in lime", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 3eml yellow", "reference": "colour chains of 3eml in yellow", "prediction": "colour chains of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "color the ligand of 2rh1 red", "reference": "colour the ligand of 2rh1 in red", "prediction": "colour the ligand of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 3eml blue", "reference": "colour metals of 3eml in blue", "prediction": "colour metals of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 3eml teal", "reference": "colour backbone of 3eml in teal", "prediction": "colour backbone of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 2rh1 violet", "reference": "colour residues of 2rh1 in violet", "prediction": "colour residues of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 3eml violet", "reference": "colour metals of 3eml in violet", "prediction": "colour metals of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "can you colour the sidechains of 2rh1 red", "reference": "colour sidechains of 2rh1 in red", "prediction": "colour sidechains of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the open state.", "reference": "load 3eml as the open state", "prediction": "load 3eml as the open state", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 2rh1 cyan please", "reference": "colour hydrogens of 2rh1 in cyan", "prediction": "colour hydrogens of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "please label the active site in 3eml", "reference": "ask: no active site is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no active site is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": " load 2rh1 as wild type", "reference": "load 2rh1 as wild type", "prediction": "load 2rh1 as wild type", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in violet", "reference": "colour chain A of 2rh1 in violet", "prediction": "colour chain A of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": " load 3eml as the mutant", "reference": "load 3eml as the mutant", "prediction": "load 3eml as the mutant", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 3eml violet please", "reference": "colour water of 3eml in violet", "prediction": "colour water of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 2rh1 magenta", "reference": "colour water of 2rh1 in magenta", "prediction": "colour water of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 3eml magenta", "reference": "colour water of 3eml in magenta", "prediction": "colour water of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "please highlight the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 2rh1 magenta", "reference": "colour water of 2rh1 in magenta", "prediction": "colour water of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 ", "reference": "load 2rh1", "prediction": "load 2rh1", "bucket": "heldout-family"}
+{"prompt": "color the waters of 3eml red", "reference": "colour water of 3eml in red", "prediction": "colour water of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "Colour the chains of 3eml magenta", "reference": "colour chains of 3eml in magenta", "prediction": "colour chains of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 3eml teal please", "reference": "colour hydrogens of 3eml in teal", "prediction": "colour hydrogens of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "display the P-loop in 3eml", "reference": "ask: no P-loop is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no P-loops is annotated in 3eml; name the residues if you name them.", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 3eml orange please", "reference": "colour chains of 3eml in orange", "prediction": "colour chains of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "hide the nuclear localisation signal in 2rh1 please", "reference": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 3eml orange", "reference": "colour water of 3eml in orange", "prediction": "colour water of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "please highlight the transmembrane helices in 2rh1", "reference": "ask: no transmembrane helices is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no transmembrane helices is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 3eml orange please", "reference": "colour atoms of 3eml in orange", "prediction": "colour atoms of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "find the binding motif in 2rh1 please", "reference": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 magenta please", "reference": "colour chains of 2rh1 in magenta", "prediction": "colour chains of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "please colour the atoms of 3eml orange", "reference": "colour atoms of 3eml in orange", "prediction": "colour atoms of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in cyan ", "reference": "colour chain A of 2rh1 in cyan", "prediction": "colour chain A of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": " load 3eml as the open state", "reference": "load 3eml as the open state", "prediction": "load 3eml as the open state", "bucket": "heldout-family"}
+{"prompt": "Show chain A of 2rh1 as spheres", "reference": "show chain A of 2rh1 as spheres", "prediction": "show chain A of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "Load 2rh1 as the mutant", "reference": "load 2rh1 as the mutant", "prediction": "load 2rh1 as the mutant", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 3eml magenta please", "reference": "colour metals of 3eml in magenta", "prediction": "colour metals of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 2rh1 teal", "reference": "colour sidechains of 2rh1 in teal", "prediction": "colour sidechains of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as wild type ", "reference": "load 2rh1 as wild type", "prediction": "load 2rh1 as wild type", "bucket": "heldout-family"}
+{"prompt": "Colour the ligand of 3eml pink", "reference": "colour the ligand of 3eml in pink", "prediction": "colour the ligand of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 2rh1 teal please", "reference": "colour water of 2rh1 in teal", "prediction": "colour water of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in magenta", "reference": "colour chain A of 2rh1 in magenta", "prediction": "colour chain A of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the ligand of 3eml magenta", "reference": "colour the ligand of 3eml in magenta", "prediction": "colour the ligand of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml green please", "reference": "colour the protein of 3eml in green", "prediction": "colour the protein of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "can you label the nuclear localisation signal in 2rh1", "reference": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 2rh1; name the residues if you have their sequence.", "bucket": "heldout-family"}
+{"prompt": "highlight the active site in 2rh1 please", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "load 2rh1.", "reference": "load 2rh1", "prediction": "load 2rh1", "bucket": "heldout-family"}
+{"prompt": "please colour the chains of 3eml magenta", "reference": "colour chains of 3eml in magenta", "prediction": "colour chains of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 magenta", "reference": "colour chains of 2rh1 in magenta", "prediction": "colour chains of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the residues of 2rh1 green", "reference": "colour residues of 2rh1 in green", "prediction": "colour residues of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 3eml blue", "reference": "colour metals of 3eml in blue", "prediction": "colour metals of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 3eml pink", "reference": "colour chains of 3eml in pink", "prediction": "colour chains of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "please colour the chains of 3eml blue", "reference": "colour chains of 3eml in blue", "prediction": "colour chains of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in green ", "reference": "colour chain A of 2rh1 in green", "prediction": "colour chain A of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "can you colour the ligand of 3eml pink", "reference": "colour the ligand of 3eml in pink", "prediction": "colour the ligand of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "load 3eml as the predictions ", "reference": "load 3eml as the predictions", "prediction": "load 3eml as the predictions", "bucket": "heldout-family"}
+{"prompt": "select the binding motif in 2rh1 please", "reference": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 3eml cyan", "reference": "colour residues of 3eml in cyan", "prediction": "colour residues of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as ribbon ", "reference": "show chain A of 2rh1 as ribbon", "prediction": "show chain A of 2rh1 as ribbon", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 2rh1 blue", "reference": "colour atoms of 2rh1 in blue", "prediction": "colour atoms of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "please highlight the coiled coil in 3eml", "reference": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml teal please", "reference": "colour the protein of 3eml in teal", "prediction": "colour the protein of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in orange", "reference": "colour chain A of 2rh1 in orange", "prediction": "colour chain A of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "Show chain A of 2rh1 as ribbon", "reference": "show chain A of 2rh1 as ribbon", "prediction": "show chain A of 2rh1 as ribbon", "bucket": "heldout-family"}
+{"prompt": "can you hide the P-loop in 2rh1", "reference": "ask: no P-loop is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no P-loop is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the protein of 3eml green", "reference": "colour the protein of 3eml in green", "prediction": "colour the protein of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "color chain A of 2rh1 in cyan", "reference": "colour chain A of 2rh1 in cyan", "prediction": "colour chain A of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "show waters of 2rh1 as spheres", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 2rh1 orange please", "reference": "colour backbone of 2rh1 in orange", "prediction": "colour backbone of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "can you hide the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 2rh1 cyan please", "reference": "colour the protein of 2rh1 in cyan", "prediction": "colour the protein of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 2rh1 yellow", "reference": "colour water of 2rh1 in yellow", "prediction": "colour water of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 3eml blue please", "reference": "colour atoms of 3eml in blue", "prediction": "colour atoms of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "color the chains of 2rh1 magenta", "reference": "colour chains of 2rh1 in magenta", "prediction": "colour chains of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "colour the sidechains of 3eml orange", "reference": "colour sidechains of 3eml in orange", "prediction": "colour sidechains of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "can you highlight the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "highlight the disordered region in 2rh1 please", "reference": "ask: no disordered region is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no disordered region is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the metals of 3eml orange", "reference": "colour metals of 3eml in orange", "prediction": "colour metals of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "color the ligand of 3eml yellow", "reference": "colour the ligand of 3eml in yellow", "prediction": "colour the ligand of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "please colour the metals of 3eml yellow", "reference": "colour metals of 3eml in yellow", "prediction": "colour metals of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "Colour the protein of 3eml yellow", "reference": "colour the protein of 3eml in yellow", "prediction": "colour the protein of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "color chain A of 2rh1 in green", "reference": "colour chain A of 2rh1 in green", "prediction": "colour chain A of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "please colour the ligand of 3eml magenta", "reference": "colour the ligand of 3eml in magenta", "prediction": "colour the ligand of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the residues of 3eml cyan", "reference": "colour residues of 3eml in cyan", "prediction": "colour residues of 3eml in cyan", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in teal ", "reference": "colour chain A of 2rh1 in teal", "prediction": "colour chain A of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in yellow", "reference": "colour chain A of 2rh1 in yellow", "prediction": "colour chain A of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "Load 3eml as the apo form", "reference": "load 3eml as the apo form", "prediction": "load 3eml as the apo form", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as tube ", "reference": "show chain A of 2rh1 as tube", "prediction": "show chain A of 2rh1 as tube", "bucket": "heldout-family"}
+{"prompt": "color the chains of 3eml teal", "reference": "colour chains of 3eml in teal", "prediction": "colour chains of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "Select the EF hand in 3eml", "reference": "ask: no EF hand is annotated in 3eml; name the residues if you have them.", "prediction": "select the EF hand in 3eml", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in cyan.", "reference": "colour chain A of 2rh1 in cyan", "prediction": "colour chain A of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "Colour the waters of 2rh1 orange", "reference": "colour water of 2rh1 in orange", "prediction": "colour water of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as volume", "reference": "show chain A of 2rh1 as volume", "prediction": "show chain A of 2rh1 as volume", "bucket": "heldout-family"}
+{"prompt": "Colour chain A of 2rh1 in cyan", "reference": "colour chain A of 2rh1 in cyan", "prediction": "colour chain A of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "Load 3eml as the predictions", "reference": "load 3eml as the predictions", "prediction": "load 3eml as the predictions", "bucket": "heldout-family"}
+{"prompt": "can you find the coiled coil in 3eml", "reference": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "please colour the protein of 3eml blue", "reference": "colour the protein of 3eml in blue", "prediction": "colour the protein of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "color the protein of 3eml red", "reference": "colour the protein of 3eml in red", "prediction": "colour the protein of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "s chain A of 2rh1 as ball and stick", "reference": "show chain A of 2rh1 as ball and stick", "prediction": "load chain A of 2rh1 as ball and stick", "bucket": "heldout-family"}
+{"prompt": "color the residues of 3eml orange", "reference": "colour residues of 3eml in orange", "prediction": "colour residues of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "Highlight the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "Load 3eml", "reference": "load 3eml", "prediction": "load 3eml", "bucket": "heldout-family"}
+{"prompt": "highlight the nuclear localisation signal in 3eml please", "reference": "ask: no nuclear localisation signal is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the residues of 3eml blue please", "reference": "colour residues of 3eml in blue", "prediction": "colour residues of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "hide the walker A motif in 2rh1 please", "reference": "ask: no walker A motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no walker A motif is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the hydrogens of 3eml blue", "reference": "colour hydrogens of 3eml in blue", "prediction": "colour hydrogens of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "load 3eml as wild type ", "reference": "load 3eml as wild type", "prediction": "load 3eml as wild type", "bucket": "heldout-family"}
+{"prompt": "colour the protein of 3eml teal", "reference": "colour the protein of 3eml in teal", "prediction": "colour the protein of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "find the zinc finger in 3eml please", "reference": "ask: no zinc finger is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no zinc finger is annotated in 3eml; name the residues if you find them.", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 red", "reference": "colour chains of 2rh1 in red", "prediction": "colour chains of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 2rh1 red please", "reference": "colour the ligand of 2rh1 in red", "prediction": "colour the ligand of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "please colour the protein of 3eml red", "reference": "colour the protein of 3eml in red", "prediction": "colour the protein of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "can you colour the residues of 2rh1 violet", "reference": "colour residues of 2rh1 in violet", "prediction": "colour residues of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in indigo ", "reference": "colour chain A of 2rh1 in indigo", "prediction": "colour chain A of 2rh1 in indigo", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 2rh1 violet please", "reference": "colour hydrogens of 2rh1 in violet", "prediction": "colour hydrogens of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 2rh1 blue", "reference": "colour water of 2rh1 in blue", "prediction": "colour water of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "please colour the disordered region in 3eml", "reference": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no disordered region is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "Colour the waters of 2rh1 yellow", "reference": "colour water of 2rh1 in yellow", "prediction": "colour water of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as the mutant.", "reference": "load 2rh1 as the mutant", "prediction": "load 2rh1 as the mutant", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in cyan", "reference": "colour chain A of 2rh1 in cyan", "prediction": "colour chain A of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 3eml red", "reference": "colour water of 3eml in red", "prediction": "colour water of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as trace.", "reference": "show chain A of 2rh1 as trace", "prediction": "show chain A of 2rh1 as trace", "bucket": "heldout-family"}
+{"prompt": "Colour the waters of 2rh1 teal", "reference": "colour water of 2rh1 in teal", "prediction": "colour water of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 3eml red please", "reference": "colour backbone of 3eml in red", "prediction": "colour backbone of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 2rh1 yellow", "reference": "colour hydrogens of 2rh1 in yellow", "prediction": "colour hydrogens of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "colour the hydrogens of 3eml blue", "reference": "colour hydrogens of 3eml in blue", "prediction": "colour hydrogens of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "Colour the protein of 2rh1 blue", "reference": "colour the protein of 2rh1 in blue", "prediction": "colour the protein of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "color the metals of 2rh1 red", "reference": "colour metals of 2rh1 in red", "prediction": "colour metals of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": " colour chain A of 2rh1 in lime", "reference": "colour chain A of 2rh1 in lime", "prediction": "colour chain A of 2rh1 in lime", "bucket": "heldout-family"}
+{"prompt": "Colour chain A of 2rh1 in green", "reference": "colour chain A of 2rh1 in green", "prediction": "colour chain A of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "color the sidechains of 3eml green", "reference": "colour sidechains of 3eml in green", "prediction": "colour sidechains of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "color the metals of 2rh1 cyan", "reference": "colour metals of 2rh1 in cyan", "prediction": "colour metals of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "Colour the sidechains of 2rh1 pink", "reference": "colour sidechains of 2rh1 in pink", "prediction": "colour sidechains of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "please colour the hydrogens of 2rh1 green", "reference": "colour hydrogens of 2rh1 in green", "prediction": "colour hydrogens of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "color the chains of 3eml yellow", "reference": "colour chains of 3eml in yellow", "prediction": "colour chains of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "color the waters of 2rh1 magenta", "reference": "colour water of 2rh1 in magenta", "prediction": "colour water of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "s chain A of 2rh1 as dots", "reference": "show chain A of 2rh1 as dots", "prediction": "show chain A of 2rh1 as dots", "bucket": "heldout-family"}
+{"prompt": "find the coiled coil in 3eml please", "reference": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no coiled coil is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the backbone of 2rh1 cyan", "reference": "colour backbone of 2rh1 in cyan", "prediction": "colour backbone of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as the simulation.", "reference": "load 2rh1 as the simulation", "prediction": "load 2rh1 as the simulation", "bucket": "heldout-family"}
+{"prompt": "please highlight the disordered region in 2rh1", "reference": "ask: no disordered region is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no disordered region is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "show the catalytic triad in 3eml please", "reference": "ask: no catalytic triad is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no catalytic triad is annotated in 3eml; name the residues if you name them.", "bucket": "heldout-family"}
+{"prompt": "color the chains of 3eml orange", "reference": "colour chains of 3eml in orange", "prediction": "colour chains of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": " load 3eml as the simulation", "reference": "load 3eml as the simulation", "prediction": "load 3eml as the simulation", "bucket": "heldout-family"}
+{"prompt": "Colour chain A of 2rh1 in orange", "reference": "colour chain A of 2rh1 in orange", "prediction": "colour chain A of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "show solvent of 2rh1 as spheres", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "please colour the chains of 2rh1 yellow", "reference": "colour chains of 2rh1 in yellow", "prediction": "colour chains of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 3eml yellow", "reference": "colour metals of 3eml in yellow", "prediction": "colour metals of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "s chain A of 2rh1 as trace", "reference": "show chain A of 2rh1 as trace", "prediction": "show chain A of 2rh1 as trace", "bucket": "heldout-family"}
+{"prompt": "can you colour the waters of 2rh1 blue", "reference": "colour water of 2rh1 in blue", "prediction": "colour water of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "can you colour the backbone of 3eml magenta", "reference": "colour backbone of 3eml in magenta", "prediction": "colour backbone of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "Colour the atoms of 2rh1 green", "reference": "colour atoms of 2rh1 in green", "prediction": "colour atoms of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "can you colour the hydrogens of 2rh1 violet", "reference": "colour hydrogens of 2rh1 in violet", "prediction": "colour hydrogens of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 2rh1 blue please", "reference": "colour backbone of 2rh1 in blue", "prediction": "colour backbone of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "please colour the residues of 3eml orange", "reference": "colour residues of 3eml in orange", "prediction": "colour residues of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 3eml pink please", "reference": "colour chains of 3eml in pink", "prediction": "colour chains of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "color chain A of 2rh1 in orange", "reference": "colour chain A of 2rh1 in orange", "prediction": "colour chain A of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 2rh1 green", "reference": "colour water of 2rh1 in green", "prediction": "colour water of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "colour the ligand of 3eml yellow", "reference": "colour the ligand of 3eml in yellow", "prediction": "colour the ligand of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "color the residues of 2rh1 green", "reference": "colour residues of 2rh1 in green", "prediction": "colour residues of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 3eml magenta", "reference": "colour metals of 3eml in magenta", "prediction": "colour metals of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 2rh1 teal", "reference": "colour metals of 2rh1 in teal", "prediction": "colour metals of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "show h2o of 2rh1 as spheres", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "Select the binding motif in 2rh1", "reference": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no binding motif is annotated in 2rh1; name the residues if you have their sequence.", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 3eml violet", "reference": "colour atoms of 3eml in violet", "prediction": "colour atoms of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 2rh1 magenta please", "reference": "colour water of 2rh1 in magenta", "prediction": "colour water of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "Load 2rh1", "reference": "load 2rh1", "prediction": "load 2rh1", "bucket": "heldout-family"}
+{"prompt": "Load 3eml as wild type", "reference": "load 3eml as wild type", "prediction": "load 3eml as wild type", "bucket": "heldout-family"}
+{"prompt": "please colour the backbone of 2rh1 orange", "reference": "colour backbone of 2rh1 in orange", "prediction": "colour backbone of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 2rh1 pink please", "reference": "colour metals of 2rh1 in pink", "prediction": "colour metals of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "Colour chain A of 2rh1 in lime", "reference": "colour chain A of 2rh1 in lime", "prediction": "colour chain A of 2rh1 in lime", "bucket": "heldout-family"}
+{"prompt": "load 2rh1 as the holo form.", "reference": "load 2rh1 as the holo form", "prediction": "load 2rh1 as the holo form", "bucket": "heldout-family"}
+{"prompt": "Colour the atoms of 2rh1 cyan", "reference": "colour atoms of 2rh1 in cyan", "prediction": "colour atoms of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "color the sidechains of 2rh1 orange", "reference": "colour sidechains of 2rh1 in orange", "prediction": "colour sidechains of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "can you colour the atoms of 3eml red", "reference": "colour atoms of 3eml in red", "prediction": "colour atoms of 3eml in red", "bucket": "heldout-family"}
+{"prompt": "show wat of 2rh1 as spheres", "reference": "show water of 2rh1 as spheres", "prediction": "show water of 2rh1 as spheres", "bucket": "heldout-family"}
+{"prompt": "please colour the atoms of 2rh1 cyan", "reference": "colour atoms of 2rh1 in cyan", "prediction": "colour atoms of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "colour the waters of 2rh1 green please", "reference": "colour water of 2rh1 in green", "prediction": "colour water of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 3eml teal", "reference": "colour atoms of 3eml in teal", "prediction": "colour atoms of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "can you colour the chains of 2rh1 green", "reference": "colour chains of 2rh1 in green", "prediction": "colour chains of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "Load 2rh1 as the open state", "reference": "load 2rh1 as the open state", "prediction": "load 2rh1 as the open state", "bucket": "heldout-family"}
+{"prompt": "load 3eml ", "reference": "load 3eml", "prediction": "load 3eml", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 2rh1 cyan please", "reference": "colour backbone of 2rh1 in cyan", "prediction": "colour backbone of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "Colour chain A of 2rh1 in indigo", "reference": "colour chain A of 2rh1 in indigo", "prediction": "colour chain A of 2rh1 in indigo", "bucket": "heldout-family"}
+{"prompt": "can you colour the protein of 3eml magenta", "reference": "colour the protein of 3eml in magenta", "prediction": "colour the protein of 3eml in magenta", "bucket": "heldout-family"}
+{"prompt": "colour the metals of 3eml blue please", "reference": "colour metals of 3eml in blue", "prediction": "colour metals of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "please colour the sidechains of 2rh1 red", "reference": "colour sidechains of 2rh1 in red", "prediction": "colour sidechains of 2rh1 in red", "bucket": "heldout-family"}
+{"prompt": "please colour the waters of 3eml violet", "reference": "colour water of 3eml in violet", "prediction": "colour water of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as trace", "reference": "show chain A of 2rh1 as trace", "prediction": "show chain A of 2rh1 as trace", "bucket": "heldout-family"}
+{"prompt": "colour chain A of 2rh1 in indigo.", "reference": "colour chain A of 2rh1 in indigo", "prediction": "colour chain A of 2rh1 in indigo", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as mesh.", "reference": "show chain A of 2rh1 as mesh", "prediction": "show chain A of 2rh1 as mesh", "bucket": "heldout-family"}
+{"prompt": "Show chain A of 2rh1 as trace", "reference": "show chain A of 2rh1 as trace", "prediction": "show chain A of 2rh1 as trace", "bucket": "heldout-family"}
+{"prompt": "colour the chains of 2rh1 teal please", "reference": "colour chains of 2rh1 in teal", "prediction": "colour chains of 2rh1 in teal", "bucket": "heldout-family"}
+{"prompt": "can you highlight the catalytic triad in 2rh1", "reference": "ask: no catalytic triad is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no catalytic triad is annotated in 2rh1; name the residues if you know them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the metals of 2rh1 violet", "reference": "colour metals of 2rh1 in violet", "prediction": "colour metals of 2rh1 in violet", "bucket": "heldout-family"}
+{"prompt": "Show chain A of 2rh1 as dots", "reference": "show chain A of 2rh1 as dots", "prediction": "show chain A of 2rh1 as dots", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 3eml teal please", "reference": "colour atoms of 3eml in teal", "prediction": "colour atoms of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": " show chain A of 2rh1 as ball and stick", "reference": "show chain A of 2rh1 as ball and stick", "prediction": "show chain A of 2rh1 as ball and stick", "bucket": "heldout-family"}
+{"prompt": "color the residues of 2rh1 orange", "reference": "colour residues of 2rh1 in orange", "prediction": "colour residues of 2rh1 in orange", "bucket": "heldout-family"}
+{"prompt": "can you colour the sidechains of 2rh1 green", "reference": "colour sidechains of 2rh1 in green", "prediction": "colour sidechains of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "color the hydrogens of 2rh1 yellow", "reference": "colour hydrogens of 2rh1 in yellow", "prediction": "colour hydrogens of 2rh1 in yellow", "bucket": "heldout-family"}
+{"prompt": "can you colour the sidechains of 3eml green", "reference": "colour sidechains of 3eml in green", "prediction": "colour sidechains of 3eml in green", "bucket": "heldout-family"}
+{"prompt": "can you select the active site in 2rh1", "reference": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no active site is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "Find the zinc finger in 3eml", "reference": "ask: no zinc finger is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no zinc finger is annotated in 3eml; name the residues if you find them.", "bucket": "heldout-family"}
+{"prompt": "color chain A of 2rh1 in magenta", "reference": "colour chain A of 2rh1 in magenta", "prediction": "colour chain A of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "please hide the binding motif in 2rh1", "reference": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no binding motif is annotated in 2rh1; name the residues if you have their names.", "bucket": "heldout-family"}
+{"prompt": "colour the backbone of 2rh1 blue", "reference": "colour backbone of 2rh1 in blue", "prediction": "colour backbone of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "color the atoms of 3eml pink", "reference": "colour atoms of 3eml in pink", "prediction": "colour atoms of 3eml in pink", "bucket": "heldout-family"}
+{"prompt": "can you show the catalytic triad in 3eml", "reference": "ask: no catalytic triad is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no catalytic triad is annotated in 3eml; name the residues if you name them.", "bucket": "heldout-family"}
+{"prompt": "can you colour the backbone of 2rh1 magenta", "reference": "colour backbone of 2rh1 in magenta", "prediction": "colour backbone of 2rh1 in magenta", "bucket": "heldout-family"}
+{"prompt": "color the chains of 3eml blue", "reference": "colour chains of 3eml in blue", "prediction": "colour chains of 3eml in blue", "bucket": "heldout-family"}
+{"prompt": "color the waters of 3eml yellow", "reference": "colour water of 3eml in yellow", "prediction": "colour water of 3eml in yellow", "bucket": "heldout-family"}
+{"prompt": "display chain A of 2rh1 as ball and stick", "reference": "show chain A of 2rh1 as ball and stick", "prediction": "show chain A of 2rh1 as ball and stick", "bucket": "heldout-family"}
+{"prompt": "can you select the binding motif in 2rh1", "reference": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no binding motif is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color chain A of 2rh1 in blue", "reference": "colour chain A of 2rh1 in blue", "prediction": "colour chain A of 2rh1 in blue", "bucket": "heldout-family"}
+{"prompt": "show chain A of 2rh1 as surface.", "reference": "show chain A of 2rh1 as surface", "prediction": "show chain A of 2rh1 as surface", "bucket": "heldout-family"}
+{"prompt": "can you colour the residues of 3eml orange", "reference": "colour residues of 3eml in orange", "prediction": "colour residues of 3eml in orange", "bucket": "heldout-family"}
+{"prompt": "hide the walker A motif in 2rh1", "reference": "ask: no walker A motif is annotated in 2rh1; name the residues if you have them.", "prediction": "ask: no walker A motif is annotated in 2rh1; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the protein of 3eml teal", "reference": "colour the protein of 3eml in teal", "prediction": "colour the protein of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "Colour the atoms of 2rh1 pink", "reference": "colour atoms of 2rh1 in pink", "prediction": "colour atoms of 2rh1 in pink", "bucket": "heldout-family"}
+{"prompt": "Colour the backbone of 2rh1 cyan", "reference": "colour backbone of 2rh1 in cyan", "prediction": "colour backbone of 2rh1 in cyan", "bucket": "heldout-family"}
+{"prompt": "please highlight the nuclear localisation signal in 3eml", "reference": "ask: no nuclear localisation signal is annotated in 3eml; name the residues if you have them.", "prediction": "ask: no nuclear localisation signal is annotated in 3eml; name the residues if you have them.", "bucket": "heldout-family"}
+{"prompt": "color the chains of 2rh1 green", "reference": "colour chains of 2rh1 in green", "prediction": "colour chains of 2rh1 in green", "bucket": "heldout-family"}
+{"prompt": "can you colour the backbone of 3eml teal", "reference": "colour backbone of 3eml in teal", "prediction": "colour backbone of 3eml in teal", "bucket": "heldout-family"}
+{"prompt": "please colour the ligand of 3eml violet", "reference": "colour the ligand of 3eml in violet", "prediction": "colour the ligand of 3eml in violet", "bucket": "heldout-family"}
+{"prompt": "colour the atoms of 3eml orange", "reference": "colour atoms of 3eml in orange", "prediction": "colour atoms of 3eml in orange", "bucket": "heldout-family"}
