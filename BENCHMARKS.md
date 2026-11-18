@@ -3563,3 +3563,46 @@ you"; honouring that means producing both tables whatever they say. Both eval
 steps now tolerate a failing exit and say so.
 
 656 tests green.
+
+### 2026-11-18 — Round 6 launched: the clean retest, and what these gates can say
+
+The stratified sampler restores generator ③ to train:
+
+```
+r5 train:  [①:137493 ②:86366 ④:26141]            ← no ③ at all
+r6 train:  [①:145277 ②:70676 ③:6340 ④:27707]
+r6 sealed: [①:79910 ②:32738 ④:6025]
+LEAKAGE CHECK: clean   duplicate pairs 0
+```
+
+③ turns out to have **few source ids**, which is exactly why one uniform draw
+could take all of it — and why the stratified version keeps it wholly in train
+(a generator with too few sources contributes nothing to sealed rather than
+vanishing). The trade is explicit in the code: a template-disjoint split is
+worth less than having the modality trained at all.
+
+**900 iterations again, even though round 5's curve says the schedule is too
+long.** Train loss was flat from iteration 550, so shortening it is probably the
+right experiment — *next*. Doing it now would move the schedule and the corpus
+together and make this round exactly as uninterpretable as the last one.
+
+#### A limit on what any of these comparisons can establish
+
+The sealed split's composition changes on **every** corpus rebuild, because
+sources are allocated by shuffle:
+
+| | sealed composition |
+|---|---|
+| r4 | ①, ④ |
+| r5 | ①, ③, ④ |
+| r6 | ①, ②, ④ |
+
+So template-disjoint is not comparable across rounds — which is presumably why
+`BUILD.md` *reports* it rather than gating it. And because `adversarial` is
+generated from sealed targets, it inherits the same instability.
+
+The useful consequence: **the seven gates are absolute thresholds, not a
+comparison.** "Does r6 pass §6" is well posed. "Is r6 better than r4" is not,
+across different corpora — and I spent part of this round trying to make that
+second question carry weight it cannot bear. Round 4 remains the shipping model
+until something passes all seven on its own terms.
