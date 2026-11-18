@@ -2292,3 +2292,46 @@ image. Tier A is asserted never to accumulate at all, since its budget is 8.3 ms
 and its samples are of a moving camera.
 
 579 tests green.
+
+### 2026-11-18 — Phase 4 task 4.13: tier C path tracer
+
+§2: "Tier C is Tier B with more samples and a denoiser, over **identical scene
+data**." §1 says what makes that possible: "Metal 3 ray tracing supports custom
+intersection functions, so the path tracer consumes the *same* analytic
+spheres. One geometry representation, two renderers. **This is what makes §2
+possible.**"
+
+**So the property to get right is not the integrator — it is that tier C
+borrows tier B's scene unchanged.** If the path tracer needed its own geometry,
+every §2 claim would collapse: the WYSIWYG promise, the shared accumulation and
+the identical-scene-data guarantee all rest on one representation. Tier C
+therefore uses tier B's `ProgressiveAccumulator` as the same type, which is the
+statement being implemented rather than an optimisation.
+
+**§4 risk 2's fallback is implemented, and made to declare what it costs.**
+The risk note says to "keep a tessellated path-tracer fallback behind a flag",
+and a flag alone is not enough: tessellation reintroduces exactly the geometric
+LOD §1 says GAWP never has — "perfect spheres at any zoom, no tessellation, no
+geometric LOD, ever" — so a sphere's silhouette becomes resolution-dependent and
+**the exported figure stops matching the screen**. A fallback whose consequences
+are undocumented is worse than no fallback, because the figure changes and
+nobody is told. So `sharesSceneData` is false for it, its caveat is text a
+diagnostics panel can show, and a test asserts every strategy either shares
+scene data or says why it does not.
+
+**The budget is reported, not enforced.** A user exporting a publication figure
+may legitimately want more samples than a one-second budget allows, and the
+honest response is to say the budget will be exceeded — not to quietly reduce
+quality. §2's <1 s is a design target for the default, not a cap on what the
+user may ask for, so `meetsBudget` answers the question and
+`samplesWithinBudget` offers the alternative, while the settings stay exactly as
+asked. A test asserts the settings are not silently reduced.
+
+Diagnostics exist for the reason §4 risk 1 gives about the ANE — "cannot be
+properly profiled and models degrade silently". The same applies to the
+intersection strategy: a fallback that engaged without saying so would degrade
+the figure silently, which is the failure that risk note is about. The report
+names the strategy, the sample count, whether it was denoised, whether the
+budget was met, and whether the geometry matches the settled image.
+
+587 tests green.
