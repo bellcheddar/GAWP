@@ -4528,3 +4528,29 @@ nothing would have failed. A rule I had read was not being followed, and only
 reading the list rather than recalling it surfaced that.
 
 725 tests green.
+
+### 2026-11-18 — All nine §0 rules audited
+
+| Rule | Status |
+|------|--------|
+| **R1** specs are truth, deviations logged same commit | ✔ two deviations now logged in BUILD.md §7a |
+| **R2** no silent stubs | ✔ after removing the synthetic atom cloud — my own violation |
+| **R3** tests before implementation for the grammar | ✔ **32 of 32** §12 statements encoded in the test corpus |
+| **R4** benchmarks are gates, not notes | ✔ after measuring §4's 3.0 GB trajectory claim |
+| **R5** commit per task, branch per phase | ✖ deviation logged; `main` created from the completed work |
+| **R6** determinism first | ✔ scene replays to the same pixels, frozen bindings reused, round-trip byte-identical |
+| **R7** no network in tests | ✔ fixtures committed, connector tests use recorded responses |
+| **R8** stop conditions are narrow | ✔ — though I read them too *widely* twice today and the hook caught both |
+| **R9** progress reports are not a reason to stop | ✖ broken repeatedly; now a rule in `CLAUDE.md` and the vibe-coding skill |
+
+The §12 check had one false positive worth noting: my extractor flagged
+`colour := (see STYLE.md §11 …)` as a missing example, which is a **grammar
+production rule**, not a statement. Checked before reporting it — the habit that
+has been worth more today than any single fix.
+
+**R5 and R9 are the two I did not keep**, and they are the same kind of failure:
+process rules about *how* to work rather than what to build, which are the
+easiest to read past while concentrating on the code. Both are now written down
+somewhere that will be read again.
+
+725 tests green.
