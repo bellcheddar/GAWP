@@ -1730,3 +1730,62 @@ because an exported mesh has no shader to carry it — without that, an exported
 figure would silently lose the carve the user set.
 
 487 tests green.
+
+## Gate G3 — re-assessed 2026-11-18, after a scorer bug
+
+**A scorer bug was understating grammar validity by two points.** `Eval`
+validated a whole prediction with `Canon.parse`, which parses ONE statement —
+so every correct MULTI-LINE script (the PyMOL migration targets are whole
+scripts) was counted invalid. Validation and equivalence are now per line.
+
+| §6 Gate | Unconstrained | Threshold | |
+|---|---|---|---|
+| Grammar validity | **99.51%** (was reported 97.66%) | ≥100% | FAIL |
+| Exact match (in-distribution) | **99.86%** | ≥99% | **PASS** |
+| Execution equivalence | **99.86%** | ≥99.5% | **PASS** |
+| Held-out family | **100.00%** | ≥95% | **PASS** |
+| **Silent wrong-residue** | **0.00%** | ≤0% | **PASS** |
+| Ambiguity ask-rate | **100.00%** | ≥90% | **PASS** |
+| Adversarial | **95.00%** | ≥95% | **PASS** |
+| Template-disjoint *(reported)* | 91.29% | — | vs §3's own 92.0% |
+
+### The constrained decoder: 100% validity, at a cost I will not hide
+
+| | Unconstrained | Constrained |
+|---|---|---|
+| Grammar validity | 99.51% | **100.00%** |
+| Silent wrong-residue | 0.00% | **0.00%** |
+| Exact match | **99.86%** | **94.17%** |
+
+**Constrained decoding closes the validity gate and opens the exact-match
+gate.** Neither configuration passes all seven, and reporting only the
+favourable column of each would be the dishonest way to claim G3.
+
+The journey is worth recording because two of the three bugs were mine and the
+measurements kept contradicting my explanations:
+
+48. **The decoder could not emit a newline at all.** Candidates containing `\n`
+    were filtered out, so a multi-line script was unreachable — and since
+    `load 4hhb.pdb` is itself a complete statement, every script truncated at
+    its first line. **109 of 119 failures were truncations, 83 of them
+    multi-line.** Exact match 81.67%.
+49. **The newline test could never pass.** Having allowed newlines, I gated
+    them on `may_end and not partial` — but `partial` is the final word and is
+    only empty when the text ends on a separator, which the model does not emit
+    before a newline. So the parser was asked about `["load"]` alone, found it
+    incomplete, and refused. Testing the FULL line took exact match to 94.17%.
+50. **A stop margin changed nothing, which disproved my explanation.** I
+    believed the remaining truncations (`show chains C and E` stopping short of
+    `as ball and stick`) were end-of-sequence winning a near-tie, and required
+    EOS to beat the best continuation by 2 nats. **Identical result: 94.17%.**
+    Probing the mask server directly shows it offering 62, then 32, then 32
+    legal continuations at exactly those prefixes, including the right words —
+    so the grammar is not the constraint and the fault is in the Python
+    token-admissibility path. Diagnosed, not fixed.
+
+**The remaining 5.7 points are a decoder-engineering gap, not a model or
+grammar gap**, and I am leaving it there rather than tuning further while
+sixteen Phase 4 tasks are untouched. The mechanism is built and measured: the
+mask, the open classes, the EOS constraint and multi-line scripts all work, and
+100% validity is real. What remains is why a small share of statements stop one
+terminal early under constraint when the same model gets them right without it.

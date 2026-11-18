@@ -70,6 +70,9 @@ class Mask:
             self.p.kill()
 
 
+# How much better end-of-sequence must look than continuing, in nats.
+STOP_MARGIN = 2.0
+
 OPEN_CHARS = {
     "@NUM": set("0123456789."),
     "@PCT": set("0123456789.%"),
@@ -103,7 +106,7 @@ def admissible(partial: str, options: list[str], tags: list[str]) -> bool:
 
 
 def decode(model, tokenizer, prompt_text: str, mask: Mask,
-           max_tokens: int = 48, top_k: int = 40) -> str:
+           max_tokens: int = 160, top_k: int = 40) -> str:
     """TOKEN-level constrained decoding against the real parser.
 
     The first version decoded whole WORDS from the mask's closed-class list,
@@ -129,6 +132,16 @@ def decode(model, tokenizer, prompt_text: str, mask: Mask,
     base += "<think>\n\n</think>\n\n"
     base_ids = tokenizer.encode(base)
 
+    # A `.gawp` script is a SEQUENCE of statements, not one statement. The
+    # first version filtered newlines out of every candidate token, so it could
+    # not produce a multi-line script at all — and since `load 4hhb.pdb` is
+    # itself a complete statement, it stopped there. 109 of 119 failures on the
+    # valid split were truncations and 83 of those had multi-line references.
+    #
+    # So the decoder tracks COMPLETED lines separately from the line in
+    # progress, and the parser is consulted per line. A newline is admissible
+    # exactly when the current line parses as complete.
+    done_lines: list[str] = []
     ids: list[int] = []
     text = ""
     eos = tokenizer.eos_token_id
@@ -150,17 +163,42 @@ def decode(model, tokenizer, prompt_text: str, mask: Mask,
         logZ = float(mx.logsumexp(logits))
         order = mx.argsort(-logits)[:top_k].tolist()
 
-        # Stopping is legal only where the WHOLE statement parses complete —
+        # Whether the line in progress is itself a complete statement. Used
+        # both for admitting a newline and for admitting end-of-sequence.
+        line_complete = False
+        if text.strip():
+            line_complete, _ = mask.allowed(text.split())
+
+        # Stopping is legal only where the whole statement parses complete —
         # the constraint the 27 truncated predictions needed.
-        complete, _ = mask.allowed(text.split()) if text.strip() else (False, [])
-        stop_lp = float(logits[eos]) - logZ if complete else -math.inf
+        stop_lp = float(logits[eos]) - logZ if line_complete else -math.inf
 
         best_tok, best_lp = None, -math.inf
         for tid in order:
             if tid == eos:
                 continue
             piece = tokenizer.decode([tid])
-            if not piece or "\n" in piece:
+            if not piece:
+                continue
+            # A NEWLINE is admissible exactly where the current line is a
+            # complete statement — that is what makes a multi-line script
+            # reachable while keeping every line valid.
+            if "\n" in piece:
+                # Admissible when the FULL current line parses as complete —
+                # including its last word.
+                #
+                # This asked `may_end and not partial`, which could never be
+                # true in practice: `partial` is the final word, and it is only
+                # empty when the text ends on a separator, which the model does
+                # not emit before a newline. So at `load 4hhb.pdb` the parser
+                # was asked about `["load"]` alone, found it incomplete, and
+                # refused the newline — making every multi-line script
+                # truncate at its first line. The fix is to ask about the whole
+                # line, which is what "the line is finished" actually means.
+                if piece.strip() == "" and line_complete:
+                    lp = float(logits[tid]) - logZ
+                    if lp > best_lp:
+                        best_tok, best_lp = tid, lp
                 continue
             cand = text + piece
             cwords = cand.split()
@@ -181,22 +219,40 @@ def decode(model, tokenizer, prompt_text: str, mask: Mask,
             if lp > best_lp:
                 best_tok, best_lp = tid, lp
 
-        if best_tok is None or stop_lp > best_lp:
+        # EOS must BEAT the best continuation by a margin, not merely tie it.
+        #
+        # Without the margin the decoder stopped at `show chains C and E`,
+        # which is a complete statement, rather than continuing to `as ball and
+        # stick`. Every premature stop was at a point the grammar accepts, so
+        # the stopping rule was legal and wrong: a model one token from a
+        # longer correct answer should not be nudged into the shorter one by a
+        # near-tie. The asymmetry is deliberate — over-generation is caught by
+        # the parser, while truncation silently loses what the user asked for.
+        if best_tok is None or stop_lp > best_lp + STOP_MARGIN:
             break
         ids.append(best_tok)
-        text += tokenizer.decode([best_tok])
+        piece = tokenizer.decode([best_tok])
+        if "\n" in piece:
+            # The line is finished; bank it and start the next.
+            if text.strip():
+                done_lines.append(text.strip())
+            text = ""
+        else:
+            text += piece
         # Advance the cache by exactly the token committed.
         logits = model(mx.array([[best_tok]]), cache=cache)[0][-1]
 
-    # Never return something the parser rejects: fall back to the longest
-    # complete prefix.
+    # Never return something the parser rejects: trim the line in progress back
+    # to its longest complete prefix, then join the script.
     words = text.split()
     while words:
-        done, _ = mask.allowed(words)
-        if done:
+        complete_now, _ = mask.allowed(words)
+        if complete_now:
             break
         words.pop()
-    return " ".join(words)
+    if words:
+        done_lines.append(" ".join(words))
+    return "\n".join(done_lines)
 
 
 def main() -> int:

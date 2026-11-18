@@ -54,6 +54,33 @@ public struct Eval {
         /// prefixes the export adds (Sampler.completion), so the channel is a
         /// fact about the token stream rather than something inferred by
         /// trying to parse and seeing it fail.
+        /// Whether a completion is valid GAWP — PER LINE.
+        ///
+        /// A `.gawp` script is a sequence of statements, and the PyMOL
+        /// migration targets are whole scripts. `Canon.parse` parses ONE
+        /// statement, so validating a multi-line prediction with it marked
+        /// every correct script invalid. That silently understated validity
+        /// for the unconstrained runs too, and it collapsed once the
+        /// constrained decoder started producing multi-line output properly.
+        public static func isValidScript(_ s: String) -> Bool {
+            let lines = s.components(separatedBy: "\n")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+            guard !lines.isEmpty else { return false }
+            return lines.allSatisfy { (try? Canon.parse($0)) != nil }
+        }
+
+        /// Whether every line is canonical, not merely parseable.
+        public static func isCanonicalScript(_ s: String) -> Bool {
+            let lines = s.components(separatedBy: "\n")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty && !$0.hasPrefix("#") }
+            guard !lines.isEmpty else { return false }
+            return lines.allSatisfy {
+                (try? Canon.parse($0).render()) == $0
+            }
+        }
+
         public static func channel(of s: String) -> PairKindLite {
             if s.hasPrefix("ask:") { return .ask }
             if s.hasPrefix("refuse:") { return .refuse }
@@ -100,6 +127,18 @@ public struct Eval {
     /// but not wrong either".
     public static func equivalent(_ a: String, _ b: String,
                                   on bench: Bench) -> Bool {
+        // Multi-line scripts are compared line by line: a script is equivalent
+        // when it has the same number of lines and each is equivalent.
+        if a.contains("\n") || b.contains("\n") {
+            let la = a.components(separatedBy: "\n")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            let lb = b.components(separatedBy: "\n")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            guard la.count == lb.count else { return false }
+            return zip(la, lb).allSatisfy { equivalent($0, $1, on: bench) }
+        }
         guard let pa = try? Canon.parse(a), let pb = try? Canon.parse(b) else {
             return false
         }
@@ -170,8 +209,7 @@ public struct Eval {
         // whole point of having those channels.
         guard Case.channel(of: c.prediction) == .answer,
               Case.channel(of: c.reference) == .answer else { return false }
-        guard let pred = try? Canon.parse(c.prediction) else { return false }
-        guard pred.render() == c.prediction else { return false }
+        guard Case.isCanonicalScript(c.prediction) else { return false }
         if equivalent(c.prediction, c.reference, on: bench) { return false }
         // It parses, it is canonical, and it is not equivalent — but that is
         // not yet a wrong RESIDUE. It is one only if the atoms it selects
@@ -200,8 +238,7 @@ public struct Eval {
     public static func isStylingOnlyError(_ c: Case, on bench: Bench) -> Bool {
         guard Case.channel(of: c.prediction) == .answer,
               Case.channel(of: c.reference) == .answer,
-              let pred = try? Canon.parse(c.prediction),
-              pred.render() == c.prediction,
+              Case.isCanonicalScript(c.prediction),
               !equivalent(c.prediction, c.reference, on: bench) else {
             return false
         }
@@ -364,7 +401,7 @@ public struct Eval {
             Case.channel(of: $0.prediction) == .answer
         }
         for c in answerPreds {
-            if (try? Canon.parse(c.prediction)) != nil {
+            if Case.isValidScript(c.prediction) {
                 valid += 1
                 continue
             }
