@@ -1789,3 +1789,55 @@ sixteen Phase 4 tasks are untouched. The mechanism is built and measured: the
 mask, the open classes, the EOS constraint and multi-line scripts all work, and
 100% validity is real. What remains is why a small share of statements stop one
 terminal early under constraint when the same model gets them right without it.
+
+### 2026-11-18 — Phase 4 task 4.3: volumes, contour as a uniform
+
+`SYMMETRY_MAPS.md` §2.1 says "`.map` / `.mrc` / CCP4 are straightforward."
+They are, with two exceptions that between them account for most of the wrong
+pictures people publish.
+
+**AXIS ORDER is the dangerous one.** MAPC/MAPR/MAPS say which crystallographic
+axis each array dimension follows, and they are frequently not 1,2,3. A reader
+that assumes XYZ produces a **transposed** map: recognisably density, plausibly
+shaped, and wrong, with no error message anywhere. So `MapReader` **records**
+the order rather than acting on it — a reader's job is to report the file
+faithfully — and `VolumeTexture` honours it when laying out a texture in fixed
+xyz order.
+
+Catching a transpose needs a test that cannot be fooled by plausibility, so the
+fixture's every sample encodes its own grid position (`c + 10r + 100s`). All six
+permutations are checked, and the gather is asserted to be a **bijection** — a
+version that dropped or duplicated samples would still produce a
+plausible-looking map.
+
+**Byte order** is the safe one: a big-endian map read as little-endian gives
+absurd values rather than subtly wrong ones, so it announces itself. Detected
+from the `MAP ` stamp, which reads backwards when the file does.
+
+Two decisions where the spec asked for judgement:
+
+- **A zero or absurd header RMS is recomputed.** A σ of zero turns every
+  sigma-level contour into the mean. A credible header value is used as given,
+  because that is what the depositor's own tools reported; 0, negative and NaN
+  are not credible. §2.2 decision 3 requires σ's basis to be **stated**, so
+  `sigmaBasis` carries "whole map" into the figure rather than leaving a reader
+  to guess.
+- **Axis words of 0,0,0 default to standard order**, because that is a writer
+  bug and defaulting is the only reading that recovers the file. Any other
+  non-permutation is **refused** — silently "fixing" one would publish a lie.
+
+§2.2 decision 4 — "contour level is a uniform, dragging it is instant" — is
+stated as `requiresTextureRebuild(movingTo:)`, which returns false for every
+uniform. The contrast with the SDF surface is deliberate and tested: there the
+probe radius genuinely changes the field, so `SurfaceUniforms` has one setting
+that does require a rebuild; here the samples come from the file and no uniform
+can alter them.
+
+§2.2 decision 1 — "carve by default, a whole map is visual fog" — is a default
+with a test, not a suggestion.
+
+Difference-map detection is included because §2.2 decision 2 needs it: an
+Fo−Fc residual straddles zero with strong density of both signs, while a
+2mFo−DFc or EM map is almost entirely positive.
+
+505 tests green.
