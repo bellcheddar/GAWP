@@ -232,3 +232,74 @@ struct Tier0ConnectorTests {
         #expect(ModelHonesty.additives.contains("GOL"))
     }
 }
+
+@Suite("A local endpoint must never reach a transport")
+struct LocalEgressTests {
+
+    /// THE DECLARATION HAS TO BE HONOURED BY THE CODE.
+    ///
+    /// `Connectors.localFilesystem` declares `egress: .local` — "no outbound
+    /// traffic at all" — and the argument for making the filesystem a
+    /// connector at all was that it then shares one audited code path. But the
+    /// path it shared went on to call the transport, so `fetch local
+    /// /etc/hosts` opened a network connection to an empty host. A declaration
+    /// the code does not honour is worse than no declaration, because the
+    /// ledger and the Network panel both read from it.
+    @Test("fetching a local endpoint is refused before any transport call")
+    func localIsRefused() async throws {
+        let transport = RecordedTransport(
+            directory: Tier0ConnectorTests.recordedDirectory)
+        let ledger = EgressLedger()
+        let policy = NetworkPolicy(airGapped: false,
+                                   standingConsent: [.accession, .local],
+                                   allowedHosts: [""])
+        let cache = try ContentCache(root: FileManager.default
+            .temporaryDirectory
+            .appendingPathComponent("gawp-local-\(UUID().uuidString)"))
+        let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
+                              transport: transport)
+
+        await #expect(throws: FetchError.notRemote("local/file")) {
+            _ = try await fetcher.fetch(Connectors.localFilesystem,
+                                        endpointID: "file",
+                                        accession: "/etc/hosts",
+                                        reason: "test")
+        }
+        // The transport was never consulted — that is the whole property.
+        #expect(transport.log.urls.isEmpty,
+                "the transport saw \(transport.log.urls.count) request(s)")
+    }
+
+    /// Its own error case, not `.transport`, because `.transport`'s message
+    /// begins "network error" — and reporting a refusal to USE the network as a
+    /// network error is the kind of small dishonesty that makes a user distrust
+    /// every other message the tool prints.
+    @Test("the refusal does not describe itself as a network error")
+    func refusalIsNotCalledANetworkError() {
+        let text = "\(FetchError.notRemote("local/file"))"
+        #expect(!text.lowercased().contains("network error"), "\(text)")
+        #expect(text.contains("local egress"), "\(text)")
+        #expect(text.contains("read the file directly"), "\(text)")
+    }
+
+    /// A remote endpoint still goes through, or the guard would have broken the
+    /// thing it was protecting.
+    @Test("a remote endpoint is unaffected")
+    func remoteStillWorks() async throws {
+        let transport = RecordedTransport(
+            directory: Tier0ConnectorTests.recordedDirectory)
+        let ledger = EgressLedger()
+        let policy = NetworkPolicy(airGapped: false,
+                                   standingConsent: [.accession],
+                                   allowedHosts: [Connectors.rcsb.host])
+        let cache = try ContentCache(root: FileManager.default
+            .temporaryDirectory
+            .appendingPathComponent("gawp-remote-\(UUID().uuidString)"))
+        let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
+                              transport: transport)
+        let data = try await fetcher.fetch(Connectors.rcsb, endpointID: "mmcif",
+                                           accession: "1ubq", reason: "test")
+        #expect(!data.isEmpty)
+        #expect(transport.log.urls.count == 1)
+    }
+}

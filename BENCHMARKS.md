@@ -3105,3 +3105,41 @@ class of problem as my bash script writing its own log, and neither would have
 appeared in a review of the connector code.
 
 637 tests green.
+
+### 2026-11-18 — `fetch local` opened a network connection
+
+Three findings from exercising `gawp-cli fetch`'s error paths. One is real.
+
+**`Connectors.localFilesystem` declares `egress: .local`, and the code did not
+honour it.** The argument for making the filesystem a connector at all was that
+it then shares one audited code path — but the path it shared went on to call
+the transport, so `fetch local /etc/hosts` tried to open a connection to an
+empty host. **A declaration the code does not honour is worse than no
+declaration**, because the ledger and the Network panel both read from it: the
+thing claiming "no outbound traffic at all" was the thing reaching for the
+network.
+
+It is now refused before any transport call, and a test asserts the transport
+was never consulted — the property is the *absence* of the request, not a tidy
+error after it. Refused rather than quietly read from disk, because `fetch` is
+for remote sources and making it silently do two different things would
+reintroduce exactly the ambiguity the egress class exists to remove.
+
+**The refusal has its own error case**, not `.transport`, whose description
+begins "network error". Reporting a refusal to *use* the network as a network
+error is the kind of small dishonesty that makes a user distrust every other
+message the tool prints. There is a test for the wording.
+
+**A doubled prefix**, cosmetic but worth the two lines: `FetchError.transport`
+was being rewrapped in itself, giving "network error: network error: HTTP 404
+from files.rcsb.org".
+
+The pattern across today's three egress findings is consistent and worth stating
+once: **the audited path was never the risk.** `Fetcher` classifies, consults
+policy, writes the ledger. The risks were a bash script that logged for itself,
+a library doing network I/O as a side effect of a local-looking call, and a
+declaration the code ignored. None would have surfaced in a review of the
+connector code, and all three were found by running the thing rather than
+reading it.
+
+640 tests green.

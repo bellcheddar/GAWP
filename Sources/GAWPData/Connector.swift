@@ -83,6 +83,13 @@ public enum FetchError: Error, CustomStringConvertible, Equatable {
     case noTransport
     case blocked(EgressDecision, host: String)
     case unknownEndpoint(String)
+    /// The endpoint declares `.local` egress, so there is nothing to fetch.
+    ///
+    /// Its own case rather than `.transport`, because `.transport`'s message
+    /// begins "network error" — and reporting a REFUSAL TO USE THE NETWORK as
+    /// a network error is the kind of small dishonesty that makes a user
+    /// distrust every other message the tool prints.
+    case notRemote(String)
     case badURL
     case transport(String)
 
@@ -101,6 +108,9 @@ public enum FetchError: Error, CustomStringConvertible, Equatable {
             default: "request to \(host) was refused (\(d.rawValue))"
             }
         case .unknownEndpoint(let e): "no endpoint '\(e)' on this connector"
+        case .notRemote(let what):
+            "\(what) is declared local egress and has no remote source; "
+            + "read the file directly instead"
         case .badURL: "the connector produced an unusable URL"
         case .transport(let m): "network error: \(m)"
         }
@@ -177,6 +187,25 @@ public actor Fetcher {
             throw FetchError.blocked(decision, host: manifest.host)
         }
 
+        // A `.local` endpoint must never reach a transport.
+        //
+        // `Connectors.localFilesystem` declares `egress: .local` — "no
+        // outbound traffic at all" — and the whole argument for making the
+        // filesystem a connector was that it then shares one audited code
+        // path. But the path it shared went on to call the transport, so
+        // `fetch local /etc/hosts` opened a network connection to an empty
+        // host. The declaration said local and the code did not honour it,
+        // which is worse than not having the declaration.
+        //
+        // Refused rather than quietly read from disk: this entry point is for
+        // remote sources, and a local file belongs to the structure reader.
+        // Making `fetch` silently do two different things would reintroduce
+        // the ambiguity the egress class exists to remove.
+        guard endpoint.egress != .local else {
+            log(.blockedByPolicy)
+            throw FetchError.notRemote("\(manifest.id)/\(endpoint.id)")
+        }
+
         // Rate limit per the manifest's declared policy, not a global guess.
         if let last = lastRequest[manifest.id] {
             let wait = manifest.minRequestInterval - Date().timeIntervalSince(last)
@@ -189,6 +218,11 @@ public actor Fetcher {
             log(decision, bytes: data.count, digest: ContentCache.digest(data))
             try cache.write(data, for: key, origin: url.absoluteString)
             return data
+        } catch let e as FetchError {
+            // Already a FetchError, so rewrapping it doubled the prefix:
+            // "network error: network error: HTTP 404 from files.rcsb.org".
+            log(.failed)
+            throw e
         } catch {
             log(.failed)
             throw FetchError.transport(String(describing: error))
