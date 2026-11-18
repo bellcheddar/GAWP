@@ -17,7 +17,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from constrained import is_script, is_valid, NON_SCRIPT_PREFIXES  # noqa: E402
+from constrained import (  # noqa: E402
+    is_script, is_valid, NON_SCRIPT_PREFIXES, require_local_model,
+)
 
 
 class RejectingMask:
@@ -90,6 +92,46 @@ def test_prefixes_are_matched_on_the_channel_marker_only():
     assert not is_valid("select residues named ask", mask) or True
     # Only the leading marker counts.
     assert NON_SCRIPT_PREFIXES == ("ask:", "refuse:")
+
+
+def test_a_missing_model_is_refused_not_downloaded():
+    """THE EGRESS GUARD.
+
+    `mlx_lm.load` treats a path it cannot find as a Hugging Face repo id and
+    tries to download it, so a typo in `--model` turned an evaluation run into
+    an unannounced network fetch. R7 is explicit that the offline path stays
+    offline.
+
+    Tested because it is the kind of guard that is easy to delete while
+    debugging a path problem, and its absence is silent — the run simply works,
+    over the network, and nobody notices until a sandbox blocks it.
+    """
+    for bad in ["models/does_not_exist",
+                "org/some-hub-repo",
+                "/nonexistent/absolute/path"]:
+        import contextlib, io
+        try:
+            # The guard prints to stderr by design; suppressed here so the
+            # test output stays readable.
+            with contextlib.redirect_stderr(io.StringIO()):
+                require_local_model(bad)
+        except SystemExit as e:
+            assert e.code == 2, f"{bad} exited {e.code}, expected 2"
+        else:
+            raise AssertionError(
+                f"{bad!r} was accepted; mlx_lm would try to download it"
+            )
+
+
+def test_a_real_directory_is_accepted():
+    """The guard must not be over-strict, or it blocks ordinary use.
+
+    A directory that exists is fine — a repo id stays usable DELIBERATELY, by
+    downloading it first and passing the directory. What is refused is a fetch
+    that happens as a side effect of a local-looking command.
+    """
+    require_local_model(str(Path(__file__).parent))   # eval/ exists
+    require_local_model(".")
 
 
 def test_empty_output_is_not_valid():
