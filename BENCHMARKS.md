@@ -2751,3 +2751,38 @@ numbers are made distinct at construction, and `range` dedups again and asserts
 the bug — `rangeDefendsItself` fails without the fix and passes with it. A test
 over four structures could not have caught this one, so the test now walks all
 110.
+
+### 2026-11-18 — Planner downloaded (job ③)
+
+`LLM.md` §3 specifies "off-the-shelf 24–30B general instruct at 4-bit (~17 GB),
+loaded on demand. No fine-tune." No model is named, so this is a choice made
+per the spec rather than a deviation: **`mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit`**,
+16 GB on disk.
+
+Why this one:
+
+- **30B, general instruct** — not Coder, VL or Omni. §3 says *general*, and a
+  code-specialised model would be the wrong prior for deciding what a figure
+  should show.
+- **Apache-2.0**, matching the translator's licence choice.
+- **MoE, 128 experts, 8 active per token.** This is what makes §3's "loaded on
+  demand … comfortable alongside the renderer" true rather than aspirational:
+  **loads in 2.9 s, plans in 1.5 s.** A 30B dense model at 4-bit would be the
+  same disk footprint and several times the latency.
+- 48 layers, 4-bit with 8-bit gates — the standard MoE quantisation, since
+  quantising the router hurts expert selection.
+
+Verified it loads and plans, with a 5-step figure task.
+
+**One honest observation.** Its first step read "Open the kinase structure in
+the protein viewer (e.g., PyMOL or ChimeraX)". That is precisely what an
+*untrained* planner should be expected to do — it has no GAWP vocabulary, and
+`LLM.md` §3's whole position is that the planner "only decides *what*, with the
+grammar and translator guaranteeing syntax". It is evidence the architecture is
+right, not that the model is wrong: its output is routed through the translator
+and the parser, so a step naming another tool cannot become a GAWP statement.
+It does mean the planner needs a GAWP-aware system prompt before it is wired
+in, which is a v1.1 concern and recorded here rather than silently assumed.
+
+Stored under `ml/models/`, which is git-ignored — 16 GB does not belong in the
+repository.

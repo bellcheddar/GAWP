@@ -850,7 +850,18 @@ do {
             URL(fileURLWithPath: "fixtures/pdb"),
         ])
         var g2 = GroundedGenerator(structures: fx)
-        for p in try g2.generate(count: 120_000) {
+        // `LLM.md` §4 generator ②: "~200k". 120_000 was not a design choice —
+        // it was what four single-chain fixtures could supply, and asking for
+        // more only spent time on exhausted passes. With 110 grounded
+        // structures the spec's figure is reachable, so it is what is asked
+        // for; the generator reports what it actually produced, so a shortfall
+        // shows in the pool composition rather than being assumed away.
+        let g2Want = 200_000
+        let g2Pairs = try g2.generate(count: g2Want)
+        FileHandle.standardError.write(Data(
+            ("generator ② produced \(g2Pairs.count) of \(g2Want) requested "
+             + "from \(fx.count) structures\n").utf8))
+        for p in g2Pairs {
             pool.append(Sampler.Item(input: p.input, target: p.target,
                                      source: "g." + p.templateID, generator: 2,
                                      family: Sampler.family(of: p.target)))
