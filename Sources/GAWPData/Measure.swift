@@ -54,6 +54,30 @@ public struct MeasureResult: Sendable, Equatable {
 
     public var count: Int { pairs.count }
 
+    /// The frozen-record line, in `SYMMETRY_MAPS.md` §3's own worked format:
+    ///
+    ///     4 bonds · donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120°         [frozen]
+    ///
+    /// §3 decision ② is the whole reason this exists: "PyMOL, ChimeraX and
+    /// PISA report different H-bond counts for the same structure **because
+    /// their cutoffs differ**, and none of them state it. Now two people get
+    /// the same answer and a reviewer can see why."
+    ///
+    /// So the criteria are not a tooltip — they are part of the result, and a
+    /// count without them is the fourth unattributed opinion §3 objects to.
+    public var frozenRecord: String {
+        let head: String
+        switch kind {
+        case .hydrogenBonds:
+            head = "\(pairs.count) bond\(pairs.count == 1 ? "" : "s")"
+        case .contacts, .clashes:
+            head = "\(pairs.count) \(kind.rawValue)"
+        default:
+            head = value.map { String(format: "%.2f Å", $0) } ?? "—"
+        }
+        return "\(head) · \(criteria)"
+    }
+
     public var report: String {
         var head: String
         switch kind {

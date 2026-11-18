@@ -38,7 +38,8 @@ let package = Package(
         // is the UI-structure module rather than pure colour. The command
         // layer belongs here and its one invariant — no state change without
         // a script line — is inherently grammar-coupled.
-        .target(name: "GAWPStyle", dependencies: ["GAWPGrammar"]),
+        .target(name: "GAWPStyle",
+                dependencies: ["GAWPGrammar", "GAWPData"]),
 
         // Corpus: training-data generators. Lives in Swift so every target is
         // validated by the real parser rather than by a re-description of it.

@@ -2205,3 +2205,51 @@ types or wants to read. Round-trips stably.
 
 563 tests green. Constrained decoding re-measured after the grammar grew:
 **100.00% valid** on 3,000 decodes.
+
+### 2026-11-18 — Phase 4 task 4.11: measurements reach the frozen record
+
+`SYMMETRY_MAPS.md` §3's justification is the whole task: "PyMOL, ChimeraX and
+PISA report different H-bond counts for the same structure **because their
+cutoffs differ**, and none of them state it. Now two people get the same answer
+and a reviewer can see why."
+
+**Most of this was already built, and the missing piece was the wiring.**
+`MeasureResult` has carried its `criteria` and `frozen` fields since Phase 1,
+and `clashOverlap` has been MolProbity's 0.4 Å throughout. But **nothing turned
+a result into a `FreezeBinding`** — so the criteria existed in memory and never
+reached a file, and a criterion that cannot be read back is exactly the fourth
+unattributed opinion §3 objects to.
+
+The acceptance criterion is "criteria appear in the frozen record", now a
+function rather than an inspection:
+
+```
+measure hydrogen bonds between ATP and the site
+  -> 4 bonds · donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120° [2026-11-18]
+```
+
+asserted to survive a round trip through the `.gawp` format — "frozen" that
+only holds in memory is not frozen.
+
+Two design points:
+
+- **`freeze` returns a new statement rather than mutating.** A statement and
+  its binding travel together or not at all, which is what frozen has to mean
+  to be worth anything; an in-place version lets a caller keep the statement
+  and drop the provenance.
+- **Freezing adds provenance without rewriting the instruction.** A test
+  asserts the rendered statement is unchanged, so a frozen measurement is still
+  the line the user typed.
+
+The clash exclusions recorded in Phase 1 still hold: 1UBQ reports a handful
+rather than the 386 the first version gave, because peptide bonds, 1-3 angle
+pairs and hydrogen bonds are all *supposed* to be closer than the sum of the
+van der Waals radii. That test is kept here too, since it is the number §3
+decision ③ promises will match the wwPDB report.
+
+`GAWPStyle` gained a `GAWPData` dependency for this. It already holds
+`CommandLayer`, `ScriptWorkspace` and the difference-map styling, so a
+measurement result reaching the script is squarely a shell concern rather than
+a layering violation.
+
+569 tests green.
