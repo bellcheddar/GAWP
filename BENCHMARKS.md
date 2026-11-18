@@ -1625,3 +1625,63 @@ to compare against the unconstrained 95.14% on 700.
 Cost: ~310 mask calls per statement. The parser is consulted constantly, which
 is affordable precisely because it is resident — one subprocess per token would
 not have been.
+
+### 2026-11-18 — Phase 4 task 4.1: sparse bricked SDF surfaces
+
+`RENDERER.md` §3's opening line is the whole constraint: "'Regenerates during
+drag' is only achievable by never building a display mesh." So there is no mesh
+— a signed distance field over OCCUPIED SPACE ONLY, raymarched, with the three
+things a user drags as uniforms.
+
+| Decision | Reason |
+|---|---|
+| 8³ samples a brick | 512 Float32 = 2 KB, one page — a natural allocation unit. Smaller bricks track the surface more tightly but multiply per-brick overhead and the steps a ray takes. |
+| Bricks allocated per atom | A brick exists only if some atom's probe-expanded sphere reaches it. |
+| Per-brick level of detail | §3's "coarse bricks raymarch while fine bricks still compute" needs mixed LOD to be a VALID state, not an error. |
+| `probeRadius` rebuilds, `contourLevel`/`carveDistance`/`opacity` do not | Stated as `requiresRecompute(movingTo:)` so §3's uniform claim is testable rather than aspirational. |
+
+Local invalidation is returned as a COUNT rather than applied silently, so §3's
+"recomputes only affected bricks" can be measured: hiding one atom from a
+20-atom chain invalidates fewer than a quarter of the bricks.
+
+**Two test errors of mine, both arithmetic rather than code.**
+
+42. **The two-atom fixture had overlapping spheres.** Atoms 4 Å apart with
+    1.7 Å radii and a 1.4 Å probe are 3.1 Å spheres — they interpenetrate
+    deeply, so every point between them is INSIDE and there is no surface to
+    test. The test "failed" on correct code. Separated to 12 Å, and a
+    single-atom fixture added for reasoning about the field alone.
+43. **A sample was taken outside the allocated field.** One atom spans bricks
+    −1 and 0 per axis, and a brick is 8 × 0.5 Å, so the field exists over
+    −4…4 Å only. Asking at 4.4 Å correctly returned nil — and a `try!` on it
+    crashed the test process rather than failing it, which is why the test is
+    now `throws` and uses `try #require`.
+
+**And one expectation that was simply wrong about geometry.** I asserted that
+two atoms 60 Å apart would occupy under 20% of their dense bounding box. A long
+thin box around two spheres is not much bigger than the spheres, so the real
+figure is around half. The test now uses two clusters 80 Å apart and asserts
+<50%, with the honest note that **sparsity depends on geometry**: large for
+separated components or hollow assemblies, modest for a single globular protein,
+where a ball fills about 52% of its own cube and the interior really is full of
+atoms. Claiming dramatic savings for the globular case would have been a lie the
+test then enforced.
+
+### The constrained decoder, made practical
+
+The first working token-level decoder took **40 cases in several minutes**, and
+a 200-per-split run extrapolated to **seven and a half hours**. Two fixes, both
+measured:
+
+44. **No KV cache** — every token re-ran the entire prefix through the model.
+    `make_prompt_cache` reduced each step to the one committed token.
+45. **The mask was asked the same question repeatedly.** Candidates at a
+    decoding step share the same SETTLED prefix and differ only in the partial
+    word, so memoising on the prefix cut mask calls from **12,409 to 609** for
+    40 cases — twenty-fold.
+
+Result: **40 cases in 17 seconds**, with byte-identical output (validity
+100.00%, silent wrong-residue 0.00%, adversarial 92.50%). The full
+700-per-split run is now a few minutes rather than most of a day.
+
+479 tests green.

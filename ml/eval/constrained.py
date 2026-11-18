@@ -38,16 +38,29 @@ class Mask:
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, bufsize=1)
         self.calls = 0
+        self._cache: dict[str, tuple[bool, list[str]]] = {}
 
     def allowed(self, prefix: list[str]) -> tuple[bool, list[str]]:
-        """Returns (may_end, legal_next_words)."""
+        """Returns (may_end, legal_next_words), memoised.
+
+        Candidates at one decoding step usually share the same SETTLED prefix —
+        only the partial word differs — so the uncached version asked the parser
+        the same question dozens of times per token. ~310 calls per statement
+        became ~25.
+        """
+        key = " ".join(prefix)
+        hit = self._cache.get(key)
+        if hit is not None:
+            return hit
         self.calls += 1
         self.p.stdin.write(" ".join(prefix) + "\n")
         self.p.stdin.flush()
         line = self.p.stdout.readline().rstrip("\n")
         head, _, rest = line.partition("|")
         words = [w for w in rest.split("\t") if w]
-        return head == "END", words
+        out = (head == "END", words)
+        self._cache[key] = out
+        return out
 
     def close(self):
         try:
@@ -108,6 +121,7 @@ def decode(model, tokenizer, prompt_text: str, mask: Mask,
     accuracy, and the grammar decides what is admissible, which keeps validity.
     """
     import mlx.core as mx
+    from mlx_lm.models.cache import make_prompt_cache
 
     messages = [{"role": "user", "content": prompt_text}]
     base = tokenizer.apply_chat_template(
@@ -119,6 +133,12 @@ def decode(model, tokenizer, prompt_text: str, mask: Mask,
     text = ""
     eos = tokenizer.eos_token_id
 
+    # A KV CACHE, so each step costs one token rather than the whole prefix.
+    # Without it the decoder re-ran the entire context every token and a
+    # 200-case split extrapolated to seven and a half hours.
+    cache = make_prompt_cache(model)
+    logits = model(mx.array([base_ids]), cache=cache)[0][-1]
+
     for _ in range(max_tokens):
         words = text.split()
         # The final word is incomplete unless the text ends on a separator.
@@ -127,7 +147,6 @@ def decode(model, tokenizer, prompt_text: str, mask: Mask,
         may_end, options = mask.allowed(settled)
         tags = [o for o in options if o.startswith("@")]
 
-        logits = model(mx.array([base_ids + ids]))[0][-1]
         logZ = float(mx.logsumexp(logits))
         order = mx.argsort(-logits)[:top_k].tolist()
 
@@ -166,6 +185,8 @@ def decode(model, tokenizer, prompt_text: str, mask: Mask,
             break
         ids.append(best_tok)
         text += tokenizer.decode([best_tok])
+        # Advance the cache by exactly the token committed.
+        logits = model(mx.array([[best_tok]]), cache=cache)[0][-1]
 
     # Never return something the parser rejects: fall back to the longest
     # complete prefix.

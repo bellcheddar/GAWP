@@ -1,0 +1,170 @@
+{"prompt": "show residues as lines in deep pink.", "reference": "show residues as lines in deep pink", "prediction": "show residues as lines in deep pink", "bucket": "main"}
+{"prompt": "sel residues from 54 to 58 in chain A", "reference": "select residues from 54 to 58 in chain A", "prediction": "select residues from 54 to 58 in chain A", "bucket": "main"}
+{"prompt": "load 4hhb.pdb\nbg_color white\nutil.cbc\nshow cartoon\nremove solvent\norient polymer\nray 1600, 1200\npng figure.png, dpi=300", "reference": "load 4hhb.pdb\ncolour the protein by chain\nshow atoms as cartoon\nlook at the protein\nexport at 1600x1200\nexport", "prediction": "load 4hhb.pdb", "bucket": "main"}
+{"prompt": "Compare the predictions to the closed state by local resolution", "reference": "compare the predictions to the closed state by local resolution", "prediction": "compare the predictions to the closed state by local-resolution", "bucket": "main"}
+{"prompt": " select residues from 3 to 50 in chain A", "reference": "select residues from 3 to 50 in chain A", "prediction": "select residues from 3 to 50 in chain A", "bucket": "main"}
+{"prompt": "select res with RSCC above 54", "reference": "select residues with RSCC above 54", "prediction": "select residues with RSCC above 54", "bucket": "main"}
+{"prompt": "select resi from 1035 to 1040 in chain A", "reference": "select residues from 1035 to 1040 in chain A", "prediction": "select residues from 1035 to 1040 in chain A", "bucket": "main"}
+{"prompt": "Show the protein as surface in deep green", "reference": "show the protein as surface in deep green", "prediction": "show the protein as surface in deep green", "bucket": "main"}
+{"prompt": "show res from 96 to 131 as worm", "reference": "show residues from 96 to 131 as worm", "prediction": "show residues from 96 to 131 as worm", "bucket": "main"}
+{"prompt": " show chains C and E as ball and stick", "reference": "show chains C and E as ball and stick", "prediction": "show chains C and E", "bucket": "main"}
+{"prompt": "sel residues from 175 to 214", "reference": "select residues from 175 to 214", "prediction": "select residues from 175 to 214", "bucket": "main"}
+{"prompt": "show res from 52 to 95 as cartoon", "reference": "show residues from 52 to 95 as cartoon", "prediction": "show residues from 52 to 95 as cartoon", "bucket": "main"}
+{"prompt": "show hydrophobic res as cartoon in lime", "reference": "show hydrophobic residues as cartoon in lime", "prediction": "show hydrophobic residues as cartoon in lime", "bucket": "main"}
+{"prompt": "select res with RSCC below 10", "reference": "select residues with RSCC below 10", "prediction": "select residues with RSCC below 10", "bucket": "main"}
+{"prompt": "show phosphorylated resi as dots in blue", "reference": "show phosphorylated residues as dots in blue", "prediction": "show phosphorylated residues as dots in blue", "bucket": "main"}
+{"prompt": "fetch 1atp, async=0\nbg_color white\nshow cartoon, polymer\ncolor cyan, polymer", "reference": "load 1atp\nshow the protein as cartoon in cyan", "prediction": "load 1atp", "bucket": "main"}
+{"prompt": "Select residues from 52 to 75 in chain A", "reference": "select residues from 52 to 75 in chain A", "prediction": "select residues from 52 to 75 in chain A", "bucket": "main"}
+{"prompt": "show flexible residues as trace in violet ", "reference": "show flexible residues as trace in violet", "prediction": "show flexible residues as trace in violet", "bucket": "main"}
+{"prompt": "show water within 3A of GLC as spheres", "reference": "show water within 3 \u00c5 of GLC as spheres", "prediction": "show water within 3 \u00c5 of GLC as spheres", "bucket": "main"}
+{"prompt": "col residues by conservation from 0 to 11", "reference": "colour residues by conservation from 0 to 11", "prediction": "colour residues by conservation from 0 to 11", "bucket": "main"}
+{"prompt": "select residues from 88 to 139.", "reference": "select residues from 88 to 139", "prediction": "select residues from 88 to 139", "bucket": "main"}
+{"prompt": "select resi from 179 to 201", "reference": "select residues from 179 to 201", "prediction": "select residues from 179 to 201", "bucket": "main"}
+{"prompt": "pick residues from 38 to 63", "reference": "select residues from 38 to 63", "prediction": "select residues from 38 to 63", "bucket": "main"}
+{"prompt": "display chains E and H as surface in blue", "reference": "show chains E and H as surface in blue", "prediction": "show chains E and H as surface in blue", "bucket": "main"}
+{"prompt": "colour h2o by charge from 0 to 85", "reference": "colour water by charge from 0 to 85", "prediction": "colour water by charge from 0 to 85", "bucket": "main"}
+{"prompt": "s the protein as volume in glossy red", "reference": "show the protein as volume in glossy red", "prediction": "show the protein as volume in glossy red", "bucket": "main"}
+{"prompt": "load 1hhp.pdb\nbg_color white\nhide everything\nshow lines, resn SAH\ncolor slate, resn SAH", "reference": "load 1hhp.pdb\nshow SAH as lines in light indigo", "prediction": "load 1hhp.pdb", "bucket": "main"}
+{"prompt": "colour solvent by element from 0 to 31", "reference": "colour water by element from 0 to 31", "prediction": "colour water by element from 0 to 31", "bucket": "main"}
+{"prompt": "select res from 339 to 1117 in chain A", "reference": "select residues from 339 to 1117 in chain A", "prediction": "select residues from 339 to 1117 in chain A", "bucket": "main"}
+{"prompt": "s chain E as trace in grey 80%", "reference": "show chain E as trace in grey 80%", "prediction": "show chain E as trace in grey 80%", "bucket": "main"}
+{"prompt": "s phosphorylated residues as surface in blue", "reference": "show phosphorylated residues as surface in blue", "prediction": "show phosphorylated residues as surface in blue", "bucket": "main"}
+{"prompt": "show chain D as slice in orange.", "reference": "show chain D as slice in orange", "prediction": "show chain D as slice in orange", "bucket": "main"}
+{"prompt": " show chains C and E as sticks in pale orange", "reference": "show chains C and E as sticks in pale orange", "prediction": "show chains C and E as sticks in pale orange", "bucket": "main"}
+{"prompt": "display hydrogens as ball and stick in lime", "reference": "show hydrogens as ball and stick in lime", "prediction": "show hydrogens", "bucket": "main"}
+{"prompt": "colour sc by local resolution from 0 to 63", "reference": "colour sidechains by local resolution from 0 to 63", "prediction": "colour sidechains by localresolution from 0 to 63", "bucket": "main"}
+{"prompt": "display chains D and L as ball and stick in light indigo", "reference": "show chains D and L as ball and stick in light indigo", "prediction": "show chains D and L", "bucket": "main"}
+{"prompt": "Select residues from 21 to 38 in chain A", "reference": "select residues from 21 to 38 in chain A", "prediction": "select residues from 21 to 38 in chain A", "bucket": "main"}
+{"prompt": "load 1ubq.pdb\nhide everything\nshow spheres, resn ADP\ncolor salmon, resn ADP\nzoom organic", "reference": "load 1ubq.pdb\nshow ADP as spheres in light pink\nlook at the ligand", "prediction": "load 1ubq.pdb", "bucket": "main"}
+{"prompt": "select sidechain within 10 \u00c5 of ATP", "reference": "select sidechains within 10 \u00c5 of ATP", "prediction": "select sidechains within 10 \u00c5 of ATP", "bucket": "main"}
+{"prompt": "show residues as worm in grey 90% ", "reference": "show residues as worm in grey 90%", "prediction": "show residues as worm in grey 90%", "bucket": "main"}
+{"prompt": "display polar residues as mesh in grey 20%", "reference": "show polar residues as mesh in grey 20%", "prediction": "show polar residues as mesh in grey 20%", "bucket": "main"}
+{"prompt": " select residues from 323 to 1025 in chain A", "reference": "select residues from 323 to 1025 in chain A", "prediction": "select residues from 323 to 1025 in chain A", "bucket": "main"}
+{"prompt": "Show buried residues as tube in orange", "reference": "show buried residues as tube in orange", "prediction": "show buried residues as tube in orange", "bucket": "main"}
+{"prompt": "fetch 1hhp, async=0\nhide everything\nshow spheres, polymer\ncolor forest, polymer", "reference": "load 1hhp\nshow the protein as spheres in dark green", "prediction": "load 1hhp", "bucket": "main"}
+{"prompt": " show sidechains within 6 \u00c5 of STI as sticks with red carbons", "reference": "show sidechains within 6 \u00c5 of STI as sticks with red carbons", "prediction": "show sidechains within 6 \u00c5 of STI as sticks with red carbons", "bucket": "main"}
+{"prompt": "show chains B and E as ball and stick in lime.", "reference": "show chains B and E as ball and stick in lime", "prediction": "show chains B and E", "bucket": "main"}
+{"prompt": "Select residues from 38 to 128", "reference": "select residues from 38 to 128", "prediction": "select residues from 38 to 128", "bucket": "main"}
+{"prompt": "select the protein <3.5 of chain E", "reference": "select the protein within 3.5 \u00c5 of chain E", "prediction": "select the protein within 3.5 \u00c5 of chain E", "bucket": "main"}
+{"prompt": "show observed residues as dots in grey 10% ", "reference": "show observed residues as dots in grey 10%", "prediction": "show observed residues as dots in grey 10%", "bucket": "main"}
+{"prompt": "col water by conservation from 0 to 39", "reference": "colour water by conservation from 0 to 39", "prediction": "colour water by conservation from 0 to 39", "bucket": "main"}
+{"prompt": "load 4hhb.pdb\nbg_color white\nutil.cbc\nshow cartoon\norient\nray 1600, 1200\npng figure.png, dpi=300", "reference": "load 4hhb.pdb\ncolour the protein by chain\nshow atoms as cartoon\nlook at the protein\nexport at 1600x1200\nexport", "prediction": "load 4hhb.pdb", "bucket": "main"}
+{"prompt": " show atoms as ribbon in pale teal", "reference": "show atoms as ribbon in pale teal", "prediction": "show atoms as ribbon in pale teal", "bucket": "main"}
+{"prompt": "colour h2o in grey 90%", "reference": "colour water in grey 90%", "prediction": "colour water in grey 90%", "bucket": "main"}
+{"prompt": "sel residues from 7 to 117", "reference": "select residues from 7 to 117", "prediction": "select residues from 7 to 117", "bucket": "main"}
+{"prompt": "show protein as surface in pale green, 50% transparent", "reference": "show the protein as surface in pale green, 50% transparent", "prediction": "show the protein as surface in pale green, 50% transparent", "bucket": "main"}
+{"prompt": "show resi from 133 to 223 as cartoon", "reference": "show residues from 133 to 223 as cartoon", "prediction": "show residues from 133 to 223 as cartoon", "bucket": "main"}
+{"prompt": "Show chain E as trace in grey 80%", "reference": "show chain E as trace in grey 80%", "prediction": "show chain E as trace in grey 80%", "bucket": "main"}
+{"prompt": "show polymer as volume in glossy red", "reference": "show the protein as volume in glossy red", "prediction": "show the protein as volume in glossy red", "bucket": "main"}
+{"prompt": "display buried residues as dots in grey 90%", "reference": "show buried residues as dots in grey 90%", "prediction": "show buried residues as dots in grey 90%", "bucket": "main"}
+{"prompt": "select residues from 8 to 29 in chain A ", "reference": "select residues from 8 to 29 in chain A", "prediction": "select residues from 8 to 29 in chain A", "bucket": "main"}
+{"prompt": "select resi from 44 to 61 in chain A", "reference": "select residues from 44 to 61 in chain A", "prediction": "select residues from 44 to 61 in chain A", "bucket": "main"}
+{"prompt": "display chains C and B as surface in teal", "reference": "show chains C and B as surface in teal", "prediction": "show chains C and B as surface in teal", "bucket": "main"}
+{"prompt": "sel residues from 28 to 32 in chain A", "reference": "select residues from 28 to 32 in chain A", "prediction": "select residues from 28 to 32 in chain A", "bucket": "main"}
+{"prompt": "show residues from 86 to 137 as lines.", "reference": "show residues from 86 to 137 as lines", "prediction": "show residues from 86 to 137 as lines", "bucket": "main"}
+{"prompt": " show chains C and C as surface in deep yellow", "reference": "show chains C and C as surface in deep yellow", "prediction": "show chains C and C as surface in deep yellow", "bucket": "main"}
+{"prompt": "show water as spheres in light cyan.", "reference": "show water as spheres in light cyan", "prediction": "show water as spheres in light cyan", "bucket": "main"}
+{"prompt": "s the protein as ribbon in matte green", "reference": "show the protein as ribbon in matte green", "prediction": "show the protein as ribbon in matte green", "bucket": "main"}
+{"prompt": "select sidechains within 10 angstroms of ATP", "reference": "select sidechains within 10 \u00c5 of ATP", "prediction": "select sidechains within 10 \u00c5 of ATP", "bucket": "main"}
+{"prompt": "sel residues from 183 to 204", "reference": "select residues from 183 to 204", "prediction": "select residues from 183 to 204", "bucket": "main"}
+{"prompt": "fetch 3eml, async=0\nshow sticks, sidechain and not hydro\ncolor purple, sidechain\nremove solvent\nray 1600, 1200\npng figure.png, dpi=300", "reference": "load 3eml\nshow sidechains without hydrogens as sticks\ncolour sidechains in violet\nexport at 1600x1200\nexport", "prediction": "load", "bucket": "main"}
+{"prompt": "fetch 1atp, async=0\nbg_color white\nselect pocket, byres (polymer within 5 of resn SAH)\nshow sticks, pocket\ncolor blue, pocket", "reference": "load 1atp\nshow residues within 5 \u00c5 of SAH as sticks in blue", "prediction": "load 1atp", "bucket": "main"}
+{"prompt": "select resi present in the holo form", "reference": "select residues present in the holo form", "prediction": "select residues present in the holo form", "bucket": "main"}
+{"prompt": "colour sidechain in magenta", "reference": "colour sidechains in magenta", "prediction": "colour sidechains in magenta", "bucket": "main"}
+{"prompt": "show residues as cartoon in grey 50% ", "reference": "show residues as cartoon in grey 50%", "prediction": "show residues as cartoon in grey 50%", "bucket": "main"}
+{"prompt": "colour atoms in dark yellow.", "reference": "colour atoms in dark yellow", "prediction": "colour atoms in dark yellow", "bucket": "main"}
+{"prompt": "show polar residues as slice in red.", "reference": "show polar residues as slice in red", "prediction": "show polar residues as slice in red", "bucket": "main"}
+{"prompt": "display variable residues as sticks in pink", "reference": "show variable residues as sticks in pink", "prediction": "show variable residues as sticks in pink", "bucket": "main"}
+{"prompt": "load 2lyz.pdb\nbg_color white\nshow cartoon\nshow sticks, organic\ncolor purple, organic\nremove solvent", "reference": "load 2lyz.pdb\nshow atoms as cartoon\nshow the ligand as sticks in violet", "prediction": "load 2lyz.pdb", "bucket": "main"}
+{"prompt": "select res from 181 to 229", "reference": "select residues from 181 to 229", "prediction": "select residues from 181 to 229", "bucket": "main"}
+{"prompt": "fetch 1ake, async=0\nhide everything\nselect pocket, byres (polymer within 5 of resn GLC)\nshow sticks, pocket\ncolor gray70, pocket", "reference": "load 1ake\nshow residues within 5 \u00c5 of GLC as sticks in light grey", "prediction": "load 1ake", "bucket": "main"}
+{"prompt": "select residues with electrostatics below 52.", "reference": "select residues with electrostatics below 52", "prediction": "select residues with electrostatics below 52", "bucket": "main"}
+{"prompt": " show residues from 133 to 223 as cartoon", "reference": "show residues from 133 to 223 as cartoon", "prediction": "show residues from 133 to 223 as cartoon", "bucket": "main"}
+{"prompt": " show residues from 138 to 232 as volume", "reference": "show residues from 138 to 232 as volume", "prediction": "show residues from 138 to 232 as volume", "bucket": "main"}
+{"prompt": "display chains E and D as trace in deep green", "reference": "show chains E and D as trace in deep green", "prediction": "show chains E and D as trace in deep green", "bucket": "main"}
+{"prompt": "Select residues from 166 to 216", "reference": "select residues from 166 to 216", "prediction": "select residues from 166 to 216", "bucket": "main"}
+{"prompt": "Show glycosylated residues as lines in dark yellow", "reference": "show glycosylated residues as lines in dark yellow", "prediction": "show glycosylated residues as lines in dark yellow", "bucket": "main"}
+{"prompt": "fetch 3eml, async=0\nselect lig, resn FAD\nshow sticks, lig\ncolor wheat, lig and elem C\nzoom chain C\ndss", "reference": "load 3eml\nshow FAD as sticks with pale orange carbons\nlook at chain C", "prediction": "load 3eml", "bucket": "main"}
+{"prompt": "show res from 129 to 244 as ribbon", "reference": "show residues from 129 to 244 as ribbon", "prediction": "show residues from 129 to 244 as ribbon", "bucket": "main"}
+{"prompt": "colour residues within 3 angstroms of the ligand in dark violet", "reference": "colour residues within 3 \u00c5 of the ligand in dark violet", "prediction": "colour residues within 3 \u00c5 of the ligand in dark violet", "bucket": "main"}
+{"prompt": "select res from 60 to 130", "reference": "select residues from 60 to 130", "prediction": "select residues from 60 to 130", "bucket": "main"}
+{"prompt": "show chains H and B as wireframe in deep magenta", "reference": "show chains H and B as mesh in deep magenta", "prediction": "show chains H and B as mesh in deep magenta", "bucket": "main"}
+{"prompt": "fetch 2lyz, async=0\nbg_color white\nshow cartoon, chain A\ncolor red, chain A\nzoom organic", "reference": "load 2lyz\nshow chain A as cartoon in red\nlook at the ligand", "prediction": "load 2lyz", "bucket": "main"}
+{"prompt": "colour residues within 3.5 \u00c5 of lig in pale magenta", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale magenta", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale magenta", "bucket": "main"}
+{"prompt": "show residues from 147 to 226 as slice.", "reference": "show residues from 147 to 226 as slice", "prediction": "show residues from 147 to 226 as slice", "bucket": "main"}
+{"prompt": "load 1ake.pdb\nbg_color white\nshow surface, polymer\nset transparency, 0.5\ncolor wheat, polymer\ndss", "reference": "load 1ake.pdb\nshow the protein as surface in pale orange, 50% transparent", "prediction": "load 1ake.pdb", "bucket": "main"}
+{"prompt": "select res with local resolution below 22", "reference": "select residues with local resolution below 22", "prediction": "select residues with local resolution below 22", "bucket": "main"}
+{"prompt": "Colour water by occupancy from 0 to 67", "reference": "colour water by occupancy from 0 to 67", "prediction": "colour water by occupancy from 0 to 67", "bucket": "main"}
+{"prompt": "show the protein as tube in waxy pale green.", "reference": "show the protein as tube in waxy pale green", "prediction": "show the protein as tube in waxy pale green", "bucket": "main"}
+{"prompt": "show chains H and B as mesh in deep magenta.", "reference": "show chains H and B as mesh in deep magenta", "prediction": "show chains H and B as mesh in deep magenta", "bucket": "main"}
+{"prompt": "select metals within 5 \u00c5 of chain B.", "reference": "select metals within 5 \u00c5 of chain B", "prediction": "select metals within 5 \u00c5 of chain B", "bucket": "main"}
+{"prompt": " select residues from 95 to 163", "reference": "select residues from 95 to 163", "prediction": "select residues from 95 to 163", "bucket": "main"}
+{"prompt": "display sidechains within 5 \u00c5 of GTP as sticks with pink carbons", "reference": "show sidechains within 5 \u00c5 of GTP as sticks with pink carbons", "prediction": "show sidechains within 5 \u00c5 of GTP as sticks with pink carbons", "bucket": "main"}
+{"prompt": "sel residues from 17 to 129", "reference": "select residues from 17 to 129", "prediction": "select residues from 17 to 129", "bucket": "main"}
+{"prompt": "show phosphorylated res as volume in light pink", "reference": "show phosphorylated residues as volume in light pink", "prediction": "show phosphorylated residues as volume in light pink", "bucket": "main"}
+{"prompt": " select residues from 319 to 1074 in chain A", "reference": "select residues from 319 to 1074 in chain A", "prediction": "select residues from 319 to 1074 in chain A", "bucket": "main"}
+{"prompt": "show h2o as surface in deep magenta", "reference": "show water as surface in deep magenta", "prediction": "show water as surface in deep magenta", "bucket": "main"}
+{"prompt": "show clashing resi as dots in deep pink", "reference": "show clashing residues as dots in deep pink", "prediction": "show clashing residues as dots in deep pink", "bucket": "main"}
+{"prompt": "color atoms in dark yellow", "reference": "colour atoms in dark yellow", "prediction": "colour atoms in dark yellow", "bucket": "main"}
+{"prompt": "fetch 2lyz, async=0\nhide everything\nbg_color white\nselect pocket, byres (polymer within 5 of resn ATP)\nshow sticks, pocket\ncolor green, pocket\norient\nray 1600, 1200\npng figure.png, dpi=300", "reference": "load 2lyz\nshow residues within 5 \u00c5 of ATP as sticks in green\nlook at the protein\nexport at 1600x1200\nexport", "prediction": "load", "bucket": "main"}
+{"prompt": " show the protein as slice in matte grey 10%", "reference": "show the protein as slice in matte grey 10%", "prediction": "show the protein as slice in matte grey 10%", "bucket": "main"}
+{"prompt": "colour residues within 10 \u00c5 of the ligand in grey 50% ", "reference": "colour residues within 10 \u00c5 of the ligand in grey 50%", "prediction": "colour residues within 10 \u00c5 of the ligand in grey 50%", "bucket": "main"}
+{"prompt": "load 1crn.pdb\nhide everything\nbg_color white\nshow sticks, sidechain and not hydro\ncolor cyan, sidechain\nremove solvent", "reference": "load 1crn.pdb\nshow sidechains without hydrogens as sticks\ncolour sidechains in cyan", "prediction": "load 1crn.pdb", "bucket": "main"}
+{"prompt": "s chains H and L as lines in pink", "reference": "show chains H and L as lines in pink", "prediction": "show chains H and L as lines in pink", "bucket": "main"}
+{"prompt": "show sidechains within 4.5 \u00c5 of SAH as sticks with magenta carbons ", "reference": "show sidechains within 4.5 \u00c5 of SAH as sticks with magenta carbons", "prediction": "show sidechains within 4.5 \u00c5 of SAH as sticks with magenta carbons", "bucket": "main"}
+{"prompt": "show resi from 180 to 281 as cartoon", "reference": "show residues from 180 to 281 as cartoon", "prediction": "show residues from 180 to 281 as cartoon", "bucket": "main"}
+{"prompt": "load 6lu7.pdb\nshow sticks, sidechain and not hydro\ncolor blue, sidechain\norient polymer", "reference": "load 6lu7.pdb\nshow sidechains without hydrogens as sticks\ncolour sidechains in blue\nlook at the protein", "prediction": "load 6lu7.pdb", "bucket": "main"}
+{"prompt": "sel residues from 56 to 68", "reference": "select residues from 56 to 68", "prediction": "select residues from 56 to 68", "bucket": "main"}
+{"prompt": "display the protein as surface in dark pink, 40% transparent", "reference": "show the protein as surface in dark pink, 40% transparent", "prediction": "show the protein as surface in dark pink, 40% transparent", "bucket": "main"}
+{"prompt": "colour polymer by pLDDT from 0 to 83", "reference": "colour the protein by pLDDT from 0 to 83", "prediction": "colour the protein by pLDDT from 0 to 83", "bucket": "main"}
+{"prompt": "select residues with pLDDT below 56.", "reference": "select residues with pLDDT below 56", "prediction": "select residues with pLDDT below 56", "bucket": "main"}
+{"prompt": "show residues from 17 to 100 as lines ", "reference": "show residues from 17 to 100 as lines", "prediction": "show residues from 17 to 100 as lines", "bucket": "main"}
+{"prompt": "color residues within 3 \u00c5 of the ligand in dark violet", "reference": "colour residues within 3 \u00c5 of the ligand in dark violet", "prediction": "colour residues within 3 \u00c5 of the ligand in dark violet", "bucket": "main"}
+{"prompt": "show the protein as cpk in glass dark indigo", "reference": "show the protein as spheres in glass dark indigo", "prediction": "show the protein as spheres in glass dark indigo", "bucket": "main"}
+{"prompt": "show residues from 75 to 131 as surface ", "reference": "show residues from 75 to 131 as surface", "prediction": "show residues from 75 to 131 as surface", "bucket": "main"}
+{"prompt": "show flexible res as surface in light red", "reference": "show flexible residues as surface in light red", "prediction": "show flexible residues as surface in light red", "bucket": "main"}
+{"prompt": "show chains D and L as mesh in cyan ", "reference": "show chains D and L as mesh in cyan", "prediction": "show chains D and L as mesh in cyan", "bucket": "main"}
+{"prompt": " show chains D and H as sticks", "reference": "show chains D and H as sticks", "prediction": "show chains D and H as sticks", "bucket": "main"}
+{"prompt": "show hydro as sticks in teal", "reference": "show hydrogens as sticks in teal", "prediction": "show hydrogens as sticks in teal", "bucket": "main"}
+{"prompt": "colour elem h by electrostatics from 0 to 49", "reference": "colour hydrogens by electrostatics from 0 to 49", "prediction": "colour hydrogens by electrostatics from 0 to 49", "bucket": "main"}
+{"prompt": "select residues with ipTM above 68.", "reference": "select residues with ipTM above 68", "prediction": "select residues with ipTM above 68", "bucket": "main"}
+{"prompt": "compare wild type to wild type.", "reference": "compare wild type to wild type", "prediction": "compare wild type to wild type", "bucket": "main"}
+{"prompt": " colour the ligand in pale pink", "reference": "colour the ligand in pale pink", "prediction": "colour the ligand in pale pink", "bucket": "main"}
+{"prompt": "Show chains L and E as ball and stick in lime", "reference": "show chains L and E as ball and stick in lime", "prediction": "show chains L and E", "bucket": "main"}
+{"prompt": "show chains C and A as volume in deep green.", "reference": "show chains C and A as volume in deep green", "prediction": "show chains C and A as volume in deep green", "bucket": "main"}
+{"prompt": "show aromatic residues as sticks in violet.", "reference": "show aromatic residues as sticks in violet", "prediction": "show aromatic residues as sticks in violet", "bucket": "main"}
+{"prompt": "show polymer as trace in clay lime", "reference": "show the protein as trace in clay lime", "prediction": "show the protein as trace in clay lime", "bucket": "main"}
+{"prompt": "colour the chains cyan please", "reference": "colour chains in cyan", "prediction": "colour chains in cyan", "bucket": "main"}
+{"prompt": "colour residues by conservation from 0 to 38.", "reference": "colour residues by conservation from 0 to 38", "prediction": "colour residues by conservation from 0 to 38", "bucket": "main"}
+{"prompt": "show res from 18 to 38 as slice", "reference": "show residues from 18 to 38 as slice", "prediction": "show residues from 18 to 38 as slice", "bucket": "main"}
+{"prompt": "display the protein as sticks in deep violet", "reference": "show the protein as sticks in deep violet", "prediction": "show the protein as sticks in deep violet", "bucket": "main"}
+{"prompt": "select metals within 10 \u00c5 of GTP ", "reference": "select metals within 10 \u00c5 of GTP", "prediction": "select metals within 10 \u00c5 of GTP", "bucket": "main"}
+{"prompt": "fetch 3eml, async=0\nhide everything\nshow sticks, sidechain and not hydro\ncolor cyan, sidechain\ndss", "reference": "load 3eml\nshow sidechains without hydrogens as sticks\ncolour sidechains in cyan", "prediction": "load", "bucket": "main"}
+{"prompt": "show sc within 8 \u00c5 of PLM as sticks with cyan carbons", "reference": "show sidechains within 8 \u00c5 of PLM as sticks with cyan carbons", "prediction": "show sidechains within 8 \u00c5 of PLM as sticks with cyan carbons", "bucket": "main"}
+{"prompt": "select res from 158 to 221", "reference": "select residues from 158 to 221", "prediction": "select residues from 158 to 221", "bucket": "main"}
+{"prompt": "Show chain H as volume in indigo", "reference": "show chain H as volume in indigo", "prediction": "show chain H as volume in indigo", "bucket": "main"}
+{"prompt": "show sidechains <6 of ADP as sticks with magenta carbons", "reference": "show sidechains within 6 \u00c5 of ADP as sticks with magenta carbons", "prediction": "show sidechains within 6 \u00c5 of ADP as sticks with magenta carbons", "bucket": "main"}
+{"prompt": "select res from 36 to 72 in chain A", "reference": "select residues from 36 to 72 in chain A", "prediction": "select residues from 36 to 72 in chain A", "bucket": "main"}
+{"prompt": " select residues from 1147 to 1155 in chain A", "reference": "select residues from 1147 to 1155 in chain A", "prediction": "select residues from 1147 to 1155 in chain A", "bucket": "main"}
+{"prompt": "Colour atoms by chain from 0 to 56", "reference": "colour atoms by chain from 0 to 56", "prediction": "colour atoms by chain from 0 to 56", "bucket": "main"}
+{"prompt": "select water not observed ", "reference": "select water not observed", "prediction": "select water", "bucket": "main"}
+{"prompt": "show charged res as sticks in lime", "reference": "show charged residues as sticks in lime", "prediction": "show charged residues as sticks in lime", "bucket": "main"}
+{"prompt": "select resi with pLDDT below 32", "reference": "select residues with pLDDT below 32", "prediction": "select residues with pLDDT below 32", "bucket": "main"}
+{"prompt": "colour water by chain from 0 to 33 ", "reference": "colour water by chain from 0 to 33", "prediction": "colour water by chain from 0 to 33", "bucket": "main"}
+{"prompt": "col water by pLDDT from 0 to 79", "reference": "colour water by pLDDT from 0 to 79", "prediction": "colour water by pLDDT from 0 to 79", "bucket": "main"}
+{"prompt": "Show sidechains within 3 \u00c5 of FAD as sticks with violet carbons", "reference": "show sidechains within 3 \u00c5 of FAD as sticks with violet carbons", "prediction": "show sidechains within 3 \u00c5 of FAD as sticks with violet carbons", "bucket": "main"}
+{"prompt": "display the waters in chain B as ribbon", "reference": "show water in chain B as ribbon", "prediction": "show water in chain B as ribbon", "bucket": "main"}
+{"prompt": "Select residues from 25 to 120", "reference": "select residues from 25 to 120", "prediction": "select residues from 25 to 120", "bucket": "main"}
+{"prompt": "colour atoms by pLDDT from 0 to 72 ", "reference": "colour atoms by pLDDT from 0 to 72", "prediction": "colour atoms by pLDDT from 0 to 72", "bucket": "main"}
+{"prompt": "display chains B and E as ball and stick in dark violet", "reference": "show chains B and E as ball and stick in dark violet", "prediction": "show chains B and E", "bucket": "main"}
+{"prompt": "Select residues with chain above 78", "reference": "select residues with chain above 78", "prediction": "select residues with chain above 78", "bucket": "main"}
+{"prompt": "sel water mutated from the mutant", "reference": "select water mutated from the mutant", "prediction": "select water mutated from the mutant", "bucket": "main"}
+{"prompt": "fetch 2rh1, async=0\nhide everything\nbg_color white\nshow cartoon, chain D\ncolor grey80, chain D", "reference": "load 2rh1\nshow chain D as cartoon in light grey", "prediction": "load 2rh1", "bucket": "main"}
+{"prompt": "pick residues from 121 to 220", "reference": "select residues from 121 to 220", "prediction": "select residues from 121 to 220", "bucket": "main"}
+{"prompt": "show polymer as trace in glass light orange", "reference": "show the protein as trace in glass light orange", "prediction": "show the protein as trace in glass light orange", "bucket": "main"}
+{"prompt": "Select residues with RMSF below 59", "reference": "select residues with RMSF below 59", "prediction": "select residues with RMSF below 59", "bucket": "main"}
+{"prompt": "col atoms by charge from 0 to 30", "reference": "colour atoms by charge from 0 to 30", "prediction": "colour atoms by charge from 0 to 30", "bucket": "main"}
+{"prompt": "select residues with chain above 64.", "reference": "select residues with chain above 64", "prediction": "select residues with chain above 64", "bucket": "main"}
+{"prompt": "colour residues within 3 \u00c5 of lig in dark violet", "reference": "colour residues within 3 \u00c5 of the ligand in dark violet", "prediction": "colour residues within 3 \u00c5 of the ligand in dark violet", "bucket": "main"}
+{"prompt": "display mutated residues as trace in magenta", "reference": "show mutated residues as trace in magenta", "prediction": "show mutated residues as trace in magenta", "bucket": "main"}
+{"prompt": "show hydrophobic residues as trace in grey 90% ", "reference": "show hydrophobic residues as trace in grey 90%", "prediction": "show hydrophobic residues as trace in grey 90%", "bucket": "main"}
