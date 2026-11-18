@@ -4840,3 +4840,24 @@ looking at a solvent-excluded surface when you are looking at van der Waals
 spheres, which are different claims about the molecule.
 
 755 tests green; `ci.sh` green including the signed bundle.
+
+### 2026-11-18 — Cartoon, which should have been first
+
+Spheres, sticks, colour and visibility were all wired before this. That would
+have been a strange thing to ship: **a protein viewer whose script can say
+`as cartoon` and whose viewport cannot draw one.** Cartoon is the default
+representation in the field — its absence is the first thing a crystallographer
+would notice, and I wired four less important things first because I was
+following the order the gaps surfaced in rather than the order a user would hit
+them.
+
+Built on demand like the bonds, since `DSSP.assign` and the ribbon sweep are
+real work and most statements do not ask for them. `ribbon` is a grammar
+synonym for `cartoon`, so both reach the same geometry.
+
+The cartoon takes its colour from the script. A cartoon that ignored
+`colour the protein in red` would make the viewport disagree with the script
+about the same statement — the disagreement this whole chain of fixes exists to
+prevent.
+
+758 tests green; `ci.sh` green including the signed bundle.

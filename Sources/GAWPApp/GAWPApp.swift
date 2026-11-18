@@ -514,6 +514,10 @@ struct CanvasWorkspace: View {
         /// them — inferring bonds for a two-million-atom capsid nobody asked to
         /// see as sticks would be work with no figure behind it.
         var bonds: BondGeometry?
+        /// The cartoon. Built on demand like the bonds, because `DSSP.assign`
+        /// and the ribbon sweep are real work and most statements do not ask
+        /// for them.
+        var ribbon: RibbonMesh?
         var camera: Camera
 
         init?() {
@@ -569,6 +573,7 @@ struct CanvasWorkspace: View {
             })
             geometry = g
             bonds = nil
+            ribbon = nil
             let centre = (lo + hi) * 0.5
             // The bounding sphere of the ATOMS, not of the box — the same
             // correction the export path needed, for the same reason: a
@@ -638,6 +643,25 @@ struct CanvasWorkspace: View {
             } else if !wantsSticks {
                 bonds = nil
             }
+
+            // CARTOON — the representation structural biology actually uses.
+            // Everything else in this method was wired before it, which would
+            // have been a strange thing to ship: a protein viewer whose script
+            // can say `as cartoon` and whose viewport cannot draw one.
+            let wantsCartoon = state.styles.values.contains("cartoon")
+                || state.styles.values.contains("ribbon")
+            if wantsCartoon, ribbon == nil {
+                let geo = RibbonBuilder.build(s)
+                if let m = try? RibbonMesh(device: renderer.device),
+                   (try? m.build(geo, colourFor: { atom in
+                       let i = Int(atom)
+                       return i >= 0 && i < colours.count ? colours[i] : 0
+                   })) == true {
+                    ribbon = m
+                }
+            } else if !wantsCartoon {
+                ribbon = nil
+            }
         }
     }
 
@@ -650,7 +674,7 @@ struct CanvasWorkspace: View {
                 let g = theme.viewportGround
                 try? engine.renderer.draw(
                     into: drawable, geometry: engine.geometry,
-                    bonds: engine.bonds,
+                    bonds: engine.bonds, ribbon: engine.ribbon,
                     camera: engine.camera,
                     clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                              Double(g.b), 1))

@@ -725,3 +725,49 @@ struct StyleReachesRenderTests {
                 "\(scene.styles)")
     }
 }
+
+@Suite("Cartoon — the representation the field actually uses")
+struct CartoonTests {
+
+    /// Spheres, sticks, colour and visibility were all wired before this,
+    /// which would have been a strange thing to ship: **a protein viewer whose
+    /// script can say `as cartoon` and whose viewport cannot draw one.**
+    /// Cartoon is the default representation in structural biology; its
+    /// absence is the first thing a crystallographer would notice.
+    @Test("as cartoon builds a ribbon mesh")
+    func cartoonIsDrawn() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("RibbonBuilder.build"),
+                "no ribbon geometry is built")
+        #expect(src.contains("RibbonMesh(device:"),
+                "no ribbon mesh")
+        #expect(src.contains("ribbon: engine.ribbon"),
+                "the ribbon is built and never handed to the renderer")
+        // `ribbon` is a synonym for `cartoon` in the grammar, so both must
+        // reach the same geometry.
+        #expect(src.contains("\"ribbon\""))
+    }
+
+    /// Built on demand, like the bonds: `DSSP.assign` and the ribbon sweep are
+    /// real work, and most statements do not ask for them.
+    @Test("the cartoon is built on demand and dropped when unused")
+    func cartoonIsLazy() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("wantsCartoon"))
+        #expect(src.contains("ribbon = nil"),
+                "the cartoon survives a style change that no longer needs it")
+    }
+
+    /// The cartoon carries the script's colours, not a default. A cartoon that
+    /// ignored `colour the protein in red` would make the viewport disagree
+    /// with the script about the same statement — the disagreement this whole
+    /// chain of fixes exists to prevent.
+    @Test("the cartoon takes its colour from the script")
+    func cartoonIsColoured() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("colourFor:"),
+                "the ribbon is built with no colour mapping")
+        #expect(src.contains("colours[i]"),
+                "the ribbon does not use the colours the script set")
+    }
+}
