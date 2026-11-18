@@ -1,0 +1,230 @@
+import Testing
+import Foundation
+import Metal
+import simd
+import GAWPData
+import GAWPStyle
+@testable import GAWPRender
+
+private func mf(_ name: String) throws -> Structure {
+    var dir = URL(fileURLWithPath: #filePath)
+    dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
+    dir.deleteLastPathComponent()
+    return try MMCIFReader().read(
+        contentsOf: dir.appendingPathComponent("fixtures/cif/\(name)"))
+}
+
+@Suite("Ribbon mesh")
+struct RibbonMeshTests {
+
+    @Test("a cartoon mesh is built with consistent vertex and index counts")
+    func builds() throws {
+        let s = try mf("1ubq.cif")
+        let ribbon = RibbonBuilder.build(s)
+        let mesh = try RibbonMesh()
+        #expect(try mesh.build(ribbon, style: .cartoon))
+
+        // Four corners per sample, in one segment.
+        #expect(mesh.vertexCount == ribbon.samples.count * 4)
+        // Eight triangles stitching each consecutive pair of rings.
+        let spans = ribbon.segments.reduce(0) { $0 + max($1.count - 1, 0) }
+        #expect(mesh.indexCount == spans * 8 * 3)
+        #expect(mesh.vertices != nil)
+        #expect(mesh.indices != nil)
+        // Small enough to rebuild per style change: a 76-residue chain is tens
+        // of kilobytes, against the atom buffer's megabytes.
+        #expect(mesh.residentBytes < 2 * 1_048_576)
+    }
+
+    @Test("every index is in range")
+    func indicesValid() throws {
+        let s = try mf("2rh1.cif")
+        let mesh = try RibbonMesh()
+        #expect(try mesh.build(RibbonBuilder.build(s)))
+        let ib = try #require(mesh.indices)
+        let p = ib.contents().bindMemory(to: UInt32.self, capacity: mesh.indexCount)
+        for i in 0..<mesh.indexCount {
+            #expect(p[i] < UInt32(mesh.vertexCount),
+                    "index \(p[i]) out of \(mesh.vertexCount) vertices")
+        }
+    }
+
+    /// Indices must never stitch across a segment boundary, or the ribbon
+    /// bridges a gap in triangles even though the spline correctly stopped.
+    @Test("triangles never span two segments")
+    func noCrossSegmentTriangles() throws {
+        // The synthetic two-stretch chain from the spline tests.
+        var rows = ""
+        var id = 1
+        for (block, offset) in [(0, Float(0)), (1, Float(40))] {
+            for k in 0..<5 {
+                let seq = block * 20 + k + 1
+                rows += "ATOM \(id) C CA . ALA A 1 \(seq) ? "
+                      + "\(Float(k) * 3.8 + offset) 0.0 0.0 1.00 20.0 \(seq) A 1\n"
+                id += 1
+            }
+        }
+        let s = try MMCIFReader().read(text: """
+        data_gap
+        _entry.id GAP
+        loop_
+        _entity.id
+        _entity.type
+        1 polymer
+        loop_
+        _atom_site.group_PDB
+        _atom_site.id
+        _atom_site.type_symbol
+        _atom_site.label_atom_id
+        _atom_site.label_alt_id
+        _atom_site.label_comp_id
+        _atom_site.label_asym_id
+        _atom_site.label_entity_id
+        _atom_site.label_seq_id
+        _atom_site.pdbx_PDB_ins_code
+        _atom_site.Cartn_x
+        _atom_site.Cartn_y
+        _atom_site.Cartn_z
+        _atom_site.occupancy
+        _atom_site.B_iso_or_equiv
+        _atom_site.auth_seq_id
+        _atom_site.auth_asym_id
+        _atom_site.pdbx_PDB_model_num
+        \(rows)
+        """)
+        let ribbon = RibbonBuilder.build(s)
+        #expect(ribbon.segments.count == 2)
+        let mesh = try RibbonMesh()
+        #expect(try mesh.build(ribbon))
+
+        // No triangle may have vertices more than 5 Å apart: that is what a
+        // gap-bridging triangle would look like.
+        let vb = try #require(mesh.vertices)
+        let v = vb.contents().bindMemory(to: Float.self,
+                                         capacity: mesh.vertexCount * 8)
+        let ib = try #require(mesh.indices)
+        let idx = ib.contents().bindMemory(to: UInt32.self,
+                                           capacity: mesh.indexCount)
+        func pos(_ k: UInt32) -> SIMD3<Float> {
+            SIMD3(v[Int(k) * 8], v[Int(k) * 8 + 1], v[Int(k) * 8 + 2])
+        }
+        for t in stride(from: 0, to: mesh.indexCount, by: 3) {
+            let a = pos(idx[t]), b = pos(idx[t + 1]), c = pos(idx[t + 2])
+            let longest = max(simd_distance(a, b),
+                              max(simd_distance(b, c), simd_distance(a, c)))
+            #expect(longest < 5, "a triangle spans \(longest) Å — it bridged the gap")
+        }
+    }
+
+    /// A zero-thickness ribbon disappears edge-on and lights wrongly from
+    /// behind, which is exactly why PyMOL's `ribbon` reads as thin and its
+    /// `cartoon` does not.
+    @Test("the cross-section is a box, not a flat strip")
+    func hasThickness() throws {
+        let s = try mf("1ubq.cif")
+        let ribbon = RibbonBuilder.build(s)
+        let mesh = try RibbonMesh()
+        #expect(try mesh.build(ribbon, style: .cartoon))
+        let vb = try #require(mesh.vertices)
+        let v = vb.contents().bindMemory(to: Float.self,
+                                         capacity: mesh.vertexCount * 8)
+        // The four corners of the first ring must not be coplanar in the
+        // thickness direction: two sit above the curve and two below.
+        let sample = ribbon.samples[0]
+        var above = 0, below = 0
+        for k in 0..<4 {
+            let p = SIMD3(v[k * 8], v[k * 8 + 1], v[k * 8 + 2])
+            let offset = simd_dot(p - sample.position, sample.normal)
+            if offset > 1e-3 { above += 1 } else if offset < -1e-3 { below += 1 }
+        }
+        #expect(above == 2 && below == 2, "above \(above) below \(below)")
+    }
+
+    @Test("a cartoon renders, and a trace renders thinner")
+    func renders() throws {
+        let r = try ImpostorRenderer()
+        let s = try mf("1ubq.cif")
+        let ribbon = RibbonBuilder.build(s)
+        let empty = try GPUGeometry(device: r.device, atomCount: 0)
+
+        let cas = ribbon.samples.map { SIMD4($0.position.x, $0.position.y,
+                                             $0.position.z, Float(1.5)) }
+        let sphere = Camera.boundingSphere(cas)
+        var cam = Camera(isOrthographic: true)
+        cam.frame(centre: sphere.centre, radius: sphere.radius)
+
+        let cartoon = try RibbonMesh(device: r.device)
+        #expect(try cartoon.build(ribbon, style: .cartoon,
+                                  colourFor: { _ in 20 }))
+        let a = try r.render(geometry: empty, bonds: nil, ribbon: cartoon,
+                             camera: cam, width: 300, height: 300)
+
+        let trace = try RibbonMesh(device: r.device)
+        #expect(try trace.build(ribbon, style: .trace, colourFor: { _ in 20 }))
+        let b = try r.render(geometry: empty, bonds: nil, ribbon: trace,
+                             camera: cam, width: 300, height: 300)
+
+        // Coverage is measured on colour, because a ribbon writes no atom id.
+        func painted(_ f: ImpostorRenderer.Frame) -> Int {
+            (0..<(f.width * f.height)).filter { i in
+                let p = f.colour[i * 4]
+                let q = f.colour[i * 4 + 1]
+                let s = f.colour[i * 4 + 2]
+                return p > 4 || q > 4 || s > 4
+            }.count
+        }
+        let cartoonPx = painted(a), tracePx = painted(b)
+        #expect(cartoonPx > 2000, "cartoon drew \(cartoonPx) px")
+        #expect(tracePx > 100, "trace drew \(tracePx) px")
+        // A cartoon is broad; a trace is a thin line.
+        #expect(cartoonPx > tracePx * 2,
+                "cartoon \(cartoonPx) vs trace \(tracePx)")
+    }
+
+    @Test("an arrowhead makes a strand wider than its own body")
+    func arrowWidens() throws {
+        let s = try mf("1ubq.cif")
+        let ribbon = RibbonBuilder.build(s)
+        let withArrows = try RibbonMesh()
+        let without = try RibbonMesh()
+        #expect(try withArrows.build(ribbon, style: .cartoon, arrows: true))
+        #expect(try without.build(ribbon, style: .cartoon, arrows: false))
+        // Same topology either way — only the widths differ.
+        #expect(withArrows.vertexCount == without.vertexCount)
+        #expect(withArrows.indexCount == without.indexCount)
+
+        func width(_ m: RibbonMesh, _ ring: Int) -> Float {
+            let v = m.vertices!.contents()
+                .bindMemory(to: Float.self, capacity: m.vertexCount * 8)
+            func p(_ k: Int) -> SIMD3<Float> {
+                SIMD3(v[(ring * 4 + k) * 8], v[(ring * 4 + k) * 8 + 1],
+                      v[(ring * 4 + k) * 8 + 2])
+            }
+            return simd_distance(p(0), p(1))
+        }
+        // Find a strand ring late in its run, where the arrow is.
+        let ringIndex = ribbon.samples.indices.first {
+            ribbon.samples[$0].kind == .betaStrand
+                && ribbon.samples[$0].runFraction > 0.82
+                && ribbon.samples[$0].runFraction < 0.9
+        }
+        if let ringIndex {
+            #expect(width(withArrows, ringIndex) > width(without, ringIndex) * 1.2)
+        }
+    }
+
+    @Test("an empty ribbon builds nothing rather than an empty buffer")
+    func emptyRibbon() throws {
+        let mesh = try RibbonMesh()
+        let built = try mesh.build(RibbonGeometry(samples: [], segments: []))
+        #expect(!built)
+        #expect(mesh.vertexCount == 0)
+        #expect(mesh.vertices == nil)
+        // And rendering with it is a no-op rather than a crash.
+        let r = try ImpostorRenderer()
+        let empty = try GPUGeometry(device: r.device, atomCount: 0)
+        let f = try r.render(geometry: empty, bonds: nil, ribbon: mesh,
+                             camera: Camera(), width: 32, height: 32)
+        #expect(f.coveredCount == 0)
+    }
+}

@@ -16,6 +16,7 @@ public final class ImpostorRenderer {
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
     private let cylinderPipeline: MTLRenderPipelineState
+    private let ribbonPipeline: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
     private let palette: MTLTexture
 
@@ -77,6 +78,24 @@ public final class ImpostorRenderer {
         cdesc.depthAttachmentPixelFormat = Self.depthFormat
         cylinderPipeline = try device.makeRenderPipelineState(descriptor: cdesc)
 
+        let ribLib: MTLLibrary
+        do {
+            ribLib = try device.makeLibrary(source: RibbonShaders.source, options: nil)
+        } catch {
+            throw RenderError.shaderCompilation(String(describing: error))
+        }
+        guard let rvf = ribLib.makeFunction(name: "ribbon_vertex"),
+              let rff = ribLib.makeFunction(name: "ribbon_fragment") else {
+            throw RenderError.missingShaderFunction
+        }
+        let rdesc = MTLRenderPipelineDescriptor()
+        rdesc.vertexFunction = rvf
+        rdesc.fragmentFunction = rff
+        rdesc.colorAttachments[0].pixelFormat = Self.colourFormat
+        rdesc.colorAttachments[1].pixelFormat = Self.idFormat
+        rdesc.depthAttachmentPixelFormat = Self.depthFormat
+        ribbonPipeline = try device.makeRenderPipelineState(descriptor: rdesc)
+
         let dd = MTLDepthStencilDescriptor()
         // Impostors write their own depth, so the test must be less-than and
         // writes must be enabled, or spheres do not occlude each other.
@@ -132,6 +151,13 @@ public final class ImpostorRenderer {
 
     public func render(geometry: GPUGeometry, bonds: BondGeometry?,
                        camera: Camera, width: Int, height: Int) throws -> Frame {
+        try render(geometry: geometry, bonds: bonds, ribbon: nil, camera: camera,
+                   width: width, height: height)
+    }
+
+    public func render(geometry: GPUGeometry, bonds: BondGeometry?,
+                       ribbon: RibbonMesh?, camera: Camera,
+                       width: Int, height: Int) throws -> Frame {
         let colourTex = try texture(Self.colourFormat, width, height,
                                     usage: [.renderTarget, .shaderRead])
         let idTex = try texture(Self.idFormat, width, height,
@@ -187,6 +213,17 @@ public final class ImpostorRenderer {
             enc.setFragmentTexture(palette, index: 0)
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
                                vertexCount: 4, instanceCount: bonds.bondCount)
+        }
+        if let ribbon, let vb = ribbon.vertices, let ib = ribbon.indices,
+           ribbon.indexCount > 0 {
+            enc.setRenderPipelineState(ribbonPipeline)
+            enc.setVertexBuffer(vb, offset: 0, index: 0)
+            enc.setVertexBytes(&uniforms,
+                               length: MemoryLayout<CameraUniforms>.stride, index: 3)
+            enc.setFragmentTexture(palette, index: 0)
+            enc.drawIndexedPrimitives(type: .triangle, indexCount: ribbon.indexCount,
+                                      indexType: .uint32, indexBuffer: ib,
+                                      indexBufferOffset: 0)
         }
         enc.endEncoding()
         cmd.commit()

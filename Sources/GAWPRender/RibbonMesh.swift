@@ -1,0 +1,182 @@
+// The swept-quad ribbon mesh (`RENDERER.md`, task 2.3).
+//
+// Unlike atoms and bonds, a ribbon is genuinely swept geometry rather than an
+// impostor: its cross-section varies along the curve (a helix is flat, a loop
+// is round, a strand grows an arrowhead), and there is no closed-form surface to
+// intersect. It is also cheap — a 450-residue chain is about 14k vertices,
+// against 3,800 atoms needing their own impostors — so the mesh is built on the
+// CPU and uploaded once per topology change.
+//
+// The cross-section is a box, not a flat strip. A zero-thickness ribbon
+// disappears edge-on and lights wrongly from behind, which is why PyMOL's
+// `ribbon` reads as thin and its `cartoon` does not.
+
+import Foundation
+import Metal
+import simd
+import GAWPData
+import GAWPStyle
+
+public final class RibbonMesh {
+    public let device: MTLDevice
+    public private(set) var vertexCount: Int = 0
+    public private(set) var indexCount: Int = 0
+
+    /// Interleaved: float4 (position.xyz, colourIndex) + float4 (normal.xyz, 0).
+    public private(set) var vertices: MTLBuffer?
+    public private(set) var indices: MTLBuffer?
+
+    public static let bytesPerVertex = 32
+
+    public init(device: MTLDevice? = nil) throws {
+        guard let device = device ?? MTLCreateSystemDefaultDevice() else {
+            throw GPUError.noDevice
+        }
+        self.device = device
+    }
+
+    /// Four corners of the cross-section at one sample, in order so that
+    /// consecutive samples can be stitched without a twist.
+    private static func crossSection(_ s: RibbonSample, style: Style,
+                                     arrows: Bool) -> [SIMD3<Float>] {
+        var (halfWidth, halfThickness) = RibbonProfile.dimensions(style: style,
+                                                                  kind: s.kind)
+        halfWidth *= RibbonProfile.widthScale(kind: s.kind,
+                                              runFraction: s.runFraction,
+                                              arrows: arrows)
+        let w = s.binormal * halfWidth
+        let t = s.normal * halfThickness
+        // Counter-clockwise seen along the tangent, so the winding is
+        // consistent and back-face culling would work if it were enabled.
+        return [s.position - w - t, s.position + w - t,
+                s.position + w + t, s.position - w + t]
+    }
+
+    /// Builds the mesh. `colourFor` maps a residue index to a palette index, so
+    /// `colour by` on a cartoon is a mesh rebuild rather than a per-vertex
+    /// recolour — acceptable because a ribbon is small, unlike the atom buffer.
+    @discardableResult
+    public func build(_ ribbon: RibbonGeometry, style: Style = .cartoon,
+                      arrows: Bool = true,
+                      colourFor: (Int32) -> UInt8 = { _ in 0 }) throws -> Bool {
+        var verts: [Float] = []
+        var idx: [UInt32] = []
+        verts.reserveCapacity(ribbon.samples.count * 4 * 8)
+
+        for segment in ribbon.segments {
+            guard segment.count >= 2 else { continue }
+            let base = UInt32(verts.count / 8)
+            for (offset, i) in segment.enumerated() {
+                let sample = ribbon.samples[i]
+                let corners = Self.crossSection(sample, style: style, arrows: arrows)
+                let colour = Float(colourFor(sample.residueIndex))
+                for (k, c) in corners.enumerated() {
+                    // The outward normal of a box face is the corner direction
+                    // minus its tangential component.
+                    let out = simd_normalize(c - sample.position
+                                             + sample.normal * 1e-4)
+                    verts.append(contentsOf: [c.x, c.y, c.z, colour,
+                                              out.x, out.y, out.z, 0])
+                    _ = k
+                }
+                // Stitch this ring to the previous one: four quads, eight
+                // triangles.
+                if offset > 0 {
+                    let a = base + UInt32((offset - 1) * 4)
+                    let b = base + UInt32(offset * 4)
+                    for k in 0..<4 {
+                        let k1 = UInt32(k), k2 = UInt32((k + 1) % 4)
+                        idx.append(contentsOf: [a + k1, b + k1, b + k2,
+                                                a + k1, b + k2, a + k2])
+                    }
+                }
+            }
+        }
+
+        vertexCount = verts.count / 8
+        indexCount = idx.count
+        guard vertexCount > 0, indexCount > 0 else {
+            vertices = nil; indices = nil
+            return false
+        }
+        vertices = device.makeBuffer(bytes: verts,
+                                     length: verts.count * 4,
+                                     options: .storageModeShared)
+        indices = device.makeBuffer(bytes: idx,
+                                    length: idx.count * 4,
+                                    options: .storageModeShared)
+        return vertices != nil && indices != nil
+    }
+
+    public var residentBytes: Int {
+        vertexCount * Self.bytesPerVertex + indexCount * 4
+    }
+}
+
+public enum RibbonShaders {
+
+    public static let source = #"""
+    #include <metal_stdlib>
+    using namespace metal;
+
+    struct CameraUniforms {
+        float4x4 viewProjection;
+        float4x4 view;
+        float4x4 projection;
+        float4   eye;
+        float4   viewport;
+        float4   depthParams;
+    };
+
+    struct RibbonVertex {
+        float4 positionColour;   // xyz position, w palette index
+        float4 normal;           // xyz normal
+    };
+
+    struct RibbonOut {
+        float4 position [[position]];
+        float3 normalView;
+        float  colourIndex;
+    };
+
+    vertex RibbonOut ribbon_vertex(
+        uint vid                            [[vertex_id]],
+        const device RibbonVertex *verts    [[buffer(0)]],
+        constant CameraUniforms &cam        [[buffer(3)]])
+    {
+        RibbonOut out;
+        RibbonVertex v = verts[vid];
+        out.position = cam.viewProjection * float4(v.positionColour.xyz, 1.0);
+        // Normals transform by the view matrix's rotation. The view matrix here
+        // is a rigid transform, so its upper 3x3 is orthonormal and the inverse
+        // transpose is unnecessary.
+        out.normalView = normalize((cam.view * float4(v.normal.xyz, 0.0)).xyz);
+        out.colourIndex = v.positionColour.w;
+        return out;
+    }
+
+    struct RibbonFragmentOut {
+        float4 colour [[color(0)]];
+        uint   atomID [[color(1)]];
+    };
+
+    fragment RibbonFragmentOut ribbon_fragment(
+        RibbonOut in                    [[stage_in]],
+        texture1d<float> palette        [[texture(0)]])
+    {
+        RibbonFragmentOut out;
+        float4 base = palette.read(uint(in.colourIndex));
+        // Two-sided lighting: a ribbon is thin and its inside face is visible
+        // wherever the chain turns back on itself, so a one-sided term leaves
+        // black patches inside every helix.
+        float3 n = in.normalView;
+        float3 light = normalize(float3(0.3, 0.5, 1.0));
+        float diffuse = abs(dot(n, light));
+        out.colour = float4(base.rgb * (0.25 + 0.75 * diffuse), 1.0);
+        // Not a pickable atom and not a bond: ribbons map back to residues, and
+        // residue picking goes through the atom buffer underneath.
+        out.atomID = 0u;
+        return out;
+    }
+    """#
+}

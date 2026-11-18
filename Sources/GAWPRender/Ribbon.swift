@@ -1,0 +1,275 @@
+// Backbone splines and ribbon frames (`RENDERER.md`, task 2.3, polymer half).
+//
+// A cartoon is a swept quad along a spline through the Cα atoms. Two things
+// decide whether it looks right, and both are easy to get subtly wrong:
+//
+//  1. The spline must pass THROUGH the Cα positions, not near them. A B-spline
+//     approximates its control points and pulls the ribbon off the backbone,
+//     which shifts a helix sideways relative to its own sidechains. Catmull–Rom
+//     interpolates, so the ribbon lies on the atoms.
+//
+//  2. The frame must not flip. The ribbon's flat face comes from the peptide
+//     plane, and taking it independently per residue lets the normal reverse
+//     between neighbours — which shows up as a 180° twist in the middle of a
+//     strand, the single most recognisable cartoon artifact. So each frame is
+//     propagated from the previous one and sign-corrected.
+//
+// A chain break is a break. Bridging a disordered loop with a smooth ribbon
+// draws backbone that was never observed, which `ANNOTATION.md`'s model-honesty
+// layer forbids.
+
+import Foundation
+import simd
+import GAWPData
+import GAWPStyle
+
+public struct RibbonSample: Sendable {
+    public var position: SIMD3<Float>
+    /// Along the chain.
+    public var tangent: SIMD3<Float>
+    /// In the ribbon's flat plane, from the peptide geometry.
+    public var normal: SIMD3<Float>
+    /// Across the ribbon's width.
+    public var binormal: SIMD3<Float>
+    public var kind: SecondaryStructureKind
+    public var residueIndex: Int32
+    /// 0 at the start of a secondary-structure run, 1 at its end. The arrow on
+    /// a strand needs to know where it is along the run.
+    public var runFraction: Float
+}
+
+public struct RibbonGeometry: Sendable {
+    public let samples: [RibbonSample]
+    /// One range per continuous stretch of backbone. Ranges never span a chain
+    /// break, so the renderer draws separate ribbons rather than one that
+    /// invents connectivity.
+    public let segments: [Range<Int>]
+
+    public var isEmpty: Bool { samples.isEmpty }
+}
+
+public enum RibbonBuilder {
+
+    /// Subdivisions between consecutive Cα atoms. Eight is enough that a helix
+    /// reads as smooth at figure resolution and cheap enough that a 2M-atom
+    /// assembly's ribbons are not the bottleneck.
+    public static let subdivisions = 8
+
+    /// The largest Cα–Cα separation still treated as connected. Consecutive
+    /// residues sit 3.8 Å apart; beyond 5 Å the chain is broken, whatever the
+    /// numbering says, and the ribbon must stop.
+    public static let maximumCALeap: Float = 5.0
+
+    public static func build(_ s: Structure,
+                             secondary: SecondaryStructure? = nil) -> RibbonGeometry {
+        let ss = secondary ?? DSSP.assign(s)
+
+        // Control points: one Cα per observed amino-acid residue, grouped into
+        // runs that are both sequence-consecutive and spatially connected.
+        struct Control {
+            var ca: SIMD3<Float>
+            /// Carbonyl oxygen direction, which defines the peptide plane.
+            var carbonyl: SIMD3<Float>?
+            var kind: SecondaryStructureKind
+            var residue: Int32
+        }
+        var runs: [[Control]] = []
+        var current: [Control] = []
+        var previous: (residue: Int, chain: Int, seq: Int)? = nil
+
+        for (i, r) in s.residues.enumerated() {
+            guard r.isObserved, Aligner.oneLetter(r.compID) != nil else { continue }
+            var ca: Int? = nil, c: Int? = nil, o: Int? = nil
+            for a in r.atoms {
+                guard s.atoms.altLoc[a] == 0
+                        || s.atoms.altLoc[a] == UInt8(ascii: "A") else { continue }
+                switch s.atomName(a) {
+                case "CA": ca = a
+                case "C": c = a
+                case "O": o = a
+                default: break
+                }
+            }
+            guard let caIdx = ca else { continue }
+            let caPos = SIMD3(s.atoms.x[caIdx], s.atoms.y[caIdx], s.atoms.z[caIdx])
+
+            let seq = r.labelSeqID ?? r.authSeqID ?? 0
+            var broken = false
+            if let p = previous {
+                // A break is any of: new chain, a sequence gap, or a Cα leap.
+                if p.chain != r.chainIndex || seq != p.seq + 1 { broken = true }
+                else if let last = current.last,
+                        simd_distance(last.ca, caPos) > maximumCALeap { broken = true }
+            }
+            if broken, current.count > 0 {
+                runs.append(current)
+                current = []
+            }
+
+            var carbonyl: SIMD3<Float>? = nil
+            if let cIdx = c, let oIdx = o {
+                let cp = SIMD3(s.atoms.x[cIdx], s.atoms.y[cIdx], s.atoms.z[cIdx])
+                let op = SIMD3(s.atoms.x[oIdx], s.atoms.y[oIdx], s.atoms.z[oIdx])
+                let d = op - cp
+                if simd_length(d) > 1e-5 { carbonyl = simd_normalize(d) }
+            }
+            current.append(Control(ca: caPos, carbonyl: carbonyl,
+                                   kind: ss.kind(i), residue: Int32(i)))
+            previous = (i, r.chainIndex, seq)
+        }
+        if !current.isEmpty { runs.append(current) }
+
+        var samples: [RibbonSample] = []
+        var segments: [Range<Int>] = []
+
+        for run in runs {
+            // Two control points cannot define a curve, and a lone residue has
+            // no ribbon. Both are skipped rather than drawn as a degenerate
+            // sliver.
+            guard run.count >= 3 else { continue }
+            let start = samples.count
+
+            // Fraction along each contiguous SECONDARY-STRUCTURE run, not along
+            // the backbone run. The arrowhead belongs at the end of every
+            // strand; computing this over the whole chain gave an arrow only to
+            // a strand that happened to end at the chain terminus, and none to
+            // any interior strand.
+            var fractions = [Float](repeating: 0, count: run.count)
+            var i = 0
+            while i < run.count {
+                var j = i
+                while j + 1 < run.count && run[j + 1].kind == run[i].kind { j += 1 }
+                let span = max(j - i, 1)
+                for k in i...j { fractions[k] = Float(k - i) / Float(span) }
+                i = j + 1
+            }
+            var carriedNormal: SIMD3<Float>? = nil
+
+            // Catmull–Rom needs a point either side, so the ends are duplicated
+            // rather than extrapolated — extrapolation overshoots and makes the
+            // ribbon flick outward at a terminus.
+            func control(_ k: Int) -> Control {
+                run[min(max(k, 0), run.count - 1)]
+            }
+
+            for i in 0..<(run.count - 1) {
+                let p0 = control(i - 1).ca, p1 = control(i).ca
+                let p2 = control(i + 1).ca, p3 = control(i + 2).ca
+                for step in 0..<subdivisions {
+                    let t = Float(step) / Float(subdivisions)
+                    let position = catmullRom(p0, p1, p2, p3, t)
+                    var tangent = catmullRomTangent(p0, p1, p2, p3, t)
+                    let len = simd_length(tangent)
+                    tangent = len > 1e-6 ? tangent / len : SIMD3(0, 0, 1)
+
+                    // The flat face comes from the peptide plane. Where the
+                    // carbonyl is missing — a residue modelled without its O —
+                    // the previous frame is carried rather than guessed.
+                    var reference = control(i).carbonyl
+                        ?? control(i + 1).carbonyl ?? carriedNormal
+                        ?? arbitraryPerpendicular(to: tangent)
+
+                    // Sign-correct against the carried frame. Without this the
+                    // normal reverses between residues and the ribbon shows a
+                    // 180° twist mid-strand.
+                    if let carried = carriedNormal, simd_dot(reference, carried) < 0 {
+                        reference = -reference
+                    }
+                    // Orthogonalise against the tangent so the frame stays
+                    // square as the chain curves.
+                    var normal = reference - tangent * simd_dot(reference, tangent)
+                    let nlen = simd_length(normal)
+                    normal = nlen > 1e-5
+                        ? normal / nlen
+                        : arbitraryPerpendicular(to: tangent)
+                    carriedNormal = normal
+                    let binormal = simd_normalize(simd_cross(tangent, normal))
+
+                    let kind = control(i).kind
+                    samples.append(RibbonSample(
+                        position: position, tangent: tangent, normal: normal,
+                        binormal: binormal, kind: kind,
+                        residueIndex: control(i).residue,
+                        runFraction: fractions[i]))
+                }
+            }
+            // Close on the final control point so the ribbon reaches the last
+            // residue instead of stopping one subdivision short.
+            if let last = run.last, let previousSample = samples.last {
+                samples.append(RibbonSample(
+                    position: last.ca, tangent: previousSample.tangent,
+                    normal: previousSample.normal, binormal: previousSample.binormal,
+                    kind: last.kind, residueIndex: last.residue,
+                    runFraction: fractions[run.count - 1]))
+            }
+            segments.append(start..<samples.count)
+        }
+        return RibbonGeometry(samples: samples, segments: segments)
+    }
+
+    /// Catmull–Rom INTERPOLATES its control points, which is why it is used
+    /// here: at t = 0 the curve is exactly at p1.
+    static func catmullRom(_ p0: SIMD3<Float>, _ p1: SIMD3<Float>,
+                           _ p2: SIMD3<Float>, _ p3: SIMD3<Float>,
+                           _ t: Float) -> SIMD3<Float> {
+        let t2 = t * t, t3 = t2 * t
+        return 0.5 * ((2 * p1)
+                      + (-p0 + p2) * t
+                      + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                      + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+    }
+
+    static func catmullRomTangent(_ p0: SIMD3<Float>, _ p1: SIMD3<Float>,
+                                  _ p2: SIMD3<Float>, _ p3: SIMD3<Float>,
+                                  _ t: Float) -> SIMD3<Float> {
+        let t2 = t * t
+        return 0.5 * ((-p0 + p2)
+                      + (2 * p0 - 5 * p1 + 4 * p2 - p3) * 2 * t
+                      + (-p0 + 3 * p1 - 3 * p2 + p3) * 3 * t2)
+    }
+
+    /// Any unit vector perpendicular to `v`, chosen to avoid the degenerate
+    /// case where the seed is parallel to it.
+    static func arbitraryPerpendicular(to v: SIMD3<Float>) -> SIMD3<Float> {
+        let seed: SIMD3<Float> = abs(v.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
+        let p = seed - v * simd_dot(seed, v)
+        let l = simd_length(p)
+        return l > 1e-6 ? p / l : SIMD3(0, 1, 0)
+    }
+}
+
+/// Ribbon cross-section per style and secondary structure (`STYLE.md` §2).
+public enum RibbonProfile {
+    /// Half-width across the ribbon, and half-thickness through it, in Å.
+    public static func dimensions(style: Style, kind: SecondaryStructureKind)
+        -> (halfWidth: Float, halfThickness: Float) {
+        switch style {
+        case .cartoon:
+            // A cartoon distinguishes the three by SHAPE, which is the whole
+            // reason it is the default: helix as a broad flat coil, strand as
+            // a broad flat arrow, loop as a thin tube.
+            switch kind {
+            case .alphaHelix, .helix310, .piHelix: (1.1, 0.22)
+            case .betaStrand, .isolatedBridge: (1.2, 0.18)
+            default: (0.25, 0.25)
+            }
+        case .ribbon: (0.9, 0.08)
+        case .tube: (0.4, 0.4)
+        case .trace: (0.15, 0.15)
+        case .worm: (0.5, 0.5)          // width is modulated by a property
+        default: (0.4, 0.4)
+        }
+    }
+
+    /// Strands get an arrowhead over the last fifth of the run. The arrow is
+    /// what makes sheet direction readable, and it is why `without arrows` is
+    /// a decoration rather than the default.
+    public static func widthScale(kind: SecondaryStructureKind,
+                                  runFraction f: Float,
+                                  arrows: Bool = true) -> Float {
+        guard arrows, kind == .betaStrand, f > 0.8 else { return 1 }
+        // 1.6x at the base of the head tapering to a point at the tip.
+        let u = (f - 0.8) / 0.2
+        return 1.6 * (1 - u)
+    }
+}
