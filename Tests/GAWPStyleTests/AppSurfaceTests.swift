@@ -306,8 +306,17 @@ struct CommandLayerSurfaceTests {
         // script message, which legitimately says something similar — a
         // banned-word check cannot tell a prompt from a sentence, so assert
         // the structure instead.
-        #expect(!src.contains("TextField(\""),
-                "the text field still takes a literal prompt")
+        //
+        // Scoped to `CommandBar`, because a file-wide ban caught the script
+        // workspace's in-place line editor, whose `TextField("")` is correct:
+        // an edit field shows the line being edited and has no prompt to
+        // give. The rule is about THE COMMAND LAYER's prompt, so it is
+        // asserted where that prompt lives.
+        let bar = src.components(separatedBy: "struct CommandBar")
+        #expect(bar.count == 2, "CommandBar is missing")
+        let barBody = bar[1].components(separatedBy: "\nstruct ")[0]
+        #expect(!barBody.contains("TextField(\""),
+                "the command layer's text field takes a literal prompt")
         // The model really does differ by workspace, or the call is pointless.
         let prompts = Set(Workspace.allCases.map {
             CommandLayer.placeholder(for: $0)

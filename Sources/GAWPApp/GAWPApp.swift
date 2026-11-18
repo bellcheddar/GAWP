@@ -209,7 +209,8 @@ struct ShellView: View {
                         CanvasWorkspace(structure: structure,
                                         sceneState: scene.scene, theme: theme)
                     case .script:
-                        ScriptWorkspaceView(workspace: script, theme: theme)
+                        ScriptWorkspaceView(workspace: $script, theme: theme,
+                                            onChange: rebuildFromScript)
                     case .timeline, .sheet:
                         // v1.1 per §8. Reachable only when the session has the
                         // data for them, so this is not a dead end a user can
@@ -266,6 +267,27 @@ struct ShellView: View {
     /// `Fetcher` path with its ledger — a view reaching for the network would
     /// be exactly the unclassified egress the connector work spent today
     /// closing.
+    /// Rebuilds the scene from the whole script after any card edit.
+    ///
+    /// **Not an incremental patch.** Disabling line 3 can change what line 7
+    /// means, so replaying from a fresh `SceneState` is the only way the
+    /// figure stays a function of the script. §3's promise — "the script IS
+    /// the live state" — is exactly this: the scene is DERIVED, never
+    /// separately maintained.
+    ///
+    /// Disabled lines are skipped but kept, per §3: "a disabled line stays in
+    /// the file as a comment so the script remains a complete record."
+    private func rebuildFromScript() {
+        var fresh = JournalledScene()
+        for card in script.cards where card.enabled {
+            // The card holds the parsed statement, so replay never re-parses
+            // and cannot drift from what the card displays.
+            fresh.apply(card.statement)
+        }
+        scene = fresh
+        contents.scriptStatementCount = scene.scene.script.count
+    }
+
     private func loadStructure(named accession: String) {
         let root = FileManager.default.currentDirectoryPath
         let candidates = [
@@ -872,8 +894,20 @@ struct CanvasWorkspace: View {
 /// is the same shape as the app shell being missing: the model was right and
 /// nothing drew it.
 struct ScriptWorkspaceView: View {
-    let workspace: ScriptWorkspace
+    /// A BINDING, not a value.
+    ///
+    /// This took `let workspace: ScriptWorkspace` and rendered read-only
+    /// cards, so `disable`, `edit` and `move` — all four verbs §3 requires,
+    /// all modelled, all tested — could not be reached from the interface at
+    /// all. The ninth gap today of exactly this shape.
+    @Binding var workspace: ScriptWorkspace
     let theme: Theme
+    /// Called after any edit so the viewport follows the script. §3: "the view
+    /// re-renders" — a script you can edit that does not change the figure is
+    /// the write-only log §3 exists to not be.
+    var onChange: () -> Void = {}
+    @State private var editing: Int?
+    @State private var draft = ""
 
     /// Amber, for provenance. A hue from the palette rather than a literal, so
     /// a frozen binding is a colour the language can say — and `deep` rather
@@ -882,6 +916,32 @@ struct ScriptWorkspaceView: View {
     private var amber: Color {
         swiftUIColour(Palette.colour(hue: "orange", step: .deep)
                       ?? Palette.grey(percent: 60))
+    }
+
+    private func toggle(_ card: ScriptWorkspace.Card) {
+        try? workspace.setEnabled(card.id, !card.enabled)
+        onChange()
+    }
+
+    private func beginEdit(_ card: ScriptWorkspace.Card) {
+        editing = card.id
+        draft = card.line
+    }
+
+    private func commitEdit(_ card: ScriptWorkspace.Card) {
+        defer { editing = nil }
+        // A REJECTED EDIT LEAVES THE LINE ALONE. The model throws when the
+        // text is not a grammatical statement, and swallowing that would put
+        // the card and the scene out of step — the script would say one thing
+        // and the figure show another, which is the single failure this
+        // whole workspace exists to prevent.
+        guard (try? workspace.edit(card.id, to: draft)) != nil else { return }
+        onChange()
+    }
+
+    private func delete(_ card: ScriptWorkspace.Card) {
+        try? workspace.delete(card.id)
+        onChange()
     }
 
     var body: some View {
@@ -905,7 +965,22 @@ struct ScriptWorkspaceView: View {
                 VStack(alignment: .leading,
                        spacing: CGFloat(IconMetrics.gridUnit)) {
                     ForEach(workspace.cards) { card in
-                        CardView(card: card, theme: theme, amber: amber)
+                        CardView(card: card, theme: theme, amber: amber,
+                                 editing: editing == card.id, draft: $draft,
+                                 onToggle: { toggle(card) },
+                                 onBeginEdit: { beginEdit(card) },
+                                 onCommitEdit: { commitEdit(card) },
+                                 onDelete: { delete(card) })
+                    }
+                    .onMove { from, to in
+                        // §3: "dragged to reorder … self-contained statements
+                        // make reordering safe". The model enforces that; the
+                        // view only asks.
+                        guard let i = from.first,
+                              i < workspace.cards.count else { return }
+                        let id = workspace.cards[i].id
+                        try? workspace.move(id, to: to > i ? to - 1 : to)
+                        onChange()
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -920,18 +995,36 @@ struct CardView: View {
     let card: ScriptWorkspace.Card
     let theme: Theme
     let amber: Color
+    var editing = false
+    var draft: Binding<String> = .constant("")
+    var onToggle: () -> Void = {}
+    var onBeginEdit: () -> Void = {}
+    var onCommitEdit: () -> Void = {}
+    var onDelete: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-            Text(card.line)
-                .font(.system(size: CGFloat(TypeScale.size(.body)),
-                              design: .monospaced))
-                .monospacedDigit()
-                // §3: "Every line can be disabled. A disabled line stays in the
-                // file as a comment so the script remains a complete record."
-                .foregroundStyle(swiftUIColour(
-                    card.enabled ? theme.text : theme.secondaryText))
-                .strikethrough(!card.enabled)
+            // §3: "edited in place". In place means IN THE CARD — a sheet or
+            // a popover would be a modal, which §7.1 forbids outright.
+            if editing {
+                TextField("", text: draft, onCommit: onCommitEdit)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                  design: .monospaced))
+                    .foregroundStyle(swiftUIColour(theme.text))
+            } else {
+                Text(card.line)
+                    .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                  design: .monospaced))
+                    .monospacedDigit()
+                    // §3: "Every line can be disabled. A disabled line stays
+                    // in the file as a comment so the script remains a
+                    // complete record."
+                    .foregroundStyle(swiftUIColour(
+                        card.enabled ? theme.text : theme.secondaryText))
+                    .strikethrough(!card.enabled)
+                    .onTapGesture(count: 2, perform: onBeginEdit)
+            }
 
             // Indented under their own line, in amber, with version stamps.
             ForEach(Array(card.bindings.enumerated()), id: \.offset) { _, b in
@@ -946,6 +1039,15 @@ struct CardView: View {
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(swiftUIColour(theme.glass))
+        // Verbs on the card itself. A context menu rather than always-visible
+        // buttons: §7.1 wants the chrome quiet, and a row of controls on every
+        // line would make a twenty-line script unreadable.
+        .contextMenu {
+            Button(card.enabled ? "Disable" : "Enable", action: onToggle)
+            Button("Edit", action: onBeginEdit)
+            Divider()
+            Button("Delete", action: onDelete)
+        }
     }
 }
 

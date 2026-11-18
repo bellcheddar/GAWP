@@ -4963,3 +4963,43 @@ Wired into `ci.sh`. It needs a window server, so a headless session SKIPS it
 aloud rather than passing quietly: a check that cannot run must say so.
 
 765 tests green; `ci.sh` green end to end including the frame measurement.
+
+### 2026-11-18 — The script workspace was read-only
+
+`INTERFACE.md` §3: "Every line can be **disabled, edited in place, or dragged
+to reorder**; the view re-renders."
+
+All four verbs existed on `ScriptWorkspace`. All four were tested. The view
+took `let workspace: ScriptWorkspace` — a **value** — and rendered read-only
+cards, so **none of them could be reached from the interface**. The ninth gap
+today of exactly that shape.
+
+Now a `@Binding`, with disable/edit/delete on a context menu (§7.1 wants the
+chrome quiet; a row of buttons on every line makes a twenty-line script
+unreadable), double-click to edit in place, and `.onMove` to reorder.
+
+Editing in place means **in the card** — a sheet or popover would be a modal,
+which §7.1 forbids outright.
+
+#### The figure follows, and is replayed rather than patched
+
+§3's "the view re-renders" means the FIGURE follows, not just the card.
+`rebuildFromScript` replays the enabled lines into a **fresh** `SceneState`:
+disabling line 3 can change what line 7 means, so an incremental patch is not
+sound. Disabled lines are skipped and kept, per §3 — "a disabled line stays in
+the file as a comment so the script remains a complete record".
+
+A rejected edit leaves the line alone. Swallowing the error would put the card
+and the scene out of step — the script saying one thing and the figure showing
+another, which is the single failure this workspace exists to prevent.
+
+#### An existing test caught the change, correctly
+
+§6's "the prompt comes from the model" test banned `TextField("` file-wide and
+failed on the new in-place editor, whose empty placeholder is right: an edit
+field shows the line being edited and has no prompt to give. **The rule is
+about the command layer's prompt**, so it is now asserted inside `CommandBar`
+rather than across the file. Scoped, not weakened — the third time today a
+file-wide source scan has been too blunt an instrument.
+
+769 tests green; `ci.sh` green including the frame measurement.
