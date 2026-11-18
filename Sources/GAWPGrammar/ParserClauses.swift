@@ -33,6 +33,15 @@ extension Parser {
         case "at":
             guard let n = peek(1) else { return nil }
             return ["frame", "model", "seed", "class", "state"].contains(n.lower) ? "at" : nil
+        case "without":
+            // GRAMMAR.md §5.4: "Unary negation on a single filter is legal —
+            // `not buried`, `without hydrogens`." The second form was
+            // specified and did not parse; found while driving the PyMOL
+            // translator, where `sidechain and not hydro` is the single
+            // commonest idiom it could not render and was 316 of 3,000 scripts.
+            guard let n = peek(1) else { return nil }
+            return Vocab.entityPhrases.contains(where: { $0.0 == n.lower })
+                || Vocab.entitySynonyms[n.lower] != nil ? "without" : nil
         case "of", "within", "touching", "named", "when", "from", "that", "mutated",
              "present", "missing", "more":
             return isFilterKeyword(c.lower) ? c.lower : nil
@@ -43,7 +52,8 @@ extension Parser {
 
     private func isFilterKeyword(_ w: String) -> Bool {
         ["in", "of", "within", "touching", "named", "when", "from", "that",
-         "mutated", "present", "missing", "more", "with", "at"].contains(w)
+         "mutated", "present", "missing", "more", "with", "at",
+         "without"].contains(w)
     }
 
     func modifierHead() -> String? {
@@ -80,6 +90,36 @@ extension Parser {
 
     private mutating func parseOneFilter(negated: Bool) throws -> Filter? {
         guard let c = cur else { return nil }
+
+        // `without <entity>`: excludes that entity from the selection. It is
+        // already a negation, so `not without hydrogens` is not a form.
+        if c.lower == "without" {
+            // `without` IS the negation (GRAMMAR.md §5.4 lists it beside `not
+            // buried` as the unary-negation forms), so `not without hydrogens`
+            // is a double negative the spec does not define. Rejecting it is
+            // the only safe answer: the first version ignored `negated` here
+            // and silently parsed it as plain `without hydrogens`, dropping
+            // the user's `not` and changing what the statement selected.
+            if negated {
+                throw GrammarError.expected(
+                    "a filter after \"not\" — \"without\" is already a negation",
+                    got: c.raw)
+            }
+            i += 1
+            guard let e = cur else {
+                throw GrammarError.unexpectedEnd("an entity after \"without\"")
+            }
+            let name = matchPhrase(Vocab.entityPhrases.map(\.0))
+                ?? Vocab.entitySynonyms[e.lower].map { syn -> String in
+                    i += 1
+                    return syn
+                }
+            guard let name else {
+                throw GrammarError.expected("an entity", got: e.raw)
+            }
+            return Filter(kind: .without, negated: false,
+                          canonical: "without \(name)", operands: [name])
+        }
 
         // Multi-word heads first (see filterHead).
         if let n = peek(1) {
@@ -316,6 +356,8 @@ extension Parser {
                     let what = try consumeName()
                     out.append(Modifier(kind: .withDecoration,
                                         canonical: "with their \(what)", operands: [what]))
+                } else if let coloured = try matchColouredDecoration() {
+                    out.append(coloured)
                 } else {
                     let dec = try consumeName()
                     let kind: Modifier.Kind = dec.contains(".") ? .withFile : .withDecoration
@@ -399,6 +441,35 @@ extension Parser {
         // Multi-word properties and acronyms keep their author capitalisation.
         if c.kind == .word { i += 1; return c.raw }
         throw GrammarError.expected("a property", got: c.raw)
+    }
+
+    /// `with <colour> carbons` and its siblings (STYLE.md §11: the decoration
+    /// production is `"with" (carbons | outlines | shadows | carve | probe |
+    /// hydrogens | sidechains | labels | arrows | …)`, and §71's own example is
+    /// `with yellow carbons`).
+    ///
+    /// This existed only as `consumeName()`, which stops at a modifier
+    /// boundary — and a bare hue IS one, via the `bare-colour` head. So
+    /// `with yellow carbons` worked by luck while every STEPPED colour failed:
+    /// `with light green carbons`, `with pale cyan carbons`,
+    /// `with light grey carbons`. I hit this during task 3.2 and worked around
+    /// it by restricting the generator's slot to bare hues, which hid it rather
+    /// than fixing it; the PyMOL translator then produced `grey80` →
+    /// "light grey" and surfaced it again, properly, as 115 failures in a 3,000
+    /// script run.
+    mutating func matchColouredDecoration() throws -> Modifier? {
+        let save = i
+        let attempt: String?
+        do { attempt = try matchColour() } catch { i = save; return nil }
+        guard let colour = attempt else { i = save; return nil }
+        guard let n = cur, Vocab.colourableDecorations.contains(n.lower) else {
+            i = save
+            return nil
+        }
+        let dec = try advance().lower
+        return Modifier(kind: .withDecoration,
+                        canonical: "with \(colour) \(dec)",
+                        operands: [colour, dec])
     }
 
     mutating func matchStyle() -> String? {

@@ -272,6 +272,16 @@ public struct SelectionEngine {
             }
             return scope
 
+        case .without:
+            // `sidechains without hydrogens` (GRAMMAR.md §5.4). Subtractive,
+            // and at ATOM granularity even when the enclosing noun is
+            // residue-granular: excluding hydrogens from a sidechain selection
+            // must drop the hydrogen atoms, not every residue that has one.
+            guard let e = Self.targetPhrases[f.operands[0]] else {
+                throw SelectionError.unresolvedReference(f.operands[0])
+            }
+            return base.subtracting(try baseSet(e))
+
         case .named:
             return try reference(f.operands[0], hint: nil)
 

@@ -57,6 +57,9 @@ public struct Filter: Equatable, Sendable {
         case inScope, range, named, within, beyond, touching, withProperty
         case ofStructure, thatMoved, mutatedFrom, presentIn, missingFrom
         case equivalent, atMember, flag, when, byProperty
+        /// `sidechains without hydrogens` — GRAMMAR.md §5.4 names `without
+        /// hydrogens` as a legal unary negation alongside `not buried`.
+        case without
     }
     public var kind: Kind
     public var negated: Bool

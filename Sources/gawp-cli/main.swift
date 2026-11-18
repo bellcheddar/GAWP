@@ -604,6 +604,35 @@ do {
             for line in produced.prefix(12) { print("  \(line)") }
         }
 
+    case "pymol-corpus":
+        // Generator ③ (task 3.4).
+        let pn = rest.compactMap { Int($0) }.first ?? 5000
+        var pc = PymolCorpus()
+        let (ppairs, prep) = pc.generate(scripts: pn)
+        print(prep.text)
+        if let out = rest.first(where: { $0.hasSuffix(".jsonl") }) {
+            var text = ""
+            for p in ppairs {
+                let esc = { (v: String) in
+                    v.replacingOccurrences(of: "\\", with: "\\\\")
+                     .replacingOccurrences(of: "\"", with: "\\\"")
+                     .replacingOccurrences(of: "\n", with: "\\n")
+                }
+                text += "{\"input\":\"\(esc(p.input))\","
+                text += "\"target\":\"\(esc(p.target))\","
+                text += "\"template\":\"\(p.templateID)\"}\n"
+            }
+            try text.write(toFile: out, atomically: true, encoding: .utf8)
+            print("wrote \(out)")
+        }
+        if rest.contains("--sample") {
+            print("\nsample:")
+            for p in ppairs.prefix(3) {
+                print("--- pml ---"); print(p.input)
+                print("--- gawp ---"); print(p.target); print("")
+            }
+        }
+
     case "grounded":
         // Generator ② (task 3.3). Reads the committed fixtures — no network,
         // per BUILD.md R7 — and draws every identifier from a real structure.

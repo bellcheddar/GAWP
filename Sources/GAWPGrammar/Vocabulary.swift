@@ -154,6 +154,11 @@ enum Vocab {
     // MARK: Pronouns (GRAMMAR.md §5.3)
 
     /// SYMMETRY_MAPS.md §3.1 — measurement kinds, matched longest-first.
+    /// Decorations that take a colour in front of them (STYLE.md §11).
+    /// `with yellow carbons` — not `with yellow outlines`, which the spec does
+    /// not give a colour, so the list is only what is specified as colourable.
+    static let colourableDecorations: Set<String> = ["carbons", "hydrogens"]
+
     static let measureKinds: [String] = [
         "hydrogen bonds", "buried area", "radius of gyration", "centre of mass",
         "contacts", "clashes", "distance", "angle", "dihedral", "rmsd",

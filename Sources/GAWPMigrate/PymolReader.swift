@@ -254,5 +254,21 @@ enum PymolColours {
         "olive": "dark lime", "density": "dark indigo",
         "tv_blue": "blue", "tv_red": "red", "tv_green": "green",
         "tv_yellow": "yellow", "tv_orange": "orange",
+        // Added while driving the translator at scale for task 3.4: a 3,000
+        // script run reported `forest` as unmappable, and an unmapped name is
+        // passed through verbatim, which then emits invalid GAWP. These are the
+        // remaining names from PyMOL's own default palette that a figure script
+        // actually reaches for, each mapped to its nearest systematic step.
+        "forest": "dark green", "limon": "pale lime", "limegreen": "green",
+        "chartreuse": "lime", "greencyan": "deep teal", "aquamarine": "pale teal",
+        "skyblue": "light blue", "deepblue": "dark blue", "deepteal": "deep teal",
+        "deeppurple": "dark violet", "violetpurple": "deep violet",
+        "hotpink": "deep pink", "ruby": "dark red", "chocolate": "dark orange",
+        "brown": "dark orange", "sand": "pale orange", "dirtyviolet": "pale violet",
+        "deepolive": "dark lime", "palegreen": "pale green",
+        "lightorange": "light orange", "lightteal": "light teal",
+        "lightmagenta": "light magenta", "bluewhite": "pale blue",
+        "yelloworange": "light orange", "warmpink": "deep pink",
+        "raspberry": "deep red", "darksalmon": "deep pink",
     ]
 }

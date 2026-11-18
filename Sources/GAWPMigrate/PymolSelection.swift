@@ -89,6 +89,21 @@ enum PymolSelection {
         }
         if let m = s.firstMatch(#"^chain\s+(\S+)$"#) { out.noun = "chain \(m[1])"; return out }
 
+        // `X and not hydro` → `X without hydrogens` (GRAMMAR.md §5.4). This is
+        // the single commonest idiom the translator could not render: 316 of
+        // 3,000 generated scripts in task 3.4's first run, and the only failure
+        // left once the colour map and the coloured-decoration clause were
+        // fixed. `without hydrogens` was specified all along and simply did not
+        // parse until now.
+        if let m = s.firstMatch(#"^(.+?)\s+and\s+not\s+(hydro|elem\s+h|hydrogens?)$"#) {
+            var inner = try translate(String(m[1]), names: names)
+            guard !inner.noun.isEmpty else {
+                throw MigrateError.untranslatableSelection(expr)
+            }
+            inner.noun += " without hydrogens"
+            return inner
+        }
+
         switch s.lowercased() {
         case "polymer", "polymer.protein": out.noun = "the protein"; return out
         case "organic":                    out.noun = "the ligand"; return out

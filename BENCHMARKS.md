@@ -689,3 +689,63 @@ nonsense styles, which makes the same number mean more.
    comment now says so rather than claiming a fix.
 
 383 tests green.
+
+### 2026-11-18 — Phase 3 task 3.4: generator ③ (PyMOL migration)
+
+| Measurement | Value |
+|---|---|
+| Scripts translated | 70,000 |
+| **Clean** | **70,000 — 100.0%** (criterion ≥90%) |
+| Pairs after dedup | **52,375** (target ~50k) |
+| Reported as having no GAWP equivalent | `bg_color` 34,859 · `remove` 23,525 · `dss` 11,558 |
+
+"Clean" means every emitted line PARSES AND IS CANONICAL, not merely that the
+reader produced output.
+
+**Honest labelling: these scripts are not mined.** Task 3.4 says "mined",
+meaning taken from the wild; these are SYNTHESISED in the idiom of real PyMOL
+scripts, because mining means fetching from GitHub and R7 keeps this corpus
+offline. The cost is real — synthesised scripts cannot surprise me, and the long
+tail of what people actually write is exactly where a translator breaks. **The
+100% therefore measures the translator against idioms I already knew to
+include, which is a weaker claim than the task intends.** Mining a real corpus
+is left for the author, since it needs network access.
+
+What it still bought was substantial: driving the reader at scale against
+composed multi-line scripts found **three real bugs, two of them in the grammar
+itself**, and the clean rate climbed 84.2% → 87.0% → 89.5% → 100% as each was
+fixed.
+
+17. **`with <colour> carbons` accepted only a BARE hue.** The decoration clause
+    was `consumeName()`, which stops at a modifier boundary — and a bare hue is
+    one, via the `bare-colour` head. So `with yellow carbons` worked by luck
+    while every stepped colour failed: `with light green carbons`, `with pale
+    cyan carbons`, `with light grey carbons`. **I hit this during task 3.2 and
+    worked around it by restricting the generator's slot to bare hues, which
+    hid it instead of fixing it.** The translator then produced `grey80` →
+    "light grey" and surfaced it properly as 115 failures in 3,000 scripts.
+    STYLE.md §11 defines the decoration production; it is now implemented.
+18. **`without hydrogens` did not parse**, though GRAMMAR.md §5.4 names it
+    verbatim: "Unary negation on a single filter is legal — `not buried`,
+    `without hydrogens`." It is a subtractive filter at ATOM granularity even
+    under a residue-granular noun, since excluding hydrogens from a sidechain
+    selection must drop hydrogen atoms, not every residue that has one. This
+    was the single commonest idiom the translator could not render —
+    `sidechain and not hydro`, 316 of the first 3,000 scripts — and the only
+    failure left once the other two were fixed.
+19. **`forest` was an unmapped PyMOL colour**, and an unmapped name is passed
+    through verbatim, which emits invalid GAWP. Twenty-six further names from
+    PyMOL's default palette were added, each to its nearest systematic step. A
+    test now asserts that EVERY value in the map is a colour the grammar
+    accepts, so the class of bug cannot recur.
+
+**And one bug of my own, worth recording because it was the dangerous kind.**
+My first `without` implementation ignored the `negated` flag, so `not without
+hydrogens` parsed as plain `without hydrogens` — silently discarding the user's
+`not` and changing what the statement selected. A double negative is not a form
+the spec defines, so it is now rejected outright. Silently changing a selection
+is far worse than refusing one, and the test that caught it was asserting the
+rejection rather than the parse.
+
+Task 3.1 re-measured after all of this: **100.00% on 10,000 decodes**
+(9,694 produced, 306 abandoned). 390 tests green.

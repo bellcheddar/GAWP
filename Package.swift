@@ -37,7 +37,8 @@ let package = Package(
 
         // Corpus: training-data generators. Lives in Swift so every target is
         // validated by the real parser rather than by a re-description of it.
-        .target(name: "GAWPCorpus", dependencies: ["GAWPGrammar", "GAWPData"]),
+        .target(name: "GAWPCorpus",
+                dependencies: ["GAWPGrammar", "GAWPData", "GAWPMigrate"]),
 
         // Render: the scene model — what is shown, in what style, in what
         // colour — and (Phase 2) the Metal pipelines that draw it.
