@@ -3752,3 +3752,35 @@ Verified by hiding the corpus: it still runs (0.015 s against 2.135 s) and still
 does real work.
 
 666 tests green.
+
+### 2026-11-18 — Task 2.4's budget, now measured on 110 real structures
+
+`≤20 bytes/atom` was measured on **four single-chain fixtures** and on synthetic
+benchmarks. With 110 real entries available it is now a standing guarantee:
+
+```
+worst: 17.2 B/atom (1sod.cif) over 110 structures
+over the 20 B/atom budget: 0 of 110
+```
+
+Spanning enzymes, kinases, GPCRs, proteases, nucleic acids, membrane proteins,
+metalloproteins, antibodies and virus capsids. The same argument that found the
+`.pml` converter's article bug: **a criterion checked against four convenient
+cases is weaker than it looks**, and the awkward structures are the informative
+ones.
+
+Also asserted: the five common selections (`the protein`, `water`,
+`the ligand`, `metals`, `sidechains`) **resolve** on every one of the 110 — an
+empty result is fine, since not every entry has a ligand, but *throwing* is not,
+because it means the engine could not answer. That is the "parsing is not
+executability" gap the command layer exists to catch, now checked against
+structures nobody picked for convenience.
+
+**My first sweep reported 40 of 40 failures and the engine was fine.** My grep
+expected `[0-9]+ atom` when the output is `atoms   1012 of 1156` — the count
+follows the label. Worth recording because the failure mode is seductive: a
+confident "0 resolved, 40 failed" would have sent me into the selection engine
+looking for a bug that was in my shell pipeline. Checking one case by hand took
+seconds and settled it.
+
+668 tests green.
