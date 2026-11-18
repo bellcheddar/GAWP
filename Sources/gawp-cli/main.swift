@@ -821,7 +821,18 @@ do {
             print("no script — \(problem)", to: &stdErr)
             exit(1)
         }
-        print("# planned by \(plan.authoredWith), REVIEW BEFORE RUNNING")
+        // `LLM.md` §7's stamp, not an ad-hoc comment.
+        //
+        // Task 3.12's criterion is "§7 format present in every AUTHORED file",
+        // and a plan is authored by definition — it is the one kind of script
+        // that cannot have been typed by a human. Printing
+        // `# planned by <model>` named the model but was not the stamp, so a
+        // saved plan did not identify itself to any tool that reads the
+        // header, including GAWP's own parser.
+        let stamp = ScriptStamp(locale: .enGB, authoredWith: plan.authoredWith)
+        print(stamp.render())
+        print("# REVIEW BEFORE RUNNING — "
+              + "\(plan.steps.count) step(s) proposed, nothing has been applied")
         for line in plan.script { print(line) }
         // Drift is reported, not hidden: a plan full of normalisations works
         // but says the prompt is not teaching the vocabulary well.

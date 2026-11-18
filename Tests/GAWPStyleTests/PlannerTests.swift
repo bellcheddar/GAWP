@@ -369,3 +369,59 @@ struct PlannerTests {
         #expect(!stamp.isDeterministicReplay)
     }
 }
+
+@Suite("A plan is an authored script · LLM.md §7, task 3.12")
+struct PlanStampTests {
+
+    /// Task 3.12's criterion is "`LLM.md` §7 format present in every AUTHORED
+    /// file", and **a plan is authored by definition** — it is the one kind of
+    /// script that cannot have been typed by a human.
+    ///
+    /// `gawp-cli plan` printed `# planned by <model>`, which named the model
+    /// but was not the stamp, so a saved plan did not identify itself to any
+    /// tool reading the header — including GAWP's own parser.
+    @Test("a planned script's stamp round-trips and says it was model-authored")
+    func plannedScriptCarriesTheStamp() throws {
+        let model = "models/planner_qwen3-30b-a3b_4bit"
+        let stamp = ScriptStamp(locale: .enGB, authoredWith: model)
+        let line = stamp.render()
+
+        // The §7 format, recovered by the real parser rather than by matching
+        // the string this test just built.
+        let back = try #require(ScriptStamp.parse(line))
+        #expect(back == stamp)
+        #expect(back.authoredWith == model)
+        #expect(back.locale == .enGB)
+
+        // THE DISTINCTION §7 EXISTS FOR: a model-authored script is not a
+        // deterministic replay, and saying so is the whole point of recording
+        // which checkpoint wrote it.
+        #expect(!back.isDeterministicReplay,
+                "a model-authored plan claimed to be a deterministic replay")
+
+        // A hand-written script makes the opposite claim, and both halves have
+        // to travel or the distinction is unauditable.
+        let hand = ScriptStamp()
+        #expect(hand.isDeterministicReplay)
+        #expect(hand.authoredWith == nil)
+    }
+
+    /// The stamp must survive being written into a file and read back as part
+    /// of a whole script, not just parsed in isolation.
+    @Test("a stamped plan parses as a script with its header intact")
+    func stampedPlanParsesAsAScript() throws {
+        let model = "planner-test"
+        let text = """
+        \(ScriptStamp(locale: .enGB, authoredWith: model).render())
+        # REVIEW BEFORE RUNNING — 2 step(s) proposed, nothing has been applied
+        hide water
+        show the protein as surface
+        """
+        let script = try Script.parse(text)
+        #expect(script.statements.count == 2)
+        #expect(script.locale == .enGB)
+        // The comment lines are not statements — a review banner must not
+        // become something that runs.
+        #expect(script.statements.allSatisfy { !$0.render().hasPrefix("#") })
+    }
+}

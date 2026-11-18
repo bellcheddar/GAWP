@@ -3143,3 +3143,38 @@ connector code, and all three were found by running the thing rather than
 reading it.
 
 640 tests green.
+
+### 2026-11-18 — A planned script is an authored file
+
+The planner → script → run path now runs end to end:
+
+```
+$ gawp-cli plan "hide water and show the protein as surface" > planned.gawp
+$ cat planned.gawp
+# gawp 0.1 · locale en-GB · authored with models/planner_qwen3-30b-a3b_4bit
+# REVIEW BEFORE RUNNING — 2 step(s) proposed, nothing has been applied
+hide water
+show the protein as surface
+
+$ gawp-cli run planned.gawp
+ok — 2 statements, locale en-GB, 0 frozen
+```
+
+Checking that the output was *runnable* found the gap. `plan` printed
+`# planned by <model>`, which names the model but **is not the §7 stamp** — so a
+saved plan did not identify itself to any tool that reads the header, including
+GAWP's own parser. Task 3.12's criterion is "§7 format present in every
+**authored** file", and a plan is authored by definition: it is the one kind of
+script that cannot have been typed by a human.
+
+Two tests, and the second matters more than it looks: the stamp has to survive
+being written into a file and read back **as part of a whole script**, not
+merely parsed in isolation. It also asserts the review banner does not become
+something that runs.
+
+The §7 distinction is what makes the stamp worth carrying: a model-authored
+script is *not* a deterministic replay, and a hand-written one makes the
+opposite claim. Both halves have to travel or the distinction is unauditable —
+asserted in both directions.
+
+642 tests green.
