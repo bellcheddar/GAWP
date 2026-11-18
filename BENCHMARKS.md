@@ -2379,3 +2379,48 @@ field, and `isWYSIWYG` asserts the exported value is the composed one and never
 the chrome.
 
 596 tests green.
+
+### 2026-11-18 — Phase 4 task 4.16: export, and the check nobody has
+
+`STYLE.md` §8 on the minimum legible type: "The exporter **warns, or refuses**,
+if any label would land below ~5 pt at final size. A figure whose labels end up
+4 pt is wasted work, and **no tool currently checks**."
+
+**The case that makes it worth having is the invisible one.** A 9 pt label looks
+perfectly fine while composing at 180 mm, and lands at **4.45 pt** in an 89 mm
+Nature column. Nobody eyeballing the figure at composition size can see that
+coming — which is precisely why eyeballing is not a check. So the test is
+computed from the preset's PHYSICAL width, because legibility is a fact about
+millimetres on paper and pixels only become millimetres once dpi and column
+width are known.
+
+Three decisions:
+
+- **Refusal is the default, warning is opt-in.** §8 offers both, and the
+  default matters: a warning that can be clicked through at the end of an
+  afternoon is not much better than no check, and §8's whole argument is that
+  the figure is wasted work otherwise. When warning is chosen the messages are
+  still carried on the plan, so they cannot be silently dropped.
+- **The refusal names every offending label**, or the user fixes one and runs
+  into the next.
+- **The message says what to do**, not just that something is wrong — it
+  reports the size the label must be composed at to survive the scaling.
+
+**The check is about SCALING, not a global minimum point size.** Composing at
+the final width scales nothing and must not fire; composing *smaller* than the
+page scales labels up and is always safe. Both are asserted, because a check
+that fired on a safe figure would be switched off within a day.
+
+§8's hybrid rule — "cartoons, ribbons, labels and measurement lines export as
+true vectors… surfaces and volumes raster" — is encoded as a property of the
+**content**, not a user setting. Offering it as a choice would let someone
+raster a cartoon and lose the quality difference §8 exists to deliver. A
+single-layer figure is reported as *not* hybrid rather than implying a composite
+that is not needed.
+
+**One test error of mine:** I asserted two warnings for labels of 9 and 11 pt,
+but at 0.494× the 11 pt label lands at 5.44 pt and is legible. My arithmetic,
+not the checker's — the kind of mistake the check exists to prevent a human
+making about their own figure.
+
+606 tests green.
