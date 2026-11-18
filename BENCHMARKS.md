@@ -981,3 +981,48 @@ changes nothing, and is not an error: presenting a refusal as a failure would
 train users out of the one behaviour that keeps them safe.
 
 443 tests green.
+
+### 2026-11-18 — Phase 3 task 3.11: the Script workspace
+
+Cards, disable, edit in place, reorder, frozen bindings surfaced, and
+`GRAMMAR.md` §6's required "everything frozen in this script" panel.
+
+**Grammar finding 26: §7.3's claim is unqualified and is false of pronouns.**
+
+§7.3 says, without reservation:
+
+> "Every script line is self-contained. Reorder, delete, or copy any line and
+> the meaning never changes. PyMOL's sin #6 stays dead."
+
+But §5.3 explicitly provides pronouns, and `colour them in red` means whatever
+the previous line selected — move it and it means something else. What §7.3 is
+really asserting is that `work on` is expanded away so no line inherits a
+hidden scope. That is a narrower and true claim, and it is easy to conflate
+with order-independence because the wording does not qualify it. Task 3.11's
+acceptance criterion quotes the unqualified version, so the distinction had to
+be resolved rather than assumed.
+
+**The workspace does not pretend.** A statement is `selfContained` when nothing
+outside it decides what it refers to, and `dependsOnPrevious` when a pronoun
+does. Self-contained lines reorder freely. A reorder that would change what a
+pronoun refers to is **refused, with the remedy**: `call that <name>` turns the
+pronoun into a name, after which the line really is self-contained and freely
+movable — which is exactly what §5.4 says `call that` is for.
+
+Refusing beats both alternatives. Reordering anyway changes the figure without
+saying so. Resolving the pronoun silently into a residue list invents a binding
+the register owns, and that expansion is where a wrong residue enters. The
+check is symmetric: moving a dependent line is unsafe, and so is moving any
+line across one, or deleting the line a pronoun depends on.
+
+Two further decisions worth stating:
+
+- **A disabled line stays in the file as `# off: …`**, so the script remains a
+  complete record of the session instead of quietly losing what was switched
+  off. The file still parses, with the disabled line as a comment.
+- **An edit drops the line's frozen bindings.** They were resolved against the
+  OLD statement, and carrying them over would attach a stale residue list to a
+  different question — a frozen binding that no longer matches its line is
+  worse than no binding at all.
+
+454 tests green.

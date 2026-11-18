@@ -12,6 +12,14 @@
 import Foundation
 
 public enum GrammarVocabulary {
+
+    /// Whether a word is a pronoun (GRAMMAR.md §5.3). Needed outside the
+    /// grammar module because the Script workspace has to know which lines
+    /// depend on their predecessor and so cannot be freely reordered.
+    public static func isPronoun(_ w: String) -> Bool {
+        Vocab.pronouns.contains(w.lowercased())
+    }
+
     public static var styles: [String] { Vocab.stylePhrases }
     public static var hues: [String] { Vocab.hues }
     public static var steps: [String] { Vocab.steps }
