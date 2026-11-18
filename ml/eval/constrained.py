@@ -255,6 +255,28 @@ def decode(model, tokenizer, prompt_text: str, mask: Mask,
     return "\n".join(done_lines)
 
 
+# Outputs that are NOT scripts and must never be masked.
+#
+# `ask:` and `refuse:` are a different CHANNEL, not a malformed statement — the
+# grammar describes answers, so it has no business policing them. The Swift
+# scorer agrees: it measures grammar validity over `answerPreds` only.
+#
+# This cost the ask-rate gate its whole value on the first two-pass run. An
+# `ask:` line is correctly not a statement, so `is_valid` called it invalid, the
+# repair pass ran, and the mask DID ITS JOB — it turned a model that had
+# properly declined to guess into one that emitted a confident grammatical
+# answer. Ask-rate fell from 100% to 0%. That is a far worse failure than the
+# invalid script the repair was there to prevent, and the gate caught it only
+# because ask-rate is scored separately; a single blended accuracy number would
+# have hidden it behind a rounding error.
+NON_SCRIPT_PREFIXES = ("ask:", "refuse:")
+
+
+def is_script(text: str) -> bool:
+    """Whether `text` is meant to be a script at all."""
+    return not text.strip().lower().startswith(NON_SCRIPT_PREFIXES)
+
+
 def is_valid(text: str, mask: Mask) -> bool:
     """Whether every line of `text` is a complete statement.
 
@@ -262,6 +284,10 @@ def is_valid(text: str, mask: Mask) -> bool:
     sequence of statements, and validating a multi-line script as one statement
     understated validity by two points when the scorer had that bug.
     """
+    # An ask or a refusal is already a valid answer, in a channel the grammar
+    # does not describe.
+    if not is_script(text):
+        return True
     lines = [l.strip() for l in text.strip().split("\n") if l.strip()]
     if not lines:
         return False

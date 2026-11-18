@@ -2545,3 +2545,46 @@ to a default, since silently exporting at the wrong column width is the failure
 the presets exist to prevent.
 
 622 tests green.
+
+### 2026-11-18 — G3: constrained decoding as a REPAIR, not a generation mode
+
+**The diagnosis.** Constraining every token cost 5.7 points of exact match
+(100% validity / 94.17% exact, against 99.51% / 99.86% unconstrained). The
+grammar mask is sound *and* complete — `ContinuationTests` proves no prefix of a
+legal statement is ever dead — so the loss is not in the grammar. It is in the
+**token-level admissibility layer on top of it**, which reasons about the
+incomplete final word through character classes (`OPEN_CHARS`) and so can divert
+a generation that was heading somewhere correct.
+
+**The change.** Decode free; consult the mask only where the free decode
+produces something the grammar rejects. Both properties then hold at once:
+validity is absolute because nothing invalid survives the second pass, and
+accuracy is the free decoder's because the mask never touches a generation that
+was already right. It is also far cheaper — 1,140 mask calls for 700 statements
+instead of ~25 *per statement*.
+
+First result, on `valid` + `test` (n=1400): **grammar validity 100.00%**
+(n=1342), **exact match 99.57%**, execution equivalence 99.57%,
+template-disjoint 91.14%. Two of 700 `valid` rows and 56 of 700 `test` rows
+needed the repair.
+
+**And it broke the ask-rate gate, 100% → 0%.** This is the bug worth recording
+in full, because the mechanism is instructive.
+
+An ask is `ask: …`. It is correctly *not* a grammatical statement — it is a
+different **channel**, and the grammar describes answers. So `is_valid` called
+it invalid, the repair pass ran, and **the mask did its job**: it turned a model
+that had properly declined to guess into one that emitted a confident
+grammatical answer. The system worked exactly as written and produced the single
+worst outcome in the spec — a silent wrong answer where there had been an honest
+question.
+
+That is strictly worse than the invalid script the repair exists to prevent, and
+it is worth being clear about why it was caught: **ask-rate is scored as its own
+gate against its own population.** A single blended accuracy number would have
+absorbed 11 cases as a rounding error and reported an improvement.
+
+Fix: `ask:` and `refuse:` are exempt from the repair pass. The Swift scorer
+already drew this line — it measures grammar validity over `answerPreds` only —
+so the decoder now matches the scorer's own definition of what the grammar
+governs.
