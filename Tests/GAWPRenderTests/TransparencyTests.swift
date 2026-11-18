@@ -214,7 +214,7 @@ struct TransparencyTests {
 
     /// §9 budgets the whole transparent-surface term at ~2.5 ms. The resolve
     /// is the fixed cost of the method, independent of how many layers landed.
-    @Test("the resolve pass is cheap at 1080p")
+    @Test("the resolve pass is cheap at 1080p", .enabled(if: PerfGate.enabled))
     func resolveCost() throws {
         let t = try TransparencyPass()
         let targets = try t.makeTargets(width: 1920, height: 1080)

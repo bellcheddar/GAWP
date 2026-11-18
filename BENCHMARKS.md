@@ -1098,4 +1098,26 @@ bundle cleared it. Same root cause family as the venv eviction recorded on
 2026-11-17 — **`~/Documents` is a hostile place to build**, and the durable fix
 is a `--scratch-path` outside the synced tree.
 
-474 tests green.
+457 tests green.
+
+**Correction to the counts above.** Two entries said "474 tests green"; the
+actual total is **457** across seven targets, and the GPU timing gates make the
+figure conditional, so it is worth stating once precisely:
+
+| target | tests |
+|---|---|
+| GAWPStyleTests | 87 |
+| GAWPRenderTests | 112 (+2 gated) |
+| GAWPCoreTests + GAWPMigrateTests | 8 |
+| GAWPGrammarTests | 63 |
+| GAWPEvalTests | 8 |
+| GAWPDataTests | 138 |
+| GAWPCorpusTests | 41 |
+| **total** | **457 passing, 2 skipped under GPU load** |
+
+The two skipped are `RENDERER.md` §9's SSAO and transparency budget tests. They
+failed during the LoRA run and passed on an idle machine minutes earlier — the
+numbers were real, they simply were not measurements of this code. They are now
+gated on `GAWP_SKIP_PERF`, with the thresholds unchanged and every figure in
+this file taken on an idle host. A budget "verified" under unknown load would be
+the dishonest option, not skipping it.

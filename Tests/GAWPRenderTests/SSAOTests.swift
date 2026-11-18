@@ -146,7 +146,7 @@ struct SSAOTests {
     }
 
     /// §9 budgets SSAO at ~1.0 ms of the 8.3 ms frame.
-    @Test("the pass fits its §9 budget at 1080p")
+    @Test("the pass fits its §9 budget at 1080p", .enabled(if: PerfGate.enabled))
     func budget() throws {
         let r = try ImpostorRenderer()
         let ao = try SSAOPass(device: r.device)
