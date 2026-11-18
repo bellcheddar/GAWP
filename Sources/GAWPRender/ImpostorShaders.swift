@@ -97,7 +97,18 @@ public enum ImpostorShaders {
         float p00 = cam.projection[0][0];
         float p11 = cam.projection[1][1];
 
-        float zq = centreView.z + r;          // nearest surface point, toward the eye
+        // The quad plane is pushed a hair NEARER than the nearest possible
+        // intersection. Placing it exactly there makes the [[depth(greater)]]
+        // promise hold only to within rounding, and at the apex — where the hit
+        // depth equals the plane depth analytically — float32 puts some
+        // fragments marginally in front, which is undefined behaviour and shows
+        // up as the primitive silently drawing nothing.
+        //
+        // The margin scales with depth because float32's spacing does: ~3e-6 at
+        // 24 Å and ~6e-5 at 500 Å. It stays far below any visible or clip-plane
+        // scale.
+        float eps = abs(centreView.z) * 1e-5 + 1e-5;
+        float zq = centreView.z + r + eps;    // nearest surface point, plus margin
         // Under perspective, covering the same screen extent on a nearer plane
         // needs a proportionally smaller world size.
         float scale = ortho ? 1.0 : abs(zq) / max(abs(centreView.z), 1e-6);

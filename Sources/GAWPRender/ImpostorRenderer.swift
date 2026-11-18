@@ -15,6 +15,7 @@ public final class ImpostorRenderer {
     public let device: MTLDevice
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
+    private let cylinderPipeline: MTLRenderPipelineState
     private let depthState: MTLDepthStencilState
     private let palette: MTLTexture
 
@@ -55,6 +56,27 @@ public final class ImpostorRenderer {
         desc.depthAttachmentPixelFormat = Self.depthFormat
         pipeline = try device.makeRenderPipelineState(descriptor: desc)
 
+        // Bonds share the render pass and the depth buffer with atoms, so a
+        // stick genuinely intersects the sphere it joins rather than being
+        // composited over it.
+        let cylLib: MTLLibrary
+        do {
+            cylLib = try device.makeLibrary(source: CylinderShaders.source, options: nil)
+        } catch {
+            throw RenderError.shaderCompilation(String(describing: error))
+        }
+        guard let cvf = cylLib.makeFunction(name: "cylinder_vertex"),
+              let cff = cylLib.makeFunction(name: "cylinder_fragment") else {
+            throw RenderError.missingShaderFunction
+        }
+        let cdesc = MTLRenderPipelineDescriptor()
+        cdesc.vertexFunction = cvf
+        cdesc.fragmentFunction = cff
+        cdesc.colorAttachments[0].pixelFormat = Self.colourFormat
+        cdesc.colorAttachments[1].pixelFormat = Self.idFormat
+        cdesc.depthAttachmentPixelFormat = Self.depthFormat
+        cylinderPipeline = try device.makeRenderPipelineState(descriptor: cdesc)
+
         let dd = MTLDepthStencilDescriptor()
         // Impostors write their own depth, so the test must be less-than and
         // writes must be enabled, or spheres do not occlude each other.
@@ -77,10 +99,25 @@ public final class ImpostorRenderer {
         /// Normalised device depth in [0, 1]; 1 where nothing was drawn.
         public let depth: [Float]
 
+        /// The value the ID buffer carries where a bond was drawn. Bonds are
+        /// geometry but not pickable atoms, and they must not share the
+        /// "nothing here" value — using 0 made every bond pixel read as
+        /// background to every coverage query.
+        public static let bondSentinel: UInt32 = 0xFFFF_FFFF
+
         public func id(x: Int, y: Int) -> UInt32 { ids[y * width + x] }
+        /// The atom under a pixel, or nil for background or for a bond.
+        public func atom(x: Int, y: Int) -> Int? {
+            let v = ids[y * width + x]
+            guard v != 0, v != Self.bondSentinel else { return nil }
+            return Int(v) - 1
+        }
         public func depth(x: Int, y: Int) -> Float { depth[y * width + x] }
         public func isCovered(x: Int, y: Int) -> Bool { ids[y * width + x] != 0 }
         public var coveredCount: Int { ids.lazy.filter { $0 != 0 }.count }
+        public var bondPixelCount: Int {
+            ids.lazy.filter { $0 == Self.bondSentinel }.count
+        }
         public func rgb(x: Int, y: Int) -> (r: UInt8, g: UInt8, b: UInt8) {
             let i = (y * width + x) * 4
             return (colour[i + 2], colour[i + 1], colour[i])   // BGRA
@@ -89,6 +126,12 @@ public final class ImpostorRenderer {
 
     public func render(geometry: GPUGeometry, camera: Camera,
                        width: Int, height: Int) throws -> Frame {
+        try render(geometry: geometry, bonds: nil, camera: camera,
+                   width: width, height: height)
+    }
+
+    public func render(geometry: GPUGeometry, bonds: BondGeometry?,
+                       camera: Camera, width: Int, height: Int) throws -> Frame {
         let colourTex = try texture(Self.colourFormat, width, height,
                                     usage: [.renderTarget, .shaderRead])
         let idTex = try texture(Self.idFormat, width, height,
@@ -132,6 +175,18 @@ public final class ImpostorRenderer {
             // geometry upload — this is the whole draw call for 2M atoms.
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
                                vertexCount: 4, instanceCount: geometry.atomCount)
+        }
+        if let bonds, bonds.bondCount > 0 {
+            enc.setRenderPipelineState(cylinderPipeline)
+            enc.setVertexBuffer(bonds.endpoints, offset: 0, index: 0)
+            enc.setVertexBytes(&uniforms,
+                               length: MemoryLayout<CameraUniforms>.stride, index: 3)
+            enc.setFragmentBuffer(bonds.colourIndex, offset: 0, index: 1)
+            enc.setFragmentBytes(&uniforms,
+                                 length: MemoryLayout<CameraUniforms>.stride, index: 3)
+            enc.setFragmentTexture(palette, index: 0)
+            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
+                               vertexCount: 4, instanceCount: bonds.bondCount)
         }
         enc.endEncoding()
         cmd.commit()
