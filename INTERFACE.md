@@ -61,7 +61,7 @@ data actually is.**
 
 - Full-bleed viewport. No menu bar furniture, no docked panel stack, no object list,
   no modal dialogs.
-- **Tool rail**, left, 47px: the eight things reached for constantly
+- **Tool rail**, left, 47px: the seven things reached for constantly
   (select · lasso · measure — cartoon · sticks · surface — map).
 - **Transient glass inspector**, top right: appears on selection, follows what was
   picked, names the residues. Dismisses when the selection clears.
@@ -226,3 +226,4 @@ has to exist from the first statement the app ever executes.
 | 2026-11-17 | One monoline icon set, 17px, stroke-width 1.6 |
 | 2026-11-17 | Light and dark palettes designed independently; ribbon depth ramp inverts |
 | 2026-11-17 | Build order: Canvas + Script = v1; Timeline + Sheet = v1.1 |
+| 2026-11-17 | §2 said "the eight things reached for constantly" and then listed **seven** (select · lasso · measure — cartoon · sticks · surface — map). The list is the more specified of the two, so the rail is seven tools in three groups and the count is corrected. Found while implementing task 2.14, whose test asserts the rail's contents against §2's own names rather than against a number. |
