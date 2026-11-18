@@ -33,6 +33,7 @@ func usage() -> Never {
       palette                  print the OKLCH palette (STYLE.md §1)
       ramps                    print every ramp with its legend (STYLE.md §4)
       bench [atoms]            measure the RENDERER.md §9 raster line
+      bonds <file>             infer connectivity and report valences
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -452,6 +453,49 @@ do {
                 label: "capsid shell ", shell: true)
             print("  " + shell.line)
         }
+
+    case "bonds":
+        guard let path = rest.first else { usage() }
+        let bu = URL(fileURLWithPath: path)
+        let bs = ["bcif", "bin"].contains(bu.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: bu)
+            : try MMCIFReader().read(contentsOf: bu)
+        let bt = bs.inferBonds()
+        print("\(bs.id)  \(bt.count) bonds over \(bs.atomCount) atoms")
+        let inter = bt.bonds.filter(\.interResidue).count
+        print("  inter-residue  \(inter)   intra-residue \(bt.count - inter)")
+        // Valence histogram by element, which is where bad inference shows.
+        var bad: [String] = []
+        var hist: [String: [Int: Int]] = [:]
+        let limits: [UInt8: Int] = [1: 1, 6: 4, 7: 4, 8: 2, 16: 2]
+        for i in 0..<bs.atomCount {
+            let z = bs.atoms.elementZ[i]
+            let v = bt.valence(of: i)
+            let sym = ["1": "H", "6": "C", "7": "N", "8": "O", "16": "S"]["\(z)"] ?? "Z\(z)"
+            hist[sym, default: [:]][v, default: 0] += 1
+            if let lim = limits[z], v > lim {
+                let r = bs.residue(ofAtom: i)
+                if bad.count < 6 {
+                    bad.append("\(r.compID)\(r.authSeqID.map(String.init) ?? "?")"
+                               + " \(bs.atomName(i)) valence \(v) > \(lim)")
+                }
+            }
+        }
+        for sym in ["H", "C", "N", "O", "S"] where hist[sym] != nil {
+            let h = hist[sym]!.sorted { $0.key < $1.key }
+                .map { "\($0.key):\($0.value)" }.joined(separator: " ")
+            print("  \(sym) valences  \(h)")
+        }
+        print(bad.isEmpty ? "  no over-valent atoms"
+                          : "  OVER-VALENT: " + bad.joined(separator: ", "))
+        // Disulfides.
+        let ss = bt.bonds.filter {
+            bs.atoms.elementZ[Int($0.a)] == 16 && bs.atoms.elementZ[Int($0.b)] == 16
+        }
+        print("  disulfides     \(ss.count)")
+        // Waters must be unbonded.
+        let wat = (0..<bs.atomCount).filter { bs.residue(ofAtom: $0).compID == "HOH" }
+        print("  water bonds    \(wat.reduce(0) { $0 + bt.valence(of: $1) }) (must be 0)")
 
     case "diff":
         guard let path = rest.first else { usage() }
