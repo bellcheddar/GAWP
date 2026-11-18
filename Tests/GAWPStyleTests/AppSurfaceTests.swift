@@ -752,9 +752,14 @@ struct CartoonTests {
                 "no ribbon mesh")
         #expect(src.contains("ribbon: engine.ribbon"),
                 "the ribbon is built and never handed to the renderer")
-        // `ribbon` is a synonym for `cartoon` in the grammar, so both must
-        // reach the same geometry.
-        #expect(src.contains("\"ribbon\""))
+        // EVERY polymer style, not just cartoon. `RibbonMesh.build` takes a
+        // style and `RibbonProfile` has dimensions for all five, so tube,
+        // worm and trace were implemented and unreachable while the app
+        // passed `.cartoon` regardless.
+        #expect(src.contains("style: polymerStyle"),
+                "the ribbon is always built as a cartoon")
+        #expect(src.contains("st.group == .polymer"),
+                "only cartoon reaches the ribbon path")
     }
 
     /// Built on demand, like the bonds: `DSSP.assign` and the ribbon sweep are
@@ -762,7 +767,7 @@ struct CartoonTests {
     @Test("the cartoon is built on demand and dropped when unused")
     func cartoonIsLazy() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("wantsCartoon"))
+        #expect(src.contains("polymerStyle"))
         #expect(src.contains("ribbon = nil"),
                 "the cartoon survives a style change that no longer needs it")
     }

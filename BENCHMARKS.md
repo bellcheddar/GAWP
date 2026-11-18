@@ -5003,3 +5003,50 @@ rather than across the file. Scoped, not weakened — the third time today a
 file-wide source scan has been too blunt an instrument.
 
 769 tests green; `ci.sh` green including the frame measurement.
+
+### 2026-11-18 — Auditing every verb, not one gap at a time
+
+Nine gaps today all had one shape — a correct model, a passing test, nothing
+joining them to a surface — so rather than find a tenth by hand I listed every
+public verb in the model layer and checked which the app and CLI never call.
+
+Most of the 132 were accessors. Two were real.
+
+#### Three representations existed and were unreachable
+
+`RibbonMesh.build` takes a `style:` and `RibbonProfile` has dimensions for all
+five polymer styles. **The app and the CLI both passed `.cartoon` regardless**,
+so tube, worm and trace were implemented, tested, and impossible to ask for.
+One argument.
+
+`figures/g4_gawp_1ubq_trace.png` is a proper Cα trace — thin, uniform, no
+secondary-structure widening — and visibly distinct from the cartoon beside it.
+
+#### `as surface` was a plausible wrong answer
+
+**R2: "never return a plausible wrong answer. A missing feature must be
+LOUD."** `as surface` applied cleanly and left the spheres on screen. The
+script said `surface`, the viewport showed van der Waals spheres, and nothing
+said the surface had not been drawn.
+
+Those are different claims about the molecule. A solvent-excluded surface says
+where water can reach; spheres say where atoms are. **Believing the second is
+the first is exactly what R2 forbids**, and a reviewer could never catch it
+from the figure.
+
+The card now reads *"Applied — surface not drawn in v1"* with a chip. The
+statement still applies and stays in the script: it is a true record of what
+was asked for and will draw when the renderer gains the style. What is loud is
+that the figure does not show it **yet** — not that the request was refused.
+
+`SparseSDF` exists with no renderer; the volume path likewise. Both are v1.1,
+and until then they say so.
+
+#### A fourth blunt instrument
+
+The CLI tested style with `styleWord.contains("cartoon")`. That hid the fact
+that `canonical` renders the whole modifier — **"as surface", not "surface"** —
+which an exact lookup surfaced immediately. Substring matching has been the
+wrong instrument four times today.
+
+773 tests green; `ci.sh` green including the frame measurement.

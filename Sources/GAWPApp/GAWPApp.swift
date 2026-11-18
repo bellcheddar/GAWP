@@ -747,12 +747,20 @@ struct CanvasWorkspace: View {
             // Everything else in this method was wired before it, which would
             // have been a strange thing to ship: a protein viewer whose script
             // can say `as cartoon` and whose viewport cannot draw one.
-            let wantsCartoon = state.styles.values.contains("cartoon")
-                || state.styles.values.contains("ribbon")
-            if wantsCartoon, ribbon == nil {
+            // EVERY POLYMER STYLE, not just cartoon. `RibbonMesh.build` takes
+            // a style and `RibbonProfile` has dimensions for all five — tube,
+            // worm and trace were already implemented and the app passed
+            // `.cartoon` regardless, so three working representations were
+            // unreachable for the cost of one argument.
+            let polymerStyle: Style? = state.styles.values.compactMap {
+                guard let st = Style(rawValue: $0) else { return nil }
+                return st.group == .polymer ? st : nil
+            }.first
+            if let polymerStyle, ribbon == nil {
                 let geo = RibbonBuilder.build(s)
                 if let m = try? RibbonMesh(device: renderer.device),
-                   (try? m.build(geo, colourFor: { atom in
+                   (try? m.build(geo, style: polymerStyle,
+                                 colourFor: { atom in
                        let i = Int(atom)
                        return i >= 0 && i < colours.count ? colours[i] : 0
                    })) == true {
@@ -766,7 +774,7 @@ struct CanvasWorkspace: View {
                     // script saying `show the protein as cartoon` and
                     // `show ATP as sticks` must still draw the ligand.
                     for (key, style) in state.styles
-                    where style == "cartoon" || style == "ribbon" {
+                    where Style(rawValue: style)?.group == .polymer {
                         guard let sel = atoms(of: key) else { continue }
                         for i in 0..<total where sel.contains(i) {
                             visible[i] = false
@@ -774,7 +782,7 @@ struct CanvasWorkspace: View {
                     }
                     geometry.write(visible: visible)
                 }
-            } else if !wantsCartoon {
+            } else if polymerStyle == nil {
                 ribbon = nil
             }
         }

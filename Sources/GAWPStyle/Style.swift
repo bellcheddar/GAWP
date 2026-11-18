@@ -25,6 +25,31 @@ public enum Style: String, Sendable, Equatable, CaseIterable {
 
     public enum Group: String, Sendable { case atomic, polymer, surface, volume }
 
+    /// Whether the v1 renderer can actually draw this style.
+    ///
+    /// **`BUILD.md` R2: "never return a plausible wrong answer. A missing
+    /// feature must be LOUD."** `as surface` was silently leaving the spheres
+    /// in place: the script said `surface`, the viewport showed van der Waals
+    /// spheres, and nothing anywhere said the surface had not been drawn.
+    ///
+    /// A script line over an image is ambiguous, not loud — and the two are
+    /// different claims about the molecule. A solvent-excluded surface says
+    /// where water can reach; spheres say where atoms are. Believing the
+    /// second is the first is exactly the plausible wrong answer R2 forbids,
+    /// and it is the kind a reviewer would never catch from the figure.
+    ///
+    /// `SparseSDF` exists and has no renderer; the volume path likewise. They
+    /// are v1.1 work, and until then they say so.
+    public var isRenderable: Bool {
+        switch self {
+        case .spheres, .sticks: true
+        case .cartoon, .ribbon, .tube, .worm, .trace: true
+        case .lines, .ballAndStick, .dots: false
+        case .surface, .mesh: false
+        case .volume, .slice: false
+        }
+    }
+
     public var group: Group {
         switch self {
         case .lines, .sticks, .ballAndStick, .spheres, .dots: .atomic

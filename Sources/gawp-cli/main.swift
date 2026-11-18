@@ -808,12 +808,25 @@ do {
         // been the same mistake as every other gap today: correct code, no
         // evidence.
         var ribbonMesh: RibbonMesh?
-        let styleWord = statement.modifiers
+        // EVERY polymer style, through the same exact lookup the app uses.
+        //
+        // This read `styleWord.contains("cartoon")`, which drew a cartoon for
+        // `as cartoon` and nothing for tube, worm or trace — all three already
+        // implemented in `RibbonProfile`. The `contains` also hid that
+        // `canonical` renders the whole modifier ("as cartoon", not
+        // "cartoon"), a bug an exact lookup surfaced immediately. Substring
+        // matching has been the wrong instrument four times today.
+        let canonical = statement.modifiers
             .first { $0.kind == .asStyle }?.canonical ?? ""
-        if styleWord.contains("cartoon") || styleWord.contains("ribbon") {
+        let styleWord = canonical.hasPrefix("as ")
+            ? String(canonical.dropFirst(3)) : canonical
+        let polymerStyle = Style(rawValue: styleWord).flatMap {
+            $0.group == .polymer ? $0 : nil
+        }
+        if let polymerStyle {
             let geo = RibbonBuilder.build(structure)
             if let m = try? RibbonMesh(device: renderer.device),
-               (try? m.build(geo, colourFor: { atom in
+               (try? m.build(geo, style: polymerStyle, colourFor: { atom in
                    let i = Int(atom)
                    return i >= 0 && i < colours.count ? colours[i] : 0
                })) == true {

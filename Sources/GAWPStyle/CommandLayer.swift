@@ -343,6 +343,12 @@ public enum CommandLayer {
         guard echo.isRunnable else { throw RunError.notRunnable }
 
         var applied: [SceneEffect] = []
+        /// Styles the grammar accepts and the v1 renderer cannot draw.
+        ///
+        /// R2: "a missing feature must be LOUD." `as surface` was applying
+        /// cleanly and leaving the spheres on screen, so the script said one
+        /// thing and the figure showed another with nothing to mark the gap.
+        var unrenderable: [String] = []
         for line in echo.lines {
             // Re-parsed here rather than carried as an AST: the echo the user
             // approved was TEXT, so the text is what runs. Carrying a parsed
@@ -350,11 +356,33 @@ public enum CommandLayer {
             guard let s = try? Canon.parse(line) else {
                 return Card(title: "Not understood", body: .error(line), chips: [])
             }
+            for m in s.modifiers where m.kind == .asStyle {
+                // `canonical` renders the whole modifier — "as surface", not
+                // "surface" — so the keyword is stripped before the lookup.
+                // The CLI's own style check used `contains` and so never
+                // noticed; an exact lookup does, which is the argument for
+                // exact lookups.
+                let word = m.canonical.hasPrefix("as ")
+                    ? String(m.canonical.dropFirst(3)) : m.canonical
+                if let st = Style(rawValue: word), !st.isRenderable {
+                    unrenderable.append(st.rawValue)
+                }
+            }
             applied.append(scene.apply(s, locale: locale))
         }
         var chips = [Chip(source: .computed, detail: "\(applied.count) statement(s)")]
         if let m = echo.authoredWith {
             chips.append(Chip(source: .authored, detail: m))
+        }
+        if !unrenderable.isEmpty {
+            // The statement IS applied — the script is a true record of what
+            // was asked for, and will draw correctly when the renderer gains
+            // the style. What is loud is that the FIGURE does not show it yet.
+            let names = Set(unrenderable).sorted().joined(separator: ", ")
+            chips.append(Chip(source: .computed,
+                              detail: "not drawn in v1: \(names)"))
+            return Card(title: "Applied — \(names) not drawn in v1",
+                        body: .effects(applied), chips: chips)
         }
         return Card(title: "Applied", body: .effects(applied), chips: chips)
     }
