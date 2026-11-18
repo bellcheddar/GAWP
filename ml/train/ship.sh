@@ -41,11 +41,15 @@ du -sh "$FUSED" "$QUANT" | sed 's/^/  /'
 
 # The fused bf16 model takes no adapter; the quantised one likewise. Both are
 # evaluated through the same harness so the comparison is apples to apples.
-echo "=== 3. eval the fused bf16 model ==="
-./eval/run_model.sh "$FUSED" "bf16" "$LIMIT"
+# Evaluated with the decoder that SHIPS, not the unconstrained one.
+# `run_model.sh` measures the model; `run_gates.sh` measures the product. Task
+# 3.9's criterion is about what regresses for a USER under quantisation, so the
+# comparison has to be made through the shipping path.
+echo "=== 3. gates for the fused bf16 model ==="
+./eval/run_gates.sh "$FUSED" "$LIMIT" "${NAME}_bf16"
 
-echo "=== 4. eval the 4-bit model ==="
-./eval/run_model.sh "$QUANT" "q4" "$LIMIT"
+echo "=== 4. gates for the 4-bit model ==="
+./eval/run_gates.sh "$QUANT" "$LIMIT" "${NAME}_q4"
 
 echo "=== 5. the decision ==="
 echo "Compare the two gate tables above. BUILD.md task 3.9: ship 4-bit only if"
