@@ -117,6 +117,10 @@ colour the predictions by PAE from 0 to 30
    -> range 0–30 Å                                [frozen]
 ```
 
+The `from … to …` tail is part of the grammar (`GRAMMAR.md` §14, 2026-11-17).
+Without it the range could only be set out of band, which is exactly the
+condition that makes two auto-scaled figures silently incomparable.
+
 Default is per-structure min/max, but **two structures each auto-scaled to their
 own range are not comparable** — and they get compared constantly, including in
 print. Making the range explicit and frozen kills that error class outright, and
@@ -151,6 +155,10 @@ lighting    three point (default) · flat · rim · dramatic · ambient only
 ```
 
 `show the protein as cartoon in waxy deep blue`
+
+The material prefixes the colour rather than taking a modifier of its own, so
+the phrase reads as one appearance and the canonical form keeps the word order
+typed (`GRAMMAR.md` §14, 2026-11-17).
 
 `clay` — AO only, no specular — is the best material for reading shape and almost
 nobody knows to build it by hand. Tier A approximates all materials so the look

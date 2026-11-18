@@ -1,0 +1,14 @@
+# Base-arm probe: scale as alpha/rank, the standard LoRA convention.
+#
+# train/lora.yaml keeps mlx-lm's tested `scale: 20.0` while raising rank from
+# their default 8 to 32. That was my choice and it was wrong: the LoRA
+# contribution is scale · B·A·x, so quadrupling rank at a fixed scale
+# quadruples the perturbation. The instruct model tolerated it; the base model
+# was destroyed by it — 0% exact even on its own TRAINING data, emitting a
+# degenerate repeated sequence.
+#
+# alpha = 64 at rank 32 gives scale = 2.0.
+lora_parameters:
+  rank: 32
+  scale: 2.0
+  dropout: 0.0

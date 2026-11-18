@@ -99,6 +99,12 @@ enum Vocab {
     static let steps: [String] = ["pale", "light", "deep", "dark"]
     static let neutrals: [String] = ["white", "black", "grey"]
 
+    /// Named materials (STYLE.md §6). They may prefix a colour, as in
+    /// `in waxy deep blue`, so the colour matcher has to know them.
+    static let materials: [String] = [
+        "matte", "glossy", "metallic", "glass", "waxy", "clay", "toon",
+    ]
+
     /// Legacy PyMOL/ChimeraX names, canonicalised (STYLE.md §1).
     static let legacyColours: [String: String] = [
         "deepsalmon": "deep pink", "salmon": "light pink", "smudge": "pale lime",

@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "GAWPMigrate", targets: ["GAWPMigrate"]),
         .library(name: "GAWPData", targets: ["GAWPData"]),
         .library(name: "GAWPStyle", targets: ["GAWPStyle"]),
+        .library(name: "GAWPRender", targets: ["GAWPRender"]),
         .executable(name: "gawp-cli", targets: ["gawp-cli"]),
     ],
     targets: [
@@ -33,10 +34,15 @@ let package = Package(
         // maths and tables, needed by both the renderer and the UI.
         .target(name: "GAWPStyle"),
 
+        // Render: the scene model — what is shown, in what style, in what
+        // colour — and (Phase 2) the Metal pipelines that draw it.
+        .target(name: "GAWPRender",
+                dependencies: ["GAWPGrammar", "GAWPData", "GAWPStyle"]),
+
         .executableTarget(
             name: "gawp-cli",
             dependencies: ["GAWPGrammar", "GAWPCore", "GAWPMigrate", "GAWPData",
-                           "GAWPStyle"]
+                           "GAWPStyle", "GAWPRender"]
         ),
 
         .testTarget(name: "GAWPGrammarTests", dependencies: ["GAWPGrammar"]),
@@ -45,5 +51,6 @@ let package = Package(
         .testTarget(name: "GAWPMigrateTests", dependencies: ["GAWPMigrate"]),
         .testTarget(name: "GAWPDataTests", dependencies: ["GAWPData"]),
         .testTarget(name: "GAWPStyleTests", dependencies: ["GAWPStyle"]),
+        .testTarget(name: "GAWPRenderTests", dependencies: ["GAWPRender"]),
     ]
 )

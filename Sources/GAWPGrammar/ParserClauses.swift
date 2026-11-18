@@ -279,7 +279,23 @@ extension Parser {
                     out.append(Modifier(kind: .byAtoms, canonical: "by their \(what)", operands: [what]))
                 } else {
                     let prop = try consumeProperty()
-                    out.append(Modifier(kind: .byProperty, canonical: "by \(prop)", operands: [prop]))
+                    // An explicit, frozen ramp range (STYLE.md §4 rule ③):
+                    // `colour the predictions by PAE from 0 to 30`. Two
+                    // structures each auto-scaled to their own range are not
+                    // comparable, and they get compared constantly, so the
+                    // range has to be sayable.
+                    if isWord("from"), let a = peek(1), a.kind == .number,
+                       let t = peek(2), t.lower == "to",
+                       let b = peek(3), b.kind == .number {
+                        i += 4
+                        out.append(Modifier(
+                            kind: .byProperty,
+                            canonical: "by \(prop) from \(a.raw) to \(b.raw)",
+                            operands: [prop, a.raw, b.raw]))
+                    } else {
+                        out.append(Modifier(kind: .byProperty,
+                                            canonical: "by \(prop)", operands: [prop]))
+                    }
                 }
             case "with":
                 i += 1
@@ -382,6 +398,18 @@ extension Parser {
         guard let c = cur else { return nil }
         if let legacy = Vocab.legacyColours[c.lower] { i += 1; return legacy }
         if c.raw.hasPrefix("#") { i += 1; return c.raw }
+
+        // A named material may prefix the colour: `in waxy deep blue`
+        // (STYLE.md §6). Materials are named rather than set by slider, so the
+        // material travels with the colour phrase instead of needing its own
+        // modifier, and the canonical form keeps the word order the user typed.
+        if Vocab.materials.contains(c.lower) {
+            let save = i
+            let material = advance().lower
+            if let rest = matchColour() { return "\(material) \(rest)" }
+            i = save
+            return nil
+        }
 
         if Vocab.steps.contains(c.lower), let n = peek(1),
            Vocab.hues.contains(n.lower) || Vocab.neutrals.contains(n.lower) {

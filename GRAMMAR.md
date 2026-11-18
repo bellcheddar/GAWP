@@ -563,3 +563,4 @@ verbs         += "use" style-sheet | "sharpen" | "slice" | "unalign"
 | 2026-11-17 | Generic residue numbering is a first-class numbering frame (ANNOTATION.md) |
 | 2026-11-17 | Default view on load is biological assembly 1, discrepancy stated |
 | 2026-11-17 | §12.2 corpus updated: `salmon` is a legacy colour name and canonicalises to `light pink` per STYLE.md §1. Legacy names remain accepted on input. |
+| 2026-11-17 | **Two modifier forms added, both already required by `STYLE.md`.** `by <property> from <N> to <M>` (§4 rule ③, the frozen ramp range) and a named material prefixing a colour, `in waxy deep blue` (§6). Neither parsed before: `STYLE.md` was written after the grammar, and these were the two places it added syntax rather than vocabulary. Found by the Phase 2 scene layer, whose tests use the spec's own example statements verbatim. |
