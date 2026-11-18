@@ -126,11 +126,18 @@ public enum Grounding {
 /// Generator ②. Picks a structure, then draws every identifier from it.
 public struct GroundedGenerator {
     public let structures: [GroundedStructure]
-    private var rng: SystemRandomNumberGenerator
+    /// Seeded, so the corpus is reproducible. `SystemRandomNumberGenerator`
+    /// made the SPLIT auditable while leaving the POOL that was split
+    /// unauditable — two runs produced different pools, so the recorded
+    /// leakage result belonged to a corpus that could not be rebuilt. For a
+    /// project whose grammar freezes bindings to get byte-reproducible figures,
+    /// an unreproducible training set is the wrong default.
+    private var rng: SeededRNG
 
-    public init(structures: [GroundedStructure]) {
+    public init(structures: [GroundedStructure],
+                seed: UInt64 = 20_261_118) {
         self.structures = structures
-        self.rng = SystemRandomNumberGenerator()
+        self.rng = SeededRNG(seed: seed)
     }
 
     /// Statement shapes that mention a structure AND one of its identifiers, so

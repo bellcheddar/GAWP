@@ -19,8 +19,16 @@ import GAWPGrammar
 import GAWPMigrate
 
 public struct PymolCorpus {
-    private var rng = SystemRandomNumberGenerator()
-    public init() {}
+    /// Seeded, so the corpus is reproducible. `SystemRandomNumberGenerator`
+    /// made the SPLIT auditable while leaving the POOL that was split
+    /// unauditable — two runs produced different pools, so the recorded
+    /// leakage result belonged to a corpus that could not be rebuilt. For a
+    /// project whose grammar freezes bindings to get byte-reproducible figures,
+    /// an unreproducible training set is the wrong default.
+    private var rng: SeededRNG
+    public init(seed: UInt64 = 20_261_118) {
+        self.rng = SeededRNG(seed: seed)
+    }
 
     // MARK: the idiom pools
 

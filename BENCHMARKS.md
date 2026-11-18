@@ -815,3 +815,75 @@ composition, which is the point: "the important residues in chain A near ATP"
 is still unanswerable and much closer to what somebody actually types.
 
 398 tests green.
+
+### 2026-11-18 — Phase 3 task 3.6: sampler, splits, leakage check
+
+Seed `20261118`. Pool **553,921 pairs / 134,650 distinct targets / 135 sources**
+across all four generators. Assembly takes 3 m 35 s.
+
+| Split | Pairs | Targets | Sources | Guarantee |
+|---|---|---|---|---|
+| **train** | 250,000 | 89,700 | 115 | — |
+| **valid** | 10,001 | 2,769 | 67 | **TARGET**-disjoint |
+| **sealed** | 78,419 | 14,768 | 13 | **TEMPLATE**- *and* target-disjoint |
+| **heldOutFamily** | 772 | 145 | 7 | **FAMILY**-disjoint (GPCR) |
+
+**LEAKAGE CHECK: clean** on all five assertions, 0 duplicate pairs.
+
+**This is the task Round 1 got wrong, and the fix is structural.** Round 1 split
+by PAIR; because every target appears under several paraphrased inputs, that put
+paraphrases of the SAME target on both sides, and **99.7% of held-out "valid"
+targets had been trained on.** The evaluation was measuring memorisation and
+reporting it as generalisation — and it looked excellent right up to the point
+where it meant nothing. The three splits now answer three different questions,
+and each guarantee is verified **by SHA-256 digest after the fact** rather than
+assumed from the construction, because Round 1's splits were also built by code
+that looked right.
+
+**Four real bugs the check and the tests found, in order of how quietly each
+would have ruined the training set.**
+
+21. **Template-disjoint is NOT target-disjoint.** Two templates can produce the
+    same target, and the **G1 redundancy templates do so by design** — giving a
+    vocabulary item a second home means a second template that can say the same
+    thing. So holding out a template does not hold out its targets: the first
+    run found **330 sealed targets sitting in train with the sealed sources all
+    clean.** Sealed is the stricter test, so the overlap is now removed from
+    the trainable pool.
+22. **The same seed produced different splits.** I shuffled in
+    `Dictionary.keys` order, and Swift randomises that per process, so the
+    seeded generator was consumed in a different sequence every run. It looked
+    perfectly reproducible within any single session. Sorted key order fixes
+    it — and an unauditable training set with an unrepeatable leakage check is
+    worth less than no check.
+23. **`valid` could swallow the pool.** Called with the default 10,000 against
+    ~1,000 trainable pairs, valid took everything and train came back EMPTY —
+    which makes every leakage assertion pass *trivially*, the worst possible
+    way to fail. The holdout is now clamped to a fifth of what is trainable.
+24. **The pool was not reproducible, only the split was.** All four generators
+    used `SystemRandomNumberGenerator`, so two runs produced different pools and
+    a recorded leakage result belonged to a corpus that could not be rebuilt.
+    All four are now seeded, and **two consecutive full runs are byte-identical.**
+    For a project whose grammar freezes bindings to get byte-reproducible
+    figures, an unreproducible training set was the wrong default.
+
+A test plants a leak of each kind and asserts the checker catches it. **A check
+that cannot fail is worthless**, and that test is what makes the others mean
+something.
+
+**Two honest shortfalls, both fixture-count limits.**
+
+- The pool is **553,921**, not LLM.md §4's "~1.8M". Generator ① alone can be
+  driven higher, but past a point it only adds depth to shapes already present;
+  real additional variety needs more structures.
+- **`heldOutFamily` is only 772 pairs / 145 targets**, which is thin for §6's
+  ≥95% gate. GPCR identifiers reach the corpus only through 2RH1 and 3EML. The
+  split is honest — no GPCR accession appears anywhere in train, asserted by
+  identifier and not merely by target — but it is a small test, and widening it
+  needs the same ~100 structures task 3.3 asked for.
+
+Families are **declared, never inferred from an accession**: guessing a family
+from a PDB code is exactly the kind of guess R2 forbids, and an undeclared
+accession returns nil.
+
+407 tests green.

@@ -604,6 +604,60 @@ do {
             for line in produced.prefix(12) { print("  \(line)") }
         }
 
+    case "corpus":
+        // Task 3.6 — assemble all four generators, sample, split, check.
+        let want = rest.compactMap { Int($0) }.first ?? 250_000
+        var pool: [Sampler.Item] = []
+
+        var g1 = Generator()
+        // 900k from ① took the whole command past ten minutes for no
+        // benefit: the sampler's per-source quota means a pool far larger
+        // than the sample adds depth to the common shapes only.
+        let p1 = try g1.generate(count: 420_000)
+        for p in p1 {
+            pool.append(Sampler.Item(input: p.input, target: p.target,
+                                     source: "t." + p.templateID, generator: 1,
+                                     family: Sampler.family(of: p.target)))
+        }
+
+        let fx = try Grounding.fromFixtures(
+            directory: URL(fileURLWithPath: "fixtures/cif"))
+        var g2 = GroundedGenerator(structures: fx)
+        for p in try g2.generate(count: 120_000) {
+            pool.append(Sampler.Item(input: p.input, target: p.target,
+                                     source: "g." + p.templateID, generator: 2,
+                                     family: Sampler.family(of: p.target)))
+        }
+
+        var g3 = PymolCorpus()
+        let (p3, _) = g3.generate(scripts: 70_000)
+        for p in p3 {
+            pool.append(Sampler.Item(input: p.input, target: p.target,
+                                     source: "p." + p.templateID, generator: 3,
+                                     family: Sampler.family(of: p.target)))
+        }
+
+        var g4 = AmbiguityGenerator()
+        for t in g4.generate(ambiguous: 30_000, multiTurn: 20_000) {
+            pool.append(Sampler.Item(input: t.input, target: t.target,
+                                     source: "a." + t.id, generator: 4,
+                                     kind: t.kind, context: t.context,
+                                     family: Sampler.family(of: t.target)))
+        }
+
+        // A seed makes the POOL reproducible, not just the split.
+        print("seed 20261118")
+        print("pool \(pool.count) pairs  "
+              + "\(Set(pool.map(\.target)).count) distinct targets  "
+              + "\(Set(pool.map(\.source)).count) sources")
+        let splits = Sampler.split(pool, trainCount: want)
+        print("")
+        print(Sampler.describe(splits))
+        print("")
+        let leak = Sampler.checkLeakage(splits)
+        print(leak.text)
+        if !leak.clean { exit(1) }
+
     case "ambiguity":
         // Generator ④ (task 3.5).
         let an = rest.compactMap { Int($0) }.first ?? 30_000

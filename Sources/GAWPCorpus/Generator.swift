@@ -32,12 +32,19 @@ public enum GeneratorError: Error, CustomStringConvertible {
 public struct Generator {
     public var pools: Pools
     public var templates: [Template]
-    private var rng: SystemRandomNumberGenerator
+    /// Seeded, so the corpus is reproducible. `SystemRandomNumberGenerator`
+    /// made the SPLIT auditable while leaving the POOL that was split
+    /// unauditable — two runs produced different pools, so a recorded leakage
+    /// result belonged to a corpus that could not be rebuilt. For a project
+    /// whose grammar freezes bindings to get byte-reproducible figures, an
+    /// unreproducible training set is the wrong default.
+    private var rng: SeededRNG
 
-    public init(pools: Pools = .default, templates: [Template] = Templates.all) {
+    public init(pools: Pools = .default, templates: [Template] = Templates.all,
+                seed: UInt64 = 20_261_118) {
         self.pools = pools
         self.templates = templates
-        self.rng = SystemRandomNumberGenerator()
+        self.rng = SeededRNG(seed: seed)
     }
 
     // MARK: - slot values
