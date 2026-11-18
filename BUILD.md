@@ -25,6 +25,7 @@ These bind every phase.
 | **R6** | **Determinism first.** Parser, canonicaliser, freeze and replay must be byte-reproducible before any model work begins. |
 | **R7** | **No network in tests.** Fixtures are committed. Connector tests use recorded responses. |
 | **R8** | **Stop conditions are narrow** (§6). Otherwise choose the option most consistent with the specs, log the choice, continue. |
+| **R9** | **Progress reports are not a reason to stop.** A finished task, a passing gate, a commit and a long work session are all *continuation* points, not stopping points. The only reasons to end a turn are a §6 stop condition or running out of work. Status belongs in `BENCHMARKS.md`, the decision logs and commit messages — written as part of the work, not as a turn that hands control back. When a milestone lands, record it and start the next task in the same turn. |
 
 ### Repository layout
 
