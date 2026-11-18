@@ -1841,3 +1841,44 @@ Fo−Fc residual straddles zero with strong density of both signs, while a
 2mFo−DFc or EM map is almost entirely positive.
 
 505 tests green.
+
+### 2026-11-18 — Phase 4 task 4.4: MTZ columns, the silent-wrong-map trap
+
+`SYMMETRY_MAPS.md` §2.1 is titled "The silent-wrong-map trap" and names the
+failure precisely: "`FWT/PHWT` gives 2mFo-DFc; `DELFWT/PHDELWT` gives the
+difference map. **Choose wrong and you are looking at a different map with no
+indication.**"
+
+So the acceptance criterion is not "MTZ loads" — it is that the wrong-column
+class of error becomes **impossible**. Three properties make that true, and all
+three are necessary:
+
+1. **The pairing is a CLOSED TABLE of conventions, not a heuristic.** A rule
+   like "starts with F, find a matching PH" would cheerfully pair a user's own
+   `FMINE/PHMINE` and reintroduce the trap. A test feeds exactly such columns
+   and asserts they are *not* recognised.
+2. **Column TYPES are checked, not just labels.** A column named `FWT` typed
+   as a sigma is not an amplitude; without the check a label collision becomes
+   a wrong map.
+3. **An ambiguous file is REFUSED.** PHENIX sometimes writes both `FWT/PHWT`
+   and `2FOFCWT/PH2FOFCWT`, and between two conventional pairs of the SAME kind
+   there is no basis for preference beyond which I happened to list first.
+   Picking one silently is how the trap is set. Preference between different
+   *kinds* is legitimate — asking for a difference map and getting one is not a
+   guess — and is allowed.
+
+A missing kind is **reported, never substituted**: asking for a difference map
+of a file that has none must say so, because substitution is the trap itself.
+And §2.1 requires the choice to be stated and frozen, so `describe` produces
+§2.1's own format — `FWT/PHWT → 2mFo-DFc, 1.9 Å, grid 0.6 Å` — since a choice
+nobody sees is a choice nobody can check.
+
+Grid spacing is a third of the resolution, stated rather than hidden: it
+determines how the map looks, so it belongs in the frozen record beside the
+column choice. Degenerate input returns 0 rather than a nonsense grid.
+
+The closed table is itself tested — no duplicate amplitude labels, every entry
+carrying its convention — because a malformed table would become a source of
+the very error it exists to prevent.
+
+515 tests green.
