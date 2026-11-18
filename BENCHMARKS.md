@@ -3883,3 +3883,39 @@ they now have five:
 
 679 tests green. `GAWPEval`'s test:source ratio goes from 0.41 to roughly 0.9,
 and every function that computes a gate now has a direct test.
+
+### 2026-11-18 — Probing for the 443-miss bug class: none found, and my probe was wrong three times
+
+Generator ④'s label bug once caused **443 of 445 held-out-family misses** (the
+input said one colour and the target another), so with the corpus rebuilt it was
+worth checking the class had not returned. It has not — and the way the probe
+failed is the more useful record.
+
+Channel labels are clean: 240,027 answers / 4,981 asks / 4,992 refusals, **zero**
+with an empty body after the marker, **zero** with a non-canonical marker form.
+That last one matters more than it did this morning, since `channel(of:)` is now
+case-folded but the corpus should not be relying on that.
+
+Then three successive readings on input/target colour consistency, each wrong:
+
+1. **0.924% mismatches** — counting `gray` and `grey` as different colours. They
+   are the same colour; US→UK canonicalisation is the *correct* behaviour.
+2. **0.580% after normalising that** — but every remaining case was a generator
+   ③ PyMOL conversion, and the "mismatch" was my 56-character truncation hiding
+   where the colour actually appeared.
+3. **Still non-zero on the full strings** — because PyMOL's colour names are
+   *compound tokens*: `lightblue`, `gray70`, `palecyan`, `firebrick`. A
+   word-boundary regex cannot see inside them, so `lightblue → light blue` reads
+   as a mismatch while being exactly right.
+
+**And the real guard was already there**, which is why nothing was found:
+`AmbiguityTests` asserts "no generated label contradicts its input" *and* "a
+label that contradicts its input is caught, in both directions" — the
+bidirectional form, so the guard cannot pass by never firing.
+
+The lesson is the one that keeps recurring today: a hand-rolled heuristic over
+real data produces confident numbers, and three of mine were artifacts. The
+codebase's own test was both correct and already present.
+
+Coverage after today: `GAWPEval` 0.41 → **0.96**, `GAWPMigrate` 0.24 → **0.49**,
+`GAWPGrammar` 0.39 → **0.49**. 679 tests green.
