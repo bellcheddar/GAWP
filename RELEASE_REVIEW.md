@@ -85,8 +85,10 @@ commit** — five by value (`PythonTellsTests`) and two structurally
 taste: a gradient or a modal cannot creep back without failing a test, which is
 precisely what §7.3 warns about.
 
-`screencapture` cannot produce an image in this session ("could not create image
-from display"), so the chrome is rendered **headlessly** instead:
+`screencapture` returns "could not create image from display" here — this
+process has not been granted Screen Recording, which is a permission the user
+grants, not a limit of the machine. The chrome is therefore rendered
+**headlessly** instead:
 `GAWPApp --screenshot <path> [light|dark]` draws the view through SwiftUI's
 `ImageRenderer`, which needs no window server. Both palettes are committed under
 `figures/`.
@@ -100,7 +102,24 @@ ribbon, two bonded atoms, a dome, a sampled grid.
 
 Two regions of the capture are yellow placeholders. Those are `ImageRenderer`
 limits — it cannot draw an `NSViewRepresentable` (the Metal viewport) or a
-`TextField` — **not app faults**. The window-server path renders both.
+`TextField` — **not app faults**.
+
+> **Correction.** This paragraph originally ended "The window-server path
+> renders both." That was false when written, and not in a small way:
+> `MetalCanvas` declared a per-frame draw callback and **nothing ever called
+> it**. The viewport had never drawn a frame in the app's life. The sentence
+> was an assumption stated as a finding, in the one place where the yellow
+> placeholder was the only honest evidence available.
+>
+> It is now true and measured. `GAWPApp --open 1ubq --frametest 4` reports
+>
+> ```
+> frames 245 in 4.0s  (60.2 fps), 660 atoms
+> ```
+>
+> and `ci.sh` runs it whenever a window server exists. 660 is 1UBQ's full atom
+> count. The check asserts atoms as well as frames, because a frame count alone
+> passes with an empty viewport — which is exactly how the original fault hid.
 
 | # | Tell | Status |
 |---|---|---|
