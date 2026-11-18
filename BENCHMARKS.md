@@ -930,3 +930,54 @@ ended its pipeline with `grep -E "Iter |..."`, which matched nothing because
 this mlx-lm prints a lowercase `iter` header wrapped in ANSI colour. grep
 exited 1, `pipefail` and `set -e` did the rest, and the sweep aborted after the
 first configuration looking exactly like a crash.
+
+### 2026-11-18 — Phase 3 tasks 3.10 and 3.12
+
+**3.12 — version stamping.** `LLM.md` §7's format exactly. The meaningful field
+is `authoredWith`, and its absence is a claim: a script naming no model can be
+replayed byte-identically for ever. Stamping is idempotent and replaces rather
+than appends; only a LEADING comment can be the stamp, so a stray `# gawp …`
+mid-file cannot silently re-describe the provenance of everything above it.
+
+**3.10 — the ambient command layer.** The acceptance criterion is "no state
+change without a script line (instrumented)", and `INTERFACE.md` §1 makes it
+the shell's one invariant.
+
+**An invariant enforced by discipline is a convention.** So `SceneState` has no
+mutating API at all: `apply(_ statement:)` is the only way in, it takes a
+parsed `Statement`, and it appends the rendered line before touching anything.
+A caller that wants to change the scene must produce a parseable statement, so
+script and scene cannot drift — the script IS the state, as §3 claims.
+`JournalledScene` then counts mutations and script lines *independently* and
+exposes `invariantHolds`, so a future direct-mutation path fails a test instead
+of being discovered later.
+
+Echo-before-run is structural, not procedural: `run` accepts only an `Echo`
+that `compile` produced, so there is no path from an utterance to execution
+without canonical English in between. That is the enforceable form of
+`LLM.md`'s rule that the model is a compiler, not an oracle.
+
+**Grammar finding 25, and the reason the layer needs a `known` set: PARSING IS
+NOT EXECUTABILITY.**
+
+`colour the important bits` **parses.** `colour <name>` is valid grammar for a
+previously-named selection and `consumeName` is greedy, so Tier 1 claimed the
+utterance and the translator never saw it. At run time the name resolves to
+nothing — and an empty selection is exactly the failure `INTERFACE.md` §0 lists
+as PyMOL tell 7, "errors surface as empty selections, not messages". The whole
+ambiguity corpus of task 3.5 would have been bypassed for any vague phrase
+whose shape happened to fit `verb <name>`.
+
+So a bare name is now checked against what actually resolves: names the user
+created with `call that`, loaded structures, accession- and ligand-shaped
+tokens, and filenames. Anything else is not a Tier 1 success and goes to the
+translator, which asks. A test asserts the translator really does see it,
+because the bug was precisely that it did not.
+
+Also enforced: a translation must itself be **canonical**, not merely
+parseable — otherwise the echo a user approved would differ from the line
+stored in the script. And a question or a refusal produces its own card,
+changes nothing, and is not an error: presenting a refusal as a failure would
+train users out of the one behaviour that keeps them safe.
+
+443 tests green.

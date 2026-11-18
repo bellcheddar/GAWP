@@ -1,0 +1,361 @@
+// Task 3.10 — the ambient command layer. `INTERFACE.md` §6.
+//
+// The acceptance criterion is "no state change without a script line
+// (instrumented)", and `INTERFACE.md` §1 states it as the shell's one
+// invariant: "Nothing may change state without writing a line into the
+// canonical English script."
+//
+// An invariant enforced by discipline is a convention, not an invariant. So the
+// scene state here has NO mutating API at all — `SceneState.apply` is the only
+// way in, it takes a `Statement`, and it records the line it applied. A caller
+// that wants to change the scene has to produce a parseable statement, which
+// means the script and the scene cannot drift apart: the script IS the state,
+// exactly as §3 claims ("PyMOL's log is write-only history of what you already
+// did. Here the script is the live state").
+//
+// `JournalledScene` then makes the invariant observable rather than merely
+// true — it counts mutations and script lines independently and exposes
+// `invariantHolds`, so a test can catch a future direct-mutation path instead
+// of trusting that nobody adds one.
+//
+// The other half of §6 is the ECHO: "Expands upward on ⌘K into: the utterance,
+// the compiled canonical script echoed before anything runs, and a result
+// card." Echo-before-run is why `compile` and `run` are separate calls and why
+// `run` will only accept an `Echo` that `compile` produced. The LLM authors;
+// it never executes.
+
+import Foundation
+import GAWPGrammar
+
+// MARK: - the scene
+
+/// What a statement did, for the result card and the journal.
+public struct SceneEffect: Sendable, Equatable {
+    public let verb: Verb
+    /// The canonical line that caused it. Never reconstructed from the effect —
+    /// it is the line that was applied.
+    public let line: String
+    public let atomsAffected: Int?
+
+    public init(verb: Verb, line: String, atomsAffected: Int? = nil) {
+        self.verb = verb
+        self.line = line
+        self.atomsAffected = atomsAffected
+    }
+}
+
+/// Scene state with no mutating surface except `apply`.
+public struct SceneState: Sendable {
+    /// Statement lines in application order. This is the script.
+    public private(set) var script: [String] = []
+    public private(set) var effects: [SceneEffect] = []
+    /// Styles currently asserted, keyed by the canonical object text.
+    public private(set) var styles: [String: String] = [:]
+    public private(set) var colours: [String: String] = [:]
+    public private(set) var hidden: Set<String> = []
+
+    public init() {}
+
+    /// THE ONLY WAY IN. Takes a parsed statement, appends its canonical line,
+    /// and applies its effect. There is deliberately no `setStyle(_:for:)` or
+    /// similar — a direct setter is precisely the hole the invariant forbids.
+    @discardableResult
+    public mutating func apply(_ s: Statement,
+                              locale: ScriptLocale = .enGB,
+                              atomsAffected: Int? = nil) -> SceneEffect {
+        let line = s.render(locale: locale)
+        script.append(line)
+
+        let key = s.object?.text ?? "the scene"
+        switch s.verb {
+        case .show:
+            hidden.remove(key)
+            if let style = s.modifiers.first(where: { $0.kind == .asStyle })?
+                .operands.first {
+                styles[key] = style
+            }
+            if let colour = s.modifiers.first(where: { $0.kind == .inColour })?
+                .operands.first {
+                colours[key] = colour
+            }
+        case .hide:
+            hidden.insert(key)
+        case .colour:
+            if let colour = s.modifiers.first(where: { $0.kind == .inColour })?
+                .operands.first {
+                colours[key] = colour
+            }
+        default:
+            // Every other verb still writes its line; the scene model here
+            // simply does not track its effect yet. Writing the line matters
+            // more than modelling the effect: an unmodelled effect is a
+            // missing feature, an unwritten line is a broken invariant.
+            break
+        }
+
+        let e = SceneEffect(verb: s.verb, line: line, atomsAffected: atomsAffected)
+        effects.append(e)
+        return e
+    }
+
+    /// The script as a `.gawp` file, stamped per `LLM.md` §7.
+    public func scriptText(authoredWith model: String? = nil,
+                           locale: ScriptLocale = .enGB) -> String {
+        let stamp = ScriptStamp(locale: locale, authoredWith: model)
+        return ([stamp.render()] + script).joined(separator: "\n")
+    }
+}
+
+/// Wraps a scene and counts, independently, how many times it was mutated and
+/// how many script lines exist. Makes §1's invariant observable.
+public struct JournalledScene: Sendable {
+    public private(set) var scene = SceneState()
+    /// Incremented by this wrapper on every mutation it performs.
+    public private(set) var mutations = 0
+
+    public init() {}
+
+    @discardableResult
+    public mutating func apply(_ s: Statement,
+                              locale: ScriptLocale = .enGB,
+                              atomsAffected: Int? = nil) -> SceneEffect {
+        mutations += 1
+        return scene.apply(s, locale: locale, atomsAffected: atomsAffected)
+    }
+
+    /// One script line per mutation, always. If this is ever false, something
+    /// changed the scene without writing a line, which is the one thing
+    /// `INTERFACE.md` §1 forbids.
+    public var invariantHolds: Bool {
+        scene.script.count == mutations && scene.effects.count == mutations
+    }
+}
+
+// MARK: - the command layer
+
+public enum CommandLayer {
+
+    /// §6: "collapsed to a thin pill reading the workspace-appropriate prompt".
+    /// The layer itself never moves; only the placeholder changes.
+    public static func placeholder(for workspace: Workspace) -> String {
+        switch workspace {
+        case .canvas:   return "Ask or command…"
+        case .script:   return "Add a statement…"
+        case .timeline: return "Command, or jump to a frame…"
+        case .sheet:    return "Filter the set…"
+        }
+    }
+
+    /// §6: "Docked bottom-centre… Expands upward on ⌘K". Decided against a
+    /// centred Spotlight panel: it photographs better but covers the structure
+    /// while working, and this is a tool people sit in for hours.
+    public enum Presentation: Sendable, Equatable {
+        case pill
+        case expanded
+    }
+
+    /// A provenance chip. §6: "Every factual claim carries a provenance chip."
+    public struct Chip: Sendable, Equatable {
+        public enum Source: String, Sendable {
+            /// Computed here from the loaded coordinates.
+            case computed
+            /// Read from the file as deposited.
+            case file
+            /// Named by the user.
+            case user
+            /// Authored by the model and NOT yet executed.
+            case authored
+        }
+        public let source: Source
+        public let detail: String
+        public init(source: Source, detail: String) {
+            self.source = source
+            self.detail = detail
+        }
+    }
+
+    /// The compiled echo. §6: "the compiled canonical script echoed BEFORE
+    /// anything runs".
+    ///
+    /// `run` accepts only this type, so there is no path from an utterance
+    /// straight to execution. That is the structural form of `LLM.md`'s rule
+    /// that the model is a compiler, not an oracle: it authors, and a human
+    /// sees canonical English before any state changes.
+    public struct Echo: Sendable, Equatable {
+        public let utterance: String
+        /// Canonical lines, ready to run. Empty when compilation failed.
+        public let lines: [String]
+        /// Set when the utterance could not be compiled.
+        public let problem: Problem?
+        /// Which model authored this, if any — nil when the canonical parser
+        /// handled it with no model, which is the common case (`GRAMMAR.md`
+        /// §1: canonical English parses with no model at all).
+        public let authoredWith: String?
+
+        public enum Problem: Sendable, Equatable {
+            case notUnderstood(String)
+            /// The model asked a question instead of compiling. Not a failure.
+            case question(String)
+            /// Out of scope.
+            case refused(String)
+        }
+
+        public var isRunnable: Bool { problem == nil && !lines.isEmpty }
+    }
+
+    /// Compiles an utterance WITHOUT running it.
+    ///
+    /// Canonical English is parsed with no model. Anything else is the
+    /// translator's job, and the translator's output is marked `ask:` or
+    /// `refuse:` when it declines — those are answers, not errors, and
+    /// presenting a refusal as a failure would train users out of the one
+    /// behaviour that keeps them safe.
+    /// - Parameter known: names that currently resolve — loaded structures and
+    ///   selections created by `call that`. Needed because PARSING IS NOT
+    ///   EXECUTABILITY: `colour the important bits` parses, since `colour
+    ///   <name>` is valid grammar for a previously-named selection and
+    ///   `consumeName` is greedy. Accepting it as Tier 1 would compile a vague
+    ///   request into a statement referring to nothing, which at run time is an
+    ///   empty selection — exactly the PyMOL failure `INTERFACE.md` §0 lists as
+    ///   tell 7, "errors surface as empty selections, not messages". So an
+    ///   unknown bare name is NOT a Tier 1 success; it goes to the translator,
+    ///   which asks what was meant.
+    public static func compile(_ utterance: String,
+                               known: Set<String> = [],
+                               translate: ((String) -> String?)? = nil,
+                               model: String? = nil) -> Echo {
+        let trimmed = utterance.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else {
+            return Echo(utterance: utterance, lines: [],
+                        problem: .notUnderstood("say something"),
+                        authoredWith: nil)
+        }
+        // Tier 1: canonical English, no model — but only when every name in it
+        // actually resolves.
+        if let s = try? Canon.parse(trimmed), resolves(s, known: known) {
+            return Echo(utterance: utterance, lines: [s.render()],
+                        problem: nil, authoredWith: nil)
+        }
+        // Tier 2: the translator.
+        guard let translate, let out = translate(trimmed) else {
+            return Echo(utterance: utterance, lines: [],
+                        problem: .notUnderstood(trimmed), authoredWith: nil)
+        }
+        if out.hasPrefix("ask:") {
+            let q = String(out.dropFirst(4)).trimmingCharacters(in: .whitespaces)
+            return Echo(utterance: utterance, lines: [], problem: .question(q),
+                        authoredWith: model)
+        }
+        if out.hasPrefix("refuse:") {
+            let r = String(out.dropFirst(7)).trimmingCharacters(in: .whitespaces)
+            return Echo(utterance: utterance, lines: [], problem: .refused(r),
+                        authoredWith: model)
+        }
+        // A translation must itself be canonical, or it is not runnable. The
+        // model does not get to emit something the parser merely tolerates.
+        var lines: [String] = []
+        for line in out.components(separatedBy: "\n") {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard !t.isEmpty else { continue }
+            guard let s = try? Canon.parse(t), s.render() == t else {
+                return Echo(utterance: utterance, lines: [],
+                            problem: .notUnderstood(t), authoredWith: model)
+            }
+            lines.append(t)
+        }
+        return Echo(utterance: utterance, lines: lines, problem: nil,
+                    authoredWith: model)
+    }
+
+    /// Whether every bare name in a statement refers to something that exists.
+    ///
+    /// Only `.literal` objects are checked: a noun phrase (`the protein`,
+    /// `chain A`, `residues within 5 Å of ATP`) is defined by the grammar and
+    /// always resolves, and a pronoun is resolved by the parser's register
+    /// rather than here.
+    static func resolves(_ s: Statement, known: Set<String>) -> Bool {
+        guard case .literal(let name)? = s.object else { return true }
+        // `load` introduces a name rather than referring to one, and the
+        // argument is a path or accession, not a selection.
+        if s.verb == .load { return true }
+        // `call that X` and `re-resolve X` likewise name rather than refer.
+        if s.verbPhrase != nil || s.verb == .reResolve { return true }
+        if known.contains(name) { return true }
+        // An accession-shaped token is a structure the user can name directly.
+        let bare = name.hasPrefix("the ") ? String(name.dropFirst(4)) : name
+        if bare.count == 4, bare.first?.isNumber == true,
+           bare.allSatisfy({ $0.isLetter || $0.isNumber }) {
+            return true
+        }
+        // A ligand-style code: three or four characters, upper case.
+        if bare.count >= 2, bare.count <= 4, bare == bare.uppercased(),
+           bare.allSatisfy({ $0.isLetter || $0.isNumber }) {
+            return true
+        }
+        // A filename.
+        if bare.contains(".") { return true }
+        return false
+    }
+
+    /// A result card. §6: "Results are inspectable cards — a PAE matrix,
+    /// residue chips, metrics — NEVER chat prose."
+    public struct Card: Sendable, Equatable {
+        public enum Body: Sendable, Equatable {
+            case effects([SceneEffect])
+            case question(String)
+            case refusal(String)
+            case error(String)
+        }
+        public let title: String
+        public let body: Body
+        public let chips: [Chip]
+    }
+
+    public enum RunError: Error, Equatable {
+        /// The echo was never runnable, so there was nothing to run. Calling
+        /// `run` on a question or a refusal is a programming error, not a user
+        /// error, and it fails loudly rather than silently doing nothing.
+        case notRunnable
+    }
+
+    /// Runs an echo against a scene. Takes an `Echo`, never a raw string: the
+    /// only way to reach this function is through `compile`, so the user has
+    /// seen canonical English first.
+    public static func run(_ echo: Echo, on scene: inout JournalledScene,
+                           locale: ScriptLocale = .enGB) throws -> Card {
+        if let p = echo.problem {
+            switch p {
+            case .question(let q):
+                return Card(title: "Needs a criterion",
+                            body: .question(q),
+                            chips: echo.authoredWith.map {
+                                [Chip(source: .authored, detail: $0)]
+                            } ?? [])
+            case .refused(let r):
+                return Card(title: "Out of scope", body: .refusal(r),
+                            chips: echo.authoredWith.map {
+                                [Chip(source: .authored, detail: $0)]
+                            } ?? [])
+            case .notUnderstood(let s):
+                return Card(title: "Not understood", body: .error(s), chips: [])
+            }
+        }
+        guard echo.isRunnable else { throw RunError.notRunnable }
+
+        var applied: [SceneEffect] = []
+        for line in echo.lines {
+            // Re-parsed here rather than carried as an AST: the echo the user
+            // approved was TEXT, so the text is what runs. Carrying a parsed
+            // statement would let the two diverge.
+            guard let s = try? Canon.parse(line) else {
+                return Card(title: "Not understood", body: .error(line), chips: [])
+            }
+            applied.append(scene.apply(s, locale: locale))
+        }
+        var chips = [Chip(source: .computed, detail: "\(applied.count) statement(s)")]
+        if let m = echo.authoredWith {
+            chips.append(Chip(source: .authored, detail: m))
+        }
+        return Card(title: "Applied", body: .effects(applied), chips: chips)
+    }
+}

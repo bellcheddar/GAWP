@@ -34,7 +34,11 @@ let package = Package(
 
         // Style: OKLCH palette, ramps, legends. No dependencies — it is colour
         // maths and tables, needed by both the renderer and the UI.
-        .target(name: "GAWPStyle"),
+        // GAWPStyle holds Shell and Workspace as well as the palette, so it
+        // is the UI-structure module rather than pure colour. The command
+        // layer belongs here and its one invariant — no state change without
+        // a script line — is inherently grammar-coupled.
+        .target(name: "GAWPStyle", dependencies: ["GAWPGrammar"]),
 
         // Corpus: training-data generators. Lives in Swift so every target is
         // validated by the real parser rather than by a re-description of it.
@@ -59,7 +63,8 @@ let package = Package(
                     resources: [.copy("Fixtures")]),
         .testTarget(name: "GAWPMigrateTests", dependencies: ["GAWPMigrate"]),
         .testTarget(name: "GAWPDataTests", dependencies: ["GAWPData"]),
-        .testTarget(name: "GAWPStyleTests", dependencies: ["GAWPStyle"]),
+        .testTarget(name: "GAWPStyleTests",
+                    dependencies: ["GAWPStyle", "GAWPGrammar"]),
         .testTarget(name: "GAWPRenderTests", dependencies: ["GAWPRender"]),
         .testTarget(name: "GAWPCorpusTests", dependencies: ["GAWPCorpus"]),
         .testTarget(name: "GAWPEvalTests", dependencies: ["GAWPEval", "GAWPCorpus"]),
