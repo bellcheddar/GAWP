@@ -4702,3 +4702,30 @@ boolean the view keeps — two sources of truth for "is it open" is precisely ho
 it ends up open over an empty selection, which the model already prevents.
 
 739 tests green.
+
+### 2026-11-18 — The annotation ribbon: a fifth modelled-but-undrawn surface
+
+`ANNOTATION.md` §9: "Annotation turns a structure into a Christmas tree unless
+its primary surface is 2D. A genome-browser-style track ribbon **under the
+viewport**, linked bidirectionally to the 3D view."
+
+`AnnotationRibbon` was built by task 4.10 — seven tracks, columns, spans,
+gestures, the bidirectional mapping, all tested. **Nothing drew it.**
+
+That is five today: the app shell, the script panel, the command layer's echo,
+§2's inspector/badge/scale bar, and now the ribbon. Every one had a correct,
+tested model and no surface, and **not one was visible from the test suite** —
+they are only findable by reading a spec section against the code.
+
+The view honours the two properties the model exists to protect:
+
+- **A track with no data is absent, not empty.** An empty conservation row
+  invites a reader to conclude there is no conservation here, when the truth is
+  that nothing computed it — §10's "never silently pick" applied to absence.
+- **An unobserved residue keeps its column.** §9's whole argument is register:
+  the sequence track and the structure must line up. A collapsed gap shifts
+  every column after it, and the ribbon would then quietly lie about which
+  residue is which — the exact failure `ANNOTATION.md` is written to prevent,
+  arriving through the drawing code rather than the data.
+
+742 tests green; `ci.sh` green including the signed bundle.

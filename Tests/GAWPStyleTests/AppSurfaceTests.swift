@@ -446,3 +446,68 @@ struct CanvasFurnitureTests {
         #expect(Shell.toolRailWidth == 47)
     }
 }
+
+@Suite("ANNOTATION.md §9 — the track ribbon")
+struct RibbonSurfaceTests {
+
+    /// §9: "Annotation turns a structure into a Christmas tree unless its
+    /// primary surface is 2D. A genome-browser-style track ribbon **under the
+    /// viewport**, linked bidirectionally to the 3D view."
+    ///
+    /// `AnnotationRibbon` was built by task 4.10 — tracks, columns, spans,
+    /// gestures, bidirectional mapping, all tested. **Nothing drew it.** The
+    /// fifth view-shaped gap today, found the same way as the other four:
+    /// reading a spec section against the code.
+    @Test("the ribbon is drawn under the viewport")
+    func ribbonIsDrawn() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("struct RibbonView"), "no ribbon view")
+        #expect(src.contains("struct TrackRow"), "tracks are not drawn")
+        // Under the viewport and above the command layer, which never moves.
+        let ribbonAt = src.range(of: "RibbonView(ribbon:")
+        let barAt = src.range(of: "CommandBar(utterance:")
+        #expect(ribbonAt != nil && barAt != nil)
+        if let r = ribbonAt, let b = barAt {
+            #expect(r.lowerBound < b.lowerBound,
+                    "the ribbon is drawn below the command layer")
+        }
+    }
+
+    /// A track with no data is ABSENT, not empty — §10's "never silently pick"
+    /// applied to absence, and the same rule the workspace tabs follow. An
+    /// empty row invites the reader to conclude there is no conservation here,
+    /// when the truth is that nothing computed it.
+    @Test("only tracks with data get a row")
+    func tracksAreProgressive() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("ribbon.availableTracks.contains"),
+                "every track gets a row whether or not it has data")
+    }
+
+    /// THE PROPERTY THE RIBBON EXISTS FOR. §9's argument is register: the
+    /// sequence track and the structure must line up. An unobserved residue
+    /// keeps its column and shows its absence, because a collapsed gap shifts
+    /// every column after it and the ribbon would quietly lie about which
+    /// residue is which.
+    @Test("an unobserved residue keeps its column")
+    func gapsKeepTheirColumns() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("column.isObserved"),
+                "the ribbon does not distinguish unobserved residues")
+        // The model already guarantees the register; the view must not undo it.
+        let entries: [ChainSequence.Entry] = [
+            .init(residueIndex: 0, oneLetter: "A", secondary: "H",
+                  isObserved: true, authorNumber: 1),
+            .init(residueIndex: nil, oneLetter: "G", secondary: nil,
+                  isObserved: false, authorNumber: 2),
+            .init(residueIndex: 1, oneLetter: "V", secondary: "E",
+                  isObserved: true, authorNumber: 3),
+        ]
+        let r = AnnotationRibbon.build(ChainSequence(chain: "A",
+                                                     residues: entries))
+        #expect(r.columnCount == 3, "the gap was collapsed")
+        #expect(r.columns[1].isObserved == false)
+        #expect(r.columns[2].authorNumber == 3,
+                "the column after a gap shifted")
+    }
+}

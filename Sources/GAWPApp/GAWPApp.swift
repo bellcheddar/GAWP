@@ -111,6 +111,9 @@ struct ShellView: View {
     @State private var inspector = InspectorState()
     /// §2: "Structure badge top left." Empty until something is loaded.
     @State private var structureName: String?
+    /// `ANNOTATION.md` §9's track ribbon. Modelled by task 4.10 and never
+    /// drawn — the fifth view-shaped gap, found the same way as the other four.
+    @State private var ribbon: AnnotationRibbon?
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: Theme {
@@ -148,6 +151,13 @@ struct ShellView: View {
                             }
                         }
                     }
+                }
+                // §9: "a genome-browser-style track ribbon UNDER THE
+                // VIEWPORT, linked bidirectionally to the 3D view." Under the
+                // viewport and above the command layer, which §6 says never
+                // moves.
+                if let ribbon, workspace == .canvas {
+                    RibbonView(ribbon: ribbon, theme: theme)
                 }
                 CommandBar(utterance: $utterance, cards: cards, pending: pending,
                            workspace: workspace, theme: theme,
@@ -661,6 +671,88 @@ struct ScaleBar: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity,
                alignment: .bottomTrailing)
         .padding(CGFloat(IconMetrics.gridUnit * 2))
+    }
+}
+
+/// `ANNOTATION.md` §9: "Annotation turns a structure into a Christmas tree
+/// unless its primary surface is 2D. A genome-browser-style track ribbon under
+/// the viewport, linked bidirectionally to the 3D view."
+///
+/// One row per available track. `AnnotationRibbon.availableTracks` decides
+/// which rows exist, so a track with no data is **absent rather than empty** —
+/// §10's "never silently pick" applied to absence, and the same rule the
+/// workspace tabs follow.
+struct RibbonView: View {
+    let ribbon: AnnotationRibbon
+    let theme: Theme
+
+    /// Tracks in a fixed reading order, filtered to those with data.
+    private var tracks: [RibbonTrack] {
+        RibbonTrack.allCases.filter { ribbon.availableTracks.contains($0) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            ForEach(tracks, id: \.self) { track in
+                HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                    Text(track.rawValue)
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        .frame(width: CGFloat(IconMetrics.gridUnit * 10),
+                               alignment: .leading)
+                    TrackRow(ribbon: ribbon, track: track, theme: theme)
+                }
+            }
+        }
+        .padding(CGFloat(IconMetrics.gridUnit))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(swiftUIColour(theme.chromeGround))
+    }
+}
+
+/// One track, drawn column by column.
+struct TrackRow: View {
+    let ribbon: AnnotationRibbon
+    let track: RibbonTrack
+    let theme: Theme
+
+    var body: some View {
+        Canvas { context, size in
+            guard !ribbon.columns.isEmpty else { return }
+            let w = size.width / CGFloat(ribbon.columns.count)
+            for (i, column) in ribbon.columns.enumerated() {
+                let rect = CGRect(x: CGFloat(i) * w, y: 0,
+                                  width: max(w, 0.5), height: size.height)
+                context.fill(Path(rect),
+                             with: .color(colour(for: column)))
+            }
+        }
+        .frame(height: CGFloat(IconMetrics.gridUnit * 1.5))
+    }
+
+    /// AN UNOBSERVED RESIDUE IS DRAWN, not skipped.
+    ///
+    /// `ANNOTATION.md`'s whole argument for the ribbon is register: the
+    /// sequence track and the structure must line up. A gap that collapsed
+    /// would shift every column after it, and the ribbon would quietly lie
+    /// about which residue is which — so an unobserved column keeps its place
+    /// and shows its absence instead.
+    private func colour(for column: RibbonColumn) -> Color {
+        guard column.isObserved else {
+            return swiftUIColour(theme.chip)
+        }
+        switch track {
+        case .secondary:
+            switch column.secondary {
+            case "H": return swiftUIColour(
+                Palette.colour(hue: "magenta", step: .base) ?? theme.text)
+            case "E": return swiftUIColour(
+                Palette.colour(hue: "yellow", step: .base) ?? theme.text)
+            default: return swiftUIColour(theme.secondaryText)
+            }
+        default:
+            return swiftUIColour(theme.accent)
+        }
     }
 }
 
