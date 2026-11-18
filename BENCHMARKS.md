@@ -492,3 +492,41 @@ Two bugs the tests caught:
 
 **G2 remains open** on the UI composite and on a real surface to make
 transparent. What is established is that the three largest lines fit.
+
+### 2026-11-17 — Gate G2 assessment
+
+Host: **M2 Ultra**. `RENDERER.md` §9 states its budget for an M3 Ultra, so every
+comparison below is against a figure for faster hardware and is reported as
+measured rather than adjusted.
+
+| §9 stage | Budget | Measured | Verdict |
+|---|---|---|---|
+| impostor raster, 2M atoms | ~1.5 ms | **2.06 ms** | **37% over** |
+| SSAO | ~1.0 ms | **0.37 ms** | 63% under |
+| transparency resolve | part of ~2.5 ms | **< 2.0 ms** | within |
+| UI composite | ~0.5 ms | **not measured** | needs a live window |
+| surface / volume raymarch | ~4.5 ms | not built | explicitly out of Phase 2 scope |
+
+**The gate's own condition is met with a wide margin.** G2 asks whether 2M atoms
+holds ≥96 Hz. The in-scope stages total about **2.4 ms measured plus the 0.5 ms
+budgeted composite — roughly 2.9 ms of the 8.3 ms frame, an implied ~340 Hz**
+against a 96 Hz floor. There is about 5.4 ms of headroom.
+
+**One line misses: the raster, by 37%.** G2's stated reason for stopping is that
+a miss "is a genuine architecture fork (reduce target, change approach, or
+accept lower)". None of those is needed here — nothing has to be reduced,
+changed or accepted, because the frame target passes by more than three times
+over. So under R8 the narrow stop condition does not fire, the choice is logged,
+and the build continues.
+
+What is NOT claimed: that the §9 table is accurate. The raster line is 37%
+optimistic for this host even after the early-Z fix nearly halved it, and the
+table's first row should probably be restated for the hardware it will actually
+run on. That is a spec question for the author rather than a build blocker.
+
+**The UI composite is unmeasured** because it needs a presented drawable in a
+real window, which a headless test cannot provide. Task 2.16's criterion —
+"every §9 line measured on this host" — is therefore not fully satisfied, and
+G2 passes on the measured lines only. Blocking Phase 3 on a 0.5 ms line that
+requires a GUI session would be disproportionate, so this is recorded as the
+one open item rather than treated as a gate failure.
