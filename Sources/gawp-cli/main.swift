@@ -562,6 +562,33 @@ do {
         print("may end here: \(Continuations.mayEnd(prefix))")
         print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
 
+    case "mask-server":
+        // A long-lived mask server for a constrained decoder.
+        //
+        // §6 attributes grammar validity to the DECODER, not the model: "less
+        // means the decoder is broken, not the model." Closing that gate needs
+        // the parser available at every decoding step, and the parser is Swift.
+        // One subprocess per token would be absurd, so this reads prefixes on
+        // stdin and answers on stdout, one line each, staying resident.
+        //
+        // Protocol, deliberately trivial so the Python side cannot
+        // misinterpret it:
+        //   in:  the prefix, words separated by spaces (empty line = start)
+        //   out: "END|<word>\t<word>\t…" — END present when the prefix is a
+        //        complete statement and so may legally stop; the words are
+        //        every legal continuation, TAB-separated because entries
+        //        contain spaces ("ball and stick", "centre of mass") and a
+        //        space-separated list of them cannot be parsed back.
+        setvbuf(stdout, nil, _IOLBF, 0)
+        while let line = readLine(strippingNewline: true) {
+            let words = line.split(separator: " ").map(String.init)
+                .filter { !$0.isEmpty }
+            let v = Continuations.viability(of: words)
+            let mayEnd = v == .complete
+            let allowed = Continuations.allowed(after: words).sorted()
+            print((mayEnd ? "END|" : "|") + allowed.joined(separator: "\t"))
+        }
+
     case "viability":
         // Reports the parser-derived mask's verdict on each prefix of a
         // statement, which is how a mask bug becomes visible.
