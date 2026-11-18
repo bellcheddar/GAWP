@@ -3650,3 +3650,27 @@ Round 4 remains the shipping model. r5's two real failures are the generator ③
 allocation, which round 6 is retesting.
 
 660 tests green.
+
+### 2026-11-18 — Removed a dead scorer that would now disagree with the live one
+
+`ml/eval/exact_match.py` was the G1-era Python scorer. It is unreferenced by any
+script, Swift source or shell runner — checked across the whole tree — and git
+preserves it from commit `922b284`.
+
+It is removed because by today it had become a **trap rather than clutter**:
+
+- It scores `got == target` byte for byte, which is exactly the semantics
+  corrected this afternoon. Run now, it would report round 5's exact match as
+  98.43% and contradict the gate table, with nothing in it to say which number
+  to believe.
+- It reads the old chat-style `messages` format, not the `prompt`/`completion`
+  jsonl the splits now use, so it would need editing before it ran at all — and
+  anyone editing it would be reviving the wrong scorer.
+
+This is the "second implementation in Python" that `run_eval.sh`'s own note
+argues against: *"execution equivalence has to RUN statements against a
+structure, and a second implementation in Python would be a second thing to be
+wrong."* It was right about that. `gawp-cli eval` is the single authority, and
+G1's numbers are recorded above regardless.
+
+660 tests green, unchanged — nothing referenced it.
