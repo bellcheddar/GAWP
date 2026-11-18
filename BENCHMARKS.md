@@ -2335,3 +2335,47 @@ names the strategy, the sample count, whether it was denoised, whether the
 budget was met, and whether the geometry matches the settled image.
 
 587 tests green.
+
+### 2026-11-18 — Phase 4 tasks 4.14 and 4.15: materials, lighting, background
+
+**`Material` and `Lighting` already existed** from Phase 2's `STYLE.md` work,
+with the specular, roughness and transmission figures §6 implies — and the
+grammar already parses `show the protein as cartoon in waxy deep blue`. They
+are **extended** here rather than redeclared, which is the lesson from task
+4.8's `NumberingFrame`: I started a second declaration there too, and the
+existing one was strictly better.
+
+**What was actually missing is §6's acceptance criterion**, which is not the
+materials but this: "Tier A approximates ALL materials so the look stays
+CONTINUOUS rather than snapping when the camera settles." A viewer whose
+appearance jumps when the camera stops teaches the user to distrust what they
+are composing — which defeats the WYSIWYG promise §7 exists to make. So
+"continuous" is given a number (0.25 in normalised appearance terms, about
+where a change reads as a jump rather than as the image sharpening) and every
+material is asserted to stay inside it.
+
+Two design points:
+
+- **The roughness → highlight mapping is monotonic, not a lookup table.** A
+  table would permit an entry that contradicts its own material; monotonicity
+  makes "rougher means broader" unfalsifiable by construction, and a test walks
+  the materials in roughness order to confirm.
+- **Tier A cannot refract, so glass becomes transparency — and the gap is
+  measured rather than hidden.** An honest approximation, with the
+  discontinuity reported by the same function that polices every other
+  material.
+
+§6 singles out clay — "AO only, no specular — is the best material for reading
+shape and almost nobody knows to build it by hand" — so a test asserts zero
+specular survives into tier A, because clay that gains a highlight while
+composing stops being clay exactly when it is being used.
+
+**§7's resolution is two colours that are not alternatives.** "The figure's
+background is a property of the FIGURE, not the app." Modelling them as one
+value with a light/dark switch is precisely the bug §7 describes, because export
+then has to guess which the user meant — and that guess *is* the surprise at
+submission. So the chrome is an app-level constant, the ground is a figure
+field, and `isWYSIWYG` asserts the exported value is the composed one and never
+the chrome.
+
+596 tests green.
