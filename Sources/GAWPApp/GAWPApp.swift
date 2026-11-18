@@ -263,25 +263,25 @@ struct CanvasWorkspace: View {
             guard let r = try? ImpostorRenderer(),
                   let h = try? MetalLayerHost(device: r.device)
             else { return nil }
-            // A placeholder cloud until a structure is loaded. Real geometry
-            // arrives through the command layer, which is the only route that
-            // writes a script line — the viewport does not load files behind
-            // the script's back.
-            let count = 2000
-            guard let g = try? GPUGeometry(device: r.device, atomCount: count)
+            // NO GEOMETRY UNTIL A STRUCTURE IS LOADED.
+            //
+            // This held a synthetic 2,000-atom cloud so the viewport had
+            // something to draw, and that is exactly what `BUILD.md` R2
+            // forbids: "never return a plausible wrong answer. A missing
+            // feature must be LOUD." A blob that looks like a protein when
+            // nothing is loaded is the most plausible wrong answer available
+            // to a protein viewer — a user would reasonably believe their file
+            // had opened.
+            //
+            // An empty viewport is loud by absence. Real geometry arrives
+            // through the command layer, which is the only route that writes a
+            // script line; the viewport does not load files behind the
+            // script's back.
+            guard let g = try? GPUGeometry(device: r.device, atomCount: 0)
             else { return nil }
-            let cloud = RenderBenchmark.syntheticAssembly(atoms: count)
-            let p = g.positionRadius.contents()
-                .bindMemory(to: Float.self, capacity: count * 4)
-            for (i, a) in cloud.enumerated() {
-                p[i * 4] = a.0.x; p[i * 4 + 1] = a.0.y
-                p[i * 4 + 2] = a.0.z; p[i * 4 + 3] = a.1
-            }
-            g.write(colourIndices: [UInt8](repeating: 20, count: count))
-            g.write(visible: [Bool](repeating: true, count: count))
 
             var cam = Camera(isOrthographic: true)
-            cam.frame(centre: .zero, radius: 60)
+            cam.frame(centre: .zero, radius: 10)
             self.host = h
             self.renderer = r
             self.geometry = g

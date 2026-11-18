@@ -161,3 +161,36 @@ struct ToolIconTests {
         try AppSurfaceTests.code(at: "Sources/GAWPApp/ToolIcons.swift")
     }
 }
+
+@Suite("BUILD.md R2 — no silent stubs in the app")
+struct NoSilentStubsTests {
+
+    /// R2: "**No silent stubs.** Anything unimplemented `throws`/`fatalError`s
+    /// with a clear message. **Never return a plausible wrong answer.** A
+    /// missing feature must be loud."
+    ///
+    /// THE VIOLATION THIS CAUGHT WAS MINE. `CanvasWorkspace` built a synthetic
+    /// 2,000-atom cloud so the viewport had something to draw. A blob that
+    /// looks like a protein when nothing is loaded is the most plausible wrong
+    /// answer available to a protein viewer — a user would reasonably believe
+    /// their file had opened. An empty viewport is loud by absence.
+    @Test("the viewport draws nothing until a structure is loaded")
+    func noSyntheticGeometry() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let why = "the app fabricates geometry — R2 forbids a plausible "
+                + "wrong answer, and a fake protein is the most plausible one"
+        #expect(!src.contains("syntheticAssembly"), "\(why)")
+        #expect(!src.contains("syntheticShell"))
+        // Geometry is allocated empty; atoms arrive through the command layer.
+        #expect(src.contains("atomCount: 0"))
+    }
+
+    /// The v1.1 workspaces must say what they are rather than appear broken or
+    /// empty — loud, per R2, and reachable only when their data exists, per §3.
+    @Test("a v1.1 workspace names itself")
+    func futureWorkspacesAreLabelled() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("v1.1"),
+                "the deferred workspaces do not say they are deferred")
+    }
+}

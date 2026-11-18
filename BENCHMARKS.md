@@ -4434,3 +4434,31 @@ which is the habit this whole session kept rewarding.
 
 **All tasks 1.1–1.17, 2.x, 3.1–3.13 and 4.1–4.18 are complete and recorded.**
 721 tests green, working tree clean, 134 commits.
+
+### 2026-11-18 — An R2 violation, and it was mine
+
+`BUILD.md` R2: "**No silent stubs.** Anything unimplemented throws with a clear
+message. **Never return a plausible wrong answer.** A missing feature must be
+loud."
+
+Auditing the source against it found one violation, in code I wrote this
+afternoon: **`CanvasWorkspace` built a synthetic 2,000-atom cloud** so the
+viewport had something to draw.
+
+A blob that looks like a protein when nothing is loaded is **the most plausible
+wrong answer available to a protein viewer** — a user would reasonably believe
+their file had opened. An empty viewport is loud by absence, so the geometry is
+now allocated with zero atoms and real atoms arrive only through the command
+layer, which is the one route that writes a script line.
+
+Two tests: the app fabricates no geometry, and the v1.1 workspaces name
+themselves rather than appearing merely empty.
+
+Worth noting what this says about the earlier audits. Nothing in the specs'
+open-item lists was buildable — `INTERFACE.md` §9 is deferred work and design
+questions ("Vision Pro — deferred past v1", "figure compositor — needs its own
+study"), and the other specs carry no unimplemented markers. The one piece of
+real work left was **a rule I had read and then broken in the same session**,
+which is the kind of thing a sweep finds and a status report does not.
+
+723 tests green.
