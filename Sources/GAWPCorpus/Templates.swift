@@ -30,6 +30,14 @@ public enum Slot: String, Sendable, CaseIterable {
     case style, colour, hue, property, distance, entity, flag
     case structureName, selectionName, percent, axis, duration, size
     case measureKind, decoration, material, seconds, count
+    /// A B-factor sharpening amount, e.g. `-50 Å²`.
+    ///
+    /// Its own slot rather than reusing `size`, which yields a bare integer:
+    /// `sharpen the map by 50` does not parse, and a slot whose values only
+    /// sometimes produce legal statements would reintroduce the invalid-target
+    /// class that task 3.2's whole design — synthesise the target first — exists
+    /// to make impossible.
+    case bfactor
 }
 
 public struct Template: Sendable {
@@ -331,6 +339,31 @@ public enum Templates {
                      features: ["verb:show", "style:surface"]),
             Template(id: "show.surface.carve", pattern: "show the protein as surface in {colour}, {percent} transparent",
                      features: ["verb:show", "style:surface", "mod:transparency"]),
+
+            // `sharpen` and `slice` — SYMMETRY_MAPS.md §2.3's "further verbs",
+            // added to the grammar in Phase 4.
+            //
+            // THE CORPUS HAD NO TEMPLATES FOR EITHER. The grammar parses them
+            // and the exported automaton knows them, so `sharpen the map by
+            // -50 Å²` is a legal statement the model had never once been
+            // trained to produce. Phase 3's scope note excludes "volumes", so
+            // the omission was correct when the corpus was built and became a
+            // gap the moment Phase 4 added the verbs — nothing re-checked the
+            // templates against the grammar afterwards.
+            //
+            // Found by `vocabularyCoverage`, which was itself untested: the
+            // guard that answers "does generator ① exercise the grammar?"
+            // could not answer it, because nobody had asked.
+            Template(id: "sharpen.bare", pattern: "sharpen the map",
+                     features: ["verb:sharpen"]),
+            Template(id: "sharpen.by", pattern: "sharpen the map by {bfactor}",
+                     features: ["verb:sharpen", "mod:byAmount"]),
+            Template(id: "slice.bare", pattern: "slice the map",
+                     features: ["verb:slice"]),
+            Template(id: "slice.through", pattern: "slice the map through {ligand}",
+                     features: ["verb:slice", "mod:through"]),
+            Template(id: "slice.through.chain", pattern: "slice the map through chain {chain}",
+                     features: ["verb:slice", "mod:through"]),
         ]
     }
 

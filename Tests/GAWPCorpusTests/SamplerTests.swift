@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import GAWPGrammar
 @testable import GAWPCorpus
 
 @Suite("Sampler · splits and leakage")
@@ -482,5 +483,64 @@ struct CharacterBudgetTests {
                 "\(Sampler.characterBudget) leaves no room for the template")
         #expect(Sampler.characterBudget >= 300,
                 "\(Sampler.characterBudget) is tighter than the data needs")
+    }
+}
+
+@Suite("Template vocabulary coverage · the diversity guard")
+struct VocabularyCoverageTests {
+
+    /// `vocabularyCoverage` was untested, and it is the guard that answers
+    /// "does generator ① actually exercise the grammar, or only a corner of
+    /// it?" A corpus that drills one sentence shape trains one sentence shape,
+    /// which is the failure `BENCHMARKS.md` records from the first 400k run:
+    /// `residueRange` took nine tenths of it while `waterOfAccession`
+    /// contributed three examples.
+    @Test("every canonical verb appears in some template")
+    func everyVerbIsCovered() {
+        let counts = Templates.vocabularyCoverage()
+        #expect(!counts.isEmpty)
+        var missing: [String] = []
+        for verb in Verb.allCases {
+            // Multi-word verbs appear as their separate words in a pattern,
+            // so check the head word — the question is whether the verb is
+            // exercised at all, not how it is tokenised.
+            let head = verb.canonical.split(separator: " ")
+                .first.map(String.init) ?? verb.canonical
+            if counts[head] == nil { missing.append(verb.canonical) }
+        }
+        #expect(missing.isEmpty,
+                "no template exercises \(missing.sorted())")
+    }
+
+    /// Punctuation and bare numerals are pattern syntax, not vocabulary.
+    /// Counting them made the guard report noise, which is worse than not
+    /// having it — a diversity report nobody trusts gets ignored.
+    @Test("pattern syntax is not counted as vocabulary")
+    func syntaxIsNotVocabulary() {
+        let counts = Templates.vocabularyCoverage()
+        for noise in ["", ",", ".", ";", ":", "0", "5", "60", "4.5"] {
+            #expect(counts[noise] == nil,
+                    "\(noise.debugDescription) was counted as a word")
+        }
+        // And slot placeholders must not leak in as literal words.
+        for slot in Slot.allCases {
+            #expect(counts["{\(slot.rawValue)}"] == nil,
+                    "the \(slot.rawValue) placeholder was counted")
+        }
+    }
+
+    /// The report must be a real distribution, not a handful of words — if it
+    /// collapsed to a few entries the guard would pass while telling us
+    /// nothing.
+    @Test("coverage spans a real vocabulary, not a corner of it")
+    func coverageIsBroad() {
+        let counts = Templates.vocabularyCoverage()
+        #expect(counts.count > 30,
+                "only \(counts.count) distinct words across all templates")
+        // Common structural words should be well represented.
+        for word in ["show", "the", "as", "in"] {
+            #expect((counts[word] ?? 0) > 1,
+                    "\(word) appears in \(counts[word] ?? 0) template(s)")
+        }
     }
 }

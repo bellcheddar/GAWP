@@ -97,6 +97,15 @@ public struct Generator {
         case .axis: return pick(Self.axes)
         case .duration, .seconds: return String(Int.random(in: 2...10, using: &rng))
         case .size: return String(Int.random(in: 10...90, using: &rng))
+        // Sharpening is usually NEGATIVE (a B-factor subtraction that sharpens)
+        // and occasionally positive (blurring), so both signs are generated —
+        // a corpus that only ever showed one would teach the model that the
+        // other is illegal.
+        case .bfactor:
+            let magnitude = [20, 30, 40, 50, 60, 80, 100]
+                .randomElement(using: &rng) ?? 50
+            let sign = Int.random(in: 0...3, using: &rng) == 0 ? "" : "-"
+            return "\(sign)\(magnitude) Å²"
         case .measureKind: return pick(GrammarVocabulary.measureKinds)
         case .decoration: return pick(Self.decorations)
         case .material: return pick(GrammarVocabulary.materials)
