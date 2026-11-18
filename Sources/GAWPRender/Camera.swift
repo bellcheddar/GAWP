@@ -1,0 +1,197 @@
+// Camera (`RENDERER.md`, task 2.6).
+//
+// An orbit camera around a target point, which is what a structure viewer
+// actually needs: the molecule stays put and the viewer moves around it. A
+// free-flight camera is wrong for this domain — it lets the user get lost
+// inside a protein with no way back, which is a real and common PyMOL
+// experience.
+//
+// The projection is kept separate from the view so the renderer can swap one
+// without rebuilding the other, and both are plain value types so a camera
+// position is part of a figure's reproducible record rather than mouse state.
+
+import Foundation
+import simd
+
+public struct Camera: Sendable, Equatable {
+    /// The point the camera orbits and looks at.
+    public var target: SIMD3<Float>
+    /// Distance from the target.
+    public var distance: Float
+    /// Rotation, as a quaternion so there is no gimbal lock and no accumulated
+    /// Euler drift after a few thousand drags.
+    public var orientation: simd_quatf
+    /// Vertical field of view in degrees.
+    public var fieldOfView: Float
+    public var nearPlane: Float
+    public var farPlane: Float
+    /// True for an orthographic projection, which is what crystallographers
+    /// expect for a figure: parallel lines stay parallel and distances are
+    /// comparable across the image.
+    public var isOrthographic: Bool
+
+    public init(target: SIMD3<Float> = .zero, distance: Float = 50,
+                orientation: simd_quatf = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)),
+                fieldOfView: Float = 30, nearPlane: Float = 0.1,
+                farPlane: Float = 10000, isOrthographic: Bool = false) {
+        self.target = target
+        self.distance = max(distance, 0.001)
+        self.orientation = orientation
+        self.fieldOfView = fieldOfView
+        self.nearPlane = nearPlane
+        self.farPlane = farPlane
+        self.isOrthographic = isOrthographic
+    }
+
+    public static func == (a: Camera, b: Camera) -> Bool {
+        a.target == b.target && a.distance == b.distance
+            && a.orientation.vector == b.orientation.vector
+            && a.fieldOfView == b.fieldOfView && a.nearPlane == b.nearPlane
+            && a.farPlane == b.farPlane && a.isOrthographic == b.isOrthographic
+    }
+
+    /// Where the eye is, derived rather than stored, so target and orientation
+    /// cannot disagree with it.
+    public var eye: SIMD3<Float> {
+        target + simd_act(orientation, SIMD3<Float>(0, 0, distance))
+    }
+    public var forward: SIMD3<Float> { simd_normalize(target - eye) }
+    public var up: SIMD3<Float> { simd_act(orientation, SIMD3<Float>(0, 1, 0)) }
+    public var right: SIMD3<Float> { simd_act(orientation, SIMD3<Float>(1, 0, 0)) }
+
+    public var viewMatrix: simd_float4x4 {
+        let z = -forward                       // camera looks down -Z
+        let x = simd_normalize(simd_cross(up, z))
+        let y = simd_cross(z, x)
+        let e = eye
+        return simd_float4x4(columns: (
+            SIMD4(x.x, y.x, z.x, 0),
+            SIMD4(x.y, y.y, z.y, 0),
+            SIMD4(x.z, y.z, z.z, 0),
+            SIMD4(-simd_dot(x, e), -simd_dot(y, e), -simd_dot(z, e), 1)))
+    }
+
+    /// Metal's clip space has z in [0, 1], not OpenGL's [-1, 1], and view space
+    /// is right-handed looking down −Z. Both signs matter and neither fails
+    /// loudly: with the z row's sign flipped, every fragment lands outside the
+    /// clip volume and the frame comes back empty, which is what the first
+    /// version of this function did.
+    ///
+    /// Checked at both planes: a point at z = −near must give NDC z = 0, and a
+    /// point at z = −far must give NDC z = 1.
+    public func projectionMatrix(aspect: Float) -> simd_float4x4 {
+        let a = max(aspect, 0.0001)
+        let zr = max(farPlane - nearPlane, 1e-6)
+        if isOrthographic {
+            // Framed so an orthographic and a perspective camera at the same
+            // distance show the same extent, so toggling does not jump.
+            let h = distance * tan(fieldOfView * .pi / 360)
+            let w = h * a
+            return simd_float4x4(columns: (
+                SIMD4(1 / w, 0, 0, 0),
+                SIMD4(0, 1 / h, 0, 0),
+                SIMD4(0, 0, -1 / zr, 0),
+                SIMD4(0, 0, -nearPlane / zr, 1)))
+        }
+        let f = 1 / tan(fieldOfView * .pi / 360)
+        return simd_float4x4(columns: (
+            SIMD4(f / a, 0, 0, 0),
+            SIMD4(0, f, 0, 0),
+            SIMD4(0, 0, -farPlane / zr, -1),
+            SIMD4(0, 0, -farPlane * nearPlane / zr, 0)))
+    }
+
+    public func viewProjection(aspect: Float) -> simd_float4x4 {
+        projectionMatrix(aspect: aspect) * viewMatrix
+    }
+
+    // MARK: - navigation
+
+    /// Orbits by screen-space deltas in radians. Rotation is applied in the
+    /// camera's own frame, which is what makes a drag feel attached to the
+    /// molecule rather than to the world axes.
+    public mutating func orbit(dx: Float, dy: Float) {
+        let yaw = simd_quatf(angle: dx, axis: SIMD3(0, 1, 0))
+        let pitch = simd_quatf(angle: dy, axis: simd_normalize(right))
+        orientation = simd_normalize(pitch * yaw * orientation)
+    }
+
+    /// Pans in the camera plane. The distance scaling keeps a drag moving the
+    /// molecule the same number of pixels whatever the zoom level.
+    public mutating func pan(dx: Float, dy: Float) {
+        let scale = distance * tan(fieldOfView * .pi / 360)
+        target -= right * (dx * scale) - up * (dy * scale)
+    }
+
+    /// Multiplicative zoom, so each notch feels the same at every scale. An
+    /// additive zoom crawls when far away and overshoots when close.
+    public mutating func zoom(factor: Float) {
+        distance = max(0.01, distance * (factor <= 0 ? 1 : factor))
+    }
+
+    /// Frames a bounding sphere, which is what `look at` resolves to.
+    /// Padding is a fraction, so a 0.1 pad leaves 10% margin.
+    public mutating func frame(centre: SIMD3<Float>, radius: Float,
+                               padding: Float = 0.1) {
+        target = centre
+        let r = max(radius, 0.1) * (1 + padding)
+        distance = r / tan(fieldOfView * .pi / 360)
+        // Clip planes are set from the framed extent rather than left at
+        // defaults: a near plane of 0.1 against a 500 Å distance wastes almost
+        // all of the depth buffer and makes surfaces z-fight.
+        nearPlane = max(0.01, distance - r * 2)
+        farPlane = distance + r * 4
+    }
+
+    /// The bounding sphere of a set of points, for `frame`.
+    public static func boundingSphere(_ points: [SIMD4<Float>])
+        -> (centre: SIMD3<Float>, radius: Float) {
+        guard !points.isEmpty else { return (.zero, 1) }
+        var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+        for p in points {
+            let v = SIMD3(p.x, p.y, p.z)
+            // Include the atom's own radius, or the outermost atoms are clipped.
+            lo = simd_min(lo, v - SIMD3(repeating: p.w))
+            hi = simd_max(hi, v + SIMD3(repeating: p.w))
+        }
+        let centre = (lo + hi) / 2
+        var radius: Float = 0
+        for p in points {
+            let v = SIMD3(p.x, p.y, p.z)
+            radius = max(radius, simd_length(v - centre) + p.w)
+        }
+        return (centre, radius)
+    }
+}
+
+/// What the shaders need, laid out to match the Metal struct exactly.
+///
+/// `MemoryLayout` agreement is asserted in the tests rather than assumed: a
+/// mismatch here does not fail to compile, it draws garbage.
+public struct CameraUniforms: Sendable, Equatable {
+    public var viewProjection: simd_float4x4
+    public var view: simd_float4x4
+    /// The projection alone. The impostor vertex shader offsets the quad in
+    /// VIEW space and must then project that — it cannot use viewProjection,
+    /// which would apply the view transform a second time.
+    public var projection: simd_float4x4
+    public var eye: SIMD4<Float>
+    /// (width, height, 1/width, 1/height)
+    public var viewport: SIMD4<Float>
+    /// (near, far, isOrthographic, unused)
+    public var depthParams: SIMD4<Float>
+
+    public init(camera: Camera, width: Int, height: Int) {
+        let aspect = Float(width) / Float(max(height, 1))
+        viewProjection = camera.viewProjection(aspect: aspect)
+        view = camera.viewMatrix
+        projection = camera.projectionMatrix(aspect: aspect)
+        let e = camera.eye
+        eye = SIMD4(e.x, e.y, e.z, 1)
+        viewport = SIMD4(Float(width), Float(height),
+                         1 / Float(max(width, 1)), 1 / Float(max(height, 1)))
+        depthParams = SIMD4(camera.nearPlane, camera.farPlane,
+                            camera.isOrthographic ? 1 : 0, 0)
+    }
+}

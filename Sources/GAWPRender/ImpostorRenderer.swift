@@ -1,0 +1,196 @@
+// The impostor pipeline, and an offscreen path for testing it.
+//
+// Rendering to a texture rather than to a window is not a compromise here: the
+// properties task 2.2 has to prove — a circular silhouette at any zoom, true
+// per-fragment depth, no tessellation artifacts — are all properties of the
+// pixels, so reading the pixels back is the test. It also means the renderer is
+// exercised in CI with no display attached.
+
+import Foundation
+import Metal
+import simd
+import GAWPStyle
+
+public final class ImpostorRenderer {
+    public let device: MTLDevice
+    private let queue: MTLCommandQueue
+    private let pipeline: MTLRenderPipelineState
+    private let depthState: MTLDepthStencilState
+    private let palette: MTLTexture
+
+    public static let colourFormat = MTLPixelFormat.bgra8Unorm
+    public static let idFormat = MTLPixelFormat.r32Uint
+    public static let depthFormat = MTLPixelFormat.depth32Float
+
+    public init(device: MTLDevice? = nil) throws {
+        guard let device = device ?? MTLCreateSystemDefaultDevice() else {
+            throw GPUError.noDevice
+        }
+        self.device = device
+        guard let queue = device.makeCommandQueue() else {
+            throw RenderError.noCommandQueue
+        }
+        self.queue = queue
+
+        let library: MTLLibrary
+        do {
+            library = try device.makeLibrary(source: ImpostorShaders.source,
+                                             options: nil)
+        } catch {
+            // A shader compile error is a programming error, and the compiler's
+            // message is the only useful thing to report, so it is carried
+            // verbatim rather than summarised.
+            throw RenderError.shaderCompilation(String(describing: error))
+        }
+        guard let vfn = library.makeFunction(name: "impostor_vertex"),
+              let ffn = library.makeFunction(name: "impostor_fragment") else {
+            throw RenderError.missingShaderFunction
+        }
+
+        let desc = MTLRenderPipelineDescriptor()
+        desc.vertexFunction = vfn
+        desc.fragmentFunction = ffn
+        desc.colorAttachments[0].pixelFormat = Self.colourFormat
+        desc.colorAttachments[1].pixelFormat = Self.idFormat
+        desc.depthAttachmentPixelFormat = Self.depthFormat
+        pipeline = try device.makeRenderPipelineState(descriptor: desc)
+
+        let dd = MTLDepthStencilDescriptor()
+        // Impostors write their own depth, so the test must be less-than and
+        // writes must be enabled, or spheres do not occlude each other.
+        dd.depthCompareFunction = .less
+        dd.isDepthWriteEnabled = true
+        guard let ds = device.makeDepthStencilState(descriptor: dd) else {
+            throw RenderError.noDepthState
+        }
+        depthState = ds
+        palette = try PaletteTexture.make(device: device)
+    }
+
+    /// One rendered frame, read back.
+    public struct Frame: Sendable {
+        public let width: Int, height: Int
+        /// BGRA, 4 bytes per pixel.
+        public let colour: [UInt8]
+        /// Atom index + 1, or 0 where nothing was drawn.
+        public let ids: [UInt32]
+        /// Normalised device depth in [0, 1]; 1 where nothing was drawn.
+        public let depth: [Float]
+
+        public func id(x: Int, y: Int) -> UInt32 { ids[y * width + x] }
+        public func depth(x: Int, y: Int) -> Float { depth[y * width + x] }
+        public func isCovered(x: Int, y: Int) -> Bool { ids[y * width + x] != 0 }
+        public var coveredCount: Int { ids.lazy.filter { $0 != 0 }.count }
+        public func rgb(x: Int, y: Int) -> (r: UInt8, g: UInt8, b: UInt8) {
+            let i = (y * width + x) * 4
+            return (colour[i + 2], colour[i + 1], colour[i])   // BGRA
+        }
+    }
+
+    public func render(geometry: GPUGeometry, camera: Camera,
+                       width: Int, height: Int) throws -> Frame {
+        let colourTex = try texture(Self.colourFormat, width, height,
+                                    usage: [.renderTarget, .shaderRead])
+        let idTex = try texture(Self.idFormat, width, height,
+                                usage: [.renderTarget, .shaderRead])
+        let depthTex = try texture(Self.depthFormat, width, height,
+                                   usage: [.renderTarget])
+
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = colourTex
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1)
+        pass.colorAttachments[1].texture = idTex
+        pass.colorAttachments[1].loadAction = .clear
+        pass.colorAttachments[1].storeAction = .store
+        pass.colorAttachments[1].clearColor = MTLClearColorMake(0, 0, 0, 0)
+        pass.depthAttachment.texture = depthTex
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.storeAction = .store
+        pass.depthAttachment.clearDepth = 1.0
+
+        var uniforms = CameraUniforms(camera: camera, width: width, height: height)
+
+        guard let cmd = queue.makeCommandBuffer(),
+              let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
+            throw RenderError.noCommandQueue
+        }
+        enc.setRenderPipelineState(pipeline)
+        enc.setDepthStencilState(depthState)
+        enc.setVertexBuffer(geometry.positionRadius, offset: 0, index: 0)
+        enc.setVertexBuffer(geometry.colourIndex, offset: 0, index: 1)
+        enc.setVertexBuffer(geometry.visibility, offset: 0, index: 2)
+        enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
+                           index: 3)
+        enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
+        enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
+                             index: 3)
+        enc.setFragmentTexture(palette, index: 0)
+        if geometry.atomCount > 0 {
+            // One instance per atom, four vertices each. No index buffer and no
+            // geometry upload — this is the whole draw call for 2M atoms.
+            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
+                               vertexCount: 4, instanceCount: geometry.atomCount)
+        }
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+
+        if let e = cmd.error { throw RenderError.gpu(String(describing: e)) }
+
+        var colour = [UInt8](repeating: 0, count: width * height * 4)
+        var ids = [UInt32](repeating: 0, count: width * height)
+        var depth = [Float](repeating: 0, count: width * height)
+        let region = MTLRegionMake2D(0, 0, width, height)
+        colour.withUnsafeMutableBytes {
+            colourTex.getBytes($0.baseAddress!, bytesPerRow: width * 4,
+                               from: region, mipmapLevel: 0)
+        }
+        ids.withUnsafeMutableBytes {
+            idTex.getBytes($0.baseAddress!, bytesPerRow: width * 4,
+                           from: region, mipmapLevel: 0)
+        }
+        depth.withUnsafeMutableBytes {
+            depthTex.getBytes($0.baseAddress!, bytesPerRow: width * 4,
+                              from: region, mipmapLevel: 0)
+        }
+        return Frame(width: width, height: height, colour: colour,
+                     ids: ids, depth: depth)
+    }
+
+    private func texture(_ format: MTLPixelFormat, _ w: Int, _ h: Int,
+                         usage: MTLTextureUsage) throws -> MTLTexture {
+        let d = MTLTextureDescriptor()
+        d.pixelFormat = format
+        d.width = w
+        d.height = h
+        d.usage = usage
+        // Shared so the CPU can read the pixels back without a blit, same
+        // unified-memory argument as the geometry buffers.
+        d.storageMode = .shared
+        guard let t = device.makeTexture(descriptor: d) else {
+            throw GPUError.allocationFailed(bytes: w * h * 4)
+        }
+        return t
+    }
+}
+
+public enum RenderError: Error, CustomStringConvertible, Equatable {
+    case noCommandQueue
+    case shaderCompilation(String)
+    case missingShaderFunction
+    case noDepthState
+    case gpu(String)
+
+    public var description: String {
+        switch self {
+        case .noCommandQueue: "could not create a Metal command queue"
+        case .shaderCompilation(let m): "the impostor shaders did not compile:\n\(m)"
+        case .missingShaderFunction:
+            "the shader library has no impostor_vertex/impostor_fragment"
+        case .noDepthState: "could not create a depth-stencil state"
+        case .gpu(let m): "the GPU reported an error: \(m)"
+        }
+    }
+}

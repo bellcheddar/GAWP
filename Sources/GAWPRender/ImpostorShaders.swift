@@ -1,0 +1,179 @@
+// The impostor shaders (`RENDERER.md`, task 2.2).
+//
+// An atom is never a mesh. Each one is a screen-aligned quad whose fragment
+// shader solves the ray–sphere intersection analytically, writes the true
+// intersection depth, and derives the normal from the hit point. Three
+// consequences, which together are the argument of `RENDERER.md`:
+//
+//  - ~17 bytes per atom, because there is no vertex buffer to tessellate. A
+//    2M-atom assembly is 34 MB rather than gigabytes.
+//  - Perfect silhouettes at any zoom. A tessellated sphere shows facets once it
+//    fills the screen; an analytic one cannot, because there is no geometry to
+//    facet.
+//  - Correct intersection with other geometry for free, because the depth
+//    written is the real surface depth and not a flat quad's.
+//
+// Held as a string and compiled with `makeLibrary(source:)` rather than built
+// into a .metallib, which keeps it testable headless with no bundle and no
+// resource-copying build step — and the silhouette and depth properties are
+// exactly what needs a test.
+
+import Foundation
+
+public enum ImpostorShaders {
+
+    public static let source = #"""
+    #include <metal_stdlib>
+    using namespace metal;
+
+    struct CameraUniforms {
+        float4x4 viewProjection;
+        float4x4 view;
+        float4x4 projection;
+        float4   eye;
+        float4   viewport;      // w, h, 1/w, 1/h
+        float4   depthParams;   // near, far, orthographic, unused
+    };
+
+    struct ImpostorOut {
+        float4 position [[position]];
+        // Centre and radius in VIEW space. Solving there keeps the eye at the
+        // origin, so the ray needs no inverse matrix in the fragment shader.
+        float3 centreView;
+        float  radius;
+        float3 viewPos;         // this fragment's point on the quad, view space
+        uint   atomID;
+    };
+
+    // The quad is generated from the vertex id. No vertex buffer exists, so the
+    // only per-atom read is the 16-byte position+radius.
+    constant float2 kCorners[4] = {
+        float2(-1, -1), float2( 1, -1), float2(-1,  1), float2( 1,  1)
+    };
+
+    vertex ImpostorOut impostor_vertex(
+        uint vid                        [[vertex_id]],
+        uint iid                        [[instance_id]],
+        const device float4 *posRadius  [[buffer(0)]],
+        const device uchar  *visibility [[buffer(2)]],
+        constant CameraUniforms &cam    [[buffer(3)]])
+    {
+        ImpostorOut out;
+        float4 pr = posRadius[iid];
+        float3 centreView = (cam.view * float4(pr.xyz, 1.0)).xyz;
+        float  r = pr.w;
+
+        // A hidden atom collapses to a degenerate quad rather than being
+        // branched around: one bit per atom, no indirect draw, and nothing to
+        // rebuild when the user toggles `hide`.
+        bool visible = (visibility[iid >> 3] & (1u << (iid & 7u))) != 0;
+        if (!visible) { r = 0.0; }
+
+        // The quad must cover the silhouette, which under perspective is larger
+        // than the radius. Scaling by r alone clips the edges of near atoms.
+        // For a sphere at distance d the silhouette subtends r·d/sqrt(d²−r²).
+        float d = max(length(centreView), r * 1.001 + 1e-4);
+        float silhouette = (cam.depthParams.z > 0.5)
+            ? r
+            : r * d / sqrt(max(d * d - r * r, 1e-6));
+
+        // The quad sits at the sphere's NEAR SURFACE, not at its centre, and
+        // is clamped to the visible part of the silhouette. Both are
+        // correctness requirements rather than optimisations, and the 1000x
+        // zoom criterion of task 2.2 fails without either:
+        //
+        //  - At the centre depth, a quad is clipped away by tight near/far
+        //    planes even when the surface it represents is inside them. Tight
+        //    planes are exactly what Camera.frame sets in order to keep depth
+        //    precision, so the two features fought each other.
+        //  - At full silhouette size, a deeply zoomed quad projects to hundreds
+        //    of units in NDC, overruns the hardware guard band, and the
+        //    primitive is dropped entirely.
+        //
+        // Clamping stays exact because the fragment shader derives its ray from
+        // the interpolated view-space point, so a smaller quad still produces
+        // the correct ray for every pixel it covers.
+        bool ortho = cam.depthParams.z > 0.5;
+        float p00 = cam.projection[0][0];
+        float p11 = cam.projection[1][1];
+
+        float zq = centreView.z + r;          // nearest surface point, toward the eye
+        // Under perspective, covering the same screen extent on a nearer plane
+        // needs a proportionally smaller world size.
+        float scale = ortho ? 1.0 : abs(zq) / max(abs(centreView.z), 1e-6);
+        float2 cq = centreView.xy * scale;    // the centre, projected onto that plane
+        float halfExtent = silhouette * scale;   // `half` is a Metal type name
+
+        float2 limit = ortho
+            ? float2(1.0 / p00, 1.0 / p11)
+            : float2(abs(zq) / p00, abs(zq) / p11);
+        limit *= 1.05;                        // a margin for the silhouette edge
+
+        // Asymmetric bounds, so an atom whose centre is off-screen still draws
+        // whatever part of it is on-screen. Entirely off-screen collapses to a
+        // zero-area quad, which rasterises nothing with no branch and no
+        // indirect draw.
+        float2 lo = max(cq - halfExtent, -limit);
+        float2 hi = min(cq + halfExtent,  limit);
+        hi = max(hi, lo);
+
+        float2 corner = kCorners[vid];
+        float2 planar = mix(lo, hi, (corner + 1.0) * 0.5);
+        float3 offsetView = float3(planar, zq);
+
+        out.position   = cam.projection * float4(offsetView, 1.0);
+        out.centreView = centreView;
+        out.radius     = r;
+        out.viewPos    = offsetView;
+        out.atomID     = iid;
+        return out;
+    }
+
+    struct FragmentOut {
+        float4 colour [[color(0)]];
+        uint   atomID [[color(1)]];
+        float  depth  [[depth(any)]];
+    };
+
+    fragment FragmentOut impostor_fragment(
+        ImpostorOut in                  [[stage_in]],
+        const device uchar *colourIdx   [[buffer(1)]],
+        constant CameraUniforms &cam    [[buffer(3)]],
+        texture1d<float> palette        [[texture(0)]])
+    {
+        FragmentOut out;
+        if (in.radius <= 0.0) { discard_fragment(); }
+
+        bool ortho = cam.depthParams.z > 0.5;
+        float3 dir    = ortho ? float3(0.0, 0.0, -1.0) : normalize(in.viewPos);
+        float3 origin = ortho ? float3(in.viewPos.xy, 0.0) : float3(0.0);
+
+        // Analytic intersection. Nothing is tessellated, so nothing can facet.
+        float3 oc = origin - in.centreView;
+        float b = dot(oc, dir);
+        float c = dot(oc, oc) - in.radius * in.radius;
+        float disc = b * b - c;
+        if (disc < 0.0) { discard_fragment(); }   // outside the silhouette
+        float t = -b - sqrt(disc);                // near root
+        float3 hit = origin + dir * t;
+        float3 normal = normalize(hit - in.centreView);
+
+        // TRUE surface depth, not the quad's. This is what lets impostors
+        // intersect ribbons, surfaces and each other correctly.
+        float4 clip = cam.projection * float4(hit, 1.0);
+        out.depth = clip.z / clip.w;
+
+        float4 base = palette.read(uint(colourIdx[in.atomID]));
+
+        // Tier A lighting: Lambert plus ambient. The material model lands with
+        // tiers B and C (RENDERER.md), and tier A approximates it so the look
+        // stays continuous rather than snapping when the camera settles.
+        float3 light = normalize(float3(0.3, 0.5, 1.0));
+        float diffuse = max(dot(normal, light), 0.0);
+        out.colour = float4(base.rgb * (0.25 + 0.75 * diffuse), 1.0);
+        // 0 means "no atom", so the ID buffer can be cleared to zero.
+        out.atomID = in.atomID + 1u;
+        return out;
+    }
+    """#
+}
