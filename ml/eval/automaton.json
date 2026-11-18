@@ -74,6 +74,14 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "sharpen",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "slice",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "call that",
           "to" : "afterVerb"
         },
@@ -245,6 +253,26 @@
         },
         {
           "symbol" : "both",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the difference map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "difference map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "maps",
           "to" : "afterEntity"
         },
         {
@@ -555,6 +583,26 @@
         },
         {
           "symbol" : "both",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the difference map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "difference map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "maps",
           "to" : "afterEntity"
         },
         {
@@ -1660,7 +1708,12 @@
       "frame",
       "seeds",
       "classes",
-      "both"
+      "both",
+      "the map",
+      "the difference map",
+      "difference map",
+      "map",
+      "maps"
     ],
     "flags" : [
       "aromatic",
@@ -1790,6 +1843,8 @@
       "spin",
       "compute",
       "export",
+      "sharpen",
+      "slice",
       "call that",
       "call those",
       "work on"

@@ -3674,3 +3674,47 @@ wrong."* It was right about that. `gawp-cli eval` is the single authority, and
 G1's numbers are recorded above regardless.
 
 660 tests green, unchanged — nothing referenced it.
+
+### 2026-11-18 — The committed automaton had gone stale, and my test for it was wrong twice
+
+`ml/eval/automaton.json` was committed and **unreferenced**, and it had gone
+stale: `sharpen`, `slice`, `map`, `maps` and `difference map` — all Phase 4
+grammar additions — were missing. Task 1.14's criterion is "every corpus
+statement accepted", and a statement using any of those would have been
+**rejected by the file while being accepted by the parser.**
+
+Nothing noticed because the constrained decoder had moved to the mask-server,
+which consults the real parser. The automaton remains a Phase 1 deliverable and
+the baseline `ContinuationTests.automatonIsLoose` measures against, so the file
+has to stay honest even though nothing reads it daily — the same reason the dead
+G1-era scorer was removed rather than left lying about.
+
+Regenerated, with a sync test that fails if it drifts again.
+
+**Then my own test was wrong twice, in two different ways, and checking was the
+only way to find out.**
+
+**First wrong assumption: "every `Verb.allCases` canonical form opens the
+automaton."** It fails, and the automaton is right. `Verb.call.canonical` is the
+bare word `call`, which is **not a legal opening** — the grammar requires
+`call that` or `call those`, and the parser agrees. `Verb.allCases` is the enum,
+not the set of sayable openings.
+
+**Second wrong assumption: "every opening the parser offers must be reachable."**
+Also fails, and again **both sides were right.** `allowed(after: [])` is
+deliberately permissive — this file's own note says "a false `dead` costs
+language while a false `viablePrefix` costs only time" — so it offers
+`centre of mass`, but no statement begins there: the legal form is
+`measure the centre of mass of the protein`. The automaton excluding it is
+correct.
+
+So the test now checks **reachability through the parser** rather than against
+any list I assembled. That is the trap this file names elsewhere: "expecting it
+to be dead would have been testing my assumption rather than the grammar." I
+walked into it twice in one file, and the cost each time was one test run.
+
+The suite also now asserts the automaton stays **looser** than the parser — if
+that ever stops being true it could serve as the mask directly, which is task
+3.1's open question.
+
+663 tests green.
