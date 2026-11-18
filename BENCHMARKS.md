@@ -4462,3 +4462,36 @@ real work left was **a rule I had read and then broken in the same session**,
 which is the kind of thing a sweep finds and a status report does not.
 
 723 tests green.
+
+### 2026-11-18 — Running CI end to end found the bundle unsigned and uncovered
+
+Two findings from actually running `scripts/ci.sh` rather than assuming it.
+
+**Codesign was failing silently.** The bundler printed "note: ad-hoc signing
+failed; the app will still run locally" and carried on. The cause is one this
+file already records for `.build`: the repository lives under `~/Documents`,
+iCloud Drive syncs it, and every file acquires `com.apple.FinderInfo` and
+`com.apple.fileprovider.fpfs#P`. codesign refuses outright —
+
+```
+build/GAWP.app: resource fork, Finder information, or similar detritus not allowed
+```
+
+— and the bundler swallowed it. **The same cause reached the app bundle the
+moment there was one.** Now `xattr -cr` before signing, and the signature is
+*verified* rather than assumed: `signed (ad-hoc) and verified`.
+
+Stripped rather than worked around, because an unsigned bundle is a different
+artifact from a signed one and the difference should not depend on whether a
+sync daemon got there first.
+
+**CI never built the bundle.** `swift build` compiles `GAWPApp`, but only
+`bundle.sh` produces something macOS will give a window to, and only it
+exercises the strip-then-sign path. **A green CI that never built the thing a
+user launches is not green.** `ci.sh` now runs it.
+
+That is the second time today a check passed while not checking: the idempotence
+test that returned early in a clean checkout, and now a CI that compiled an
+executable nobody could launch.
+
+723 tests green; `ci.sh` green end to end including the bundle.

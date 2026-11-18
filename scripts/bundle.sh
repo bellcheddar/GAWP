@@ -45,9 +45,29 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# STRIP EXTENDED ATTRIBUTES BEFORE SIGNING.
+#
+# This repository lives under ~/Documents, which iCloud Drive syncs, so every
+# file it touches acquires `com.apple.FinderInfo` and
+# `com.apple.fileprovider.fpfs#P`. codesign refuses outright:
+#
+#   build/GAWP.app: resource fork, Finder information, or similar detritus
+#                   not allowed
+#
+# BENCHMARKS.md already records iCloud breaking codesign on `.build`; the same
+# cause reached the app bundle the moment there was one. Stripped rather than
+# worked around, because an unsigned bundle is a different artifact from a
+# signed one and the difference should not depend on whether a sync daemon got
+# there first.
+xattr -cr "$APP" 2>/dev/null || true
+
 # Ad-hoc signature. Enough for the window server and for running locally; a
 # distribution build needs a real identity, which is the user's decision.
-codesign --force --sign - "$APP" 2>/dev/null || \
+if codesign --force --sign - "$APP" 2>/dev/null; then
+  codesign --verify --strict "$APP" 2>/dev/null \
+    && echo "signed (ad-hoc) and verified"
+else
   echo "note: ad-hoc signing failed; the app will still run locally" >&2
+fi
 
 echo "built $APP"
