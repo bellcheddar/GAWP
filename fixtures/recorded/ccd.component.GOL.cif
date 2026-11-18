@@ -1,0 +1,30 @@
+data_GOL
+#
+_chem_comp.id                    GOL
+_chem_comp.name                  GLYCEROL
+_chem_comp.type                  non-polymer
+_chem_comp.formula               "C3 H8 O3"
+_chem_comp.formula_weight        92.094
+#
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+GOL C1 C
+GOL O1 O
+GOL C2 C
+GOL O2 O
+GOL C3 C
+GOL O3 O
+#
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+GOL C1 O1 SING
+GOL C1 C2 SING
+GOL C2 O2 SING
+GOL C2 C3 SING
+GOL C3 O3 SING
+#

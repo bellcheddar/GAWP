@@ -258,8 +258,65 @@ public enum Connectors {
         ],
         licence: "CC-BY 4.0", version: "v4")
 
+    /// The Chemical Component Dictionary — what a three-letter code means.
+    ///
+    /// Tier 0 because without it a ligand code is an opaque label: deciding
+    /// whether `GOL` is a fragment or a cryoprotectant (`ANNOTATION.md` §7)
+    /// needs the dictionary, and so does drawing a ligand with correct bond
+    /// orders.
+    public static let ccd = ConnectorManifest(
+        id: "ccd", name: "Chemical Component Dictionary", host: "files.rcsb.org",
+        endpoints: [
+            Endpoint(id: "component", path: "/ligands/view/{accession}.cif",
+                     kind: "ccd", egress: .accession),
+        ],
+        licence: "CC0 1.0", version: "2026-11")
+
+    /// EMDB — cryo-EM maps.
+    public static let emdb = ConnectorManifest(
+        id: "emdb", name: "EMDB", host: "ftp.ebi.ac.uk",
+        endpoints: [
+            Endpoint(id: "map",
+                     path: "/pub/databases/emdb/structures/{accession}/map/{accession}.map.gz",
+                     kind: "ccp4", egress: .accession),
+            Endpoint(id: "header",
+                     path: "/pub/databases/emdb/structures/{accession}/header/{accession}.xml",
+                     kind: "emdb-header", egress: .accession),
+        ],
+        licence: "CC0 1.0", version: "2026-11")
+
+    /// The local filesystem, declared as a connector rather than special-cased.
+    ///
+    /// `DATASOURCES.md` §4 lists it in tier 0 beside the remote sources, and
+    /// treating it as one keeps a single code path: a local file goes through
+    /// the same egress ledger as a fetch, where it records `.none`. That is
+    /// what makes the Network panel's silence TRUSTWORTHY — it is the absence
+    /// of entries in a ledger that sees everything, not the absence of a code
+    /// path that was never audited.
+    public static let localFilesystem = ConnectorManifest(
+        id: "local", name: "Local filesystem", host: "",
+        endpoints: [
+            // `.local` — the class Egress.swift already defines as "no
+            // outbound traffic at all: local compute, or a cache hit".
+            Endpoint(id: "file", path: "{accession}", kind: "any",
+                     egress: .local),
+        ],
+        licence: "n/a", version: "1",
+        hasLocalEquivalent: true)
+
     public static let all: [ConnectorManifest] =
-        [rcsb, rcsbModels, sifts, uniprot, alphafold]
+        [rcsb, rcsbModels, sifts, uniprot, alphafold, ccd, emdb,
+         localFilesystem]
+
+    /// `DATASOURCES.md` §4's v1 shipping set: "RCSB · PDBe + SIFTS ·
+    /// AlphaFold DB · CCD · EMDB · local filesystem".
+    ///
+    /// UniProt is deliberately ABSENT — §4 places it in v1.1, and the list is
+    /// the spec's rather than everything that happens to be implemented. A
+    /// tier that quietly grew to include whatever existed would stop being a
+    /// shipping decision.
+    public static let tier0: [ConnectorManifest] =
+        [rcsb, rcsbModels, sifts, alphafold, ccd, emdb, localFilesystem]
 
     public static func named(_ id: String) -> ConnectorManifest? {
         all.first { $0.id == id }

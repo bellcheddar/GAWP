@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<emd emdb_id="EMD-1234" version="3.0">
+  <admin>
+    <title>Recorded fixture for offline connector tests</title>
+  </admin>
+  <structure_determination_list>
+    <structure_determination>
+      <method>singleParticle</method>
+    </structure_determination>
+  </structure_determination_list>
+  <map>
+    <dimensions><col>64</col><row>64</row><sec>64</sec></dimensions>
+    <pixel_spacing><x units="A">1.06</x></pixel_spacing>
+    <contour_list>
+      <contour primary="true"><level>0.021</level></contour>
+    </contour_list>
+  </map>
+</emd>

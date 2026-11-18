@@ -2468,3 +2468,51 @@ for the same reason — ISO8601 drops sub-second precision and equality then
 fails.
 
 614 tests green.
+
+### 2026-11-18 — Phase 4 task 4.18: tier 0 connectors, offline
+
+`DATASOURCES.md` §4's v1 set is "RCSB · PDBe + SIFTS · AlphaFold DB · CCD ·
+EMDB · local filesystem · entity resolver with frozen cache". Phase 1 had built
+RCSB, SIFTS, AlphaFold and UniProt; this task adds **CCD, EMDB and the local
+filesystem**, and names the tier explicitly.
+
+**UniProt is deliberately excluded from `tier0`** even though it exists and
+works — §4 places it in v1.1. The list is the spec's shipping decision, not an
+inventory of what happens to be implemented, and a tier that quietly grew to
+include whatever was available would stop being a decision at all. A test
+asserts its absence.
+
+**The local filesystem is a connector rather than a special case.** §4 lists it
+beside the remote sources, and treating it as one keeps a single code path: a
+local file goes through the same egress ledger as a fetch, recording `.local`.
+That is what makes the Network panel's silence *trustworthy* — it is the absence
+of entries in a ledger that sees everything, not the absence of a code path
+nobody audited.
+
+**The privacy property is asserted, not assumed.** Tier 0 exists to get
+structures on screen, and every one of its endpoints asks about a *public*
+identifier — which reveals interest in a published entry and nothing about the
+user's own work. A test walks every tier 0 endpoint and requires
+`egress <= .accession`. By contrast UniProt's BLAST endpoint posts a sequence
+and is declared `.sequence`, which is part of why it is not tier 0.
+
+4.18's criterion is "all pass offline tests against recorded fixtures; egress
+ledger populated", so a `RecordedTransport` serves files instead of the network
+(`BUILD.md` R7) and **derives the request → file mapping from the manifest**
+rather than a per-test table. A manifest whose path or id changed therefore
+stops resolving, instead of continuing to pass against a stale mapping.
+
+Two further assertions, because §4's argument is that "retrofitting an egress
+audit is far harder than building it in, and it is the feature that passes a
+pharma security review":
+
+- **Every fetch appears in the ledger**, checked per connector rather than by
+  total count.
+- **A cache hit is recorded as `.local`, not as a second request** — which is
+  what makes the ledger's own counts meaningful rather than an upper bound.
+
+And the default fails *closed*: with no transport installed nothing is fetched,
+so forgetting to install one is an error rather than a silent fallback to the
+network.
+
+**Phase 4 complete: 4.1–4.18. 622 tests green.**
