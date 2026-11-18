@@ -4414,3 +4414,23 @@ clean-looking screenshot.
 
 **Python tells: eight of eight now checked**, five by value, two structurally
 *and* by eye, one by eye. 721 tests green.
+
+### 2026-11-18 — Both palettes inspected; the light one is correct
+
+`GAWPApp --screenshot … light` renders the chrome in the light palette: 93%
+grey chrome, dark text, the same seven glyphs legible against it. §7.2's claim —
+two palettes designed independently rather than one inverted — now holds
+**visually** as well as numerically (0 of 7 greys is the other's complement, and
+the depth ramp reverses direction).
+
+Icon contrast works in both: `secondaryText` is 42% on 93% chrome in light and
+66% on 14% in dark. Nothing further found.
+
+A final audit of every `BUILD.md` task against `BENCHMARKS.md` and the commit
+log initially reported ten Phase 1 tasks as unrecorded. **That was my grep, not
+the record** — the pattern `task 1.2` is narrower than how those entries were
+written, and 1.2 appears eleven times, 1.6 fifteen. Checked before reporting it,
+which is the habit this whole session kept rewarding.
+
+**All tasks 1.1–1.17, 2.x, 3.1–3.13 and 4.1–4.18 are complete and recorded.**
+721 tests green, working tree clean, 134 commits.
