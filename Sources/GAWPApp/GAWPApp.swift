@@ -102,6 +102,10 @@ struct ShellView: View {
     /// echoed **before anything runs**". This is §1's contract, and collapsing
     /// compile-and-run into one action quietly removed it.
     @State private var pending: CommandLayer.Echo?
+    /// §1: "Command layer: always present, docked bottom-centre. A layer, not a
+    /// mode. **⌘K in any workspace.**" The shortcut focuses the field; it does
+    /// not open or move anything, because the layer never moves.
+    @FocusState private var commandFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: Theme {
@@ -129,12 +133,22 @@ struct ShellView: View {
                     }
                 }
                 CommandBar(utterance: $utterance, cards: cards, pending: pending,
-                       workspace: workspace, theme: theme,
-                       onCompile: compile, onRun: run)
+                           workspace: workspace, theme: theme,
+                           focused: $commandFocused,
+                           onCompile: compile, onRun: run)
             }
         }
         .background(swiftUIColour(theme.chromeGround))
         .preferredColorScheme(nil)   // follow the system; both palettes exist
+        // ⌘K from ANY workspace, per §1. A zero-size button rather than a
+        // visible control, because §6 is explicit that the layer itself never
+        // moves and nothing should appear or disappear to serve a shortcut.
+        .background {
+            Button("") { commandFocused = true }
+                .keyboardShortcut("k", modifiers: .command)
+                .opacity(0)
+                .accessibilityLabel("Focus the command layer")
+        }
     }
 
     /// COMPILE ONLY. §6: "the compiled canonical script echoed **before
@@ -241,6 +255,7 @@ struct CommandBar: View {
     let pending: CommandLayer.Echo?
     let workspace: Workspace
     let theme: Theme
+    @FocusState.Binding var focused: Bool
     let onCompile: () -> Void
     let onRun: () -> Void
 
@@ -266,6 +281,7 @@ struct CommandBar: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: CGFloat(TypeScale.size(.body))))
                 .foregroundStyle(swiftUIColour(theme.text))
+                .focused($focused)
                 .onSubmit(onCompile)
                 .padding(CGFloat(IconMetrics.gridUnit))
                 .background(swiftUIColour(theme.glass))

@@ -326,3 +326,64 @@ struct CommandLayerSurfaceTests {
         #expect(src.contains("echo.isRunnable"))
     }
 }
+
+@Suite("INTERFACE.md §1 — the architecture's own requirements")
+struct ArchitectureTests {
+
+    /// §1: "Command layer: always present, docked bottom-centre. A layer, not a
+    /// mode. **⌘K in any workspace.**" §6 repeats it. There was no ⌘K binding
+    /// at all — the layer was always present, which is most of the requirement,
+    /// and unreachable from the keyboard, which is the half that makes it a
+    /// layer rather than a panel you click into.
+    @Test("the command layer is reachable with ⌘K")
+    func commandLayerHasItsShortcut() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("keyboardShortcut(\"k\", modifiers: .command)"),
+                "no ⌘K binding")
+        #expect(src.contains("FocusState"),
+                "⌘K has nothing to focus")
+        // It focuses rather than opens: §6 says the layer never moves.
+        #expect(src.contains("commandFocused = true"))
+    }
+
+    /// §1: workspaces are reached with ⌘1–4, and `Shell.canEnter` exists so a
+    /// shortcut for an absent workspace "does nothing rather than opening an
+    /// empty panel".
+    @Test("workspace shortcuts are ⌘1 through ⌘4")
+    func workspaceShortcuts() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("shortcutIndex"),
+                "the tabs do not use the spec's own ⌘1–4 numbering")
+        #expect(src.contains("modifiers: .command"))
+        // Canvas is index 1 and is always available — it is the shell, not a
+        // workspace you opt into.
+        #expect(Workspace.canvas.shortcutIndex == 1)
+        #expect(Shell.availableWorkspaces(.empty).contains(.canvas),
+                "Canvas is not always present")
+    }
+
+    /// §1.1's table, asserted directly: what is loaded decides what is shown.
+    /// A tab for data that does not exist is the "tree widget with disabled
+    /// rows" tell in another costume.
+    @Test("the tab list matches §1.1's table")
+    func progressiveTabsMatchTheSpec() {
+        // One crystal structure → Canvas · Script.
+        let oneStructure = SessionContents(hasStructure: true,
+                                           scriptStatementCount: 3)
+        #expect(Shell.availableWorkspaces(oneStructure) == [.canvas, .script])
+
+        // + a trajectory → + Timeline.
+        let withTrajectory = SessionContents(hasStructure: true,
+                                             scriptStatementCount: 3,
+                                             frameCount: 200)
+        #expect(Shell.availableWorkspaces(withTrajectory)
+                == [.canvas, .script, .timeline])
+
+        // A single frame is not a trajectory, so it earns no Timeline.
+        let singleFrame = SessionContents(hasStructure: true,
+                                          scriptStatementCount: 1,
+                                          frameCount: 1)
+        #expect(!Shell.availableWorkspaces(singleFrame).contains(.timeline),
+                "one frame is not a trajectory")
+    }
+}

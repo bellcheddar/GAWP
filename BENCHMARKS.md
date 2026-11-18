@@ -4651,3 +4651,27 @@ the structure instead. Third time today a source-scanning test matched something
 legitimate.
 
 732 tests green.
+
+### 2026-11-18 — §1's ⌘K, and what "always present" was hiding
+
+`INTERFACE.md` §1: "Command layer: **always present**, docked bottom-centre. A
+layer, not a mode. **⌘K in any workspace.**" §6 repeats it.
+
+There was no ⌘K binding at all. The layer *was* always present, which is most of
+the requirement — and it was unreachable from the keyboard, which is the half
+that makes it a **layer** rather than a panel you click into. Satisfying the
+visible part of a requirement while missing the part that gives it its meaning
+is the same failure as the script panel meeting §6 "by accident".
+
+Now ⌘K focuses the field from any workspace. It focuses rather than opens,
+because §6 is explicit that the layer never moves, and the binding is a
+zero-size button rather than a visible control so nothing appears or disappears
+to serve a shortcut.
+
+§1.1's table is now asserted directly rather than paraphrased: one crystal
+structure gives Canvas · Script; a trajectory adds Timeline; **a single frame
+does not**, because one frame is not a trajectory and a Timeline over it would
+be a tab for data that does not exist — the "tree widget with disabled rows"
+tell in another costume.
+
+735 tests green; `ci.sh` green including the signed bundle.
