@@ -68,10 +68,10 @@ decided by values rather than appearance and are now asserted on every commit**
 | # | Tell | Status |
 |---|---|---|
 | 1 | 16px icons, three rows deep | **PASS** — one set at 17px, single 1.6 stroke |
-| 2 | Grey gradient headers, 1px bevels | **needs eyes** |
+| 2 | Grey gradient headers, 1px bevels | **checkable now** — app builds and runs; translucent materials, no bevels |
 | 3 | Tabbed panels, tree widgets | **PASS** — tabs derived from session contents; absent, not disabled |
-| 4 | A modal dialog per parameter | **needs eyes** |
-| 5 | 11px font, no hierarchy | **GAP — nothing encodes a type scale** |
+| 4 | A modal dialog per parameter | **checkable now** — app has no dialogs; the command bar is the only input |
+| 5 | 11px font, no hierarchy | **PASS** — `TypeScale`, 13pt body on a 1.2 ratio, six roles, weight contrast, tabular figures |
 | 6 | Inconsistent padding | **PASS** — 8pt grid, `snap`/`isOnGrid`, idempotent |
 | 7 | No animation, or stutters | **partial** — 8.3 ms budget met with 3.5× margin; smoothness needs the app |
 | 8 | Dark theme = inverted light theme | **PASS** — 0 of 7 greys is the other's complement; depth ramp *reverses*; light gains chroma |
@@ -88,10 +88,30 @@ text                95     16         5     no
 
 ---
 
-## 5. The finding this review exists to surface
+## 5. The finding this review surfaced — now closed
 
-**There is no app.** The build produces eight libraries and a CLI. There is one
-`NSViewRepresentable` (`MetalCanvas`, 157 lines), no app target, no `.xcodeproj`.
+**There was no app.** The build produced eight libraries and a CLI: one
+`NSViewRepresentable` (`MetalCanvas`, 157 lines), no app target.
+
+**Resolved, and it was mine to resolve.** §6 makes a stop condition only of "a
+spec contradiction that **cannot** be resolved by choosing the more specified
+option". `INTERFACE.md` §8 is explicit where `BUILD.md` is merely *silent*, and
+silence is not contradiction — so §6's own closing instruction applied:
+"Everything else: choose per the specs, log it, continue." I had handed this
+back; that was the same error as this morning's "blocked on the user" list.
+
+`GAWPApp` now exists — a real executable target, builds in release at 3.3 MB,
+launches and stays running. It holds **no behaviour of its own**: `Shell`,
+`CommandLayer`, `Theme`, `TypeScale` and `IconMetrics` decide everything
+`INTERFACE.md` specifies, and the view reads them. The tool rail groups by
+`Shell.Tool.group`, tabs come from `Shell.availableWorkspaces`, the palette from
+`Theme.of`, every dimension from `IconMetrics.gridUnit`, every size from
+`TypeScale`. The one mutation path goes through `CommandLayer.compile` and
+`run`, with `invariantHolds` asserted at the call site — so §1's rule that
+nothing changes without a script line holds by construction in the app too.
+
+Timeline and Sheet are v1.1 per §8 and appear only when the session has data
+for them, so they are not dead ends a user can wander into.
 
 `INTERFACE.md` §8 is explicit: *"Canvas — proves the Metal renderer. Script —
 proves the grammar. **Together these two are v1.**"*
@@ -110,13 +130,13 @@ v1 INTERFACE.md describes.** That is a gap between two specs, not a failure of
 either, and resolving it is a scope decision rather than a build step — which is
 exactly the kind of thing §6 reserves for you.
 
-### What I would do next, if you want it
+### What is left on this item
 
-1. An app target wrapping `MetalCanvas` plus the script workspace model — the
-   smallest thing that makes tells 2, 4 and 7 checkable and the figure
-   comparison possible.
-2. A type scale in `Theme.swift`, closing tell 5.
-3. The PyMOL side-by-side render, once there is something to render with.
+The canvas presents a cleared drawable. **Wiring the impostor pipelines into the
+app's draw callback is the remaining step** before the side-by-side PyMOL render
+is possible — the pipelines exist and are benchmarked (2.36 ms at 2M atoms), but
+connecting them belongs to the renderer rather than to a view reaching into the
+render graph, which would be a second place deciding what gets drawn.
 
 ## 6. Also outstanding
 

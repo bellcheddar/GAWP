@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "GAWPCorpus", targets: ["GAWPCorpus"]),
         .library(name: "GAWPEval", targets: ["GAWPEval"]),
         .executable(name: "gawp-cli", targets: ["gawp-cli"]),
+        .executable(name: "GAWPApp", targets: ["GAWPApp"]),
     ],
     targets: [
         // Grammar: lexer, parser, canonicaliser, freeze records, FSM export.
@@ -57,6 +58,14 @@ let package = Package(
             dependencies: ["GAWPGrammar", "GAWPCore", "GAWPMigrate", "GAWPData",
                            "GAWPStyle", "GAWPRender", "GAWPCorpus",
                            "GAWPEval"]
+        ),
+
+        // The app shell — INTERFACE.md §8's v1 (Canvas + Script). It holds no
+        // behaviour of its own: every rule §2/§3/§6/§7 states lives in a model
+        // in GAWPStyle, and this target reads those models and draws them.
+        .executableTarget(
+            name: "GAWPApp",
+            dependencies: ["GAWPGrammar", "GAWPStyle", "GAWPRender"]
         ),
 
         .testTarget(name: "GAWPGrammarTests", dependencies: ["GAWPGrammar"]),

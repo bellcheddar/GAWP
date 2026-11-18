@@ -4202,3 +4202,42 @@ reserves for the user. It is also why two tells and the visual half of the figur
 comparison are outstanding: there is nothing to look at.
 
 704 tests green.
+
+### 2026-11-18 — The app exists, and it was mine to build
+
+**I handed the app-shell question back and should not have.** §6 makes a stop
+condition only of "a spec contradiction that **cannot** be resolved by choosing
+the more specified option". `INTERFACE.md` §8 is explicit — "Canvas … Script …
+together these two are v1" — where `BUILD.md` is merely *silent*, and **silence
+is not contradiction.** §6's own closing line applied: "Everything else: choose
+per the specs, log it, continue."
+
+That is the same error as this morning's "blocked on the user" list, in a
+different costume: treating a scope question as needing permission when the
+authorisation text resolves it. Twice in one day, and both times the stop hook
+caught it rather than my own reading.
+
+**`GAWPApp` now exists.** A real executable target, 3.3 MB in release, launches
+and stays running with no errors.
+
+It holds **no behaviour of its own**, which is the design rule the existing
+models earned: `Shell` groups the tool rail, `Shell.availableWorkspaces` decides
+the tabs, `Theme.of` selects the palette, `IconMetrics.gridUnit` sets every
+dimension, `TypeScale` every size. The one mutation path runs through
+`CommandLayer.compile` and `run` with `invariantHolds` asserted at the call site,
+so §1's rule — nothing changes without a script line — holds by construction in
+the app and not merely in the model.
+
+**Tell 5 is closed too.** `TypeScale`: 13pt body (not 11 — §7.3 names "11px
+system font" as the tell) on a 1.2 minor third, six roles, each distinct in size
+or weight. A **scale**, not a table of sizes: the steps are computed ratios, so
+the hierarchy survives someone changing the base, and a test checks the
+arithmetic rather than the values. `emphasis` is the proof the two axes are
+independent — same size as body, heavier — which is what §7.1 means by "weight
+contrast" rather than just "a scale".
+
+The Python tells now stand at **six of eight asserted mechanically, two
+checkable by eye on a running app**, against five/three before and five/two-plus-
+a-gap this morning.
+
+708 tests green.

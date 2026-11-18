@@ -139,6 +139,61 @@ public struct Theme: Sendable, Equatable {
 /// "toolbars of 16px icons stacked three rows deep" as the first Python tell,
 /// and the defence against it creeping back is that there is exactly one size
 /// and one stroke width and they are constants rather than per-call arguments.
+/// The type scale — `INTERFACE.md` §7.1: "A real type scale with weight
+/// contrast. `font-variant-numeric: tabular-nums` on every number."
+///
+/// Closes §7.3's tell 5, "11px system font, no hierarchy". Nothing encoded a
+/// scale before, which meant the tell could only be checked by eye on an app
+/// that does not exist yet — so the one visual decision §7.1 states in words
+/// had no representation in the code at all.
+///
+/// A scale, not a list of sizes: each step is a fixed ratio from the body
+/// size, so the hierarchy survives someone changing the base. 1.2 (minor
+/// third) because a protein viewer's chrome needs many steps close together
+/// rather than a few dramatic ones — a 1.414 scale reaches 32pt by the third
+/// heading and a dense inspector has nowhere left to go.
+public enum TypeScale {
+    /// The body size. Not 11: §7.3 names "11px system font" as the tell.
+    public static let body: Float = 13
+    /// Minor third.
+    public static let ratio: Float = 1.2
+
+    public enum Role: String, Sendable, CaseIterable {
+        case caption, secondary, body, emphasis, title, display
+    }
+
+    /// Steps from the body size, so changing `body` moves the whole scale.
+    public static func size(_ role: Role) -> Float {
+        switch role {
+        case .caption:   body / (ratio * ratio)     // ~9
+        case .secondary: body / ratio               // ~11
+        case .body:      body                       // 13
+        case .emphasis:  body                       // same size, more weight
+        case .title:     body * ratio               // ~16
+        case .display:   body * ratio * ratio       // ~19
+        }
+    }
+
+    /// WEIGHT CONTRAST, which is the half of §7.1 that a size scale alone does
+    /// not provide. `emphasis` is the proof the two axes are independent: the
+    /// same size as body, heavier — hierarchy without taking more space, which
+    /// is what a dense inspector needs.
+    public static func weight(_ role: Role) -> Int {
+        switch role {
+        case .caption, .secondary: 400
+        case .body: 400
+        case .emphasis: 600
+        case .title: 600
+        case .display: 700
+        }
+    }
+
+    /// §7.1: "tabular-nums on every number." Not a preference — a column of
+    /// residue numbers that shifts as digits change is unreadable, and a
+    /// B-factor that jitters while a slider moves looks like a bug.
+    public static let tabularFigures = true
+}
+
 public enum IconMetrics {
     public static let size: Float = 17
     public static let strokeWidth: Float = 1.6

@@ -116,3 +116,67 @@ struct PythonTellsTests {
     /// would be the wrong trade; recording where it IS checked is the right
     /// one.
 }
+
+@Suite("The type scale · INTERFACE.md §7.1, closing tell 5")
+struct TypeScaleTests {
+
+    /// Tell 5 — "11px system font, no hierarchy" → "real type scale with
+    /// weight contrast". **Nothing encoded a scale**, so the one visual
+    /// decision §7.1 states in words had no representation in the code: it
+    /// could only be checked by eye, on an app that did not exist.
+    @Test("there is a real scale, and it is not the 11px tell")
+    func scaleExistsAndIsNotTheTell() {
+        #expect(TypeScale.body == 13, "\(TypeScale.body) is the body size")
+        #expect(TypeScale.body != 11, "11px is the tell verbatim")
+        #expect(TypeScale.ratio > 1, "a ratio of \(TypeScale.ratio) is no scale")
+        // Six roles, every one distinct in size or weight — a scale whose
+        // steps collapsed would be a list of names, not a hierarchy.
+        let pairs = Set(TypeScale.Role.allCases.map {
+            "\(TypeScale.size($0))/\(TypeScale.weight($0))"
+        })
+        let steps = "\(pairs.count) distinct steps for "
+                  + "\(TypeScale.Role.allCases.count) roles"
+        #expect(pairs.count == TypeScale.Role.allCases.count, "\(steps)")
+    }
+
+    /// A SCALE, not a table: each step is a fixed ratio from the body size, so
+    /// the hierarchy survives someone changing the base. Checked by changing
+    /// nothing and verifying the arithmetic actually holds — a table of
+    /// hard-coded sizes would pass the test above and fail this one.
+    @Test("the steps really are ratios of the body size")
+    func stepsAreRatios() {
+        let r = TypeScale.ratio, b = TypeScale.body
+        #expect(abs(TypeScale.size(.title) - b * r) < 0.01)
+        #expect(abs(TypeScale.size(.display) - b * r * r) < 0.01)
+        #expect(abs(TypeScale.size(.secondary) - b / r) < 0.01)
+        #expect(abs(TypeScale.size(.caption) - b / (r * r)) < 0.01)
+        // Monotonic, or "larger" would not mean larger.
+        let ordered: [TypeScale.Role] = [.caption, .secondary, .body, .title,
+                                         .display]
+        for (a, c) in zip(ordered, ordered.dropFirst()) {
+            #expect(TypeScale.size(a) < TypeScale.size(c),
+                    "\(a) is not smaller than \(c)")
+        }
+    }
+
+    /// WEIGHT CONTRAST is the half a size scale does not provide, and
+    /// `emphasis` is the proof the two axes are independent: the same size as
+    /// body, heavier. Hierarchy without taking more space, which is what a
+    /// dense inspector needs — and what §7.1 means by "weight contrast"
+    /// rather than just "a scale".
+    @Test("emphasis is weight, not size")
+    func emphasisIsWeightOnly() {
+        #expect(TypeScale.size(.emphasis) == TypeScale.size(.body),
+                "emphasis changed size; it should change weight")
+        #expect(TypeScale.weight(.emphasis) > TypeScale.weight(.body),
+                "emphasis is not heavier than body")
+    }
+
+    /// §7.1: "tabular-nums on every number." Not a preference — a column of
+    /// residue numbers that shifts as digits change is unreadable, and a
+    /// B-factor that jitters while a slider moves looks like a bug.
+    @Test("tabular figures are on")
+    func tabularFigures() {
+        #expect(TypeScale.tabularFigures)
+    }
+}

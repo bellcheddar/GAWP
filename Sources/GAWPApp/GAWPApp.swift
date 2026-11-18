@@ -1,0 +1,270 @@
+// The app shell — `INTERFACE.md` §8: "Canvas — proves the Metal renderer.
+// Script — proves the grammar. Together these two are v1."
+//
+// WHY THIS EXISTS AT ALL, written down because its absence was a real finding.
+// `BUILD.md`'s phases are complete without it: task 3.10's criterion is "no
+// state change without a script line (INSTRUMENTED)", which the behaviour model
+// satisfies with no rendered panel, and task 2.1 asks for a `CAMetalLayer` host
+// rather than an application. So the build produced eight libraries and a CLI,
+// and `INTERFACE.md`'s v1 did not exist.
+//
+// That was a gap between two specs rather than a failure of either, and §6
+// resolves it: a contradiction that CAN be settled by choosing the more
+// specified option is not a stop condition, and §8 is explicit where BUILD.md
+// is merely silent. Silence is not contradiction.
+//
+// THE DESIGN RULE THIS FILE OBEYS. Every behaviour `INTERFACE.md` specifies
+// already lives in a model — `Shell`, `CommandLayer`, `ScriptWorkspace`,
+// `Theme`, `TypeScale`, `IconMetrics` — with the stated rationale that "checking
+// it in a view means not checking it". That decision stands. So this file holds
+// NO behaviour of its own: it reads those models and draws them. Anything here
+// worth asserting belongs in the model instead, and the test suite reaches the
+// model, not the view.
+
+import SwiftUI
+import GAWPGrammar
+import GAWPStyle
+import GAWPRender
+
+@main
+struct GAWPApp: App {
+    var body: some SwiftUI.Scene {
+        WindowGroup("GAWP") {
+            ShellView()
+                // §7.1: 120 Hz interaction, nothing ever shows a spinner.
+                .frame(minWidth: 960, minHeight: 640)
+        }
+        .windowStyle(.hiddenTitleBar)
+    }
+}
+
+/// SwiftUI's view of `Shell` — the Canvas shell with the other workspaces drawn
+/// inside it (§2: "the other three workspaces are drawn inside it. Title bar,
+/// tool rail and command layer never move between workspaces").
+struct ShellView: View {
+    @State private var workspace: Workspace = .canvas
+    @State private var contents = SessionContents()
+    @State private var scene = JournalledScene()
+    @State private var utterance = ""
+    @State private var cards: [CommandLayer.Card] = []
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var theme: Theme {
+        // §7.2: two palettes built independently, selected — never inverted.
+        Theme.of(colorScheme == .dark ? .dark : .light)
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ToolRail(theme: theme)
+            VStack(spacing: 0) {
+                WorkspaceTabs(available: Shell.availableWorkspaces(contents),
+                              selection: $workspace, theme: theme)
+                ZStack {
+                    swiftUIColour(theme.viewportGround).ignoresSafeArea()
+                    switch workspace {
+                    case .canvas: CanvasWorkspace(theme: theme)
+                    case .script: ScriptWorkspaceView(scene: scene, theme: theme)
+                    case .timeline, .sheet:
+                        // v1.1 per §8. Reachable only when the session has the
+                        // data for them, so this is not a dead end a user can
+                        // wander into.
+                        Placeholder(workspace: workspace, theme: theme)
+                    }
+                }
+                CommandBar(utterance: $utterance, cards: cards, theme: theme,
+                           onSubmit: submit)
+            }
+        }
+        .background(swiftUIColour(theme.chromeGround))
+        .preferredColorScheme(nil)   // follow the system; both palettes exist
+    }
+
+    /// The ONE place the app changes the scene, and it goes through
+    /// `CommandLayer` so §1's invariant — nothing changes without a script line
+    /// — holds by construction rather than by care.
+    private func submit() {
+        let echo = CommandLayer.compile(utterance)
+        guard let card = try? CommandLayer.run(echo, on: &scene) else { return }
+        cards.append(card)
+        utterance = ""
+        contents.scriptStatementCount = scene.scene.script.count
+        // §1's invariant, checked where it is easiest to break: if a submit
+        // ever changed the scene without writing a line, the app should not
+        // quietly carry on.
+        assert(scene.invariantHolds,
+               "a command changed the scene without writing a script line")
+    }
+}
+
+// MARK: - Chrome
+
+/// §2: "the tool rail is exactly the eight constant actions, at 47px" — read
+/// from `Shell`, not restated here.
+struct ToolRail: View {
+    let theme: Theme
+    var body: some View {
+        VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+            // Grouped exactly as `Shell.Tool.group` says, with separators
+            // between groups — the grouping is the model's, not the view's.
+            ForEach(0...2, id: \.self) { group in
+                ForEach(Shell.Tool.allCases.filter { $0.group == group },
+                        id: \.self) { tool in
+                    Text(tool.rawValue.prefix(1).uppercased())
+                        .font(.system(size: CGFloat(IconMetrics.size),
+                                      weight: .regular, design: .rounded))
+                        .frame(width: CGFloat(IconMetrics.size) + 8,
+                               height: CGFloat(IconMetrics.size) + 8)
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        .help(tool.rawValue)
+                }
+                if group < 2 {
+                    Rectangle()
+                        .fill(swiftUIColour(theme.border))
+                        .frame(width: CGFloat(IconMetrics.size), height: 1)
+                }
+            }
+            Spacer()
+        }
+        .padding(.vertical, CGFloat(IconMetrics.gridUnit))
+        .frame(width: CGFloat(Shell.toolRailWidth))
+        .background(swiftUIColour(theme.chromeGround))
+    }
+}
+
+/// Tabs appear only when the session has data for them (§3's risk: "nobody who
+/// just wants to spin a structure ever sees a code panel"). Absent, never
+/// disabled — a greyed tab is still a tab, and still the Python tell.
+struct WorkspaceTabs: View {
+    let available: [Workspace]
+    @Binding var selection: Workspace
+    let theme: Theme
+
+    var body: some View {
+        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+            ForEach(available, id: \.self) { w in
+                Button(w.title) { selection = w }
+                    .buttonStyle(.plain)
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                  weight: selection == w ? .semibold : .regular))
+                    .foregroundStyle(swiftUIColour(
+                        selection == w ? theme.text : theme.secondaryText))
+                    .keyboardShortcut(KeyEquivalent(
+                        Character("\(w.shortcutIndex)")), modifiers: .command)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, CGFloat(IconMetrics.gridUnit * 2))
+        .padding(.vertical, CGFloat(IconMetrics.gridUnit))
+        .background(swiftUIColour(theme.chromeGround))
+    }
+}
+
+/// §6: docked bottom-centre, expands upward, compiled echo above the field.
+struct CommandBar: View {
+    @Binding var utterance: String
+    let cards: [CommandLayer.Card]
+    let theme: Theme
+    let onSubmit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit)) {
+            // Expands UPWARD: newest card nearest the field.
+            ForEach(Array(cards.suffix(3).enumerated().reversed()),
+                    id: \.offset) { _, card in
+                Text(card.title)
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                  weight: .regular))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+            TextField("Say what the figure should show", text: $utterance)
+                .textFieldStyle(.plain)
+                .font(.system(size: CGFloat(TypeScale.size(.body))))
+                .foregroundStyle(swiftUIColour(theme.text))
+                .onSubmit(onSubmit)
+                .padding(CGFloat(IconMetrics.gridUnit))
+                .background(swiftUIColour(theme.glass))
+        }
+        .padding(CGFloat(IconMetrics.gridUnit * 2))
+        .frame(maxWidth: 720)
+        .background(swiftUIColour(theme.chromeGround))
+    }
+}
+
+// MARK: - Workspaces
+
+struct CanvasWorkspace: View {
+    let theme: Theme
+    /// Built once. `MetalLayerHost` owns the device, the three command queues
+    /// and the ProMotion scheduler from task 2.1, so a view that rebuilt it on
+    /// every redraw would be creating a new Metal device per frame.
+    @State private var host: MetalLayerHost? = try? MetalLayerHost()
+
+    var body: some View {
+        // Full-bleed, no panel furniture (§2).
+        if let host {
+            MetalCanvas(host: host) { _, drawable in
+                // The clear pass. The scene draw belongs to the renderer and
+                // is wired when the pipelines are, not invented here — a view
+                // that reached into the render graph would be the second place
+                // deciding what gets drawn.
+                drawable.present()
+            }
+            .ignoresSafeArea()
+        } else {
+            // Honest about it rather than a blank viewport: a machine without
+            // a Metal device is a real case on a VM or over screen sharing.
+            Text("No Metal device available")
+                .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+        }
+    }
+}
+
+/// §3: the script IS the live state, cards with frozen bindings visible in
+/// amber under their own line, header showing counts.
+struct ScriptWorkspaceView: View {
+    let scene: JournalledScene
+    let theme: Theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit)) {
+            // §3: "header shows the count of lines and how many are frozen."
+            Text("\(scene.scene.script.count) lines · "
+                 + "\(scene.scene.script.filter { $0.contains("->") }.count) "
+                 + "frozen")
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: .semibold))
+                .monospacedDigit()            // §7.1: tabular figures
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            ScrollView {
+                Text(scene.scene.scriptText())
+                    .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                  design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(swiftUIColour(theme.text))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(CGFloat(IconMetrics.gridUnit * 3))
+    }
+}
+
+struct Placeholder: View {
+    let workspace: Workspace
+    let theme: Theme
+    var body: some View {
+        Text("\(workspace.title) — v1.1")
+            .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+            .foregroundStyle(swiftUIColour(theme.secondaryText))
+    }
+}
+
+// MARK: - Bridging
+
+/// `Colour` carries its defining OKLCH plus the resolved sRGB a shader or a UI
+/// wants, so the view takes the sRGB and does no colour maths of its own —
+/// anything else would be a second colour pipeline to be wrong.
+func swiftUIColour(_ c: Colour) -> Color {
+    Color(.sRGB, red: Double(c.r), green: Double(c.g), blue: Double(c.b))
+}
