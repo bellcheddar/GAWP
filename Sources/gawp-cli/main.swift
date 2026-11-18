@@ -803,9 +803,56 @@ do {
             }
         }()
 
+        // CARTOON, through the same RibbonBuilder/RibbonMesh path the app
+        // uses. Wiring it in the app without ever looking at one would have
+        // been the same mistake as every other gap today: correct code, no
+        // evidence.
+        var ribbonMesh: RibbonMesh?
+        let styleWord = statement.modifiers
+            .first { $0.kind == .asStyle }?.canonical ?? ""
+        if styleWord.contains("cartoon") || styleWord.contains("ribbon") {
+            let geo = RibbonBuilder.build(structure)
+            if let m = try? RibbonMesh(device: renderer.device),
+               (try? m.build(geo, colourFor: { atom in
+                   let i = Int(atom)
+                   return i >= 0 && i < colours.count ? colours[i] : 0
+               })) == true {
+                ribbonMesh = m
+                // A CARTOON REPLACES THE SPHERES; it does not sit behind them.
+                //
+                // The first cartoon render built 601 ribbon samples and came
+                // out as a ball of spheres, because the impostor pass draws
+                // every visible atom whatever style the script asked for. The
+                // wiring was right and the picture was wrong — visible only by
+                // looking at it.
+                //
+                // `as cartoon` is a claim about WHAT TO SHOW, not an extra
+                // layer: a cartoon under a space-filling model is not a
+                // cartoon, it is a space-filling model with wasted geometry.
+                geometry.write(visible: [Bool](repeating: false,
+                                               count: attrs.atomCount))
+                // Counted rather than eyeballed. Next to PyMOL's cartoon the
+                // strands looked like tubes, and the honest way to tell
+                // whether the geometry is wrong or PyMOL simply draws fatter
+                // ribbons is to count what kind each sample carries.
+                var helix = 0, strand = 0, loop = 0
+                for sample in geo.samples {
+                    switch sample.kind {
+                    case .alphaHelix, .helix310, .piHelix: helix += 1
+                    case .betaStrand, .isolatedBridge: strand += 1
+                    default: loop += 1
+                    }
+                }
+                print("cartoon   \(geo.samples.count) samples "
+                      + "(helix \(helix), strand \(strand), loop \(loop)), "
+                      + "\(geo.segments.count) segments; "
+                      + "atom impostors suppressed", to: &stdErr)
+            }
+        }
+
         let height = Int(Double(plan.pixelWidth) * 0.75)
         let frame = try renderer.render(
-            geometry: geometry, bonds: nil, ribbon: nil, instances: nil,
+            geometry: geometry, bonds: nil, ribbon: ribbonMesh, instances: nil,
             camera: camera, width: plan.pixelWidth, height: height,
             clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
                                      Double(ground.b), 1))

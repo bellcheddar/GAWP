@@ -4861,3 +4861,35 @@ about the same statement — the disagreement this whole chain of fixes exists t
 prevent.
 
 758 tests green; `ci.sh` green including the signed bundle.
+
+### 2026-11-18 — A cartoon, and an eyeball that was wrong
+
+Wiring cartoon in the app without ever looking at one would have repeated the
+mistake every other gap today shares. So the CLI render path got the same
+RibbonBuilder/RibbonMesh wiring, and the first cartoon of 1UBQ came out as a
+ball of spheres.
+
+**A cartoon replaces the spheres; it does not sit behind them.** The impostor
+pass draws every visible atom whatever style the script asked for, so 601 ribbon
+samples were built and buried. `as cartoon` is a claim about *what to show*, not
+an extra layer — a cartoon under a space-filling model is a space-filling model
+with wasted geometry. Only the atoms the cartoon covers are suppressed, so
+`show the protein as cartoon` plus `show ATP as sticks` still draws the ligand.
+
+The second render is a real ubiquitin cartoon: the β-grasp fold, the α-helix
+packed against the sheet, the flexible C-terminal tail extending out.
+
+#### Then I misread it
+
+Next to PyMOL the strands looked like tubes, and I concluded DSSP was not
+finding the β-sheet. **It was.** A test against ubiquitin’s known fold passes —
+helix ≥ 8, strand ≥ 15, loop > 10 — and counting the sample kinds in the actual
+render gives **helix 120, strand 208, loop 273** of 601. Thirty-five per cent
+strand is right for this fold, and the profile builds them 2.4 Å wide and flat.
+
+The visible difference is PyMOL framing the molecule larger and drawing a
+heavier default profile, not GAWP losing the sheet. **Had I acted on the
+eyeball I would have "fixed" a correct DSSP.** Both cartoons are committed under
+`figures/` so the comparison can be re-read rather than taken on trust.
+
+759 tests green.

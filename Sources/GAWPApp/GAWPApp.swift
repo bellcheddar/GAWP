@@ -658,6 +658,22 @@ struct CanvasWorkspace: View {
                        return i >= 0 && i < colours.count ? colours[i] : 0
                    })) == true {
                     ribbon = m
+                    // A cartoon REPLACES the spheres. The impostor pass draws
+                    // every visible atom whatever style was asked for, so a
+                    // cartoon left them on and the viewport showed a ball of
+                    // spheres with a ribbon hidden inside it.
+                    //
+                    // Only the atoms the cartoon covers are suppressed: a
+                    // script saying `show the protein as cartoon` and
+                    // `show ATP as sticks` must still draw the ligand.
+                    for (key, style) in state.styles
+                    where style == "cartoon" || style == "ribbon" {
+                        guard let sel = atoms(of: key) else { continue }
+                        for i in 0..<total where sel.contains(i) {
+                            visible[i] = false
+                        }
+                    }
+                    geometry.write(visible: visible)
                 }
             } else if !wantsCartoon {
                 ribbon = nil
