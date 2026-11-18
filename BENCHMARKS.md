@@ -3071,3 +3071,37 @@ literal in the sentence explaining that. The lesson only held once a test
 enforced it.
 
 637 tests green.
+
+### 2026-11-18 — A typo made `plan` fetch from the internet
+
+Testing what `gawp-cli plan` does without the checkpoint found a real egress
+problem rather than a cosmetic one.
+
+`mlx_lm.load` treats a path it cannot find as a **Hugging Face repo id** and
+tries to download it. So a mistyped model path turned a local planning command
+into an unannounced network request — outside the ledger, unclassified, and
+without consent. `DATASOURCES.md` §1 classifies and records every egress; a
+fetch nobody classified is the one thing the design does not permit, whatever
+its payload happens to be.
+
+`plan` now verifies the checkpoint is present locally before starting anything,
+and says why it will not fetch one:
+
+```
+no planner checkpoint at ml/models/does_not_exist
+
+The planner is an off-the-shelf 24–30B instruct model at 4-bit (~17 GB),
+downloaded deliberately rather than on demand — see LLM.md §3. Nothing is
+fetched automatically, because an implicit download is unclassified egress.
+```
+
+Exits 2. No server process is left behind in either the failing or the
+succeeding path, which was the other thing being checked.
+
+The general shape is worth noting: **the audited path was never the risk.**
+`Fetcher` classifies, consults policy and writes the ledger. The risk was a
+library doing network I/O as a side effect of a local-looking call — the same
+class of problem as my bash script writing its own log, and neither would have
+appeared in a review of the connector code.
+
+637 tests green.

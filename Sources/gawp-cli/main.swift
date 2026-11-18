@@ -747,7 +747,31 @@ do {
             print("usage: gawp-cli plan \"<multi-step request>\"", to: &stdErr)
             exit(2)
         }
-        let modelPath = "models/planner_qwen3-30b-a3b_4bit"
+        let modelPath = ProcessInfo.processInfo.environment["GAWP_PLANNER"]
+            ?? "models/planner_qwen3-30b-a3b_4bit"
+        // Verify the checkpoint is PRESENT LOCALLY before starting anything.
+        //
+        // This is an egress guard, not a convenience. `mlx_lm.load` treats a
+        // path it cannot find as a Hugging Face repo id and tries to DOWNLOAD
+        // it — so a typo in the model path turned `gawp-cli plan` into an
+        // unannounced network request, outside the ledger and without consent.
+        // `DATASOURCES.md` §1 is explicit that egress is classified and
+        // recorded; a fetch nobody classified is the one thing the design does
+        // not allow, whatever its payload.
+        let modelDir = URL(fileURLWithPath: "ml").appendingPathComponent(modelPath)
+        guard FileManager.default.fileExists(
+                  atPath: modelDir.appendingPathComponent("config.json").path)
+        else {
+            print("""
+                  no planner checkpoint at ml/\(modelPath)
+
+                  The planner is an off-the-shelf 24–30B instruct model at
+                  4-bit (~17 GB), downloaded deliberately rather than on
+                  demand — see LLM.md §3. Nothing is fetched automatically,
+                  because an implicit download is unclassified egress.
+                  """, to: &stdErr)
+            exit(2)
+        }
         let server = Process()
         server.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         server.currentDirectoryURL = URL(fileURLWithPath: "ml")
