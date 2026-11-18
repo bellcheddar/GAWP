@@ -749,3 +749,69 @@ rejection rather than the parse.
 
 Task 3.1 re-measured after all of this: **100.00% on 10,000 decodes**
 (9,694 produced, 306 abandoned). 390 tests green.
+
+### 2026-11-18 — Phase 3 task 3.5: generator ④ (ambiguity, refusal, multi-turn)
+
+| Set | Count | Target |
+|---|---|---|
+| **ask** — in scope, under-specified | 15,000 | — |
+| **refuse** — well specified, out of scope | 5,408 | — |
+| **answer** — vague-SOUNDING, determinate | 29,603 | — |
+| Single-turn total | **30,010** | ~30k ✓ |
+| **Multi-turn** | **20,001** | ~20k ✓ |
+| Total | **50,011** | 50k ✓ |
+| Distinct responses | 1,506 | — |
+
+Two gates are asserted on every run, and the generator exits non-zero on either:
+
+- **every `.answer` target is canonical GAWP**, checked against the real parser
+- **no `.ask` or `.refuse` target parses as GAWP** — the two output channels
+  must be unconfusable, because prose that happens to parse would be
+  *executable prose*, which is the exact failure the set exists to prevent
+
+**The third set is the one that matters and the one most easily left out.**
+§6 gates ask-rate ≥90% on the ambiguous set — and **a model that asks about
+everything passes that gate while being useless.** So the corpus carries a
+large counterweight of vague-*sounding* requests that have determinate answers,
+because the grammar defines the term: `the interface`, `the pocket` and
+`buried` all look subjective and are not. My first compositional version
+produced **15,004 asks against 456 answers**, which would have taught exactly
+the wrong lesson; the counterweight is now a third of the set and a test fails
+the build if asks outnumber determinate answers more than four to one.
+
+**Multi-turn targets keep the pronoun.** GRAMMAR.md §5.3: "The parser keeps a
+deterministic last-result register. No model needed." So `now colour them
+yellow` compiles to `colour them in yellow`, not to an expanded residue list —
+a model that expanded it would be inventing a binding the register already
+owns, and that expansion is precisely where a wrong residue enters. A test
+asserts no multi-turn target names a residue. First turns are drawn from
+**generator ①'s templates**, so the context is as varied as the single-turn
+corpus rather than a handful of hand-written openers.
+
+The empty-register case is kept distinct from the filled one: a dangling
+pronoun with nothing selected is an **ask**, the same pronoun after a real
+statement is an **answer**. Without both, the model learns that pronouns mean
+ask.
+
+**Asks name the criterion, refusals name the alternative.** A test rejects any
+ask that does not say what would unblock the user — it caught three of my own
+responses (`"nothing is selected yet."`) that stated the problem without
+offering the way out — and any refusal that does not attribute itself or that
+is under 25 characters. A refusal leaving the user stuck is half an answer.
+
+**Grammar observation 20 (no change).** `the interface` and `the pocket` accept
+no scope: `show the interface in chain A as surface` and `colour the pocket of
+1ubq in red` both fail, while all ten other entities accept both forms. These
+are the two DERIVED entities, computed rather than read, so the asymmetry is
+coherent and §5 specifies no scoped form — but a user is likely to try it, so
+it is logged for the author rather than invented here. Found by the generator's
+own canonicality check, as ten distinct failures.
+
+**Scale needed composition, not more writing.** Hand-written pools gave 72
+distinct requests and ~400 turns against a 50,000 request. Ambiguity had to be
+composed the way generator ① composes statements — a vague head crossed with
+real scopes, entities and properties — and the under-specification survives
+composition, which is the point: "the important residues in chain A near ATP"
+is still unanswerable and much closer to what somebody actually types.
+
+398 tests green.

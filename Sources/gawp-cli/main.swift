@@ -604,6 +604,31 @@ do {
             for line in produced.prefix(12) { print("  \(line)") }
         }
 
+    case "ambiguity":
+        // Generator ④ (task 3.5).
+        let an = rest.compactMap { Int($0) }.first ?? 30_000
+        let mn = rest.compactMap { Int($0) }.dropFirst().first ?? 20_000
+        var ag = AmbiguityGenerator()
+        let turns = ag.generate(ambiguous: an, multiTurn: mn)
+        let arep = AmbiguityGenerator.report(turns)
+        print(arep.text)
+        if rest.contains("--sample") {
+            print("\nsample:")
+            for k in [PairKind.ask, .refuse, .answer] {
+                for t in turns.filter({ $0.kind == k }).prefix(3) {
+                    let ctx = t.context.isEmpty ? "" : "[\(t.context.joined(separator: " ; "))] "
+                    print("  \(k.rawValue.uppercased())  \(ctx)\"\(t.input)\"")
+                    print("      → \(t.target)")
+                }
+            }
+            print("  multi-turn:")
+            for t in turns.filter({ !$0.context.isEmpty }).prefix(4) {
+                print("    turn 1: \(t.context[0])")
+                print("    turn 2: \"\(t.input)\"  →  \(t.target)")
+            }
+        }
+        if !arep.answerProblems.isEmpty || !arep.proseThatParses.isEmpty { exit(1) }
+
     case "pymol-corpus":
         // Generator ③ (task 3.4).
         let pn = rest.compactMap { Int($0) }.first ?? 5000
