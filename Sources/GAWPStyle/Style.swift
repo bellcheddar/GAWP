@@ -1,0 +1,249 @@
+// The fourteen styles, materials and decorations (`STYLE.md` §2, §3, §6).
+//
+// A closed set, deliberately. PyMOL's representations accumulated over decades
+// and overlap confusingly (`ribbon` vs `cartoon` vs `tube`, `nb_spheres`), so
+// the set here is fixed, each member has one job, and the renderer has a
+// finite number of pipelines to implement rather than an open-ended list.
+//
+// H-bonds, distances and labels are NOT styles. A hydrogen bond is the visual
+// form of a `measure` result, so it belongs to that verb — putting it here
+// would let a figure show bonds nobody measured.
+
+import Foundation
+
+public enum Style: String, Sendable, Equatable, CaseIterable {
+    // Atomic
+    case lines, sticks
+    case ballAndStick = "ball and stick"
+    case spheres, dots
+    // Polymer
+    case cartoon, ribbon, tube, worm, trace
+    // Surface
+    case surface, mesh
+    // Volume
+    case volume, slice
+
+    public enum Group: String, Sendable { case atomic, polymer, surface, volume }
+
+    public var group: Group {
+        switch self {
+        case .lines, .sticks, .ballAndStick, .spheres, .dots: .atomic
+        case .cartoon, .ribbon, .tube, .worm, .trace: .polymer
+        case .surface, .mesh: .surface
+        case .volume, .slice: .volume
+        }
+    }
+
+    /// Fraction of the van der Waals radius this style draws spheres at.
+    ///
+    /// One scalar covers the three sphere-based styles, which is why
+    /// `RenderAttributes` takes a `radiusScale`: changing style need not rebuild
+    /// the position buffer.
+    public var sphereRadiusScale: Float? {
+        switch self {
+        case .spheres: 1.0
+        case .ballAndStick: 0.28
+        case .dots: 0.06
+        default: nil
+        }
+    }
+
+    /// Bond cylinder radius in Å, for the styles that draw bonds.
+    public var bondRadius: Float? {
+        switch self {
+        case .sticks: 0.18
+        case .ballAndStick: 0.12
+        case .lines: 0.02          // a line is a very thin cylinder, not a GL_LINE
+        default: nil
+        }
+    }
+
+    /// Whether the style needs a backbone trace rather than atoms.
+    public var needsBackboneSpline: Bool { group == .polymer }
+
+    /// Whether the ribbon width varies with a property. `worm` is PyMOL's
+    /// `putty` renamed; `putty` and `sausage` are accepted on input.
+    public var widthFollowsProperty: Bool { self == .worm }
+
+    /// Whether secondary structure changes the drawn shape. A cartoon draws
+    /// helices as coils and strands as arrows; a tube does not.
+    public var usesSecondaryStructure: Bool { self == .cartoon }
+
+    /// Whether the style needs a map rather than coordinates.
+    public var needsVolume: Bool { group == .volume }
+
+    /// Legacy and alternate names accepted on input (`STYLE.md` §2). Legacy
+    /// jargon is accepted and canonicalised to plain English — a migration
+    /// feature, and how the vocabulary stays teachable.
+    public static let synonyms: [String: Style] = [
+        "putty": .worm, "sausage": .worm,
+        "stick": .sticks, "line": .lines, "sphere": .spheres,
+        "cpk": .spheres, "vdw": .spheres, "balls": .spheres,
+        "ball-and-stick": .ballAndStick, "ballandstick": .ballAndStick,
+        "nb_spheres": .spheres, "nonbonded": .dots, "dot": .dots,
+        "cartoons": .cartoon, "ribbons": .ribbon, "tubes": .tube,
+        "backbone": .trace, "ca trace": .trace,
+        "surf": .surface, "molecular surface": .surface,
+        "wire": .mesh, "wireframe": .mesh, "isomesh": .mesh,
+        "isosurface": .surface, "map": .volume,
+    ]
+
+    public static func named(_ s: String) -> Style? {
+        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
+        return Style(rawValue: t) ?? synonyms[t]
+    }
+}
+
+/// Named materials (`STYLE.md` §6). Named rather than sliders, because a
+/// slider has no reproducible value and nobody can tell you what they set.
+public enum Material: String, Sendable, Equatable, CaseIterable {
+    case matte, glossy, metallic, glass, waxy, clay, toon
+
+    public static let `default` = Material.matte
+
+    /// Specular intensity and roughness, for the renderer's BRDF.
+    public var specular: Float {
+        switch self {
+        case .matte: 0.05
+        case .glossy: 0.60
+        case .metallic: 0.90
+        case .glass: 0.70
+        case .waxy: 0.25
+        case .clay: 0.0            // AO only, no specular
+        case .toon: 0.0
+        }
+    }
+    public var roughness: Float {
+        switch self {
+        case .matte: 0.85
+        case .glossy: 0.25
+        case .metallic: 0.20
+        case .glass: 0.05
+        case .waxy: 0.55
+        case .clay: 1.0
+        case .toon: 1.0
+        }
+    }
+    public var transmission: Float { self == .glass ? 0.75 : 0 }
+    /// `clay` is AO-only and is the best material for reading shape — almost
+    /// nobody knows to build it by hand, which is why it is named here.
+    public var ambientOcclusionOnly: Bool { self == .clay }
+    public var celShaded: Bool { self == .toon }
+}
+
+public enum Lighting: String, Sendable, Equatable, CaseIterable {
+    case threePoint = "three point"
+    case flat, rim, dramatic
+    case ambientOnly = "ambient only"
+
+    public static let `default` = Lighting.threePoint
+}
+
+/// Decorations (`STYLE.md` §3). A closed set with typed operands, so
+/// `with 2 Å carve` carries its distance rather than being a string the
+/// renderer re-parses.
+public enum Decoration: Sendable, Equatable, Hashable {
+    case carbons(String)          // "with yellow carbons"
+    case hydrogens
+    case labels
+    case sidechains
+    case outlines
+    case shadows
+    case ambientOcclusion
+    case flatSheets
+    case withoutArrows
+    case carve(Float)             // Å
+    case probe(Float)             // Å
+    case transparency(Float)      // 0–1
+
+    public var describing: String {
+        switch self {
+        case .carbons(let c): "with \(c) carbons"
+        case .hydrogens: "with hydrogens"
+        case .labels: "with labels"
+        case .sidechains: "with sidechains"
+        case .outlines: "with outlines"
+        case .shadows: "with shadows"
+        case .ambientOcclusion: "with ambient occlusion"
+        case .flatSheets: "with flat sheets"
+        case .withoutArrows: "without arrows"
+        case .carve(let d): String(format: "with %g Å carve", d)
+        case .probe(let d): String(format: "with a %g Å probe", d)
+        case .transparency(let t): String(format: "%g%% transparent", t * 100)
+        }
+    }
+
+    /// Which styles a decoration applies to. Applying `with flat sheets` to a
+    /// sphere representation is a user error worth catching, not something to
+    /// silently ignore.
+    public func applies(to style: Style) -> Bool {
+        switch self {
+        case .carbons: style.group == .atomic
+        case .hydrogens: style.group == .atomic
+        case .sidechains: style.group == .polymer
+        case .flatSheets, .withoutArrows: style == .cartoon
+        case .carve, .probe: style.group == .surface
+        case .labels, .outlines, .shadows, .ambientOcclusion, .transparency: true
+        }
+    }
+}
+
+/// How one selection is drawn: the resolved appearance of a `show` statement.
+public struct Appearance: Sendable, Equatable {
+    public var style: Style
+    /// A flat colour, or nil when a ramp supplies the colour instead.
+    public var colour: Colour?
+    public var ramp: Ramp?
+    public var material: Material
+    public var lighting: Lighting
+    public var decorations: [Decoration]
+
+    public init(style: Style, colour: Colour? = nil, ramp: Ramp? = nil,
+                material: Material = .default, lighting: Lighting = .default,
+                decorations: [Decoration] = []) {
+        self.style = style
+        self.colour = colour
+        self.ramp = ramp
+        self.material = material
+        self.lighting = lighting
+        self.decorations = decorations
+    }
+
+    public var transparency: Float {
+        for d in decorations { if case .transparency(let t) = d { return t } }
+        return 0
+    }
+
+    /// Decorations that do not apply to this style. Reported rather than
+    /// dropped, so a statement that cannot mean what it says is caught.
+    public var inapplicableDecorations: [Decoration] {
+        decorations.filter { !$0.applies(to: style) }
+    }
+}
+
+/// Defaults on load (`STYLE.md` §5).
+public enum Defaults {
+
+    /// The predicted-model default is deliberate: if you load an AlphaFold or
+    /// Boltz model, the first thing you should see is which parts to believe.
+    /// A uniform colour invites over-trust, the field's current systemic
+    /// problem. Overridable, but the default should be the honest one.
+    public static func appearance(chainCount: Int, isPredicted: Bool) -> Appearance {
+        if isPredicted {
+            return Appearance(style: .cartoon, colour: nil, ramp: Ramps.pLDDT)
+        }
+        if chainCount <= 1 {
+            // "single chain | light grey cartoon" (STYLE.md §5).
+            return Appearance(style: .cartoon, colour: Palette.grey(percent: 80))
+        }
+        return Appearance(style: .cartoon, colour: nil, ramp: Ramps.categorical)
+    }
+
+    /// A ligand is element-coloured with a distinct carbon — not a fixed
+    /// green. `STYLE.md` §4: carbon takes the object's theme colour, so a
+    /// ligand reads as belonging to its structure.
+    public static func ligandAppearance(themeCarbon: Colour) -> Appearance {
+        Appearance(style: .sticks, colour: nil, ramp: nil,
+                   decorations: [.carbons(themeCarbon.hex)])
+    }
+}
