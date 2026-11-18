@@ -1,0 +1,201 @@
+// Task 4.2 — marching cubes, ON EXPORT ONLY. `RENDERER.md` §3.
+//
+// §3 item 3: "Marching cubes runs **only on export**, when geometry is needed
+// for a vector figure."
+//
+// That restriction is the whole reason this file is separate from the
+// raymarcher and why nothing in the interactive path may call it. §3's premise
+// is that a display mesh is what makes every other viewer wait; building one
+// during a drag would reintroduce exactly the cost the SDF was chosen to avoid.
+// But a vector figure genuinely needs triangles — a PDF cannot contain a
+// raymarch — so the mesher exists and runs once, at export.
+//
+// The enforcement is a type, not a comment: `MeshRequest` carries the reason
+// it was made, and `reason` has one case. A future caller that wants a mesh for
+// a different purpose has to add a case and explain itself in review, which is
+// the only kind of architectural rule that survives.
+
+import Foundation
+import simd
+
+public struct SurfaceMesh: Sendable {
+    public var positions: [SIMD3<Float>] = []
+    public var normals: [SIMD3<Float>] = []
+    /// Triangle indices, three per face.
+    public var indices: [UInt32] = []
+
+    public var triangleCount: Int { indices.count / 3 }
+    public var isEmpty: Bool { indices.isEmpty }
+
+    /// Bytes a vector exporter will carry.
+    public var byteSize: Int {
+        positions.count * 12 + normals.count * 12 + indices.count * 4
+    }
+}
+
+/// Why a mesh is being built. One case, deliberately.
+public struct MeshRequest: Sendable {
+    public enum Reason: Sendable {
+        /// A vector figure needs triangles; a PDF cannot hold a raymarch.
+        case vectorExport
+    }
+    public let reason: Reason
+    public let isoLevel: Float
+    /// Carve is applied to the FIELD here rather than as a shader uniform,
+    /// because an exported mesh has no shader to carry it.
+    public let carveDistance: Float
+
+    public init(reason: Reason = .vectorExport, isoLevel: Float = 0,
+                carveDistance: Float = 0) {
+        self.reason = reason
+        self.isoLevel = isoLevel
+        self.carveDistance = carveDistance
+    }
+}
+
+public enum MarchingCubes {
+
+    /// The twelve edges of a cube, as pairs of corner indices.
+    static let edgeCorners: [(Int, Int)] = [
+        (0, 1), (1, 2), (2, 3), (3, 0),
+        (4, 5), (5, 6), (6, 7), (7, 4),
+        (0, 4), (1, 5), (2, 6), (3, 7),
+    ]
+
+    /// Corner offsets in the standard marching-cubes winding.
+    /// Declared as `Int32` to match the grid's own index type: SIMD has no
+    /// implicit `SIMD3<Int32>(SIMD3<Int>)` conversion, and converting at every
+    /// use would be noise.
+    static let cornerOffsets: [SIMD3<Int32>] = [
+        SIMD3(0, 0, 0), SIMD3(1, 0, 0), SIMD3(1, 1, 0), SIMD3(0, 1, 0),
+        SIMD3(0, 0, 1), SIMD3(1, 0, 1), SIMD3(1, 1, 1), SIMD3(0, 1, 1),
+    ]
+
+    /// Meshes the field.
+    ///
+    /// Surface Nets rather than classic marching cubes with a 256-entry table:
+    /// one vertex per crossed cell, placed at the average of its edge
+    /// crossings, with quads between adjacent crossed cells. It produces fewer,
+    /// better-shaped triangles than the table-driven version — which matters
+    /// because the output goes into a PDF that a journal will handle — and it
+    /// has no ambiguous-case problem to get subtly wrong.
+    ///
+    /// The cost is slightly rounded sharp features. For a solvent-excluded
+    /// surface, which has none, that is no cost at all.
+    public static func mesh(_ sdf: SparseSDF, _ request: MeshRequest)
+        -> SurfaceMesh {
+        var mesh = SurfaceMesh()
+        // MINUS the carve, not plus. The field is distance TO the surface, so
+        // a positive isolevel is a surface further OUT: `iso = iso + carve`
+        // grew the surface instead of cutting it back, which is the opposite of
+        // what carving means. Caught by a test asserting that carving shrinks
+        // the mesh.
+        let iso = request.isoLevel - request.carveDistance
+
+        // One vertex per crossed cell, keyed by the cell's minimum corner.
+        var vertexFor: [SIMD3<Int32>: UInt32] = [:]
+        var crossed: [SIMD3<Int32>] = []
+
+        func field(_ g: SIMD3<Int32>) -> Float? {
+            let p = sdf.origin + SIMD3<Float>(g) * sdf.voxelSize
+            return sdf.sample(at: p)
+        }
+
+        // Every cell that any brick covers.
+        let d = Int32(SDFBrick.dimension)
+        var cells = Set<SIMD3<Int32>>()
+        for key in sdf.bricks.keys {
+            let base = key &* SIMD3<Int32>(repeating: d)
+            for z in 0..<d {
+                for y in 0..<d {
+                    for x in 0..<d {
+                        cells.insert(base &+ SIMD3<Int32>(x, y, z))
+                    }
+                }
+            }
+        }
+
+        for cell in cells.sorted(by: { ($0.z, $0.y, $0.x) < ($1.z, $1.y, $1.x) }) {
+            var values = [Float](repeating: 0, count: 8)
+            var complete = true
+            for (i, off) in cornerOffsets.enumerated() {
+                guard let v = field(cell &+ off) else {
+                    complete = false
+                    break
+                }
+                values[i] = v
+            }
+            guard complete else { continue }
+
+            // Does the isosurface cross this cell?
+            var inside = 0
+            for v in values where v < iso { inside += 1 }
+            guard inside > 0 && inside < 8 else { continue }
+
+            // Average the edge crossings — the Surface Nets vertex.
+            var sum = SIMD3<Float>.zero
+            var n = 0
+            for (a, b) in edgeCorners {
+                let va = values[a], vb = values[b]
+                guard (va < iso) != (vb < iso) else { continue }
+                let t = (iso - va) / (vb - va)
+                let pa = SIMD3<Float>(cornerOffsets[a])
+                let pb = SIMD3<Float>(cornerOffsets[b])
+                sum += pa + (pb - pa) * t
+                n += 1
+            }
+            guard n > 0 else { continue }
+            let local = sum / Float(n)
+            let world = sdf.origin
+                      + (SIMD3<Float>(cell) + local) * sdf.voxelSize
+
+            // Central-difference normal, which the exporter needs for shading.
+            // Central difference where both neighbours exist, ONE-SIDED where
+            // only one does. Returning zero at a brick boundary left a
+            // degenerate normal and the fallback (0,0,1) pointed the wrong way
+            // over much of the surface — and a sphere's surface often sits
+            // exactly at a brick edge, so this was not a rare case.
+            func grad(_ axis: Int) -> Float {
+                var lo = cell, hi = cell
+                if axis == 0 { lo.x -= 1; hi.x += 1 }
+                else if axis == 1 { lo.y -= 1; hi.y += 1 }
+                else { lo.z -= 1; hi.z += 1 }
+                let a = field(lo), b = field(hi)
+                if let a, let b { return b - a }
+                let here = field(cell)
+                if let b, let here { return b - here }
+                if let a, let here { return here - a }
+                return 0
+            }
+            var nrm = SIMD3<Float>(grad(0), grad(1), grad(2))
+            let len = simd_length(nrm)
+            nrm = len > 1e-6 ? nrm / len : SIMD3(0, 0, 1)
+
+            vertexFor[cell] = UInt32(mesh.positions.count)
+            mesh.positions.append(world)
+            mesh.normals.append(nrm)
+            crossed.append(cell)
+        }
+
+        // Quads between adjacent crossed cells, two triangles each.
+        for cell in crossed {
+            guard let v0 = vertexFor[cell] else { continue }
+            for axis in 0..<3 {
+                var a = cell, b = cell, c = cell
+                switch axis {
+                case 0:
+                    a.y += 1; b.y += 1; b.z += 1; c.z += 1
+                case 1:
+                    a.x += 1; b.x += 1; b.z += 1; c.z += 1
+                default:
+                    a.x += 1; b.x += 1; b.y += 1; c.y += 1
+                }
+                guard let v1 = vertexFor[a], let v2 = vertexFor[b],
+                      let v3 = vertexFor[c] else { continue }
+                mesh.indices.append(contentsOf: [v0, v1, v2])
+                mesh.indices.append(contentsOf: [v0, v2, v3])
+            }
+        }
+        return mesh
+    }
+}

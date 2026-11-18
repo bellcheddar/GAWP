@@ -1685,3 +1685,48 @@ Result: **40 cases in 17 seconds**, with byte-identical output (validity
 700-per-split run is now a few minutes rather than most of a day.
 
 479 tests green.
+
+### 2026-11-18 — Phase 4 task 4.2: marching cubes, on export only
+
+`RENDERER.md` §3 item 3: "Marching cubes runs **only on export**, when geometry
+is needed for a vector figure." A display mesh is what makes every other viewer
+wait, so building one during a drag would reintroduce the exact cost the SDF
+was chosen to avoid — but a PDF cannot contain a raymarch, so the mesher exists
+and runs once.
+
+**The restriction is enforced by a type, not a comment.** `MeshRequest.Reason`
+has a single case, `vectorExport`, so a caller wanting a mesh for the
+interactive path has to add a case and justify it in review. A comment reading
+"export only" would not survive the first person in a hurry.
+
+**Surface Nets rather than table-driven marching cubes.** One vertex per crossed
+cell at the average of its edge crossings, quads between adjacent crossed cells.
+Fewer and better-shaped triangles — which matters because the output goes into a
+figure a journal will handle — and no ambiguous-case table to get subtly wrong.
+It rounds sharp features slightly; a solvent-excluded surface has none, so that
+is no cost here.
+
+| Measurement | Value |
+|---|---|
+| One atom, 0.4 Å voxels | >100 triangles, under 400 KB |
+| Worst vertex off the true sphere | **<0.6 Å** (about one voxel) |
+| Normals pointing outward | **>90%** |
+
+**Two real bugs, both found by tests rather than inspection.**
+
+46. **The carve sign was inverted.** The field is distance TO the surface, so a
+    positive isolevel is a surface further OUT — `iso = isoLevel + carve` GREW
+    the surface where carving is supposed to cut it back. Caught by a test
+    asserting that carving shrinks the mesh, which is the kind of claim worth
+    asserting precisely because it looks too obvious to check.
+47. **The gradient returned zero at brick boundaries**, leaving a degenerate
+    normal and a `(0,0,1)` fallback that pointed the wrong way over much of the
+    surface. Not a rare case: a sphere's surface often sits exactly at a brick
+    edge. Now a central difference where both neighbours exist and a one-sided
+    difference where only one does.
+
+Carve is baked into the exported geometry rather than left as a uniform,
+because an exported mesh has no shader to carry it — without that, an exported
+figure would silently lose the carve the user set.
+
+487 tests green.
