@@ -2424,3 +2424,47 @@ not the checker's — the kind of mistake the check exists to prevent a human
 making about their own figure.
 
 606 tests green.
+
+### 2026-11-18 — Phase 4 task 4.17: figure provenance in PNG/PDF metadata
+
+`GRAMMAR.md` §11: "Figure provenance is additionally embedded in exported
+PNG/PDF metadata, so **a reviewer can regenerate Figure 3 from the figure
+itself**."
+
+That sentence sets a high bar and it is worth reading carefully: not "records
+which program made this" but **regenerable**. So the payload is the whole
+`.gawp` script verbatim, not a summary of it — a summary is a *description* of a
+figure, and a script *is* a figure.
+
+**The part that is easy to lose is the frozen bindings.** They are what make a
+vague term reproduce the same residues (`GRAMMAR.md` §6), so a provenance block
+without them regenerates a *different* figure — and that is worse than no
+provenance at all, because it looks authoritative and is not. The binding count
+is therefore a property of the block, asserted to survive the metadata round
+trip along with the resolved residues themselves.
+
+`LLM.md` §7's stamp travels too, and both halves of it matter: a script naming a
+checkpoint is only reproducible if you know which checkpoint, and a
+hand-written script's *claim of determinism* is equally part of the record. A
+test asserts both survive.
+
+Two decisions:
+
+- **The round trip is the test.** A block that cannot be parsed back into a
+  runnable script has not met §11 whatever else it contains, so the test writes
+  entries exactly as a reviewer's tool would read them and then runs the
+  recovered script through the parser.
+- **An unrunnable script is reported, not refused at write time.** Refusing to
+  export a figure over a provenance problem would be the wrong trade — the
+  figure is still the user's work — so `scriptIsRunnable` answers the question
+  and the entries are written regardless.
+
+Smaller points: container key limits are checked rather than assumed, because a
+key PNG silently truncates makes the block unreadable in exactly the case it is
+needed; a human-readable `Description` sits beside the script so someone running
+`exiftool` sees something intelligible before finding it; and timestamps are
+whole seconds, which is the same correction task 4.8's annotation set needed and
+for the same reason — ISO8601 drops sub-second precision and equality then
+fails.
+
+614 tests green.
