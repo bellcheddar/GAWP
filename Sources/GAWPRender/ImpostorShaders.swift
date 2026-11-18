@@ -33,6 +33,7 @@ public enum ImpostorShaders {
         float4   eye;
         float4   viewport;      // w, h, 1/w, 1/h
         float4   depthParams;   // near, far, orthographic, unused
+        float4   instancing;    // atomCount, instanceCount, unused, unused
     };
 
     struct ImpostorOut {
@@ -56,17 +57,36 @@ public enum ImpostorShaders {
         uint iid                        [[instance_id]],
         const device float4 *posRadius  [[buffer(0)]],
         const device uchar  *visibility [[buffer(2)]],
-        constant CameraUniforms &cam    [[buffer(3)]])
+        constant CameraUniforms &cam    [[buffer(3)]],
+        const device float4 *instances  [[buffer(4)]])
     {
         ImpostorOut out;
-        float4 pr = posRadius[iid];
-        float3 centreView = (cam.view * float4(pr.xyz, 1.0)).xyz;
+        // One copy of the geometry serves every copy of the assembly: the draw
+        // issues atomCount × instanceCount instances and the index is divided
+        // to recover which atom and which symmetry operator this is. A 60-mer
+        // capsid is 35k atoms of storage, not 2.1M.
+        uint atomCount = uint(cam.instancing.x);
+        uint atomIdx = (atomCount > 0u) ? (iid % atomCount) : iid;
+        uint instIdx = (atomCount > 0u) ? (iid / atomCount) : 0u;
+
+        float4 pr = posRadius[atomIdx];
+        float3 world = pr.xyz;
+        // Instance 0 is always the identity, so the common single-copy case
+        // reads no transform at all.
+        if (instIdx > 0u) {
+            float4 r0 = instances[instIdx * 3u + 0u];
+            float4 r1 = instances[instIdx * 3u + 1u];
+            float4 r2 = instances[instIdx * 3u + 2u];
+            float4 p4 = float4(pr.xyz, 1.0);
+            world = float3(dot(r0, p4), dot(r1, p4), dot(r2, p4));
+        }
+        float3 centreView = (cam.view * float4(world, 1.0)).xyz;
         float  r = pr.w;
 
         // A hidden atom collapses to a degenerate quad rather than being
         // branched around: one bit per atom, no indirect draw, and nothing to
         // rebuild when the user toggles `hide`.
-        bool visible = (visibility[iid >> 3] & (1u << (iid & 7u))) != 0;
+        bool visible = (visibility[atomIdx >> 3] & (1u << (atomIdx & 7u))) != 0;
         if (!visible) { r = 0.0; }
 
         // The quad must cover the silhouette, which under perspective is larger
@@ -136,7 +156,10 @@ public enum ImpostorShaders {
         out.centreView = centreView;
         out.radius     = r;
         out.viewPos    = offsetView;
-        out.atomID     = iid;
+        // The id is the ATOM, not the instance: clicking any copy of a capsid
+        // subunit should select that atom, because selections are over atoms
+        // and instances are an orthogonal axis (SYMMETRY_MAPS.md §1.2).
+        out.atomID     = atomIdx;
         return out;
     }
 

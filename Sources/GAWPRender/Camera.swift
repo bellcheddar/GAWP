@@ -181,8 +181,14 @@ public struct CameraUniforms: Sendable, Equatable {
     public var viewport: SIMD4<Float>
     /// (near, far, isOrthographic, unused)
     public var depthParams: SIMD4<Float>
+    /// (atomCount, instanceCount, 0, 0). The instanced draw issues
+    /// atomCount × instanceCount instances and the shader divides to recover
+    /// which atom and which symmetry operator it is — so one copy of the
+    /// geometry serves every copy of the assembly.
+    public var instancing: SIMD4<Float>
 
-    public init(camera: Camera, width: Int, height: Int) {
+    public init(camera: Camera, width: Int, height: Int,
+                atomCount: Int = 0, instanceCount: Int = 1) {
         let aspect = Float(width) / Float(max(height, 1))
         viewProjection = camera.viewProjection(aspect: aspect)
         view = camera.viewMatrix
@@ -193,5 +199,6 @@ public struct CameraUniforms: Sendable, Equatable {
                          1 / Float(max(width, 1)), 1 / Float(max(height, 1)))
         depthParams = SIMD4(camera.nearPlane, camera.farPlane,
                             camera.isOrthographic ? 1 : 0, 0)
+        instancing = SIMD4(Float(atomCount), Float(instanceCount), 0, 0)
     }
 }

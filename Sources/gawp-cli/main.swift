@@ -446,6 +446,15 @@ do {
             print("  " + filled.line)
         }
         print("")
+        print("SYMMETRY_MAPS.md §1.1: a capsid as 35k atoms × 60 instances:")
+        let inst = try RenderBenchmark.instancedAssembly()
+        print("  " + inst.result.line)
+        print(String(format: "  geometry %.1f MB instanced vs %.1f MB duplicated "
+                     + "(%.0fx smaller)",
+                     Double(inst.geometryBytes) / 1_048_576,
+                     Double(inst.duplicatedBytes) / 1_048_576,
+                     Double(inst.duplicatedBytes) / Double(max(inst.geometryBytes, 1))))
+        print("")
         print("§9's named case is a capsid, which is a SHELL — far less overdraw:")
         for n in sizes {
             let shell = try RenderBenchmark.impostorRaster(

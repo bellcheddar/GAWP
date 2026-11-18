@@ -112,6 +112,7 @@ public enum CylinderShaders {
         float4   eye;
         float4   viewport;
         float4   depthParams;   // near, far, orthographic, unused
+        float4   instancing;    // must match CameraUniforms exactly
     };
 
     struct CylinderOut {

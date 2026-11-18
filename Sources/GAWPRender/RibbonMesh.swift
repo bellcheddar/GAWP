@@ -126,6 +126,7 @@ public enum RibbonShaders {
         float4   eye;
         float4   viewport;
         float4   depthParams;
+        float4   instancing;    // must match CameraUniforms exactly
     };
 
     struct RibbonVertex {

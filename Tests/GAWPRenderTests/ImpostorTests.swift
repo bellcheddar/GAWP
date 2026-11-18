@@ -343,11 +343,25 @@ struct CameraTests {
         #expect(Camera.boundingSphere([]).radius > 0)
     }
 
-    @Test("the uniform struct matches what the shader declares")
+    /// A Swift/Metal struct mismatch does not fail to compile — it draws
+    /// garbage, or silently reads the wrong field. This test exists to catch a
+    /// field being added on one side only, and it has already done so once:
+    /// adding `instancing` for task 2.5 broke it immediately.
+    @Test("the uniform struct matches what the shaders declare")
     func uniformLayout() {
-        // Three float4x4 plus three float4 = 192 + 48 bytes. A mismatch here
-        // does not fail to compile, it draws garbage.
-        #expect(MemoryLayout<CameraUniforms>.size == 3 * 64 + 3 * 16)
+        // viewProjection, view, projection (3 × float4x4 = 192)
+        // + eye, viewport, depthParams, instancing (4 × float4 = 64).
+        let matrices = 3 * 64, vectors = 4 * 16
+        #expect(MemoryLayout<CameraUniforms>.size == matrices + vectors)
+        #expect(MemoryLayout<CameraUniforms>.size == 256)
         #expect(MemoryLayout<CameraUniforms>.stride % 16 == 0)
+        // All four shader sources must declare the same layout, or one of them
+        // reads a field at the wrong offset.
+        for source in [ImpostorShaders.source, CylinderShaders.source,
+                       RibbonShaders.source] {
+            #expect(source.contains("float4   instancing")
+                    || source.contains("float4   depthParams;\n        float4   instancing"),
+                    "a shader is missing the instancing field")
+        }
     }
 }

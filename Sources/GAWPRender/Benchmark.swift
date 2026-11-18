@@ -14,6 +14,7 @@
 import Foundation
 import Metal
 import simd
+import GAWPData
 
 public struct RenderBenchmark {
 
@@ -180,6 +181,78 @@ public struct RenderBenchmark {
                       medianMilliseconds: pick(0.5),
                       p95Milliseconds: pick(0.95),
                       minMilliseconds: samples.first ?? 0)
+    }
+}
+
+public extension RenderBenchmark {
+
+    /// The §1.1 case stated literally: "a 2M-atom capsid is 35k atoms × 60
+    /// instances at the cost of one copy of geometry." This measures the raster
+    /// cost of that, so the instanced path can be compared against drawing the
+    /// same 2.1M atoms as duplicated coordinates.
+    static func instancedAssembly(subunitAtoms: Int = 35_000, copies: Int = 60,
+                                  width: Int = 1920, height: Int = 1080,
+                                  frames: Int = 30, warmup: Int = 5) throws
+        -> (result: Result, geometryBytes: Int, duplicatedBytes: Int) {
+        let renderer = try ImpostorRenderer()
+        let geometry = try GPUGeometry(device: renderer.device,
+                                       atomCount: subunitAtoms)
+        // One subunit, as a shell section so the copies tile a sphere.
+        let cloud = syntheticShell(atoms: subunitAtoms, radius: 300, thickness: 25)
+        let p = geometry.positionRadius.contents()
+            .bindMemory(to: Float.self, capacity: subunitAtoms * 4)
+        for (i, a) in cloud.enumerated() {
+            p[i * 4] = a.0.x; p[i * 4 + 1] = a.0.y
+            p[i * 4 + 2] = a.0.z; p[i * 4 + 3] = a.1
+        }
+        geometry.write(colourIndices: (0..<subunitAtoms).map { UInt8(1 + $0 % 60) })
+        geometry.write(visible: [Bool](repeating: true, count: subunitAtoms))
+
+        var ops: [AssemblyInstance] = [AssemblyExpander.identity()]
+        let golden = Float.pi * (3 - Float(5.0.squareRoot()))
+        for k in 1..<copies {
+            let y = 1 - 2 * Float(k) / Float(max(copies - 1, 1))
+            let rad = max(0, 1 - y * y).squareRoot()
+            let theta = golden * Float(k)
+            let axis = simd_normalize(SIMD3<Float>(cos(theta) * rad, y,
+                                                   sin(theta) * rad)
+                                      + SIMD3(1e-4, 0, 0))
+            let q = simd_quatf(angle: Float(k) * 0.105 + 0.4, axis: axis)
+            ops.append(AssemblyInstance(
+                transform: Transform(quaternion: (w: Double(q.real),
+                                                  x: Double(q.imag.x),
+                                                  y: Double(q.imag.y),
+                                                  z: Double(q.imag.z))),
+                asymIDs: ["A"], provenance: "assembly 1 op \(k + 1)"))
+        }
+        let instances = try InstanceTransforms(device: renderer.device,
+                                               instances: ops)
+
+        var camera = Camera(isOrthographic: false)
+        camera.frame(centre: .zero, radius: 340)
+
+        var samples: [Double] = []
+        for i in 0..<(frames + warmup) {
+            camera.orbit(dx: 0.01, dy: 0.005)
+            let ms = try renderer.renderTimed(geometry: geometry, bonds: nil,
+                                              ribbon: nil, instances: instances,
+                                              camera: camera,
+                                              width: width, height: height)
+            if i >= warmup { samples.append(ms) }
+        }
+        samples.sort()
+        func pick(_ q: Double) -> Double {
+            samples.isEmpty ? 0
+                : samples[min(samples.count - 1, Int(q * Double(samples.count)))]
+        }
+        let result = Result(
+            label: "instanced \(copies)x", atomCount: subunitAtoms * copies,
+            width: width, height: height, frames: samples.count,
+            medianMilliseconds: pick(0.5), p95Milliseconds: pick(0.95),
+            minMilliseconds: samples.first ?? 0)
+        return (result,
+                geometry.residentBytes + instances.residentBytes,
+                GPUGeometry.projectedBytes(atoms: subunitAtoms * copies))
     }
 }
 

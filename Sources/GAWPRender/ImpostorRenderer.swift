@@ -9,7 +9,41 @@
 import Foundation
 import Metal
 import simd
+import GAWPData
 import GAWPStyle
+
+/// Instance transforms for an assembly, as 3 float4 rows each.
+///
+/// Instance 0 is forced to the identity so the single-copy case reads no
+/// transform in the shader — which is every structure that is not a capsid or
+/// a crystallographic expansion.
+public final class InstanceTransforms {
+    public let count: Int
+    public let buffer: MTLBuffer
+    public private(set) var provenance: [String]
+
+    public var residentBytes: Int { count * 48 }
+
+    public init(device: MTLDevice, instances: [AssemblyInstance]) throws {
+        // Always at least the identity.
+        var list = instances.isEmpty ? [AssemblyExpander.identity()] : instances
+        if let first = list.first, !first.isIdentity {
+            list.insert(AssemblyExpander.identity(), at: 0)
+        }
+        count = list.count
+        provenance = list.map(\.provenance)
+        var rows = [Float]()
+        rows.reserveCapacity(count * 12)
+        for i in list {
+            rows.append(contentsOf: i.transform.matrix12)
+        }
+        guard let b = device.makeBuffer(bytes: rows, length: rows.count * 4,
+                                        options: .storageModeShared) else {
+            throw GPUError.allocationFailed(bytes: rows.count * 4)
+        }
+        buffer = b
+    }
+}
 
 public final class ImpostorRenderer {
     public let device: MTLDevice
@@ -158,6 +192,13 @@ public final class ImpostorRenderer {
     public func render(geometry: GPUGeometry, bonds: BondGeometry?,
                        ribbon: RibbonMesh?, camera: Camera,
                        width: Int, height: Int) throws -> Frame {
+        try render(geometry: geometry, bonds: bonds, ribbon: ribbon,
+                   instances: nil, camera: camera, width: width, height: height)
+    }
+
+    public func render(geometry: GPUGeometry, bonds: BondGeometry?,
+                       ribbon: RibbonMesh?, instances: InstanceTransforms?,
+                       camera: Camera, width: Int, height: Int) throws -> Frame {
         let colourTex = try texture(Self.colourFormat, width, height,
                                     usage: [.renderTarget, .shaderRead])
         let idTex = try texture(Self.idFormat, width, height,
@@ -179,7 +220,10 @@ public final class ImpostorRenderer {
         pass.depthAttachment.storeAction = .store
         pass.depthAttachment.clearDepth = 1.0
 
-        var uniforms = CameraUniforms(camera: camera, width: width, height: height)
+        let instanceCount = instances?.count ?? 1
+        var uniforms = CameraUniforms(camera: camera, width: width, height: height,
+                                      atomCount: geometry.atomCount,
+                                      instanceCount: instanceCount)
 
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
@@ -196,11 +240,21 @@ public final class ImpostorRenderer {
         enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                              index: 3)
         enc.setFragmentTexture(palette, index: 0)
+        if let instances {
+            enc.setVertexBuffer(instances.buffer, offset: 0, index: 4)
+        } else {
+            // A one-element identity, so the shader's buffer binding is always
+            // valid without a branch in the pipeline.
+            var identity = Transform.identity.matrix12
+            enc.setVertexBytes(&identity, length: 48, index: 4)
+        }
         if geometry.atomCount > 0 {
-            // One instance per atom, four vertices each. No index buffer and no
-            // geometry upload — this is the whole draw call for 2M atoms.
+            // Four vertices per atom per instance. No index buffer, no geometry
+            // upload, and one copy of the atom data however many times the
+            // assembly repeats it.
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
-                               vertexCount: 4, instanceCount: geometry.atomCount)
+                               vertexCount: 4,
+                               instanceCount: geometry.atomCount * instanceCount)
         }
         if let bonds, bonds.bondCount > 0 {
             enc.setRenderPipelineState(cylinderPipeline)
@@ -257,6 +311,14 @@ public final class ImpostorRenderer {
     /// costs more than the raster it would be measuring.
     func renderTimed(geometry: GPUGeometry, camera: Camera,
                      width: Int, height: Int) throws -> Double {
+        try renderTimed(geometry: geometry, bonds: nil, ribbon: nil,
+                        instances: nil, camera: camera,
+                        width: width, height: height)
+    }
+
+    func renderTimed(geometry: GPUGeometry, bonds: BondGeometry?,
+                     ribbon: RibbonMesh?, instances: InstanceTransforms?,
+                     camera: Camera, width: Int, height: Int) throws -> Double {
         let colourTex = try texture(Self.colourFormat, width, height,
                                     usage: [.renderTarget])
         let idTex = try texture(Self.idFormat, width, height, usage: [.renderTarget])
@@ -277,7 +339,11 @@ public final class ImpostorRenderer {
         pass.depthAttachment.storeAction = .dontCare
         pass.depthAttachment.clearDepth = 1.0
 
-        var uniforms = CameraUniforms(camera: camera, width: width, height: height)
+        let instanceCount = instances?.count ?? 1
+        var uniforms = CameraUniforms(camera: camera, width: width,
+                                      height: height,
+                                      atomCount: geometry.atomCount,
+                                      instanceCount: instanceCount)
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
             throw RenderError.noCommandQueue
@@ -293,9 +359,16 @@ public final class ImpostorRenderer {
         enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                              index: 3)
         enc.setFragmentTexture(palette, index: 0)
+        if let instances {
+            enc.setVertexBuffer(instances.buffer, offset: 0, index: 4)
+        } else {
+            var identity = Transform.identity.matrix12
+            enc.setVertexBytes(&identity, length: 48, index: 4)
+        }
         if geometry.atomCount > 0 {
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
-                               vertexCount: 4, instanceCount: geometry.atomCount)
+                               vertexCount: 4,
+                               instanceCount: geometry.atomCount * instanceCount)
         }
         enc.endEncoding()
         cmd.commit()

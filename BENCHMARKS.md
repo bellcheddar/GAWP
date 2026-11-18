@@ -367,3 +367,41 @@ against G2's 96 Hz floor.
 **G2 is not closeable yet** — SSAO, transparency and the UI composite are tasks
 2.12–2.14 and are not built, so the remaining §9 lines are unmeasured. What is
 established is that the largest line fits with headroom.
+
+### 2026-11-17 — Phase 2 tasks 2.3, 2.5, 2.7
+
+| Item | Measured | Claim |
+|---|---|---|
+| Cylinder silhouette, side-on | exactly 2r wide and L long, ±2.5 px at 256² | analytic, no facets |
+| Ribbon spline | passes through every Cα (Catmull–Rom at t=0 and t=1) | interpolating |
+| Ribbon frames | **zero flips** across every segment of 3 structures | no mid-strand twist |
+| Picking at 2M atoms | exact; every sampled id valid and agreeing with a 0-tolerance pick | exact, 1 frame |
+| **Capsid, 35k × 60 instances** | **2.15 ms**, 2.1M effective atoms | — |
+| …same scene as duplicated atoms | 2.07 ms for 2M | instancing is free |
+| **Geometry footprint** | **0.6 MB vs 34.3 MB — exactly 60× smaller** | "one copy of geometry" |
+
+`SYMMETRY_MAPS.md` §1.1's claim — "a 2M-atom capsid is 35k atoms × 60 instances
+at the cost of one copy of geometry" — holds to the letter: the raster cost is
+indistinguishable from drawing the same atom count directly, and the storage is
+60× smaller.
+
+Bugs the acceptance criteria caught, continued:
+
+7. **The impostor quad plane sat at exactly the nearest intersection depth.**
+   `[[depth(greater)]]` then held only to within rounding, float32 put apex
+   fragments marginally in front, and the primitive silently drew nothing. Both
+   the sphere and cylinder shaders now carry a depth-scaled margin.
+8. **Bonds wrote `atomID = 0`**, which is the ID buffer's "nothing drawn"
+   value, so every bond pixel read as background to every coverage query. Three
+   wrong hypotheses went into the shader before the problem turned out to be
+   the test helper reading the wrong buffer.
+9. **`runFraction` was computed along the whole backbone run** rather than along
+   each contiguous secondary-structure run, so only a strand ending at a chain
+   terminus got an arrowhead and every interior strand got none — which is all
+   five of ubiquitin's.
+
+And one case where a test premise of mine was wrong rather than the code: 2RH1's
+58 unobserved residues do NOT break its ribbon, because its 442 observed
+residues are contiguous in the **label** frame — the β2AR/T4-lysozyme fusion is
+one polymer entity and only the **author** numbering jumps to 1002. One
+continuous ribbon is correct, and that is now asserted positively.
