@@ -2145,3 +2145,63 @@ most comfortable kind of gap. I checked the fixture before concluding the code
 was wrong.
 
 554 tests green.
+
+### 2026-11-18 — Phase 4 task 4.10: the annotation ribbon
+
+`ANNOTATION.md` §9: "Annotation turns a structure into a Christmas tree unless
+its primary surface is 2D. A genome-browser-style track ribbon under the
+viewport, **linked bidirectionally** to the 3D view." Its closing claim is
+that this is "essentially a genome browser applied to one sequence, which
+nobody has built properly."
+
+The acceptance criterion names three interactions — "hover highlights; click
+selects; drag selects" — and all three are **one operation**: a ribbon
+coordinate becomes a residue range, which becomes a selection. So the mapping
+is the thing tested; the gestures differ only in what they do with the result,
+which is why they are one type rather than three code paths. `hover` is
+explicitly non-mutating, because a hover that wrote a script line would fill
+the script with noise as the pointer moved.
+
+Decisions where the easy version would have been wrong:
+
+- **The ribbon is indexed by SEQUENCE position, not array index.** Unobserved
+  residues occupy a column and have no coordinates — which is the whole reason
+  the `observed` track exists. Skipping them would put the sequence track out
+  of register with the structure.
+- **A span reports what it could NOT select.** `residues(in:)` returns the
+  indices *and* the unobserved count, so the interface can say "12 residues, 3
+  unobserved" instead of quietly losing three.
+- **The reverse direction returns columns, not a span.** A 3D selection is
+  frequently discontiguous — an active site is not a range — and collapsing it
+  to a bounding span would highlight residues that are not selected. Asserted:
+  residues {0, 8} light columns [0, 11], not twelve columns.
+- **A non-intrinsic track declares what it needs.** A track that renders empty
+  is indistinguishable from a track with nothing to show, so `conservation`
+  reports "an alignment or a ConSurf run" rather than an empty lane — §10's
+  "never silently pick" applied to absence.
+
+**Grammar finding 60: §9.1's "load-bearing" rule had nothing to bear on.**
+
+§9.1 states, under a heading calling it load-bearing: "**`residue 238` always
+means author numbering of the named structure.** Never a global index. Never
+`label_seq_id`", with the example `show residue 238 of the mutant`. **That form
+did not parse at all.** Implemented, canonicalised internally to the existing
+`from N to N` range so there is one representation of a residue range, and
+rendered back as the bare number because `from 238 to 238` is not what anyone
+types or wants to read. Round-trips stably.
+
+**Two process failures of mine worth recording.**
+
+61. **A patch reported success and changed nothing.** My edit targeted text in
+    `ParserClauses.swift` that actually lives in `Parser.swift`; a non-matching
+    replace is a silent no-op, and the script still printed "patched". The
+    behaviour was unchanged and I only noticed because the test still failed.
+    Every subsequent patch asserts that the file content actually changed.
+62. **I hit the swift-testing `#expect` comment type again** despite writing a
+    memory note about it the same session, then wrote a repair script whose
+    regex excluded lines containing a quote — which is precisely the failing
+    case, since the first argument is usually a comparison against a literal.
+    The second attempt fixed it.
+
+563 tests green. Constrained decoding re-measured after the grammar grew:
+**100.00% valid** on 3,000 decodes.

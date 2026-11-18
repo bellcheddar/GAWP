@@ -255,7 +255,32 @@ struct Parser {
             if np.list.count == 1 { np.listIsUnion = true }
         }
 
-        np.postFilters = try parseFilters()
+        // `residue 238` — A BARE AUTHOR NUMBER after the noun.
+        //
+        // GRAMMAR.md §9.1 calls this rule "load-bearing": "`residue 238`
+        // always means author numbering of the named structure. Never a global
+        // index. Never `label_seq_id`." Its own example is `show residue 238 of
+        // the mutant and the equivalent residue of wild type` — and the form
+        // did not parse at all, so the rule the spec calls load-bearing had
+        // nothing to bear on.
+        //
+        // Canonicalised to the `from N to N` range that already exists and
+        // already means author numbering, so there is ONE representation of a
+        // residue range rather than two to keep in agreement.
+        var bareNumber: Filter?
+        if entity == .residues, let n = cur, n.kind == .number {
+            let number = n.raw
+            i += 1
+            bareNumber = Filter(kind: .range, negated: false,
+                                canonical: "from \(number) to \(number)",
+                                operands: [number, number])
+        }
+
+        // `+=` after the assignment below would be overwritten, so the bare
+        // number is prepended to what `parseFilters` returns — the same
+        // overwrite that silently discarded the measure scope modifier earlier
+        // in this build.
+        np.postFilters = (bareNumber.map { [$0] } ?? []) + (try parseFilters())
         if !np.postFilters.isEmpty || !np.adjectives.isEmpty {
             if let c = cur, c.lower == "and" || c.lower == "or" {
                 throw GrammarError.nestedBoolean("\(c.raw) joining filters")

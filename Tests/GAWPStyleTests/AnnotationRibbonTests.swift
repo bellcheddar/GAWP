@@ -1,0 +1,175 @@
+import Testing
+import Foundation
+import GAWPGrammar
+@testable import GAWPStyle
+
+@Suite("Annotation ribbon · ANNOTATION.md §9")
+struct AnnotationRibbonTests {
+
+    /// A chain with a gap in the middle, because the gap is where every
+    /// interesting property lives: unobserved residues occupy a ribbon COLUMN
+    /// and have no coordinates, which is the whole reason the `observed` track
+    /// exists.
+    static func chainWithGap() -> ChainSequence {
+        var entries: [ChainSequence.Entry] = []
+        // Residues 1–5, observed.
+        for i in 1...5 {
+            entries.append(.init(residueIndex: i - 1, oneLetter: "A",
+                                 secondary: "H", isObserved: true,
+                                 authorNumber: i))
+        }
+        // Residues 6–8, in the sequence but never observed.
+        for i in 6...8 {
+            entries.append(.init(residueIndex: nil, oneLetter: "G",
+                                 secondary: nil, isObserved: false,
+                                 authorNumber: i))
+        }
+        // Residues 9–12, observed again.
+        for i in 9...12 {
+            entries.append(.init(residueIndex: i - 4, oneLetter: "V",
+                                 secondary: "E", isObserved: true,
+                                 authorNumber: i))
+        }
+        return ChainSequence(chain: "A", residues: entries)
+    }
+
+    @Test("the ribbon is indexed by sequence position, gaps included")
+    func gapsOccupyColumns() {
+        let r = AnnotationRibbon.build(Self.chainWithGap())
+        #expect(r.columnCount == 12, "\(r.columnCount) columns")
+        // The gap is present as columns, not skipped — otherwise the sequence
+        // track and the structure would drift out of register.
+        #expect(r.columns[5].isObserved == false)
+        #expect(r.columns[5].residueIndex == nil)
+        #expect(r.columns[5].authorNumber == 6)
+        #expect(r.columns[0].secondary == "H")
+        #expect(r.columns[11].secondary == "E")
+    }
+
+    /// Unobserved columns contribute NOTHING to a selection, because they have
+    /// no atoms — and the count is reported separately so the interface can say
+    /// "12 residues, 3 unobserved" rather than quietly losing three.
+    @Test("a span across a gap selects only what exists, and says how much did not")
+    func gapsAreReportedNotSwallowed() {
+        let r = AnnotationRibbon.build(Self.chainWithGap())
+        let (indices, unobserved) = r.residues(in: RibbonSpan(from: 0, to: 11))
+        #expect(indices.count == 9, "\(indices.count) selectable residues")
+        #expect(unobserved == 3, "\(unobserved) unobserved reported")
+        // A span entirely inside the gap selects nothing and says so.
+        let (none, allGap) = r.residues(in: RibbonSpan(from: 5, to: 7))
+        #expect(none.isEmpty)
+        #expect(allGap == 3)
+    }
+
+    /// §9: "linked **bidirectionally**". A ribbon that highlights 3D on hover
+    /// but does not light up when the 3D selection changes is a one-way
+    /// control whose asymmetry the user finds by accident.
+    @Test("the mapping works in both directions")
+    func bidirectional() {
+        let r = AnnotationRibbon.build(Self.chainWithGap())
+        // Ribbon → residues.
+        let (forward, _) = r.residues(in: RibbonSpan(from: 0, to: 2))
+        #expect(forward == [0, 1, 2])
+        // Residues → ribbon.
+        let back = r.columns(forResidues: Set(forward))
+        #expect(back == [0, 1, 2])
+        // And a round trip is stable.
+        let (again, _) = r.residues(in: RibbonSpan(from: back.first!,
+                                                   to: back.last!))
+        #expect(again == forward)
+    }
+
+    /// A 3D selection is frequently DISCONTIGUOUS — an active site is not a
+    /// range — so collapsing it to a bounding span would highlight residues
+    /// that are not selected.
+    @Test("a discontiguous 3D selection highlights only its own columns")
+    func discontiguousSelection() {
+        let r = AnnotationRibbon.build(Self.chainWithGap())
+        // Residues 0 and 8: the two ends, nothing between.
+        let cols = r.columns(forResidues: [0, 8])
+        #expect(cols == [0, 11], "\(cols)")
+        #expect(cols.count == 2,
+                "a bounding span would have highlighted 12 columns")
+    }
+
+    /// A drag runs in either direction, and a span that can be backwards means
+    /// every consumer has to remember to sort it.
+    @Test("a span normalises whichever way it was dragged")
+    func spansNormalise() {
+        #expect(RibbonSpan(from: 9, to: 2) == RibbonSpan(from: 2, to: 9))
+        #expect(RibbonSpan(from: 9, to: 2).from == 2)
+        #expect(RibbonSpan(from: 9, to: 2).count == 8)
+        #expect(RibbonSpan(from: 4, to: 4).count == 1)
+    }
+
+    /// §9's acceptance criterion is three gestures, and they differ only in
+    /// what they do with the span — which is why they are one type.
+    @Test("hover changes nothing; click and drag select")
+    func gestures() {
+        #expect(RibbonGesture.hover(RibbonSpan(from: 0, to: 3)).mutatesState
+                == false)
+        #expect(RibbonGesture.click(5).mutatesState)
+        #expect(RibbonGesture.drag(RibbonSpan(from: 0, to: 3)).mutatesState)
+        // A click is a one-column span, so the three share one mapping.
+        #expect(RibbonGesture.click(5).span == RibbonSpan(from: 5, to: 5))
+        // A hover that wrote a script line would fill the script with noise as
+        // the pointer moved.
+        #expect(!RibbonGesture.hover(RibbonSpan(from: 1, to: 2)).mutatesState)
+    }
+
+    /// `INTERFACE.md` §1's invariant: a gesture that changed the scene without
+    /// writing a script line would be invisible state. A drag across the ribbon
+    /// must be exactly as auditable as typing the range.
+    @Test("a selecting gesture compiles to a real canonical statement")
+    func gestureWritesScript() throws {
+        let r = AnnotationRibbon.build(Self.chainWithGap())
+        let line = try #require(
+            r.statement(for: RibbonSpan(from: 0, to: 4), chain: "A"))
+        #expect(line == "select residues from 1 to 5 in chain A", "\(line)")
+        // And it really parses — the invariant is worthless if the line does
+        // not run.
+        #expect(try Canon.parse(line).render() == line)
+
+        // A single column is a single residue.
+        let one = try #require(r.statement(for: RibbonSpan(from: 0, to: 0),
+                                           chain: "A"))
+        #expect(one == "select residue 1 in chain A", "\(one)")
+        #expect(try Canon.parse(one).render() == one)
+
+        // A span with nothing selectable produces NO statement, rather than
+        // one that would select nothing.
+        #expect(r.statement(for: RibbonSpan(from: 5, to: 7), chain: "A") == nil)
+    }
+
+    /// A track that renders empty is indistinguishable from a track with
+    /// nothing to show, so what a non-intrinsic track NEEDS is declared —
+    /// §10's "never silently pick" applied to absence.
+    @Test("tracks declare whether they are intrinsic and what they need")
+    func tracksDeclareTheirSource() {
+        #expect(RibbonTrack.sequence.isIntrinsic)
+        #expect(RibbonTrack.secondary.isIntrinsic)
+        #expect(RibbonTrack.observed.isIntrinsic)
+        #expect(!RibbonTrack.conservation.isIntrinsic)
+        #expect(!RibbonTrack.domains.isIntrinsic)
+        for t in RibbonTrack.allCases {
+            if t.isIntrinsic {
+                #expect(t.requires == nil)
+            } else {
+                let r = try! #require(t.requires)
+                #expect(r.count > 5, "\(t.rawValue): \(r)")
+            }
+        }
+        // The ribbon reports which tracks it actually has.
+        let r = AnnotationRibbon.build(Self.chainWithGap())
+        #expect(r.availableTracks == [.sequence, .secondary, .observed])
+    }
+
+    @Test("an out-of-range span is clamped rather than crashing")
+    func outOfRangeSpan() {
+        let r = AnnotationRibbon.build(Self.chainWithGap())
+        let (indices, _) = r.residues(in: RibbonSpan(from: -5, to: 500))
+        #expect(indices.count == 9)
+        let empty = AnnotationRibbon(columns: [])
+        #expect(empty.residues(in: RibbonSpan(from: 0, to: 10)).indices.isEmpty)
+    }
+}

@@ -75,7 +75,17 @@ public struct Filter: Equatable, Sendable {
     public var canonical: String
     public var operands: [String]
 
-    public func render() -> String { negated ? "not " + canonical : canonical }
+    public func render() -> String {
+        // A single-residue range renders as the bare number, because that is
+        // the form GRAMMAR.md §9.1 writes: `show residue 238 of the mutant`.
+        // Internally it stays a `from N to N` range so there is one
+        // representation to reason about, but `from 238 to 238` is not what
+        // anyone types or wants to read back.
+        if kind == .range, operands.count == 2, operands[0] == operands[1] {
+            return negated ? "not " + operands[0] : operands[0]
+        }
+        return negated ? "not " + canonical : canonical
+    }
 }
 
 public struct CountSpec: Equatable, Sendable {

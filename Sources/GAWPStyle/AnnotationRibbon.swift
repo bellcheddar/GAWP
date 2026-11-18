@@ -1,0 +1,251 @@
+// Task 4.10 — the annotation ribbon. `ANNOTATION.md` §9.
+//
+// §9's opening line is the design argument:
+//
+//     "Annotation turns a structure into a Christmas tree unless its primary
+//      surface is 2D. A genome-browser-style track ribbon under the viewport,
+//      linked bidirectionally to the 3D view."
+//
+// And its closing claim: "essentially a genome browser applied to one sequence,
+// which nobody has built properly."
+//
+// The acceptance criterion is three interactions — "hover highlights; click
+// selects; drag selects" — and all three are the SAME operation underneath: a
+// ribbon coordinate becomes a residue range, which becomes a selection. So the
+// mapping is the thing to get right and the thing to test; the three gestures
+// differ only in what they do with the result.
+//
+// "BIDIRECTIONALLY" is the part that is easy to half-build. A ribbon that
+// highlights 3D on hover but does not light up when the 3D view's selection
+// changes is a one-way control, and the user discovers the asymmetry by
+// accident. Both directions are therefore one type with one source of truth.
+
+import Foundation
+import GAWPGrammar
+
+/// A ribbon track. §9's figure names seven; the ones derivable now are built,
+/// and the rest are declared rather than faked, because a track that renders
+/// empty is indistinguishable from a track with nothing to show.
+public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
+    case sequence
+    case secondary
+    case domains
+    case motifs
+    case conservation
+    case observed
+    case variants
+
+    /// Whether this track can be built from the coordinates alone
+    /// (`ANNOTATION.md` §1 layer ①) or needs an outside source.
+    public var isIntrinsic: Bool {
+        switch self {
+        case .sequence, .secondary, .observed: true
+        case .domains, .motifs, .conservation, .variants: false
+        }
+    }
+
+    /// What a track needs when it is not intrinsic. Shown to the user instead
+    /// of an empty lane, so "nothing here" and "not loaded" are distinguishable
+    /// — which §10's "never silently pick" principle demands of absence too.
+    public var requires: String? {
+        switch self {
+        case .domains: "a Pfam or SIFTS domain mapping"
+        case .motifs: "a motif resolver (ANNOTATION.md §3)"
+        case .conservation: "an alignment or a ConSurf run"
+        case .variants: "a variant source"
+        case .sequence, .secondary, .observed: nil
+        }
+    }
+}
+
+/// One residue column in the ribbon. The ribbon is indexed by SEQUENCE
+/// position, not by array index, because unobserved residues occupy a column
+/// and have no coordinates — which is exactly what the `observed` track is for.
+public struct RibbonColumn: Sendable, Equatable {
+    /// Position along the ribbon, 0-based and contiguous.
+    public let column: Int
+    /// The residue this column stands for, if it exists in the model.
+    public let residueIndex: Int?
+    public let oneLetter: Character
+    /// DSSP class, or nil where there is no structure to assign.
+    public let secondary: Character?
+    public let isObserved: Bool
+    /// Author numbering, for a tooltip — the number a paper would quote.
+    public let authorNumber: Int?
+
+    public init(column: Int, residueIndex: Int?, oneLetter: Character,
+                secondary: Character?, isObserved: Bool, authorNumber: Int?) {
+        self.column = column
+        self.residueIndex = residueIndex
+        self.oneLetter = oneLetter
+        self.secondary = secondary
+        self.isObserved = isObserved
+        self.authorNumber = authorNumber
+    }
+}
+
+/// A span of ribbon, which is what every gesture produces.
+public struct RibbonSpan: Sendable, Equatable {
+    public let from: Int
+    public let to: Int
+
+    public init(from: Int, to: Int) {
+        // Normalised, because a drag runs in either direction and a span that
+        // can be backwards means every consumer has to remember to sort it.
+        self.from = min(from, to)
+        self.to = max(from, to)
+    }
+
+    public var columns: ClosedRange<Int> { from...to }
+    public var count: Int { to - from + 1 }
+}
+
+public struct AnnotationRibbon: Sendable {
+    public let columns: [RibbonColumn]
+    /// Which tracks have data, and which are declared missing.
+    public let availableTracks: Set<RibbonTrack>
+
+    public var columnCount: Int { columns.count }
+
+    public init(columns: [RibbonColumn],
+                availableTracks: Set<RibbonTrack> = [.sequence, .secondary,
+                                                     .observed]) {
+        self.columns = columns
+        self.availableTracks = availableTracks
+    }
+
+    /// Builds the ribbon for one chain.
+    ///
+    /// One chain, not the whole structure: §9's figure is a single sequence
+    /// with tracks under it, and concatenating chains would make a drag across
+    /// a boundary select residues in two different proteins.
+    public static func build(_ s: ChainSequence) -> AnnotationRibbon {
+        var columns: [RibbonColumn] = []
+        for (i, r) in s.residues.enumerated() {
+            columns.append(RibbonColumn(
+                column: i,
+                residueIndex: r.residueIndex,
+                oneLetter: r.oneLetter,
+                secondary: r.secondary,
+                isObserved: r.isObserved,
+                authorNumber: r.authorNumber))
+        }
+        return AnnotationRibbon(columns: columns)
+    }
+
+    // MARK: the one mapping all three gestures share
+
+    /// Residues a ribbon span refers to.
+    ///
+    /// Unobserved columns contribute NOTHING, because they have no atoms — and
+    /// silently including them would produce a selection whose count does not
+    /// match what the user dragged over. The count is reported separately so
+    /// the interface can say "12 residues, 3 unobserved" rather than quietly
+    /// losing three.
+    public func residues(in span: RibbonSpan) -> (indices: [Int],
+                                                  unobserved: Int) {
+        var indices: [Int] = []
+        var unobserved = 0
+        for c in span.columns where c >= 0 && c < columns.count {
+            if let i = columns[c].residueIndex, columns[c].isObserved {
+                indices.append(i)
+            } else {
+                unobserved += 1
+            }
+        }
+        return (indices, unobserved)
+    }
+
+    /// The span a set of residues occupies — THE OTHER DIRECTION.
+    ///
+    /// §9 says "linked bidirectionally", and a ribbon that highlights 3D on
+    /// hover but does not light up when the 3D selection changes is a one-way
+    /// control whose asymmetry the user finds by accident. Returning the
+    /// columns rather than a single span is deliberate: a 3D selection is
+    /// frequently discontiguous, and collapsing it to a bounding span would
+    /// highlight residues that are not selected.
+    public func columns(forResidues indices: Set<Int>) -> [Int] {
+        columns.compactMap { c in
+            if let i = c.residueIndex, indices.contains(i) { return c.column }
+            return nil
+        }
+    }
+
+    /// The canonical statement a gesture compiles to.
+    ///
+    /// `INTERFACE.md` §1's invariant again: a gesture that changed the scene
+    /// without writing a script line would be invisible state. A drag across
+    /// the ribbon is exactly as auditable as typing the range.
+    public func statement(for span: RibbonSpan, chain: String) -> String? {
+        let (indices, _) = residues(in: span)
+        guard !indices.isEmpty else { return nil }
+        let numbers = span.columns.compactMap { c -> Int? in
+            guard c >= 0, c < columns.count, columns[c].isObserved else {
+                return nil
+            }
+            return columns[c].authorNumber
+        }
+        guard let lo = numbers.min(), let hi = numbers.max() else { return nil }
+        return lo == hi
+            ? "select residue \(lo) in chain \(chain)"
+            : "select residues from \(lo) to \(hi) in chain \(chain)"
+    }
+}
+
+/// One chain's worth of ribbon input, so `build` does not depend on the whole
+/// data layer and can be tested from values.
+public struct ChainSequence: Sendable {
+    public struct Entry: Sendable {
+        public let residueIndex: Int?
+        public let oneLetter: Character
+        public let secondary: Character?
+        public let isObserved: Bool
+        public let authorNumber: Int?
+
+        public init(residueIndex: Int?, oneLetter: Character,
+                    secondary: Character? = nil, isObserved: Bool,
+                    authorNumber: Int?) {
+            self.residueIndex = residueIndex
+            self.oneLetter = oneLetter
+            self.secondary = secondary
+            self.isObserved = isObserved
+            self.authorNumber = authorNumber
+        }
+    }
+    public let chain: String
+    public let residues: [Entry]
+
+    public init(chain: String, residues: [Entry]) {
+        self.chain = chain
+        self.residues = residues
+    }
+}
+
+/// The three gestures §9's acceptance criterion names. They differ only in
+/// what they do with the span, which is why they are one enum rather than
+/// three code paths.
+public enum RibbonGesture: Sendable, Equatable {
+    /// Highlight in 3D, change nothing.
+    case hover(RibbonSpan)
+    /// Select.
+    case click(Int)
+    /// Select a range.
+    case drag(RibbonSpan)
+
+    public var span: RibbonSpan {
+        switch self {
+        case .hover(let s), .drag(let s): s
+        case .click(let c): RibbonSpan(from: c, to: c)
+        }
+    }
+
+    /// Whether this gesture changes scene state. Hover does not, and that
+    /// distinction has to be explicit: a hover that wrote a script line would
+    /// fill the script with noise as the pointer moved.
+    public var mutatesState: Bool {
+        switch self {
+        case .hover: false
+        case .click, .drag: true
+        }
+    }
+}
