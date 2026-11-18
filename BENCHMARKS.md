@@ -3718,3 +3718,37 @@ that ever stops being true it could serve as the mask directly, which is task
 3.1's open question.
 
 663 tests green.
+
+### 2026-11-18 — Idempotence was only ever tested on its own fixed points
+
+Task 1.6's criterion is `canon(canon(x)) == canon(x)` **for the whole corpus**,
+and the existing coverage checked it on already-canonical statements. That only
+tests the fixed points: **a canonicaliser can be perfectly idempotent on its own
+output and still oscillate on non-canonical input** — which is the case that
+matters, because everything a user types is non-canonical.
+
+Three tests now cover it properly:
+
+- **One pass reaches a fixed point**, over deliberately non-canonical inputs:
+  abbreviations (`h wat >5 of lig`), US spellings, plurals, spelled-out units
+  (`5 angstroms`), redundant spacing, upper case. If a second pass changed
+  anything, a script would not survive task 1.8's "byte-identical
+  save/load/save" and a frozen figure could drift on reopening.
+- **A third pass changes nothing either.** A two-cycle would pass the first
+  test — if `canon` alternated between two forms, `once != twice` catches it,
+  but a longer cycle would not. Cheap insurance.
+- **At scale**, over the committed `.gawp` fixtures always, and the training
+  split in addition when a working tree has one.
+
+All pass. Separately, `gawp-cli validate` over 20,000 corpus statements reports
+**0 problems**, confirming the corpus's own targets are canonical by
+construction.
+
+**The scale test's first version was the weakest possible outcome.** `ml/data/`
+is git-ignored, so it returned early and *passed* in a clean checkout — a green
+test that checked nothing. It now reads the committed fixtures first and asserts
+it examined at least twenty statements, so it cannot pass by doing nothing.
+Verified by hiding the corpus: it still runs (0.015 s against 2.135 s) and still
+does real work.
+
+666 tests green.
