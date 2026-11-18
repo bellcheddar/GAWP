@@ -501,6 +501,10 @@ struct CanvasWorkspace: View {
     let sceneState: SceneState
     let theme: Theme
     @State private var engine: Engine? = Engine()
+    /// Drag and magnify report CUMULATIVE values, so each change has to be
+    /// differenced against the last or the camera accelerates away.
+    @State private var lastDrag: CGSize = .zero
+    @State private var lastMagnification: CGFloat = 1
 
     /// Holds the Metal objects that must outlive a redraw. `MetalLayerHost`
     /// owns the device, the three command queues and the ProMotion scheduler
@@ -696,6 +700,46 @@ struct CanvasWorkspace: View {
                                              Double(g.b), 1))
             }
             .ignoresSafeArea()
+            // ORBIT, PAN, ZOOM. `Camera` has had all three since task 2.x and
+            // nothing called them: a protein viewer you cannot turn around is
+            // not a viewer, whatever its tests say.
+            //
+            // Drag orbits, ⇧-drag pans, pinch zooms — the bindings PyMOL and
+            // ChimeraX both use, because a structural biologist's hands
+            // already know them and inventing new ones buys nothing.
+            // ⇧-drag pans. A higher-priority gesture carrying the modifier,
+            // rather than reading the modifier flags live: `onModifierKeys\
+            // Changed` is macOS 15 and this targets 14, and a gesture that
+            // declares its own modifier is clearer anyway.
+            .highPriorityGesture(
+                DragGesture().modifiers(.shift)
+                    .onChanged { v in
+                        let dx = Float(v.translation.width - lastDrag.width)
+                        let dy = Float(v.translation.height - lastDrag.height)
+                        engine.camera.pan(dx: dx, dy: dy)
+                        lastDrag = v.translation
+                    }
+                    .onEnded { _ in lastDrag = .zero }
+            )
+            .gesture(
+                DragGesture()
+                    .onChanged { v in
+                        let dx = Float(v.translation.width - lastDrag.width)
+                        let dy = Float(v.translation.height - lastDrag.height)
+                        engine.camera.orbit(dx: dx, dy: dy)
+                        lastDrag = v.translation
+                    }
+                    .onEnded { _ in lastDrag = .zero }
+            )
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .onChanged { v in
+                        let f = Float(v.magnification / lastMagnification)
+                        engine.camera.zoom(factor: f)
+                        lastMagnification = v.magnification
+                    }
+                    .onEnded { _ in lastMagnification = 1 }
+            )
             // THE LOADED STRUCTURE REACHES THE VIEWPORT.
             //
             // The load path set the badge and the ribbon and stopped there, so

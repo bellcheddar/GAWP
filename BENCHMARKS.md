@@ -4893,3 +4893,36 @@ eyeball I would have "fixed" a correct DSSP.** Both cartoons are committed under
 `figures/` so the comparison can be re-read rather than taken on trust.
 
 759 tests green.
+
+### 2026-11-18 — The viewport had never drawn a frame
+
+Checking whether the molecule could be rotated found something larger.
+
+**`MetalCanvas` declared a per-frame draw callback and nothing ever called
+it.** No display link, no timer, nothing. Every structure, colour, cartoon and
+selection wired into the viewport today reached a closure that was never run.
+
+The commits before this one say the structure "reaches the viewport". It
+reached the *callback*. That is a different claim, and the difference is the
+whole application. The tests passed because they asserted the wiring — which
+was real — and nothing asserted that a frame is ever produced.
+
+A `CADisplayLink` on the view's own screen now drives frames, so the cadence
+follows the display the window is actually on. It goes through `beginFrame()`
+rather than the layer, so task 2.1's triple-buffer scheduler still governs the
+frame and its `neverBlocked` invariant still means something: a frame that
+cannot start is skipped, never waited on, and always releases its slot.
+
+#### And the molecule can now be turned
+
+`Camera` has had `orbit`, `pan` and `zoom` since task 2.x and **nothing called
+any of them.** A protein viewer you cannot turn around is not a viewer,
+whatever its tests say. Drag orbits, ⇧-drag pans, pinch zooms — PyMOL's and
+ChimeraX's bindings, because a structural biologist's hands already know them.
+
+Both gestures report **cumulative** values, so each change is differenced
+against the last. Feeding the raw value to the camera makes the molecule
+accelerate away from the pointer — it looks like a physics bug and is really
+an arithmetic one.
+
+765 tests green; `ci.sh` green including the signed bundle.

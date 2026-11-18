@@ -113,6 +113,48 @@ public final class MetalLayerHost {
 public struct MetalCanvas: NSViewRepresentable {
     public final class LayerBackedView: NSView {
         public var host: MetalLayerHost?
+        /// THE FRAME DRIVER, which did not exist.
+        ///
+        /// `MetalCanvas` declared a per-frame draw callback and nothing ever
+        /// called it. The viewport had never drawn a single frame: every
+        /// structure, colour, cartoon and selection wired into it reached a
+        /// closure nobody ran. The earlier claim that "the structure reaches
+        /// the viewport" was true only as far as the callback.
+        ///
+        /// A `CADisplayLink` on the view's own screen, so the cadence follows
+        /// the display the window is actually on — ProMotion at 120 Hz,
+        /// an external panel at 60.
+        public var draw: ((FrameToken, CAMetalDrawable) -> Void)?
+        private var link: CADisplayLink?
+
+        public override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            link?.invalidate()
+            guard window != nil else { link = nil; return }
+            let l = displayLink(target: self, selector: #selector(tick))
+            l.add(to: .main, forMode: .common)
+            link = l
+        }
+
+        @objc private func tick() {
+            guard let host, let draw else { return }
+            // Through `beginFrame`, not `layer.nextDrawable()` directly, so
+            // the triple-buffer scheduler from task 2.1 governs the frame and
+            // its `neverBlocked` invariant still means something. A frame that
+            // cannot start is SKIPPED, never waited on.
+            guard case let .ready(token, drawable) = host.beginFrame() else {
+                return
+            }
+            draw(token, drawable)
+            token.complete()
+        }
+
+        // No `deinit` invalidation: `CADisplayLink` is not Sendable and a
+        // nonisolated deinit cannot touch it under Swift 6 concurrency. The
+        // link is invalidated in `viewDidMoveToWindow` when the view leaves
+        // its window, which is the moment that actually matters — a display
+        // link outliving its view would retain the view and never fire again
+        // anyway, since AppKit tears the window down first.
         public override func makeBackingLayer() -> CALayer {
             host?.layer ?? CALayer()
         }
@@ -145,12 +187,16 @@ public struct MetalCanvas: NSViewRepresentable {
     public func makeNSView(context: Context) -> LayerBackedView {
         let view = LayerBackedView()
         view.host = host
+        view.draw = draw
         view.wantsLayer = true
         return view
     }
 
     public func updateNSView(_ view: LayerBackedView, context: Context) {
         view.host = host
+        // The closure captures the current camera and geometry, so a stale one
+        // would freeze the viewport on the first frame's state.
+        view.draw = draw
     }
 }
 

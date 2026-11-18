@@ -771,3 +771,34 @@ struct CartoonTests {
                 "the ribbon does not use the colours the script set")
     }
 }
+
+@Suite("The viewport can be turned")
+struct ViewportGestureTests {
+
+    /// `Camera` has had `orbit`, `pan` and `zoom` since task 2.x and **nothing
+    /// called any of them.** A protein viewer you cannot turn around is not a
+    /// viewer, whatever its tests say.
+    @Test("drag orbits, shift-drag pans, pinch zooms")
+    func gesturesAreWired() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("camera.orbit(dx:"), "drag does not orbit")
+        #expect(src.contains("camera.pan(dx:"), "shift-drag does not pan")
+        #expect(src.contains("camera.zoom(factor:"), "pinch does not zoom")
+        #expect(src.contains("DragGesture().modifiers(.shift)"),
+                "pan has no modifier, so it cannot be told from orbit")
+    }
+
+    /// Drag and magnify report CUMULATIVE values. Feeding them straight to the
+    /// camera makes the molecule accelerate away from the pointer, which looks
+    /// like a physics bug and is really an arithmetic one.
+    @Test("gesture deltas are differenced, not cumulative")
+    func deltasAreDifferenced() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("v.translation.width - lastDrag.width"),
+                "drag feeds a cumulative translation to the camera")
+        #expect(src.contains("v.magnification / lastMagnification"),
+                "magnify feeds a cumulative scale to the camera")
+        #expect(src.contains("lastDrag = .zero"),
+                "the drag origin is never reset, so the next drag jumps")
+    }
+}
