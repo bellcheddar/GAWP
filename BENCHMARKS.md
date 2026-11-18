@@ -3784,3 +3784,39 @@ looking for a bug that was in my shell pipeline. Checking one case by hand took
 seconds and settled it.
 
 668 tests green.
+
+### 2026-11-18 — Alignment validated against known biology, not its own assumptions
+
+Alignment was tested on self-alignment, synthetic sequences, and two ubiquitin
+crystals. All necessary, all easy: one protein, one chain, no numbering
+surprises. With 110 real entries there are genuine homologous pairs —
+independent crystal structures of the same proteins, from different laboratories
+and decades.
+
+| pair | protein | RMSD | identity | chains |
+|------|---------|------|----------|--------|
+| 1hho → 4hhb | human haemoglobin | **0.95 Å** | 100% | A→A, B→B |
+| 1mbn → 1mbo | sperm whale myoglobin | **0.61 Å** | 100% | A→A |
+| 1gfl → 1ema | green fluorescent protein | **0.36 Å** | 100% | A→A |
+| 4dfr → 1rx2 | *E. coli* DHFR | **0.94 Å** | 99% | A→A |
+
+**Sub-ångström RMSD between crystal forms of an identical sequence is what a
+correct superposition gives.** This is a check against *biology* rather than
+against the implementation's own expectations: anything above ~2 Å would mean
+the superposition had failed whatever the maths reported.
+
+Three things this covers that the earlier tests could not:
+
+- **Multi-chain correspondence.** Haemoglobin is a tetramer and pairs A→A *and*
+  B→B. A single-chain test cannot distinguish a correct assignment from one that
+  mapped everything onto chain A — so the test also asserts no reference chain
+  is used twice, because a double assignment would still produce a plausible
+  RMSD.
+- **Task 1.11's invariant across four proteins** of different sizes and chain
+  counts. A transform applied in place would plausibly survive one small
+  single-chain case and not a tetramer.
+- **Honest failure on distant relatives.** 193L (hen lysozyme) against 2LZM
+  (T4 lysozyme) reports RMSD 16.39 Å at 29% identity rather than forcing a fit.
+  Those two share a name and not a fold family, and the aligner says so.
+
+671 tests green.
