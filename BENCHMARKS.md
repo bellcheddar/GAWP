@@ -2946,3 +2946,54 @@ That last one is the one worth remembering: the example I wrote to prevent
 hallucination caused one.
 
 629 tests green.
+
+### 2026-11-18 — The real transport, and an inconsistency in my own work
+
+**I fetched 106 PDB fixtures with a bash script that wrote its own plain-text
+log, bypassing `EgressLedger` entirely.** That is precisely the "code path
+nobody audited" that my own note on task 4.18 argues against: *"it is the
+absence of entries in a ledger that sees everything, not the absence of a code
+path that was never audited."* A build-time script is not exempt from that.
+
+Fixing it surfaced a larger gap. **The only transport in the project was
+`NoTransport`**, so the connectors, the policy and the ledger had never carried
+a live request. `BUILD.md` R7 rightly keeps the network out of *tests*, but it
+had left production with no implementation at all.
+
+`URLSessionTransport` is now the real one, and deliberately small — cache
+lookup, policy decision and ledger entry all stay in `Fetcher`, because a
+second path that did any of that itself is how an unaudited route grows. It
+refuses non-https (a silent downgrade would put the accession in clear, and the
+point of classing egress is that the classification is *true*), bounds the
+timeout and body size, and uses an ephemeral session with cookies and the
+URLCache disabled — an invisible second cache would make the ledger's account
+of what was fetched incomplete.
+
+**Error messages name the host, never the path.** A URL carries an accession and
+an error string travels into logs and bug reports. There is a test for it.
+
+`gawp-cli fetch` drives the audited path, and the live result is the evidence:
+
+```
+accession   allowedByPolicy      103220 B  accession: 1ubq
+local       servedFromCache           0 B  cache hit for 1ubq
+accession   blockedByAirGap           0 B  accession: 4hhb
+```
+
+Three things worth reading off that table:
+
+- `payloadDescription` is `accession: 1ubq` — the record carries the public
+  identifier and nothing of the user's.
+- **A cache hit is 0 bytes.** Nothing left the machine, and the ledger says so
+  rather than leaving it to be assumed.
+- **Task 1.13's criterion is finally demonstrable.** "Air-gap mode blocks all
+  egress; ledger records every attempt" could only ever be shown with
+  `NoTransport` installed, which proves nothing — there was nothing to block.
+  With a live transport behind it, the refusal (exit 2, `blockedByAirGap` at 0
+  bytes) is evidence.
+
+Six tests, all offline per R7: they exercise the guards that fire *before* a
+request. A test that proved the live path would be a test that violated R7, so
+the live demonstration lives here instead.
+
+635 tests green.

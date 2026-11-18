@@ -105,6 +105,13 @@ green. MLX installed and benchmarked. Base model pinned.
 **Out of scope** — rendering, UI, real training, any connector beyond the resolver
 skeleton.
 
+**Addendum 2026-11-18.** Task 1.13's "air-gap mode blocks all egress; ledger
+records every attempt" was only ever demonstrated with `NoTransport` installed,
+which proves nothing — there was nothing to block. `URLSessionTransport` is now
+the real transport and `gawp-cli fetch --air-gap` refuses a live request with
+exit 2, logging `blockedByAirGap` at 0 bytes. A cache hit logs `local` at 0
+bytes. The refusal is now evidence.
+
 **Exit gate G1** — proceed automatically if §12 corpus is green, `swift test` passes,
 and one base model wins by ≥2 points exact-match.
 
@@ -209,6 +216,14 @@ before anything executes.
 
 **Out of scope** — surfaces, volumes, export, annotation beyond what Phase 1 parses.
 
+**Status 2026-11-18 — G3 RESOLVED, Phase 3 complete.** Tasks 3.1–3.13 done. All
+seven `LLM.md` §6 gates pass in one configuration under two-pass decoding
+(validity 100.00%, exact 99.86%, equivalence 99.86%, held-out family 100.00%,
+silent wrong-residue 0.00%, ask-rate 100.00%, adversarial 95.29%). Adversarial
+clears by two cases of 700 — the gate to watch. Generator ② reaches §4's
+200,000 from 110 grounded entries. Task 3.13 is wired to the real 16 GB planner
+through `gawp-cli plan`.
+
 **Exit gate G3** — proceed automatically if all `LLM.md` §6 gates pass, **including
 0% silent wrong-residue**.
 **Stop** if any gate fails after two remediation attempts (more data, then more
@@ -255,6 +270,15 @@ rebuilding (`SYMMETRY_MAPS.md` §2.5).
 **Exit gate G4 — real stop.** v1 release review: benchmark table, eval report,
 figure comparison against PyMOL for the same scene, and the `INTERFACE.md` §7.3
 Python-tells checklist re-run by eye.
+
+---
+
+**Status 2026-11-18 — Phase 4 complete.** Tasks 4.1–4.18 done. §7's demo command
+runs: `gawp-cli run fixtures/figure3.gawp --export nature-single` → 89 mm ·
+300 dpi · 1051 px, white figure ground with the app chrome excluded, hybrid
+vector/raster split, legible-type check, provenance regenerable. Tier 0
+connectors pass offline against recorded fixtures with the egress ledger
+populated.
 
 ---
 

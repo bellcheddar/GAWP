@@ -27,6 +27,8 @@ func usage() -> Never {
       allowed <prefix…>        words that may legally follow a prefix
       generate <n> [out.jsonl] generator ① with a diversity report (task 3.2)
       cif <file.cif|.bcif>     parse a structure and report what was read
+      fetch <src> <accession>  fetch through the audited path (--air-gap, --out)
+      plan "<request>"         plan a multi-step figure (needs the planner model)
       select <file> <phrase>   resolve a selection against a structure
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
@@ -658,6 +660,78 @@ do {
         print("prefix: \(prefix.joined(separator: " ").isEmpty ? "<empty>" : prefix.joined(separator: " "))")
         print("may end here: \(Continuations.mayEnd(prefix))")
         print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
+
+    case "fetch":
+        // A REAL fetch through the audited path: manifest → policy → cache →
+        // transport → ledger.
+        //
+        // This exists because of an inconsistency in my own work. I fetched
+        // 106 PDB fixtures with a bash script that wrote its own plain-text
+        // log, bypassing `EgressLedger` entirely — which is exactly the
+        // "code path nobody audited" that task 4.18's note argues against.
+        // The ledger's silence is only trustworthy if the ledger sees
+        // everything, and a build-time script is not exempt from that.
+        //
+        // It is also the first real transport in the project. Until now the
+        // only one was `NoTransport`, so the connectors, the policy and the
+        // ledger had never carried a live request — R7 rightly keeps the
+        // network out of TESTS, but it had left production with no
+        // implementation to test.
+        let args = rest.filter { !$0.hasPrefix("--") }
+        guard args.count >= 2 else {
+            let ids = Connectors.tier0.map(\.id).joined(separator: ", ")
+            print("usage: gawp-cli fetch <connector> <accession> "
+                  + "[--endpoint <id>] [--out <file>]\n"
+                  + "connectors: \(ids)", to: &stdErr)
+            exit(2)
+        }
+        guard let manifest = Connectors.named(args[0]) else {
+            print("unknown connector \"\(args[0])\"", to: &stdErr)
+            exit(2)
+        }
+        let accession = args[1]
+        let endpointID: String = {
+            if let i = rest.firstIndex(of: "--endpoint"), i + 1 < rest.count {
+                return rest[i + 1]
+            }
+            return manifest.endpoints.first?.id ?? ""
+        }()
+
+        let ledgerURL = URL(fileURLWithPath: "fixtures/pdb/egress.jsonl")
+        let ledger = EgressLedger(fileURL: ledgerURL)
+        // Accession-only standing consent. Anything richer must be asked for
+        // per action, which is `NetworkPolicy`'s own rule rather than this
+        // command's.
+        // `--air-gap` proves the kill switch holds against a LIVE transport.
+        // Task 1.13's criterion is "air-gap mode blocks all egress", and until
+        // now that could only be demonstrated with `NoTransport` installed —
+        // which proves nothing, since there was nothing to block. With a real
+        // `URLSessionTransport` behind it, a refusal is evidence.
+        let airGapped = rest.contains("--air-gap")
+        let policy = NetworkPolicy(airGapped: airGapped,
+                                   standingConsent: [.accession],
+                                   allowedHosts: [manifest.host])
+        let cache = try ContentCache(
+            root: URL(fileURLWithPath: ".build/gawp-cache"))
+        let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
+                              transport: URLSessionTransport())
+
+        let data = try await fetcher.fetch(
+            manifest, endpointID: endpointID, accession: accession,
+            reason: "gawp-cli fetch")
+
+        if let i = rest.firstIndex(of: "--out"), i + 1 < rest.count {
+            try data.write(to: URL(fileURLWithPath: rest[i + 1]))
+            print("wrote \(rest[i + 1])  \(data.count) bytes")
+        } else {
+            print("\(data.count) bytes from \(manifest.name)")
+        }
+        // The ledger entry is the point, so it is shown rather than merely
+        // written.
+        if let r = ledger.all.last {
+            print("ledger    \(r.connector) \(r.host)\(r.path) "
+                  + "class \(r.egressClass.rawValue)", to: &stdErr)
+        }
 
     case "plan":
         // Task 3.13 end to end. `Planner.swift` built the architecture with the
