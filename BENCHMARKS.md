@@ -3950,3 +3950,52 @@ its two keys. Sixth time today an instrument needed checking before its reading
 which is the lucky case. The expensive version is a plausible wrong number.
 
 686 tests green.
+
+### 2026-11-18 — Round 6 trained, and its loss curve argues against its own schedule
+
+```
+iter   1  val 5.9  (not recorded exactly)
+iter 500  val 0.000
+iter 900  val 0.017
+```
+
+**Validation got WORSE from 500 to 900.** Round 5 improved over the same stretch
+(0.018 → 0.012); round 6 degraded. Combined with train loss indistinguishable
+from zero from iteration 550 onward, that is overfitting, and it is a second
+independent reason to cut the schedule rather than a matter of taste.
+
+The 500-step checkpoint is retained (`0000500_adapters.safetensors`), so if the
+900-step gates fall short the obvious next test is the earlier checkpoint rather
+than another full round. I am evaluating the **final** adapter first, because
+that is what rounds 4 and 5 were evaluated as and changing which checkpoint gets
+scored would move another variable.
+
+Worth being explicit: I held 900 iterations deliberately so the corpus would be
+the only change from round 5, and the result is that **the schedule itself is now
+the thing the evidence points at.** That is a fair outcome of the discipline, not
+an argument against it — had I shortened the run at the same time, neither effect
+would be attributable.
+
+### Generator ① never covered two Phase 4 verbs
+
+`vocabularyCoverage` — untested until today — reported that generator ① has **no
+templates for `sharpen` or `slice`**, the map verbs `SYMMETRY_MAPS.md` §2.3 adds.
+
+So `sharpen the map by -50 Å²` is a legal statement the parser accepts, the
+exported automaton knows, and **the model had never once been trained to
+produce.** Phase 3's scope note excludes volumes, so the omission was right when
+the corpus was built and became a gap the instant Phase 4 added the verbs —
+nothing re-checked the templates against the grammar afterwards. The same shape
+as the stale automaton export: an artifact that was correct when written and
+quietly stopped being so.
+
+Five templates and a `bfactor` slot. Its own slot rather than reusing `size`,
+which yields a bare integer — `sharpen the map by 50` does not parse, and a slot
+whose values only *sometimes* produce legal statements would reintroduce the
+invalid-target class that task 3.2's whole design exists to make impossible.
+Both signs are generated, because sharpening is usually negative and
+occasionally positive; a corpus showing only one would teach the model the other
+is illegal.
+
+Verified: 62 sharpen/slice pairs in a 4,000-pair sample, 14 distinct targets, all
+canonical. 689 tests green.
