@@ -1761,6 +1761,12 @@ scripts) was counted invalid. Validation and equivalence are now per line.
 gate.** Neither configuration passes all seven, and reporting only the
 favourable column of each would be the dishonest way to claim G3.
 
+> **Still true of these two configurations; resolved later the same day by a
+> third.** Two-pass decoding — free decode, mask only what the grammar rejects —
+> passes all seven at once. See "G3 CLOSED" below. This table is left as it was
+> because the diagnosis in it is what led there: the loss was in the
+> token-admissibility layer, not the grammar.
+
 The journey is worth recording because two of the three bugs were mine and the
 measurements kept contradicting my explanations:
 
@@ -3324,3 +3330,45 @@ hook to catch.
 
 A status claim that has gone stale is worse than no status claim, because a
 reader trusts it. Corrected in both places.
+
+### 2026-11-18 — Written BEFORE r5's gates return: the sealed split is not the same population
+
+The sealed split's **composition changed**, so r5's template-disjoint figure
+will not be comparable to r4's 91.14%. Recording that now, while the eval is
+still running, because deciding how to read a result after seeing it is how you
+fool yourself.
+
+| | r4's corpus | r5's corpus |
+|---|---|---|
+| sealed pairs | 78,412 | 164,557 |
+| distinct targets | 7,408 | 42,840 |
+| generator ① | 67,600 | 104,531 |
+| **generator ③** | **0** | **52,324** |
+| generator ④ | 10,812 | 7,702 |
+
+**Generator ③ is the mined `.pml` → canonical set** — real PyMOL scripts, not
+synthesised paraphrases. It is now 32% of the sealed split and was *entirely
+absent* before. The sampler assigns whole sources to splits, and with 145
+sources instead of 137 the allocation moved ③ into sealed this time.
+
+I nearly misread this as a model regression. The ship run's live repair counts
+on sealed are **43 of 150 (29%)** against r4's 56 of 700 (8%), and the mask is
+being consulted ~53 times per statement instead of ~1.9. The obvious reading is
+that r5's free decodes got worse. **The more likely reading is that the
+population got harder**, because a third of it is now real-world PyMOL input
+that no previous sealed run contained.
+
+So two things follow, and they constrain what I may claim:
+
+1. **r5 vs r4 on sealed/template-disjoint is not a valid comparison.** Any
+   movement there is confounded with the composition change. The gates that
+   remain comparable are the ones whose populations did not change character:
+   validity, exact match, equivalence, silent wrong-residue, ask-rate, and
+   adversarial.
+2. **The repair rate is now partly a measure of the split, not only the model.**
+   It was a clean signal when sealed was all generator ①.
+
+If the adversarial margin widens, the corpus hypothesis is supported. If sealed
+drops, that is the expected consequence of a harder population and not evidence
+against it — and saying so *before* the numbers arrive is the only way that
+claim is worth anything.
