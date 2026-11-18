@@ -2038,3 +2038,56 @@ Three further decisions:
   numbering jumps.
 
 539 tests green.
+
+### 2026-11-18 — Phase 4 task 4.8: asserted annotations, layer ④
+
+`ANNOTATION.md` §2's argument for why a small feature matters: "A structural
+biologist's most valuable annotations are the ones they worked out themselves,
+and no existing tool gives them anywhere to live except **a lab-book photo**.
+Make them versioned, frozen, exportable and shareable and GAWP becomes the
+place institutional knowledge accumulates."
+
+So the criterion — "survives save/load; shareable" — is about **durability**,
+and durability has one specific enemy. An annotation says "Ser160 / Asp206 /
+His237 are the catalytic triad". Those numbers are in *some* numbering frame,
+and an annotation that does not record which **rots silently**: reopened
+against a construct numbered differently it points at three unrelated residues
+and still looks authoritative.
+
+Every assertion therefore carries its frame, its structure, and a version
+history. **`NumberingFrame` is reused from `EntityResolver`, not redeclared** —
+I wrote a two-case version first, and the existing four-case one is strictly
+better here, because `uniprot(_)` is the most *durable* frame an assertion can
+use: it survives being reopened against a different construct of the same
+protein, which is exactly the rot this file exists to prevent.
+
+"Versioned" means **history, not a mutable field**. A revision appends, so a
+colleague can see that the triad was called something else last month and when
+it changed — that is the whole difference from a lab-book photo.
+
+**Two bugs, and the second was the more interesting mistake.**
+
+58. **A set did not equal itself after save/load**, which is the acceptance
+    criterion verbatim. ISO8601 drops sub-second precision, so the decoded
+    `Date` differed. Timestamps are now truncated to whole seconds on
+    creation — sub-second precision in an annotation timestamp is noise, and
+    this makes the file's bytes stable too.
+59. **The frame check was inside the wrong loop.** I put `continue` in the
+    inner loop over residues rather than guarding the whole method, so for a
+    UniProt-framed annotation `found` stayed nil and **every residue was
+    reported as mismatched** — the opposite of the false reassurance I was
+    guarding against, and just as wrong. A test asserting the *absence* of
+    reassurance caught it.
+
+That method is named `residuesThatNoLongerMatch` rather than anything
+resembling `validate`, because an empty result is an **absence of evidence**,
+not a guarantee — and for an unresolvable frame it is an absence of the check
+itself.
+
+Encoding is deterministic (sorted keys, pretty-printed): these files sit in a
+repo beside a paper, and a set whose bytes change when nothing changed produces
+diffs that hide the edits that matter. A newer `formatVersion` is **refused**
+rather than misread, since guessing at a future file's meaning is how
+institutional knowledge gets silently corrupted.
+
+547 tests green.
