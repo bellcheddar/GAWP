@@ -2604,3 +2604,49 @@ checking things: a script that merely *contains* "ask" or "refuse" is still
 validated (only the leading channel marker counts), and an empty prediction is a
 failure rather than a vacuous pass. Without those, validity could read 100%
 while nothing was being checked.
+
+### 2026-11-18 — G3 CLOSED: all seven §6 gates pass, one configuration
+
+Two-pass decoding over `gawp_qwen3-1.7b_250k_r4_fused`, four splits, 700 each
+(n=2800), the adversarial split sampled rather than prefixed:
+
+| gate | value | threshold | n | result |
+|------|-------|-----------|---|--------|
+| grammar validity | **100.00%** | ≥ 100.00% | 2654 | PASS |
+| exact match | 99.86% | ≥ 99.00% | 700 | PASS |
+| execution equivalence | 99.86% | ≥ 99.50% | 700 | PASS |
+| held-out family | 100.00% | ≥ 95.00% | 700 | PASS |
+| silent wrong-residue | 0.00% | ≤ 0.00% | 2800 | PASS |
+| ambiguity ask-rate | 100.00% | ≥ 90.00% | 99 | PASS |
+| adversarial | 95.29% | ≥ 95.00% | 700 | PASS |
+| template-disjoint (reported) | 91.14% | — | 700 | — |
+
+**This is the first configuration to pass all seven.** Previously the
+unconstrained decoder passed six and failed validity at 99.51%, while
+constrained-always decoding passed validity at 100% and failed exact match at
+94.17% — and reporting the favourable column of each would have been dishonest.
+
+**The honest caveat: adversarial clears by two cases.** 667/700 against a
+threshold of 665. That is a pass, not a comfortable one, and it is the gate to
+watch on any future change. Exact match has six cases of margin (699/700);
+every other gate is at or near its ceiling.
+
+**Repair rates tell the story.** The mask was invoked on 0 of 700 `valid` rows,
+14 of 700 `test`, 0 of 700 `heldout-family`, and 13 of 700 `adversarial` — 27
+repairs in 2,800 decodes, just under 1%. The free decoder was already right
+99% of the time, which is precisely why constraining every token was costing
+accuracy: the mask was paying a tax on 2,773 generations to fix 27.
+
+**What did not move it.** Model size was never the lever — §3's G1 table records
+100% target-disjoint / 92.0% template-disjoint for this architecture, and round
+4 gives 99.86% / 91.14%. Every gate that moved, moved because of the corpus or
+the harness. `BUILD.md`'s stop clause named model size as the next lever; the
+evidence ruled it out, and the actual lever was *when* to consult the parser
+rather than how large the model was.
+
+**Remaining residual errors** are the adversarial split's hard cases, and they
+are instructive rather than random: `solvent` → `water` and `polymer` →
+`the protein` synonym mappings the corpus underrepresents, `metal` → `metals`
+pluralisation, and dropped trailing modifiers (`50% transparent`). All are
+corpus coverage, not decoder or grammar faults — which matches the finding that
+every gate has moved on corpus work.
