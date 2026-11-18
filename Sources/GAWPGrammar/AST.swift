@@ -3,6 +3,9 @@
 public enum Verb: String, CaseIterable, Sendable, Equatable {
     case load, show, hide, colour, select, call, measure, align, unalign
     case compare, label, lookAt, spin, compute, export, reResolve
+    /// `sharpen the map by −50 Å²` and `slice the map through ATP`
+    /// (SYMMETRY_MAPS.md §2.3, "Further verbs").
+    case sharpen, slice
 
     public var canonical: String {
         switch self {
@@ -18,6 +21,11 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     case protein, ligand, water, hydrogens, metals
     case helices, sheets, loops, interface, pocket
     case structures, predictions, models, frames, seeds, classes, both
+    /// A volume. SYMMETRY_MAPS.md §2.3 writes `show the map within 2 Å of ATP`
+    /// and `colour the map by local resolution`, so `the map` has to be a noun
+    /// that accepts filters and property ramps — which only an entity can be.
+    /// As a bare literal it could take neither.
+    case map
 
     public var canonical: String {
         switch self {
@@ -25,6 +33,7 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .ligand: return "the ligand"
         case .interface: return "the interface"
         case .pocket: return "the pocket"
+        case .map: return "the map"
         default: return rawValue
         }
     }
@@ -116,6 +125,10 @@ public struct Modifier: Equatable, Sendable {
         case asStyle, inColour, byProperty, withDecoration, atSize
         case transparency, toTarget, byAtoms, betweenAnd, asName, withFile
         case fromDirection, aboutAxis, forDuration, overFrames, atMember, forTarget
+        /// `slice the map through ATP` (SYMMETRY_MAPS.md §2.3).
+        case throughPoint
+        /// `show the difference map at 3 sigma` (SYMMETRY_MAPS.md §2.2).
+        case atSigma
     }
     public var kind: Kind
     public var canonical: String

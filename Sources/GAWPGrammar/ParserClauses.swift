@@ -32,7 +32,12 @@ extension Parser {
             return nil
         case "at":
             guard let n = peek(1) else { return nil }
-            return ["frame", "model", "seed", "class", "state"].contains(n.lower) ? "at" : nil
+            // Members only. `at 3 sigma` is a CONTOUR LEVEL and belongs to
+            // modifierHead — claiming it here made `show the difference map at
+            // 3 sigma` unparseable, because modifierHead defers to filterHead
+            // and so never saw it.
+            return ["frame", "model", "seed", "class", "state"].contains(n.lower)
+                ? "at" : nil
         case "without":
             // GRAMMAR.md §5.4: "Unary negation on a single filter is legal —
             // `not buried`, `without hydrogens`." The second form was
@@ -53,7 +58,7 @@ extension Parser {
     private func isFilterKeyword(_ w: String) -> Bool {
         ["in", "of", "within", "touching", "named", "when", "from", "that",
          "mutated", "present", "missing", "more", "with", "at",
-         "without"].contains(w)
+         "without", "through"].contains(w)
     }
 
     func modifierHead() -> String? {
@@ -62,9 +67,18 @@ extension Parser {
         if c.kind == .percent { return "%" }
         switch c.lower {
         case "as", "to", "over", "between", "about", "for", "by": return c.lower
+        // `slice the map through ATP` (SYMMETRY_MAPS.md §2.3).
+        case "through": return "through"
         case "in": return colourAhead(1) != nil ? "in" : nil
         case "with": return filterHead() == nil ? "with" : nil
-        case "at": return filterHead() == nil ? "at" : nil
+        case "at":
+            // `show the difference map at 3 sigma` (SYMMETRY_MAPS.md §2.2):
+            // a number followed by `sigma` is a contour level.
+            if let n = peek(1), n.kind == .number,
+               let u = peek(2), u.lower == "sigma" {
+                return "at-sigma"
+            }
+            return filterHead() == nil ? "at" : nil
         default:
             // Bare colour shorthand: `colour them red` -> `colour them in red`.
             return colourAhead(0) != nil ? "bare-colour" : nil
@@ -329,6 +343,19 @@ extension Parser {
                     i += 1
                     let what = try consumeName()
                     out.append(Modifier(kind: .byAtoms, canonical: "by their \(what)", operands: [what]))
+                } else if let n = cur,
+                          n.kind == .number || n.kind == .measure {
+                    // `sharpen the map by −50 Å²` (SYMMETRY_MAPS.md §2.3): the
+                    // operand is a signed quantity, not a property name.
+                    let value = try advance().raw
+                    var unit = ""
+                    if let u = cur,
+                       u.raw.hasPrefix("Å") || u.lower == "a2" || u.kind == .unit {
+                        unit = " " + (try advance().raw)
+                    }
+                    out.append(Modifier(kind: .byProperty,
+                                        canonical: "by \(value)\(unit)",
+                                        operands: [value + unit]))
                 } else {
                     let prop = try consumeProperty()
                     // An explicit, frozen ramp range (STYLE.md §4 rule ③):
@@ -371,6 +398,19 @@ extension Parser {
                 i += 1
                 let what = try consumeName()
                 out.append(Modifier(kind: .overFrames, canonical: "over \(what)", operands: [what]))
+            case "at-sigma":
+                i += 1
+                let level = try advance().raw
+                _ = try advance()                 // the word `sigma`
+                out.append(Modifier(kind: .atSigma,
+                                    canonical: "at \(level) sigma",
+                                    operands: [level]))
+            case "through":
+                i += 1
+                let what = try consumeName()
+                out.append(Modifier(kind: .throughPoint,
+                                    canonical: "through \(what)",
+                                    operands: [what]))
             case "between":
                 i += 1
                 // `and` here is a verb argument separator, never a filter joiner

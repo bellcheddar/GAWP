@@ -44,6 +44,28 @@ enum Lexer {
     private static func classify(_ s: String) -> Token {
         let lower = ScriptLocale.fold(s.lowercased())
 
+        // A TYPOGRAPHIC MINUS is a minus. The specs use U+2212 throughout —
+        // `sharpen the map by −50 Å²` in SYMMETRY_MAPS.md §2.3 is written with
+        // it — and `Double("−50")` is nil, so the token fell through to `.word`
+        // and the statement would not parse. The same applies to the Unicode
+        // en-dash and hyphen-minus variants people get from word processors and
+        // from copying out of a PDF, which is exactly how a user will arrive
+        // with this string.
+        let normalised = s
+            .replacingOccurrences(of: "\u{2212}", with: "-")   // minus sign
+            .replacingOccurrences(of: "\u{2013}", with: "-")   // en dash
+            .replacingOccurrences(of: "\u{2014}", with: "-")   // em dash
+        if normalised != s, let v = Double(normalised) {
+            return Token(kind: .number, raw: s, lower: lower,
+                         value: v, unit: nil)
+        }
+
+        // Å² — a B-factor/sharpening unit, and a single token because that is
+        // how it is written.
+        if s == "Å²" || lower == "a2" || lower == "ang2" {
+            return Token(kind: .unit, raw: s, lower: lower, value: nil,
+                         unit: "Å²")
+        }
         if s == "Å" || s == "°" {
             return Token(kind: .unit, raw: s, lower: s, value: nil, unit: s)
         }

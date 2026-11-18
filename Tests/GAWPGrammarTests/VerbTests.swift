@@ -5,9 +5,14 @@ import Testing
 @Suite("Verbs · the closed set")
 struct VerbTests {
 
-    @Test("all 16 verbs are recognised")
+    @Test("the verb set is closed and every verb round-trips")
     func sixteenVerbs() {
-        #expect(Verb.allCases.count == 16)
+        // 18, not GRAMMAR.md §4's prose "16". SYMMETRY_MAPS.md §2.3 lists
+        // `sharpen` and `slice` under "Further verbs" with worked examples, so
+        // under R1 the examples win and §4's count is corrected in the
+        // decision log — the same correction INTERFACE.md §2 needed when it
+        // said "the eight things" above a list of seven.
+        #expect(Verb.allCases.count == 18)
     }
 
     @Test("verb shapes from §4 parse", arguments: [

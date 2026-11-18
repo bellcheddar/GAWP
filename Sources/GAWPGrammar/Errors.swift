@@ -13,7 +13,8 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
         case .unknownWord(let w):
             return "I don't know the word \"\(w)\"."
         case .unknownVerb(let w):
-            return "\"\(w)\" is not one of the 16 verbs (GRAMMAR.md §4)."
+            return "\"\(w)\" is not one of the \(Verb.allCases.count) "
+                     + "verbs (GRAMMAR.md §4)."
         case .nestedBoolean(let s):
             return """
             Nested boolean logic is not part of the grammar (GRAMMAR.md §5.2): \"\(s)\".

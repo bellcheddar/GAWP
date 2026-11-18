@@ -19,9 +19,15 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
     case unresolvedReference(String)
     case propertyNotLoaded(String)
     case malformedOperand(filter: String, operand: String)
+    /// The noun names something that is not made of atoms — a volume.
+    case notAnAtomSelection(String)
 
     public var description: String {
         switch self {
+        case .notAnAtomSelection(let e):
+            "'\(e)' is a volume, not an atom selection: it is drawn by the "
+            + "volume renderer. Select the atoms you want it carved around "
+            + "instead."
         case .unsupportedEntity(let e):
             "'\(e)' needs data GAWP has not computed yet"
         case .unsupportedFilter(let f):
@@ -119,6 +125,17 @@ public struct SelectionEngine {
         switch entity {
         case .atoms, .residues, .chains:
             return Selection.all(universe: s.atomCount)
+
+        case .map:
+            // A MAP HAS NO ATOMS. `the map` is a volume, and `show the map as
+            // mesh` is handled by the volume renderer rather than the
+            // selection engine — so asking this engine to resolve it is a
+            // caller error, and it is reported as one.
+            //
+            // Returning an empty selection would be worse than throwing: an
+            // empty selection is indistinguishable from "nothing matched", and
+            // INTERFACE.md §0 lists exactly that silence as PyMOL tell 7.
+            throw SelectionError.notAnAtomSelection("the map")
 
         case .protein:
             return s.selection { isPolymerAminoAcid(s.residue(ofAtom: $0)) }

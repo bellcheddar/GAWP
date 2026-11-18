@@ -11,6 +11,11 @@ enum Vocab {
         ("select", .select), ("measure", .measure), ("align", .align),
         ("unalign", .unalign), ("compare", .compare), ("label", .label),
         ("spin", .spin), ("compute", .compute), ("export", .export),
+        // SYMMETRY_MAPS.md §2.3, "Further verbs": `sharpen the map by −50 Å²`
+        // and `slice the map through ATP`. GRAMMAR.md §4's prose says "16
+        // verbs"; these make 18, and the count is corrected in its decision
+        // log rather than the spec's own examples being left unparseable (R1).
+        ("sharpen", .sharpen), ("slice", .slice),
     ]
 
     /// Input-only abbreviations and legacy synonyms (GRAMMAR.md §2).
@@ -45,6 +50,17 @@ enum Vocab {
         ("frames", .frames), ("frame", .frames),
         ("seeds", .seeds), ("classes", .classes),
         ("both", .both),
+        // SYMMETRY_MAPS.md §2.3's own examples: `show the map as mesh`,
+        // `show the map within 2 Å of ATP`, `colour the map by local
+        // resolution`. "the difference map" is the same entity — the
+        // difference is detected from the data (§2.2 decision 2), not asserted
+        // by the user, so it is a modifier on the noun rather than a noun of
+        // its own.
+        // Listed WITHOUT the article as well: `parseNounPhrase` strips
+        // articles before matching, so "the map" alone would never match —
+        // which is why every other entity here is also listed bare.
+        ("the map", .map), ("the difference map", .map),
+        ("difference map", .map), ("map", .map), ("maps", .map),
     ]
 
     static let entitySynonyms: [String: String] = [

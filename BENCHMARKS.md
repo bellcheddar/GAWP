@@ -1882,3 +1882,57 @@ carrying its convention — because a malformed table would become a source of
 the very error it exists to prevent.
 
 515 tests green.
+
+### 2026-11-18 — Phase 4 task 4.5: difference maps, and four unparseable spec examples
+
+§2.2 decision 2: "detect Fo-Fc and set +3σ green / −3σ red symmetrically
+**unasked** — the most-used operation in ligand fitting, **currently four
+commands**." Four commands for the commonest operation in ligand fitting is the
+whole indictment, so the default *is* the feature and the test that matters is
+that nobody has to ask.
+
+Three properties, each a decision rather than an implementation detail:
+
+- **Symmetry by construction.** The magnitude is taken and applied to both
+  lobes, so an asymmetric pair cannot be built by accident — a caller wanting
+  one must assemble the contours individually and say why. An asymmetric pair
+  makes positive and negative density look different sizes when they are not,
+  and comparing them *is* the judgement being made.
+- **Green positive, red negative**, because every refinement program has done
+  that for thirty years and a crystallographer reads the colour before the
+  legend. Being original here would be actively harmful.
+- **Script lines, not silent state.** `INTERFACE.md` §1's invariant binds
+  automatic behaviour hardest of all: the user did not ask, so the script is
+  the only place they can find out what happened.
+
+**Four of SYMMETRY_MAPS.md's own map examples did not parse**, which is the
+larger finding of this task.
+
+51. **`show the difference map at 3 sigma`** (§2.2's worked example). `at <N>
+    sigma` had to become a MODIFIER, and the reason it initially still failed
+    is worth recording: `modifierHead` defers to `filterHead` for `at`, so
+    adding the case to `filterHead` meant `modifierHead` never saw it. The
+    contour level belongs to the modifier path.
+52. **`sharpen the map by −50 Å²`** and **`slice the map through ATP`**
+    (§2.3, "Further verbs"). The verb set is therefore **18, not GRAMMAR.md
+    §4's prose "16"** — the same correction `INTERFACE.md` §2 needed when it
+    said "the eight things" above a list of seven. The error message now reads
+    the count from `Verb.allCases` so it cannot drift again.
+53. **`show the map within 2 Å of ATP`.** `the map` had to become an ENTITY,
+    because §2.3 gives it filters and property ramps and only a noun can take
+    those; as a bare literal it could take neither. It also had to be listed
+    **without** its article, since `parseNounPhrase` strips articles before
+    matching — which is why every other entity is listed bare too.
+54. **The lexer rejected the specs' own minus sign.** They use U+2212
+    throughout, `Double("−50")` is nil, and the token fell through to `.word`.
+    U+2212, en dash and em dash now normalise for numeric classification —
+    which is also what a user pasting out of a PDF arrives with. `Å²` is a unit
+    token in its own right.
+
+`the map` has no atoms, so `SelectionEngine` **throws** for it rather than
+returning an empty selection: an empty selection is indistinguishable from
+"nothing matched", and `INTERFACE.md` §0 lists exactly that silence as PyMOL
+tell 7.
+
+Constrained decoding re-measured after the grammar grew: **100.00% valid** on
+4,000 decodes. 523 tests green.
