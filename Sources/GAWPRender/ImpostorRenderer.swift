@@ -199,7 +199,9 @@ public final class ImpostorRenderer {
 
     public func render(geometry: GPUGeometry, bonds: BondGeometry?,
                        ribbon: RibbonMesh?, instances: InstanceTransforms?,
-                       camera: Camera, width: Int, height: Int) throws -> Frame {
+                       camera: Camera, width: Int, height: Int,
+                       clear: MTLClearColor = MTLClearColorMake(0, 0, 0, 1))
+        throws -> Frame {
         let colourTex = try texture(Self.colourFormat, width, height,
                                     usage: [.renderTarget, .shaderRead])
         let idTex = try texture(Self.idFormat, width, height,
@@ -213,7 +215,18 @@ public final class ImpostorRenderer {
         pass.colorAttachments[0].texture = colourTex
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
-        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1)
+        // THE FIGURE OWNS ITS BACKGROUND (`STYLE.md` §7), so the clear colour
+        // is a parameter rather than a constant. It defaulted to black and the
+        // export path inherited that — G4's side-by-side against PyMOL is what
+        // made it visible: GAWP produced a Nature-column figure on a BLACK
+        // ground, which §7 exists to prevent and which `FigureAppearance`
+        // already modelled correctly. The model was right and the renderer
+        // never asked it.
+        //
+        // Black stays the DEFAULT because picking and the tests want a
+        // deterministic ground that cannot be confused with geometry; export
+        // passes the figure's own.
+        pass.colorAttachments[0].clearColor = clear
         pass.colorAttachments[1].texture = idTex
         pass.colorAttachments[1].loadAction = .clear
         pass.colorAttachments[1].storeAction = .store

@@ -4271,3 +4271,70 @@ so it went in the renderer.
 
 **710 tests green**, including the GPU timing tests. The app builds in release
 and runs with no Metal validation complaints.
+
+---
+
+## 2026-11-18 — G4's figure comparison, and the two bugs it found
+
+PyMOL is installed on this host, so the side-by-side §279 asks for was done
+rather than deferred. 1ATP (PKA with ATP), the same scene in both tools at
+1051×788, 300 dpi — Nature single column.
+
+**GAWP could not render anything when this started.** `Exporter.plan` decided
+the width, dpi, layer split and type legibility and produced **no file**, so
+"export" was a correctly-reasoned intention. The comparison is what made that
+visible: GAWP could describe the figure it would make and could not make one.
+`RasterExport` and `gawp-cli render` close it, with the dpi written into the
+PNG's own metadata — a 1051-pixel image claiming 72 dpi is rejected at 89 mm
+however right its resolution is.
+
+### Bug 1 — the figure came out on a black ground
+
+The first render was a Nature single-column figure **on black**, which is
+precisely what `STYLE.md` §7 exists to prevent and which `FigureAppearance` has
+modelled correctly since task 4.15. **The model was right and the renderer never
+asked it**: the clear colour was a constant in `ImpostorRenderer`. Now a
+parameter — black stays the default because picking and the tests want a ground
+that cannot be confused with geometry, and export passes the figure's own.
+
+### Bug 2 — red rendered as blue, and grey had hidden it for the whole project
+
+`in red` came out blue; `in yellow` came out teal. It looked like a
+palette-index error, and the index was innocent: a test asserting the texture
+layout passed first time.
+
+The pattern gave it away — red→blue and yellow→teal is **R and B swapped**, not
+a shifted lookup. `ImpostorRenderer.colourFormat` is `.bgra8Unorm`, so a
+`Frame`'s bytes are BGRA and my PNG writer treated them as RGBA.
+
+**Every figure rendered before a colour statement looked correct**, because R, G
+and B are equal in grey. The bug was invisible until the first figure asked for
+a colour — which is the whole argument for comparing against a reference
+implementation rather than inspecting your own output and finding it plausible.
+
+Described to CoreGraphics (little-endian word, alpha first) rather than swapped
+by hand, so there is no per-pixel loop to get wrong on a million-pixel image.
+
+### What the comparison shows
+
+| | GAWP | PyMOL |
+|---|---|---|
+| ground | white (§7's journal default) | white |
+| spheres | analytic impostors — smooth silhouettes at any zoom, no facets | ray-traced |
+| frame time | 2.36 ms at 2M atoms | seconds per ray-traced frame |
+| colour | only what the statement says | element scheme by default |
+| framing | bounding sphere of the selection | principal-axis `orient` |
+
+The monochrome is a **design difference, not a defect**: GAWP's grammar requires
+you to say what you want, which is `ANNOTATION.md` §10's "never silently pick"
+applied to colour. PyMOL's default scheme is more immediately useful and less
+honest about what was chosen.
+
+A third fix came out of the comparison: the camera framed on **half the bounding
+box diagonal**, which is the bounding sphere of the *box* and over-pads anything
+non-cubic. A protein is not a cube, so the subject sat at about 70% of frame
+with wide margins next to PyMOL's. Now the bounding sphere of the atoms.
+
+Three figures are committed under `figures/` as the evidence for this gate.
+
+715 tests green.

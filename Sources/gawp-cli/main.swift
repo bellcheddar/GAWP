@@ -1,4 +1,6 @@
 import Foundation
+import simd
+import Metal
 import GAWPGrammar
 import GAWPMigrate
 import GAWPData
@@ -660,6 +662,158 @@ do {
         print("prefix: \(prefix.joined(separator: " ").isEmpty ? "<empty>" : prefix.joined(separator: " "))")
         print("may end here: \(Continuations.mayEnd(prefix))")
         print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
+
+    case "render":
+        // GAWP producing an actual figure — the half of task 4.16 that was
+        // planned but never written. `Exporter.plan` decided the width, dpi,
+        // layer split and type legibility and produced no file, so "export"
+        // was a correctly-reasoned intention. G4's side-by-side comparison
+        // against PyMOL is what made that visible: GAWP could describe the
+        // figure it would make and could not make one.
+        let rargs = rest.filter { !$0.hasPrefix("--") }
+        guard rargs.count >= 2 else {
+            print("usage: gawp-cli render <structure.cif> <out.png> "
+                  + "[\"<statement>\"] [--preset <name>]", to: &stdErr)
+            exit(2)
+        }
+        let structure = try MMCIFReader().read(
+            contentsOf: URL(fileURLWithPath: rargs[0]))
+        let outPath = rargs[1]
+        let phrase = rargs.count > 2 ? rargs[2] : "show the protein as spheres"
+
+        // The selection comes from the grammar, so what is rendered is what a
+        // script says — not a separate code path that happens to agree.
+        let statement = try Canon.parse(phrase)
+        guard let object = statement.object else {
+            print("that statement selects nothing", to: &stdErr); exit(2)
+        }
+        let selection = try SelectionEngine(structure: structure)
+            .resolve(object)
+        let attrs = structure.renderAttributes(visible: selection)
+
+        // The preset decides the pixel width and the dpi, through the same
+        // `Exporter.plan` the export command uses — one place deciding what a
+        // Nature column is.
+        let presetName = { () -> String in
+            if let i = rest.firstIndex(of: "--preset"), i + 1 < rest.count {
+                return rest[i + 1]
+            }
+            return "nature-single"
+        }()
+        let preset = JournalPreset.allCases.first {
+            $0.rawValue.lowercased().replacingOccurrences(of: " ", with: "-")
+                .hasPrefix(presetName.lowercased())
+        } ?? .natureSingle
+        let plan = try Exporter.plan(ExportRequest(
+            preset: preset,
+            composedWidthMillimetres: preset.widthMillimetres,
+            contents: [.impostorSpheres]))
+
+        let renderer = try ImpostorRenderer()
+        let geometry = try GPUGeometry(device: renderer.device,
+                                       atomCount: attrs.atomCount)
+        let pr = geometry.positionRadius.contents()
+            .bindMemory(to: Float.self, capacity: attrs.atomCount * 4)
+        for (i, v) in attrs.positionRadius.enumerated() {
+            pr[i * 4] = v.x; pr[i * 4 + 1] = v.y
+            pr[i * 4 + 2] = v.z; pr[i * 4 + 3] = v.radius
+        }
+        // APPLY THE STATEMENT'S COLOUR, not just its selection.
+        //
+        // The render path resolved the selection from the grammar and threw
+        // the styling away, so `show ATP as spheres with yellow carbons`
+        // produced exactly the same grey image as `show ATP as spheres`. Found
+        // by rendering both for G4's comparison and seeing identical files —
+        // a figure that ignores half the statement that asked for it is not a
+        // figure of that statement.
+        //
+        // The palette texture is `[grey 80] + Palette.all`, so an entry's
+        // index is its position in `Palette.all` plus one. Read from the live
+        // palette rather than a table, so adding a colour cannot leave the
+        // renderer behind.
+        var colours = attrs.colourIndex
+        let colourWords = statement.modifiers
+            .filter { $0.kind == .inColour || $0.kind == .withDecoration }
+            .flatMap { $0.canonical.split(separator: " ").map(String.init) }
+        if let name = colourWords.first(where: { w in
+            Palette.all.contains { $0.name == w }
+        }), let idx = Palette.all.firstIndex(where: { $0.name == name }) {
+            let paletteIndex = UInt8(min(idx + 1, 255))
+            for i in 0..<colours.count where attrs.visible.contains(i) {
+                colours[i] = paletteIndex
+            }
+            print("colour    \(name) → palette index \(paletteIndex)",
+                  to: &stdErr)
+        }
+        geometry.write(colourIndices: colours)
+        geometry.write(visible: (0..<attrs.atomCount).map {
+            attrs.visible.contains($0)
+        })
+
+        var camera = Camera(isOrthographic: false)
+        // FRAMED ON WHAT IS SELECTED, not on the whole file: a figure of the
+        // ATP site should not be framed on the crystal. Computed here from the
+        // selected atoms, because `RenderAttributes` deliberately carries no
+        // camera logic.
+        var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+        for i in 0..<attrs.atomCount where attrs.visible.contains(i) {
+            let a = attrs.positionRadius[i]
+            lo = simd_min(lo, SIMD3(a.x, a.y, a.z))
+            hi = simd_max(hi, SIMD3(a.x, a.y, a.z))
+        }
+        let centre = (lo + hi) * 0.5
+        // The BOUNDING SPHERE of the atoms, not half the box diagonal.
+        //
+        // Half the diagonal is the bounding sphere of the BOX, which
+        // over-estimates for anything non-cubic — a protein is not a cube, so
+        // the first render came out with the subject at about 70% of the frame
+        // and wide empty margins. Side by side with PyMOL, whose `orient` fills
+        // the canvas, that reads as a worse figure for no reason other than
+        // arithmetic.
+        var r2: Float = 0
+        for i in 0..<attrs.atomCount where attrs.visible.contains(i) {
+            let a = attrs.positionRadius[i]
+            let d = SIMD3(a.x, a.y, a.z) - centre
+            r2 = max(r2, simd_length_squared(d) )
+        }
+        let radius = max(r2.squareRoot(), 1)
+        camera.frame(centre: centre, radius: radius)
+
+        // THE FIGURE OWNS ITS BACKGROUND (`STYLE.md` §7). `FigureAppearance`
+        // has modelled this since task 4.15 and the render path ignored it,
+        // so the first figure GAWP ever produced came out on a BLACK ground —
+        // in a Nature single column, which is exactly what §7 exists to
+        // prevent. Found by rendering it next to PyMOL's, which is what G4's
+        // comparison is for.
+        var figure = FigureAppearance()
+        if let i = rest.firstIndex(of: "--ground"), i + 1 < rest.count {
+            figure.background = rest[i + 1]
+        }
+        // `white` and `black` are the journal/slide grounds §7 names; anything
+        // else goes through the same hue table the grammar uses, so a figure's
+        // ground cannot be a colour the language cannot say.
+        let ground: Colour = {
+            switch figure.background {
+            case "white": return Palette.white
+            case "black": return Palette.black
+            default:
+                return Palette.colour(hue: figure.background)
+                    ?? Palette.white
+            }
+        }()
+
+        let height = Int(Double(plan.pixelWidth) * 0.75)
+        let frame = try renderer.render(
+            geometry: geometry, bonds: nil, ribbon: nil, instances: nil,
+            camera: camera, width: plan.pixelWidth, height: height,
+            clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                     Double(ground.b), 1))
+        try RasterExport.writePNG(frame, dpi: plan.dpi, to: outPath)
+        print("wrote \(outPath)  \(plan.pixelWidth)×\(height) at "
+              + "\(plan.dpi) dpi · \(preset.rawValue)")
+        print("selected  \(selection.count) of \(structure.atomCount) atoms · "
+              + "\(frame.coveredCount) pixels covered", to: &stdErr)
 
     case "fetch":
         // A REAL fetch through the audited path: manifest → policy → cache →
