@@ -5,6 +5,7 @@
 # system state with `xcode-select -s`. Decision logged in BUILD.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+PWD_SAVE="$PWD"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 echo "── build ──"; swift build
 echo "── test  ──"; swift test
@@ -27,6 +28,13 @@ echo "── bundle ──"; ./scripts/bundle.sh "$@"
 if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   echo "── frames ──"
   ./build/GAWP.app/Contents/MacOS/GAWP --open 1ubq --frametest 3
+  # FROM A DIFFERENT DIRECTORY, because the app resolved fixtures against the
+  # working directory and so loaded nothing unless launched from the project
+  # root — while passing every test, all of which ran from the project root.
+  # A check that only ever runs in the one condition that works is not a check.
+  echo "── frames (outside the checkout) ──"
+  ( cd / && "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \
+      --open 1ubq --frametest 2 )
 else
   echo "── frames ── skipped: no window server (needs an Aqua session)"
 fi

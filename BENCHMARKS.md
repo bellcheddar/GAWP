@@ -5082,3 +5082,36 @@ same points and the smaller drawable is upscaled into it; scaling contents too
 would **shrink the viewport rather than coarsen it**.
 
 779 tests green; `ci.sh` green including the frame measurement.
+
+### 2026-11-18 — The app could only open files from its own source tree
+
+`loadStructure` resolved fixtures against `FileManager.currentDirectoryPath`,
+so **a double-clicked `GAWP.app` — working directory `/` — loaded nothing at
+all.** Empty viewport, "1ubq not found".
+
+It passed every test because **every test ran from the project root.** The same
+blind spot as the frame driver in a different place: the one condition that
+breaks it was the one condition no check ever created. So `ci.sh` now runs the
+frame measurement twice, the second time from `/`:
+
+```
+── frames ──                      frames 183 in 3.0s (60.4 fps), 660 atoms
+── frames (outside the checkout) ── frames 122 in 2.0s (60.0 fps), 660 atoms
+```
+
+Reference structures ship in `Contents/Resources/fixtures`, searched before the
+working directory so a shipped app is self-contained and a checkout still sees
+its own uncommitted files.
+
+#### `--open` now takes a path, and a path is never reinterpreted
+
+An explicit path wins over accession resolution. **A user who types a path
+means it**, and silently resolving it as an accession would open a different
+molecule than the one they named — the worst failure available to this
+application, and one the figure would never reveal.
+
+The badge names what actually opened, derived from the file rather than echoed
+from the request. Echoing it would let the badge read `1UBQ` while the viewport
+showed whatever that path happened to contain.
+
+782 tests green; `ci.sh` green from inside and outside the checkout.

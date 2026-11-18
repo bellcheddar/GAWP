@@ -3,9 +3,66 @@
 <plist version="1.0">
 <dict>
 	<key>files</key>
-	<dict/>
+	<dict>
+		<key>Resources/fixtures/cif/1crn.cif</key>
+		<data>
+		GZDrlBlekOOfNiKpt5x/n+2110A=
+		</data>
+		<key>Resources/fixtures/cif/1ubi.cif</key>
+		<data>
+		1FoVmB5TNMqYFuZtwdTYwX6sbCE=
+		</data>
+		<key>Resources/fixtures/cif/1ubq.bcif</key>
+		<data>
+		t4dVHVIVPnOSFPcvG+rzPTxxWtE=
+		</data>
+		<key>Resources/fixtures/cif/1ubq.cif</key>
+		<data>
+		y2cQUWxUFTs/kudCk5Fkc2JqOF4=
+		</data>
+		<key>Resources/fixtures/cif/2rh1.cif</key>
+		<data>
+		zx/ZsC8opOb9X/++UABzWwQXcQw=
+		</data>
+	</dict>
 	<key>files2</key>
-	<dict/>
+	<dict>
+		<key>Resources/fixtures/cif/1crn.cif</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			I3h1YsQn18Gr5UIOhtXx0KbHAH3sHozoVkWm1pwy6Lo=
+			</data>
+		</dict>
+		<key>Resources/fixtures/cif/1ubi.cif</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			pnGOAb/Cp+Z6z4AW35BWRPsGQwCi+cs0B/eNsrl2FDg=
+			</data>
+		</dict>
+		<key>Resources/fixtures/cif/1ubq.bcif</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			1pGkuKDF2aNHCfrIeFYMmH6ZgVJxxd/PEO+mUL7YHXI=
+			</data>
+		</dict>
+		<key>Resources/fixtures/cif/1ubq.cif</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			BW+YcQyys29jPEXkGQKgLrRG6Chx2iH/LdRPdKVsoPY=
+			</data>
+		</dict>
+		<key>Resources/fixtures/cif/2rh1.cif</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			1upIDzXUYbzNpBoUELm8BxhETm3lr1hAWlgAcbYGsXE=
+			</data>
+		</dict>
+	</dict>
 	<key>rules</key>
 	<dict>
 		<key>^Resources/</key>

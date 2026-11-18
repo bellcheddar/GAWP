@@ -59,6 +59,13 @@ PLIST
 # worked around, because an unsigned bundle is a different artifact from a
 # signed one and the difference should not depend on whether a sync daemon got
 # there first.
+# THE APP MUST BE SELF-CONTAINED. It resolved fixtures against the working
+# directory, so a double-clicked GAWP.app (cwd `/`) loaded nothing at all.
+# Reference structures ship inside the bundle; the working directory is still
+# searched afterwards so a checkout's uncommitted fixtures still work.
+mkdir -p "$APP/Contents/Resources/fixtures"
+cp -R fixtures/cif "$APP/Contents/Resources/fixtures/" 2>/dev/null || true
+
 xattr -cr "$APP" 2>/dev/null || true
 
 # Ad-hoc signature. Enough for the window server and for running locally; a

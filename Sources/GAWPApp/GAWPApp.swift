@@ -260,13 +260,6 @@ struct ShellView: View {
         }
     }
 
-    /// Resolves an accession against the committed fixtures and opens it.
-    ///
-    /// Local only: `DATASOURCES.md` requires the app to "open and work fully
-    /// with the network off", and anything remote belongs to the audited
-    /// `Fetcher` path with its ledger — a view reaching for the network would
-    /// be exactly the unclassified egress the connector work spent today
-    /// closing.
     /// Rebuilds the scene from the whole script after any card edit.
     ///
     /// **Not an incremental patch.** Disabling line 3 can change what line 7
@@ -288,26 +281,62 @@ struct ShellView: View {
         contents.scriptStatementCount = scene.scene.script.count
     }
 
+    /// Resolves an accession against the committed fixtures and opens it.
+    ///
+    /// Local only: `DATASOURCES.md` requires the app to "open and work fully
+    /// with the network off", and anything remote belongs to the audited
+    /// `Fetcher` path with its ledger — a view reaching for the network would
+    /// be exactly the unclassified egress the connector work spent today
+    /// closing.
     private func loadStructure(named accession: String) {
-        let root = FileManager.default.currentDirectoryPath
-        let candidates = [
-            "\(root)/fixtures/pdb/\(accession.lowercased()).cif",
-            "\(root)/fixtures/cif/\(accession.lowercased()).cif",
-            accession,
-        ]
-        guard let path = candidates.first(where: {
-            FileManager.default.fileExists(atPath: $0)
-        }), let structure = try? MMCIFReader().read(
-            contentsOf: URL(fileURLWithPath: path)) else {
-            // Loud, per R2: a load that found nothing says so rather than
-            // leaving the previous structure on screen under a new name.
+        guard let url = Self.locate(accession) else {
             structureName = "\(accession) not found"
             return
         }
-        structureName = accession.uppercased()
+        guard let structure = try? MMCIFReader().read(contentsOf: url) else {
+            structureName = "\(accession) could not be read"
+            return
+        }
+        structureName = url.deletingPathExtension()
+            .lastPathComponent.uppercased()
         contents.hasStructure = true
         self.structure = structure
         ribbon = Self.ribbon(for: structure)
+    }
+
+    /// Finds a structure by path or by accession.
+    ///
+    /// **The app used to resolve fixtures against the working directory**, so
+    /// it loaded nothing unless launched from the project root — a user
+    /// double-clicking `GAWP.app`, whose working directory is `/`, got an
+    /// empty viewport and "not found". It worked in every test because every
+    /// test ran from the project root.
+    ///
+    /// The bundle's own `Resources/fixtures` comes first, so a shipped app is
+    /// self-contained; the working directory follows, so a developer running
+    /// from a checkout still gets the uncommitted ones.
+    static func locate(_ name: String) -> URL? {
+        let fm = FileManager.default
+        // An explicit path wins: a user who typed one means it, and silently
+        // resolving it as an accession would open a DIFFERENT MOLECULE than
+        // the one they named — the worst available failure for this app.
+        if name.contains("/") || name.hasSuffix(".cif") {
+            let direct = URL(fileURLWithPath: (name as NSString)
+                .expandingTildeInPath)
+            if fm.fileExists(atPath: direct.path) { return direct }
+        }
+        var roots: [URL] = []
+        if let res = Bundle.main.resourceURL { roots.append(res) }
+        roots.append(URL(fileURLWithPath: fm.currentDirectoryPath))
+        let lower = name.lowercased()
+        for root in roots {
+            for sub in ["fixtures/cif", "fixtures/pdb", "fixtures", ""] {
+                let u = root.appendingPathComponent(sub)
+                    .appendingPathComponent("\(lower).cif")
+                if fm.fileExists(atPath: u.path) { return u }
+            }
+        }
+        return nil
     }
 
     /// The first chain's sequence, as the ribbon's columns.
