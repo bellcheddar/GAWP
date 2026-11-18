@@ -409,7 +409,7 @@ public struct Sampler {
         return out
     }
 
-    static func escape(_ s: String) -> String {
+    public static func escape(_ s: String) -> String {
         var out = ""
         out.reserveCapacity(s.count + 8)
         for ch in s.unicodeScalars {

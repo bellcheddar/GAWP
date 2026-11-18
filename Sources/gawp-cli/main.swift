@@ -702,6 +702,16 @@ do {
         print(leak.text)
         if !leak.clean { exit(1) }
 
+        // The adversarial split (§6 gate ⑦), built from SEALED targets so it
+        // perturbs statements the model was never trained on. Perturbing
+        // training targets would measure robustness on memorised sentences,
+        // which is not what the gate asks.
+        var adv = Adversarial()
+        let sealedTargets = Array(Set(splits.sealed.map(\.target)))
+        let advCases = adv.generate(from: sealedTargets, count: 5_000)
+        print("")
+        print(Adversarial.report(advCases).text)
+
         // Export in mlx-lm CompletionsDataset format. Written only on an
         // explicit --out, so inspecting the split never writes to disk.
         if let outIdx = rest.firstIndex(of: "--out"),
@@ -721,6 +731,10 @@ do {
                       + (dropped > 0
                          ? "  (\(dropped) dropped as over-length)" : ""))
             }
+            let advURL = dir.appendingPathComponent("adversarial.jsonl")
+            try Adversarial.jsonl(advCases).write(to: advURL, atomically: true,
+                                                 encoding: .utf8)
+            print("wrote \(advURL.path)  \(advCases.count) lines")
         }
 
     case "ambiguity":

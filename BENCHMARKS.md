@@ -1121,3 +1121,51 @@ numbers were real, they simply were not measurements of this code. They are now
 gated on `GAWP_SKIP_PERF`, with the thresholds unchanged and every figure in
 this file taken on an idle host. A budget "verified" under unknown load would be
 the dishonest option, not skipping it.
+
+### 2026-11-18 — the adversarial split (§6 gate ⑦)
+
+`LLM.md` §6 gates "Adversarial: PyMOL syntax, typos, en-GB/en-US, shorthand" at
+≥95%, and the harness had **no cases for it** — which it correctly reported as
+"no cases" rather than a pass, since an empty gate that passes is the same trap
+as task 3.6's empty train split.
+
+5,000 cases, **exactly 1,000 per axis**, built from the SEALED split's targets
+so the gate perturbs statements the model was never trained on. Perturbing
+training targets would measure robustness on memorised sentences, which is not
+what §6 asks.
+
+| axis | n | example |
+|---|---|---|
+| pymolSyntax | 1,000 | `show water , lines in light red, 50% transparent` |
+| typo | 1,000 | `slect the ligand within 4.5 Å of chain A` |
+| shorthand | 1,000 | `s metals as volume in light red, 70% transparent` |
+| locale | 1,000 | en-US spellings against en-GB canonical |
+| noise | 1,000 | `  show water as sticks in grey 50%, 20% transparent   ` |
+
+**The property that makes the gate meaningful is that a perturbation changes
+the INPUT only.** Every target stays byte-identical and exactly canonical, so
+the model is being asked to map a mangled input onto the same statement. If a
+perturbation leaked into the target, the gate would score a data error as a
+model error — and that is asserted, not assumed.
+
+This is kept deliberately separate from the training paraphraser. The
+paraphraser stays within what a user plausibly types; this set is awkward on
+purpose. Sharing an implementation would make the gate a measurement of the
+training distribution — Round 1's mistake in a different place.
+
+**Axes needed balancing, for the third time in this phase.** `typo` and `noise`
+apply to any statement while `pymolSyntax`, `locale` and `shorthand` need a
+matching substring, so random choice let the always-applicable axes fill the
+gaps and one took **three quarters** of the split. A split that is mostly typos
+does not test what the gate claims to test. Round-robin with a per-axis cap and
+exhaustion tracking fixes it — the same fix as the grounded shapes in 3.3 and
+the ask/answer mix in 3.5.
+
+The test for that balance initially failed on a ten-target fixture, which
+cannot supply the narrow axes at all: `typo` reached its cap alone and the
+assertion said nothing about balancing. **The second degenerate fixture of this
+phase**, after the sampler's, and worth the same note — a fixture too small to
+exercise the property under test will happily report that the property is
+broken.
+
+465 tests green.
