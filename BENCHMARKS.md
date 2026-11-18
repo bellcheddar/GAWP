@@ -4051,3 +4051,62 @@ they meant.
 697 tests green. Coverage at the end of the session: `GAWPEval` 0.41 → **0.96**,
 `GAWPCorpus` 0.44 → **0.51**, `GAWPMigrate` 0.24 → **0.49**, `GAWPGrammar`
 0.39 → **0.52**.
+
+---
+
+## 2026-11-18 — ROUND 6: all seven gates pass, and 4-bit is refused
+
+### bf16 — the new shipping candidate
+
+| gate | value | threshold | n | |
+|------|-------|-----------|---|---|
+| grammar validity | 100.00% | ≥ 100.00% | 2718 | PASS |
+| exact match | **100.00%** | ≥ 99.00% | 700 | PASS |
+| execution equivalence | **100.00%** | ≥ 99.50% | 700 | PASS |
+| held-out family | 100.00% | ≥ 95.00% | 700 | PASS |
+| silent wrong-residue | **0.00%** | ≤ 0.00% | 2800 | PASS |
+| ambiguity ask-rate | 100.00% | ≥ 90.00% | 82 | PASS |
+| adversarial | **96.86%** | ≥ 95.00% | 700 | PASS |
+| template-disjoint (reported) | 100.00% | — | 700 | — |
+
+**My pre-registered prediction was: "if the corpus is the lever, the adversarial
+margin should widen."** It widened — 95.29% → 96.86%, from two cases of headroom
+to thirteen. Round 5's apparent falsification was the sampler bug, not the
+hypothesis.
+
+**With the caveat I owe from the pre-registration.** The sealed split's
+composition changed again (r4 ①④, r6 ①②④) and `adversarial` is generated from
+sealed targets, so the r4→r6 adversarial comparison is still not strictly clean.
+What is unambiguous: **r6 passes all seven absolute thresholds**, which is the
+question §6 actually asks. "Better than r4" remains ill-posed across corpora,
+and the 100.00% template-disjoint is on a different population from r4's 92.43%.
+
+Repair rates tell their own story: **0 repairs across `valid`, `test` and
+`heldout-family`**, 9 of 700 on `adversarial`. The free decoder now produces
+valid output essentially always, and the mask earns its place only on perturbed
+input.
+
+### Task 3.9: keep bf16
+
+```
+bf16 exact match   100.00%
+4-bit exact match   97.86%   → 2.14 point regression
+criterion: ship 4-bit only if the regression is ≤ 1 point
+verdict: KEEP bf16
+```
+
+Execution equivalence agrees (100.00% → 98.14%, a 1.86 point drop). 4-bit holds
+validity, silent wrong-residue, ask-rate and adversarial, so it is not broken —
+it is simply **outside the tolerance the spec set in advance**, and the spec set
+it in advance precisely so this would not be an argument.
+
+**This is the one genuinely clean comparison in the whole session.** Same
+corpus, same splits, same decoder, same seeds — only the precision differs. Every
+other comparison today was confounded by a corpus or split change; this one is
+not, which is why a 2.14 point gap can be read as quantisation cost rather than
+as noise.
+
+It is also only answerable because `ship.sh` was fixed this afternoon. `set -e`
+plus a non-zero exit from a failing gate table had been aborting the script
+before the 4-bit pass, so task 3.9's question had been unanswerable whenever the
+news was bad — which is exactly when it matters.
