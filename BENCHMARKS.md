@@ -446,3 +446,49 @@ is the cheapest quality to give up.
 An atoms-only frame therefore costs about **2.4 ms** of the 8.3 ms budget on
 this host, leaving roughly 6 ms. **G2 still cannot be closed**: transparency
 (2.13) and the UI composite (2.14) are unbuilt, so two §9 lines are unmeasured.
+
+### 2026-11-17 — Phase 2 task 2.13: order-independent transparency
+
+| Item | Result |
+|---|---|
+| Six permutations of three layers | **identical pixels**, within 8-bit rounding |
+| 50% white over opaque black | 128/255, i.e. exactly halfway |
+| Resolve pass @ 1920×1080, 8 layers | **< 2.0 ms** |
+| §9 transparent-surface budget | ~2.5 ms |
+
+Weighted blended OIT (McGuire & Bavoil 2013). The word that matters in the
+acceptance criterion is *order*: sorted alpha blending is the usual shortcut and
+it is wrong for precisely the case GAWP serves — a transparent surface over a
+cartoon is not a flat sheet but a closed shell whose front and back cover the
+same pixel. No draw order composites a shell correctly against itself, so
+sorting cannot be fixed by trying harder. Per-triangle sorting still breaks on
+interpenetrating geometry; per-pixel sorting *is* depth peeling, which gives the
+exact answer at N× the cost, and §9 has room for one surface pass rather than
+four.
+
+Depth weighting is what replaces sorting: a nearer layer dominates without
+needing to be drawn first.
+
+Two bugs the tests caught:
+
+10. **The resolve omitted the coverage factor.** The composite is
+    `averaged·(1 − revealage) + background·revealage`, and the blend state
+    supplies only the second term — so the first has to be premultiplied in the
+    shader. Without it a single 50% layer resolved fully opaque and saturated,
+    which also made the alpha response non-monotonic.
+11. Revealage must clear to **one**, not zero. It counts how much background
+    still shows, so it starts fully revealed and is multiplied down by each
+    layer; clearing it to zero makes every pixel opaque black. A test asserts
+    an empty transparent pass leaves the opaque colour untouched.
+
+### Frame budget, updated
+
+| Stage | §9 | Measured (M2 Ultra) |
+|---|---|---|
+| impostor raster, 2M atoms | ~1.5 ms | **2.06 ms** |
+| SSAO (24 samples + blur) | ~1.0 ms | **0.37 ms** |
+| transparency resolve | part of ~2.5 ms | **< 2.0 ms** |
+| UI composite | ~0.5 ms | not built (task 2.14) |
+
+**G2 remains open** on the UI composite and on a real surface to make
+transparent. What is established is that the three largest lines fit.
