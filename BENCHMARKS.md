@@ -2588,3 +2588,19 @@ Fix: `ask:` and `refuse:` are exempt from the repair pass. The Swift scorer
 already drew this line — it measures grammar validity over `answerPreds` only —
 so the decoder now matches the scorer's own definition of what the grammar
 governs.
+
+**Regression guard added** (`ml/eval/test_decoder_logic.py`, 4 tests, no model
+and no network). It tests the *decision* the decoder makes about whether to
+invoke the mask, which is where the ask-rate bug lived, using a mask that calls
+everything incomplete — the most hostile case, so removing the exemption fails
+on the first assertion rather than only under a real model.
+
+Verified by reintroducing the bug: the guard fails with the exemption removed
+and passes with it restored. A guard that does not fail when the bug returns is
+not a guard, and checking that is cheap.
+
+Two further holes are closed, because an exemption is also a way to stop
+checking things: a script that merely *contains* "ask" or "refuse" is still
+validated (only the leading channel marker counts), and an empty prediction is a
+failure rather than a vacuous pass. Without those, validity could read 100%
+while nothing was being checked.
