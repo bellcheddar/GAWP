@@ -128,6 +128,38 @@ public struct Generator {
 
     /// Freeform variants of a canonical statement. Rule-based for now; `LLM.md`
     /// §4 replaces this with a frontier paraphraser in the production run.
+    /// Punctuation and spacing noise, added to TRAINING paraphrases.
+    ///
+    /// §6 gates "Adversarial: PyMOL syntax, typos, en-GB/en-US, shorthand" at
+    /// ≥95%, and the first evaluation came in at 88.29% — the misses
+    /// concentrated on trailing full stops and missing commas, which the model
+    /// had simply never seen: the adversarial axes were eval-only, so nothing
+    /// in training taught punctuation robustness.
+    ///
+    /// The perturbation FAMILIES are therefore shared with the eval set while
+    /// the instances and targets are not: training noise is built from
+    /// train-side targets, and the adversarial split is built from SEALED
+    /// targets the model never trains on. Sharing the families is necessary —
+    /// a gate for robustness nothing teaches is a gate on luck. Sharing the
+    /// instances would make the gate measure the training distribution, which
+    /// is the Round 1 mistake.
+    static func punctuationVariants(of s: String) -> [String] {
+        var out: [String] = []
+        out.append(s + ".")
+        out.append(s + " ")
+        out.append(" " + s)
+        // A dropped comma before a trailing clause, which is what people
+        // actually mistype.
+        if s.contains(", ") {
+            out.append(s.replacingOccurrences(of: ", ", with: " "))
+        }
+        // Capitalised first word.
+        if let f = s.first {
+            out.append(f.uppercased() + s.dropFirst())
+        }
+        return out
+    }
+
     public static func paraphrases(of canonical: String) -> [String] {
         var out = Set<String>()
         var s = canonical
@@ -196,6 +228,10 @@ public struct Generator {
                 out.insert(canonical.replacingOccurrences(of: canon, with: legacy))
             }
         }
+
+        // Punctuation and spacing variants, so the model is actually TAUGHT
+        // the robustness §6 gates rather than being tested on it blind.
+        for v in punctuationVariants(of: canonical) { out.insert(v) }
 
         out.remove(canonical)
         return out.sorted()

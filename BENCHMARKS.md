@@ -1220,3 +1220,93 @@ The real fix is to train with `enable_thinking=False`, or with Qwen3's
 `/no_think` directive in the prompt. Recorded as an **open optimisation** rather
 than done mid-run: it changes the training distribution, so it belongs to a
 fresh round, and the current artifact costs latency rather than correctness.
+
+### 2026-11-18 — Phase 3 task 3.8: the first gate reading (round 2, step 500)
+
+700 cases per population, 2,800 inferences, scored by `gawp-cli eval` against
+the real parser and the real selection engine.
+
+| Gate | Value | Threshold | n | Result |
+|---|---|---|---|---|
+| grammar validity | 99.29% | ≥100% | 2,691 | FAIL |
+| exact match | **99.71%** | ≥99% | 1,400 | **PASS** |
+| execution equivalence | **99.71%** | ≥99.5% | 1,400 | **PASS** |
+| held-out family | 36.43% | ≥95% | 700 | FAIL |
+| **silent wrong-residue** | 6.25% | **≤0%** | 2,800 | FAIL |
+| ambiguity ask-rate | **98.17%** | ≥90% | 109 | **PASS** |
+| adversarial | 88.29% | ≥95% | 700 | FAIL |
+
+**Two of the four failures were MY LABELS, not the model**, and the gate report
+is what made that visible — the silent-wrong-residue examples it printed read:
+
+```
+"Colour the sidechains of 2rh1 magenta"
+    expected colour sidechains of 2rh1 in yellow
+    got      colour sidechains of 2rh1 in magenta
+```
+
+The input says magenta. The label says yellow. **The model was right.**
+
+**Bug 30: `answer.scoped.structure` called `pick(hues)` twice** — once building
+the input, once building the target — so the user asked for one colour and the
+label demanded another. Both statements were individually well-formed and the
+target was perfectly canonical, so every existing check passed it. Measured:
+**443 of 445 held-out-family misses (99.6%) were this single bug.** Excluding
+them, held-out-family exact match is **99.71%**, which passes the ≥95% gate
+comfortably — the model generalises to an unseen protein family fine. The 6.25%
+silent-wrong-residue rate has the same cause.
+
+That is the gate doing exactly its job while pointing at the data. It is also
+the clearest case this phase of why §6 counts silent wrong residues separately:
+a 6.25% rate among 2,800 cases would have been invisible inside an exact-match
+score, and it was the printed examples — not the number — that identified the
+cause.
+
+**Bug 31, the same error mirrored: eight labels invented what the input never
+asked for.** `show the protein` was labelled `show the protein as cartoon`,
+`colour the pocket` was labelled `in yellow`, and `show the exposed residues`
+silently changed the VERB to `select`. `show the protein` is itself canonical —
+the grammar requires no style and the spec names no default — so those labels
+taught the model to invent a choice the user had not made, which in a figure is
+the difference between what was asked for and what appears.
+
+The guard is now **bidirectional**: a colour or style named in the input must
+survive into the label, and the label must not introduce one the input or its
+context never mentioned. The two directions deliberately read different
+sources, which took a wrong turn to get right — context LICENSES a token
+without requiring it, since `colour the protein in teal` followed by `now
+colour those orange` legitimately replaces the colour, and demanding that
+"teal" survive flagged every correct follow-up in the corpus. Tests plant a
+failure of each kind.
+
+**The two genuine findings.**
+
+- **Adversarial 88.29% is real**, and the cause is structural: the perturbation
+  axes were EVAL-ONLY, so nothing in training ever taught punctuation
+  robustness. The misses concentrate on trailing full stops and dropped commas
+  — `show the ligand as lines in pale lime 30% transparent` came back
+  unchanged. A gate for robustness that nothing teaches is a gate on luck, so
+  the perturbation FAMILIES are now shared with training while the instances
+  and targets are not: training noise is built from train-side targets, the
+  adversarial split from SEALED targets. Sharing families is necessary; sharing
+  instances would make the gate measure the training distribution, which is
+  Round 1's mistake.
+- **Grammar validity 99.29% is measured UNCONSTRAINED**, and §6 is explicit
+  that "less means the decoder is broken, not the model". Task 3.1 already
+  demonstrated **100% validity on 10,000 decodes** with the parser-derived
+  mask, which makes validity true by construction. The eval harness generates
+  without that mask, so 99.29% is the raw model's number and the 100% gate
+  belongs to the decoder. **Wiring the mask into inference is open work**, and
+  until it is done this gate's figure describes the model rather than the
+  product. Recorded rather than quietly scored as a pass.
+
+One genuinely odd model error worth keeping: `show metals as mesh in gey 70%`
+(a typo for "grey") came back as `in GAWP 70%`. The word GAWP is in the
+training data through refusal text, and a mangled colour name reaching for it
+is a plausible nearest-neighbour failure — but it is the only hallucination of
+a non-vocabulary token in 2,800 cases.
+
+**Round 3 is training on the corrected corpus**, 1,500 steps rather than three
+epochs' 5,859: round 2 reached train loss 0.002 by step 500 and its failures
+were labels, not undertraining, so more data quality and a modest increase in
+steps is the lever the evidence supports.

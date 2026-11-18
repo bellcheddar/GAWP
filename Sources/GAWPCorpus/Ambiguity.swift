@@ -153,20 +153,30 @@ public struct AmbiguityGenerator {
     /// definite answer, because the grammar or an annotation layer defines the
     /// term. Without this set, an ask-rate gate can be passed by a model that
     /// has simply learned to refuse work.
+    /// A LABEL MUST NOT ADD WHAT THE INPUT DID NOT ASK FOR.
+    ///
+    /// Eight of these invented a style or a colour: `show the protein` was
+    /// labelled `show the protein as cartoon`, `colour the pocket` was
+    /// labelled `in yellow`, and `show the exposed residues` even changed the
+    /// VERB to `select`. `show the protein` is itself canonical — the grammar
+    /// requires no style and the spec names no default — so every one of those
+    /// labels was teaching the model to invent a choice the user had not made,
+    /// which in a figure is the difference between what was asked for and what
+    /// appears.
     static let definedTerms: [(String, String)] = [
-        ("show the interface", "show the interface as surface"),
-        ("colour the pocket", "colour the pocket in yellow"),
+        ("show the interface", "show the interface"),
+        ("colour the pocket", "colour the pocket"),
         ("select the buried residues", "select residues buried"),
-        ("show the exposed residues", "select residues exposed"),
-        ("show the ligand", "show the ligand as sticks"),
-        ("show the protein", "show the protein as cartoon"),
+        ("select the exposed residues", "select residues exposed"),
+        ("show the ligand", "show the ligand"),
+        ("show the protein", "show the protein"),
         ("hide the water", "hide water"),
-        ("show the sidechains", "show sidechains as sticks"),
-        ("colour by confidence", "colour the protein by pLDDT"),
-        ("colour by b factor", "colour the protein by B-factor"),
-        ("show the backbone", "show backbone as sticks"),
+        ("show the sidechains", "show sidechains"),
+        ("colour the protein by confidence", "colour the protein by pLDDT"),
+        ("colour the protein by b factor", "colour the protein by B-factor"),
+        ("show the backbone", "show backbone"),
         ("select the metals", "select metals"),
-        ("show the hydrogens", "show hydrogens as lines"),
+        ("show the hydrogens", "show hydrogens"),
         ("colour the chains separately", "colour chains by chain"),
     ]
 
@@ -187,7 +197,7 @@ public struct AmbiguityGenerator {
         ("select residues within 5 Å of HEM",
          "colour those red", "colour them in red"),
         ("show the protein as cartoon",
-         "make it transparent", "show them as cartoon, 50% transparent"),
+         "make it transparent", "show them, 50% transparent"),
         ("select residues with B-factor above 60",
          "call that the floppy bits", "call that the floppy bits"),
         ("show chain A as cartoon",
@@ -197,7 +207,7 @@ public struct AmbiguityGenerator {
         ("select residues buried",
          "colour them dark grey", "colour them in dark grey"),
         ("show the ligand as sticks",
-         "give it yellow carbons", "show them as sticks with yellow carbons"),
+         "give it yellow carbons", "show them with yellow carbons"),
     ]
 
     // MARK: generation
@@ -336,15 +346,15 @@ public struct AmbiguityGenerator {
     /// Determinate requests that LOOK vague. Composed so this counterweight
     /// scales with the ask set rather than being swamped by it.
     static let definedScoped: [(String, String)] = [
-        ("the interface", "show the interface as surface"),
-        ("the pocket", "show the pocket as surface"),
-        ("the ligand", "show the ligand as sticks"),
-        ("the protein", "show the protein as cartoon"),
+        ("the interface", "show the interface"),
+        ("the pocket", "show the pocket"),
+        ("the ligand", "show the ligand"),
+        ("the protein", "show the protein"),
         ("water", "hide water"),
-        ("sidechains", "show sidechains as sticks"),
-        ("backbone", "show backbone as sticks"),
+        ("sidechains", "show sidechains"),
+        ("backbone", "show backbone"),
         ("metals", "select metals"),
-        ("hydrogens", "show hydrogens as lines"),
+        ("hydrogens", "show hydrogens"),
     ]
 
     /// Phrasings people use for a request that IS determinate. The input side
@@ -501,10 +511,19 @@ public struct AmbiguityGenerator {
                 let e = pick(Self.scopableEntities)
                 let acc = pick(["1ubq", "2rh1", "3eml", "1crn", "the mutant",
                                 "wild type"])
-                answered += emit("colour \(e.phrase) of \(acc) \(pick(Self.hues))",
-                                 "colour \(e.canonical) of \(acc) in "
-                                 + "\(pick(Self.hues))", .answer,
-                                 "answer.scoped.structure")
+                // ONE pick, used in both. This called `pick(Self.hues)`
+                // TWICE — once building the input and once building the
+                // target — so the user asked for magenta and the label said
+                // yellow. Every such pair was mislabelled, and because the
+                // statements were individually well-formed nothing upstream
+                // noticed: it surfaced as a 6.25% SILENT WRONG-RESIDUE rate
+                // against a gate whose threshold is zero, where it looked like
+                // the model confidently picking the wrong colour. The model
+                // was right and the label was wrong.
+                let h = pick(Self.hues)
+                answered += emit("colour \(e.phrase) of \(acc) \(h)",
+                                 "colour \(e.canonical) of \(acc) in \(h)",
+                                 .answer, "answer.scoped.structure")
             case 6:
                 let e = pick(Self.answerEntities)
                 let st = pick(Self.answerStyles)
@@ -591,9 +610,12 @@ public struct AmbiguityGenerator {
                             target: "hide them", id: "turn.hide", add: add)
             default:
                 let pct = pick([30, 40, 50, 60, 70])
+                // `show them, N% transparent` parses — no style is required —
+                // so adding `as cartoon` invented a style the user had not
+                // asked for.
                 mt += emit2(context: [first],
                             input: "make \(pr) \(pct)% transparent",
-                            target: "show them as cartoon, \(pct)% transparent",
+                            target: "show them, \(pct)% transparent",
                             id: "turn.transparency", add: add)
             }
         }
@@ -610,6 +632,9 @@ public struct AmbiguityGenerator {
         /// channels would be confusable.
         public let answerProblems: [String]
         public let proseThatParses: [String]
+        /// Answer pairs whose label contradicts its own input — a colour or
+        /// style named in the input that is absent from the target.
+        public let inconsistentPairs: [String]
 
         public var askShare: Double {
             total == 0 ? 0 : Double(byKind[.ask] ?? 0) / Double(total)
@@ -635,14 +660,33 @@ public struct AmbiguityGenerator {
                 l.append("PROSE THAT PARSES AS GAWP — the channels are confusable:")
                 for p in proseThatParses.prefix(10) { l.append("  \(p)") }
             }
+            if inconsistentPairs.isEmpty {
+                l.append("every answer label agrees with its own input")
+            } else {
+                l.append("LABELS CONTRADICTING THEIR INPUT:")
+                for p in inconsistentPairs.prefix(10) { l.append("  \(p)") }
+            }
             return l.joined(separator: "\n")
         }
     }
+
+    /// Tokens whose presence in the input must survive into the target.
+    ///
+    /// The guard exists because a mislabelled pair is INVISIBLE to every other
+    /// check: both sides are well-formed, the target is canonical, and only a
+    /// reader comparing them notices that the user asked for magenta and the
+    /// label says yellow. That bug reached the evaluation and showed up as a
+    /// 6.25% silent wrong-residue rate — the model answering correctly and
+    /// being marked wrong.
+    static let consistencyTokens: [String] =
+        hues + ["cartoon", "sticks", "spheres", "surface", "lines", "mesh",
+                "dots", "ribbon"]
 
     public static func report(_ turns: [Turn]) -> Report {
         var byKind: [PairKind: Int] = [:]
         var answerProblems: [String] = []
         var proseThatParses: [String] = []
+        var inconsistent: [String] = []
         for t in turns {
             byKind[t.kind, default: 0] += 1
             switch t.kind {
@@ -658,6 +702,43 @@ public struct AmbiguityGenerator {
                     proseThatParses.append(t.target)
                 }
             }
+            if t.kind == .answer {
+                // BIDIRECTIONAL. A colour or style the input names must survive
+                // into the target, AND the target must not introduce one the
+                // input (or its context) never mentioned. The second direction
+                // matters as much as the first: a label that adds `as cartoon`
+                // to `show the protein` teaches the model to invent a choice
+                // the user did not make, which in a figure is the difference
+                // between what was asked for and what appears.
+                func tokens(_ s: String) -> Set<String> {
+                    Set(s.lowercased().split(separator: " ").map {
+                        String($0).trimmingCharacters(
+                            in: CharacterSet(charactersIn: ",.;:%"))
+                    })
+                }
+                // The two directions use DIFFERENT sources, which took a
+                // wrong turn to notice. Context LICENSES a token in the target
+                // but does not require it: `colour the protein in teal`
+                // followed by `now colour those orange` legitimately replaces
+                // the colour, and demanding that "teal" survive flagged every
+                // correct follow-up in the corpus. So only the INPUT's tokens
+                // must survive, while the target may draw on input or context.
+                let required = tokens(t.input)
+                let licensed = tokens(([t.input] + t.context).joined(separator: " "))
+                let produced = tokens(t.target)
+                for token in consistencyTokens {
+                    if required.contains(token) && !produced.contains(token) {
+                        inconsistent.append(
+                            "\"\(t.input)\" names \"\(token)\" but the label "
+                            + "\"\(t.target)\" drops it")
+                    }
+                    if produced.contains(token) && !licensed.contains(token) {
+                        inconsistent.append(
+                            "the label \"\(t.target)\" invents \"\(token)\", "
+                            + "which \"\(t.input)\" never asked for")
+                    }
+                }
+            }
         }
         return Report(
             total: turns.count,
@@ -665,6 +746,7 @@ public struct AmbiguityGenerator {
             multiTurn: turns.filter { !$0.context.isEmpty }.count,
             distinctRequests: Set(turns.map(\.target)).count,
             answerProblems: Array(Set(answerProblems)),
-            proseThatParses: Array(Set(proseThatParses)))
+            proseThatParses: Array(Set(proseThatParses)),
+            inconsistentPairs: Array(Set(inconsistent)))
     }
 }

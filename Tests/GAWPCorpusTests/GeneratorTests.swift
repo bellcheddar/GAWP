@@ -54,14 +54,18 @@ struct GeneratorTests {
     @Test("the diversity report measures what task 3.2 asks for")
     func diversityReport() throws {
         var g = Generator()
-        let pairs = try g.generate(count: 2400)
+        let pairs = try g.generate(count: 4200)
         let r = DiversityReport.of(pairs)
-        #expect(r.pairCount == 2400)
+        #expect(r.pairCount == 4200)
         // Every input is distinct: a corpus of repeats teaches nothing.
-        #expect(r.uniqueInputs == 2400)
+        #expect(r.uniqueInputs == 4200)
         // Many distinct targets, not a handful repeated.
         // Each target yields several paraphrases, so unique targets run well
-        // below the pair count by design.
+        // below the pair count by design — and further below it since the
+        // punctuation variants were added for §6's adversarial gate, which
+        // roughly doubled the paraphrases per target. The pair count here is
+        // sized so the assertion still measures target variety rather than
+        // paraphrase depth.
         #expect(r.uniqueTargets > 400, "only \(r.uniqueTargets) unique targets")
         // Nearly every template contributes.
         // A small sample will not reach every template; the full run in

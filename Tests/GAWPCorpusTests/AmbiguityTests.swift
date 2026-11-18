@@ -142,6 +142,60 @@ struct AmbiguityTests {
         }
     }
 
+    /// THE BUG THIS GUARD EXISTS FOR, and the reason it is checked both ways.
+    ///
+    /// `answer.scoped.structure` called `pick(hues)` TWICE — once building the
+    /// input, once building the target — so the user asked for magenta and the
+    /// label said yellow. Both statements were individually well-formed and
+    /// the target was perfectly canonical, so every other check passed it. It
+    /// reached the evaluation and surfaced as a **6.25% silent wrong-residue
+    /// rate** against a gate whose threshold is zero: the model answering
+    /// correctly and being marked wrong.
+    ///
+    /// The other direction is the same error mirrored. Eight `definedTerms`
+    /// labels invented a style or colour — `show the protein` was labelled
+    /// `show the protein as cartoon`, though `show the protein` is itself
+    /// canonical and the spec names no default style — which teaches the model
+    /// to invent a choice the user never made.
+    @Test("a label that contradicts its input is caught, in both directions")
+    func inconsistentLabelsAreCaught() {
+        // Planted: the input asks for magenta, the label says yellow.
+        let dropped = Turn(input: "colour sidechains of 2rh1 magenta",
+                           target: "colour sidechains of 2rh1 in yellow",
+                           kind: .answer, id: "planted.drop")
+        let r1 = AmbiguityGenerator.report([dropped])
+        #expect(!r1.inconsistentPairs.isEmpty,
+                "a dropped colour went undetected")
+
+        // Planted: the label invents a style the input never asked for.
+        let invented = Turn(input: "show the protein",
+                            target: "show the protein as cartoon",
+                            kind: .answer, id: "planted.invent")
+        let r2 = AmbiguityGenerator.report([invented])
+        #expect(!r2.inconsistentPairs.isEmpty,
+                "an invented style went undetected")
+
+        // Context LICENSES a token without requiring it: a follow-up that
+        // replaces the colour is correct, not inconsistent.
+        let followUp = Turn(context: ["colour the protein in teal"],
+                            input: "now colour those orange",
+                            target: "colour them in orange",
+                            kind: .answer, id: "ok.followup")
+        #expect(AmbiguityGenerator.report([followUp]).inconsistentPairs.isEmpty,
+                "a legitimate colour replacement was flagged")
+    }
+
+    /// And the whole generated set is clean.
+    @Test("no generated label contradicts its input")
+    func generatedLabelsAreConsistent() {
+        var g = AmbiguityGenerator()
+        let turns = g.generate(ambiguous: 8000, multiTurn: 4000)
+        let r = AmbiguityGenerator.report(turns)
+        let detail = r.inconsistentPairs.prefix(5).joined(separator: " | ")
+        #expect(r.inconsistentPairs.isEmpty,
+                "\(r.inconsistentPairs.count) inconsistent: \(detail)")
+    }
+
     @Test("the set reaches the sizes task 3.5 asks for")
     func reachesTargetSize() {
         var g = AmbiguityGenerator()
@@ -154,5 +208,6 @@ struct AmbiguityTests {
                 "only \(r.distinctRequests) distinct responses")
         #expect(r.answerProblems.isEmpty)
         #expect(r.proseThatParses.isEmpty)
+        #expect(r.inconsistentPairs.isEmpty)
     }
 }

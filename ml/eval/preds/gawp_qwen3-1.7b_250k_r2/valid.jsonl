@@ -40,3 +40,661 @@
 {"prompt": "select residues within 6 \u00c5 of lig", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
 {"prompt": "select residues within 6 \u00c5 of ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
 {"prompt": "select residues within 6A of the ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "select residues within 6 \u00c5 of the ligand", "reference": "select residues within 6 \u00c5 of the ligand", "prediction": "select residues within 6 \u00c5 of the ligand", "bucket": "main"}
+{"prompt": "m contacts between chain D and chain H", "reference": "measure contacts between chain D and chain H", "prediction": "measure contacts between chain D and chain H", "bucket": "main"}
+{"prompt": "measure contacts between chain D and chain H", "reference": "measure contacts between chain D and chain H", "prediction": "measure contacts between chain D and chain H", "bucket": "main"}
+{"prompt": "pick atoms not clashing", "reference": "select atoms not clashing", "prediction": "select atoms not clashing", "bucket": "main"}
+{"prompt": "sel atoms not clashing", "reference": "select atoms not clashing", "prediction": "select atoms not clashing", "bucket": "main"}
+{"prompt": "select atoms not clashing", "reference": "select atoms not clashing", "prediction": "select atoms not clashing", "bucket": "main"}
+{"prompt": "load 6lu7", "reference": "load 6lu7", "prediction": "load 6lu7", "bucket": "main"}
+{"prompt": "pick residues with flexibility below 57", "reference": "select residues with flexibility below 57", "prediction": "select residues with flexibility below 57", "bucket": "main"}
+{"prompt": "sel residues with flexibility below 57", "reference": "select residues with flexibility below 57", "prediction": "select residues with flexibility below 57", "bucket": "main"}
+{"prompt": "select res with flexibility below 57", "reference": "select residues with flexibility below 57", "prediction": "select residues with flexibility below 57", "bucket": "main"}
+{"prompt": "select resi with flexibility below 57", "reference": "select residues with flexibility below 57", "prediction": "select residues with flexibility below 57", "bucket": "main"}
+{"prompt": "measure hydrogen bonds between the ligand and the protein", "reference": "measure hydrogen bonds between the ligand and the protein", "prediction": "measure hydrogen bonds between the ligand and the protein", "bucket": "main"}
+{"prompt": "m contacts between chain L and chain D", "reference": "measure contacts between chain L and chain D", "prediction": "measure contacts between chain L and chain D", "bucket": "main"}
+{"prompt": "measure contacts between chain L and chain D", "reference": "measure contacts between chain L and chain D", "prediction": "measure contacts between chain L and chain D", "bucket": "main"}
+{"prompt": "measure the centre of mass of the protein", "reference": "measure the centre of mass of the protein", "prediction": "measure the centre of mass of the protein", "bucket": "main"}
+{"prompt": "pick residues mutated from wild type", "reference": "select residues mutated from wild type", "prediction": "select residues mutated from wild type", "bucket": "main"}
+{"prompt": "sel residues mutated from wild type", "reference": "select residues mutated from wild type", "prediction": "select residues mutated from wild type", "bucket": "main"}
+{"prompt": "select res mutated from wild type", "reference": "select residues mutated from wild type", "prediction": "select residues mutated from wild type", "bucket": "main"}
+{"prompt": "select resi mutated from wild type", "reference": "select residues mutated from wild type", "prediction": "select residues mutated from wild type", "bucket": "main"}
+{"prompt": "select residues mutated from wild type", "reference": "select residues mutated from wild type", "prediction": "select residues mutated from wild type", "bucket": "main"}
+{"prompt": "pick the protein mutated from the open state", "reference": "select the protein mutated from the open state", "prediction": "select the protein mutated from the open state", "bucket": "main"}
+{"prompt": "sel the protein mutated from the open state", "reference": "select the protein mutated from the open state", "prediction": "select the protein mutated from the open state", "bucket": "main"}
+{"prompt": "select polymer mutated from the open state", "reference": "select the protein mutated from the open state", "prediction": "select the protein mutated from the open state", "bucket": "main"}
+{"prompt": "select prot mutated from the open state", "reference": "select the protein mutated from the open state", "prediction": "select the protein mutated from the open state", "bucket": "main"}
+{"prompt": "select protein mutated from the open state", "reference": "select the protein mutated from the open state", "prediction": "select the protein mutated from the open state", "bucket": "main"}
+{"prompt": "select the protein mutated from the open state", "reference": "select the protein mutated from the open state", "prediction": "select the protein mutated from the open state", "bucket": "main"}
+{"prompt": "display chain H as surface in blue", "reference": "show chain H as surface in blue", "prediction": "show chain H as surface in blue", "bucket": "main"}
+{"prompt": "s chain H as surface in blue", "reference": "show chain H as surface in blue", "prediction": "show chain H as surface in blue", "bucket": "main"}
+{"prompt": "display chains D and C as tube", "reference": "show chains D and C as tube", "prediction": "show chains D and C as tube", "bucket": "main"}
+{"prompt": "s chains D and C as tube", "reference": "show chains D and C as tube", "prediction": "show chains D and C as tube", "bucket": "main"}
+{"prompt": "show chains D and C as tube", "reference": "show chains D and C as tube", "prediction": "show chains D and C as tube", "bucket": "main"}
+{"prompt": "pick residues present in the predictions", "reference": "select residues present in the predictions", "prediction": "select residues present in the predictions", "bucket": "main"}
+{"prompt": "sel residues present in the predictions", "reference": "select residues present in the predictions", "prediction": "select residues present in the predictions", "bucket": "main"}
+{"prompt": "select res present in the predictions", "reference": "select residues present in the predictions", "prediction": "select residues present in the predictions", "bucket": "main"}
+{"prompt": "select resi present in the predictions", "reference": "select residues present in the predictions", "prediction": "select residues present in the predictions", "bucket": "main"}
+{"prompt": "pick hydrogens not glycosylated", "reference": "select hydrogens not glycosylated", "prediction": "select hydrogens not glycosylated", "bucket": "main"}
+{"prompt": "sel hydrogens not glycosylated", "reference": "select hydrogens not glycosylated", "prediction": "select hydrogens not glycosylated", "bucket": "main"}
+{"prompt": "select h not glycosylated", "reference": "select hydrogens not glycosylated", "prediction": "select hydrogens not glycosylated", "bucket": "main"}
+{"prompt": "select hydro not glycosylated", "reference": "select hydrogens not glycosylated", "prediction": "select hydrogens not glycosylated", "bucket": "main"}
+{"prompt": "display chain E as dots in grey 20%", "reference": "show chain E as dots in grey 20%", "prediction": "show chain E as dots in grey 20%", "bucket": "main"}
+{"prompt": "s chain E as dots in grey 20%", "reference": "show chain E as dots in grey 20%", "prediction": "show chain E as dots in grey 20%", "bucket": "main"}
+{"prompt": "show chain E as dots in gray 20%", "reference": "show chain E as dots in grey 20%", "prediction": "show chain E as dots in grey 20%", "bucket": "main"}
+{"prompt": "pick rigid residues in chain A", "reference": "select rigid residues in chain A", "prediction": "select rigid residues in chain A", "bucket": "main"}
+{"prompt": "sel rigid residues in chain A", "reference": "select rigid residues in chain A", "prediction": "select rigid residues in chain A", "bucket": "main"}
+{"prompt": "select rigid res in chain A", "reference": "select rigid residues in chain A", "prediction": "select rigid residues in chain A", "bucket": "main"}
+{"prompt": "select rigid resi in chain A", "reference": "select rigid residues in chain A", "prediction": "select rigid residues in chain A", "bucket": "main"}
+{"prompt": "compare the mutant to the predictions by chain", "reference": "compare the mutant to the predictions by chain", "prediction": "compare the mutant to the predictions by chain", "bucket": "main"}
+{"prompt": "display the protein as surface in teal, 80% transparent", "reference": "show the protein as surface in teal, 80% transparent", "prediction": "show the protein as surface in teal, 80% transparent", "bucket": "main"}
+{"prompt": "s the protein as surface in teal, 80% transparent", "reference": "show the protein as surface in teal, 80% transparent", "prediction": "show the protein as surface in teal, 80% transparent", "bucket": "main"}
+{"prompt": "show polymer as surface in teal, 80% transparent", "reference": "show the protein as surface in teal, 80% transparent", "prediction": "show the protein as surface in teal, 80% transparent", "bucket": "main"}
+{"prompt": "show prot as surface in teal, 80% transparent", "reference": "show the protein as surface in teal, 80% transparent", "prediction": "show the protein as surface in teal, 80% transparent", "bucket": "main"}
+{"prompt": "show protein as surface in teal, 80% transparent", "reference": "show the protein as surface in teal, 80% transparent", "prediction": "show the protein as surface in teal, 80% transparent", "bucket": "main"}
+{"prompt": "display water as sticks", "reference": "show water as sticks", "prediction": "show water as sticks", "bucket": "main"}
+{"prompt": "s water as sticks", "reference": "show water as sticks", "prediction": "show water as sticks", "bucket": "main"}
+{"prompt": "show h2o as sticks", "reference": "show water as sticks", "prediction": "show water as sticks", "bucket": "main"}
+{"prompt": "show wat as sticks", "reference": "show water as sticks", "prediction": "show water as sticks", "bucket": "main"}
+{"prompt": "show waters as sticks", "reference": "show water as sticks", "prediction": "show water as sticks", "bucket": "main"}
+{"prompt": "pick hydrogens not observed", "reference": "select hydrogens not observed", "prediction": "select hydrogens not observed", "bucket": "main"}
+{"prompt": "sel hydrogens not observed", "reference": "select hydrogens not observed", "prediction": "select hydrogens not observed", "bucket": "main"}
+{"prompt": "select h not observed", "reference": "select hydrogens not observed", "prediction": "select hydrogens not observed", "bucket": "main"}
+{"prompt": "select hydro not observed", "reference": "select hydrogens not observed", "prediction": "select hydrogens not observed", "bucket": "main"}
+{"prompt": "pick water not aromatic", "reference": "select water not aromatic", "prediction": "select water not aromatic", "bucket": "main"}
+{"prompt": "sel water not aromatic", "reference": "select water not aromatic", "prediction": "select water not aromatic", "bucket": "main"}
+{"prompt": "select h2o not aromatic", "reference": "select water not aromatic", "prediction": "select water not aromatic", "bucket": "main"}
+{"prompt": "select wat not aromatic", "reference": "select water not aromatic", "prediction": "select water not aromatic", "bucket": "main"}
+{"prompt": "select waters not aromatic", "reference": "select water not aromatic", "prediction": "select water not aromatic", "bucket": "main"}
+{"prompt": "pick sidechains named CLR", "reference": "select sidechains named CLR", "prediction": "select sidechains named CLR", "bucket": "main"}
+{"prompt": "sel sidechains named CLR", "reference": "select sidechains named CLR", "prediction": "select sidechains named CLR", "bucket": "main"}
+{"prompt": "select sc named CLR", "reference": "select sidechains named CLR", "prediction": "select sidechains named CLR", "bucket": "main"}
+{"prompt": "select side chains named CLR", "reference": "select sidechains named CLR", "prediction": "select sidechains named CLR", "bucket": "main"}
+{"prompt": "m contacts between chain B and chain A", "reference": "measure contacts between chain B and chain A", "prediction": "measure contacts between chain B and chain A", "bucket": "main"}
+{"prompt": "col chain C in deep lime", "reference": "colour chain C in deep lime", "prediction": "colour chain C in deep lime", "bucket": "main"}
+{"prompt": "color chain C in deep lime", "reference": "colour chain C in deep lime", "prediction": "colour chain C in deep lime", "bucket": "main"}
+{"prompt": "col atoms by charge from 0 to 79", "reference": "colour atoms by charge from 0 to 79", "prediction": "colour atoms by charge from 0 to 79", "bucket": "main"}
+{"prompt": "color atoms by charge from 0 to 79", "reference": "colour atoms by charge from 0 to 79", "prediction": "colour atoms by charge from 0 to 79", "bucket": "main"}
+{"prompt": "pick the protein named CAU", "reference": "select the protein named CAU", "prediction": "select the protein named CAU", "bucket": "main"}
+{"prompt": "sel the protein named CAU", "reference": "select the protein named CAU", "prediction": "select the protein named CAU", "bucket": "main"}
+{"prompt": "select polymer named CAU", "reference": "select the protein named CAU", "prediction": "select the protein named CAU", "bucket": "main"}
+{"prompt": "select prot named CAU", "reference": "select the protein named CAU", "prediction": "select the protein named CAU", "bucket": "main"}
+{"prompt": "select protein named CAU", "reference": "select the protein named CAU", "prediction": "select the protein named CAU", "bucket": "main"}
+{"prompt": "pick atoms named FAD", "reference": "select atoms named FAD", "prediction": "select atoms named FAD", "bucket": "main"}
+{"prompt": "sel atoms named FAD", "reference": "select atoms named FAD", "prediction": "select atoms named FAD", "bucket": "main"}
+{"prompt": "h the protein more than 6 \u00c5 from chain L", "reference": "hide the protein more than 6 \u00c5 from chain L", "prediction": "hide the protein more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide polymer more than 6 \u00c5 from chain L", "reference": "hide the protein more than 6 \u00c5 from chain L", "prediction": "hide the protein more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide prot more than 6 \u00c5 from chain L", "reference": "hide the protein more than 6 \u00c5 from chain L", "prediction": "hide the protein more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide protein more than 6 \u00c5 from chain L", "reference": "hide the protein more than 6 \u00c5 from chain L", "prediction": "hide the protein more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide the protein >6 of chain L", "reference": "hide the protein more than 6 \u00c5 from chain L", "prediction": "hide the protein more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide the protein more than 6 angstroms from chain L", "reference": "hide the protein more than 6 \u00c5 from chain L", "prediction": "hide the protein more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide the protein more than 6A from chain L", "reference": "hide the protein more than 6 \u00c5 from chain L", "prediction": "hide the protein more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide the protein more than 6 \u00c5 from chain L", "reference": "hide the protein more than 6 \u00c5 from chain L", "prediction": "hide the protein more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "col the protein by depth from 0 to 83", "reference": "colour the protein by depth from 0 to 83", "prediction": "colour the protein by depth from 0 to 83", "bucket": "main"}
+{"prompt": "color the protein by depth from 0 to 83", "reference": "colour the protein by depth from 0 to 83", "prediction": "colour the protein by depth from 0 to 83", "bucket": "main"}
+{"prompt": "colour polymer by depth from 0 to 83", "reference": "colour the protein by depth from 0 to 83", "prediction": "colour the protein by depth from 0 to 83", "bucket": "main"}
+{"prompt": "colour prot by depth from 0 to 83", "reference": "colour the protein by depth from 0 to 83", "prediction": "colour the protein by depth from 0 to 83", "bucket": "main"}
+{"prompt": "colour protein by depth from 0 to 83", "reference": "colour the protein by depth from 0 to 83", "prediction": "colour the protein by depth from 0 to 83", "bucket": "main"}
+{"prompt": "m the buried area between the simulation and wild type", "reference": "measure the buried area between the simulation and wild type", "prediction": "measure the buried area between the simulation and wild type", "bucket": "main"}
+{"prompt": "unalign the open state", "reference": "unalign the open state", "prediction": "unalign the open state", "bucket": "main"}
+{"prompt": "display CAU as sticks with blue carbons", "reference": "show CAU as sticks with blue carbons", "prediction": "show CAU as sticks with blue carbons", "bucket": "main"}
+{"prompt": "s CAU as sticks with blue carbons", "reference": "show CAU as sticks with blue carbons", "prediction": "show CAU as sticks with blue carbons", "bucket": "main"}
+{"prompt": "col chain B in pale blue", "reference": "colour chain B in pale blue", "prediction": "colour chain B in pale blue", "bucket": "main"}
+{"prompt": "color chain B in pale blue", "reference": "colour chain B in pale blue", "prediction": "colour chain B in pale blue", "bucket": "main"}
+{"prompt": "compare the open state to the predictions", "reference": "compare the open state to the predictions", "prediction": "compare the open state to the predictions", "bucket": "main"}
+{"prompt": "pick atoms missing from the open state", "reference": "select atoms missing from the open state", "prediction": "select atoms missing from the open state", "bucket": "main"}
+{"prompt": "sel atoms missing from the open state", "reference": "select atoms missing from the open state", "prediction": "select atoms missing from the open state", "bucket": "main"}
+{"prompt": "display chains C and E as mesh in grey 10%", "reference": "show chains C and E as mesh in grey 10%", "prediction": "show chains C and E as mesh in grey 10%", "bucket": "main"}
+{"prompt": "s chains C and E as mesh in grey 10%", "reference": "show chains C and E as mesh in grey 10%", "prediction": "show chains C and E as mesh in grey 10%", "bucket": "main"}
+{"prompt": "show chains C and E as mesh in gray 10%", "reference": "show chains C and E as mesh in grey 10%", "prediction": "show chains C and E as mesh in grey 10%", "bucket": "main"}
+{"prompt": "show chains C and E as wireframe in grey 10%", "reference": "show chains C and E as mesh in grey 10%", "prediction": "show chains C and E as mesh in grey 10%", "bucket": "main"}
+{"prompt": "display chains A and L as surface", "reference": "show chains A and L as surface", "prediction": "show chains A and L as surface", "bucket": "main"}
+{"prompt": "s chains A and L as surface", "reference": "show chains A and L as surface", "prediction": "show chains A and L as surface", "bucket": "main"}
+{"prompt": "display the top 8 predictions by ipTM as lines", "reference": "show the top 8 predictions by ipTM as lines", "prediction": "show the top 8 predictions by ipTM as lines", "bucket": "main"}
+{"prompt": "s the top 8 predictions by ipTM as lines", "reference": "show the top 8 predictions by ipTM as lines", "prediction": "show the top 8 predictions by ipTM as lines", "bucket": "main"}
+{"prompt": "display ADP as sticks with red carbons", "reference": "show ADP as sticks with red carbons", "prediction": "show ADP as sticks with red carbons", "bucket": "main"}
+{"prompt": "s ADP as sticks with red carbons", "reference": "show ADP as sticks with red carbons", "prediction": "show ADP as sticks with red carbons", "bucket": "main"}
+{"prompt": "pick residues with occupancy below 43", "reference": "select residues with occupancy below 43", "prediction": "select residues with occupancy below 43", "bucket": "main"}
+{"prompt": "sel residues with occupancy below 43", "reference": "select residues with occupancy below 43", "prediction": "select residues with occupancy below 43", "bucket": "main"}
+{"prompt": "select res with occupancy below 43", "reference": "select residues with occupancy below 43", "prediction": "select residues with occupancy below 43", "bucket": "main"}
+{"prompt": "select resi with occupancy below 43", "reference": "select residues with occupancy below 43", "prediction": "select residues with occupancy below 43", "bucket": "main"}
+{"prompt": "select residues with occupancy below 43", "reference": "select residues with occupancy below 43", "prediction": "select residues with occupancy below 43", "bucket": "main"}
+{"prompt": "display polar residues as sticks in lime", "reference": "show polar residues as sticks in lime", "prediction": "show polar residues as sticks in lime", "bucket": "main"}
+{"prompt": "s polar residues as sticks in lime", "reference": "show polar residues as sticks in lime", "prediction": "show polar residues as sticks in lime", "bucket": "main"}
+{"prompt": "show polar res as sticks in lime", "reference": "show polar residues as sticks in lime", "prediction": "show polar residues as sticks in lime", "bucket": "main"}
+{"prompt": "show polar resi as sticks in lime", "reference": "show polar residues as sticks in lime", "prediction": "show polar residues as sticks in lime", "bucket": "main"}
+{"prompt": "pick phosphorylated residues in chain C", "reference": "select phosphorylated residues in chain C", "prediction": "select phosphorylated residues in chain C", "bucket": "main"}
+{"prompt": "sel phosphorylated residues in chain C", "reference": "select phosphorylated residues in chain C", "prediction": "select phosphorylated residues in chain C", "bucket": "main"}
+{"prompt": "select phosphorylated res in chain C", "reference": "select phosphorylated residues in chain C", "prediction": "select phosphorylated residues in chain C", "bucket": "main"}
+{"prompt": "select phosphorylated resi in chain C", "reference": "select phosphorylated residues in chain C", "prediction": "select phosphorylated residues in chain C", "bucket": "main"}
+{"prompt": "display residues from 104 to 149 as tube", "reference": "show residues from 104 to 149 as tube", "prediction": "show residues from 104 to 149 as tube", "bucket": "main"}
+{"prompt": "s residues from 104 to 149 as tube", "reference": "show residues from 104 to 149 as tube", "prediction": "show residues from 104 to 149 as tube", "bucket": "main"}
+{"prompt": "show res from 104 to 149 as tube", "reference": "show residues from 104 to 149 as tube", "prediction": "show residues from 104 to 149 as tube", "bucket": "main"}
+{"prompt": "show resi from 104 to 149 as tube", "reference": "show residues from 104 to 149 as tube", "prediction": "show residues from 104 to 149 as tube", "bucket": "main"}
+{"prompt": "display the ligand as sticks", "reference": "show the ligand as sticks", "prediction": "show the ligand as sticks", "bucket": "main"}
+{"prompt": "s the ligand as sticks", "reference": "show the ligand as sticks", "prediction": "show the ligand as sticks", "bucket": "main"}
+{"prompt": "show lig as sticks", "reference": "show the ligand as sticks", "prediction": "show the ligand as sticks", "bucket": "main"}
+{"prompt": "show ligand as sticks", "reference": "show the ligand as sticks", "prediction": "show the ligand as sticks", "bucket": "main"}
+{"prompt": "display the protein as surface in light red, 20% transparent", "reference": "show the protein as surface in light red, 20% transparent", "prediction": "show the protein as surface in light red, 20% transparent", "bucket": "main"}
+{"prompt": "s the protein as surface in light red, 20% transparent", "reference": "show the protein as surface in light red, 20% transparent", "prediction": "show the protein as surface in light red, 20% transparent", "bucket": "main"}
+{"prompt": "show polymer as surface in light red, 20% transparent", "reference": "show the protein as surface in light red, 20% transparent", "prediction": "show the protein as surface in light red, 20% transparent", "bucket": "main"}
+{"prompt": "show prot as surface in light red, 20% transparent", "reference": "show the protein as surface in light red, 20% transparent", "prediction": "show the protein as surface in light red, 20% transparent", "bucket": "main"}
+{"prompt": "show protein as surface in light red, 20% transparent", "reference": "show the protein as surface in light red, 20% transparent", "prediction": "show the protein as surface in light red, 20% transparent", "bucket": "main"}
+{"prompt": "show the protein as surface in light red, 20% transparent", "reference": "show the protein as surface in light red, 20% transparent", "prediction": "show the protein as surface in light red, 20% transparent", "bucket": "main"}
+{"prompt": "display chains A and B as lines", "reference": "show chains A and B as lines", "prediction": "show chains A and B as lines", "bucket": "main"}
+{"prompt": "s chains A and B as lines", "reference": "show chains A and B as lines", "prediction": "show chains A and B as lines", "bucket": "main"}
+{"prompt": "show chains A and B as lines", "reference": "show chains A and B as lines", "prediction": "show chains A and B as lines", "bucket": "main"}
+{"prompt": "pick the ligand missing from the predictions", "reference": "select the ligand missing from the predictions", "prediction": "select the ligand missing from the predictions", "bucket": "main"}
+{"prompt": "sel the ligand missing from the predictions", "reference": "select the ligand missing from the predictions", "prediction": "select the ligand missing from the predictions", "bucket": "main"}
+{"prompt": "select lig missing from the predictions", "reference": "select the ligand missing from the predictions", "prediction": "select the ligand missing from the predictions", "bucket": "main"}
+{"prompt": "select ligand missing from the predictions", "reference": "select the ligand missing from the predictions", "prediction": "select the ligand missing from the predictions", "bucket": "main"}
+{"prompt": "display water as sticks in magenta", "reference": "show water as sticks in magenta", "prediction": "show water as sticks in magenta", "bucket": "main"}
+{"prompt": "s water as sticks in magenta", "reference": "show water as sticks in magenta", "prediction": "show water as sticks in magenta", "bucket": "main"}
+{"prompt": "show h2o as sticks in magenta", "reference": "show water as sticks in magenta", "prediction": "show water as sticks in magenta", "bucket": "main"}
+{"prompt": "show wat as sticks in magenta", "reference": "show water as sticks in magenta", "prediction": "show water as sticks in magenta", "bucket": "main"}
+{"prompt": "show waters as sticks in magenta", "reference": "show water as sticks in magenta", "prediction": "show water as sticks in magenta", "bucket": "main"}
+{"prompt": "display glycosylated residues as surface in dark indigo", "reference": "show glycosylated residues as surface in dark indigo", "prediction": "show glycosylated residues as surface in dark indigo", "bucket": "main"}
+{"prompt": "s glycosylated residues as surface in dark indigo", "reference": "show glycosylated residues as surface in dark indigo", "prediction": "show glycosylated residues as surface in dark indigo", "bucket": "main"}
+{"prompt": "show glycosylated res as surface in dark indigo", "reference": "show glycosylated residues as surface in dark indigo", "prediction": "show glycosylated residues as surface in dark indigo", "bucket": "main"}
+{"prompt": "show glycosylated resi as surface in dark indigo", "reference": "show glycosylated residues as surface in dark indigo", "prediction": "show glycosylated residues as surface in dark indigo", "bucket": "main"}
+{"prompt": "display the protein as tube in metallic teal", "reference": "show the protein as tube in metallic teal", "prediction": "show the protein as tube in metallic teal", "bucket": "main"}
+{"prompt": "s the protein as tube in metallic teal", "reference": "show the protein as tube in metallic teal", "prediction": "show the protein as tube in metallic teal", "bucket": "main"}
+{"prompt": "show polymer as tube in metallic teal", "reference": "show the protein as tube in metallic teal", "prediction": "show the protein as tube in metallic teal", "bucket": "main"}
+{"prompt": "show prot as tube in metallic teal", "reference": "show the protein as tube in metallic teal", "prediction": "show the protein as tube in metallic teal", "bucket": "main"}
+{"prompt": "show protein as tube in metallic teal", "reference": "show the protein as tube in metallic teal", "prediction": "show the protein as tube in metallic teal", "bucket": "main"}
+{"prompt": "display residues from 7 to 107 as ribbon", "reference": "show residues from 7 to 107 as ribbon", "prediction": "show residues from 7 to 107 as ribbon", "bucket": "main"}
+{"prompt": "s residues from 7 to 107 as ribbon", "reference": "show residues from 7 to 107 as ribbon", "prediction": "show residues from 7 to 107 as ribbon", "bucket": "main"}
+{"prompt": "show res from 7 to 107 as ribbon", "reference": "show residues from 7 to 107 as ribbon", "prediction": "show residues from 7 to 107 as ribbon", "bucket": "main"}
+{"prompt": "show resi from 7 to 107 as ribbon", "reference": "show residues from 7 to 107 as ribbon", "prediction": "show residues from 7 to 107 as ribbon", "bucket": "main"}
+{"prompt": "show residues from 7 to 107 as ribbon", "reference": "show residues from 7 to 107 as ribbon", "prediction": "show residues from 7 to 107 as ribbon", "bucket": "main"}
+{"prompt": "pick hydrogens named CAU", "reference": "select hydrogens named CAU", "prediction": "select hydrogens named CAU", "bucket": "main"}
+{"prompt": "sel hydrogens named CAU", "reference": "select hydrogens named CAU", "prediction": "select hydrogens named CAU", "bucket": "main"}
+{"prompt": "select h named CAU", "reference": "select hydrogens named CAU", "prediction": "select hydrogens named CAU", "bucket": "main"}
+{"prompt": "select hydro named CAU", "reference": "select hydrogens named CAU", "prediction": "select hydrogens named CAU", "bucket": "main"}
+{"prompt": "col the protein by depth from 0 to 70", "reference": "colour the protein by depth from 0 to 70", "prediction": "colour the protein by depth from 0 to 70", "bucket": "main"}
+{"prompt": "color the protein by depth from 0 to 70", "reference": "colour the protein by depth from 0 to 70", "prediction": "colour the protein by depth from 0 to 70", "bucket": "main"}
+{"prompt": "colour polymer by depth from 0 to 70", "reference": "colour the protein by depth from 0 to 70", "prediction": "colour the protein by depth from 0 to 70", "bucket": "main"}
+{"prompt": "colour prot by depth from 0 to 70", "reference": "colour the protein by depth from 0 to 70", "prediction": "colour the protein by depth from 0 to 70", "bucket": "main"}
+{"prompt": "colour protein by depth from 0 to 70", "reference": "colour the protein by depth from 0 to 70", "prediction": "colour the protein by depth from 0 to 70", "bucket": "main"}
+{"prompt": "col water by flexibility", "reference": "colour water by flexibility", "prediction": "colour water by flexibility", "bucket": "main"}
+{"prompt": "color water by flexibility", "reference": "colour water by flexibility", "prediction": "colour water by flexibility", "bucket": "main"}
+{"prompt": "colour h2o by flexibility", "reference": "colour water by flexibility", "prediction": "colour water by flexibility", "bucket": "main"}
+{"prompt": "colour wat by flexibility", "reference": "colour water by flexibility", "prediction": "colour water by flexibility", "bucket": "main"}
+{"prompt": "colour waters by flexibility", "reference": "colour water by flexibility", "prediction": "colour water by flexibility", "bucket": "main"}
+{"prompt": "colour water by flexibility", "reference": "colour water by flexibility", "prediction": "colour water by flexibility", "bucket": "main"}
+{"prompt": "display chains C and D as sticks in magenta", "reference": "show chains C and D as sticks in magenta", "prediction": "show chains C and D as sticks in magenta", "bucket": "main"}
+{"prompt": "s chains C and D as sticks in magenta", "reference": "show chains C and D as sticks in magenta", "prediction": "show chains C and D as sticks in magenta", "bucket": "main"}
+{"prompt": "select sidechains named CLR", "reference": "select sidechains named CLR", "prediction": "select sidechains named CLR", "bucket": "main"}
+{"prompt": "display the protein as surface in deep blue, 70% transparent", "reference": "show the protein as surface in deep blue, 70% transparent", "prediction": "show the protein as surface in deep blue, 70% transparent", "bucket": "main"}
+{"prompt": "s the protein as surface in deep blue, 70% transparent", "reference": "show the protein as surface in deep blue, 70% transparent", "prediction": "show the protein as surface in deep blue, 70% transparent", "bucket": "main"}
+{"prompt": "show polymer as surface in deep blue, 70% transparent", "reference": "show the protein as surface in deep blue, 70% transparent", "prediction": "show the protein as surface in deep blue, 70% transparent", "bucket": "main"}
+{"prompt": "show prot as surface in deep blue, 70% transparent", "reference": "show the protein as surface in deep blue, 70% transparent", "prediction": "show the protein as surface in deep blue, 70% transparent", "bucket": "main"}
+{"prompt": "show protein as surface in deep blue, 70% transparent", "reference": "show the protein as surface in deep blue, 70% transparent", "prediction": "show the protein as surface in deep blue, 70% transparent", "bucket": "main"}
+{"prompt": "show the protein as surface in marine, 70% transparent", "reference": "show the protein as surface in deep blue, 70% transparent", "prediction": "show the protein as surface in deep blue, 70% transparent", "bucket": "main"}
+{"prompt": "show the protein as surface in deep blue, 70% transparent", "reference": "show the protein as surface in deep blue, 70% transparent", "prediction": "show the protein as surface in deep blue, 70% transparent", "bucket": "main"}
+{"prompt": "pick residues with secondary structure below 53", "reference": "select residues with secondary structure below 53", "prediction": "select residues with secondary structure below 53", "bucket": "main"}
+{"prompt": "sel residues with secondary structure below 53", "reference": "select residues with secondary structure below 53", "prediction": "select residues with secondary structure below 53", "bucket": "main"}
+{"prompt": "select res with secondary structure below 53", "reference": "select residues with secondary structure below 53", "prediction": "select residues with secondary structure below 53", "bucket": "main"}
+{"prompt": "select resi with secondary structure below 53", "reference": "select residues with secondary structure below 53", "prediction": "select residues with secondary structure below 53", "bucket": "main"}
+{"prompt": "h sidechains more than 3.5 \u00c5 from chain C", "reference": "hide sidechains more than 3.5 \u00c5 from chain C", "prediction": "hide sidechains more than 3.5 \u00c5 from chain C", "bucket": "main"}
+{"prompt": "hide sc more than 3.5 \u00c5 from chain C", "reference": "hide sidechains more than 3.5 \u00c5 from chain C", "prediction": "hide sidechains more than 3.5 \u00c5 from chain C", "bucket": "main"}
+{"prompt": "hide side chains more than 3.5 \u00c5 from chain C", "reference": "hide sidechains more than 3.5 \u00c5 from chain C", "prediction": "hide sidechains more than 3.5 \u00c5 from chain C", "bucket": "main"}
+{"prompt": "hide sidechains >3.5 of chain C", "reference": "hide sidechains more than 3.5 \u00c5 from chain C", "prediction": "hide sidechains more than 3.5 \u00c5 from chain C", "bucket": "main"}
+{"prompt": "hide sidechains more than 3.5 angstroms from chain C", "reference": "hide sidechains more than 3.5 \u00c5 from chain C", "prediction": "hide sidechains more than 3.5 \u00c5 from chain C", "bucket": "main"}
+{"prompt": "hide sidechains more than 3.5A from chain C", "reference": "hide sidechains more than 3.5 \u00c5 from chain C", "prediction": "hide sidechains more than 3.5 \u00c5 from chain C", "bucket": "main"}
+{"prompt": "pick residues with local resolution above 60", "reference": "select residues with local resolution above 60", "prediction": "select residues with local resolution above 60", "bucket": "main"}
+{"prompt": "sel residues with local resolution above 60", "reference": "select residues with local resolution above 60", "prediction": "select residues with local resolution above 60", "bucket": "main"}
+{"prompt": "select res with local resolution above 60", "reference": "select residues with local resolution above 60", "prediction": "select residues with local resolution above 60", "bucket": "main"}
+{"prompt": "select resi with local resolution above 60", "reference": "select residues with local resolution above 60", "prediction": "select residues with local resolution above 60", "bucket": "main"}
+{"prompt": "h metals more than 8 \u00c5 from chain A", "reference": "hide metals more than 8 \u00c5 from chain A", "prediction": "hide metals more than 8 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "hide metals >8 of chain A", "reference": "hide metals more than 8 \u00c5 from chain A", "prediction": "hide metals more than 8 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "hide metals more than 8 angstroms from chain A", "reference": "hide metals more than 8 \u00c5 from chain A", "prediction": "hide metals more than 8 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "hide metals more than 8A from chain A", "reference": "hide metals more than 8 \u00c5 from chain A", "prediction": "hide metals more than 8 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "select residues present in the predictions", "reference": "select residues present in the predictions", "prediction": "select residues present in the predictions", "bucket": "main"}
+{"prompt": "m the buried area between the closed state and the mutant", "reference": "measure the buried area between the closed state and the mutant", "prediction": "measure the buried area between the closed state and the mutant", "bucket": "main"}
+{"prompt": "display the protein as lines in clay cyan", "reference": "show the protein as lines in clay cyan", "prediction": "show the protein as lines in clay cyan", "bucket": "main"}
+{"prompt": "s the protein as lines in clay cyan", "reference": "show the protein as lines in clay cyan", "prediction": "show the protein as lines in clay cyan", "bucket": "main"}
+{"prompt": "show polymer as lines in clay cyan", "reference": "show the protein as lines in clay cyan", "prediction": "show the protein as lines in clay cyan", "bucket": "main"}
+{"prompt": "show prot as lines in clay cyan", "reference": "show the protein as lines in clay cyan", "prediction": "show the protein as lines in clay cyan", "bucket": "main"}
+{"prompt": "show protein as lines in clay cyan", "reference": "show the protein as lines in clay cyan", "prediction": "show the protein as lines in clay cyan", "bucket": "main"}
+{"prompt": "h atoms more than 4 \u00c5 from chain D", "reference": "hide atoms more than 4 \u00c5 from chain D", "prediction": "hide atoms more than 4 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "hide atoms >4 of chain D", "reference": "hide atoms more than 4 \u00c5 from chain D", "prediction": "hide atoms more than 4 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "hide atoms more than 4 angstroms from chain D", "reference": "hide atoms more than 4 \u00c5 from chain D", "prediction": "hide atoms more than 4 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "hide atoms more than 4A from chain D", "reference": "hide atoms more than 4 \u00c5 from chain D", "prediction": "hide atoms more than 4 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "display chains D and C as surface", "reference": "show chains D and C as surface", "prediction": "show chains D and C as surface", "bucket": "main"}
+{"prompt": "s chains D and C as surface", "reference": "show chains D and C as surface", "prediction": "show chains D and C as surface", "bucket": "main"}
+{"prompt": "display mutated residues as spheres in blue", "reference": "show mutated residues as spheres in blue", "prediction": "show mutated residues as spheres in blue", "bucket": "main"}
+{"prompt": "s mutated residues as spheres in blue", "reference": "show mutated residues as spheres in blue", "prediction": "show mutated residues as spheres in blue", "bucket": "main"}
+{"prompt": "show mutated res as spheres in blue", "reference": "show mutated residues as spheres in blue", "prediction": "show mutated residues as spheres in blue", "bucket": "main"}
+{"prompt": "show mutated resi as spheres in blue", "reference": "show mutated residues as spheres in blue", "prediction": "show mutated residues as spheres in blue", "bucket": "main"}
+{"prompt": "show mutated residues as cpk in blue", "reference": "show mutated residues as spheres in blue", "prediction": "show mutated residues as spheres in blue", "bucket": "main"}
+{"prompt": "show mutated residues as vdw in blue", "reference": "show mutated residues as spheres in blue", "prediction": "show mutated residues as spheres in blue", "bucket": "main"}
+{"prompt": "show mutated residues as spheres in blue", "reference": "show mutated residues as spheres in blue", "prediction": "show mutated residues as spheres in blue", "bucket": "main"}
+{"prompt": "measure contacts between chain B and chain A", "reference": "measure contacts between chain B and chain A", "prediction": "measure contacts between chain B and chain A", "bucket": "main"}
+{"prompt": "display chain C as ball and stick in violet", "reference": "show chain C as ball and stick in violet", "prediction": "show chain C as ball and stick in violet", "bucket": "main"}
+{"prompt": "s chain C as ball and stick in violet", "reference": "show chain C as ball and stick in violet", "prediction": "show chain C as ball and stick in violet", "bucket": "main"}
+{"prompt": "pick atoms named ADP", "reference": "select atoms named ADP", "prediction": "select atoms named ADP", "bucket": "main"}
+{"prompt": "sel atoms named ADP", "reference": "select atoms named ADP", "prediction": "select atoms named ADP", "bucket": "main"}
+{"prompt": "select atoms named ADP", "reference": "select atoms named ADP", "prediction": "select atoms named ADP", "bucket": "main"}
+{"prompt": "display the protein as slice in toon cyan", "reference": "show the protein as slice in toon cyan", "prediction": "show the protein as slice in toon cyan", "bucket": "main"}
+{"prompt": "s the protein as slice in toon cyan", "reference": "show the protein as slice in toon cyan", "prediction": "show the protein as slice in toon cyan", "bucket": "main"}
+{"prompt": "show polymer as slice in toon cyan", "reference": "show the protein as slice in toon cyan", "prediction": "show the protein as slice in toon cyan", "bucket": "main"}
+{"prompt": "show prot as slice in toon cyan", "reference": "show the protein as slice in toon cyan", "prediction": "show the protein as slice in toon cyan", "bucket": "main"}
+{"prompt": "show protein as slice in toon cyan", "reference": "show the protein as slice in toon cyan", "prediction": "show the protein as slice in toon cyan", "bucket": "main"}
+{"prompt": "display water as surface in yellow", "reference": "show water as surface in yellow", "prediction": "show water as surface in yellow", "bucket": "main"}
+{"prompt": "s water as surface in yellow", "reference": "show water as surface in yellow", "prediction": "show water as surface in yellow", "bucket": "main"}
+{"prompt": "show h2o as surface in yellow", "reference": "show water as surface in yellow", "prediction": "show water as surface in yellow", "bucket": "main"}
+{"prompt": "show wat as surface in yellow", "reference": "show water as surface in yellow", "prediction": "show water as surface in yellow", "bucket": "main"}
+{"prompt": "show waters as surface in yellow", "reference": "show water as surface in yellow", "prediction": "show water as surface in yellow", "bucket": "main"}
+{"prompt": "display chains L and D as tube", "reference": "show chains L and D as tube", "prediction": "show chains L and D as tube", "bucket": "main"}
+{"prompt": "s chains L and D as tube", "reference": "show chains L and D as tube", "prediction": "show chains L and D as tube", "bucket": "main"}
+{"prompt": "display mutated residues as worm in grey 10%", "reference": "show mutated residues as worm in grey 10%", "prediction": "show mutated residues as worm in grey 10%", "bucket": "main"}
+{"prompt": "s mutated residues as worm in grey 10%", "reference": "show mutated residues as worm in grey 10%", "prediction": "show mutated residues as worm in grey 10%", "bucket": "main"}
+{"prompt": "show mutated res as worm in grey 10%", "reference": "show mutated residues as worm in grey 10%", "prediction": "show mutated residues as worm in grey 10%", "bucket": "main"}
+{"prompt": "show mutated resi as worm in grey 10%", "reference": "show mutated residues as worm in grey 10%", "prediction": "show mutated residues as worm in grey 10%", "bucket": "main"}
+{"prompt": "show mutated residues as putty in grey 10%", "reference": "show mutated residues as worm in grey 10%", "prediction": "show mutated residues as worm in grey 10%", "bucket": "main"}
+{"prompt": "show mutated residues as sausage in grey 10%", "reference": "show mutated residues as worm in grey 10%", "prediction": "show mutated residues as worm in grey 10%", "bucket": "main"}
+{"prompt": "show mutated residues as worm in gray 10%", "reference": "show mutated residues as worm in grey 10%", "prediction": "show mutated residues as worm in grey 10%", "bucket": "main"}
+{"prompt": "show mutated residues as worm in grey 10%", "reference": "show mutated residues as worm in grey 10%", "prediction": "show mutated residues as worm in grey 10%", "bucket": "main"}
+{"prompt": "col residues by hydrophobicity from 0 to 35", "reference": "colour residues by hydrophobicity from 0 to 35", "prediction": "colour residues by hydrophobicity from 0 to 35", "bucket": "main"}
+{"prompt": "color residues by hydrophobicity from 0 to 35", "reference": "colour residues by hydrophobicity from 0 to 35", "prediction": "colour residues by hydrophobicity from 0 to 35", "bucket": "main"}
+{"prompt": "colour res by hydrophobicity from 0 to 35", "reference": "colour residues by hydrophobicity from 0 to 35", "prediction": "colour residues by hydrophobicity from 0 to 35", "bucket": "main"}
+{"prompt": "colour resi by hydrophobicity from 0 to 35", "reference": "colour residues by hydrophobicity from 0 to 35", "prediction": "colour residues by hydrophobicity from 0 to 35", "bucket": "main"}
+{"prompt": "col residues by element from 0 to 24", "reference": "colour residues by element from 0 to 24", "prediction": "colour residues by element from 0 to 24", "bucket": "main"}
+{"prompt": "color residues by element from 0 to 24", "reference": "colour residues by element from 0 to 24", "prediction": "colour residues by element from 0 to 24", "bucket": "main"}
+{"prompt": "colour res by element from 0 to 24", "reference": "colour residues by element from 0 to 24", "prediction": "colour residues by element from 0 to 24", "bucket": "main"}
+{"prompt": "colour resi by element from 0 to 24", "reference": "colour residues by element from 0 to 24", "prediction": "colour residues by element from 0 to 24", "bucket": "main"}
+{"prompt": "show the top 8 predictions by ipTM as lines", "reference": "show the top 8 predictions by ipTM as lines", "prediction": "show the top 8 predictions by ipTM as lines", "bucket": "main"}
+{"prompt": "show the protein as surface in teal, 80% transparent", "reference": "show the protein as surface in teal, 80% transparent", "prediction": "show the protein as surface in teal, 80% transparent", "bucket": "main"}
+{"prompt": "h sidechains more than 6 \u00c5 from chain L", "reference": "hide sidechains more than 6 \u00c5 from chain L", "prediction": "hide sidechains more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide sc more than 6 \u00c5 from chain L", "reference": "hide sidechains more than 6 \u00c5 from chain L", "prediction": "hide sidechains more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide side chains more than 6 \u00c5 from chain L", "reference": "hide sidechains more than 6 \u00c5 from chain L", "prediction": "hide sidechains more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide sidechains >6 of chain L", "reference": "hide sidechains more than 6 \u00c5 from chain L", "prediction": "hide sidechains more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide sidechains more than 6 angstroms from chain L", "reference": "hide sidechains more than 6 \u00c5 from chain L", "prediction": "hide sidechains more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "hide sidechains more than 6A from chain L", "reference": "hide sidechains more than 6 \u00c5 from chain L", "prediction": "hide sidechains more than 6 \u00c5 from chain L", "bucket": "main"}
+{"prompt": "pick residues from 170 to 177", "reference": "select residues from 170 to 177", "prediction": "select residues from 170 to 177", "bucket": "main"}
+{"prompt": "sel residues from 170 to 177", "reference": "select residues from 170 to 177", "prediction": "select residues from 170 to 177", "bucket": "main"}
+{"prompt": "select res from 170 to 177", "reference": "select residues from 170 to 177", "prediction": "select residues from 170 to 177", "bucket": "main"}
+{"prompt": "select resi from 170 to 177", "reference": "select residues from 170 to 177", "prediction": "select residues from 170 to 177", "bucket": "main"}
+{"prompt": "pick residues of the holo form that moved more than 4 \u00c5 from the predictions", "reference": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "prediction": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "bucket": "main"}
+{"prompt": "sel residues of the holo form that moved more than 4 \u00c5 from the predictions", "reference": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "prediction": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "bucket": "main"}
+{"prompt": "select res of the holo form that moved more than 4 \u00c5 from the predictions", "reference": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "prediction": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "bucket": "main"}
+{"prompt": "select resi of the holo form that moved more than 4 \u00c5 from the predictions", "reference": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "prediction": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "bucket": "main"}
+{"prompt": "select residues of the holo form that moved >4 of the predictions", "reference": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "prediction": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "bucket": "main"}
+{"prompt": "select residues of the holo form that moved more than 4 angstroms from the predictions", "reference": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "prediction": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "bucket": "main"}
+{"prompt": "select residues of the holo form that moved more than 4A from the predictions", "reference": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "prediction": "select residues of the holo form that moved more than 4 \u00c5 from the predictions", "bucket": "main"}
+{"prompt": "display chain E as cartoon in teal", "reference": "show chain E as cartoon in teal", "prediction": "show chain E as cartoon in teal", "bucket": "main"}
+{"prompt": "s chain E as cartoon in teal", "reference": "show chain E as cartoon in teal", "prediction": "show chain E as cartoon in teal", "bucket": "main"}
+{"prompt": "pick the ligand within 5 \u00c5 of ATP", "reference": "select the ligand within 5 \u00c5 of ATP", "prediction": "select the ligand within 5 \u00c5 of ATP", "bucket": "main"}
+{"prompt": "sel the ligand within 5 \u00c5 of ATP", "reference": "select the ligand within 5 \u00c5 of ATP", "prediction": "select the ligand within 5 \u00c5 of ATP", "bucket": "main"}
+{"prompt": "select lig within 5 \u00c5 of ATP", "reference": "select the ligand within 5 \u00c5 of ATP", "prediction": "select the ligand within 5 \u00c5 of ATP", "bucket": "main"}
+{"prompt": "select ligand within 5 \u00c5 of ATP", "reference": "select the ligand within 5 \u00c5 of ATP", "prediction": "select the ligand within 5 \u00c5 of ATP", "bucket": "main"}
+{"prompt": "select the ligand <5 of ATP", "reference": "select the ligand within 5 \u00c5 of ATP", "prediction": "select the ligand within 5 \u00c5 of ATP", "bucket": "main"}
+{"prompt": "select the ligand within 5 angstroms of ATP", "reference": "select the ligand within 5 \u00c5 of ATP", "prediction": "select the ligand within 5 \u00c5 of ATP", "bucket": "main"}
+{"prompt": "select the ligand within 5A of ATP", "reference": "select the ligand within 5 \u00c5 of ATP", "prediction": "select the ligand within 5 \u00c5 of ATP", "bucket": "main"}
+{"prompt": "display sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "bucket": "main"}
+{"prompt": "s sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show sc within 3.5 \u00c5 of SAH as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show side chains within 3.5 \u00c5 of SAH as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show sidechains <3.5 of SAH as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show sidechains within 3.5 angstroms of SAH as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show sidechains within 3.5A of SAH as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of SAH as sticks with blue carbons", "bucket": "main"}
+{"prompt": "col chain E in yellow", "reference": "colour chain E in yellow", "prediction": "colour chain E in yellow", "bucket": "main"}
+{"prompt": "color chain E in yellow", "reference": "colour chain E in yellow", "prediction": "colour chain E in yellow", "bucket": "main"}
+{"prompt": "colour chain E in yellow", "reference": "colour chain E in yellow", "prediction": "colour chain E in yellow", "bucket": "main"}
+{"prompt": "select sidechains present in the predictions", "reference": "select sidechains present in the predictions", "prediction": "select sidechains present in the predictions", "bucket": "main"}
+{"prompt": "pick residues from 155 to 225", "reference": "select residues from 155 to 225", "prediction": "select residues from 155 to 225", "bucket": "main"}
+{"prompt": "sel residues from 155 to 225", "reference": "select residues from 155 to 225", "prediction": "select residues from 155 to 225", "bucket": "main"}
+{"prompt": "select res from 155 to 225", "reference": "select residues from 155 to 225", "prediction": "select residues from 155 to 225", "bucket": "main"}
+{"prompt": "select resi from 155 to 225", "reference": "select residues from 155 to 225", "prediction": "select residues from 155 to 225", "bucket": "main"}
+{"prompt": "select residues from 155 to 225", "reference": "select residues from 155 to 225", "prediction": "select residues from 155 to 225", "bucket": "main"}
+{"prompt": "select atoms named FAD", "reference": "select atoms named FAD", "prediction": "select atoms named FAD", "bucket": "main"}
+{"prompt": "col water by pLDDT from 0 to 19", "reference": "colour water by pLDDT from 0 to 19", "prediction": "colour water by pLDDT from 0 to 19", "bucket": "main"}
+{"prompt": "color water by pLDDT from 0 to 19", "reference": "colour water by pLDDT from 0 to 19", "prediction": "colour water by pLDDT from 0 to 19", "bucket": "main"}
+{"prompt": "colour h2o by pLDDT from 0 to 19", "reference": "colour water by pLDDT from 0 to 19", "prediction": "colour water by pLDDT from 0 to 19", "bucket": "main"}
+{"prompt": "colour wat by pLDDT from 0 to 19", "reference": "colour water by pLDDT from 0 to 19", "prediction": "colour water by pLDDT from 0 to 19", "bucket": "main"}
+{"prompt": "colour waters by pLDDT from 0 to 19", "reference": "colour water by pLDDT from 0 to 19", "prediction": "colour water by pLDDT from 0 to 19", "bucket": "main"}
+{"prompt": "pick residues with local resolution below 46", "reference": "select residues with local resolution below 46", "prediction": "select residues with local resolution below 46", "bucket": "main"}
+{"prompt": "sel residues with local resolution below 46", "reference": "select residues with local resolution below 46", "prediction": "select residues with local resolution below 46", "bucket": "main"}
+{"prompt": "select res with local resolution below 46", "reference": "select residues with local resolution below 46", "prediction": "select residues with local resolution below 46", "bucket": "main"}
+{"prompt": "select resi with local resolution below 46", "reference": "select residues with local resolution below 46", "prediction": "select residues with local resolution below 46", "bucket": "main"}
+{"prompt": "display chain A as cartoon in yellow", "reference": "show chain A as cartoon in yellow", "prediction": "show chain A as cartoon in yellow", "bucket": "main"}
+{"prompt": "s chain A as cartoon in yellow", "reference": "show chain A as cartoon in yellow", "prediction": "show chain A as cartoon in yellow", "bucket": "main"}
+{"prompt": "display residues from 8 to 80 as sticks", "reference": "show residues from 8 to 80 as sticks", "prediction": "show residues from 8 to 80 as sticks", "bucket": "main"}
+{"prompt": "s residues from 8 to 80 as sticks", "reference": "show residues from 8 to 80 as sticks", "prediction": "show residues from 8 to 80 as sticks", "bucket": "main"}
+{"prompt": "show res from 8 to 80 as sticks", "reference": "show residues from 8 to 80 as sticks", "prediction": "show residues from 8 to 80 as sticks", "bucket": "main"}
+{"prompt": "show resi from 8 to 80 as sticks", "reference": "show residues from 8 to 80 as sticks", "prediction": "show residues from 8 to 80 as sticks", "bucket": "main"}
+{"prompt": "pick residues with RMSD below 63", "reference": "select residues with RMSD below 63", "prediction": "select residues with RMSD below 63", "bucket": "main"}
+{"prompt": "sel residues with RMSD below 63", "reference": "select residues with RMSD below 63", "prediction": "select residues with RMSD below 63", "bucket": "main"}
+{"prompt": "select res with RMSD below 63", "reference": "select residues with RMSD below 63", "prediction": "select residues with RMSD below 63", "bucket": "main"}
+{"prompt": "select resi with RMSD below 63", "reference": "select residues with RMSD below 63", "prediction": "select residues with RMSD below 63", "bucket": "main"}
+{"prompt": "h sidechains more than 10 \u00c5 from chain E", "reference": "hide sidechains more than 10 \u00c5 from chain E", "prediction": "hide sidechains more than 10 \u00c5 from chain E", "bucket": "main"}
+{"prompt": "hide sc more than 10 \u00c5 from chain E", "reference": "hide sidechains more than 10 \u00c5 from chain E", "prediction": "hide sidechains more than 10 \u00c5 from chain E", "bucket": "main"}
+{"prompt": "hide side chains more than 10 \u00c5 from chain E", "reference": "hide sidechains more than 10 \u00c5 from chain E", "prediction": "hide sidechains more than 10 \u00c5 from chain E", "bucket": "main"}
+{"prompt": "hide sidechains >10 of chain E", "reference": "hide sidechains more than 10 \u00c5 from chain E", "prediction": "hide sidechains more than 10 \u00c5 from chain E", "bucket": "main"}
+{"prompt": "hide sidechains more than 10 angstroms from chain E", "reference": "hide sidechains more than 10 \u00c5 from chain E", "prediction": "hide sidechains more than 10 \u00c5 from chain E", "bucket": "main"}
+{"prompt": "hide sidechains more than 10A from chain E", "reference": "hide sidechains more than 10 \u00c5 from chain E", "prediction": "hide sidechains more than 10 \u00c5 from chain E", "bucket": "main"}
+{"prompt": "hide sidechains more than 10 \u00c5 from chain E", "reference": "hide sidechains more than 10 \u00c5 from chain E", "prediction": "hide sidechains more than 10 \u00c5 from chain E", "bucket": "main"}
+{"prompt": "pick residues from 145 to 185", "reference": "select residues from 145 to 185", "prediction": "select residues from 145 to 185", "bucket": "main"}
+{"prompt": "sel residues from 145 to 185", "reference": "select residues from 145 to 185", "prediction": "select residues from 145 to 185", "bucket": "main"}
+{"prompt": "select res from 145 to 185", "reference": "select residues from 145 to 185", "prediction": "select residues from 145 to 185", "bucket": "main"}
+{"prompt": "select resi from 145 to 185", "reference": "select residues from 145 to 185", "prediction": "select residues from 145 to 185", "bucket": "main"}
+{"prompt": "select residues from 145 to 185", "reference": "select residues from 145 to 185", "prediction": "select residues from 145 to 185", "bucket": "main"}
+{"prompt": "col water by electrostatics from 0 to 87", "reference": "colour water by electrostatics from 0 to 87", "prediction": "colour water by electrostatics from 0 to 87", "bucket": "main"}
+{"prompt": "color water by electrostatics from 0 to 87", "reference": "colour water by electrostatics from 0 to 87", "prediction": "colour water by electrostatics from 0 to 87", "bucket": "main"}
+{"prompt": "colour h2o by electrostatics from 0 to 87", "reference": "colour water by electrostatics from 0 to 87", "prediction": "colour water by electrostatics from 0 to 87", "bucket": "main"}
+{"prompt": "colour wat by electrostatics from 0 to 87", "reference": "colour water by electrostatics from 0 to 87", "prediction": "colour water by electrostatics from 0 to 87", "bucket": "main"}
+{"prompt": "colour waters by electrostatics from 0 to 87", "reference": "colour water by electrostatics from 0 to 87", "prediction": "colour water by electrostatics from 0 to 87", "bucket": "main"}
+{"prompt": "pick residues with element below 85", "reference": "select residues with element below 85", "prediction": "select residues with element below 85", "bucket": "main"}
+{"prompt": "sel residues with element below 85", "reference": "select residues with element below 85", "prediction": "select residues with element below 85", "bucket": "main"}
+{"prompt": "select res with element below 85", "reference": "select residues with element below 85", "prediction": "select residues with element below 85", "bucket": "main"}
+{"prompt": "select resi with element below 85", "reference": "select residues with element below 85", "prediction": "select residues with element below 85", "bucket": "main"}
+{"prompt": "display the protein as spheres in pink", "reference": "show the protein as spheres in pink", "prediction": "show the protein as spheres in pink", "bucket": "main"}
+{"prompt": "s the protein as spheres in pink", "reference": "show the protein as spheres in pink", "prediction": "show the protein as spheres in pink", "bucket": "main"}
+{"prompt": "show polymer as spheres in pink", "reference": "show the protein as spheres in pink", "prediction": "show the protein as spheres in pink", "bucket": "main"}
+{"prompt": "show prot as spheres in pink", "reference": "show the protein as spheres in pink", "prediction": "show the protein as spheres in pink", "bucket": "main"}
+{"prompt": "show protein as spheres in pink", "reference": "show the protein as spheres in pink", "prediction": "show the protein as spheres in pink", "bucket": "main"}
+{"prompt": "show the protein as cpk in pink", "reference": "show the protein as spheres in pink", "prediction": "show the protein as spheres in pink", "bucket": "main"}
+{"prompt": "show the protein as vdw in pink", "reference": "show the protein as spheres in pink", "prediction": "show the protein as spheres in pink", "bucket": "main"}
+{"prompt": "display chain C as ball and stick in grey 20%", "reference": "show chain C as ball and stick in grey 20%", "prediction": "show chain C as ball and stick in grey 20%", "bucket": "main"}
+{"prompt": "s chain C as ball and stick in grey 20%", "reference": "show chain C as ball and stick in grey 20%", "prediction": "show chain C as ball and stick in grey 20%", "bucket": "main"}
+{"prompt": "show chain C as ball and stick in gray 20%", "reference": "show chain C as ball and stick in grey 20%", "prediction": "show chain C as ball and stick in grey 20%", "bucket": "main"}
+{"prompt": "display the protein as surface in dark cyan, 20% transparent", "reference": "show the protein as surface in dark cyan, 20% transparent", "prediction": "show the protein as surface in dark cyan, 20% transparent", "bucket": "main"}
+{"prompt": "s the protein as surface in dark cyan, 20% transparent", "reference": "show the protein as surface in dark cyan, 20% transparent", "prediction": "show the protein as surface in dark cyan, 20% transparent", "bucket": "main"}
+{"prompt": "show polymer as surface in dark cyan, 20% transparent", "reference": "show the protein as surface in dark cyan, 20% transparent", "prediction": "show the protein as surface in dark cyan, 20% transparent", "bucket": "main"}
+{"prompt": "show prot as surface in dark cyan, 20% transparent", "reference": "show the protein as surface in dark cyan, 20% transparent", "prediction": "show the protein as surface in dark cyan, 20% transparent", "bucket": "main"}
+{"prompt": "show protein as surface in dark cyan, 20% transparent", "reference": "show the protein as surface in dark cyan, 20% transparent", "prediction": "show the protein as surface in dark cyan, 20% transparent", "bucket": "main"}
+{"prompt": "compare the closed state to the open state by local resolution", "reference": "compare the closed state to the open state by local resolution", "prediction": "compare the closed state to the open state by local resolution", "bucket": "main"}
+{"prompt": "display the protein as mesh in clay orange", "reference": "show the protein as mesh in clay orange", "prediction": "show the protein as mesh in clay orange", "bucket": "main"}
+{"prompt": "s the protein as mesh in clay orange", "reference": "show the protein as mesh in clay orange", "prediction": "show the protein as mesh in clay orange", "bucket": "main"}
+{"prompt": "show polymer as mesh in clay orange", "reference": "show the protein as mesh in clay orange", "prediction": "show the protein as mesh in clay orange", "bucket": "main"}
+{"prompt": "show prot as mesh in clay orange", "reference": "show the protein as mesh in clay orange", "prediction": "show the protein as mesh in clay orange", "bucket": "main"}
+{"prompt": "show protein as mesh in clay orange", "reference": "show the protein as mesh in clay orange", "prediction": "show the protein as mesh in clay orange", "bucket": "main"}
+{"prompt": "show the protein as wireframe in clay orange", "reference": "show the protein as mesh in clay orange", "prediction": "show the protein as mesh in clay orange", "bucket": "main"}
+{"prompt": "pick hydrophobic residues in chain A", "reference": "select hydrophobic residues in chain A", "prediction": "select hydrophobic residues in chain A", "bucket": "main"}
+{"prompt": "sel hydrophobic residues in chain A", "reference": "select hydrophobic residues in chain A", "prediction": "select hydrophobic residues in chain A", "bucket": "main"}
+{"prompt": "select hydrophobic res in chain A", "reference": "select hydrophobic residues in chain A", "prediction": "select hydrophobic residues in chain A", "bucket": "main"}
+{"prompt": "select hydrophobic resi in chain A", "reference": "select hydrophobic residues in chain A", "prediction": "select hydrophobic residues in chain A", "bucket": "main"}
+{"prompt": "pick variable residues in chain H", "reference": "select variable residues in chain H", "prediction": "select variable residues in chain H", "bucket": "main"}
+{"prompt": "sel variable residues in chain H", "reference": "select variable residues in chain H", "prediction": "select variable residues in chain H", "bucket": "main"}
+{"prompt": "select variable res in chain H", "reference": "select variable residues in chain H", "prediction": "select variable residues in chain H", "bucket": "main"}
+{"prompt": "select variable resi in chain H", "reference": "select variable residues in chain H", "prediction": "select variable residues in chain H", "bucket": "main"}
+{"prompt": "display STI as sticks with teal carbons", "reference": "show STI as sticks with teal carbons", "prediction": "show STI as sticks with teal carbons", "bucket": "main"}
+{"prompt": "s STI as sticks with teal carbons", "reference": "show STI as sticks with teal carbons", "prediction": "show STI as sticks with teal carbons", "bucket": "main"}
+{"prompt": "show STI as sticks with teal carbons", "reference": "show STI as sticks with teal carbons", "prediction": "show STI as sticks with teal carbons", "bucket": "main"}
+{"prompt": "display the protein as slice in violet", "reference": "show the protein as slice in violet", "prediction": "show the protein as slice in violet", "bucket": "main"}
+{"prompt": "s the protein as slice in violet", "reference": "show the protein as slice in violet", "prediction": "show the protein as slice in violet", "bucket": "main"}
+{"prompt": "show polymer as slice in violet", "reference": "show the protein as slice in violet", "prediction": "show the protein as slice in violet", "bucket": "main"}
+{"prompt": "show prot as slice in violet", "reference": "show the protein as slice in violet", "prediction": "show the protein as slice in violet", "bucket": "main"}
+{"prompt": "show protein as slice in violet", "reference": "show the protein as slice in violet", "prediction": "show the protein as slice in violet", "bucket": "main"}
+{"prompt": "select the ligand missing from the predictions", "reference": "select the ligand missing from the predictions", "prediction": "select the ligand missing from the predictions", "bucket": "main"}
+{"prompt": "display the protein as slice in clay orange", "reference": "show the protein as slice in clay orange", "prediction": "show the protein as slice in clay orange", "bucket": "main"}
+{"prompt": "s the protein as slice in clay orange", "reference": "show the protein as slice in clay orange", "prediction": "show the protein as slice in clay orange", "bucket": "main"}
+{"prompt": "show polymer as slice in clay orange", "reference": "show the protein as slice in clay orange", "prediction": "show the protein as slice in clay orange", "bucket": "main"}
+{"prompt": "show prot as slice in clay orange", "reference": "show the protein as slice in clay orange", "prediction": "show the protein as slice in clay orange", "bucket": "main"}
+{"prompt": "show protein as slice in clay orange", "reference": "show the protein as slice in clay orange", "prediction": "show the protein as slice in clay orange", "bucket": "main"}
+{"prompt": "pick hydrogens not hydrophobic", "reference": "select hydrogens not hydrophobic", "prediction": "select hydrogens not hydrophobic", "bucket": "main"}
+{"prompt": "sel hydrogens not hydrophobic", "reference": "select hydrogens not hydrophobic", "prediction": "select hydrogens not hydrophobic", "bucket": "main"}
+{"prompt": "select h not hydrophobic", "reference": "select hydrogens not hydrophobic", "prediction": "select hydrogens not hydrophobic", "bucket": "main"}
+{"prompt": "select hydro not hydrophobic", "reference": "select hydrogens not hydrophobic", "prediction": "select hydrogens not hydrophobic", "bucket": "main"}
+{"prompt": "display residues from 1 to 42 as surface", "reference": "show residues from 1 to 42 as surface", "prediction": "show residues from 1 to 42 as surface", "bucket": "main"}
+{"prompt": "s residues from 1 to 42 as surface", "reference": "show residues from 1 to 42 as surface", "prediction": "show residues from 1 to 42 as surface", "bucket": "main"}
+{"prompt": "show res from 1 to 42 as surface", "reference": "show residues from 1 to 42 as surface", "prediction": "show residues from 1 to 42 as surface", "bucket": "main"}
+{"prompt": "show resi from 1 to 42 as surface", "reference": "show residues from 1 to 42 as surface", "prediction": "show residues from 1 to 42 as surface", "bucket": "main"}
+{"prompt": "show residues from 1 to 42 as surface", "reference": "show residues from 1 to 42 as surface", "prediction": "show residues from 1 to 42 as surface", "bucket": "main"}
+{"prompt": "pick residues with pTM below 37", "reference": "select residues with pTM below 37", "prediction": "select residues with pTM below 37", "bucket": "main"}
+{"prompt": "sel residues with pTM below 37", "reference": "select residues with pTM below 37", "prediction": "select residues with pTM below 37", "bucket": "main"}
+{"prompt": "select res with pTM below 37", "reference": "select residues with pTM below 37", "prediction": "select residues with pTM below 37", "bucket": "main"}
+{"prompt": "select resi with pTM below 37", "reference": "select residues with pTM below 37", "prediction": "select residues with pTM below 37", "bucket": "main"}
+{"prompt": "select residues with pTM below 37", "reference": "select residues with pTM below 37", "prediction": "select residues with pTM below 37", "bucket": "main"}
+{"prompt": "pick glycosylated residues not rigid", "reference": "select glycosylated residues not rigid", "prediction": "select glycosylated residues not rigid", "bucket": "main"}
+{"prompt": "sel glycosylated residues not rigid", "reference": "select glycosylated residues not rigid", "prediction": "select glycosylated residues not rigid", "bucket": "main"}
+{"prompt": "select glycosylated res not rigid", "reference": "select glycosylated residues not rigid", "prediction": "select glycosylated residues not rigid", "bucket": "main"}
+{"prompt": "select glycosylated resi not rigid", "reference": "select glycosylated residues not rigid", "prediction": "select glycosylated residues not rigid", "bucket": "main"}
+{"prompt": "pick residues from 127 to 219", "reference": "select residues from 127 to 219", "prediction": "select residues from 127 to 219", "bucket": "main"}
+{"prompt": "sel residues from 127 to 219", "reference": "select residues from 127 to 219", "prediction": "select residues from 127 to 219", "bucket": "main"}
+{"prompt": "select res from 127 to 219", "reference": "select residues from 127 to 219", "prediction": "select residues from 127 to 219", "bucket": "main"}
+{"prompt": "select resi from 127 to 219", "reference": "select residues from 127 to 219", "prediction": "select residues from 127 to 219", "bucket": "main"}
+{"prompt": "pick residues of the predictions that moved more than 6 \u00c5 from wild type", "reference": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "prediction": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "bucket": "main"}
+{"prompt": "sel residues of the predictions that moved more than 6 \u00c5 from wild type", "reference": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "prediction": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "bucket": "main"}
+{"prompt": "select res of the predictions that moved more than 6 \u00c5 from wild type", "reference": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "prediction": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "bucket": "main"}
+{"prompt": "select resi of the predictions that moved more than 6 \u00c5 from wild type", "reference": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "prediction": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "bucket": "main"}
+{"prompt": "select residues of the predictions that moved >6 of wild type", "reference": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "prediction": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "bucket": "main"}
+{"prompt": "select residues of the predictions that moved more than 6 angstroms from wild type", "reference": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "prediction": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "bucket": "main"}
+{"prompt": "select residues of the predictions that moved more than 6A from wild type", "reference": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "prediction": "select residues of the predictions that moved more than 6 \u00c5 from wild type", "bucket": "main"}
+{"prompt": "pick phosphorylated residues not clashing", "reference": "select phosphorylated residues not clashing", "prediction": "select phosphorylated residues not clashing", "bucket": "main"}
+{"prompt": "sel phosphorylated residues not clashing", "reference": "select phosphorylated residues not clashing", "prediction": "select phosphorylated residues not clashing", "bucket": "main"}
+{"prompt": "select phosphorylated res not clashing", "reference": "select phosphorylated residues not clashing", "prediction": "select phosphorylated residues not clashing", "bucket": "main"}
+{"prompt": "select phosphorylated resi not clashing", "reference": "select phosphorylated residues not clashing", "prediction": "select phosphorylated residues not clashing", "bucket": "main"}
+{"prompt": "select atoms missing from the open state", "reference": "select atoms missing from the open state", "prediction": "select atoms missing from the open state", "bucket": "main"}
+{"prompt": "compare the apo form to the holo form", "reference": "compare the apo form to the holo form", "prediction": "compare the apo form to the holo form", "bucket": "main"}
+{"prompt": "display metals as spheres in teal", "reference": "show metals as spheres in teal", "prediction": "show metals as spheres in teal", "bucket": "main"}
+{"prompt": "s metals as spheres in teal", "reference": "show metals as spheres in teal", "prediction": "show metals as spheres in teal", "bucket": "main"}
+{"prompt": "show metals as cpk in teal", "reference": "show metals as spheres in teal", "prediction": "show metals as spheres in teal", "bucket": "main"}
+{"prompt": "show metals as vdw in teal", "reference": "show metals as spheres in teal", "prediction": "show metals as spheres in teal", "bucket": "main"}
+{"prompt": "col residues within 5 \u00c5 of the ligand in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "color residues within 5 \u00c5 of the ligand in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "colour res within 5 \u00c5 of the ligand in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "colour resi within 5 \u00c5 of the ligand in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "colour residues <5 of the ligand in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "colour residues within 5 angstroms of the ligand in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "colour residues within 5 \u00c5 of lig in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "colour residues within 5 \u00c5 of ligand in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "colour residues within 5A of the ligand in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "colour residues within 5 \u00c5 of the ligand in red", "reference": "colour residues within 5 \u00c5 of the ligand in red", "prediction": "colour residues within 5 \u00c5 of the ligand in red", "bucket": "main"}
+{"prompt": "display the protein as volume in orange", "reference": "show the protein as volume in orange", "prediction": "show the protein as volume in orange", "bucket": "main"}
+{"prompt": "s the protein as volume in orange", "reference": "show the protein as volume in orange", "prediction": "show the protein as volume in orange", "bucket": "main"}
+{"prompt": "show polymer as volume in orange", "reference": "show the protein as volume in orange", "prediction": "show the protein as volume in orange", "bucket": "main"}
+{"prompt": "show prot as volume in orange", "reference": "show the protein as volume in orange", "prediction": "show the protein as volume in orange", "bucket": "main"}
+{"prompt": "show protein as volume in orange", "reference": "show the protein as volume in orange", "prediction": "show the protein as volume in orange", "bucket": "main"}
+{"prompt": "h the protein more than 5 \u00c5 from chain A", "reference": "hide the protein more than 5 \u00c5 from chain A", "prediction": "hide the protein more than 5 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "hide polymer more than 5 \u00c5 from chain A", "reference": "hide the protein more than 5 \u00c5 from chain A", "prediction": "hide the protein more than 5 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "hide prot more than 5 \u00c5 from chain A", "reference": "hide the protein more than 5 \u00c5 from chain A", "prediction": "hide the protein more than 5 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "hide protein more than 5 \u00c5 from chain A", "reference": "hide the protein more than 5 \u00c5 from chain A", "prediction": "hide the protein more than 5 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "hide the protein >5 of chain A", "reference": "hide the protein more than 5 \u00c5 from chain A", "prediction": "hide the protein more than 5 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "hide the protein more than 5 angstroms from chain A", "reference": "hide the protein more than 5 \u00c5 from chain A", "prediction": "hide the protein more than 5 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "hide the protein more than 5A from chain A", "reference": "hide the protein more than 5 \u00c5 from chain A", "prediction": "hide the protein more than 5 \u00c5 from chain A", "bucket": "main"}
+{"prompt": "pick residues from 39 to 53", "reference": "select residues from 39 to 53", "prediction": "select residues from 39 to 53", "bucket": "main"}
+{"prompt": "sel residues from 39 to 53", "reference": "select residues from 39 to 53", "prediction": "select residues from 39 to 53", "bucket": "main"}
+{"prompt": "select res from 39 to 53", "reference": "select residues from 39 to 53", "prediction": "select residues from 39 to 53", "bucket": "main"}
+{"prompt": "select resi from 39 to 53", "reference": "select residues from 39 to 53", "prediction": "select residues from 39 to 53", "bucket": "main"}
+{"prompt": "display residues from 99 to 116 as sticks", "reference": "show residues from 99 to 116 as sticks", "prediction": "show residues from 99 to 116 as sticks", "bucket": "main"}
+{"prompt": "s residues from 99 to 116 as sticks", "reference": "show residues from 99 to 116 as sticks", "prediction": "show residues from 99 to 116 as sticks", "bucket": "main"}
+{"prompt": "show res from 99 to 116 as sticks", "reference": "show residues from 99 to 116 as sticks", "prediction": "show residues from 99 to 116 as sticks", "bucket": "main"}
+{"prompt": "show resi from 99 to 116 as sticks", "reference": "show residues from 99 to 116 as sticks", "prediction": "show residues from 99 to 116 as sticks", "bucket": "main"}
+{"prompt": "col hydrogens by local resolution", "reference": "colour hydrogens by local resolution", "prediction": "colour hydrogens by local resolution", "bucket": "main"}
+{"prompt": "color hydrogens by local resolution", "reference": "colour hydrogens by local resolution", "prediction": "colour hydrogens by local resolution", "bucket": "main"}
+{"prompt": "colour h by local resolution", "reference": "colour hydrogens by local resolution", "prediction": "colour hydrogens by local resolution", "bucket": "main"}
+{"prompt": "colour hydro by local resolution", "reference": "colour hydrogens by local resolution", "prediction": "colour hydrogens by local resolution", "bucket": "main"}
+{"prompt": "colour hydrogens by local resolution", "reference": "colour hydrogens by local resolution", "prediction": "colour hydrogens by local resolution", "bucket": "main"}
+{"prompt": "select the protein named CAU", "reference": "select the protein named CAU", "prediction": "select the protein named CAU", "bucket": "main"}
+{"prompt": "pick hydrogens within 3 \u00c5 of NAD", "reference": "select hydrogens within 3 \u00c5 of NAD", "prediction": "select hydrogens within 3 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "sel hydrogens within 3 \u00c5 of NAD", "reference": "select hydrogens within 3 \u00c5 of NAD", "prediction": "select hydrogens within 3 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "select h within 3 \u00c5 of NAD", "reference": "select hydrogens within 3 \u00c5 of NAD", "prediction": "select hydrogens within 3 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "select hydro within 3 \u00c5 of NAD", "reference": "select hydrogens within 3 \u00c5 of NAD", "prediction": "select hydrogens within 3 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "select hydrogens <3 of NAD", "reference": "select hydrogens within 3 \u00c5 of NAD", "prediction": "select hydrogens within 3 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "select hydrogens within 3 angstroms of NAD", "reference": "select hydrogens within 3 \u00c5 of NAD", "prediction": "select hydrogens within 3 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "select hydrogens within 3A of NAD", "reference": "select hydrogens within 3 \u00c5 of NAD", "prediction": "select hydrogens within 3 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "pick glycosylated residues not buried", "reference": "select glycosylated residues not buried", "prediction": "select glycosylated residues not buried", "bucket": "main"}
+{"prompt": "sel glycosylated residues not buried", "reference": "select glycosylated residues not buried", "prediction": "select glycosylated residues not buried", "bucket": "main"}
+{"prompt": "select glycosylated res not buried", "reference": "select glycosylated residues not buried", "prediction": "select glycosylated residues not buried", "bucket": "main"}
+{"prompt": "select glycosylated resi not buried", "reference": "select glycosylated residues not buried", "prediction": "select glycosylated residues not buried", "bucket": "main"}
+{"prompt": "display chains B and E as mesh", "reference": "show chains B and E as mesh", "prediction": "show chains B and E as mesh", "bucket": "main"}
+{"prompt": "s chains B and E as mesh", "reference": "show chains B and E as mesh", "prediction": "show chains B and E as mesh", "bucket": "main"}
+{"prompt": "show chains B and E as wireframe", "reference": "show chains B and E as mesh", "prediction": "show chains B and E as mesh", "bucket": "main"}
+{"prompt": "display chains B and H as dots", "reference": "show chains B and H as dots", "prediction": "show chains B and H as dots", "bucket": "main"}
+{"prompt": "s chains B and H as dots", "reference": "show chains B and H as dots", "prediction": "show chains B and H as dots", "bucket": "main"}
+{"prompt": "show chains B and H as dots", "reference": "show chains B and H as dots", "prediction": "show chains B and H as dots", "bucket": "main"}
+{"prompt": "pick residues from 178 to 203", "reference": "select residues from 178 to 203", "prediction": "select residues from 178 to 203", "bucket": "main"}
+{"prompt": "sel residues from 178 to 203", "reference": "select residues from 178 to 203", "prediction": "select residues from 178 to 203", "bucket": "main"}
+{"prompt": "select res from 178 to 203", "reference": "select residues from 178 to 203", "prediction": "select residues from 178 to 203", "bucket": "main"}
+{"prompt": "select resi from 178 to 203", "reference": "select residues from 178 to 203", "prediction": "select residues from 178 to 203", "bucket": "main"}
+{"prompt": "display sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "bucket": "main"}
+{"prompt": "s sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show sc within 3.5 \u00c5 of GTP as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show side chains within 3.5 \u00c5 of GTP as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show sidechains <3.5 of GTP as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show sidechains within 3.5 angstroms of GTP as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "bucket": "main"}
+{"prompt": "show sidechains within 3.5A of GTP as sticks with blue carbons", "reference": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "prediction": "show sidechains within 3.5 \u00c5 of GTP as sticks with blue carbons", "bucket": "main"}
+{"prompt": "pick residues from 29 to 127", "reference": "select residues from 29 to 127", "prediction": "select residues from 29 to 127", "bucket": "main"}
+{"prompt": "sel residues from 29 to 127", "reference": "select residues from 29 to 127", "prediction": "select residues from 29 to 127", "bucket": "main"}
+{"prompt": "select res from 29 to 127", "reference": "select residues from 29 to 127", "prediction": "select residues from 29 to 127", "bucket": "main"}
+{"prompt": "select resi from 29 to 127", "reference": "select residues from 29 to 127", "prediction": "select residues from 29 to 127", "bucket": "main"}
+{"prompt": "display chains L and H as tube", "reference": "show chains L and H as tube", "prediction": "show chains L and H as tube", "bucket": "main"}
+{"prompt": "s chains L and H as tube", "reference": "show chains L and H as tube", "prediction": "show chains L and H as tube", "bucket": "main"}
+{"prompt": "display chains A and B as ribbon", "reference": "show chains A and B as ribbon", "prediction": "show chains A and B as ribbon", "bucket": "main"}
+{"prompt": "s chains A and B as ribbon", "reference": "show chains A and B as ribbon", "prediction": "show chains A and B as ribbon", "bucket": "main"}
+{"prompt": "select glycosylated residues not buried", "reference": "select glycosylated residues not buried", "prediction": "select glycosylated residues not buried", "bucket": "main"}
+{"prompt": "pick residues with B-factor below 63", "reference": "select residues with B-factor below 63", "prediction": "select residues with B-factor below 63", "bucket": "main"}
+{"prompt": "sel residues with B-factor below 63", "reference": "select residues with B-factor below 63", "prediction": "select residues with B-factor below 63", "bucket": "main"}
+{"prompt": "select res with B-factor below 63", "reference": "select residues with B-factor below 63", "prediction": "select residues with B-factor below 63", "bucket": "main"}
+{"prompt": "select resi with B-factor below 63", "reference": "select residues with B-factor below 63", "prediction": "select residues with B-factor below 63", "bucket": "main"}
+{"prompt": "col hydrogens in dark yellow", "reference": "colour hydrogens in dark yellow", "prediction": "colour hydrogens in dark yellow", "bucket": "main"}
+{"prompt": "color hydrogens in dark yellow", "reference": "colour hydrogens in dark yellow", "prediction": "colour hydrogens in dark yellow", "bucket": "main"}
+{"prompt": "colour h in dark yellow", "reference": "colour hydrogens in dark yellow", "prediction": "colour hydrogens in dark yellow", "bucket": "main"}
+{"prompt": "colour hydro in dark yellow", "reference": "colour hydrogens in dark yellow", "prediction": "colour hydrogens in dark yellow", "bucket": "main"}
+{"prompt": "colour hydrogens in dark yellow", "reference": "colour hydrogens in dark yellow", "prediction": "colour hydrogens in dark yellow", "bucket": "main"}
+{"prompt": "col hydrogens by hydrophobicity from 0 to 45", "reference": "colour hydrogens by hydrophobicity from 0 to 45", "prediction": "colour hydrogens by hydrophobicity from 0 to 45", "bucket": "main"}
+{"prompt": "color hydrogens by hydrophobicity from 0 to 45", "reference": "colour hydrogens by hydrophobicity from 0 to 45", "prediction": "colour hydrogens by hydrophobicity from 0 to 45", "bucket": "main"}
+{"prompt": "colour h by hydrophobicity from 0 to 45", "reference": "colour hydrogens by hydrophobicity from 0 to 45", "prediction": "colour hydrogens by hydrophobicity from 0 to 45", "bucket": "main"}
+{"prompt": "colour hydro by hydrophobicity from 0 to 45", "reference": "colour hydrogens by hydrophobicity from 0 to 45", "prediction": "colour hydrogens by hydrophobicity from 0 to 45", "bucket": "main"}
+{"prompt": "display the protein as tube in toon blue", "reference": "show the protein as tube in toon blue", "prediction": "show the protein as tube in toon blue", "bucket": "main"}
+{"prompt": "s the protein as tube in toon blue", "reference": "show the protein as tube in toon blue", "prediction": "show the protein as tube in toon blue", "bucket": "main"}
+{"prompt": "show polymer as tube in toon blue", "reference": "show the protein as tube in toon blue", "prediction": "show the protein as tube in toon blue", "bucket": "main"}
+{"prompt": "show prot as tube in toon blue", "reference": "show the protein as tube in toon blue", "prediction": "show the protein as tube in toon blue", "bucket": "main"}
+{"prompt": "show protein as tube in toon blue", "reference": "show the protein as tube in toon blue", "prediction": "show the protein as tube in toon blue", "bucket": "main"}
+{"prompt": "col water by hydrophobicity from 0 to 55", "reference": "colour water by hydrophobicity from 0 to 55", "prediction": "colour water by hydrophobicity from 0 to 55", "bucket": "main"}
+{"prompt": "color water by hydrophobicity from 0 to 55", "reference": "colour water by hydrophobicity from 0 to 55", "prediction": "colour water by hydrophobicity from 0 to 55", "bucket": "main"}
+{"prompt": "colour h2o by hydrophobicity from 0 to 55", "reference": "colour water by hydrophobicity from 0 to 55", "prediction": "colour water by hydrophobicity from 0 to 55", "bucket": "main"}
+{"prompt": "colour wat by hydrophobicity from 0 to 55", "reference": "colour water by hydrophobicity from 0 to 55", "prediction": "colour water by hydrophobicity from 0 to 55", "bucket": "main"}
+{"prompt": "colour waters by hydrophobicity from 0 to 55", "reference": "colour water by hydrophobicity from 0 to 55", "prediction": "colour water by hydrophobicity from 0 to 55", "bucket": "main"}
+{"prompt": "pick atoms within 4 \u00c5 of NAD", "reference": "select atoms within 4 \u00c5 of NAD", "prediction": "select atoms within 4 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "sel atoms within 4 \u00c5 of NAD", "reference": "select atoms within 4 \u00c5 of NAD", "prediction": "select atoms within 4 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "select atoms <4 of NAD", "reference": "select atoms within 4 \u00c5 of NAD", "prediction": "select atoms within 4 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "select atoms within 4 angstroms of NAD", "reference": "select atoms within 4 \u00c5 of NAD", "prediction": "select atoms within 4 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "select atoms within 4A of NAD", "reference": "select atoms within 4 \u00c5 of NAD", "prediction": "select atoms within 4 \u00c5 of NAD", "bucket": "main"}
+{"prompt": "compare wild type to the open state by pTM", "reference": "compare wild type to the open state by pTM", "prediction": "compare wild type to the open state by pTM", "bucket": "main"}
+{"prompt": "col water in green", "reference": "colour water in green", "prediction": "colour water in green", "bucket": "main"}
+{"prompt": "color water in green", "reference": "colour water in green", "prediction": "colour water in green", "bucket": "main"}
+{"prompt": "colour h2o in green", "reference": "colour water in green", "prediction": "colour water in green", "bucket": "main"}
+{"prompt": "colour wat in green", "reference": "colour water in green", "prediction": "colour water in green", "bucket": "main"}
+{"prompt": "colour waters in green", "reference": "colour water in green", "prediction": "colour water in green", "bucket": "main"}
+{"prompt": "align the mutant to the apo form by their backbone atoms", "reference": "align the mutant to the apo form by their backbone atoms", "prediction": "align the mutant to the apo form by their backbone atoms", "bucket": "main"}
+{"prompt": "measure the buried area between the simulation and wild type", "reference": "measure the buried area between the simulation and wild type", "prediction": "measure the buried area between the simulation and wild type", "bucket": "main"}
+{"prompt": "display residues from 185 to 225 as surface", "reference": "show residues from 185 to 225 as surface", "prediction": "show residues from 185 to 225 as surface", "bucket": "main"}
+{"prompt": "s residues from 185 to 225 as surface", "reference": "show residues from 185 to 225 as surface", "prediction": "show residues from 185 to 225 as surface", "bucket": "main"}
+{"prompt": "show res from 185 to 225 as surface", "reference": "show residues from 185 to 225 as surface", "prediction": "show residues from 185 to 225 as surface", "bucket": "main"}
+{"prompt": "show resi from 185 to 225 as surface", "reference": "show residues from 185 to 225 as surface", "prediction": "show residues from 185 to 225 as surface", "bucket": "main"}
+{"prompt": "display residues from 28 to 128 as sticks", "reference": "show residues from 28 to 128 as sticks", "prediction": "show residues from 28 to 128 as sticks", "bucket": "main"}
+{"prompt": "s residues from 28 to 128 as sticks", "reference": "show residues from 28 to 128 as sticks", "prediction": "show residues from 28 to 128 as sticks", "bucket": "main"}
+{"prompt": "show res from 28 to 128 as sticks", "reference": "show residues from 28 to 128 as sticks", "prediction": "show residues from 28 to 128 as sticks", "bucket": "main"}
+{"prompt": "show resi from 28 to 128 as sticks", "reference": "show residues from 28 to 128 as sticks", "prediction": "show residues from 28 to 128 as sticks", "bucket": "main"}
+{"prompt": "pick residues with chain above 52", "reference": "select residues with chain above 52", "prediction": "select residues with chain above 52", "bucket": "main"}
+{"prompt": "sel residues with chain above 52", "reference": "select residues with chain above 52", "prediction": "select residues with chain above 52", "bucket": "main"}
+{"prompt": "select res with chain above 52", "reference": "select residues with chain above 52", "prediction": "select residues with chain above 52", "bucket": "main"}
+{"prompt": "select resi with chain above 52", "reference": "select residues with chain above 52", "prediction": "select residues with chain above 52", "bucket": "main"}
+{"prompt": "display residues from 84 to 121 as trace", "reference": "show residues from 84 to 121 as trace", "prediction": "show residues from 84 to 121 as trace", "bucket": "main"}
+{"prompt": "s residues from 84 to 121 as trace", "reference": "show residues from 84 to 121 as trace", "prediction": "show residues from 84 to 121 as trace", "bucket": "main"}
+{"prompt": "show res from 84 to 121 as trace", "reference": "show residues from 84 to 121 as trace", "prediction": "show residues from 84 to 121 as trace", "bucket": "main"}
+{"prompt": "show resi from 84 to 121 as trace", "reference": "show residues from 84 to 121 as trace", "prediction": "show residues from 84 to 121 as trace", "bucket": "main"}
+{"prompt": "display the protein as surface in dark cyan, 30% transparent", "reference": "show the protein as surface in dark cyan, 30% transparent", "prediction": "show the protein as surface in dark cyan, 30% transparent", "bucket": "main"}
+{"prompt": "s the protein as surface in dark cyan, 30% transparent", "reference": "show the protein as surface in dark cyan, 30% transparent", "prediction": "show the protein as surface in dark cyan, 30% transparent", "bucket": "main"}
+{"prompt": "show polymer as surface in dark cyan, 30% transparent", "reference": "show the protein as surface in dark cyan, 30% transparent", "prediction": "show the protein as surface in dark cyan, 30% transparent", "bucket": "main"}
+{"prompt": "show prot as surface in dark cyan, 30% transparent", "reference": "show the protein as surface in dark cyan, 30% transparent", "prediction": "show the protein as surface in dark cyan, 30% transparent", "bucket": "main"}
+{"prompt": "show protein as surface in dark cyan, 30% transparent", "reference": "show the protein as surface in dark cyan, 30% transparent", "prediction": "show the protein as surface in dark cyan, 30% transparent", "bucket": "main"}
+{"prompt": "col residues within 3.5 \u00c5 of the ligand in pale blue", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "bucket": "main"}
+{"prompt": "color residues within 3.5 \u00c5 of the ligand in pale blue", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "bucket": "main"}
+{"prompt": "colour res within 3.5 \u00c5 of the ligand in pale blue", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "bucket": "main"}
+{"prompt": "colour resi within 3.5 \u00c5 of the ligand in pale blue", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "bucket": "main"}
+{"prompt": "colour residues <3.5 of the ligand in pale blue", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "bucket": "main"}
+{"prompt": "colour residues within 3.5 angstroms of the ligand in pale blue", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "bucket": "main"}
+{"prompt": "colour residues within 3.5 \u00c5 of lig in pale blue", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "bucket": "main"}
+{"prompt": "colour residues within 3.5 \u00c5 of ligand in pale blue", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "bucket": "main"}
+{"prompt": "colour residues within 3.5A of the ligand in pale blue", "reference": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "prediction": "colour residues within 3.5 \u00c5 of the ligand in pale blue", "bucket": "main"}
+{"prompt": "display chain D as surface in green", "reference": "show chain D as surface in green", "prediction": "show chain D as surface in green", "bucket": "main"}
+{"prompt": "s chain D as surface in green", "reference": "show chain D as surface in green", "prediction": "show chain D as surface in green", "bucket": "main"}
+{"prompt": "pick residues with secondary structure above 29", "reference": "select residues with secondary structure above 29", "prediction": "select residues with secondary structure above 29", "bucket": "main"}
+{"prompt": "sel residues with secondary structure above 29", "reference": "select residues with secondary structure above 29", "prediction": "select residues with secondary structure above 29", "bucket": "main"}
+{"prompt": "select res with secondary structure above 29", "reference": "select residues with secondary structure above 29", "prediction": "select residues with secondary structure above 29", "bucket": "main"}
+{"prompt": "select resi with secondary structure above 29", "reference": "select residues with secondary structure above 29", "prediction": "select residues with secondary structure above 29", "bucket": "main"}
+{"prompt": "display sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "reference": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "prediction": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "bucket": "main"}
+{"prompt": "s sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "reference": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "prediction": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "bucket": "main"}
+{"prompt": "show sc within 4 \u00c5 of CAU as sticks with violet carbons", "reference": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "prediction": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "bucket": "main"}
+{"prompt": "show side chains within 4 \u00c5 of CAU as sticks with violet carbons", "reference": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "prediction": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "bucket": "main"}
+{"prompt": "show sidechains <4 of CAU as sticks with violet carbons", "reference": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "prediction": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "bucket": "main"}
+{"prompt": "show sidechains within 4 angstroms of CAU as sticks with violet carbons", "reference": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "prediction": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "bucket": "main"}
+{"prompt": "show sidechains within 4A of CAU as sticks with violet carbons", "reference": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "prediction": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "bucket": "main"}
+{"prompt": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "reference": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "prediction": "show sidechains within 4 \u00c5 of CAU as sticks with violet carbons", "bucket": "main"}
+{"prompt": "show charged residues as volume in violet", "reference": "show charged residues as volume in violet", "prediction": "show charged residues as volume in violet", "bucket": "main"}
+{"prompt": "pick residues with depth below 21", "reference": "select residues with depth below 21", "prediction": "select residues with depth below 21", "bucket": "main"}
+{"prompt": "sel residues with depth below 21", "reference": "select residues with depth below 21", "prediction": "select residues with depth below 21", "bucket": "main"}
+{"prompt": "select res with depth below 21", "reference": "select residues with depth below 21", "prediction": "select residues with depth below 21", "bucket": "main"}
+{"prompt": "select resi with depth below 21", "reference": "select residues with depth below 21", "prediction": "select residues with depth below 21", "bucket": "main"}
+{"prompt": "pick residues within 5 \u00c5 of ADP", "reference": "select residues within 5 \u00c5 of ADP", "prediction": "select residues within 5 \u00c5 of ADP", "bucket": "main"}
+{"prompt": "sel residues within 5 \u00c5 of ADP", "reference": "select residues within 5 \u00c5 of ADP", "prediction": "select residues within 5 \u00c5 of ADP", "bucket": "main"}
+{"prompt": "select res within 5 \u00c5 of ADP", "reference": "select residues within 5 \u00c5 of ADP", "prediction": "select residues within 5 \u00c5 of ADP", "bucket": "main"}
+{"prompt": "select resi within 5 \u00c5 of ADP", "reference": "select residues within 5 \u00c5 of ADP", "prediction": "select residues within 5 \u00c5 of ADP", "bucket": "main"}
+{"prompt": "select residues <5 of ADP", "reference": "select residues within 5 \u00c5 of ADP", "prediction": "select residues within 5 \u00c5 of ADP", "bucket": "main"}
+{"prompt": "select residues within 5 angstroms of ADP", "reference": "select residues within 5 \u00c5 of ADP", "prediction": "select residues within 5 \u00c5 of ADP", "bucket": "main"}
+{"prompt": "select residues within 5A of ADP", "reference": "select residues within 5 \u00c5 of ADP", "prediction": "select residues within 5 \u00c5 of ADP", "bucket": "main"}
+{"prompt": "display chains H and C as trace", "reference": "show chains H and C as trace", "prediction": "show chains H and C as trace", "bucket": "main"}
+{"prompt": "s chains H and C as trace", "reference": "show chains H and C as trace", "prediction": "show chains H and C as trace", "bucket": "main"}
+{"prompt": "compare wild type to the predictions by depth", "reference": "compare wild type to the predictions by depth", "prediction": "compare wild type to the predictions by depth", "bucket": "main"}
+{"prompt": "show the protein as tube in metallic teal", "reference": "show the protein as tube in metallic teal", "prediction": "show the protein as tube in metallic teal", "bucket": "main"}
+{"prompt": "col metals by element from 0 to 19", "reference": "colour metals by element from 0 to 19", "prediction": "colour metals by element from 0 to 19", "bucket": "main"}
+{"prompt": "color metals by element from 0 to 19", "reference": "colour metals by element from 0 to 19", "prediction": "colour metals by element from 0 to 19", "bucket": "main"}
+{"prompt": "colour metals by element from 0 to 19", "reference": "colour metals by element from 0 to 19", "prediction": "colour metals by element from 0 to 19", "bucket": "main"}
+{"prompt": "measure the buried area between the closed state and the mutant", "reference": "measure the buried area between the closed state and the mutant", "prediction": "measure the buried area between the closed state and the mutant", "bucket": "main"}
+{"prompt": "display residues from 51 to 158 as trace", "reference": "show residues from 51 to 158 as trace", "prediction": "show residues from 51 to 158 as trace", "bucket": "main"}
+{"prompt": "s residues from 51 to 158 as trace", "reference": "show residues from 51 to 158 as trace", "prediction": "show residues from 51 to 158 as trace", "bucket": "main"}
+{"prompt": "show res from 51 to 158 as trace", "reference": "show residues from 51 to 158 as trace", "prediction": "show residues from 51 to 158 as trace", "bucket": "main"}
+{"prompt": "show resi from 51 to 158 as trace", "reference": "show residues from 51 to 158 as trace", "prediction": "show residues from 51 to 158 as trace", "bucket": "main"}
+{"prompt": "pick residues from 93 to 163", "reference": "select residues from 93 to 163", "prediction": "select residues from 93 to 163", "bucket": "main"}
+{"prompt": "sel residues from 93 to 163", "reference": "select residues from 93 to 163", "prediction": "select residues from 93 to 163", "bucket": "main"}
+{"prompt": "select res from 93 to 163", "reference": "select residues from 93 to 163", "prediction": "select residues from 93 to 163", "bucket": "main"}
+{"prompt": "select resi from 93 to 163", "reference": "select residues from 93 to 163", "prediction": "select residues from 93 to 163", "bucket": "main"}
+{"prompt": "select residues from 93 to 163", "reference": "select residues from 93 to 163", "prediction": "select residues from 93 to 163", "bucket": "main"}
+{"prompt": "select water not aromatic", "reference": "select water not aromatic", "prediction": "select water not aromatic", "bucket": "main"}
+{"prompt": "col residues by charge from 0 to 73", "reference": "colour residues by charge from 0 to 73", "prediction": "colour residues by charge from 0 to 73", "bucket": "main"}
+{"prompt": "color residues by charge from 0 to 73", "reference": "colour residues by charge from 0 to 73", "prediction": "colour residues by charge from 0 to 73", "bucket": "main"}
+{"prompt": "colour res by charge from 0 to 73", "reference": "colour residues by charge from 0 to 73", "prediction": "colour residues by charge from 0 to 73", "bucket": "main"}
+{"prompt": "colour resi by charge from 0 to 73", "reference": "colour residues by charge from 0 to 73", "prediction": "colour residues by charge from 0 to 73", "bucket": "main"}
+{"prompt": "display flexible residues as surface in magenta", "reference": "show flexible residues as surface in magenta", "prediction": "show flexible residues as surface in magenta", "bucket": "main"}
+{"prompt": "s flexible residues as surface in magenta", "reference": "show flexible residues as surface in magenta", "prediction": "show flexible residues as surface in magenta", "bucket": "main"}
+{"prompt": "show flexible res as surface in magenta", "reference": "show flexible residues as surface in magenta", "prediction": "show flexible residues as surface in magenta", "bucket": "main"}
+{"prompt": "show flexible resi as surface in magenta", "reference": "show flexible residues as surface in magenta", "prediction": "show flexible residues as surface in magenta", "bucket": "main"}
+{"prompt": "display chain L as sticks in light cyan", "reference": "show chain L as sticks in light cyan", "prediction": "show chain L as sticks in light cyan", "bucket": "main"}
+{"prompt": "s chain L as sticks in light cyan", "reference": "show chain L as sticks in light cyan", "prediction": "show chain L as sticks in light cyan", "bucket": "main"}
+{"prompt": "show chain L as sticks in light cyan", "reference": "show chain L as sticks in light cyan", "prediction": "show chain L as sticks in light cyan", "bucket": "main"}
+{"prompt": "h the protein more than 3 \u00c5 from chain D", "reference": "hide the protein more than 3 \u00c5 from chain D", "prediction": "hide the protein more than 3 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "hide polymer more than 3 \u00c5 from chain D", "reference": "hide the protein more than 3 \u00c5 from chain D", "prediction": "hide the protein more than 3 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "hide prot more than 3 \u00c5 from chain D", "reference": "hide the protein more than 3 \u00c5 from chain D", "prediction": "hide the protein more than 3 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "hide protein more than 3 \u00c5 from chain D", "reference": "hide the protein more than 3 \u00c5 from chain D", "prediction": "hide the protein more than 3 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "hide the protein >3 of chain D", "reference": "hide the protein more than 3 \u00c5 from chain D", "prediction": "hide the protein more than 3 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "hide the protein more than 3 angstroms from chain D", "reference": "hide the protein more than 3 \u00c5 from chain D", "prediction": "hide the protein more than 3 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "hide the protein more than 3A from chain D", "reference": "hide the protein more than 3 \u00c5 from chain D", "prediction": "hide the protein more than 3 \u00c5 from chain D", "bucket": "main"}
+{"prompt": "pick residues from 63 to 167", "reference": "select residues from 63 to 167", "prediction": "select residues from 63 to 167", "bucket": "main"}
+{"prompt": "sel residues from 63 to 167", "reference": "select residues from 63 to 167", "prediction": "select residues from 63 to 167", "bucket": "main"}
+{"prompt": "select res from 63 to 167", "reference": "select residues from 63 to 167", "prediction": "select residues from 63 to 167", "bucket": "main"}
+{"prompt": "select resi from 63 to 167", "reference": "select residues from 63 to 167", "prediction": "select residues from 63 to 167", "bucket": "main"}
+{"prompt": "select residues from 63 to 167", "reference": "select residues from 63 to 167", "prediction": "select residues from 63 to 167", "bucket": "main"}
+{"prompt": "pick glycosylated residues not phosphorylated", "reference": "select glycosylated residues not phosphorylated", "prediction": "select glycosylated residues not phosphorylated", "bucket": "main"}
+{"prompt": "sel glycosylated residues not phosphorylated", "reference": "select glycosylated residues not phosphorylated", "prediction": "select glycosylated residues not phosphorylated", "bucket": "main"}
+{"prompt": "select glycosylated res not phosphorylated", "reference": "select glycosylated residues not phosphorylated", "prediction": "select glycosylated residues not phosphorylated", "bucket": "main"}
+{"prompt": "select glycosylated resi not phosphorylated", "reference": "select glycosylated residues not phosphorylated", "prediction": "select glycosylated residues not phosphorylated", "bucket": "main"}
+{"prompt": "h residues more than 10 \u00c5 from chain B", "reference": "hide residues more than 10 \u00c5 from chain B", "prediction": "hide residues more than 10 \u00c5 from chain B", "bucket": "main"}
+{"prompt": "hide res more than 10 \u00c5 from chain B", "reference": "hide residues more than 10 \u00c5 from chain B", "prediction": "hide residues more than 10 \u00c5 from chain B", "bucket": "main"}
+{"prompt": "hide resi more than 10 \u00c5 from chain B", "reference": "hide residues more than 10 \u00c5 from chain B", "prediction": "hide residues more than 10 \u00c5 from chain B", "bucket": "main"}
+{"prompt": "hide residues >10 of chain B", "reference": "hide residues more than 10 \u00c5 from chain B", "prediction": "hide residues more than 10 \u00c5 from chain B", "bucket": "main"}
+{"prompt": "hide residues more than 10 angstroms from chain B", "reference": "hide residues more than 10 \u00c5 from chain B", "prediction": "hide residues more than 10 \u00c5 from chain B", "bucket": "main"}
+{"prompt": "hide residues more than 10A from chain B", "reference": "hide residues more than 10 \u00c5 from chain B", "prediction": "hide residues more than 10 \u00c5 from chain B", "bucket": "main"}
+{"prompt": "display hydrogens as lines in violet", "reference": "show hydrogens as lines in violet", "prediction": "show hydrogens as lines in violet", "bucket": "main"}
+{"prompt": "s hydrogens as lines in violet", "reference": "show hydrogens as lines in violet", "prediction": "show hydrogens as lines in violet", "bucket": "main"}
+{"prompt": "show h as lines in violet", "reference": "show hydrogens as lines in violet", "prediction": "show hydrogens as lines in violet", "bucket": "main"}
+{"prompt": "show hydro as lines in violet", "reference": "show hydrogens as lines in violet", "prediction": "show hydrogens as lines in violet", "bucket": "main"}
+{"prompt": "show hydrogens as lines in violet", "reference": "show hydrogens as lines in violet", "prediction": "show hydrogens as lines in violet", "bucket": "main"}
+{"prompt": "display chain A as cartoon in dark pink", "reference": "show chain A as cartoon in dark pink", "prediction": "show chain A as cartoon in dark pink", "bucket": "main"}
+{"prompt": "s chain A as cartoon in dark pink", "reference": "show chain A as cartoon in dark pink", "prediction": "show chain A as cartoon in dark pink", "bucket": "main"}
+{"prompt": "pick residues with ipTM above 45", "reference": "select residues with ipTM above 45", "prediction": "select residues with ipTM above 45", "bucket": "main"}
+{"prompt": "sel residues with ipTM above 45", "reference": "select residues with ipTM above 45", "prediction": "select residues with ipTM above 45", "bucket": "main"}
+{"prompt": "select res with ipTM above 45", "reference": "select residues with ipTM above 45", "prediction": "select residues with ipTM above 45", "bucket": "main"}
