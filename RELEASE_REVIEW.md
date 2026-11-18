@@ -73,7 +73,7 @@ decided by values rather than appearance and are now asserted on every commit**
 | 4 | A modal dialog per parameter | **checkable now** — app has no dialogs; the command bar is the only input |
 | 5 | 11px font, no hierarchy | **PASS** — `TypeScale`, 13pt body on a 1.2 ratio, six roles, weight contrast, tabular figures |
 | 6 | Inconsistent padding | **PASS** — 8pt grid, `snap`/`isOnGrid`, idempotent |
-| 7 | No animation, or stutters | **partial** — 8.3 ms budget met with 3.5× margin; smoothness needs the app |
+| 7 | No animation, or stutters | **checkable now** — app runs the real pipelines; 8.3 ms budget met with 3.5× margin |
 | 8 | Dark theme = inverted light theme | **PASS** — 0 of 7 greys is the other's complement; depth ramp *reverses*; light gains chroma |
 
 Tell 8 is the one most easily faked, so it is measured rather than asserted:
@@ -130,13 +130,23 @@ v1 INTERFACE.md describes.** That is a gap between two specs, not a failure of
 either, and resolving it is a scope decision rather than a build step — which is
 exactly the kind of thing §6 reserves for you.
 
-### What is left on this item
+### Closed: the canvas draws the real pipelines
 
-The canvas presents a cleared drawable. **Wiring the impostor pipelines into the
-app's draw callback is the remaining step** before the side-by-side PyMOL render
-is possible — the pipelines exist and are benchmarked (2.36 ms at 2M atoms), but
-connecting them belongs to the renderer rather than to a view reaching into the
-render graph, which would be a second place deciding what gets drawn.
+`ImpostorRenderer.draw(into:)` renders straight into the drawable's texture with
+**no readback**. `render(...)` returns CPU arrays, which picking and the tests
+need and a viewport must never do — a `getBytes` round trip per frame would
+spend the entire 8.3 ms budget moving pixels the GPU already had.
+
+The draw *sequence* is extracted into one private `encodeScene`, shared by the
+offscreen and on-screen paths. Two copies would be two places to get the
+pipeline order, the buffer indices or the depth state wrong — and **the
+on-screen copy is the one nobody would notice was wrong, because no test reads
+a window.** The 156 render tests pass unchanged after the extraction, which is
+the evidence that it is the same code.
+
+The clear colour comes from `Theme.viewportGround`, so the viewport shows the
+*figure's* ground per `STYLE.md` §7 rather than a hard-coded app colour. The app
+builds in release and runs with no Metal validation complaints.
 
 ## 6. Also outstanding
 

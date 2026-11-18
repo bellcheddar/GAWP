@@ -8,6 +8,7 @@
 
 import Foundation
 import Metal
+import QuartzCore
 import simd
 import GAWPData
 import GAWPStyle
@@ -231,56 +232,9 @@ public final class ImpostorRenderer {
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
             throw RenderError.noCommandQueue
         }
-        enc.setRenderPipelineState(pipeline)
-        enc.setDepthStencilState(depthState)
-        enc.setVertexBuffer(geometry.positionRadius, offset: 0, index: 0)
-        enc.setVertexBuffer(geometry.colourIndex, offset: 0, index: 1)
-        enc.setVertexBuffer(geometry.visibility, offset: 0, index: 2)
-        enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
-                           index: 3)
-        enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
-        enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
-                             index: 3)
-        enc.setFragmentTexture(palette, index: 0)
-        if let instances {
-            enc.setVertexBuffer(instances.buffer, offset: 0, index: 4)
-        } else {
-            // A one-element identity, so the shader's buffer binding is always
-            // valid without a branch in the pipeline.
-            var identity = Transform.identity.matrix12
-            enc.setVertexBytes(&identity, length: 48, index: 4)
-        }
-        if geometry.atomCount > 0 {
-            // Four vertices per atom per instance. No index buffer, no geometry
-            // upload, and one copy of the atom data however many times the
-            // assembly repeats it.
-            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
-                               vertexCount: 4,
-                               instanceCount: geometry.atomCount * instanceCount)
-        }
-        if let bonds, bonds.bondCount > 0 {
-            enc.setRenderPipelineState(cylinderPipeline)
-            enc.setVertexBuffer(bonds.endpoints, offset: 0, index: 0)
-            enc.setVertexBytes(&uniforms,
-                               length: MemoryLayout<CameraUniforms>.stride, index: 3)
-            enc.setFragmentBuffer(bonds.colourIndex, offset: 0, index: 1)
-            enc.setFragmentBytes(&uniforms,
-                                 length: MemoryLayout<CameraUniforms>.stride, index: 3)
-            enc.setFragmentTexture(palette, index: 0)
-            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
-                               vertexCount: 4, instanceCount: bonds.bondCount)
-        }
-        if let ribbon, let vb = ribbon.vertices, let ib = ribbon.indices,
-           ribbon.indexCount > 0 {
-            enc.setRenderPipelineState(ribbonPipeline)
-            enc.setVertexBuffer(vb, offset: 0, index: 0)
-            enc.setVertexBytes(&uniforms,
-                               length: MemoryLayout<CameraUniforms>.stride, index: 3)
-            enc.setFragmentTexture(palette, index: 0)
-            enc.drawIndexedPrimitives(type: .triangle, indexCount: ribbon.indexCount,
-                                      indexType: .uint32, indexBuffer: ib,
-                                      indexBufferOffset: 0)
-        }
+        encodeScene(into: enc, geometry: geometry, bonds: bonds,
+                    ribbon: ribbon, instances: instances,
+                    uniforms: &uniforms, instanceCount: instanceCount)
         enc.endEncoding()
         cmd.commit()
         cmd.waitUntilCompleted()
@@ -399,6 +353,126 @@ public final class ImpostorRenderer {
         }
         return t
     }
+    /// The draw sequence, extracted so the offscreen path and the on-screen
+    /// path share ONE copy of it.
+    ///
+    /// Two copies would be two places to get the pipeline order, the buffer
+    /// indices or the instance arithmetic wrong — and the on-screen one is the
+    /// copy nobody would notice was wrong, because no test reads a window.
+    private func encodeScene(into enc: MTLRenderCommandEncoder,
+                             geometry: GPUGeometry, bonds: BondGeometry?,
+                             ribbon: RibbonMesh?,
+                             instances: InstanceTransforms?,
+                             uniforms: inout CameraUniforms,
+                             instanceCount: Int) {
+        enc.setRenderPipelineState(pipeline)
+        enc.setDepthStencilState(depthState)
+        enc.setVertexBuffer(geometry.positionRadius, offset: 0, index: 0)
+        enc.setVertexBuffer(geometry.colourIndex, offset: 0, index: 1)
+        enc.setVertexBuffer(geometry.visibility, offset: 0, index: 2)
+        enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
+                           index: 3)
+        enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
+        enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
+                             index: 3)
+        enc.setFragmentTexture(palette, index: 0)
+        if let instances {
+            enc.setVertexBuffer(instances.buffer, offset: 0, index: 4)
+        } else {
+            // A one-element identity, so the shader's buffer binding is always
+            // valid without a branch in the pipeline.
+            var identity = Transform.identity.matrix12
+            enc.setVertexBytes(&identity, length: 48, index: 4)
+        }
+        if geometry.atomCount > 0 {
+            // Four vertices per atom per instance. No index buffer, no geometry
+            // upload, and one copy of the atom data however many times the
+            // assembly repeats it.
+            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
+                               vertexCount: 4,
+                               instanceCount: geometry.atomCount * instanceCount)
+        }
+        if let bonds, bonds.bondCount > 0 {
+            enc.setRenderPipelineState(cylinderPipeline)
+            enc.setVertexBuffer(bonds.endpoints, offset: 0, index: 0)
+            enc.setVertexBytes(&uniforms,
+                               length: MemoryLayout<CameraUniforms>.stride, index: 3)
+            enc.setFragmentBuffer(bonds.colourIndex, offset: 0, index: 1)
+            enc.setFragmentBytes(&uniforms,
+                                 length: MemoryLayout<CameraUniforms>.stride, index: 3)
+            enc.setFragmentTexture(palette, index: 0)
+            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
+                               vertexCount: 4, instanceCount: bonds.bondCount)
+        }
+        if let ribbon, let vb = ribbon.vertices, let ib = ribbon.indices,
+           ribbon.indexCount > 0 {
+            enc.setRenderPipelineState(ribbonPipeline)
+            enc.setVertexBuffer(vb, offset: 0, index: 0)
+            enc.setVertexBytes(&uniforms,
+                               length: MemoryLayout<CameraUniforms>.stride, index: 3)
+            enc.setFragmentTexture(palette, index: 0)
+            enc.drawIndexedPrimitives(type: .triangle, indexCount: ribbon.indexCount,
+                                      indexType: .uint32, indexBuffer: ib,
+                                      indexBufferOffset: 0)
+        }
+    }
+
+    /// Draws the scene straight into a drawable, with NO READBACK.
+    ///
+    /// `render(...)` returns a `Frame` of CPU arrays, which is what picking and
+    /// the tests need and exactly what a viewport must not do: a `getBytes`
+    /// round trip per frame would spend the entire 8.3 ms tier A budget moving
+    /// pixels the GPU already had. So the on-screen path binds the drawable's
+    /// own texture as the colour attachment and never touches the CPU.
+    ///
+    /// This is the bridge the app needed and the reason it belongs here rather
+    /// than in a view: a view reaching into the render graph would become a
+    /// second place deciding what gets drawn, and the first thing it would get
+    /// wrong is the depth state that keeps early-Z alive.
+    public func draw(into drawable: CAMetalDrawable,
+                     geometry: GPUGeometry, bonds: BondGeometry? = nil,
+                     ribbon: RibbonMesh? = nil,
+                     instances: InstanceTransforms? = nil,
+                     camera: Camera, clear: MTLClearColor) throws {
+        let width = drawable.texture.width, height = drawable.texture.height
+        let instanceCount = instances?.count ?? 1
+
+        // A fresh depth texture per drawable size. The drawable supplies colour
+        // only; depth is ours, and it must match the drawable's dimensions or
+        // the pass is invalid.
+        let depthTex = try texture(Self.depthFormat, width, height,
+                                   usage: [.renderTarget])
+
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = drawable.texture
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = clear
+        pass.depthAttachment.texture = depthTex
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.storeAction = .dontCare
+        pass.depthAttachment.clearDepth = 1.0
+
+        var uniforms = CameraUniforms(camera: camera, width: width,
+                                      height: height,
+                                      atomCount: geometry.atomCount,
+                                      instanceCount: instanceCount)
+
+        guard let cmd = queue.makeCommandBuffer(),
+              let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
+            throw RenderError.noCommandQueue
+        }
+        encodeScene(into: enc, geometry: geometry, bonds: bonds,
+                    ribbon: ribbon, instances: instances,
+                    uniforms: &uniforms, instanceCount: instanceCount)
+        enc.endEncoding()
+        // Presented on the command buffer, not after waiting for it: waiting
+        // would serialise the CPU against the GPU and give up the triple
+        // buffering task 2.1 exists for.
+        cmd.present(drawable)
+        cmd.commit()
+    }
+
 }
 
 public enum RenderError: Error, CustomStringConvertible, Equatable {
@@ -420,4 +494,5 @@ public enum RenderError: Error, CustomStringConvertible, Equatable {
         case .gpu(let m): "the GPU reported an error: \(m)"
         }
     }
+
 }

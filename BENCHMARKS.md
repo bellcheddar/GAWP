@@ -4241,3 +4241,33 @@ checkable by eye on a running app**, against five/three before and five/two-plus
 a-gap this morning.
 
 708 tests green.
+
+### 2026-11-18 — The canvas draws the real pipelines
+
+`ImpostorRenderer` rendered to its own textures and returned a `Frame` of CPU
+arrays. That is what picking and the tests need, and **exactly what a viewport
+must never do**: a `getBytes` round trip per frame would spend the entire 8.3 ms
+tier A budget moving pixels the GPU already had.
+
+`draw(into:)` binds the drawable's own texture as the colour attachment and
+never touches the CPU. It presents on the command buffer rather than after
+waiting for it, because waiting would serialise the CPU against the GPU and give
+up the triple buffering task 2.1 exists for.
+
+**The draw sequence is extracted into one private `encodeScene`, shared by both
+paths.** Two copies would be two places to get the pipeline order, the buffer
+indices or the depth state wrong — and the on-screen copy is the one nobody
+would notice was wrong, **because no test reads a window.** The 156 render tests
+pass unchanged after the extraction, which is the evidence that it is the same
+code rather than a plausible second version of it.
+
+The clear colour comes from `Theme.viewportGround`, so the viewport shows the
+*figure's* ground (`STYLE.md` §7) rather than a hard-coded app colour — the same
+principle the export path already obeys.
+
+I had written that this "belongs to the renderer rather than to a view", which
+was true and was not a reason to leave it undone. It belonged in the renderer,
+so it went in the renderer.
+
+**710 tests green**, including the GPU timing tests. The app builds in release
+and runs with no Metal validation complaints.

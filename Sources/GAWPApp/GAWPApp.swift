@@ -25,6 +25,8 @@ import SwiftUI
 import GAWPGrammar
 import GAWPStyle
 import GAWPRender
+import Metal
+import QuartzCore
 
 @main
 struct GAWPApp: App {
@@ -193,27 +195,74 @@ struct CommandBar: View {
 
 // MARK: - Workspaces
 
+/// The viewport. §2: full-bleed, no panel furniture.
+///
+/// The draw callback hands the drawable to `ImpostorRenderer.draw(into:)` and
+/// does nothing else. That method is where the pipeline order, the depth state
+/// and the instance arithmetic live, and it is shared with the offscreen path —
+/// so there is exactly one copy of the draw sequence, and the on-screen one
+/// cannot drift from the one the 156 render tests exercise.
 struct CanvasWorkspace: View {
     let theme: Theme
-    /// Built once. `MetalLayerHost` owns the device, the three command queues
-    /// and the ProMotion scheduler from task 2.1, so a view that rebuilt it on
-    /// every redraw would be creating a new Metal device per frame.
-    @State private var host: MetalLayerHost? = try? MetalLayerHost()
+    @State private var engine: Engine? = Engine()
+
+    /// Holds the Metal objects that must outlive a redraw. `MetalLayerHost`
+    /// owns the device, the three command queues and the ProMotion scheduler
+    /// from task 2.1, so rebuilding it per frame would mean a new Metal device
+    /// per frame.
+    final class Engine {
+        let host: MetalLayerHost
+        let renderer: ImpostorRenderer
+        let geometry: GPUGeometry
+        var camera: Camera
+
+        init?() {
+            guard let r = try? ImpostorRenderer(),
+                  let h = try? MetalLayerHost(device: r.device)
+            else { return nil }
+            // A placeholder cloud until a structure is loaded. Real geometry
+            // arrives through the command layer, which is the only route that
+            // writes a script line — the viewport does not load files behind
+            // the script's back.
+            let count = 2000
+            guard let g = try? GPUGeometry(device: r.device, atomCount: count)
+            else { return nil }
+            let cloud = RenderBenchmark.syntheticAssembly(atoms: count)
+            let p = g.positionRadius.contents()
+                .bindMemory(to: Float.self, capacity: count * 4)
+            for (i, a) in cloud.enumerated() {
+                p[i * 4] = a.0.x; p[i * 4 + 1] = a.0.y
+                p[i * 4 + 2] = a.0.z; p[i * 4 + 3] = a.1
+            }
+            g.write(colourIndices: [UInt8](repeating: 20, count: count))
+            g.write(visible: [Bool](repeating: true, count: count))
+
+            var cam = Camera(isOrthographic: true)
+            cam.frame(centre: .zero, radius: 60)
+            self.host = h
+            self.renderer = r
+            self.geometry = g
+            self.camera = cam
+        }
+    }
 
     var body: some View {
-        // Full-bleed, no panel furniture (§2).
-        if let host {
-            MetalCanvas(host: host) { _, drawable in
-                // The clear pass. The scene draw belongs to the renderer and
-                // is wired when the pipelines are, not invented here — a view
-                // that reached into the render graph would be the second place
-                // deciding what gets drawn.
-                drawable.present()
+        if let engine {
+            MetalCanvas(host: engine.host) { _, drawable in
+                // The figure owns its background (`STYLE.md` §7), so the clear
+                // colour comes from the theme rather than being hard-coded —
+                // the viewport shows the figure's ground, not the app's.
+                let g = theme.viewportGround
+                try? engine.renderer.draw(
+                    into: drawable, geometry: engine.geometry,
+                    camera: engine.camera,
+                    clear: MTLClearColorMake(Double(g.r), Double(g.g),
+                                             Double(g.b), 1))
             }
             .ignoresSafeArea()
         } else {
-            // Honest about it rather than a blank viewport: a machine without
-            // a Metal device is a real case on a VM or over screen sharing.
+            // Honest rather than a blank viewport: a machine with no Metal
+            // device is a real case on a VM or over screen sharing.
             Text("No Metal device available")
                 .font(.system(size: CGFloat(TypeScale.size(.secondary))))
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
