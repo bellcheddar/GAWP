@@ -2,6 +2,7 @@ import Foundation
 import GAWPGrammar
 import GAWPMigrate
 import GAWPData
+import GAWPStyle
 
 // gawp-cli — headless driver (BUILD.md task 1.15).
 // Subcommands: canon, parse, run, convert, bench, --version
@@ -28,6 +29,8 @@ func usage() -> Never {
       dssp <file>              secondary structure from coordinates alone
       sasa <file>              solvent-accessible surface area
       measure <file> <kind> <A> [<B>]   §3 measurement with frozen criteria
+      palette                  print the OKLCH palette (STYLE.md §1)
+      ramps                    print every ramp with its legend (STYLE.md §4)
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -382,6 +385,50 @@ do {
                          p.value, p.usedHydrogen ? "  (H)" : ""))
         }
         if m.pairs.count > 10 { print("     … \(m.pairs.count - 10) more") }
+
+    case "palette":
+        func pad(_ t: String, _ n: Int) -> String {
+            t.count >= n ? t : t + String(repeating: " ", count: n - t.count)
+        }
+        print(pad("step", 8) + Palette.hues.map { pad($0, 9) }.joined())
+        for step in Palette.Step.allCases {
+            var line = pad(step.rawValue, 8)
+            for h in Palette.hues {
+                line += pad(Palette.colour(hue: h, step: step)!.hex, 9)
+            }
+            print(line)
+        }
+        print("\nmeasured OKLab lightness per step (must be equal across hues):")
+        for step in Palette.Step.allCases {
+            let ls = Palette.hues.map { Palette.colour(hue: $0, step: step)!.measuredLightness }
+            let spread = (ls.max() ?? 0) - (ls.min() ?? 0)
+            let mapped = Palette.hues.filter { Palette.colour(hue: $0, step: step)!.gamutMapped }
+            // Never %s with a Swift String in String(format:) — it expects a
+            // C string and segfaults rather than failing to compile.
+            print("  " + pad(step.rawValue, 7)
+                  + String(format: "target %.3f  measured %.4f–%.4f  spread %.5f  ",
+                           step.lightness, ls.min() ?? 0, ls.max() ?? 0, spread)
+                  + "gamut-mapped \(mapped.count)/12")
+        }
+        print("\ngreys: " + [0, 20, 50, 80, 100].map {
+            "\($0)%=\(Palette.grey(percent: Float($0)).hex)" }.joined(separator: " "))
+
+    case "ramps":
+        for r in Ramps.all {
+            // Monotonicity is only a claim about sequential ramps; a diverging
+            // ramp is meant to be non-monotonic, so labelling it either way
+            // misleads.
+            let mono = r.kind == .sequential
+                ? (r.isLightnessMonotonic() ? ", monotonic" : ", NOT monotonic")
+                : ""
+            print("\(r.name)  [\(r.kind.rawValue)\(mono)]"
+                  + (r.convention.map { "  — \($0)" } ?? ""))
+            print(r.legend().text.split(separator: "\n")
+                    .dropFirst().joined(separator: "\n"))
+            print()
+        }
+        print("Rule ①: sequential ramps must be monotonic in perceived lightness.")
+        print("`rainbow` is the counter-example, which is why it is never a default.")
 
     case "diff":
         guard let path = rest.first else { usage() }

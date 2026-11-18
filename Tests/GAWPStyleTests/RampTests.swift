@@ -1,0 +1,242 @@
+import Testing
+import Foundation
+@testable import GAWPStyle
+
+@Suite("Ramps")
+struct RampTests {
+
+    /// `STYLE.md` §4 rule ①'s substance: a sequential ramp must be monotonic in
+    /// perceived lightness, because non-monotonic lightness invents visual
+    /// structure that is not in the data. That is the specific charge against
+    /// jet, and jet is still PyMOL's `spectrum` default.
+    @Test("every sequential ramp is monotonic in lightness, unless convention forbids it")
+    func sequentialRampsAreMonotonic() {
+        for ramp in Ramps.all where ramp.kind == .sequential {
+            if ramp.name == "rainbow" { continue }        // tested below, as the counter-example
+            if let convention = ramp.convention, ramp.name == "conservation" {
+                // Convention beats aesthetics, per the spec's own opening line.
+                // The exemption is recorded in the type, not hidden in a test.
+                #expect(convention.contains("ConSurf"))
+                continue
+            }
+            #expect(ramp.isLightnessMonotonic(), "\(ramp.name) is not monotonic")
+        }
+    }
+
+    /// The counter-example that justifies the rule. If rainbow were monotonic
+    /// the rule would be arbitrary.
+    @Test("rainbow is NOT monotonic, which is why it is never a default")
+    func rainbowIsNotMonotonic() {
+        #expect(!Ramps.rainbow.isLightnessMonotonic())
+        // It is reachable only by name.
+        #expect(Ramps.default(for: "rainbow") != nil)
+        #expect(Ramps.default(for: "spectrum") != nil)
+        // And it is not the default for any real property.
+        for p in ["b-factor", "plddt", "pae", "conservation", "rmsf"] {
+            #expect(Ramps.default(for: p)?.name != "rainbow")
+        }
+    }
+
+    /// `STYLE.md`: pLDDT is "read instantly by everyone; deviating is harmful."
+    /// So these must be AlphaFold's colours at AlphaFold's cut points, not a
+    /// reinterpretation — the entire value is that a reader already knows them.
+    @Test("pLDDT reproduces the AlphaFold bands exactly")
+    func plddtBands() {
+        let r = Ramps.pLDDT
+        #expect(r.kind == .banded)
+        #expect(r.bands.count == 4)
+        #expect(r.convention?.contains("AlphaFold") == true)
+
+        // The published four colours.
+        #expect(r.colour(for: 30).hex == "#FF7D45")      // very low
+        #expect(r.colour(for: 60).hex == "#FFDB13")      // low
+        #expect(r.colour(for: 80).hex == "#65CBF3")      // confident
+        #expect(r.colour(for: 95).hex == "#0053D6")      // very high
+
+        // The cut points are hard edges at 50, 70, 90 — a band, not a gradient.
+        #expect(r.colour(for: 49.9).hex == "#FF7D45")
+        #expect(r.colour(for: 50.0).hex == "#FFDB13")
+        #expect(r.colour(for: 69.9).hex == "#FFDB13")
+        #expect(r.colour(for: 70.0).hex == "#65CBF3")
+        #expect(r.colour(for: 89.9).hex == "#65CBF3")
+        #expect(r.colour(for: 90.0).hex == "#0053D6")
+        // 100 belongs to the top band, not off the end.
+        #expect(r.colour(for: 100).hex == "#0053D6")
+    }
+
+    /// "Asymmetric scaling on signed data lies", because the eye reads distance
+    /// from the neutral as magnitude.
+    @Test("the charge ramp is symmetric about zero with a neutral centre")
+    func chargeIsSymmetric() {
+        let r = Ramps.charge(limit: 1)
+        #expect(r.kind == .diverging)
+        #expect(r.centre == 0)
+        #expect(r.domain?.min == -1)
+        #expect(r.domain?.max == 1)
+        // Zero is the neutral.
+        #expect(r.colour(for: 0).hex == "#FFFFFF")
+        // Equal magnitudes are equally far from neutral in lightness…
+        for m in [Float(0.25), 0.5, 0.75, 1.0] {
+            let lo = r.colour(for: -m).measuredLightness
+            let hi = r.colour(for: m).measuredLightness
+            #expect(abs(lo - hi) < 0.02, "±\(m) differ in lightness: \(lo) vs \(hi)")
+        }
+        // …and on opposite sides of the hue circle.
+        #expect(r.colour(for: -1).H != r.colour(for: 1).H)
+        // Rebinding keeps it symmetric.
+        let wide = Ramps.charge(limit: 5)
+        #expect(wide.domain?.min == -5 && wide.domain?.max == 5)
+        #expect(wide.colour(for: 0).hex == "#FFFFFF")
+    }
+
+    @Test("values outside the domain clamp rather than wrap or extrapolate")
+    func clamping() {
+        let r = Ramps.bFactor                 // domain 0–100
+        #expect(r.colour(for: -50).hex == r.colour(for: 0).hex)
+        #expect(r.colour(for: 500).hex == r.colour(for: 100).hex)
+        // A pLDDT of 110 is a bad input; painting it as confident would be
+        // worse than clamping it to the top band.
+        #expect(Ramps.pLDDT.colour(for: 110).hex == "#0053D6")
+        #expect(Ramps.pLDDT.colour(for: -5).hex == "#FF7D45")
+    }
+
+    /// Rule ③. Two structures each auto-scaled to their own range are not
+    /// comparable, and they get compared constantly, including in print.
+    @Test("the domain is explicit, frozen, and rebindable to a shared scale")
+    func frozenDomain() {
+        let r = Ramps.PAE
+        #expect(r.frozenRange == "range 0–30 Å")
+
+        // `colour the predictions by PAE from 0 to 30`
+        let rebound = r.withDomain(min: 0, max: 15)
+        #expect(rebound.frozenRange == "range 0–15 Å")
+        #expect(rebound.units == "Å")
+        #expect(rebound.convention == r.convention)
+        // The same value reads differently on the two scales, which is exactly
+        // why the range has to be stated.
+        #expect(r.colour(for: 10).hex != rebound.colour(for: 10).hex)
+
+        // Two structures forced onto one scale agree.
+        let a = r.withDomain(min: 0, max: 30)
+        let b = r.withDomain(min: 0, max: 30)
+        #expect(a.colour(for: 12).hex == b.colour(for: 12).hex)
+    }
+
+    /// Rule ②. "PyMOL colours by B-factor and says nothing about the scale."
+    @Test("every ramp produces a legend, and continuous ones state their range")
+    func legends() {
+        for ramp in Ramps.all {
+            let l = ramp.legend()
+            #expect(!l.title.isEmpty, "\(ramp.name) legend has no title")
+            #expect(!l.entries.isEmpty, "\(ramp.name) legend has no entries")
+            if ramp.kind == .sequential || ramp.kind == .diverging {
+                #expect(l.note?.contains("range") == true,
+                        "\(ramp.name) legend omits its range")
+            }
+        }
+        // A banded legend names its bands, because the bands are the meaning.
+        let p = Ramps.pLDDT.legend()
+        #expect(p.entries.count == 4)
+        #expect(p.entries.map(\.label).contains { $0.contains("very high") })
+        #expect(p.entries.map(\.label).contains { $0.contains("< 50") })
+        // A continuous legend's ticks span the domain.
+        let b = Ramps.bFactor.legend(ticks: 5)
+        #expect(b.entries.count == 5)
+        #expect(b.entries.first?.label == "0 Å²")
+        #expect(b.entries.last?.label == "100 Å²")
+    }
+
+    /// Interpolating in sRGB passes through a desaturated middle — the classic
+    /// muddy gradient. OKLCH interpolation keeps the midpoint as colourful as
+    /// its ends.
+    @Test("interpolation is in OKLCH, so a midpoint does not go muddy")
+    func oklchInterpolation() {
+        // A two-stop ramp between two saturated colours of equal lightness.
+        let r = Ramp(name: "t", kind: .sequential,
+                     stops: [RampStop(t: 0, colour: Palette.colour(hue: "blue")!),
+                             RampStop(t: 1, colour: Palette.colour(hue: "orange")!)],
+                     bands: [], domain: (0, 1), centre: nil, units: nil,
+                     convention: nil)
+        let mid = r.colour(for: 0.5)
+        let ends = [r.colour(for: 0).C, r.colour(for: 1).C]
+        // The midpoint keeps most of the chroma rather than collapsing to grey.
+        #expect(mid.C > ends.min()! * 0.6, "midpoint chroma \(mid.C) vs ends \(ends)")
+        // Lightness is held, since both ends share it.
+        #expect(abs(mid.measuredLightness - Palette.Step.base.lightness) < 0.01)
+    }
+
+    /// A neutral endpoint has no meaningful hue. White is stored with H = 0,
+    /// so blending green's 148° towards it walked through yellow and orange and
+    /// turned the AlphaFold PAE ramp's midpoint into a cream. Carrying the
+    /// chromatic end's hue and dropping only chroma is the fix.
+    @Test("interpolating towards a neutral keeps the hue and drops only chroma")
+    func achromaticEndpoint() {
+        let mid = Ramps.PAE.colour(for: 22.5)
+        // Must still be green, not warm. Green sits near 148°; a cream is ~80°.
+        #expect(mid.H > 110 && mid.H < 190, "midpoint hue \(mid.H) is not green")
+        // And paler than the 15 Å stop but not yet white.
+        #expect(mid.measuredLightness > Ramps.PAE.colour(for: 15).measuredLightness)
+        #expect(mid.C > 0.005, "midpoint lost all chroma")
+        #expect(mid.C < Ramps.PAE.colour(for: 0).C)
+
+        // The same for the diverging charge ramp either side of white.
+        let r = Ramps.charge(limit: 1)
+        let warm = r.colour(for: -0.5), cool = r.colour(for: 0.5)
+        #expect(warm.H < 60 || warm.H > 330, "negative side should stay red")
+        #expect(cool.H > 200 && cool.H < 300, "positive side should stay blue")
+    }
+
+    /// A diverging ramp is SUPPOSED to be non-monotonic: dark, through neutral,
+    /// to dark is what makes its centre legible. Asking the monotonicity
+    /// question of one is a category error, not a defect to report.
+    @Test("monotonicity is a claim about sequential ramps only")
+    func monotonicityScope() {
+        #expect(Ramps.charge().kind == .diverging)
+        #expect(Ramps.charge().isLightnessMonotonic())
+        #expect(Ramps.categorical.isLightnessMonotonic())
+        // The lightness genuinely does rise then fall, which is the point.
+        let ls = [Float(-1), -0.5, 0, 0.5, 1].map {
+            Ramps.charge().colour(for: $0).measuredLightness
+        }
+        #expect(ls[2] > ls[0] && ls[2] > ls[4], "the centre should be the lightest")
+    }
+
+    @Test("hue interpolation takes the short way round the circle")
+    func shortestHuePath() {
+        // Pink (355°) to red (27°) must pass through 0°, not through green.
+        let r = Ramp(name: "t", kind: .sequential,
+                     stops: [RampStop(t: 0, colour: Palette.colour(hue: "pink")!),
+                             RampStop(t: 1, colour: Palette.colour(hue: "red")!)],
+                     bands: [], domain: (0, 1), centre: nil, units: nil,
+                     convention: nil)
+        let mid = r.colour(for: 0.5)
+        // Midway between 355 and 27 the short way is 11°, not 191°.
+        let h = mid.H
+        #expect(h < 45 || h > 340, "hue \(h) took the long way round")
+    }
+
+    @Test("property defaults follow the STYLE.md table, and absent means absent")
+    func defaults() {
+        #expect(Ramps.default(for: "pLDDT")?.name == "pLDDT")
+        #expect(Ramps.default(for: "PAE")?.name == "PAE")
+        #expect(Ramps.default(for: "B-factor")?.name == "B-factor")
+        #expect(Ramps.default(for: "conservation")?.name == "conservation")
+        #expect(Ramps.default(for: "charge")?.kind == .diverging)
+        #expect(Ramps.default(for: "chain")?.kind == .categorical)
+        // A property with no convention prompts a choice rather than getting a
+        // guess dressed as a default.
+        #expect(Ramps.default(for: "iptm") == nil)
+        #expect(Ramps.default(for: "something made up") == nil)
+    }
+
+    @Test("the categorical set is distinct and has no dominant member")
+    func categorical() {
+        let r = Ramps.categorical
+        #expect(r.kind == .categorical)
+        #expect(r.domain == nil, "identity has no domain")
+        #expect(r.stops.count == 12)
+        #expect(Set(r.stops.map(\.colour.hex)).count == 12)
+        let ls = r.stops.map(\.colour.measuredLightness)
+        #expect(ls.max()! - ls.min()! < 0.002)
+    }
+}
