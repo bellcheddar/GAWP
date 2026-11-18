@@ -310,3 +310,114 @@ struct SamplerStratificationTests {
         }
     }
 }
+
+@Suite("The jsonl writer's escaping and dedup key")
+struct SamplerSerialisationTests {
+
+    /// `escape` is LOAD-BEARING AND WAS UNTESTED. The whole corpus is written
+    /// as one JSON object per line, so a bad escape does not fail loudly — it
+    /// produces a line the loader either rejects or silently misreads, and
+    /// 250,000 lines in nobody is reading them by eye.
+    ///
+    /// Verified by parsing the result as real JSON rather than by comparing to
+    /// an expected string: the question is whether a loader can read it back,
+    /// not whether it matches what I thought the escape should be.
+    @Test("every escaped string round-trips through a real JSON parser")
+    func escapeProducesValidJSON() throws {
+        let nasty = [
+            #"a "quoted" phrase"#,
+            #"back\slash"#,
+            #"both \" together"#,
+            "a\nnewline",
+            "a\ttab",
+            "a\rcarriage return",
+            "\u{0}\u{1}\u{1f}",            // control characters
+            "select residues within 4.5 Å of ATP",   // the Å GAWP uses everywhere
+            "°",                            // the degree sign, for angles
+            "émigré ünïcode 中文",
+            "",
+            "\\\"\\\"",
+        ]
+        for s in nasty {
+            let line = "{\"prompt\":\"\(Sampler.escape(s))\"}"
+            guard let data = line.data(using: .utf8) else {
+                Issue.record("not utf8: \(s.debugDescription)"); continue
+            }
+            let obj = try JSONSerialization.jsonObject(with: data)
+                        as? [String: Any]
+            let back = obj?["prompt"] as? String
+            let why = "\(s.debugDescription) came back as "
+                    + "\(String(describing: back).debugDescription)"
+            #expect(back == s, "\(why)")
+        }
+    }
+
+    /// Å is the case worth naming: it is in distances throughout the grammar,
+    /// so an escape that mangled it would corrupt a large fraction of the
+    /// corpus rather than an edge case.
+    @Test("the angstrom sign survives, unescaped")
+    func angstromSurvives() throws {
+        let s = "hide water more than 5 Å from the ligand"
+        let escaped = Sampler.escape(s)
+        #expect(escaped == s, "Å was altered: \(escaped)")
+        let line = "{\"t\":\"\(escaped)\"}"
+        let obj = try JSONSerialization.jsonObject(
+            with: Data(line.utf8)) as? [String: Any]
+        #expect(obj?["t"] as? String == s)
+    }
+
+    /// A whole written split must parse, line by line. The unit test above
+    /// proves the function; this proves the writer that uses it.
+    @Test("a written split is valid jsonl throughout")
+    func writtenSplitIsValid() throws {
+        let items = [
+            Sampler.Item(input: #"show "ATP" as sticks"#,
+                         target: "show ATP as sticks",
+                         source: "t.1", generator: 1, family: "f"),
+            Sampler.Item(input: "select within 4.5 Å of ATP\nand colour it",
+                         target: "select residues within 4.5 Å of ATP",
+                         source: "t.2", generator: 1, family: "f"),
+            Sampler.Item(input: "a\\backslash\tand tab",
+                         target: "hide water", source: "t.3",
+                         generator: 1, family: "f"),
+        ]
+        let text = Sampler.jsonl(items)
+        var parsed = 0
+        for line in text.split(separator: "\n") where !line.isEmpty {
+            let obj = try JSONSerialization.jsonObject(
+                with: Data(line.utf8)) as? [String: Any]
+            #expect(obj?["prompt"] != nil, "no prompt in \(line)")
+            #expect(obj?["completion"] != nil, "no completion in \(line)")
+            parsed += 1
+        }
+        #expect(parsed == items.count, "\(parsed) of \(items.count) lines")
+    }
+
+    /// `pairDigest` is the dedup key the leakage check rests on. If it
+    /// collided, duplicates would survive and "duplicate pairs 0" would be a
+    /// false reassurance; if it were over-sensitive, the same pair in different
+    /// case would count twice.
+    @Test("the dedup digest is case-insensitive and context-aware")
+    func digestBehaviour() {
+        func item(_ input: String, _ target: String,
+                  context: [String] = []) -> Sampler.Item {
+            Sampler.Item(input: input, target: target, source: "s",
+                         generator: 1, context: context, family: "f")
+        }
+        // Same pair, different case: one pair.
+        #expect(Sampler.pairDigest(item("Hide Water", "hide water"))
+                == Sampler.pairDigest(item("hide water", "hide water")))
+        // Different target: different pair, even with the same input.
+        #expect(Sampler.pairDigest(item("hide it", "hide water"))
+                != Sampler.pairDigest(item("hide it", "hide the ligand")))
+        // CONTEXT IS PART OF THE PAIR: the same utterance after different
+        // prior turns is a different training example, and collapsing them
+        // would silently drop multi-turn data.
+        #expect(Sampler.pairDigest(item("hide it", "hide water",
+                                        context: ["show water"]))
+                != Sampler.pairDigest(item("hide it", "hide water")))
+        // Deterministic.
+        #expect(Sampler.pairDigest(item("hide water", "hide water"))
+                == Sampler.pairDigest(item("hide water", "hide water")))
+    }
+}
