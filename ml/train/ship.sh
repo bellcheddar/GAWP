@@ -45,11 +45,25 @@ du -sh "$FUSED" "$QUANT" | sed 's/^/  /'
 # `run_model.sh` measures the model; `run_gates.sh` measures the product. Task
 # 3.9's criterion is about what regresses for a USER under quantisation, so the
 # comparison has to be made through the shipping path.
+# A FAILING GATE TABLE MUST NOT ABORT THE COMPARISON.
+#
+# `gawp-cli eval` exits non-zero when a gate fails, and with `set -e` that
+# killed this script after step 3 — so round 5's bf16 gates failed and the
+# 4-bit number was never produced at all. Task 3.9's entire question is
+# "does quantisation cost more than a point?", and that cannot be answered
+# with one of the two numbers missing. A tool that withholds the data you
+# need to decide, precisely when the news is bad, is worse than no tool.
+#
+# This script's own comment says it "does not pick for you, and it never
+# deletes the bf16 artifact". Honouring that means producing both tables
+# whatever they say.
 echo "=== 3. gates for the fused bf16 model ==="
-./eval/run_gates.sh "$FUSED" "$LIMIT" "${NAME}_bf16"
+./eval/run_gates.sh "$FUSED" "$LIMIT" "${NAME}_bf16" || \
+  echo "(bf16 gates did not all pass — continuing, the comparison needs both)"
 
 echo "=== 4. gates for the 4-bit model ==="
-./eval/run_gates.sh "$QUANT" "$LIMIT" "${NAME}_q4"
+./eval/run_gates.sh "$QUANT" "$LIMIT" "${NAME}_q4" || \
+  echo "(4-bit gates did not all pass — see the tables above)"
 
 echo "=== 5. the decision ==="
 echo "Compare the two gate tables above. BUILD.md task 3.9: ship 4-bit only if"

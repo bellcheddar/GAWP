@@ -3518,3 +3518,48 @@ template-disjoint with no source in both, and a single-source generator staying
 wholly in train.
 
 651 tests green.
+
+### 2026-11-18 — Re-scored: two of r5's four failures were the metric, not the model
+
+With exact match scoped to the answer channel, r5's existing bf16 predictions
+re-score **without re-running the model**:
+
+| gate | as first scored | re-scored | |
+|------|----------------|-----------|---|
+| grammar validity | 100.00% | 100.00% | PASS |
+| exact match | 98.43% | **99.86%** | PASS |
+| execution equivalence | 98.43% | **99.86%** | PASS |
+| held-out family | 100.00% | 100.00% | PASS |
+| silent wrong-residue | 0.89% | 0.89% | FAIL |
+| ask-rate | 100.00% | 100.00% | PASS |
+| adversarial | 94.14% | 94.14% | FAIL |
+
+**r4 re-scores identically to before — all seven still pass.** That is the
+important control: the fix changed nothing where refusal wording already
+matched, so it is not a blanket loosening. It only stops counting a correct
+refusal as an error for being phrased differently.
+
+The two remaining failures are the sampler bug, now fixed but not yet retested:
+r5 trained on zero generator ③ examples and was evaluated on 52,324.
+
+**Five tests, and the one that matters is the one that must still fail.**
+Crossing channels — answering when the reference refuses, refusing when it
+answers, asking when a plain statement is valid — is a real behavioural
+difference and is still scored wrong. Without that, scoping exact match would
+have turned a release gate into a formality. An *answer* is still judged
+strictly, because the canonical grammar is the one place string equality is the
+right test: there is a canonical form to match.
+
+### And `ship.sh` was hiding the data needed to decide
+
+The 4-bit gates never ran. `gawp-cli eval` exits non-zero when a gate fails,
+and with `set -e` that killed the script after the bf16 table — so task 3.9's
+question, "does quantisation cost more than a point?", was unanswerable with one
+of its two numbers missing.
+
+A tool that withholds the data you need to decide, *precisely when the news is
+bad*, is worse than no tool. `ship.sh`'s own comment says it "does not pick for
+you"; honouring that means producing both tables whatever they say. Both eval
+steps now tolerate a failing exit and say so.
+
+656 tests green.

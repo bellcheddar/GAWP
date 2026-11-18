@@ -428,12 +428,45 @@ public struct Eval {
         }
 
         // ② Exact match on canonical output, in-distribution.
-        let exact = main.filter { $0.prediction == $0.reference }.count
+        //
+        // EXACT MATCH APPLIES TO THE ANSWER CHANNEL ONLY. `ask:` and `refuse:`
+        // are NATURAL LANGUAGE BY DESIGN — the grammar does not describe them,
+        // and there is no canonical phrasing for "GAWP does not process
+        // diffraction data" to match against. Scoring them by string equality
+        // measures whether the model memorised a sentence, not whether it did
+        // the right thing.
+        //
+        // This cost round 5 a gate and nearly cost it a wrong diagnosis. Of 11
+        // valid-split misses, TEN were `refuse:` → `refuse:` — correct
+        // refusals in different words — and ONE was a real behavioural error.
+        // Exact match reported 98.43% where the true error rate was 1 in 700,
+        // and round 4 had scored higher partly by reproducing refusal phrasing
+        // more often, which is memorisation rather than capability.
+        //
+        // A non-answer therefore counts as correct when it is in the SAME
+        // CHANNEL as the reference. Crossing channels — answering when the
+        // reference refuses, or refusing when it answers — is a real
+        // behavioural difference and still counts as wrong. The ask-rate gate
+        // measures channel choice directly and is unaffected.
+        let exact = main.filter { c in
+            if c.prediction == c.reference { return true }
+            let refChannel = Case.channel(of: c.reference)
+            guard refChannel != .answer else { return false }
+            return Case.channel(of: c.prediction) == refChannel
+        }.count
 
         // ③ Execution equivalence.
-        let equiv = main.filter {
-            $0.prediction == $0.reference
-                || equivalent($0.prediction, $0.reference, on: bench)
+        //
+        // Same channel rule, for the same reason: two refusals select the same
+        // atoms — none — so a wording difference cannot be an execution
+        // difference. Running them against a structure is not even defined.
+        let equiv = main.filter { c in
+            if c.prediction == c.reference { return true }
+            let refChannel = Case.channel(of: c.reference)
+            if refChannel != .answer {
+                return Case.channel(of: c.prediction) == refChannel
+            }
+            return equivalent(c.prediction, c.reference, on: bench)
         }.count
 
         // ④ Held-out family.

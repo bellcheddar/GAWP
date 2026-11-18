@@ -212,3 +212,90 @@ struct EvalTests {
         #expect(g.passed)
     }
 }
+
+@Suite("Exact match applies to the answer channel only")
+struct ChannelScopedExactMatchTests {
+
+    static func bench() -> Eval.Bench { Eval.Bench(structures: []) }
+
+    static func score(_ cases: [(String, String)]) -> Eval.Report {
+        Eval.score(cases.map {
+            Eval.Case(prompt: "p", reference: $0.0, prediction: $0.1,
+                      bucket: "main")
+        }, bench: bench())
+    }
+
+    /// WHY THIS CHANGED. `ask:` and `refuse:` are natural language by design —
+    /// the grammar does not describe them, and there is no canonical phrasing
+    /// of "GAWP does not process diffraction data" to match against. Scoring
+    /// them by string equality measures whether the model memorised a sentence,
+    /// not whether it did the right thing.
+    ///
+    /// It cost round 5 a gate and nearly cost it a wrong diagnosis: ten of its
+    /// eleven valid-split misses were correct refusals in different words, and
+    /// exact match reported 98.43% where the true error rate was 1 in 700.
+    @Test("a correct refusal in different words counts as correct")
+    func refusalWordingIsNotAnError() {
+        let r = Self.score([
+            ("refuse: GAWP does not process diffraction data.",
+             "refuse: GAWP does not process images. Load a reconstructed map."),
+        ])
+        let exact = r.gates.first { $0.name == "exact match" }
+        #expect(exact?.value == 1.0, "\(exact?.value ?? -1)")
+    }
+
+    /// THE PART THAT MUST NOT LOOSEN. Crossing channels is a real behavioural
+    /// difference: answering when the reference refuses, or refusing when it
+    /// answers, is wrong however it is phrased. If this passed, the fix would
+    /// have turned a release gate into a formality.
+    @Test("crossing channels is still wrong")
+    func crossingChannelsStillFails() {
+        for (ref, got) in [
+            ("refuse: GAWP does not process diffraction data.", "hide water"),
+            ("hide water", "refuse: GAWP cannot hide water."),
+            ("hide water", "ask: which water did you mean?"),
+            ("ask: which chain?", "hide water"),
+        ] {
+            let r = Self.score([(ref, got)])
+            let exact = r.gates.first { $0.name == "exact match" }
+            #expect(exact?.value == 0.0,
+                    "\"\(ref)\" vs \"\(got)\" was scored correct")
+        }
+    }
+
+    /// An ANSWER still has to match exactly or be execution-equivalent. The
+    /// channel rule must not leak into the canonical grammar, which is the one
+    /// place string equality is the right test — there IS a canonical form.
+    @Test("an answer is still judged strictly")
+    func answersAreStillStrict() {
+        let r = Self.score([("hide water", "hide waters")])
+        let exact = r.gates.first { $0.name == "exact match" }
+        #expect(exact?.value == 0.0, "a non-canonical answer was accepted")
+    }
+
+    /// Two refusals select no atoms, so a wording difference cannot be an
+    /// execution difference — running them against a structure is not even
+    /// defined.
+    @Test("execution equivalence follows the same rule")
+    func equivalenceFollowsTheRule() {
+        let r = Self.score([
+            ("refuse: no.", "refuse: GAWP will not do that."),
+            ("ask: which chain?", "ask: did you mean chain A or B?"),
+        ])
+        let eq = r.gates.first { $0.name == "execution equivalence" }
+        #expect(eq?.value == 1.0, "\(eq?.value ?? -1)")
+    }
+
+    /// The channel-choice question is measured by its OWN gate, which is why
+    /// relaxing exact match does not lose the signal. Over-refusing still shows
+    /// up in ask-rate and in the cross-channel check above.
+    @Test("ask-rate still measures channel choice directly")
+    func askRateStillMeasuresChoice() {
+        let r = Self.score([
+            ("ask: which chain?", "ask: did you mean A or B?"),
+            ("ask: which ligand?", "show the ligand as sticks"),
+        ])
+        let ask = r.gates.first { $0.name == "ambiguity ask-rate" }
+        #expect(ask?.value == 0.5, "\(ask?.value ?? -1)")
+    }
+}
