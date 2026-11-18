@@ -3372,3 +3372,42 @@ If the adversarial margin widens, the corpus hypothesis is supported. If sealed
 drops, that is the expected consequence of a harder population and not evidence
 against it — and saying so *before* the numbers arrive is the only way that
 claim is worth anything.
+
+### 2026-11-18 — `measure distance` was silently costing generator ③ yield
+
+Picked `GAWPMigrate` to work on by measuring rather than guessing: it was the
+**thinnest-tested target** (test:source 0.24, against 0.83 for GAWPStyle and
+0.81 for GAWPRender) and, as of r5's corpus, **newly load-bearing** — generator
+③, the mined `.pml` set, became 32% of the sealed split, so the converter's
+quality now moves a gate.
+
+Probing it with a realistic script found a real bug. The converter emitted
+
+```
+measure distance between the ligand and those residues
+```
+
+which is **not canonical**: `distance` is in `articledMeasureKinds` and takes
+the definite article. Per-kind English from `SYMMETRY_MAPS.md` §3 — singular
+noun measurements take it (`the distance`, `the buried area`, `the radius of
+gyration`), plural and acronym ones do not (`hydrogen bonds`, `contacts`,
+`rmsd`). A blanket fix would have broken the second half, so both are now
+tested.
+
+**What it cost was yield, not correctness, and that is why nothing reported
+it.** `PymolCorpus` guards with `guard t.clean`, so an affected script was
+silently **dropped** from the corpus rather than entering it with a bad label.
+The guard did exactly its job. But a dropped script is indistinguishable from a
+script that was never scraped, so the converter was quietly lowering task 3.4's
+"≥90% of scraped scripts convert cleanly" with nothing to show for it.
+
+The article is now read from `GrammarVocabulary.measurablesTakingArticle` rather
+than hard-coded, so adding a measurable cannot reintroduce it — the same reason
+the planner's context reads the live tables.
+
+Six tests added for idioms that had none: the articled and plural measurables,
+a whole real-world script being canonical line by line, `set_view` being
+reported rather than dropped, a named selection surviving into a later command,
+and `set cartoon_transparency` becoming a modifier rather than a statement.
+
+648 tests green.

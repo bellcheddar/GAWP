@@ -65,4 +65,14 @@ public enum GrammarVocabulary {
     /// ten named quantities. Read from the live table for the same reason as
     /// the rest: a hand-written copy in the prompt would drift.
     public static var measurables: [String] { Vocab.measureKinds }
+
+    /// Measurables whose canonical form carries the definite article.
+    ///
+    /// Exposed for the `.pml` converter, which emitted `measure distance
+    /// between …` and so had its scripts silently dropped by generator ③'s
+    /// cleanliness guard. A hard-coded list in the converter would drift from
+    /// the parser the moment a measurable was added.
+    public static var measurablesTakingArticle: Set<String> {
+        Vocab.articledMeasureKinds
+    }
 }

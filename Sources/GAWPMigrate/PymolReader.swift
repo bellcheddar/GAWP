@@ -149,8 +149,28 @@ public struct PymolReader {
                 } else if b.noun == lastShownNoun, let ent = lastShownEntity {
                     bText = "those \(ent)"
                 }
+                // `the distance`, not `distance`. Per-kind English:
+                // `GrammarVocabulary.articledMeasureKinds` carries the definite
+                // article for singular noun measurements (distance, angle,
+                // dihedral, buried area, radius of gyration, centre of mass)
+                // and not for plural or acronym ones (hydrogen bonds, contacts,
+                // clashes, rmsd) — taken from `SYMMETRY_MAPS.md` §3's own
+                // examples.
+                //
+                // Emitting `measure distance between …` cost generator ③
+                // YIELD rather than correctness: `PymolCorpus` guards with
+                // `guard t.clean`, so an affected script was silently DROPPED
+                // from the corpus instead of entering it with a bad label. The
+                // guard did its job; the converter was quietly lowering task
+                // 3.4's "≥90% of scraped scripts convert cleanly".
+                //
+                // Read from the live table rather than hard-coded, so adding a
+                // measurable cannot reintroduce this.
+                let kind = isHBond ? "hydrogen bonds" : "distance"
+                let article = GrammarVocabulary.measurablesTakingArticle
+                    .contains(kind) ? "the " : ""
                 out.append(Emitted(verb: "measure",
-                                   noun: isHBond ? "hydrogen bonds" : "distance",
+                                   noun: article + kind,
                                    tail: ["between \(a.noun) and \(bText)"]))
 
             case "orient", "zoom", "center", "centre":

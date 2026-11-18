@@ -69,6 +69,10 @@ swift build -c release
 
 .build/release/gawp-cli fetch rcsb 1ubq     # through the audited egress path
 .build/release/gawp-cli fetch rcsb 4hhb --air-gap   # refused, and logged
+
+.build/release/gawp-cli plan "make a figure of the ATP site" > figure.gawp
+#   → a stamped, reviewable script. Needs the planner checkpoint; nothing is
+#     downloaded automatically, because an implicit fetch is unclassified egress.
 ```
 
 `GAWP_SKIP_PERF=1` skips the GPU timing tests, which need the GPU to themselves.
