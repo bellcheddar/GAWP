@@ -4789,3 +4789,33 @@ legitimate sentence, and the grep that reported 40 of 40 selection failures. The
 instrument needs checking as often as the thing it measures.
 
 749 tests green; `ci.sh` green including the signed bundle.
+
+### 2026-11-18 — The script was a log, not the live state
+
+`INTERFACE.md` §3: "**the script IS the live state**". It was not. `hide water`
+updated `SceneState` and the image did not change, because **nothing read the
+styles, colours or hidden set back out**. The script recorded intentions and the
+viewport ignored them.
+
+§1 says nothing changes state without a script line. The converse has to hold
+too, and nobody had written it down: **a script line that changes nothing
+visible makes the script a log.** Every test passed — the scene model recorded
+correctly, the invariant held, the line was written. The claim the whole project
+rests on was false at the last step, and no test could see it because each half
+was right on its own.
+
+`Engine.apply(_:to:)` now reads what the script asserts and applies it:
+`state.hidden` sets visibility, `state.colours` sets palette indices. Resolved
+through `SelectionEngine` from each statement's own object text, so the viewport
+shows **what the script says** rather than what a parallel piece of view state
+remembers — a second interpretation of the script would be a second answer to
+"what is on screen", and the one the user cannot see would win.
+
+Redrawn when the script grows, not only when a structure loads.
+
+That is seven gaps today of one kind: a correct model, a correct test, and
+nothing joining them to a surface. They were found by reading specs against
+code, never by running anything, because **running produced the right answer
+every time** — the answer just never reached the screen.
+
+752 tests green; `ci.sh` green including the signed bundle.

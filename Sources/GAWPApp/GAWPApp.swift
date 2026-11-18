@@ -137,7 +137,8 @@ struct ShellView: View {
                     swiftUIColour(theme.viewportGround).ignoresSafeArea()
                     switch workspace {
                     case .canvas:
-                        CanvasWorkspace(structure: structure, theme: theme)
+                        CanvasWorkspace(structure: structure,
+                                        sceneState: scene.scene, theme: theme)
                     case .script:
                         ScriptWorkspaceView(workspace: script, theme: theme)
                     case .timeline, .sheet:
@@ -493,6 +494,11 @@ struct ChipView: View {
 /// cannot drift from the one the 156 render tests exercise.
 struct CanvasWorkspace: View {
     let structure: Structure?
+    /// What the script currently asserts. **The viewport is a view OF the
+    /// script**, which is the project's central claim — and it was not true:
+    /// `hide water` updated `SceneState` and the image did not change, because
+    /// nothing read the styles, colours or hidden set back out.
+    let sceneState: SceneState
     let theme: Theme
     @State private var engine: Engine? = Engine()
 
@@ -569,6 +575,46 @@ struct CanvasWorkspace: View {
             }
             camera.frame(centre: centre, radius: max(r2.squareRoot(), 1))
         }
+
+        /// Applies what the script asserts: what is hidden, and what colour
+        /// each selection carries.
+        ///
+        /// Resolved through `SelectionEngine` from the statement's own object
+        /// text, so the viewport shows what the SCRIPT says rather than what a
+        /// parallel piece of view state remembers. A second interpretation of
+        /// the script would be a second answer to "what is on screen", and the
+        /// one the user cannot see would win.
+        func apply(_ state: SceneState, to s: Structure) {
+            let engine = SelectionEngine(structure: s)
+            let total = s.atomCount
+            guard total > 0 else { return }
+
+            var visible = [Bool](repeating: true, count: total)
+            var colours = [UInt8](repeating: 0, count: total)
+
+            func atoms(of objectText: String) -> Selection? {
+                guard let st = try? Canon.parse("show \(objectText)"),
+                      let object = st.object,
+                      let sel = try? engine.resolve(object) else { return nil }
+                return sel
+            }
+
+            for key in state.hidden {
+                guard let sel = atoms(of: key) else { continue }
+                for i in 0..<total where sel.contains(i) { visible[i] = false }
+            }
+            for (key, name) in state.colours {
+                guard let sel = atoms(of: key),
+                      let idx = Palette.all.firstIndex(where: { $0.name == name })
+                else { continue }
+                let paletteIndex = UInt8(min(idx + 1, 255))
+                for i in 0..<total where sel.contains(i) {
+                    colours[i] = paletteIndex
+                }
+            }
+            geometry.write(visible: visible)
+            geometry.write(colourIndices: colours)
+        }
     }
 
     var body: some View {
@@ -592,10 +638,23 @@ struct CanvasWorkspace: View {
             // in the chain, and invisible for the same reason as the rest: the
             // models were all correct.
             .onChange(of: structure.map(\.id) ?? "") { _, _ in
-                if let structure { engine.show(structure) }
+                if let structure {
+                    engine.show(structure)
+                    engine.apply(sceneState, to: structure)
+                }
+            }
+            // Every script line redraws. §1: nothing changes state without a
+            // script line, and the converse has to hold too — a script line
+            // that changed nothing visible would make the script a log rather
+            // than the live state.
+            .onChange(of: sceneState.script.count) { _, _ in
+                if let structure { engine.apply(sceneState, to: structure) }
             }
             .onAppear {
-                if let structure { engine.show(structure) }
+                if let structure {
+                    engine.show(structure)
+                    engine.apply(sceneState, to: structure)
+                }
             }
         } else {
             // Honest rather than a blank viewport: a machine with no Metal

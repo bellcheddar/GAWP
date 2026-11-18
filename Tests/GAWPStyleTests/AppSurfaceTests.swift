@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import GAWPGrammar
 @testable import GAWPStyle
 
 @Suite("The app's own surface · INTERFACE.md §7.3 tells 2 and 4")
@@ -624,5 +625,58 @@ struct ViewportLoadTests {
         #expect(src.contains("simd_length_squared"),
                 "the camera uses a box diagonal rather than a bounding sphere")
         #expect(src.contains("r2.squareRoot()"))
+    }
+}
+
+@Suite("The viewport is a view of the script")
+struct ScriptDrivesRenderTests {
+
+    /// **THE PROJECT'S CENTRAL CLAIM, and it was not true.** `hide water`
+    /// updated `SceneState` and the image did not change, because nothing read
+    /// the styles, colours or hidden set back out. The script was a log.
+    ///
+    /// §1 says nothing changes state without a script line. The converse has
+    /// to hold too: a script line that changes nothing visible makes the
+    /// script a record of intentions rather than the live state.
+    @Test("the viewport reads what the script asserts")
+    func scriptReachesTheRender() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("func apply(_ state: SceneState"),
+                "nothing applies the scene state to the geometry")
+        #expect(src.contains("state.hidden"), "hiding does not reach the render")
+        #expect(src.contains("state.colours"),
+                "colour does not reach the render")
+        // Redrawn when the script grows, not only when a structure loads.
+        #expect(src.contains(".onChange(of: sceneState.script.count)"),
+                "a new statement does not redraw")
+    }
+
+    /// Resolved through `SelectionEngine` from the statement's own object text.
+    /// A second interpretation of the script would be a second answer to "what
+    /// is on screen", and the one the user cannot see would win.
+    @Test("selections are resolved by the engine, not re-derived")
+    func oneInterpretation() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("SelectionEngine(structure: s)"))
+        #expect(src.contains("Canon.parse(\"show \\(objectText)\")"),
+                "the view parses selections some other way")
+    }
+
+    /// The model half of the claim, asserted directly: a statement really does
+    /// record what it asserts, so applying it is reading rather than guessing.
+    @Test("SceneState records what each statement asserts")
+    func sceneStateRecordsAssertions() throws {
+        var scene = SceneState()
+        _ = scene.apply(try Canon.parse("hide water"))
+        #expect(scene.hidden.contains("water"),
+                "hiding was not recorded: \(scene.hidden)")
+
+        _ = scene.apply(try Canon.parse("colour the protein in red"))
+        #expect(scene.colours["the protein"] == "red",
+                "colour was not recorded: \(scene.colours)")
+
+        // And the script holds one line per mutation, which is what makes the
+        // redraw trigger trustworthy.
+        #expect(scene.script.count == 2)
     }
 }
