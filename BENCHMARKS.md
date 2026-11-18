@@ -4338,3 +4338,42 @@ with wide margins next to PyMOL's. Now the bounding sphere of the atoms.
 Three figures are committed under `figures/` as the evidence for this gate.
 
 715 tests green.
+
+### 2026-11-18 — The app needed a bundle, and tells 2 and 4 are now structural
+
+**A bare SwiftUI executable is not a macOS app.** `GAWPApp` ran, but with no
+`Info.plist` the window server treated it as a background process and never
+gave it a window — `System Events` did not list it among foreground processes
+at all. That is why §7.3's "re-run this list against the real app" still could
+not be done: there was no window.
+
+`scripts/bundle.sh` packages `GAWP.app` with an `Info.plist`, `LSUIElement`
+false so it owns a window and appears in the Dock, and
+`NSRequiresAquaSystemAppearance` false so it follows the system appearance —
+§7.2's two independently-designed palettes are useless if the app forces one.
+Ad-hoc signed, which is enough locally; a distribution identity is the user's
+decision. After bundling, the app **does** register as a foreground process.
+
+**`screencapture` then failed**: "could not create image from display", which is
+the screen-recording permission or a headless display. So tells 2 and 4 cannot
+be confirmed by *looking* in this session.
+
+They are both about **construction rather than taste**, so they are now asserted
+in the source instead:
+
+- **Tell 2** — no `LinearGradient`, `RadialGradient`, `shadow(` or bevel
+  construct exists anywhere in the app; the chrome is a flat theme fill.
+- **Tell 4** — no `.sheet`, `.alert`, `.confirmationDialog`, `.popover`,
+  `NSAlert`, `NSOpenPanel` or `runModal`; the command bar is the only input.
+
+That is weaker than looking and far stronger than an assurance: **a gradient or
+a modal cannot creep back without failing a test**, which is exactly what §7.3
+warns about — "they creep back one control at a time". A third test asserts the
+app decides nothing the models already decide, including that no bare `padding(12)`
+or 11-point font slips past the grid and the type scale.
+
+**Python tells: seven of eight asserted on every commit**, up from five this
+morning. The remaining item is a visual confirmation of 2 and 4 — a look, not an
+investigation.
+
+718 tests green.

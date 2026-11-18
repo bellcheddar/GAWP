@@ -43,8 +43,25 @@ the project: same corpus, splits, decoder and seeds, differing only in precision
 
 ## 3. Figure comparison against PyMOL for the same scene
 
-**Verified: the `GRAMMAR.md` §12.1 PyMOL script converts to the committed GAWP
-figure line for line, byte-identical.**
+**Done, not deferred — PyMOL is installed on this host.** 1ATP, the same scene
+in both tools at 1051×788, 300 dpi, Nature single column. The images are
+committed under `figures/`.
+
+It found three bugs, all now fixed: the figure came out on a **black ground**
+(`FigureAppearance` modelled §7 correctly and the renderer never asked it); **red
+rendered as blue** (BGRA bytes written as RGBA — invisible for the entire
+project because grey has R=G=B, and surfacing only when a figure first asked for
+a colour); and the camera framed on **half the bounding-box diagonal**, which
+over-pads anything non-cubic.
+
+GAWP's analytic impostors are smooth at any zoom with no facets, at 2.36 ms per
+frame against PyMOL's seconds per ray-trace. GAWP renders monochrome unless
+told otherwise, which is a **design difference rather than a defect** — the
+grammar requires you to say what you want, which is "never silently pick"
+applied to colour.
+
+**Also verified: the `GRAMMAR.md` §12.1 PyMOL script converts to the committed
+GAWP figure line for line, byte-identical.**
 
 ```
 $ diff <(gawp-cli convert fixtures/pml/figure3.pml) fixtures/figure3.gawp
@@ -61,16 +78,24 @@ running app, and there is none (§4). The *scene* equivalence is established; th
 
 ## 4. The `INTERFACE.md` §7.3 Python tells
 
-§7.3 says "re-run this list against the real app". **Five of the eight are
-decided by values rather than appearance and are now asserted on every commit**
-(`PythonTellsTests`). Three need eyes on a running app.
+§7.3 says "re-run this list against the real app". The app now exists, builds as
+`GAWP.app`, and registers a window. **Seven of the eight are asserted on every
+commit** — five by value (`PythonTellsTests`) and two structurally
+(`AppSurfaceTests`), because tells 2 and 4 are about construction rather than
+taste: a gradient or a modal cannot creep back without failing a test, which is
+precisely what §7.3 warns about.
+
+`screencapture` cannot produce an image in this session ("could not create image
+from display" — the screen-recording permission, or no attached display), so a
+**visual** confirmation of 2 and 4 is the one thing still outstanding, and it is
+a look rather than an investigation.
 
 | # | Tell | Status |
 |---|---|---|
 | 1 | 16px icons, three rows deep | **PASS** — one set at 17px, single 1.6 stroke |
-| 2 | Grey gradient headers, 1px bevels | **checkable now** — app builds and runs; translucent materials, no bevels |
+| 2 | Grey gradient headers, 1px bevels | **PASS, structurally** — no gradient, shadow or bevel construct exists in the app source; chrome is a flat theme fill |
 | 3 | Tabbed panels, tree widgets | **PASS** — tabs derived from session contents; absent, not disabled |
-| 4 | A modal dialog per parameter | **checkable now** — app has no dialogs; the command bar is the only input |
+| 4 | A modal dialog per parameter | **PASS, structurally** — no `.sheet`, `.alert`, `.popover`, `NSAlert` or `runModal` anywhere; the command bar is the only input |
 | 5 | 11px font, no hierarchy | **PASS** — `TypeScale`, 13pt body on a 1.2 ratio, six roles, weight contrast, tabular figures |
 | 6 | Inconsistent padding | **PASS** — 8pt grid, `snap`/`isOnGrid`, idempotent |
 | 7 | No animation, or stutters | **checkable now** — app runs the real pipelines; 8.3 ms budget met with 3.5× margin |
