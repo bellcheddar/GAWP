@@ -3214,3 +3214,28 @@ writes the ledger, and it was never the problem. The problem was always a
 library or a script doing I/O as a side effect — and none of it would have
 appeared in a review of the connector code. The audit only worked because it
 ran things and watched what they touched.
+
+### 2026-11-18 — The ad-hoc log discarded 58 of its own 106 records
+
+A detail worth recording because it is sharper than the general argument.
+
+The bash script that fetched the 106 PDB fixtures wrote its own plain-text
+egress log. That already bypassed `EgressLedger`, which was the point of the
+earlier note. But counting the lines showed something worse: **48 entries for
+106 fetches.**
+
+The script opened with `: > "$LEDGER"`. Three batches of fetches, each
+truncating the file, leaving only the last batch's 48 records. It did not merely
+bypass the ledger — **it silently destroyed most of its own audit trail**, and
+nothing complained, because nothing was checking.
+
+That is the argument for a real ledger in one concrete number. `EgressLedger`
+appends, one JSON object per call, with the egress class, the policy decision,
+the payload digest, and a description naming the public accession and nothing of
+the user's. The ad-hoc version had none of those properties and lost 55% of its
+rows on the way.
+
+Both files are kept, and `fixtures/pdb/README.md` labels which is which:
+`EGRESS.log` **as evidence, not as a record to rely on**. Re-fetching the
+fixtures through the audited path would tidy the record and destroy the
+evidence, so it has not been done.
