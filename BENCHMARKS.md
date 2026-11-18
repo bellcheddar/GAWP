@@ -2824,3 +2824,51 @@ which is part of why the fixture set deliberately includes multimers.
 
 **All three items I had wrongly called user-blocked are now closed:** task 3.3's
 volume, the held-out-family population, and the planner checkpoint.
+
+### 2026-11-18 — Round 5 launched: the corpus is the only variable
+
+**A mistake caught first.** The earlier `corpus` runs **reported without
+writing.** That is deliberate design — the CLI requires `--out` so that
+"inspecting the split never writes to disk" — and I had been reading split
+statistics from runs that left `ml/data/phase3/` untouched since 05:55. The
+numbers were real; the training data was still the old corpus. Rewritten with
+`--out`, old corpus backed up first:
+
+```
+wrote train.jsonl            250000 lines
+wrote valid.jsonl             10000 lines
+wrote test.jsonl             164557 lines
+wrote heldout-family.jsonl     1120 lines
+wrote adversarial.jsonl        5000 lines
+LEAKAGE CHECK: clean
+```
+
+The sealed test split more than doubled (78,412 → 164,557), which matters for
+the template-disjoint figure: it was measured on a narrower population before.
+
+**What changed for round 5, and only this:**
+
+| | r4 | r5 |
+|---|---|---|
+| generator ② | 51,600 | **200,000** |
+| grounded entries | 4 | **110** |
+| grounded shapes | 12 | **20** |
+| held-out family | 899 | **1,120** |
+| sealed test | 78,412 | **164,557** |
+
+**Every hyperparameter is held at round 4's value on purpose.** Round 4 passed
+six of seven gates and the seventh closed on decoder wiring rather than model
+capacity, so moving the corpus *and* the schedule together would produce a
+number nobody could attribute. This file's own conclusion is that "every gate
+that moved, moved because of the corpus or the harness" — and the way to confirm
+a claim like that is to move the corpus alone.
+
+**The hypothesis, stated so it can fail.** Round 4's residual errors were
+synonym and pluralisation coverage — `solvent` → `water`, `polymer` →
+`the protein`, `metal` → `metals` — and the adversarial gate passed by **two
+cases out of 700**. If the corpus is the lever, that margin should widen. If it
+does not, the lever is somewhere else, and that is the more valuable finding.
+
+Logging to W&B project `gawp` as run `gawp_qwen3-1.7b_250k_r5` (authorised
+2026-11-17). `ml/data/` and `ml/out/` are git-ignored, so neither the corpus nor
+the adapter enters the repository.
