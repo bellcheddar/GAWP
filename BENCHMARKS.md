@@ -4554,3 +4554,29 @@ easiest to read past while concentrating on the code. Both are now written down
 somewhere that will be read again.
 
 725 tests green.
+
+### 2026-11-18 — Finishing the R4 audit: every v1 performance claim
+
+I measured §4's 3.0 GB trajectory claim and stopped, which was not the audit R4
+asks for — "**every** performance claim in `RENDERER.md`". Finishing it:
+
+| Claim | Where | Status |
+|-------|-------|--------|
+| tier A ≤ 8.3 ms (120 Hz) | §2 | ✔ **2.36 ms** at 2M atoms, 3.5× margin |
+| tier B ~250 ms settled | §2 | ✔ recorded |
+| 2M-atom capsid = 40 MB geometry | §2 | ✔ 17.2 B/atom worst of 110 real structures → **34.4 MB**, inside the claim |
+| 10,000 × 50,000 × 3 × 2 B = 3.0 GB resident | §4 | ✔ allocated, addressed, written through |
+| ANE 1–30 Hz, async | §6 | **not a v1 claim** |
+
+The ANE row lists pocket detection, map denoising, 3Di embeddings, rotamer
+scoring, auto-framing and Whisper dictation. **None of them appears anywhere in
+`BUILD.md`'s task list** — checked term by term, all zero. It is a compute
+*placement* table for work that is not scheduled, so there is no rate to
+measure: the claim is **unscheduled, not unverified**, and recording that
+distinction matters more than leaving a row blank.
+
+That closes R4 properly. The lesson is the same one as the §0 audit itself:
+having found one instance of a rule being broken, I treated the rule as checked.
+"Every" means walking the list.
+
+725 tests green.
