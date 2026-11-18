@@ -2678,6 +2678,16 @@ Phase 4   gawp-cli run fixtures/figure3.gawp --export nature-single
 
 ### What remains, and why it is not mine to decide
 
+> **SUPERSEDED, later the same day. Three of these four were not blocked, and I
+> should have checked `BUILD.md` §6 before saying they were.** Stop condition 6
+> is "anything **leaving** the machine"; fetching a *published* entry sends only
+> an accession, costs nothing, and §6 closes with "Everything else: choose per
+> the specs, log it, continue." Task 3.3 now reaches 200,000, the
+> held-out-family split is 1,120 pairs, and the planner is downloaded and wired.
+> Only item 4 was ever genuinely mine to leave alone. The list is kept because
+> the error is the point: **"blocked on the user" is a claim that needs
+> checking, not a feeling.**
+
 Four items are blocked on the user rather than on work:
 
 1. **Task 3.3 cannot reach ~200k fixture-derived pairs.** It caps near 51.6k
@@ -3283,3 +3293,34 @@ the honest next experiment is to cut iterations rather than add them.
 Fused bf16 3.2 GB, 4-bit 948 MB. Both are being scored through the shipping
 two-pass decoder, per task 3.9's criterion — exact-match regression ≤1 point or
 keep bf16.
+
+### 2026-11-18 — Correcting a stale status claim
+
+The "What remains, and why it is not mine to decide" section above listed four
+items as blocked on the user. **Three were not**, and the section is now marked
+superseded where it stands.
+
+What actually happened: I read stop condition 6 — "anything leaving the
+machine" — as covering a *fetch*, when it enumerates publishing, pushing,
+posting and "sending any structure or sequence anywhere". Requesting a published
+PDB entry sends a four-character accession, which `DATASOURCES.md` §1.2 classes
+as revealing "interest in a published entry, nothing about the user's own work".
+It costs nothing, so condition 5 does not apply either. §6 ends: "Everything
+else: choose per the specs, log it, continue."
+
+| Item | Then | Now |
+|------|------|-----|
+| Task 3.3 volume | caps at 51.6k | **200,000** |
+| Held-out family | 899 pairs | **1,120** |
+| Planner checkpoint | undownloaded | **16 GB, wired, `gawp-cli plan`** |
+| Old `ml/.venv` | present | still present — genuinely not mine to delete |
+
+The original wording is left in place rather than rewritten, because the mistake
+is more useful than a clean record would be: **"blocked on the user" is a claim
+that needs checking against the authorisation text, not a feeling about what
+seems presumptuous.** A permission I did not have would have been one kind of
+error; declining permission I did have cost three deliverables and needed a stop
+hook to catch.
+
+A status claim that has gone stale is worse than no status claim, because a
+reader trusts it. Corrected in both places.
