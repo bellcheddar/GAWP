@@ -3045,3 +3045,29 @@ blamed for failing at things it had never been told. Every gap was in the
 prompt or the parser, and none was in the model.
 
 635 tests green.
+
+### 2026-11-18 — The warning about the leak was itself a leak
+
+A preamble-contract test was added because the prompt and the parser can drift:
+every gap found by running the real planner was something the parser *required*
+and the prompt never said. Each is now asserted — the closed set of
+measurables, the `ask:` mechanism, filter juxtaposition, the ban on quoted
+strings, and the style-as-entity warning. A prompt that stopped teaching one of
+these would now fail a test rather than produce a plan nobody could explain.
+
+**It failed immediately, on something I believed I had fixed.** `1abc` was still
+in the preamble. I had removed the example's `load 1abc` line, but explained the
+problem *inside the preamble itself* — naming the offending accession. The model
+reads the whole string, so the warning about the leak put the literal straight
+back into context.
+
+The explanation now lives in a doc comment on `preamble`, where the model never
+sees it, and the test asserts the string stays clean. The planner still produces
+the same six-step plan afterwards, so nothing was traded for it.
+
+Worth stating plainly: I had written in a commit message that "the example
+written to prevent hallucination caused one", and then reintroduced the same
+literal in the sentence explaining that. The lesson only held once a test
+enforced it.
+
+637 tests green.

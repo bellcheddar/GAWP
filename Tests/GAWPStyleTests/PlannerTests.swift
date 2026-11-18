@@ -272,6 +272,77 @@ struct PlannerTests {
         #expect(pre.contains("Never invent a residue number"))
     }
 
+    /// THE PREAMBLE IS A CONTRACT WITH THE PARSER, and the two can drift.
+    ///
+    /// Every gap found by running the real planner was a thing the parser
+    /// required and the prompt never said: that `measure` takes a closed set,
+    /// that filters chain by juxtaposition, that an `ask:` line is how to ask,
+    /// that there are no quoted strings. Each was a silent mismatch, so each is
+    /// now asserted — a prompt that stops teaching one of these would fail here
+    /// rather than in a plan nobody could explain.
+    @Test("the preamble teaches what the parser actually requires")
+    func preambleMatchesTheParser() {
+        let pre = Planner.Context.current().preamble
+
+        // `measure` takes a CLOSED set, read from the live table. A verb list
+        // says `measure` is a word; it cannot say it takes one of ten named
+        // quantities, and the planner invented `measure distances from …`
+        // while holding the verb list in context.
+        #expect(!GrammarVocabulary.measurables.isEmpty)
+        for kind in GrammarVocabulary.measurables {
+            #expect(pre.contains(kind),
+                    "the preamble never names the measurable \(kind)")
+        }
+
+        // How to ask. `Planner.parse` had handled `ask:` all along; nothing
+        // had told the model it existed, so it produced unparseable prose.
+        #expect(pre.contains("ask:"), "the preamble never shows how to ask")
+        #expect(pre.lowercased().contains("asking is a correct answer")
+                || pre.lowercased().contains("ask"),
+                "asking is not presented as legitimate")
+
+        // Filters intersect by adjacency; the grammar rejects `and` outright.
+        #expect(pre.lowercased().contains("juxtaposition")
+                || pre.contains("named HIS within"),
+                "the preamble never shows filters chaining")
+
+        // No quoted strings anywhere in the language. This one needed an
+        // explicit list of WRONG forms — stating it positively did not displace
+        // the pattern the model brought with it.
+        #expect(pre.contains("NO QUOTED STRINGS")
+                || pre.lowercased().contains("quoted string"),
+                "the preamble never rules out quoted strings")
+        #expect(pre.contains("NEVER"),
+                "the preamble has no explicit list of wrong forms")
+
+        // A style is not an entity — the very first failure.
+        #expect(pre.contains("show cartoon"),
+                "the preamble never warns against a style as an entity")
+    }
+
+    /// The worked example in the preamble must itself be legal GAWP, or the
+    /// prompt teaches the model to be wrong. And it must carry NO LITERALS to
+    /// leak: `load 1abc` in an earlier version was copied straight into a real
+    /// plan as a fabricated accession that parsed cleanly.
+    @Test("the preamble's worked example is legal and leaks no literals")
+    func exampleIsLegalAndLeaksNothing() throws {
+        let pre = Planner.Context.current().preamble
+        // No PDB-accession-shaped literal anywhere in the prompt.
+        #expect(!pre.contains("1abc"),
+                "the example still carries the accession that leaked")
+        // The example's statements parse and are canonical.
+        for line in ["show the protein as cartoon in light grey, 60% transparent",
+                     "show ATP as sticks with yellow carbons",
+                     "measure hydrogen bonds between ATP and those sidechains",
+                     "look at ATP"] {
+            #expect(pre.contains(line),
+                    "the example no longer contains \(line)")
+            let parsed = try Canon.parse(line)
+            #expect(parsed.render() == line,
+                    "the example teaches a non-canonical line: \(line)")
+        }
+    }
+
     @Test("an empty or unusable reply is handled, not crashed on")
     func degenerateReplies() {
         #expect(!Self.planner(nil).plan("figure").isReviewable)

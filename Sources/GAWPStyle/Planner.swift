@@ -89,6 +89,21 @@ public struct Planner: Sendable {
         /// well as its vocabulary: it must not invent residue numbers, because
         /// §2 job ② exists precisely so that no model is asked to recall
         /// domain facts.
+        /// The prompt the planner is given.
+        ///
+        /// **Nothing in this string may contain a concrete accession, residue
+        /// number, chain id or ligand code that is not part of a legal worked
+        /// example.** A few-shot prompt leaks its literals: an earlier version
+        /// ended its example with `load 1abc`, and the planner copied that
+        /// accession into a real plan — a fabricated identifier that parsed
+        /// cleanly and would have loaded the wrong protein.
+        ///
+        /// The first fix removed the example's `load` line but explained the
+        /// problem *inside the preamble*, naming the offending accession. That
+        /// put it straight back into the model's context: the warning about the
+        /// leak was itself a leak. The explanation therefore lives here, in a
+        /// comment the model never sees, and `exampleIsLegalAndLeaksNothing`
+        /// asserts the string stays clean.
         public var preamble: String {
             """
             You plan multi-step protein figures as GAWP canonical English.
@@ -184,11 +199,10 @@ public struct Planner: Sendable {
             of guessing.
 
             Do not emit a `load` step at all unless the request names a
-            specific structure. The example above deliberately has none: when
-            it did, the planner copied the example's own `1abc` into a real
-            plan — a FABRICATED ACCESSION that parsed cleanly and would have
-            loaded the wrong protein. A few-shot example leaks its literals,
-            so this one carries none to leak.
+            specific structure. The example above deliberately has none, because
+            a few-shot example leaks its literals: an accession written here
+            would be copied into a real plan, where it would parse cleanly and
+            load the wrong protein.
             """
         }
     }
