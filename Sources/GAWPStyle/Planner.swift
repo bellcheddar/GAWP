@@ -134,8 +134,36 @@ public struct Planner: Sendable {
               label something    `label the pocket`          (takes no `as`)
               distances          `5 Å`                       (NOT `5.0 Å`, not `angstroms`)
 
-            There are NO QUOTED STRINGS anywhere in the language. A name is
-            bare words, introduced by `call that`.
+            NEVER write any of these. Each is a mistake the planner has
+            actually made, and the grammar rejects all of them:
+
+              label X as "Y"      ← there are NO QUOTED STRINGS in the language
+              label X as Y        ← `label` takes no `as` at all
+              show cartoon        ← a style is not an entity
+              5.0 Å               ← write `5 Å`
+              measure distances…  ← `measure` takes only the kinds listed above
+
+            A name is bare words, introduced by `call that`. To label
+            something, name the thing: `label residue 450`, `label the pocket`.
+
+            FILTERS CHAIN BY JUXTAPOSITION. They intersect by sitting next to
+            each other — there is no `and`, no `that`, no `that are`:
+
+              select residues named HIS within 3 Å of metals     ← right
+              select residues named HIS that are within 3 Å …    ← wrong
+              select residues named HIS and within 3 Å …         ← wrong
+
+            IF YOU NEED A FACT YOU DO NOT HAVE, ASK. Write a single line
+            beginning `ask:` and nothing else:
+
+              ask: which residues form the catalytic triad?
+
+            Asking is a CORRECT answer, not a failure. A plan that guesses a
+            residue number is worse than no plan, because it looks right and is
+            not. Phrases like "the active site", "the catalytic triad" or "the
+            binding pocket" are not grammar — they are facts about a particular
+            structure. Either express them as a filter you can actually write
+            (`within 4.5 Å of ATP`) or ask.
 
             A NAME MUST BE DEFINED BEFORE IT IS USED, in an earlier step. Steps
             run in order, so this is wrong:

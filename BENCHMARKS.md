@@ -2997,3 +2997,51 @@ request. A test that proved the live path would be a test that violated R7, so
 the live demonstration lives here instead.
 
 635 tests green.
+
+### 2026-11-18 — The planner asks rather than invents
+
+Driving the real planner through harder requests produced the behaviour that
+matters most, and it is worth recording as evidence rather than intent.
+
+**"highlight the catalytic triad"** → `needsFact("which residues form the
+catalytic triad?")`
+
+No script, no guess. The catalytic triad is a **fact about a particular
+structure**, not a thing the grammar can express, and the only honest responses
+are a filter that can actually be written or a question. This is the
+silent-wrong-answer failure mode §6 gates to zero, arriving in the planner
+rather than the translator, and it refused.
+
+**"colour the two zinc-binding histidines"** →
+
+```
+select residues named HIS within 4 Å of metal
+call that the zinc-binding histidines
+colour the zinc-binding histidines in red
+```
+
+Reviewable, with one normalisation reported. Note what it did and did not do:
+it chose 4 Å, which is a **parameter** a reviewer can see and change, and it did
+not fabricate two residue numbers. The request said *two* and the plan does not
+assert there are two — correctly, since it cannot know.
+
+Three further prompt gaps closed, each found by running rather than reasoning:
+
+- **`label X as "Y"` kept appearing** even though the preamble said there are no
+  quoted strings. A rule buried in prose was not enough; it took an explicit
+  **NEVER list** of the exact wrong forms. Stating a prohibition positively
+  ("names are bare words") did not displace a pattern the model brought with it.
+- **Filters chain by juxtaposition.** It wrote `residues named HIS that are
+  within 3 Å of metal`; the grammar intersects filters by adjacency and rejects
+  `and` outright (§5.2: "build complex logic as named steps"). The prompt never
+  said so.
+- **How to ask was never specified.** The preamble told it to ask instead of
+  guessing without saying that an `ask:` line is the mechanism — so it produced
+  unparseable prose instead. `Planner.parse` had handled `ask:` all along;
+  nothing had told the model it existed.
+
+That last one is the pattern of this whole exercise: the planner kept being
+blamed for failing at things it had never been told. Every gap was in the
+prompt or the parser, and none was in the model.
+
+635 tests green.
