@@ -569,3 +569,60 @@ struct StructureLoadingTests {
         #expect(src.contains("static func ribbon(for s: Structure)"))
     }
 }
+
+@Suite("The loaded structure reaches the viewport")
+struct ViewportLoadTests {
+
+    /// The load path set the badge and the ribbon and stopped. A structure
+    /// opened and **the viewport stayed empty** — the last link in the chain,
+    /// invisible for the same reason as every other gap today: the models were
+    /// all correct, and nothing connected them.
+    @Test("loading a structure rebuilds the viewport's geometry")
+    func viewportFollowsTheLoad() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("func show(_ s: Structure)"),
+                "the engine cannot be given a structure")
+        #expect(src.contains("CanvasWorkspace(structure:"),
+                "the canvas does not receive the loaded structure")
+        #expect(src.contains("engine.show(structure)"),
+                "nothing hands the structure to the engine")
+        // Both on change and on appear: switching to Canvas after loading must
+        // show the structure, not an empty viewport waiting for a second load.
+        #expect(src.contains(".onChange(of: structure"))
+        #expect(src.contains(".onAppear"))
+    }
+
+    /// ONE STRUCTURE, ONE SOURCE OF TRUTH. The canvas, the badge and the ribbon
+    /// are views *of* the loaded structure; separate copies are how they end up
+    /// disagreeing about what is on screen, which is the worst kind of
+    /// disagreement in a tool whose entire claim is that the figure matches the
+    /// script.
+    @Test("the structure is held once and shared")
+    func oneSourceOfTruth() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("@State private var structure: Structure?"))
+        // Exactly ONE declaration, counted rather than matched: the first
+        // version asserted the presence of `@State private var structure:
+        // Structure?` and the absence of `var structure: Structure`, which the
+        // former contains. Substring matching cannot express "only one", so
+        // count them — the fourth imprecise source scan today, and the same
+        // lesson each time.
+        let declarations = src.components(separatedBy: "var structure: Structure")
+            .count - 1
+        let why = "\(declarations) declarations of the structure; "
+                + "the engine likely keeps its own copy"
+        #expect(declarations == 1, "\(why)")
+    }
+
+    /// The camera frames the atoms' bounding sphere, not half the box
+    /// diagonal — the same correction the export path needed, for the same
+    /// reason: a protein is not a cube, and half the diagonal over-pads it
+    /// into a small subject with wide margins.
+    @Test("the camera frames the atoms, not the box")
+    func cameraFramesTheAtoms() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("simd_length_squared"),
+                "the camera uses a box diagonal rather than a bounding sphere")
+        #expect(src.contains("r2.squareRoot()"))
+    }
+}

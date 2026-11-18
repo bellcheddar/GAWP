@@ -4758,3 +4758,34 @@ screen under a new name, which would be a plausible wrong answer of the worst
 kind: the badge would assert the wrong provenance for everything on screen.
 
 746 tests green; `ci.sh` green including the signed bundle.
+
+### 2026-11-18 — The last link: the structure reaches the viewport
+
+The load path set the badge and the ribbon and stopped. A structure opened and
+**the viewport stayed empty** — the last link in a chain of gaps that were all
+invisible for the same reason: every model was correct, and nothing connected
+them.
+
+`Engine.show(_:)` rebuilds the GPU buffers from the loaded structure and frames
+the camera on the **atoms' bounding sphere, not half the box diagonal** — the
+same correction the export path needed earlier today, for the same reason: a
+protein is not a cube, and half the diagonal over-pads it into a small subject
+with wide margins. Wired on change *and* on appear, so switching to Canvas after
+loading shows the structure rather than an empty viewport waiting for a second
+load.
+
+The structure is held **once**, in the shell. The canvas, the badge and the
+ribbon are views *of* it. Separate copies are how they end up disagreeing about
+what is on screen, which is the worst kind of disagreement in a tool whose
+entire claim is that the figure matches the script.
+
+**My test for that was wrong, and in a way worth recording.** It asserted the
+presence of `@State private var structure: Structure?` and the *absence* of
+`var structure: Structure` — which the former contains, so the two assertions
+contradicted each other. Substring matching cannot express "only one"; it
+counts them now. That is the **fourth** imprecise source scan today, after the
+test that matched its own documentation, the banned phrase that caught a
+legitimate sentence, and the grep that reported 40 of 40 selection failures. The
+instrument needs checking as often as the thing it measures.
+
+749 tests green; `ci.sh` green including the signed bundle.

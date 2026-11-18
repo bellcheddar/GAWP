@@ -27,6 +27,7 @@ import GAWPStyle
 import GAWPData
 import GAWPRender
 import Metal
+import simd
 import QuartzCore
 import ImageIO
 import UniformTypeIdentifiers
@@ -115,8 +116,10 @@ struct ShellView: View {
     /// `ANNOTATION.md` §9's track ribbon. Modelled by task 4.10 and never
     /// drawn — the fifth view-shaped gap, found the same way as the other four.
     @State private var ribbon: AnnotationRibbon?
-    /// Bumped when a structure loads, so the canvas rebuilds its geometry.
-    @State private var engineGeneration = 0
+    /// The loaded structure. Held here because the canvas, the badge and the
+    /// ribbon are all views OF it — keeping separate copies is how they end up
+    /// disagreeing about what is on screen.
+    @State private var structure: Structure?
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: Theme {
@@ -133,7 +136,8 @@ struct ShellView: View {
                 ZStack(alignment: .topLeading) {
                     swiftUIColour(theme.viewportGround).ignoresSafeArea()
                     switch workspace {
-                    case .canvas: CanvasWorkspace(theme: theme)
+                    case .canvas:
+                        CanvasWorkspace(structure: structure, theme: theme)
                     case .script:
                         ScriptWorkspaceView(workspace: script, theme: theme)
                     case .timeline, .sheet:
@@ -206,7 +210,7 @@ struct ShellView: View {
         }
         structureName = accession.uppercased()
         contents.hasStructure = true
-        engineGeneration += 1
+        self.structure = structure
         ribbon = Self.ribbon(for: structure)
     }
 
@@ -488,6 +492,7 @@ struct ChipView: View {
 /// so there is exactly one copy of the draw sequence, and the on-screen one
 /// cannot drift from the one the 156 render tests exercise.
 struct CanvasWorkspace: View {
+    let structure: Structure?
     let theme: Theme
     @State private var engine: Engine? = Engine()
 
@@ -498,7 +503,7 @@ struct CanvasWorkspace: View {
     final class Engine {
         let host: MetalLayerHost
         let renderer: ImpostorRenderer
-        let geometry: GPUGeometry
+        var geometry: GPUGeometry
         var camera: Camera
 
         init?() {
@@ -529,6 +534,41 @@ struct CanvasWorkspace: View {
             self.geometry = g
             self.camera = cam
         }
+
+        /// Rebuilds the GPU buffers from a newly loaded structure, and frames
+        /// the camera on what is actually there rather than on the origin.
+        func show(_ s: Structure) {
+            let attrs = s.renderAttributes()
+            guard attrs.atomCount > 0,
+                  let g = try? GPUGeometry(device: renderer.device,
+                                           atomCount: attrs.atomCount)
+            else { return }
+            let pr = g.positionRadius.contents()
+                .bindMemory(to: Float.self, capacity: attrs.atomCount * 4)
+            var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+            var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+            for (i, v) in attrs.positionRadius.enumerated() {
+                pr[i * 4] = v.x; pr[i * 4 + 1] = v.y
+                pr[i * 4 + 2] = v.z; pr[i * 4 + 3] = v.radius
+                lo = simd_min(lo, SIMD3(v.x, v.y, v.z))
+                hi = simd_max(hi, SIMD3(v.x, v.y, v.z))
+            }
+            g.write(colourIndices: attrs.colourIndex)
+            g.write(visible: (0..<attrs.atomCount).map {
+                attrs.visible.contains($0)
+            })
+            geometry = g
+            let centre = (lo + hi) * 0.5
+            // The bounding sphere of the ATOMS, not of the box — the same
+            // correction the export path needed, for the same reason: a
+            // protein is not a cube and half the diagonal over-pads it.
+            var r2: Float = 0
+            for v in attrs.positionRadius {
+                let d = SIMD3(v.x, v.y, v.z) - centre
+                r2 = max(r2, simd_length_squared(d))
+            }
+            camera.frame(centre: centre, radius: max(r2.squareRoot(), 1))
+        }
     }
 
     var body: some View {
@@ -545,6 +585,18 @@ struct CanvasWorkspace: View {
                                              Double(g.b), 1))
             }
             .ignoresSafeArea()
+            // THE LOADED STRUCTURE REACHES THE VIEWPORT.
+            //
+            // The load path set the badge and the ribbon and stopped there, so
+            // a structure opened and the viewport stayed empty — the last link
+            // in the chain, and invisible for the same reason as the rest: the
+            // models were all correct.
+            .onChange(of: structure.map(\.id) ?? "") { _, _ in
+                if let structure { engine.show(structure) }
+            }
+            .onAppear {
+                if let structure { engine.show(structure) }
+            }
         } else {
             // Honest rather than a blank viewport: a machine with no Metal
             // device is a real case on a VM or over screen sharing.
