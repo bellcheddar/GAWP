@@ -387,3 +387,62 @@ struct ArchitectureTests {
                 "one frame is not a trajectory")
     }
 }
+
+@Suite("INTERFACE.md §2 — the Canvas shell's furniture")
+struct CanvasFurnitureTests {
+
+    /// §2 names four things beyond the viewport: the tool rail, a transient
+    /// glass inspector top right, a scale bar bottom right, and a structure
+    /// badge top left. **Only the rail existed.**
+    ///
+    /// `InspectorState` had modelled the inspector since task 2.14, including
+    /// the property that matters — an empty selection takes the same path as
+    /// dismissing, "so there is no way to have it open over nothing". Nothing
+    /// drew it. That is the fourth view-shaped gap today, and they all look
+    /// identical from the test suite: the model is right, tested and passing.
+    @Test("the shell draws the inspector, badge and scale bar")
+    func furnitureExists() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("struct InspectorView"), "no transient inspector")
+        #expect(src.contains("struct StructureBadge"), "no structure badge")
+        #expect(src.contains("struct ScaleBar"), "no scale bar")
+        // Drawn over the viewport, not docked beside it — §2: "no docked panel
+        // stack".
+        #expect(src.contains("ZStack(alignment: .topLeading)"))
+    }
+
+    /// The inspector must be driven by the MODEL's visibility, not by a
+    /// separate boolean the view keeps. Two sources of truth for "is it open"
+    /// is how it ends up open over an empty selection.
+    @Test("the inspector's visibility comes from InspectorState")
+    func inspectorFollowsTheModel() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("inspector.isVisible"))
+        #expect(src.contains("inspector.dismiss()"))
+
+        // And the model's own rule: an empty selection hides it.
+        var s = InspectorState()
+        s.selectionChanged(subject: "A:45–52", detail: "7 residues")
+        #expect(s.isVisible)
+        s.selectionChanged(subject: nil)
+        #expect(!s.isVisible, "an empty selection left the inspector open")
+        s.selectionChanged(subject: "")
+        #expect(!s.isVisible, "an empty subject left the inspector open")
+    }
+
+    /// R2 again: the badge says "no structure" rather than rendering blank,
+    /// because an empty badge is indistinguishable from a badge that failed.
+    @Test("the badge is loud when nothing is loaded")
+    func badgeIsLoudWhenEmpty() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("no structure"))
+    }
+
+    /// §2: the rail is "the seven things reached for constantly" at 47px —
+    /// both numbers from the spec, both read from the model.
+    @Test("the rail is seven tools at the spec's width")
+    func railMatchesTheSpec() {
+        #expect(Shell.Tool.allCases.count == 7)
+        #expect(Shell.toolRailWidth == 47)
+    }
+}

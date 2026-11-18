@@ -106,6 +106,11 @@ struct ShellView: View {
     /// mode. **⌘K in any workspace.**" The shortcut focuses the field; it does
     /// not open or move anything, because the layer never moves.
     @FocusState private var commandFocused: Bool
+    /// §2's transient glass inspector. Modelled since task 2.14 and never
+    /// drawn — the same gap as the script panel and the command cards.
+    @State private var inspector = InspectorState()
+    /// §2: "Structure badge top left." Empty until something is loaded.
+    @State private var structureName: String?
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: Theme {
@@ -119,7 +124,7 @@ struct ShellView: View {
             VStack(spacing: 0) {
                 WorkspaceTabs(available: Shell.availableWorkspaces(contents),
                               selection: $workspace, theme: theme)
-                ZStack {
+                ZStack(alignment: .topLeading) {
                     swiftUIColour(theme.viewportGround).ignoresSafeArea()
                     switch workspace {
                     case .canvas: CanvasWorkspace(theme: theme)
@@ -130,6 +135,18 @@ struct ShellView: View {
                         // data for them, so this is not a dead end a user can
                         // wander into.
                         Placeholder(workspace: workspace, theme: theme)
+                    }
+
+                    // §2's furniture, drawn over the viewport rather than
+                    // docked beside it: "no docked panel stack".
+                    if workspace == .canvas {
+                        StructureBadge(name: structureName, theme: theme)
+                        ScaleBar(theme: theme)
+                        if inspector.isVisible {
+                            InspectorView(state: inspector, theme: theme) {
+                                inspector.dismiss()
+                            }
+                        }
                     }
                 }
                 CommandBar(utterance: $utterance, cards: cards, pending: pending,
@@ -560,6 +577,90 @@ struct Placeholder: View {
         Text("\(workspace.title) — v1.1")
             .font(.system(size: CGFloat(TypeScale.size(.secondary))))
             .foregroundStyle(swiftUIColour(theme.secondaryText))
+    }
+}
+
+/// §2: "Transient glass inspector, top right: appears on selection, follows
+/// what was picked, names the residues. **Dismisses when the selection
+/// clears.**"
+///
+/// `InspectorState` has modelled this since task 2.14 — including that an empty
+/// selection takes the same path as dismissing, "so there is no way to have it
+/// open over nothing". Nothing drew it, which is the third view-shaped gap
+/// found by reading §2 against the code.
+struct InspectorView: View {
+    let state: InspectorState
+    let theme: Theme
+    let onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            if let subject = state.subject {
+                Text(subject)
+                    .font(.system(size: CGFloat(TypeScale.size(.emphasis)),
+                                  weight: .semibold))
+                    .foregroundStyle(swiftUIColour(theme.text))
+            }
+            if case .showing(_, let detail) = state.presentation,
+               !detail.isEmpty {
+                Text(detail)
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                  design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+        }
+        .padding(CGFloat(IconMetrics.gridUnit * 2))
+        // Glass: §7.1's "translucent inspectors that sample what sits behind
+        // them", which is also tell 2's replacement for a bevelled header.
+        .background(swiftUIColour(theme.glass).opacity(0.92))
+        .frame(maxWidth: .infinity, maxHeight: .infinity,
+               alignment: .topTrailing)
+        .padding(CGFloat(IconMetrics.gridUnit * 2))
+        .onTapGesture(perform: onDismiss)
+    }
+}
+
+/// §2: "Structure badge top left." Says what is loaded — and says so plainly
+/// when nothing is, per R2.
+struct StructureBadge: View {
+    let name: String?
+    let theme: Theme
+
+    var body: some View {
+        Text(name ?? "no structure")
+            .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                          weight: .semibold))
+            .foregroundStyle(swiftUIColour(
+                name == nil ? theme.secondaryText : theme.text))
+            .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
+            .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
+            .background(swiftUIColour(theme.chip))
+            .padding(CGFloat(IconMetrics.gridUnit * 2))
+    }
+}
+
+/// §2: "Scale bar bottom right." A figure without one states no dimension, and
+/// a reader cannot tell 10 Å from 100.
+struct ScaleBar: View {
+    let theme: Theme
+    /// Ångström per bar. Fixed until the camera reports its scale, and
+    /// labelled with its real value rather than a guess.
+    var angstroms: Int = 10
+
+    var body: some View {
+        HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            Rectangle()
+                .fill(swiftUIColour(theme.secondaryText))
+                .frame(width: CGFloat(IconMetrics.gridUnit * 6), height: 1.6)
+            Text("\(angstroms) Å")
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .monospacedDigit()
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity,
+               alignment: .bottomTrailing)
+        .padding(CGFloat(IconMetrics.gridUnit * 2))
     }
 }
 

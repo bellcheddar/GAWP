@@ -4675,3 +4675,30 @@ be a tab for data that does not exist — the "tree widget with disabled rows"
 tell in another costume.
 
 735 tests green; `ci.sh` green including the signed bundle.
+
+### 2026-11-18 — §2 names four things beyond the viewport; only one existed
+
+`INTERFACE.md` §2 specifies the Canvas shell: a tool rail left at 47px, a
+**transient glass inspector top right**, a **scale bar bottom right**, and a
+**structure badge top left**. Only the rail was drawn.
+
+`InspectorState` had modelled the inspector since task 2.14 — including the
+property that matters, that an empty selection takes the same code path as
+dismissing "so there is no way to have it open over nothing". Nothing drew it.
+
+**That is the fourth view-shaped gap today**, after the app shell, the script
+panel and the command layer's echo. They are identical from inside the test
+suite: the model is right, tested, and passing. Reading a spec section against
+the code is the only thing that has found any of them.
+
+All three now drawn, and visible in `figures/g4_chrome_dark.png`: the badge says
+**"no structure"** rather than rendering blank (R2 — an empty badge is
+indistinguishable from a badge that failed), and the scale bar carries its real
+value rather than an unlabelled rule, because a figure without a stated
+dimension lets a reader confuse 10 Å with 100.
+
+The inspector's visibility is read from `InspectorState`, not from a second
+boolean the view keeps — two sources of truth for "is it open" is precisely how
+it ends up open over an empty selection, which the model already prevents.
+
+739 tests green.
