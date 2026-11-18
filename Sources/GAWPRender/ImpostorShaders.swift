@@ -132,7 +132,21 @@ public enum ImpostorShaders {
     struct FragmentOut {
         float4 colour [[color(0)]];
         uint   atomID [[color(1)]];
-        float  depth  [[depth(any)]];
+        // CONSERVATIVE depth, not [[depth(any)]].
+        //
+        // Writing arbitrary depth disables early-Z, so every fragment of every
+        // occluded impostor runs the full ray-sphere solve before the depth
+        // test can reject it. On a 2M-atom scene that is most of the work.
+        //
+        // `greater` is a promise that the shader never writes a depth NEARER
+        // than the rasterised fragment's, which lets the hardware keep early-Z.
+        // The promise holds by construction because the vertex shader places
+        // the quad at the sphere's NEAR surface: every intersection is at or
+        // behind that plane, so the written depth is always >= the
+        // interpolated one. The two choices are load-bearing together — move
+        // the quad back to the centre and this attribute becomes a lie that
+        // manifests as missing pixels.
+        float  depth  [[depth(greater)]];
     };
 
     fragment FragmentOut impostor_fragment(

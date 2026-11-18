@@ -322,3 +322,48 @@ Three renderer bugs the acceptance tests caught, none of which failed loudly:
 3. **The quad sat at the sphere's centre depth**, so the tight near/far planes
    that `Camera.frame` sets to preserve depth precision clipped it away even
    when the surface was inside them. Two correct features fighting.
+
+### 2026-11-17 — Phase 2 task 2.16: the §9 raster line, measured
+
+Host is an **M2 Ultra**; `RENDERER.md` §9 states its budget for an M3 Ultra, so
+the comparison is not like for like and is reported as measured rather than
+adjusted.
+
+GPU time for the render pass alone, from the command buffer's own timestamps.
+Excludes presentation, SSAO and UI composite — right for isolating the §9 raster
+line, wrong for claiming an end-to-end frame rate.
+
+| Atoms @ 1920×1080 | before early-Z | **after early-Z** | atoms/ms |
+|---|---|---|---|
+| 100k | 0.88 ms | — | 113k |
+| 500k | 1.62 ms | — | 308k |
+| 1M | 2.46 ms | — | 407k |
+| **2M, filled sphere** | 3.92 ms | **2.05 ms** | **973k** |
+| **2M, capsid shell** | 3.31 ms | **2.13 ms** | 938k |
+
+**A 1.9× speedup, found by building the benchmark.** The fragment shader
+declared `[[depth(any)]]`, which disables early-Z: every fragment of every
+occluded impostor ran the full ray–sphere solve before the depth test could
+reject it, and on a 2M-atom scene that is most of the work. Declaring
+`[[depth(greater)]]` restores early-Z.
+
+The promise that attribute makes — never write a depth nearer than the
+rasterised fragment's — holds *because* the quad was already moved to the
+sphere's near surface to fix the clipping bug. The two choices are load-bearing
+together: move the quad back to the centre and the attribute becomes a lie that
+shows up as missing pixels. All 15 impostor correctness tests pass unchanged
+after the change, including the silhouette, depth-hemisphere and occlusion ones.
+
+Overdraw turned out to matter less than expected: a filled sphere and a hollow
+shell differ by only ~15% after the fix (2.05 vs 2.13 ms), so the cost is
+dominated by per-atom vertex and setup work rather than by stacked fragments.
+
+**Against §9.** The line budgets ~1.5 ms; this measures **2.05 ms**, 37% over,
+on slower hardware than specified. The frame-level condition G2 actually gates
+on is comfortably met: 2M atoms at 2.05 ms leaves about 6 ms of the 8.3 ms
+budget, and an atoms-only frame (raster + SSAO + UI ≈ 3.55 ms) implies ~280 Hz
+against G2's 96 Hz floor.
+
+**G2 is not closeable yet** — SSAO, transparency and the UI composite are tasks
+2.12–2.14 and are not built, so the remaining §9 lines are unmeasured. What is
+established is that the largest line fits with headroom.

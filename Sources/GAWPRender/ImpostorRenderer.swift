@@ -159,6 +159,59 @@ public final class ImpostorRenderer {
                      ids: ids, depth: depth)
     }
 
+    /// Renders without reading the pixels back, and returns the GPU time for
+    /// the pass in milliseconds. The readback is excluded deliberately: it is a
+    /// test convenience, not part of a frame, and on a 1920x1080 target it
+    /// costs more than the raster it would be measuring.
+    func renderTimed(geometry: GPUGeometry, camera: Camera,
+                     width: Int, height: Int) throws -> Double {
+        let colourTex = try texture(Self.colourFormat, width, height,
+                                    usage: [.renderTarget])
+        let idTex = try texture(Self.idFormat, width, height, usage: [.renderTarget])
+        let depthTex = try texture(Self.depthFormat, width, height,
+                                   usage: [.renderTarget])
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = colourTex
+        pass.colorAttachments[0].loadAction = .clear
+        // `dontCare` so the measurement is the raster, not a store of 8 MB of
+        // pixels nothing will read.
+        pass.colorAttachments[0].storeAction = .dontCare
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1)
+        pass.colorAttachments[1].texture = idTex
+        pass.colorAttachments[1].loadAction = .clear
+        pass.colorAttachments[1].storeAction = .dontCare
+        pass.depthAttachment.texture = depthTex
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.storeAction = .dontCare
+        pass.depthAttachment.clearDepth = 1.0
+
+        var uniforms = CameraUniforms(camera: camera, width: width, height: height)
+        guard let cmd = queue.makeCommandBuffer(),
+              let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
+            throw RenderError.noCommandQueue
+        }
+        enc.setRenderPipelineState(pipeline)
+        enc.setDepthStencilState(depthState)
+        enc.setVertexBuffer(geometry.positionRadius, offset: 0, index: 0)
+        enc.setVertexBuffer(geometry.colourIndex, offset: 0, index: 1)
+        enc.setVertexBuffer(geometry.visibility, offset: 0, index: 2)
+        enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
+                           index: 3)
+        enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
+        enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
+                             index: 3)
+        enc.setFragmentTexture(palette, index: 0)
+        if geometry.atomCount > 0 {
+            enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
+                               vertexCount: 4, instanceCount: geometry.atomCount)
+        }
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+        if let e = cmd.error { throw RenderError.gpu(String(describing: e)) }
+        return (cmd.gpuEndTime - cmd.gpuStartTime) * 1000
+    }
+
     private func texture(_ format: MTLPixelFormat, _ w: Int, _ h: Int,
                          usage: MTLTextureUsage) throws -> MTLTexture {
         let d = MTLTextureDescriptor()

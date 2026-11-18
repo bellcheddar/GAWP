@@ -3,6 +3,7 @@ import GAWPGrammar
 import GAWPMigrate
 import GAWPData
 import GAWPStyle
+import GAWPRender
 
 // gawp-cli — headless driver (BUILD.md task 1.15).
 // Subcommands: canon, parse, run, convert, bench, --version
@@ -31,6 +32,7 @@ func usage() -> Never {
       measure <file> <kind> <A> [<B>]   §3 measurement with frozen criteria
       palette                  print the OKLCH palette (STYLE.md §1)
       ramps                    print every ramp with its legend (STYLE.md §4)
+      bench [atoms]            measure the RENDERER.md §9 raster line
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
@@ -429,6 +431,27 @@ do {
         }
         print("Rule ①: sequential ramps must be monotonic in perceived lightness.")
         print("`rainbow` is the counter-example, which is why it is never a default.")
+
+    case "bench":
+        let counts = rest.compactMap { Int($0) }
+        let sizes = counts.isEmpty ? [100_000, 500_000, 1_000_000, 2_000_000] : counts
+        print("RENDERER.md §9 — impostor raster, GPU time for the pass alone")
+        print("(excludes presentation, SSAO and UI composite; see Benchmark.swift)")
+        print("")
+        for n in sizes {
+            let filled = try RenderBenchmark.impostorRaster(
+                atoms: n, width: 1920, height: 1080, frames: 30,
+                label: "filled sphere")
+            print("  " + filled.line)
+        }
+        print("")
+        print("§9's named case is a capsid, which is a SHELL — far less overdraw:")
+        for n in sizes {
+            let shell = try RenderBenchmark.impostorRaster(
+                atoms: n, width: 1920, height: 1080, frames: 30,
+                label: "capsid shell ", shell: true)
+            print("  " + shell.line)
+        }
 
     case "diff":
         guard let path = rest.first else { usage() }
