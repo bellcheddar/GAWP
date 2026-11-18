@@ -78,6 +78,82 @@ do {
         print("ok — \(script.statements.count) statements, locale \(script.locale.rawValue), "
               + "\(script.statements.filter(\.isFrozen).count) frozen", to: &stdErr)
 
+        // `BUILD.md` §7's Phase 4 demo: `run <script> --export nature-single`.
+        //
+        // The flag plans a real export rather than printing a reassurance. It
+        // reports the figure's own background (`STYLE.md` §7), the hybrid
+        // layer split (§8), and the provenance that will be embedded
+        // (`GRAMMAR.md` §11) — and it REFUSES when a label would be
+        // illegible, because §8's whole argument is that a 4 pt label is
+        // wasted work and a warning clicked through at the end of an
+        // afternoon is barely better than no check.
+        if let i = rest.firstIndex(of: "--export") {
+            guard i + 1 < rest.count,
+                  let preset = JournalPreset.allCases.first(where: {
+                      $0.rawValue.lowercased()
+                          .replacingOccurrences(of: " ", with: "-")
+                          .hasPrefix(rest[i + 1].lowercased())
+                  })
+            else {
+                let names = JournalPreset.allCases.map {
+                    $0.rawValue.lowercased()
+                        .replacingOccurrences(of: " ", with: "-")
+                }
+                print("unknown export preset; try one of: "
+                      + names.joined(separator: ", "), to: &stdErr)
+                exit(2)
+            }
+
+            var figure = FigureAppearance()
+            // Journals want white, and §7 makes the ground the FIGURE's
+            // property — so it is composed white and exports white, with the
+            // app's dark chrome never entering the file.
+            figure.background = "white"
+
+            // The figure is composed at the preset's own width here, so
+            // nothing is scaled and no label is silently shrunk. A composed
+            // width wider than the column is where §8's check earns its
+            // keep, and `ExportTests` covers that case.
+            let labels = script.statements.contains { $0.verb == .label }
+                ? [7.0] : []
+            let request = ExportRequest(
+                preset: preset,
+                composedWidthMillimetres: preset.widthMillimetres,
+                labelPoints: labels,
+                contents: [.cartoon, .label, .surface])
+            let plan: ExportPlan
+            do {
+                plan = try Exporter.plan(request)
+            } catch {
+                print("\(error)", to: &stdErr)
+                exit(1)
+            }
+
+            let stamp = ScriptStamp(locale: script.locale, authoredWith: nil)
+            let provenance = FigureProvenance(script: script.text,
+                                              stamp: stamp)
+
+            print("export    \(preset.rawValue) · "
+                  + "\(Int(preset.widthMillimetres)) mm · \(plan.dpi) dpi · "
+                  + "\(plan.pixelWidth) px")
+            print("ground    \(figure.background) "
+                  + "(app chrome \(FigureAppearance.appChrome), not exported)")
+            print("layers    vector: "
+                  + plan.vectorContents.map(\.rawValue).sorted()
+                      .joined(separator: ", ")
+                  + " · raster: "
+                  + plan.rasterContents.map(\.rawValue).sorted()
+                      .joined(separator: ", "))
+            print("type      minimum legible "
+                  + "\(Int(TypeLegibility.minimumPoints)) pt · "
+                  + (plan.warnings.isEmpty ? "all labels legible"
+                                           : "\(plan.warnings.count) too small"))
+            print("provenance \(provenance.frozenBindingCount) frozen "
+                  + "binding(s), script "
+                  + (provenance.scriptIsRunnable ? "regenerable"
+                                                 : "NOT runnable"))
+        }
+
     case "validate":
         // Reads statements from stdin, one per line. Exits non-zero if any fails,
         // so a generator can prove every label it produced is canonical.

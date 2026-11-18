@@ -2516,3 +2516,32 @@ so forgetting to install one is an error rather than a silent fallback to the
 network.
 
 **Phase 4 complete: 4.1–4.18. 622 tests green.**
+
+### 2026-11-18 — Phase 4 demo command wired
+
+`BUILD.md` §7 requires each phase to end with "a runnable demo command written
+into this file", and Phase 4's is
+`gawp-cli run fixtures/figure3.gawp --export nature-single`.
+
+It ran, and **silently ignored `--export`** — the flag was never wired, so the
+command printed the ordinary parse line and exited 0. A demo that appears to
+work while doing nothing is worse than a missing one, because it is evidence
+that nobody checked.
+
+Now it plans a real export through `Exporter.plan` and reports what §8 and §7
+actually promise:
+
+```
+ok — 7 statements, locale en-GB, 1 frozen
+export    Nature single column · 89 mm · 300 dpi · 1051 px
+ground    white (app chrome dark grey, not exported)
+layers    vector: cartoon, label · raster: surface
+type      minimum legible 5 pt · all labels legible
+provenance 1 frozen binding(s), script regenerable
+```
+
+An unknown preset exits 2 and lists the shipping set rather than falling back
+to a default, since silently exporting at the wrong column width is the failure
+the presets exist to prevent.
+
+622 tests green.

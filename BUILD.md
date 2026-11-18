@@ -316,6 +316,8 @@ Phase 1   gawp-cli run fixtures/figure3.gawp --dry-run
 Phase 2   gawp open fixtures/capsid.cif --bench
 Phase 3   gawp ask "show the ATP site as sticks with cyan carbons"
 Phase 4   gawp-cli run fixtures/figure3.gawp --export nature-single
+          # 89 mm · 300 dpi · 1051 px, white ground, hybrid layers,
+          # legible-type check, provenance regenerable
 ```
 
 ---

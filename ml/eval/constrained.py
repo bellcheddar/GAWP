@@ -255,6 +255,63 @@ def decode(model, tokenizer, prompt_text: str, mask: Mask,
     return "\n".join(done_lines)
 
 
+def is_valid(text: str, mask: Mask) -> bool:
+    """Whether every line of `text` is a complete statement.
+
+    The same per-LINE check the Swift scorer does. A `.gawp` script is a
+    sequence of statements, and validating a multi-line script as one statement
+    understated validity by two points when the scorer had that bug.
+    """
+    lines = [l.strip() for l in text.strip().split("\n") if l.strip()]
+    if not lines:
+        return False
+    for line in lines:
+        words = line.split()
+        if not words:
+            return False
+        may_end, _ = mask.allowed(words)
+        if not may_end:
+            return False
+    return True
+
+
+def decode_free(model, tokenizer, prompt_text: str,
+                max_tokens: int = 160) -> str:
+    """Greedy decoding with NO mask — the unconstrained path.
+
+    Exists because constraining every token COSTS accuracy. The grammar mask is
+    sound and complete (proved in `ContinuationTests`), but the token-level
+    admissibility layer on top of it is an APPROXIMATION: it reasons about the
+    incomplete final word via character classes, so it can divert a generation
+    that was heading somewhere correct. Measured at 5.7 points of exact match.
+
+    So this is the first pass, and the constrained decoder becomes a REPAIR
+    applied only where this one produces something the grammar rejects. Both
+    properties then hold at once: validity is absolute because nothing invalid
+    survives the second pass, and accuracy is the free decoder's because the
+    mask never touches a generation that was already right.
+    """
+    import mlx.core as mx
+    from mlx_lm.models.cache import make_prompt_cache
+
+    messages = [{"role": "user", "content": prompt_text}]
+    base = tokenizer.apply_chat_template(
+        messages, add_generation_prompt=True, tokenize=False)
+    base += "<think>\n\n</think>\n\n"
+    ids = tokenizer.encode(base)
+    cache = make_prompt_cache(model)
+    logits = model(mx.array([ids]), cache=cache)[:, -1, :]
+    out: list[int] = []
+    eos = tokenizer.eos_token_id
+    for _ in range(max_tokens):
+        tok = int(mx.argmax(logits, axis=-1).item())
+        if tok == eos:
+            break
+        out.append(tok)
+        logits = model(mx.array([[tok]]), cache=cache)[:, -1, :]
+    return tokenizer.decode(out).strip()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -264,6 +321,11 @@ def main() -> int:
     ap.add_argument("--cli", default="../.build/release/gawp-cli")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--bucket", default="main")
+    # Two-pass by default: free decode, constrained only as repair. `--always`
+    # forces the mask on every token, which is the configuration that measured
+    # 100% validity at 94.17% exact match and is kept so the comparison can be
+    # re-run rather than taken on trust.
+    ap.add_argument("--always", action="store_true")
     args = ap.parse_args()
 
     from mlx_lm import load
@@ -279,8 +341,18 @@ def main() -> int:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w") as fh:
+        repaired = 0
         for i, r in enumerate(rows):
-            text = decode(model, tokenizer, r["prompt"], mask)
+            if args.always:
+                text = decode(model, tokenizer, r["prompt"], mask)
+            else:
+                text = decode_free(model, tokenizer, r["prompt"])
+                if not is_valid(text, mask):
+                    # The free decode produced something the grammar rejects,
+                    # so spend the mask here — where it is the difference
+                    # between an invalid answer and a valid one.
+                    text = decode(model, tokenizer, r["prompt"], mask)
+                    repaired += 1
             fh.write(json.dumps({
                 "prompt": r["prompt"],
                 "reference": r["completion"],
@@ -288,10 +360,11 @@ def main() -> int:
                 "bucket": args.bucket,
             }) + "\n")
             if (i + 1) % 25 == 0:
-                print(f"  {i + 1}/{len(rows)}  {mask.calls} mask calls",
-                      flush=True)
+                print(f"  {i + 1}/{len(rows)}  {mask.calls} mask calls, "
+                      f"{repaired} repaired", flush=True)
     mask.close()
-    print(f"wrote {out}  {len(rows)} rows, {mask.calls} mask calls")
+    print(f"wrote {out}  {len(rows)} rows, {mask.calls} mask calls, "
+          f"{repaired} repaired by the mask")
     return 0
 
 
