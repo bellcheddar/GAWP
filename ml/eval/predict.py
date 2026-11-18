@@ -51,6 +51,10 @@ def main() -> int:
     from mlx_lm import load, generate
     from mlx_lm.sample_utils import make_sampler
 
+    # `adapter_path=None` loads the model as it stands, which is how a
+    # fused or quantised checkpoint is evaluated by the same code path as
+    # an adapter — task 3.9's comparison is only meaningful if both sides
+    # go through one harness.
     model, tokenizer = load(args.model, adapter_path=args.adapter)
     # Greedy. A translator has one right answer, so sampling only adds variance
     # to a number that is meant to be a measurement.
