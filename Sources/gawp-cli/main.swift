@@ -775,8 +775,17 @@ do {
         let server = Process()
         server.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         server.currentDirectoryURL = URL(fileURLWithPath: "ml")
-        server.arguments = ["uv", "run", "python", "eval/planner_server.py",
-                            "--model", modelPath]
+        // `--offline` for the same reason the checkpoint is checked above: a
+        // local-looking command must not reach the network as a side effect.
+        // Without it, an incomplete environment makes `uv run` fetch from
+        // PyPI — unclassified egress from a planning command, triggered by a
+        // missing dependency rather than by anything the user asked for.
+        //
+        // The environment is complete, so this changes nothing today. That is
+        // the point: the property should hold by CONSTRUCTION, not because the
+        // venv currently happens to be in the right state.
+        server.arguments = ["uv", "run", "--offline", "python",
+                            "eval/planner_server.py", "--model", modelPath]
         var env = ProcessInfo.processInfo.environment
         env["UV_PROJECT_ENVIRONMENT"] = env["UV_PROJECT_ENVIRONMENT"]
             ?? (env["HOME"].map { $0 + "/.gawp-venv/ml" } ?? "")
