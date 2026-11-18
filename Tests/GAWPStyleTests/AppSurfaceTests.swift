@@ -511,3 +511,61 @@ struct RibbonSurfaceTests {
                 "the column after a gap shifted")
     }
 }
+
+@Suite("The app can open a structure")
+struct StructureLoadingTests {
+
+    /// **THE GAP THAT MADE THE OTHER FIVE MOOT.** Until this existed the app
+    /// could not load a structure at all — no reader call, no file path, and
+    /// `structureName` and `ribbon` were state nothing ever assigned. Every
+    /// surface built today rendered empty because nothing could populate them.
+    ///
+    /// A shell with five correct surfaces and no way to get data into it is
+    /// still not an application, and the test suite could not tell: all five
+    /// models were right and passing.
+    @Test("a load statement brings a structure in")
+    func loadIsWired() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("MMCIFReader"), "the app cannot read a structure")
+        #expect(src.contains("loadStructure(named:"),
+                "no load path at all")
+        // It runs from the COMMAND LAYER, not from a file menu: §1's invariant
+        // allows no route that does not write a script line.
+        #expect(src.contains("line.hasPrefix(\"load \")"),
+                "loading does not go through a script statement")
+    }
+
+    /// `DATASOURCES.md`: "the app must open and work fully with the network
+    /// off." Loading resolves against committed fixtures; anything remote
+    /// belongs to the audited `Fetcher` with its ledger. A view reaching for
+    /// the network would be exactly the unclassified egress closed earlier
+    /// today.
+    @Test("loading is local and never reaches the network")
+    func loadingIsOffline() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        for networky in ["URLSession", "Fetcher(", "dataTask", "https://"] {
+            #expect(!src.contains(networky),
+                    "the app reaches the network directly via \(networky)")
+        }
+        #expect(src.contains("fixtures/"))
+    }
+
+    /// R2: a load that finds nothing says so, rather than leaving the previous
+    /// structure on screen under a new name — which would be a plausible wrong
+    /// answer of the worst kind, since the badge would assert the wrong
+    /// provenance for everything on screen.
+    @Test("a failed load is loud")
+    func failedLoadIsLoud() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("not found"))
+    }
+
+    /// The ribbon is built from the structure that was actually loaded, so it
+    /// cannot show a sequence from a previous one.
+    @Test("the ribbon is built from the loaded structure")
+    func ribbonFollowsTheStructure() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("ribbon = Self.ribbon(for: structure)"))
+        #expect(src.contains("static func ribbon(for s: Structure)"))
+    }
+}

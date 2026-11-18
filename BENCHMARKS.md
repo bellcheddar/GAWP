@@ -4729,3 +4729,32 @@ The view honours the two properties the model exists to protect:
   arriving through the drawing code rather than the data.
 
 742 tests green; `ci.sh` green including the signed bundle.
+
+### 2026-11-18 — The app could not open a structure
+
+Chasing why the badge and the ribbon were always empty found the gap that makes
+the previous five moot: **the app had no way to load a structure at all.** No
+reader call, no file path; `structureName` and `ribbon` were `@State` that
+nothing ever assigned.
+
+A shell with five correct surfaces and no way to get data into it is not an
+application. And the test suite could not tell — all five models were right and
+passing, which is the same blindness that hid each surface in turn.
+
+Loading goes through the **command layer**, because §1's invariant allows no
+other route: the viewport does not open files behind the script's back. A `load`
+statement in a compiled echo resolves against the committed fixtures and reads
+the structure, then the badge, the ribbon and the geometry follow from what was
+actually read.
+
+Local only. `DATASOURCES.md` requires the app to "open and work fully with the
+network off", and anything remote belongs to the audited `Fetcher` with its
+ledger — **a view reaching for the network would be exactly the unclassified
+egress this session spent the afternoon closing.** A test asserts the app
+contains no `URLSession`, no `Fetcher`, no `https://`.
+
+A load that finds nothing says so rather than leaving the previous structure on
+screen under a new name, which would be a plausible wrong answer of the worst
+kind: the badge would assert the wrong provenance for everything on screen.
+
+746 tests green; `ci.sh` green including the signed bundle.

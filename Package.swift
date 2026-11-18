@@ -65,7 +65,8 @@ let package = Package(
         // in GAWPStyle, and this target reads those models and draws them.
         .executableTarget(
             name: "GAWPApp",
-            dependencies: ["GAWPGrammar", "GAWPStyle", "GAWPRender"]
+            dependencies: ["GAWPGrammar", "GAWPStyle", "GAWPRender",
+                           "GAWPData"]
         ),
 
         .testTarget(name: "GAWPGrammarTests", dependencies: ["GAWPGrammar"]),

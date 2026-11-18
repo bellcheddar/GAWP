@@ -24,6 +24,7 @@
 import SwiftUI
 import GAWPGrammar
 import GAWPStyle
+import GAWPData
 import GAWPRender
 import Metal
 import QuartzCore
@@ -114,6 +115,8 @@ struct ShellView: View {
     /// `ANNOTATION.md` §9's track ribbon. Modelled by task 4.10 and never
     /// drawn — the fifth view-shaped gap, found the same way as the other four.
     @State private var ribbon: AnnotationRibbon?
+    /// Bumped when a structure loads, so the canvas rebuilds its geometry.
+    @State private var engineGeneration = 0
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: Theme {
@@ -178,6 +181,53 @@ struct ShellView: View {
         }
     }
 
+    /// Resolves an accession against the committed fixtures and opens it.
+    ///
+    /// Local only: `DATASOURCES.md` requires the app to "open and work fully
+    /// with the network off", and anything remote belongs to the audited
+    /// `Fetcher` path with its ledger — a view reaching for the network would
+    /// be exactly the unclassified egress the connector work spent today
+    /// closing.
+    private func loadStructure(named accession: String) {
+        let root = FileManager.default.currentDirectoryPath
+        let candidates = [
+            "\(root)/fixtures/pdb/\(accession.lowercased()).cif",
+            "\(root)/fixtures/cif/\(accession.lowercased()).cif",
+            accession,
+        ]
+        guard let path = candidates.first(where: {
+            FileManager.default.fileExists(atPath: $0)
+        }), let structure = try? MMCIFReader().read(
+            contentsOf: URL(fileURLWithPath: path)) else {
+            // Loud, per R2: a load that found nothing says so rather than
+            // leaving the previous structure on screen under a new name.
+            structureName = "\(accession) not found"
+            return
+        }
+        structureName = accession.uppercased()
+        contents.hasStructure = true
+        engineGeneration += 1
+        ribbon = Self.ribbon(for: structure)
+    }
+
+    /// The first chain's sequence, as the ribbon's columns.
+    static func ribbon(for s: Structure) -> AnnotationRibbon? {
+        guard let chain = s.chains.first else { return nil }
+        var entries: [ChainSequence.Entry] = []
+        for (i, r) in s.residues.enumerated()
+        where r.chainIndex == 0 && Aligner.oneLetter(r.compID) != nil {
+            entries.append(.init(
+                residueIndex: r.isObserved ? i : nil,
+                oneLetter: Aligner.oneLetter(r.compID) ?? "X",
+                secondary: nil,
+                isObserved: r.isObserved,
+                authorNumber: r.authSeqID))
+        }
+        guard !entries.isEmpty else { return nil }
+        return AnnotationRibbon.build(
+            ChainSequence(chain: chain.authAsymID, residues: entries))
+    }
+
     /// COMPILE ONLY. §6: "the compiled canonical script echoed **before
     /// anything runs**."
     ///
@@ -193,6 +243,22 @@ struct ShellView: View {
     /// scene, so §1's invariant holds by construction rather than by care.
     private func run() {
         guard let echo = pending else { return }
+
+        // A `load` statement is the ONE command that brings data in, and it
+        // goes through here because §1's invariant allows no other route: the
+        // viewport does not open files behind the script's back.
+        //
+        // Until this existed **the app could not load a structure at all** —
+        // no reader call, no file path, and `structureName` and `ribbon` were
+        // state that nothing ever assigned. Every surface built today rendered
+        // empty because nothing could populate them, which is the gap that made
+        // the other five moot.
+        for line in echo.lines where line.hasPrefix("load ") {
+            let accession = line.dropFirst(5)
+                .trimmingCharacters(in: .whitespaces)
+            loadStructure(named: accession)
+        }
+
         guard let card = try? CommandLayer.run(echo, on: &scene) else { return }
         cards.append(card)
         // The workspace holds the same statements as cards, which is what §3's
