@@ -131,6 +131,45 @@ struct PymolCorpusTests {
         #expect(r.skipped.contains { $0.contains("dss") })
     }
 
+    /// A TRAINING TARGET MUST NEVER CONTAIN A PROVENANCE STAMP.
+    ///
+    /// The reader emits a complete `.gawp` file, header included, which is
+    /// correct for file conversion. As a training label it taught the model to
+    /// emit `# gawp 0.1 · locale en-GB` as part of its output — and a stamp
+    /// with no `authored with` is a POSITIVE claim of deterministic replay
+    /// (LLM.md §7), so a model-authored script carrying it inverts the exact
+    /// distinction the stamp exists to make. Found by measuring the token
+    /// length distribution of the exported training data, not by reading the
+    /// generator.
+    @Test("no training target carries a provenance stamp")
+    func targetsCarryNoStamp() {
+        var c = PymolCorpus()
+        let (pairs, _) = c.generate(scripts: 400)
+        #expect(!pairs.isEmpty)
+        for p in pairs {
+            for line in p.target.components(separatedBy: "\n") {
+                #expect(ScriptStamp.parse(line) == nil,
+                        "a stamp reached a training target: \(line)")
+            }
+            #expect(!p.target.contains("# gawp"), "\(p.target)")
+        }
+    }
+
+    /// The reader itself still stamps, because a `.pml` conversion really is
+    /// deterministic and the converted FILE should say so.
+    @Test("the reader still stamps the file it converts")
+    func readerStillStampsFiles() throws {
+        let r = try PymolReader().convert("""
+            fetch 1ubq, async=0
+            show cartoon, polymer
+            """)
+        let first = r.script.components(separatedBy: "\n")[0]
+        let stamp = try #require(ScriptStamp.parse(first),
+                                 "the converted file lost its stamp")
+        // No model named: a deterministic conversion claims Tier 1 replay.
+        #expect(stamp.isDeterministicReplay)
+    }
+
     /// The report's problem counts group by KIND, which needs word boundaries:
     /// plain substring replacement turned "translate" into "tran<COL>" because
     /// "slate" is a substring of it, making the failure report misleading.

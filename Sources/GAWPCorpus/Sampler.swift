@@ -377,12 +377,31 @@ public struct Sampler {
             : i.context.joined(separator: "\n") + "\n" + i.input
     }
 
+    /// A conservative character budget standing in for the 128-token sequence
+    /// limit.
+    ///
+    /// mlx-lm TRUNCATES anything longer and only warns, and a truncated
+    /// completion is a wrong label — it teaches the model to stop mid-statement.
+    /// Measured on the real corpus, 36 of 250,000 examples exceeded 128 tokens
+    /// (max 136), all of them the longest PyMOL scripts. Tiny, but a wrong
+    /// label is not the kind of thing to leave in because it is rare, and the
+    /// alternative — raising the sequence length by a quarter for 0.014% of the
+    /// data — costs memory on every batch.
+    ///
+    /// ~3.1 chars/token on this corpus, so 128 tokens ≈ 400 characters; 360 is
+    /// the budget, leaving room for the chat template's own tokens.
+    public static let characterBudget = 360
+
+    public static func fits(_ i: Item) -> Bool {
+        prompt(for: i).count + completion(for: i).count <= characterBudget
+    }
+
     /// mlx-lm `CompletionsDataset` format: one JSON object per line with
     /// `prompt` and `completion`.
     public static func jsonl(_ items: [Item]) -> String {
         var out = ""
         out.reserveCapacity(items.count * 128)
-        for i in items {
+        for i in items where fits(i) {
             let p = escape(prompt(for: i))
             let c = escape(completion(for: i))
             out += "{\"prompt\": \"" + p + "\", \"completion\": \"" + c + "\"}\n"

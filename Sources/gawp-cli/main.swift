@@ -716,7 +716,10 @@ do {
                 let url = dir.appendingPathComponent(name + ".jsonl")
                 try Sampler.jsonl(items).write(to: url, atomically: true,
                                                encoding: .utf8)
-                print("wrote \(url.path)  \(items.count) lines")
+                let dropped = items.filter { !Sampler.fits($0) }.count
+                print("wrote \(url.path)  \(items.count - dropped) lines"
+                      + (dropped > 0
+                         ? "  (\(dropped) dropped as over-length)" : ""))
             }
         }
 

@@ -1026,3 +1026,76 @@ Two further decisions worth stating:
   worse than no binding at all.
 
 454 tests green.
+
+### 2026-11-18 — Phase 3 task 3.13, and two corpus bugs found by measuring the export
+
+**3.13 — the planner.** Off-the-shelf 24–30B at 4-bit, no fine-tune (`LLM.md`
+§2 job ③). The model is injected, so the ~17 GB checkpoint is a deployment
+concern rather than a dependency of the logic — **the weights are not
+downloaded; that is a resource decision left to the author.** The architecture,
+the context builder and the invariant are all implemented and tested.
+
+The acceptance criterion is "multi-step request yields a reviewable script,
+never direct mutation", and it is enforced **by type, not by discipline**:
+`Plan` has no `apply` and `plan()` takes no scene, so no expression could
+mutate. The only route to the scene is `approve()`, which returns echoes for
+the command layer to run — exactly the path a typed utterance takes. The
+planner gets no privileged channel.
+
+A planner is the most dangerous component in the system: it is the one asked
+open-ended questions, it is the largest model, and its output is a SEQUENCE, so
+a mistake is not one wrong line but a whole figure built on a wrong premise with
+every line individually plausible. Hence: one bad step rejects the WHOLE plan,
+because a plan that half-parses is worse than one rejected — the user approves
+the readable part and inherits the rest. Every step carries its rationale,
+since a step that cannot say why is a step nobody can review. And the context
+is built from the live vocabulary tables, so the planner's prompt cannot drift
+out of step with the parser.
+
+---
+
+**Two corpus bugs, both found by measuring the exported training data rather
+than by reading the generator.** The trigger was a warning buried in the
+training log: "Some sequences are longer than 128 tokens… will be truncated".
+
+27. **Training targets carried a provenance stamp.** The PyMOL reader emits a
+    complete `.gawp` file, header included — correct for file conversion, since
+    a `.pml` conversion really is deterministic and the file should say so. As
+    a training LABEL it taught the model to emit
+    `# gawp 0.1 · locale en-GB` as part of its output. That is not merely
+    redundant: a stamp with no `authored with` is a **positive claim of
+    deterministic replay** (§7), so a model-authored script carrying one
+    inverts the exact distinction task 3.12 was built to make. The application
+    owns the stamp; the model must never write one. Stripped from every target,
+    with a test asserting no target contains one, and the reader's own literal
+    replaced by `ScriptStamp` so the format has a single source of truth.
+28. **36 of 250,000 examples were silently truncated** (max 136 tokens against
+    a 128 limit), all of them the longest PyMOL scripts. mlx-lm truncates and
+    only warns, and a truncated completion is a wrong label — it teaches the
+    model to stop mid-statement. Fixed by a character budget at export that
+    drops over-length examples and reports the count, rather than raising the
+    sequence length by a quarter for 0.014% of the data.
+
+Stripping the stamp removed ~12 tokens from every PyMOL target, which brought
+**everything** under the limit: re-measured with the real tokenizer, train max
+is now **121 tokens, zero over 128, zero dropped**, and no target contains a
+stamp. The run was restarted on the corrected corpus; the first ~100 steps were
+trained on labels that taught a false provenance claim, which is exactly the
+kind of thing that is invisible until it ships.
+
+| split | n | max tok | p50 | p99 | over 128 |
+|---|---|---|---|---|---|
+| train | 250,000 | 121 | 30 | 80 | **0** |
+| valid | 10,001 | 121 | 32 | 93 | **0** |
+| test (sealed) | 78,419 | 52 | 34 | 43 | **0** |
+| heldout-family | 772 | 46 | 28 | 44 | **0** |
+
+**Environment note: iCloud broke codesign.** `swift test` began failing with
+`CodeSign … failed` on a test bundle. `.build` lives under `~/Documents`, which
+iCloud syncs, and the bundles had picked up `com.apple.fileprovider.dir#N`,
+`com.apple.FinderInfo` and `com.apple.quarantine` xattrs. Deleting the affected
+bundle cleared it. Same root cause family as the venv eviction recorded on
+2026-11-17 — **`~/Documents` is a hostile place to build**, and the durable fix
+is a `--scratch-path` outside the synced tree.
+
+474 tests green.

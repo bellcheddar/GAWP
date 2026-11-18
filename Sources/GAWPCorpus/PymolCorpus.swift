@@ -171,7 +171,21 @@ public struct PymolCorpus {
                     problems.append("does not parse: \"\(t)\" — \(error)")
                 }
             }
-            return Translation(pml: s.pml, gawp: r.script, skipped: r.skipped,
+            // THE STAMP IS STRIPPED from the training target.
+            //
+            // The reader emits a complete `.gawp` file, header included, which
+            // is right for file conversion. As a training label it is wrong,
+            // and quietly dangerous: it teaches the model to emit
+            // `# gawp 0.1 · locale en-GB` as part of its output, and a stamp
+            // with no `authored with` is a POSITIVE CLAIM of deterministic
+            // replay (LLM.md §7). A model-authored script carrying that claim
+            // inverts the exact distinction the stamp exists to make. The
+            // application owns the stamp — `Script.stamped` was built for it in
+            // task 3.12 — and the model must never write one.
+            let body = r.script.components(separatedBy: "\n")
+                .filter { ScriptStamp.parse($0) == nil }
+                .joined(separator: "\n")
+            return Translation(pml: s.pml, gawp: body, skipped: r.skipped,
                                clean: problems.isEmpty, problems: problems)
         } catch {
             return Translation(pml: s.pml, gawp: "", skipped: [],

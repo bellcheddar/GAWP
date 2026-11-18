@@ -40,4 +40,20 @@ public enum GrammarVocabulary {
     public static var articles: [String] { Vocab.articles.sorted() }
     /// Legacy names accepted on input and canonicalised (`STYLE.md` §1).
     public static var legacyColours: [String: String] { Vocab.legacyColours }
+
+    /// Canonical verbs. The planner needs these in its context (LLM.md §2:
+    /// "the planner only decides *what*, with the grammar and tool schemas in
+    /// context"), and reading them from the live table is what stops the
+    /// planner's prompt from drifting out of step with the parser.
+    public static var verbs: [String] {
+        Array(Set(Vocab.verbPhrases.map(\.0))).sorted()
+    }
+
+    /// Entity phrases a noun slot accepts.
+    public static var entities: [String] {
+        Array(Set(Vocab.entityPhrases.map(\.0))).sorted()
+    }
+
+    /// Filter keywords, for the planner's context.
+    public static var filterKeywords: [String] { Vocab.filterHeads }
 }

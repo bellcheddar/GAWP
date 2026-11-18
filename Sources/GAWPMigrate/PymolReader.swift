@@ -182,7 +182,11 @@ public struct PymolReader {
             }
         }
 
-        var lines: [String] = ["# gawp 0.1 · locale en-GB"]
+        // The stamp comes from `ScriptStamp`, not a literal, so the format
+        // cannot drift from LLM.md §7. No model is named, and that is correct
+        // here: a `.pml` conversion is deterministic, so the converted file
+        // genuinely claims Tier 1 replay.
+        var lines: [String] = [ScriptStamp(locale: .enGB).render()]
         lines.append(contentsOf: comments.map { $0 })
         lines.append(contentsOf: out.map { $0.render() })
 
