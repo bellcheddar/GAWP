@@ -887,3 +887,46 @@ from a PDB code is exactly the kind of guess R2 forbids, and an undeclared
 accession returns nil.
 
 407 tests green.
+
+### 2026-11-18 — Phase 3 task 3.7a: the batch-size sweep
+
+`LLM.md` §5 left this open explicitly: "raise `--batch-size` well above 32
+(memory is nowhere near the limit at 128 GB) to improve utilisation. Worth a
+short sweep before committing to the production run." 40 iterations per
+configuration, back to back on an otherwise idle host, real Phase 3 data.
+
+| batch | wall (40 iters) | tokens | tok/s (wall) | in-log tok/s | result |
+|---|---|---|---|---|---|
+| 32 | 169 s | 24.9k | **147** | 159–166 | ok |
+| 64 | 253 s | 50.0k | **198** | 137–346 | ok |
+| 128 | 348 s | 100.3k | **288** | 289–304 | ok |
+| 256 | 19 s | — | — | — | **OOM** |
+
+**Answer: 128.** It is the largest batch that fits and it very nearly doubles
+throughput over 32, which is exactly what §5 predicted — at ~18 tokens a
+statement the step is launch-latency bound rather than compute bound, so a
+bigger batch is close to free until it is not. 256 fails hard with
+`kIOGPUCommandBufferCallbackErrorOutOfMemory` from the Metal command buffer,
+not a graceful allocation failure.
+
+**A discrepancy worth flagging rather than smoothing over.** §5's 2026-11-17
+figure was ~330 tok/s at batch 32; this sweep measures 147 at the same batch
+size, on the same host, with tokens/step almost identical (623 vs ~570). The
+relative comparison is trustworthy — all four configurations ran back to back
+under identical conditions — but the absolute number is less than half what was
+recorded a day earlier, and I cannot account for the difference from these logs.
+It matters because it sizes the production run, so the run below is budgeted
+from the figures measured here, not from §5's.
+
+**Consequence for the production run.** 3 epochs over 250k at batch 128 is
+~5,860 steps × ~2,508 tokens, so ~14.7M tokens, which at 288 tok/s is **~14 h,
+not §5's ~7 h.** At batch 32 it would be ~27 h. The run is checkpointed every
+500 steps and eval-gated, and the smoke runs reach val loss 0.002 within 40
+steps, so it may well satisfy the §6 gates long before three epochs — the
+budget is the ceiling, not the expectation.
+
+**And a bug of mine that masqueraded as a training failure.** The first sweep
+ended its pipeline with `grep -E "Iter |..."`, which matched nothing because
+this mlx-lm prints a lowercase `iter` header wrapped in ANSI colour. grep
+exited 1, `pipefail` and `set -e` did the rest, and the sweep aborted after the
+first configuration looking exactly like a crash.

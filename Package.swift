@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "GAWPStyle", targets: ["GAWPStyle"]),
         .library(name: "GAWPRender", targets: ["GAWPRender"]),
         .library(name: "GAWPCorpus", targets: ["GAWPCorpus"]),
+        .library(name: "GAWPEval", targets: ["GAWPEval"]),
         .executable(name: "gawp-cli", targets: ["gawp-cli"]),
     ],
     targets: [
@@ -39,6 +40,7 @@ let package = Package(
         // validated by the real parser rather than by a re-description of it.
         .target(name: "GAWPCorpus",
                 dependencies: ["GAWPGrammar", "GAWPData", "GAWPMigrate"]),
+        .target(name: "GAWPEval", dependencies: ["GAWPGrammar", "GAWPData"]),
 
         // Render: the scene model — what is shown, in what style, in what
         // colour — and (Phase 2) the Metal pipelines that draw it.
@@ -48,7 +50,8 @@ let package = Package(
         .executableTarget(
             name: "gawp-cli",
             dependencies: ["GAWPGrammar", "GAWPCore", "GAWPMigrate", "GAWPData",
-                           "GAWPStyle", "GAWPRender", "GAWPCorpus"]
+                           "GAWPStyle", "GAWPRender", "GAWPCorpus",
+                           "GAWPEval"]
         ),
 
         .testTarget(name: "GAWPGrammarTests", dependencies: ["GAWPGrammar"]),
@@ -59,5 +62,6 @@ let package = Package(
         .testTarget(name: "GAWPStyleTests", dependencies: ["GAWPStyle"]),
         .testTarget(name: "GAWPRenderTests", dependencies: ["GAWPRender"]),
         .testTarget(name: "GAWPCorpusTests", dependencies: ["GAWPCorpus"]),
+        .testTarget(name: "GAWPEvalTests", dependencies: ["GAWPEval", "GAWPCorpus"]),
     ]
 )

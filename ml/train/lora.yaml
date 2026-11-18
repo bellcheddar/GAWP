@@ -1,10 +1,26 @@
 # GAWP translator LoRA — LLM.md §5.
 #
-# Note on `scale`: mlx-lm applies it as a raw multiplier on the adapter output,
-# not as alpha/rank. Its tested default is rank 8 / scale 20.0, so rank is raised
-# to 32 per LLM.md §5 while keeping mlx-lm's scale convention rather than
-# computing 64/32 = 2.0, which would be a large and untested deviation.
+# `scale` is mlx-lm's name for the LoRA scaling factor applied to the adapter
+# output, which in the standard formulation IS alpha/rank. LLM.md §5 specifies
+# "LoRA rank / alpha 32 / 64", so the scale is 64/32 = 2.0.
+#
+# It was 20.0 here, carried over from mlx-lm's own default pairing of rank 8
+# with scale 20.0, and defended in a comment on the grounds that 2.0 would be
+# "a large and untested deviation". That had it backwards: 20.0 at rank 32 is an
+# effective alpha of 640, ten times what the spec asks for, and BUILD.md R1
+# makes the spec the source of truth over a library default. The round-1
+# scale-2.0 probe plateaued the same way, so this was not the cause of that
+# failure — the cause was the corpus split — but it was still a silent
+# departure from the specified hyperparameters and is now corrected.
 lora_parameters:
   rank: 32
-  scale: 20.0
+  scale: 2.0
   dropout: 0.0
+
+# LLM.md §5: "LR / schedule 1e-4, cosine decay, 200-step warmup".
+# 3 epochs over 250,000 examples at batch 128 = 5,859 steps.
+lr_schedule:
+  name: cosine_decay
+  warmup: 200
+  warmup_init: 1.0e-07
+  arguments: [1.0e-04, 5859, 1.0e-06]

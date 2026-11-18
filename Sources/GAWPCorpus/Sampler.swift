@@ -345,6 +345,72 @@ public struct Sampler {
         return out
     }
 
+    // MARK: export
+
+    /// The output channel marker.
+    ///
+    /// A `.answer` completion is a script; `.ask` and `.refuse` completions are
+    /// prose. The tests assert that the prose does not PARSE as GAWP, which
+    /// makes the channels distinguishable but only by attempting a parse and
+    /// seeing it fail — inference by exception. An explicit prefix makes the
+    /// channel a fact about the token stream instead, so the command layer can
+    /// route the output before trying to run it, and constrained decoding can
+    /// be switched on or off on the first token rather than retroactively.
+    ///
+    /// `ask` and `refuse` are not grammar verbs, so a marked completion still
+    /// cannot be mistaken for a statement.
+    public static func completion(for i: Item) -> String {
+        switch i.kind {
+        case .answer: return i.target
+        case .ask:    return "ask: " + i.target
+        case .refuse: return "refuse: " + i.target
+        }
+    }
+
+    /// The prompt, with any preceding turns included. Multi-turn context is
+    /// part of the prompt because the last-result register lives in the PARSER
+    /// (GRAMMAR.md §5.3) — the model needs to know a previous statement exists
+    /// so it emits a pronoun, but it must never resolve it.
+    public static func prompt(for i: Item) -> String {
+        i.context.isEmpty
+            ? i.input
+            : i.context.joined(separator: "\n") + "\n" + i.input
+    }
+
+    /// mlx-lm `CompletionsDataset` format: one JSON object per line with
+    /// `prompt` and `completion`.
+    public static func jsonl(_ items: [Item]) -> String {
+        var out = ""
+        out.reserveCapacity(items.count * 128)
+        for i in items {
+            let p = escape(prompt(for: i))
+            let c = escape(completion(for: i))
+            out += "{\"prompt\": \"" + p + "\", \"completion\": \"" + c + "\"}\n"
+        }
+        return out
+    }
+
+    static func escape(_ s: String) -> String {
+        var out = ""
+        out.reserveCapacity(s.count + 8)
+        for ch in s.unicodeScalars {
+            switch ch {
+            case "\\": out += "\\\\"
+            case "\"": out += "\\\""
+            case "\n": out += "\\n"
+            case "\r": out += "\\r"
+            case "\t": out += "\\t"
+            default:
+                if ch.value < 0x20 {
+                    out += String(format: "\\u%04x", ch.value)
+                } else {
+                    out.unicodeScalars.append(ch)
+                }
+            }
+        }
+        return out
+    }
+
     public static func describe(_ s: Splits) -> String {
         [("train", s.train), ("valid", s.valid), ("sealed", s.sealed),
          ("heldOutFamily", s.heldOutFamily)]

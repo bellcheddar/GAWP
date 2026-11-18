@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Task 3.8 — run the trained adapter over a split and emit predictions.
+
+Scoring lives in Swift (`gawp-cli eval`), which shares the real parser and the
+real selection engine. Execution equivalence has to RUN statements against a
+structure, so it cannot be scored here without reimplementing the engine in
+Python — and a second implementation would be a second thing to be wrong.
+
+This script does one job: prompt in, completion out.
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--adapter", default=None)
+    ap.add_argument("--data", required=True, help="a .jsonl split")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--max-tokens", type=int, default=64)
+    ap.add_argument("--bucket", default="main",
+                    help="tagged onto every row, for the per-gate breakdown")
+    args = ap.parse_args()
+
+    from mlx_lm import load, generate
+    from mlx_lm.sample_utils import make_sampler
+
+    model, tokenizer = load(args.model, adapter_path=args.adapter)
+    # Greedy. A translator has one right answer, so sampling only adds variance
+    # to a number that is meant to be a measurement.
+    sampler = make_sampler(temp=0.0)
+
+    rows = []
+    with open(args.data) as fh:
+        for line in fh:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    if args.limit:
+        rows = rows[: args.limit]
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    with out.open("w") as fh:
+        for i, r in enumerate(rows):
+            messages = [{"role": "user", "content": r["prompt"]}]
+            prompt = tokenizer.apply_chat_template(
+                messages, add_generation_prompt=True, tokenize=False)
+            text = generate(model, tokenizer, prompt=prompt,
+                            max_tokens=args.max_tokens, sampler=sampler,
+                            verbose=False)
+            fh.write(json.dumps({
+                "prompt": r["prompt"],
+                "reference": r["completion"],
+                "prediction": text.strip(),
+                "bucket": args.bucket,
+            }) + "\n")
+            if (i + 1) % 100 == 0:
+                rate = (i + 1) / (time.time() - t0)
+                print(f"  {i + 1}/{len(rows)}  {rate:.1f}/s", flush=True)
+    dt = time.time() - t0
+    print(f"wrote {out}  {len(rows)} rows in {dt:.0f}s "
+          f"({len(rows) / max(dt, 1e-9):.1f}/s)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

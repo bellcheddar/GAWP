@@ -5,6 +5,7 @@ import GAWPData
 import GAWPStyle
 import GAWPRender
 import GAWPCorpus
+import GAWPEval
 
 // gawp-cli — headless driver (BUILD.md task 1.15).
 // Subcommands: canon, parse, run, convert, bench, --version
@@ -604,6 +605,49 @@ do {
             for line in produced.prefix(12) { print("  \(line)") }
         }
 
+    case "eval":
+        // Task 3.8 — score a predictions file against the §6 gates.
+        guard let predPath = rest.first(where: { $0.hasSuffix(".jsonl") }) else {
+            FileHandle.standardError.write(Data(
+                "usage: gawp-cli eval <predictions.jsonl> [more.jsonl ...]\n".utf8))
+            exit(2)
+        }
+        var cases: [Eval.Case] = []
+        for path in rest.filter({ $0.hasSuffix(".jsonl") }) {
+            let text = try String(contentsOfFile: path, encoding: .utf8)
+            for line in text.components(separatedBy: "\n") {
+                let t = line.trimmingCharacters(in: .whitespaces)
+                guard !t.isEmpty, let d = t.data(using: .utf8),
+                      let o = try? JSONSerialization.jsonObject(with: d)
+                              as? [String: Any],
+                      let prompt = o["prompt"] as? String,
+                      let reference = o["reference"] as? String,
+                      let prediction = o["prediction"] as? String
+                else { continue }
+                cases.append(Eval.Case(
+                    prompt: prompt, reference: reference, prediction: prediction,
+                    bucket: (o["bucket"] as? String) ?? "main"))
+            }
+        }
+        guard !cases.isEmpty else {
+            FileHandle.standardError.write(Data(
+                "no scoreable rows in \(predPath)\n".utf8))
+            exit(2)
+        }
+        // Execution equivalence needs real structures to run against.
+        let reader = MMCIFReader()
+        var benchStructures: [Structure] = []
+        for n in ["1ubq.cif", "2rh1.cif", "1crn.cif"] {
+            let u = URL(fileURLWithPath: "fixtures/cif/" + n)
+            if let st = try? reader.read(contentsOf: u) { benchStructures.append(st) }
+        }
+        print("scoring \(cases.count) cases against "
+              + "\(benchStructures.count) structures")
+        print("")
+        let report = Eval.score(cases, bench: Eval.Bench(structures: benchStructures))
+        print(report.text)
+        exit(report.allPassed ? 0 : 1)
+
     case "corpus":
         // Task 3.6 — assemble all four generators, sample, split, check.
         let want = rest.compactMap { Int($0) }.first ?? 250_000
@@ -657,6 +701,24 @@ do {
         let leak = Sampler.checkLeakage(splits)
         print(leak.text)
         if !leak.clean { exit(1) }
+
+        // Export in mlx-lm CompletionsDataset format. Written only on an
+        // explicit --out, so inspecting the split never writes to disk.
+        if let outIdx = rest.firstIndex(of: "--out"),
+           outIdx + 1 < rest.count {
+            let dir = URL(fileURLWithPath: rest[outIdx + 1])
+            try FileManager.default.createDirectory(
+                at: dir, withIntermediateDirectories: true)
+            for (name, items) in [("train", splits.train),
+                                  ("valid", splits.valid),
+                                  ("test", splits.sealed),
+                                  ("heldout-family", splits.heldOutFamily)] {
+                let url = dir.appendingPathComponent(name + ".jsonl")
+                try Sampler.jsonl(items).write(to: url, atomically: true,
+                                               encoding: .utf8)
+                print("wrote \(url.path)  \(items.count) lines")
+            }
+        }
 
     case "ambiguity":
         // Generator ④ (task 3.5).

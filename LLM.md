@@ -304,6 +304,9 @@ that distinction auditable.
 | 2026-11-17 | Training data synthesised target-first; labels correct by construction |
 | 2026-11-17 | `.pml` migration parser doubles as a training-data generator |
 | 2026-11-17 | Ambiguity/ask-boundary trained explicitly |
+| 2026-11-18 | **Batch size 128**, answering §5's open sweep question. Largest that fits (256 OOMs in the Metal command buffer); ~2× the throughput of 32, since at ~18 tokens a statement the step is launch-latency bound. |
+| 2026-11-18 | **LoRA `scale` corrected to 2.0** = alpha/rank = 64/32 per §5. It was 20.0, carried from mlx-lm's rank-8 default and defended in a comment — an effective alpha of 640, ten times the spec. R1 makes the spec the source of truth over a library default. |
+| 2026-11-18 | **Output channel is marked explicitly**: an `.ask` completion is prefixed `ask:` and a `.refuse` one `refuse:`. The tests only guaranteed that prose does not PARSE as GAWP, which makes the channels distinguishable by attempting a parse and seeing it fail — inference by exception. A prefix makes the channel a fact about the token stream, so the command layer routes before executing and constrained decoding switches on the first token. Neither word is a grammar verb, so a marked completion still cannot be mistaken for a statement. |
 | 2026-11-17 | 3 epochs over 250k sampled examples; measured ~7 h on this host |
 | 2026-11-17 | ml venv must use a uv-managed interpreter — MLX aborts on anaconda MPICH |
 | 2026-11-17 | Zero silent-wrong-residue rate is a hard release gate |
