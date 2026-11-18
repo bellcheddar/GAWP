@@ -194,3 +194,59 @@ struct NoSilentStubsTests {
                 "the deferred workspaces do not say they are deferred")
     }
 }
+
+@Suite("The script panel · INTERFACE.md §3 and GRAMMAR.md §6")
+struct ScriptPanelTests {
+
+    /// §3: "a stack of cards, one statement each"; frozen bindings "**visible,
+    /// indented under their own line, in amber, with version stamps.
+    /// Provenance is never hidden.**" `GRAMMAR.md` §6 additionally requires the
+    /// panel to be the "everything frozen in this script" surface.
+    ///
+    /// The view rendered `scriptText()` as one monospaced blob. That satisfied
+    /// §6 only by accident — the bindings were *in* the text — while meeting
+    /// none of §3: no cards, no indentation of their own, no amber, and no
+    /// visible difference between a frozen line and an ordinary one.
+    ///
+    /// `ScriptWorkspace.Card` modelled all of it already. The gap was the view,
+    /// the same shape as the app shell being missing: the model was right and
+    /// nothing drew it.
+    @Test("bindings are drawn separately, indented and in amber")
+    func bindingsAreVisible() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // Cards, not a text dump.
+        #expect(src.contains("ScriptWorkspace.Card"),
+                "the panel does not render cards")
+        #expect(!src.contains("Text(scene.scene.scriptText())"),
+                "the panel still dumps the whole script as one blob")
+        // Bindings get their own view, indented, in their own colour.
+        #expect(src.contains("card.bindings"))
+        #expect(src.contains("padding(.leading"),
+                "bindings are not indented under their line")
+        #expect(src.contains("amber"))
+        // The amber comes from the palette, so it is a colour the language can
+        // say rather than a literal nobody can reach from a script.
+        #expect(src.contains("Palette.colour(hue:"),
+                "the amber is a literal, not a palette entry")
+    }
+
+    /// §3: "Every line can be disabled. A disabled line stays in the file as a
+    /// comment so the script remains a complete record." A disabled line that
+    /// looked identical to an enabled one would make the record misleading.
+    @Test("a disabled line is visibly disabled")
+    func disabledLinesAreMarked() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("card.enabled"))
+        #expect(src.contains("strikethrough"),
+                "a disabled line is not visually distinguished")
+    }
+
+    /// R2 again: an empty script says so rather than showing nothing, which
+    /// would be indistinguishable from a panel that failed to load.
+    @Test("an empty script says it is empty")
+    func emptyScriptIsLoud() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("workspace.cards.isEmpty"))
+        #expect(src.contains("No statements yet"))
+    }
+}

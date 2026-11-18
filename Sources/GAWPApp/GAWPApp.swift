@@ -92,6 +92,10 @@ struct ShellView: View {
     @State private var workspace: Workspace = .canvas
     @State private var contents = SessionContents()
     @State private var scene = JournalledScene()
+    /// Named `script`, not `workspace`: `workspace` is already the selected
+    /// `Workspace` enum above, and two different meanings for one name in one
+    /// view is how a later edit changes the wrong thing.
+    @State private var script = ScriptWorkspace()
     @State private var utterance = ""
     @State private var cards: [CommandLayer.Card] = []
     @Environment(\.colorScheme) private var colorScheme
@@ -111,7 +115,8 @@ struct ShellView: View {
                     swiftUIColour(theme.viewportGround).ignoresSafeArea()
                     switch workspace {
                     case .canvas: CanvasWorkspace(theme: theme)
-                    case .script: ScriptWorkspaceView(scene: scene, theme: theme)
+                    case .script:
+                        ScriptWorkspaceView(workspace: script, theme: theme)
                     case .timeline, .sheet:
                         // v1.1 per §8. Reachable only when the session has the
                         // data for them, so this is not a dead end a user can
@@ -134,6 +139,12 @@ struct ShellView: View {
         let echo = CommandLayer.compile(utterance)
         guard let card = try? CommandLayer.run(echo, on: &scene) else { return }
         cards.append(card)
+        // The workspace holds the same statements as cards, which is what §3's
+        // panel renders. Parsed from the echo's own canonical lines, so the
+        // panel cannot show something the command layer did not run.
+        for line in echo.lines {
+            if let parsed = try? Canon.parse(line) { _ = script.append(parsed) }
+        }
         utterance = ""
         contents.scriptStatementCount = scene.scene.script.count
         // §1's invariant, checked where it is easiest to break: if a submit
@@ -313,32 +324,94 @@ struct CanvasWorkspace: View {
     }
 }
 
-/// §3: the script IS the live state, cards with frozen bindings visible in
-/// amber under their own line, header showing counts.
+/// §3: the script IS the live state — "a stack of cards, one statement each",
+/// with frozen bindings "**visible, indented under their own line, in amber,
+/// with version stamps. Provenance is never hidden.**"
+///
+/// This rendered `scriptText()` as one monospaced blob. The blob satisfied
+/// `GRAMMAR.md` §6's "everything frozen in this script" surface only by
+/// accident — the bindings were *in* the text — while meeting none of §3's
+/// actual requirements: no cards, no indentation of its own, no amber, no
+/// visible distinction between a frozen line and an ordinary one.
+///
+/// `ScriptWorkspace.Card` already models all of it. The gap was the view, which
+/// is the same shape as the app shell being missing: the model was right and
+/// nothing drew it.
 struct ScriptWorkspaceView: View {
-    let scene: JournalledScene
+    let workspace: ScriptWorkspace
     let theme: Theme
+
+    /// Amber, for provenance. A hue from the palette rather than a literal, so
+    /// a frozen binding is a colour the language can say — and `deep` rather
+    /// than `base` so it holds its own against body text at the same size
+    /// without shouting.
+    private var amber: Color {
+        swiftUIColour(Palette.colour(hue: "orange", step: .deep)
+                      ?? Palette.grey(percent: 60))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit)) {
             // §3: "header shows the count of lines and how many are frozen."
-            Text("\(scene.scene.script.count) lines · "
-                 + "\(scene.scene.script.filter { $0.contains("->") }.count) "
-                 + "frozen")
+            Text("\(workspace.cards.count) lines · "
+                 + "\(workspace.cards.filter { !$0.bindings.isEmpty }.count) frozen")
                 .font(.system(size: CGFloat(TypeScale.size(.caption)),
                               weight: .semibold))
-                .monospacedDigit()            // §7.1: tabular figures
+                .monospacedDigit()
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
+
+            if workspace.cards.isEmpty {
+                // Loud by absence, per R2 — not a fake script.
+                Text("No statements yet. Say what the figure should show.")
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+
             ScrollView {
-                Text(scene.scene.scriptText())
-                    .font(.system(size: CGFloat(TypeScale.size(.body)),
-                                  design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(swiftUIColour(theme.text))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading,
+                       spacing: CGFloat(IconMetrics.gridUnit)) {
+                    ForEach(workspace.cards) { card in
+                        CardView(card: card, theme: theme, amber: amber)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(CGFloat(IconMetrics.gridUnit * 3))
+    }
+}
+
+/// One statement, with its bindings under it.
+struct CardView: View {
+    let card: ScriptWorkspace.Card
+    let theme: Theme
+    let amber: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            Text(card.line)
+                .font(.system(size: CGFloat(TypeScale.size(.body)),
+                              design: .monospaced))
+                .monospacedDigit()
+                // §3: "Every line can be disabled. A disabled line stays in the
+                // file as a comment so the script remains a complete record."
+                .foregroundStyle(swiftUIColour(
+                    card.enabled ? theme.text : theme.secondaryText))
+                .strikethrough(!card.enabled)
+
+            // Indented under their own line, in amber, with version stamps.
+            ForEach(Array(card.bindings.enumerated()), id: \.offset) { _, b in
+                Text(b.render())
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                  design: .monospaced))
+                    .monospacedDigit()
+                    .foregroundStyle(amber)
+                    .padding(.leading, CGFloat(IconMetrics.gridUnit * 2))
+            }
+        }
+        .padding(CGFloat(IconMetrics.gridUnit))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(swiftUIColour(theme.glass))
     }
 }
 

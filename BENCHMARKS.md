@@ -4580,3 +4580,33 @@ having found one instance of a rule being broken, I treated the rule as checked.
 "Every" means walking the list.
 
 725 tests green.
+
+### 2026-11-18 — The script panel met §6 by accident and §3 not at all
+
+Auditing the specs I had not read for requirements — `ANNOTATION.md`,
+`STYLE.md`, `SYMMETRY_MAPS.md`, `DATASOURCES.md`, `GRAMMAR.md` — turned up
+`GRAMMAR.md` §241: "the UI **must** expose an 'everything frozen in this
+script' panel". `INTERFACE.md` §3 says how: a stack of cards, one statement
+each, with frozen bindings "**visible, indented under their own line, in amber,
+with version stamps. Provenance is never hidden.**"
+
+My view rendered `scriptText()` as one monospaced blob. **It satisfied §6 only
+by accident** — the bindings happened to be inside the text — while meeting
+none of §3: no cards, no indentation of their own, no amber, and no visible
+difference between a frozen line and an ordinary one. "Provenance is never
+hidden" was true in the weakest possible sense.
+
+`ScriptWorkspace.Card` had modelled all of it since task 3.11 — bindings,
+enabled state, dependencies. **The gap was the view**, which is exactly the
+shape of the app shell being missing earlier today: the model was right and
+nothing drew it. That is now twice, and both times the model's own quality is
+what disguised it, because the behaviour was tested and passing.
+
+Now: one card per statement, bindings indented beneath their line in amber
+drawn from the palette (`orange`/`deep`, so a frozen binding is a colour the
+language can *say* rather than a literal nobody can reach from a script),
+disabled lines struck through, and an empty script that says it is empty rather
+than showing nothing — R2 again, since a blank panel is indistinguishable from
+one that failed to load.
+
+728 tests green; `ci.sh` green end to end including the signed bundle.
