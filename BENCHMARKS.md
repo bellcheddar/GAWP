@@ -3484,3 +3484,37 @@ retested.
 I am not claiming r5 is better. I am claiming the numbers do not support either
 direction, and the pre-registration is what makes that sayable — without it I
 could have told a story about 66.14% either way after the fact.
+
+### 2026-11-18 — Fixing the sampler, and a worthless test that looked like a guard
+
+The template holdout is now **stratified by generator**: the 10% share is taken
+*within* each generator rather than across all sources at once, so no generator
+can leave train entirely. A generator with a single source contributes nothing
+to sealed rather than vanishing — a template-disjoint split is worth less than
+having the modality trained at all.
+
+Generator ③ was vulnerable because it contributes **few source ids for its
+volume**, so one unlucky draw removes the whole thing. ① has hundreds of
+templates and uniform sampling never empties it, which is exactly why the flaw
+survived four rounds.
+
+**The first test I wrote for this was worthless, and I only found out by
+checking.** I gave generator ③ three sources in the synthetic pool. With 83
+sources and a 10% share, the chance of a uniform draw taking all three is
+negligible — so the test **passed with the bug deliberately reintroduced**,
+across 60 seeds. It looked like a guard and guarded nothing.
+
+Giving ③ a single source makes the draw hit it about a tenth of the time, which
+is what actually happened in round 5. Now verified in both directions: the test
+fails with uniform sampling restored and passes with stratification.
+
+That is the second time today reverting a fix was the only way to know whether a
+test was real — the first was the decoder's ask/refuse exemption. It is cheap,
+and in both cases the answer was not what I assumed: one guard was genuine, one
+was theatre.
+
+Three tests: no generator ever absent from train (60 seeds), sealed still
+template-disjoint with no source in both, and a single-source generator staying
+wholly in train.
+
+651 tests green.

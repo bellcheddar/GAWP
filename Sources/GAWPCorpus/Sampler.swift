@@ -188,13 +188,47 @@ public struct Sampler {
             }
         }
 
-        // ② Template holdout, by SOURCE. Whole sources go to sealed, so no
-        // sentence shape in it was ever trained on.
-        let sources = Set(remaining.map(\.source)).sorted()
-        var shuffledSources = sources
-        shuffledSources.shuffle(using: &rng)
-        let sealedCount = max(1, Int(Double(sources.count) * sealedTemplateShare))
-        let sealedSources = Set(shuffledSources.prefix(sealedCount))
+        // ② Template holdout, by SOURCE — STRATIFIED BY GENERATOR.
+        //
+        // Whole sources go to sealed, so no sentence shape in it was ever
+        // trained on. But the share must be taken WITHIN each generator, not
+        // across all sources at once.
+        //
+        // THE BUG THIS FIXES COST A WHOLE TRAINING ROUND. Drawing 10% of
+        // sources uniformly, round 5's shuffle put every generator ③ source in
+        // sealed — so the model trained on ZERO PyMOL-conversion examples and
+        // was then evaluated on 52,324 of them. Four gates "regressed",
+        // including silent wrong-residue, which is a hard release gate; every
+        // failing case was a multi-line `.pml` input. It was not a regression.
+        // The model had never seen the task.
+        //
+        // Generator ③ was vulnerable because it contributes FEW SOURCE IDS for
+        // its volume: one unlucky draw removes the entire generator. ① has
+        // hundreds of templates, so uniform sampling never empties it, which is
+        // exactly why the flaw stayed hidden for four rounds.
+        //
+        // The holdout is meant to test generalisation to unseen PHRASINGS.
+        // Holding out a whole generator holds out an entire INPUT MODALITY,
+        // which is not a generalisation test — it is an untrained task, and it
+        // makes the resulting numbers uninterpretable rather than merely bad.
+        var sealedSources = Set<String>()
+        let byGenerator = Dictionary(grouping: remaining, by: \.generator)
+        for generator in byGenerator.keys.sorted() {
+            let items = byGenerator[generator] ?? []
+            let gSources = Set(items.map(\.source)).sorted()
+            guard gSources.count >= 2 else {
+                // A generator with a single source cannot give one up without
+                // vanishing from train. It contributes nothing to sealed, and
+                // that is the right trade: a template-disjoint split is worth
+                // less than having the modality trained at all.
+                continue
+            }
+            var shuffled = gSources
+            shuffled.shuffle(using: &rng)
+            let take = max(1, Int(Double(gSources.count) * sealedTemplateShare))
+            // Never take them all, whatever the share is set to.
+            sealedSources.formUnion(shuffled.prefix(min(take, gSources.count - 1)))
+        }
 
         var trainable: [Item] = []
         for i in remaining {

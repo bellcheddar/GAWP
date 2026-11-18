@@ -199,3 +199,114 @@ struct SamplerTests {
         #expect(Sampler.family(of: "show the protein as cartoon") == nil)
     }
 }
+
+@Suite("The template holdout must be stratified by generator")
+struct SamplerStratificationTests {
+
+    /// Items spanning four generators, with generator 3 deliberately given FEW
+    /// SOURCES for its volume — the shape that broke round 5.
+    static func pool() -> [Sampler.Item] {
+        var items: [Sampler.Item] = []
+        // ① many templates: uniform sampling never empties it.
+        for t in 0..<60 {
+            for n in 0..<5 {
+                items.append(.init(input: "in1-\(t)-\(n)", target: "t1-\(t)-\(n)",
+                                   source: "t.tmpl\(t)", generator: 1,
+                                   family: "f\(t % 7)"))
+            }
+        }
+        // ② a moderate number of shapes.
+        for t in 0..<12 {
+            for n in 0..<20 {
+                items.append(.init(input: "in2-\(t)-\(n)", target: "t2-\(t)-\(n)",
+                                   source: "g.shape\(t)", generator: 2,
+                                   family: "f\(t % 5)"))
+            }
+        }
+        // ③ ONE source, high volume — the vulnerable case, and the reason the
+        // first version of this test was worthless.
+        //
+        // I originally gave ③ three sources. With 83 sources in the pool and a
+        // 10% share, the chance of a uniform draw taking all three is
+        // negligible, so the test PASSED with the bug deliberately
+        // reintroduced — which I only discovered by reverting the fix and
+        // re-running. A single source makes the draw hit it about a tenth of
+        // the time, which is what actually happened in round 5 and what the
+        // guard has to detect.
+        for n in 0..<600 {
+            items.append(.init(input: "in3-\(n)", target: "t3-\(n)",
+                               source: "p.pml", generator: 3,
+                               family: "f\(n % 3)"))
+        }
+        for t in 0..<8 {
+            for n in 0..<15 {
+                items.append(.init(input: "in4-\(t)-\(n)", target: "t4-\(t)-\(n)",
+                                   source: "a.amb\(t)", generator: 4,
+                                   family: "f\(t % 4)"))
+            }
+        }
+        return items
+    }
+
+    /// THE BUG THIS COST A TRAINING ROUND.
+    ///
+    /// Round 5's shuffle put every generator ③ source in sealed, so the model
+    /// trained on ZERO PyMOL-conversion examples and was evaluated on 52,324.
+    /// Four gates "regressed", including silent wrong-residue — a hard release
+    /// gate — and every failing case was a multi-line `.pml` input. It was not
+    /// a regression; the model had never seen the task.
+    ///
+    /// Swept over many seeds because the original failure was a matter of
+    /// luck: one draw in some number of seeds emptied ③, and a single-seed test
+    /// would have passed for four rounds exactly as the real sampler did.
+    @Test("no generator is ever absent from train")
+    func everyGeneratorSurvivesInTrain() {
+        let items = Self.pool()
+        for seed in UInt64(1)...60 {
+            let splits = Sampler.split(items, trainCount: 1200, validCount: 200,
+                                        seed: seed)
+            let inTrain = Set(splits.train.map(\.generator))
+            for g in [1, 2, 3, 4] {
+                #expect(inTrain.contains(g),
+                        "seed \(seed): generator \(g) is absent from train")
+            }
+        }
+    }
+
+    /// And the holdout must still do its job: sealed has to contain whole
+    /// sources that train never saw, or it stops being template-disjoint.
+    @Test("sealed is still template-disjoint")
+    func sealedStaysDisjoint() {
+        let items = Self.pool()
+        for seed in UInt64(1)...20 {
+            let splits = Sampler.split(items, trainCount: 1200, validCount: 200,
+                                        seed: seed)
+            #expect(!splits.sealed.isEmpty, "seed \(seed): sealed is empty")
+            let trainSources = Set(splits.train.map(\.source))
+            let sealedSources = Set(splits.sealed.map(\.source))
+            let overlap = trainSources.intersection(sealedSources)
+            #expect(overlap.isEmpty,
+                    "seed \(seed): \(overlap.count) source(s) in both")
+        }
+    }
+
+    /// A generator with a single source contributes nothing to sealed rather
+    /// than vanishing from train. A template-disjoint split is worth less than
+    /// having the modality trained at all.
+    @Test("a single-source generator stays wholly in train")
+    func singleSourceGeneratorIsNotHeldOut() {
+        var items = Self.pool()
+        for n in 0..<40 {
+            items.append(.init(input: "in5-\(n)", target: "t5-\(n)",
+                               source: "s.only", generator: 5, family: "f0"))
+        }
+        for seed in UInt64(1)...20 {
+            let splits = Sampler.split(items, trainCount: 1200, validCount: 200,
+                                        seed: seed)
+            #expect(splits.train.contains { $0.generator == 5 },
+                    "seed \(seed): the single-source generator left train")
+            #expect(!splits.sealed.contains { $0.source == "s.only" },
+                    "seed \(seed): its only source was held out")
+        }
+    }
+}
