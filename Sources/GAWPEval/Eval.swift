@@ -81,9 +81,31 @@ public struct Eval {
             }
         }
 
+        /// Which channel an output is in.
+        ///
+        /// TRIMMED AND CASE-FOLDED, because the raw version was
+        /// case-sensitive and whitespace-sensitive — and that made two gates
+        /// unreliable rather than merely untidy:
+        ///
+        ///   `Ask: did you mean chain A or B?`   → scored as an ANSWER
+        ///   `  ask: which one?`                 → scored as an ANSWER
+        ///
+        /// Both are correct asks. Classified as answers, they count against
+        /// the ambiguity ask-rate gate (≥90%, so a model that capitalised
+        /// would read as never asking) and they are then run through
+        /// `isValidScript`, where they fail the 100% grammar-validity gate
+        /// for not parsing as statements.
+        ///
+        /// Nothing had caught it because every round so far happened to emit
+        /// lowercase `ask:` — the gate was correct by luck, not by
+        /// construction. The Python decoder had already got this right
+        /// (`NON_SCRIPT_PREFIXES` is matched after `.strip().lower()`), so the
+        /// two halves of the system disagreed about what an ask was.
         public static func channel(of s: String) -> PairKindLite {
-            if s.hasPrefix("ask:") { return .ask }
-            if s.hasPrefix("refuse:") { return .refuse }
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+                     .lowercased()
+            if t.hasPrefix("ask:") { return .ask }
+            if t.hasPrefix("refuse:") { return .refuse }
             return .answer
         }
     }

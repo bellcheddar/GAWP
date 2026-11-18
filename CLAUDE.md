@@ -16,6 +16,13 @@ working until a `BUILD.md` §6 stop condition fires. Arming a wakeup is a
 safety net in case the turn ends, never a reason to end it — and a `/loop`
 invocation is not permission to hand control back after one tick.
 
+**Do not narrate at the end of turns.** A prose summary is not a deliverable and
+writing one is the habit that produces the stop. End a turn on a tool call or on
+a question that genuinely needs answering — never on a recap of what was just
+committed. The record lives in `BENCHMARKS.md`, the decision logs and the commit
+messages, all of which are written *during* the work. If something genuinely
+needs saying, say it in one or two lines mid-turn and keep going.
+
 Record status in `BENCHMARKS.md`, the spec decision logs and commit messages.
 Those are written *as part of* the work. A chat summary that hands control back
 is not a deliverable and is not asked for.

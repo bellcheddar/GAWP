@@ -3820,3 +3820,43 @@ Three things this covers that the earlier tests could not:
   Those two share a name and not a fold family, and the aligner says so.
 
 671 tests green.
+
+### 2026-11-18 — Two hard gates were correct by luck
+
+Checking which `GAWPEval` functions had direct tests found that
+**`isValidScript` and `channel(of:)` had none** — despite computing the 100%
+grammar-validity gate and the ≥90% ask-rate gate between them.
+
+`channel(of:)` used raw `hasPrefix`, so it was case- and whitespace-sensitive:
+
+```
+"Ask: did you mean chain A or B?"   → scored as an ANSWER
+"  ask: which one?"                 → scored as an ANSWER
+```
+
+Both are **correct asks.** Scored as answers they count against ask-rate — so a
+model that capitalised would read as *never asking*, failing a ≥90% gate at 0% —
+and they are then fed to `isValidScript`, where they fail the 100% validity gate
+for not parsing as statements. Demonstrated on a three-case probe: ask-rate
+0.00% and exact match 0.00% before the fix, 100.00% on both after it.
+
+**Nothing had caught this because every round so far happened to emit lowercase
+`ask:`.** The gate was correct by luck, not by construction. And the Python
+decoder had already got it right — `NON_SCRIPT_PREFIXES` is matched after
+`.strip().lower()` — so the two halves of the system disagreed about what an ask
+*was*, with only the model's habit keeping them aligned.
+
+Now trimmed and case-folded, with tests over mixed case, leading whitespace and
+tabs — plus the complement, that a statement merely *containing* "ask" or
+"refuse" is still an answer, since otherwise real scripts would be exempted from
+validation.
+
+`isValidScript` also gained the tests it never had: validity is judged **per
+line** (the bug that once understated validity by two points), one bad line
+invalidates a whole script, comments and blanks are not statements, and an empty
+prediction is a **failure rather than a vacuous pass**. Plus the distinction
+between the two gates — validity asks "does it run", canonicality asks "is it
+the form we write" — because conflating them would make the stricter one
+unmeasurable.
+
+r4 re-scores with all seven gates passing, unchanged. 674 tests green.

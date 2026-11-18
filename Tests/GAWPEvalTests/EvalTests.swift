@@ -375,3 +375,92 @@ struct ChannelRuleAcrossGatesTests {
         }
     }
 }
+
+@Suite("Channel detection and script validity · the gate functions themselves")
+struct GateFunctionTests {
+
+    /// THE BUG THESE EXIST FOR, found by noticing `isValidScript` and
+    /// `channel(of:)` had ZERO direct tests despite computing two hard gates.
+    ///
+    /// `channel(of:)` used raw `hasPrefix`, so it was case- and
+    /// whitespace-sensitive:
+    ///
+    ///     "Ask: did you mean chain A or B?"  → scored as an ANSWER
+    ///     "  ask: which one?"                → scored as an ANSWER
+    ///
+    /// Both are correct asks. Classified as answers they count against the
+    /// ambiguity ask-rate gate (≥90%, so a model that capitalised would read
+    /// as never asking) and are then run through `isValidScript`, where they
+    /// fail the 100% grammar-validity gate for not parsing as statements.
+    ///
+    /// Nothing caught it because every round so far happened to emit lowercase
+    /// `ask:` — **the gate was correct by luck, not by construction.** The
+    /// Python decoder had already got this right, so the two halves of the
+    /// system disagreed about what an ask was.
+    @Test("channel detection survives case and surrounding whitespace")
+    func channelIsRobust() {
+        for s in ["ask: which chain?", "Ask: which chain?",
+                  "ASK: which chain?", "  ask: which chain?",
+                  "\n  Ask: which chain?  "] {
+            #expect(Eval.Case.channel(of: s) == .ask, "\(s)")
+        }
+        for s in ["refuse: no.", "Refuse: no.", "REFUSE: no.",
+                  "  refuse: no.", "\trefuse: no."] {
+            #expect(Eval.Case.channel(of: s) == .refuse, "\(s)")
+        }
+        // And a statement that merely CONTAINS the word is still an answer —
+        // only a leading marker counts, or real scripts would be exempted.
+        for s in ["hide water", "colour the asked residues in red",
+                  "select residues named ask", "show the refuse site as sticks"] {
+            #expect(Eval.Case.channel(of: s) == .answer, "\(s)")
+        }
+    }
+
+    /// `isValidScript` computes the 100% grammar-validity gate and had no
+    /// direct test. It also had a REAL BUG once: it validated a multi-line
+    /// prediction with `Canon.parse`, which parses one statement, so every
+    /// correct multi-line script was marked invalid and validity was
+    /// understated by two points.
+    @Test("validity is judged per line, not per prediction")
+    func validityIsPerLine() {
+        // A multi-line script: every line parses, so the script is valid.
+        let script = """
+        show the protein as cartoon in light grey, 60% transparent
+        show ATP as sticks with yellow carbons
+        look at ATP
+        """
+        #expect(Eval.Case.isValidScript(script))
+        #expect(Eval.Case.isCanonicalScript(script))
+
+        // One bad line invalidates the whole script — a figure is only as
+        // runnable as its worst statement.
+        #expect(!Eval.Case.isValidScript(script + "\nshow the protein as banana"))
+
+        // Comments and blank lines are not statements and must not be judged.
+        #expect(Eval.Case.isValidScript("""
+        # gawp 0.1 · locale en-GB
+
+        hide water
+        """))
+
+        // Empty is NOT valid — a prediction of nothing is a failure, not a
+        // vacuous pass.
+        #expect(!Eval.Case.isValidScript(""))
+        #expect(!Eval.Case.isValidScript("   \n  \n"))
+        #expect(!Eval.Case.isValidScript("# only a comment"))
+    }
+
+    /// Parseable is not canonical, and the two gates mean different things:
+    /// validity asks "does it run", canonicality asks "is it the form we
+    /// write". Conflating them would make the stricter gate unmeasurable.
+    @Test("canonicality is stricter than validity")
+    func canonicalityIsStricter() {
+        for s in ["hide waters", "colour the protein in gray",
+                  "select residues within 5 angstroms of ATP"] {
+            #expect(Eval.Case.isValidScript(s), "\(s) should parse")
+            #expect(!Eval.Case.isCanonicalScript(s),
+                    "\(s) is not canonical but passed")
+        }
+        #expect(Eval.Case.isCanonicalScript("hide water"))
+    }
+}
