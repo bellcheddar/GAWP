@@ -435,3 +435,71 @@ struct EntityResolverTests {
         #expect(framed.describing.contains("UniProt P07550"))
     }
 }
+
+@Suite("Sequence and coordinate egress cannot be granted in bulk")
+struct StandingConsentBypassTests {
+
+    /// `NetworkPolicy.init` drops standing consent for the classes that
+    /// require explicit permission. But `standingConsent` is a `public var`,
+    /// so that filter is BYPASSABLE:
+    ///
+    ///     var p = NetworkPolicy.default
+    ///     p.standingConsent.insert(.coordinates)   // past the init guard
+    ///
+    /// The design survives it because `decide` checks
+    /// `requiresExplicitConsent` **before** consulting `standingConsent` — the
+    /// decision point is the real authority and the constructor is only the
+    /// first line. This test exists because **that ordering is load-bearing**:
+    /// a refactor that moved the `standingConsent` check earlier would open
+    /// the hole silently, and nothing else would notice.
+    @Test("a mutated policy still cannot grant blanket coordinate egress")
+    func mutationCannotGrantBulkConsent() {
+        var p = NetworkPolicy.default
+        // Force in the classes the constructor refuses.
+        p.standingConsent.insert(.coordinates)
+        p.standingConsent.insert(.sequence)
+
+        for cls in [EgressClass.coordinates, .sequence] {
+            // Without per-action consent: blocked, despite the standing grant.
+            #expect(p.decide(egressClass: cls, host: "example.org",
+                             consentGiven: false) == .blockedNeedsConsent,
+                    "\(cls.rawValue) was allowed by a mutated standing consent")
+            // With it: allowed BY CONSENT, not by policy — the distinction the
+            // ledger records.
+            #expect(p.decide(egressClass: cls, host: "example.org",
+                             consentGiven: true) == .allowedByConsent,
+                    "\(cls.rawValue) was attributed to policy, not consent")
+        }
+    }
+
+    /// The constructor's filter is still the first line and must keep working.
+    @Test("the constructor drops unsafe standing consent")
+    func constructorFilters() {
+        let p = NetworkPolicy(airGapped: false,
+                              standingConsent: [.local, .accession,
+                                                .sequence, .coordinates],
+                              allowedHosts: [])
+        #expect(!p.standingConsent.contains(.sequence))
+        #expect(!p.standingConsent.contains(.coordinates))
+        #expect(p.standingConsent.contains(.accession))
+        #expect(p.standingConsent.contains(.local))
+    }
+
+    /// Air-gap outranks everything, including per-action consent. A user who
+    /// has switched the machine offline has made a decision that a single
+    /// dialog should not be able to override.
+    @Test("air-gap beats even explicit consent")
+    func airGapOutranksConsent() {
+        var p = NetworkPolicy.airGap
+        p.standingConsent.insert(.coordinates)
+        for cls in EgressClass.allCases where cls != .local {
+            #expect(p.decide(egressClass: cls, host: "example.org",
+                             consentGiven: true) == .blockedByAirGap,
+                    "\(cls.rawValue) left an air-gapped machine")
+        }
+        // `.local` is not egress at all, so it remains allowed — the app has
+        // to keep working offline, which is the whole point of the switch.
+        #expect(p.decide(egressClass: .local, host: "",
+                         consentGiven: false) == .allowedByPolicy)
+    }
+}

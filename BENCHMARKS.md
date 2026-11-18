@@ -3999,3 +3999,31 @@ is illegal.
 
 Verified: 62 sharpen/slice pairs in a 4,000-pair sample, 14 distinct targets, all
 canonical. 689 tests green.
+
+### 2026-11-18 — The consent guard is bypassable, and the design survives it
+
+`NetworkPolicy.init` drops standing consent for sequence and coordinates. But
+`standingConsent` is a `public var`, so that filter **can be walked past**:
+
+```swift
+var p = NetworkPolicy.default
+p.standingConsent.insert(.coordinates)   // straight past the init guard
+```
+
+The design holds, because `decide` checks `requiresExplicitConsent` **before**
+consulting `standingConsent`. The decision point is the real authority and the
+constructor is only the first line — defence in depth, and the right way round.
+
+**But that ordering was untested, and it is load-bearing.** Swapping the two
+lines is a two-line change that looks like a tidy-up and silently grants blanket
+coordinate egress. Verified by making exactly that change: the test fails with
+the lines swapped and passes with them restored.
+
+Three tests: a mutated policy still cannot grant bulk consent (and when consent
+*is* given the decision is recorded as `allowedByConsent`, not `allowedByPolicy`
+— the distinction the ledger depends on); the constructor's filter still works;
+and **air-gap outranks even explicit consent**, because a user who switched the
+machine offline made a decision a single dialog should not override, while
+`.local` stays allowed so the app keeps working.
+
+692 tests green.
