@@ -569,3 +569,56 @@ but is honest. The grammar accepts arbitrary NAMES as an open class, so
 `show the about` really does parse — as showing a thing called "about". An open
 class cannot be constrained, and pretending otherwise would make the mask wrong
 rather than tighter.
+
+### 2026-11-17 — Phase 3 task 3.2: generator ①
+
+| Item | Value |
+|---|---|
+| Templates | **98**, all validated |
+| Invalid targets | **0** — the generator refuses the corpus rather than dropping one |
+| 50,000 pairs | 10,724 unique targets, 50,000 unique inputs |
+| Templates contributing | 97 of 98 |
+| Grammar features covered | 51 |
+| Target length | 2–16 words |
+| **G1 guard** | **pass** — every vocabulary item appears in ≥2 templates |
+
+The generator lives in Swift so every target is checked by the real parser
+rather than by a re-description of it. Phase 1's generator was Python and
+validated through a subprocess; one that shares the parser cannot drift from it.
+
+**The G1 guard is the headline.** Round 1's corpus had 32 templates, and
+`hide water more than {d} from the ligand` was the ONLY one in which "the
+ligand" appeared as the object of a `from` clause — so holding it out deleted
+every example of `lig` → `the ligand` from training, and all 12 of the sealed
+evaluation's failures came from that single gap. The guard asserts no
+vocabulary item lives in one template, it **failed on my own first template
+set** (40 orphaned words), and 27 redundancy templates were added until it
+passed.
+
+A target must be CANONICAL, not merely parseable: a label the canonicaliser
+would rewrite teaches the model a form it should never emit. That check caught
+`colour sidechains by iptm`, which parses but canonicalises to `ipTM`.
+
+**Four grammar gaps the generator found by trying to use the language.** All
+four were vocabulary or spec forms the parser could not actually accept:
+
+12. **`measure … in …` and `measure the … of …` did not parse**, though
+    `SYMMETRY_MAPS.md` §3 lists `measure clashes in the mutant`, `measure the
+    radius of gyration of the protein` and `measure the centre of mass of the
+    ligand` verbatim. `in`/`of` fell through to the colour-modifier path, which
+    then wanted a hue. All six of §3's parseable forms now round-trip exactly.
+13. **The measure scope modifier was silently discarded** — the measure branch
+    appended it and then `st.modifiers = parseModifiers()` overwrote the array.
+    `measure clashes in the mutant` parsed but rendered as `measure clashes`.
+14. **`local resolution` was an unusable property.** `consumeProperty`
+    consumed a single token, so it took "local" and left "resolution" behind.
+    Multi-word properties now match longest-first.
+15. **`at least` / `at most` were unusable comparators.** Both were in the
+    vocabulary and the filter parser consumes one token, so neither could ever
+    match. `GRAMMAR.md` §5 specifies `above` and `below`; mapping the others
+    onto them would be wrong, since those are exclusive and "at least" is
+    inclusive, so they were removed rather than half-supported.
+
+And two template errors of mine the validity check caught rather than letting
+through: `load A and B` (load takes one argument) and `compare A and B`
+(`GRAMMAR.md` §4 gives `compare STRUCT to STRUCT`).

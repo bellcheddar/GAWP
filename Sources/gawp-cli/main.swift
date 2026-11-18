@@ -4,6 +4,7 @@ import GAWPMigrate
 import GAWPData
 import GAWPStyle
 import GAWPRender
+import GAWPCorpus
 
 // gawp-cli — headless driver (BUILD.md task 1.15).
 // Subcommands: canon, parse, run, convert, bench, --version
@@ -23,6 +24,7 @@ func usage() -> Never {
       automaton [out.json]     export the decoding automaton (LLM.md §2)
       constrain [n]            sample n parser-constrained statements (task 3.1)
       allowed <prefix…>        words that may legally follow a prefix
+      generate <n> [out.jsonl] generator ① with a diversity report (task 3.2)
       cif <file.cif|.bcif>     parse a structure and report what was read
       select <file> <phrase>   resolve a selection against a structure
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
@@ -600,6 +602,42 @@ do {
         for line in invalid.prefix(5) { print("  INVALID  \(line)") }
         if rest.contains("--print") {
             for line in produced.prefix(12) { print("  \(line)") }
+        }
+
+    case "generate":
+        let n = rest.compactMap { Int($0) }.first ?? 10_000
+        var gen = Generator()
+        if rest.contains("--check") {
+            let failures = gen.checkTemplates()
+            print("\(Templates.all.count) templates, \(failures.count) failing")
+            for f in failures {
+                print("  \(f.template)\n    \(f.target)\n    \(f.reason)")
+            }
+            exit(failures.isEmpty ? 0 : 1)
+        }
+        let pairs = try gen.generate(count: n)
+        let report = DiversityReport.of(pairs)
+        print(report.text)
+        if let out = rest.first(where: { $0.hasSuffix(".jsonl") }) {
+            var text = ""
+            for p in pairs {
+                let esc = { (v: String) in
+                    v.replacingOccurrences(of: "\\", with: "\\\\")
+                     .replacingOccurrences(of: "\"", with: "\\\"")
+                }
+                text += "{\"input\":\"\(esc(p.input))\","
+                text += "\"target\":\"\(esc(p.target))\","
+                text += "\"template\":\"\(p.templateID)\"}\n"
+            }
+            try text.write(toFile: out, atomically: true, encoding: .utf8)
+            print("wrote \(out)")
+        }
+        if rest.contains("--sample") {
+            print("\nsample:")
+            for p in pairs.prefix(10) {
+                print("  in   \(p.input)")
+                print("  out  \(p.target)")
+            }
         }
 
     case "diff":

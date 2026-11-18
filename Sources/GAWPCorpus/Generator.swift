@@ -1,0 +1,342 @@
+// Slot filling, paraphrasing and the diversity report (task 3.2).
+//
+// Every emitted target is parsed by the real grammar before it is written, and
+// the generator REFUSES to emit a corpus containing an invalid target rather
+// than filtering it out quietly. A silently dropped target would mean the
+// template that produced it is broken and nobody finds out.
+
+import Foundation
+import GAWPGrammar
+
+public struct Pair: Sendable, Equatable, Hashable {
+    /// Freeform English, what a user types.
+    public let input: String
+    /// Canonical GAWP, the label.
+    public let target: String
+    /// Which template produced it, for the leakage check and the report.
+    public let templateID: String
+}
+
+public enum GeneratorError: Error, CustomStringConvertible {
+    case invalidTarget(template: String, target: String, reason: String)
+
+    public var description: String {
+        switch self {
+        case .invalidTarget(let t, let target, let reason):
+            "template \(t) produced an invalid target — refusing to write a "
+            + "corpus with bad labels:\n  \(target)\n  \(reason)"
+        }
+    }
+}
+
+public struct Generator {
+    public var pools: Pools
+    public var templates: [Template]
+    private var rng: SystemRandomNumberGenerator
+
+    public init(pools: Pools = .default, templates: [Template] = Templates.all) {
+        self.pools = pools
+        self.templates = templates
+        self.rng = SystemRandomNumberGenerator()
+    }
+
+    // MARK: - slot values
+
+    private static let distances = ["3 Å", "3.5 Å", "4 Å", "4.5 Å", "5 Å",
+                                   "6 Å", "8 Å", "10 Å"]
+    private static let percents = ["20%", "30%", "40%", "50%", "60%", "70%",
+                                   "80%"]
+    private static let axes = ["X", "Y", "Z"]
+    private static let decorations = ["outlines", "shadows",
+                                      "ambient occlusion", "sidechains",
+                                      "labels", "flat sheets", "hydrogens"]
+    private static let exportSizes = ["800x600", "1200x900", "1600x1200",
+                                      "2400x1800"]
+
+    private mutating func value(for slot: Slot) -> String {
+        func pick(_ xs: [String]) -> String { xs.randomElement(using: &rng)! }
+        switch slot {
+        case .accession: return pick(pools.accessions)
+        case .chain: return pick(pools.chains)
+        case .ligand: return pick(pools.ligands)
+        case .structureName: return pick(pools.structureNames)
+        case .selectionName: return pick(pools.selectionNames)
+        case .residueNumber: return String(Int.random(in: 1...400, using: &rng))
+        case .residueRange:
+            let lo = Int.random(in: 1...200, using: &rng)
+            return "\(lo) to \(lo + Int.random(in: 5...120, using: &rng))"
+        case .style: return pick(GrammarVocabulary.styles)
+        case .hue:
+            // The carbons decoration takes a bare hue: `with yellow carbons`
+            // parses, `with light green carbons` does not.
+            return pick(GrammarVocabulary.hues)
+        case .colour:
+            // Mix bare hues, stepped hues and greys, so every colour shape is
+            // represented rather than only the common one.
+            let r = Double.random(in: 0..<1, using: &rng)
+            if r < 0.25 {
+                return "\(pick(GrammarVocabulary.steps)) \(pick(GrammarVocabulary.hues))"
+            } else if r < 0.35 {
+                return "grey \(pick(["10", "20", "50", "70", "80", "90"]))%"
+            }
+            return pick(GrammarVocabulary.hues)
+        case .property: return pick(GrammarVocabulary.properties)
+        case .distance: return pick(Self.distances)
+        case .entity:
+            return pick(["residues", "atoms", "sidechains", "water",
+                         "hydrogens", "metals", "the protein", "the ligand"])
+        case .flag: return pick(GrammarVocabulary.flags)
+        case .percent: return pick(Self.percents)
+        case .axis: return pick(Self.axes)
+        case .duration, .seconds: return String(Int.random(in: 2...10, using: &rng))
+        case .size: return String(Int.random(in: 10...90, using: &rng))
+        case .measureKind: return pick(GrammarVocabulary.measureKinds)
+        case .decoration: return pick(Self.decorations)
+        case .material: return pick(GrammarVocabulary.materials)
+        case .count: return String(Int.random(in: 3...10, using: &rng))
+        }
+    }
+
+    mutating func fill(_ template: Template) -> String {
+        var out = template.pattern
+        // Each occurrence gets its own draw, so `chains {chain} and {chain}`
+        // does not produce "chains A and A".
+        for slot in Slot.allCases {
+            let token = "{\(slot.rawValue)}"
+            while let range = out.range(of: token) {
+                out.replaceSubrange(range, with: value(for: slot))
+            }
+        }
+        while let range = out.range(of: "{comparator}") {
+            out.replaceSubrange(range,
+                                with: GrammarVocabulary.comparators.randomElement(using: &rng)!)
+        }
+        if template.pattern.contains("export at") {
+            out = "export at \(Self.exportSizes.randomElement(using: &rng)!)"
+        }
+        return out
+    }
+
+    // MARK: - paraphrase
+
+    /// Freeform variants of a canonical statement. Rule-based for now; `LLM.md`
+    /// §4 replaces this with a frontier paraphraser in the production run.
+    public static func paraphrases(of canonical: String) -> [String] {
+        var out = Set<String>()
+        var s = canonical
+
+        // Verb and entity abbreviations, the shorthand people actually type.
+        let swaps: [(String, [String])] = [
+            ("hide ", ["h ", "hide "]),
+            ("show ", ["s ", "show ", "display "]),
+            ("select ", ["sel ", "select ", "pick "]),
+            ("colour ", ["color ", "col ", "colour "]),
+            ("measure ", ["m ", "measure "]),
+            ("look at ", ["look at ", "orient ", "zoom "]),
+            ("the ligand", ["lig", "ligand", "the ligand"]),
+            ("the protein", ["prot", "protein", "polymer", "the protein"]),
+            ("sidechains", ["sc", "side chains", "sidechains"]),
+            ("residues", ["res", "resi", "residues"]),
+            ("water", ["wat", "waters", "h2o", "water"]),
+            ("hydrogens", ["h", "hydro", "hydrogens"]),
+        ]
+        for (canon, variants) in swaps where s.contains(canon) {
+            for v in variants where v != canon {
+                out.insert(s.replacingOccurrences(of: canon, with: v))
+            }
+        }
+
+        // en-US spellings.
+        if s.contains("colour") || s.contains("grey") {
+            out.insert(s.replacingOccurrences(of: "colour", with: "color")
+                        .replacingOccurrences(of: "grey", with: "gray"))
+        }
+
+        // Unit shorthand and the `>N` / `<N` idioms.
+        if let r = s.range(of: #"more than ([\d.]+) Å from"#,
+                           options: .regularExpression) {
+            let body = String(s[r])
+            let number = body.replacingOccurrences(of: "more than ", with: "")
+                             .replacingOccurrences(of: " Å from", with: "")
+            out.insert(s.replacingCharacters(in: r, with: ">\(number) of"))
+            out.insert(s.replacingCharacters(in: r, with: "more than \(number)A from"))
+        }
+        if let r = s.range(of: #"within ([\d.]+) Å of"#,
+                           options: .regularExpression) {
+            let body = String(s[r])
+            let number = body.replacingOccurrences(of: "within ", with: "")
+                             .replacingOccurrences(of: " Å of", with: "")
+            out.insert(s.replacingCharacters(in: r, with: "within \(number)A of"))
+            out.insert(s.replacingCharacters(in: r, with: "<\(number) of"))
+        }
+        s = s.replacingOccurrences(of: " Å", with: " angstroms")
+        if s != canonical { out.insert(s) }
+
+        // Legacy style and colour names, accepted on input (`STYLE.md` §1–2).
+        for (legacy, canon) in [("putty", "worm"), ("sausage", "worm"),
+                                ("cpk", "spheres"), ("vdw", "spheres"),
+                                ("wireframe", "mesh")] {
+            if canonical.contains("as \(canon)") {
+                out.insert(canonical.replacingOccurrences(of: "as \(canon)",
+                                                          with: "as \(legacy)"))
+            }
+        }
+        for (legacy, canon) in [("salmon", "light pink"),
+                                ("deepsalmon", "deep pink"),
+                                ("marine", "deep blue"),
+                                ("slate", "light indigo")] {
+            if canonical.contains(canon) {
+                out.insert(canonical.replacingOccurrences(of: canon, with: legacy))
+            }
+        }
+
+        out.remove(canonical)
+        return out.sorted()
+    }
+
+    // MARK: - generation
+
+    /// Generates pairs, validating every target. Throws on the first invalid
+    /// one rather than dropping it: a dropped target hides a broken template.
+    public mutating func generate(count: Int,
+                                  identityShare: Double = 0.2) throws -> [Pair] {
+        var out: [Pair] = []
+        var seen = Set<String>()
+        out.reserveCapacity(count)
+
+        while out.count < count {
+            for template in templates {
+                let target = fill(template)
+                // Validated by the real parser, not a re-description of it.
+                do {
+                    let canonical = try Canon.parse(target).render()
+                    // The target must also be CANONICAL, not merely parseable:
+                    // a label the canonicaliser would rewrite teaches the model
+                    // a form it should never emit.
+                    guard canonical == target else {
+                        throw GeneratorError.invalidTarget(
+                            template: template.id, target: target,
+                            reason: "not canonical — parses as \"\(canonical)\"")
+                    }
+                } catch let e as GeneratorError {
+                    throw e
+                } catch {
+                    throw GeneratorError.invalidTarget(
+                        template: template.id, target: target,
+                        reason: String(describing: error))
+                }
+
+                var inputs = Self.paraphrases(of: target)
+                // Keep a share of already-canonical inputs so the model learns
+                // the identity mapping and does not paraphrase what is already
+                // correct.
+                if Double.random(in: 0..<1, using: &rng) < identityShare {
+                    inputs.append(target)
+                }
+                for input in inputs {
+                    let key = "\(input)\u{1}\(target)"
+                    guard seen.insert(key).inserted else { continue }
+                    out.append(Pair(input: input, target: target,
+                                    templateID: template.id))
+                    if out.count >= count { return out }
+                }
+            }
+        }
+        return out
+    }
+}
+
+public extension Generator {
+    /// Validates every template once, reporting ALL failures rather than
+    /// throwing on the first. A generator that stops at the first bad template
+    /// hides the rest, and fixing them one build at a time is slow.
+    mutating func checkTemplates(attempts: Int = 6)
+        -> [(template: String, target: String, reason: String)] {
+        var failures: [(String, String, String)] = []
+        for template in templates {
+            for _ in 0..<attempts {
+                let target = fill(template)
+                do {
+                    let canonical = try Canon.parse(target).render()
+                    if canonical != target {
+                        failures.append((template.id, target,
+                                         "not canonical — parses as \"\(canonical)\""))
+                        break
+                    }
+                } catch {
+                    failures.append((template.id, target,
+                                     String(describing: error)))
+                    break
+                }
+            }
+        }
+        return failures.map { (template: $0.0, target: $0.1, reason: $0.2) }
+    }
+}
+
+/// The diversity report task 3.2 asks for.
+public struct DiversityReport: Sendable {
+    public let pairCount: Int
+    public let uniqueTargets: Int
+    public let uniqueInputs: Int
+    public let templatesUsed: Int
+    public let templatesAvailable: Int
+    /// Vocabulary items appearing in only one template — the G1 failure mode.
+    public let singleTemplateWords: [String]
+    public let targetLengthHistogram: [Int: Int]
+    public let featureCoverage: [String: Int]
+    /// Distinct target strings per template, lowest first: a template that
+    /// yields few distinct targets is a slot-pool problem.
+    public let thinnestTemplates: [(id: String, distinctTargets: Int)]
+
+    public var text: String {
+        var lines: [String] = []
+        lines.append("pairs \(pairCount)  unique targets \(uniqueTargets)  "
+                     + "unique inputs \(uniqueInputs)")
+        lines.append("templates \(templatesUsed)/\(templatesAvailable)  "
+                     + "features \(featureCoverage.count)")
+        let lens = targetLengthHistogram.keys.sorted()
+        if let lo = lens.first, let hi = lens.last {
+            lines.append("target words \(lo)–\(hi)")
+        }
+        lines.append(singleTemplateWords.isEmpty
+            ? "every vocabulary item appears in ≥2 templates (G1 guard: pass)"
+            : "G1 GUARD FAIL — only one template uses: "
+              + singleTemplateWords.joined(separator: ", "))
+        if !thinnestTemplates.isEmpty {
+            let thin = thinnestTemplates.prefix(5)
+                .map { "\($0.id):\($0.distinctTargets)" }
+                .joined(separator: " ")
+            lines.append("thinnest templates  \(thin)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    public static func of(_ pairs: [Pair],
+                          templatesAvailable: Int = Templates.all.count)
+        -> DiversityReport {
+        var byTemplate: [String: Set<String>] = [:]
+        var lengths: [Int: Int] = [:]
+        for p in pairs {
+            byTemplate[p.templateID, default: []].insert(p.target)
+            lengths[p.target.split(separator: " ").count, default: 0] += 1
+        }
+        var features: [String: Int] = [:]
+        let used = Set(pairs.map(\.templateID))
+        for t in Templates.all where used.contains(t.id) {
+            for f in t.features { features[f, default: 0] += 1 }
+        }
+        return DiversityReport(
+            pairCount: pairs.count,
+            uniqueTargets: Set(pairs.map(\.target)).count,
+            uniqueInputs: Set(pairs.map(\.input)).count,
+            templatesUsed: used.count,
+            templatesAvailable: templatesAvailable,
+            singleTemplateWords: Templates.singleTemplateWords(),
+            targetLengthHistogram: lengths,
+            featureCoverage: features,
+            thinnestTemplates: byTemplate
+                .map { (id: $0.key, distinctTargets: $0.value.count) }
+                .sorted { $0.distinctTargets < $1.distinctTargets })
+    }
+}

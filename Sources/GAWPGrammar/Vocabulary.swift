@@ -73,7 +73,12 @@ enum Vocab {
         "at seed", "at class", "at", "when", "by",
     ]
 
-    static let comparators: [String] = ["above", "below", "at least", "at most"]
+    /// `GRAMMAR.md` §5 specifies `above` and `below`. "at least" and "at most"
+    /// were in this list but the filter parser consumes a single token, so they
+    /// could never match — and mapping them onto above/below would be wrong,
+    /// since those are exclusive and "at least" is inclusive. Removed rather
+    /// than half-supported (GRAMMAR.md §14, 2026-11-17).
+    static let comparators: [String] = ["above", "below"]
 
     // MARK: Styles (STYLE.md §2 — fourteen)
 
@@ -152,6 +157,18 @@ enum Vocab {
     static let measureKinds: [String] = [
         "hydrogen bonds", "buried area", "radius of gyration", "centre of mass",
         "contacts", "clashes", "distance", "angle", "dihedral", "rmsd",
+    ]
+
+    /// Measurement kinds whose canonical form carries the definite article.
+    ///
+    /// Per-kind English, taken from `SYMMETRY_MAPS.md` §3's own examples: it
+    /// writes "measure **the** radius of gyration of the protein" and "measure
+    /// **the** buried area between …", but "measure hydrogen bonds between …"
+    /// and "measure clashes in …" with no article. Singular noun measurements
+    /// take it; plural and acronym ones do not.
+    static let articledMeasureKinds: Set<String> = [
+        "buried area", "radius of gyration", "centre of mass",
+        "distance", "angle", "dihedral",
     ]
 
     static let pronouns: Set<String> = ["it", "that", "them", "those", "these"]

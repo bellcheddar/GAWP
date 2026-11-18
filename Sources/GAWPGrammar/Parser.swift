@@ -35,6 +35,15 @@ struct Parser {
 
     func isWord(_ s: String, at k: Int = 0) -> Bool { peek(k)?.lower == s }
 
+    /// Consumes the current token, which the caller has already confirmed
+    /// exists with `isWord`. Separate from `advance()` so a checked consume
+    /// does not have to be written as a `try` the compiler cannot verify.
+    mutating func advanceWord() -> String {
+        guard i < t.count else { return "" }
+        defer { i += 1 }
+        return t[i].lower
+    }
+
     /// Longest-match a multi-word phrase from `phrases` at the cursor.
     mutating func matchPhrase(_ phrases: [String]) -> String? {
         let sorted = phrases.sorted { $0.split(separator: " ").count > $1.split(separator: " ").count }
@@ -105,15 +114,41 @@ struct Parser {
         }
 
         if verb == .measure {
+            // SYMMETRY_MAPS.md §3 writes several kinds with a leading article —
+            // "measure the radius of gyration of the protein" — so the article
+            // is skipped before matching the kind.
+            if isWord("the"), let next = peek(1),
+               Vocab.measureKinds.contains(where: { $0.hasPrefix(next.lower) }) {
+                _ = advanceWord()
+            }
             if let kind = matchPhrase(Vocab.measureKinds) {
-                st.object = .literal(Vocab.propertyDisplay[kind] ?? kind)
+                let display = Vocab.propertyDisplay[kind] ?? kind
+                // The article is part of the canonical form for the singular
+                // noun kinds, and absent for the plural and acronym ones.
+                st.object = .literal(
+                    Vocab.articledMeasureKinds.contains(kind)
+                        ? "the \(display)" : display)
+                // A measurement may carry a scope tail: `measure clashes in the
+                // mutant`, `measure the radius of gyration of the protein`.
+                // Both are in SYMMETRY_MAPS.md §3's own list of measurement
+                // kinds and neither parsed before — `in` and `of` fell through
+                // to the colour-modifier path, which then wanted a hue.
+                if isWord("in") || isWord("of") {
+                    let head = advanceWord()
+                    let scope = try consumeName()
+                    st.modifiers.append(Modifier(kind: .forTarget,
+                                                 canonical: "\(head) \(scope)",
+                                                 operands: [scope]))
+                }
             } else if !done, modifierHead() == nil {
                 st.object = .literal(try consumeName())
             }
         } else if !done, modifierHead() == nil {
             st.object = try parseObjectPhrase()
         }
-        st.modifiers = try parseModifiers()
+        // `+=`, not `=`: the measure branch may already have appended a
+        // scope modifier, and assigning here silently discarded it.
+        st.modifiers += try parseModifiers()
 
         if !done {
             throw GrammarError.expected("end of statement", got: cur!.raw)

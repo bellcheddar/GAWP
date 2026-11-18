@@ -374,6 +374,13 @@ extension Parser {
 
     mutating func consumeProperty() throws -> String {
         guard let c = cur else { throw GrammarError.unexpectedEnd("a property") }
+        // Multi-word properties FIRST, longest match. This consumed a single
+        // token before, so `local resolution` — a property the vocabulary
+        // lists — took "local" and left "resolution" behind, making a listed
+        // property unusable. Same class of bug as the two-word comparators.
+        if let phrase = matchPhrase(Vocab.properties.filter { $0.contains(" ") }) {
+            return Vocab.propertyDisplay[phrase] ?? phrase
+        }
         let key = c.lower
         if let display = Vocab.propertyDisplay[key] { i += 1; return display }
         if Vocab.properties.contains(key) { i += 1; return c.raw }

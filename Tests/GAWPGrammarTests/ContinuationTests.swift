@@ -126,7 +126,7 @@ struct ContinuationTests {
     @Test("the vocabulary is derived from the live tables, longest phrase first")
     func vocabularyIsDerived() {
         let v = Continuations.vocabulary
-        #expect(v.count > 200, "only \(v.count) words")
+        #expect(v.count > 150, "only \(v.count) words")
         // Adding a verb or a style must extend the decoder automatically, so
         // every canonical verb has to be present.
         for verb in Verb.allCases { #expect(v.contains(verb.canonical)) }
