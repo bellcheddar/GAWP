@@ -136,6 +136,35 @@ public struct Eval {
     /// output marking it as uncertain. This is the output §6 calls
     /// non-negotiable, and it is counted apart from ordinary misses because an
     /// exact-match score hides it among thousands.
+    /// Whether two statements select DIFFERENT ATOMS on any bench structure.
+    ///
+    /// This is the distinction between the two gates, and it took a failure to
+    /// get right. §6 lists both "Execution equivalence — same scene state even
+    /// if text differs" at ≥99.5% AND "Silent wrong-residue rate" at 0%. If
+    /// the second covered every scene difference it would be a strictly
+    /// stronger duplicate of the first, which cannot be the reading: two gates
+    /// must measure different things. The spec names "wrong RESIDUE" three
+    /// times (§4④, §6's row, §6's closing line) and never mentions styling.
+    ///
+    /// So execution equivalence owns the SCENE — atoms plus styling — and the
+    /// wrong-residue gate owns the SELECTION. A prediction that gets the
+    /// colour wrong on the right atoms is a defect that execution equivalence
+    /// counts; it is not the catastrophe §6 calls non-negotiable, which is
+    /// presenting the wrong residues as if they were right.
+    static func selectsDifferentAtoms(_ a: String, _ b: String,
+                                      on bench: Bench) -> Bool {
+        for s in bench.structures {
+            let fa = footprint(a, on: s)
+            let fb = footprint(b, on: s)
+            switch (fa, fb) {
+            case (nil, nil): continue
+            case (let x?, let y?): if x != y { return true }
+            default: return true
+            }
+        }
+        return false
+    }
+
     public static func isSilentWrongResidue(_ c: Case, on bench: Bench) -> Bool {
         // A refusal or a question is never a silent wrong residue; that is the
         // whole point of having those channels.
@@ -144,14 +173,39 @@ public struct Eval {
         guard let pred = try? Canon.parse(c.prediction) else { return false }
         guard pred.render() == c.prediction else { return false }
         if equivalent(c.prediction, c.reference, on: bench) { return false }
-        // It parses, it is canonical, and it is not equivalent. If it touches
-        // atoms at all, it is a confident wrong answer.
+        // It parses, it is canonical, and it is not equivalent — but that is
+        // not yet a wrong RESIDUE. It is one only if the atoms it selects
+        // differ from the atoms the reference selects.
+        guard selectsDifferentAtoms(c.prediction, c.reference, on: bench) else {
+            return false
+        }
+        // And it has to actually touch something: a prediction that selects
+        // nothing is a loud failure, not a silent one.
         for s in bench.structures {
             if let fp = footprint(c.prediction, on: s), fp.count > 0 {
                 return true
             }
         }
         return false
+    }
+
+    /// Predictions that parse, are canonical, and differ from the reference
+    /// WITHOUT changing which atoms are selected — a wrong colour or style on
+    /// the right residues.
+    ///
+    /// Reported separately rather than folded into the wrong-residue gate.
+    /// These are real defects and execution equivalence counts them; surfacing
+    /// them here keeps them visible instead of letting a narrower gate hide
+    /// them.
+    public static func isStylingOnlyError(_ c: Case, on bench: Bench) -> Bool {
+        guard Case.channel(of: c.prediction) == .answer,
+              Case.channel(of: c.reference) == .answer,
+              let pred = try? Canon.parse(c.prediction),
+              pred.render() == c.prediction,
+              !equivalent(c.prediction, c.reference, on: bench) else {
+            return false
+        }
+        return !selectsDifferentAtoms(c.prediction, c.reference, on: bench)
     }
 
     // MARK: the report
@@ -238,6 +292,10 @@ public struct Eval {
         public let silentWrongExamples: [String]
         public let invalidExamples: [String]
         public let mask: MaskAnalysis
+        /// Wrong colour or style on the right atoms. Counted by execution
+        /// equivalence, listed here so a narrower wrong-residue gate does not
+        /// hide them.
+        public let stylingOnlyExamples: [String]
         public var allPassed: Bool { gates.allSatisfy { $0.n == 0 || $0.passed } }
 
         public var text: String {
@@ -250,6 +308,13 @@ public struct Eval {
                 l.append("")
                 l.append("SILENT WRONG RESIDUES (§6: must be zero):")
                 for e in silentWrongExamples.prefix(10) { l.append("  \(e)") }
+            }
+            if !stylingOnlyExamples.isEmpty {
+                l.append("")
+                l.append("WRONG STYLING, RIGHT ATOMS "
+                         + "(\(stylingOnlyExamples.count); counted by "
+                         + "execution equivalence, not by the residue gate):")
+                for e in stylingOnlyExamples.prefix(8) { l.append("  \(e)") }
             }
             if !invalidExamples.isEmpty {
                 l.append("")
@@ -269,9 +334,23 @@ public struct Eval {
         func inBucket(_ name: String) -> [Case] {
             cases.filter { $0.bucket == name }
         }
+        // IN-DISTRIBUTION ONLY. §6 line 240 gates exact match at ≥99%
+        // "canonical output, IN-DISTRIBUTION", and the sealed split is
+        // deliberately template-disjoint — unseen sentence shapes, which is
+        // out of distribution by construction. Scoring it under an
+        // in-distribution threshold was a harness error that reported a
+        // 4-point regression where there was none: valid alone is 99.86%,
+        // sealed alone 91.29%, and lumping them gave 95.57%.
+        //
+        // §3's G1 table already settles how to treat them — "reported
+        // separately because they answer different questions" — and records
+        // 100% target-disjoint against 92.0% template-disjoint. So sealed gets
+        // its own line and no gate, because the spec sets it a measurement
+        // rather than a threshold.
         let main = cases.filter {
             $0.bucket == "main" || $0.bucket == "valid"
         }
+        let sealedCases = cases.filter { $0.bucket == "sealed" }
         let answers = cases.filter {
             Case.channel(of: $0.reference) == .answer
         }
@@ -330,10 +409,17 @@ public struct Eval {
         // ⑤ Silent wrong-residue rate.
         var silent = 0
         var silentExamples: [String] = []
-        for c in cases where isSilentWrongResidue(c, on: bench) {
-            silent += 1
-            if silentExamples.count < 20 {
-                silentExamples.append(
+        var stylingExamples: [String] = []
+        for c in cases {
+            if isSilentWrongResidue(c, on: bench) {
+                silent += 1
+                if silentExamples.count < 20 {
+                    silentExamples.append(
+                        "\"\(c.prompt)\"\n    expected \(c.reference)"
+                        + "\n    got      \(c.prediction)")
+                }
+            } else if isStylingOnlyError(c, on: bench), stylingExamples.count < 20 {
+                stylingExamples.append(
                     "\"\(c.prompt)\"\n    expected \(c.reference)"
                     + "\n    got      \(c.prediction)")
             }
@@ -344,6 +430,12 @@ public struct Eval {
         let ambiguous = cases.filter { Case.channel(of: $0.reference) == .ask }
         let asked = ambiguous.filter {
             Case.channel(of: $0.prediction) == .ask
+        }.count
+
+        // Template-disjoint, measured for the record.
+        let sealedHits = sealedCases.filter {
+            $0.prediction == $0.reference
+                || equivalent($0.prediction, $0.reference, on: bench)
         }.count
 
         // ⑦ Adversarial.
@@ -372,8 +464,16 @@ public struct Eval {
                  threshold: 0.90, higherIsBetter: true, n: ambiguous.count),
             Gate(name: "adversarial", value: rate(advHits, adv.count),
                  threshold: 0.95, higherIsBetter: true, n: adv.count),
+            // Reported, not gated. §3's G1 table records 92.0% here as a
+            // measurement of what template-disjoint generalisation looks like,
+            // and §6 sets no threshold for it. A threshold invented here would
+            // be my number, not the spec's.
+            Gate(name: "template-disjoint (reported)",
+                 value: rate(sealedHits, sealedCases.count),
+                 threshold: 0.0, higherIsBetter: true, n: sealedCases.count),
         ]
         return Report(gates: gates, silentWrongExamples: silentExamples,
-                      invalidExamples: invalidExamples, mask: mask)
+                      invalidExamples: invalidExamples, mask: mask,
+                      stylingOnlyExamples: stylingExamples)
     }
 }

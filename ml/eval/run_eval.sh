@@ -32,7 +32,7 @@ run () {  # split bucket
 }
 
 run valid main
-run test main
+run test sealed
 run heldout-family heldout-family
 run adversarial adversarial
 

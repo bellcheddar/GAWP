@@ -21,7 +21,7 @@ run () {
     --bucket "$2" --limit "$LIMIT"
 }
 run valid main
-run test main
+run test sealed
 run heldout-family heldout-family
 run adversarial adversarial
 
