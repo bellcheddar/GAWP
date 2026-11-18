@@ -38,10 +38,22 @@ public struct GroundedStructure: Sendable {
         guard let numbers = residueNumbers[chain], numbers.count >= 4 else {
             return nil
         }
-        let sorted = numbers.sorted()
+        // Distinct and sorted HERE too, not only at construction. `range`
+        // promises a real two-ended range, and a promise that holds only when
+        // the caller built the input correctly is not one — a
+        // `GroundedStructure` can be made directly, and the test suite does
+        // exactly that.
+        let sorted = Array(Set(numbers)).sorted()
+        guard sorted.count >= 4 else { return nil }
         let i = Int.random(in: 0..<(sorted.count - 2), using: &generator)
         let j = Int.random(in: (i + 1)..<sorted.count, using: &generator)
-        return (sorted[i], sorted[j])
+        let (lo, hi) = (sorted[i], sorted[j])
+        // Distinct values at distinct indices of a deduplicated sorted array,
+        // so this cannot fire — asserted rather than assumed, because the
+        // degenerate case is silent and produces an uncanonical label far
+        // downstream.
+        guard lo < hi else { return nil }
+        return (lo, hi)
     }
 
     /// Whether a claim about this structure is true. Used by the test suite to
@@ -97,17 +109,61 @@ public enum Grounding {
             }
             _ = i
         }
+        // DISTINCT numbers, sorted. Author numbering is not unique: an
+        // insertion code gives two observed residues the same `authSeqID`
+        // (14 and 14A both read as 14), so appending without dedup let
+        // `range` draw `sorted[i] == sorted[j]` at two different indices and
+        // emit `from 14 to 14` — which is not canonical, because the parser
+        // normalises a one-residue range to `residues 14`.
+        //
+        // The four original fixtures never showed this: all had long
+        // contiguous chains and no insertion codes. It appeared on the first
+        // corpus build over the 106 new entries, in an antibody chain — which
+        // is where immunoglobulin numbering uses insertion codes most heavily.
+        // The generator's own guard caught it and REFUSED to write the corpus
+        // rather than emitting a bad label, which is the behaviour task 3.2
+        // built that guard for.
+        let distinct = numbers.mapValues { Array(Set($0)).sorted() }
         return GroundedStructure(
             accession: s.id.lowercased(),
             chains: chains.sorted(),
             ligands: ligands.sorted(),
-            residueNumbers: numbers,
+            residueNumbers: distinct,
             residueTypes: types.sorted(),
             hasWater: water,
             residueCount: observedCount)
     }
 
     /// Loads the committed fixtures. Offline by construction (BUILD.md R7).
+    /// Reads every fixture directory and unions the result.
+    ///
+    /// Task 3.3 asks for ~200k grounded pairs with "all chain/residue/ligand
+    /// identifiers real". Four single-chain fixtures cannot supply that — the
+    /// generator exhausted at ~51.6k because there were only so many real
+    /// identifiers to draw from, and the shortfall was a CORPUS limit, not a
+    /// generator bug. `fixtures/pdb` holds 106 further public entries spanning
+    /// enzymes, kinases, GPCRs, nucleic acids, membrane proteins,
+    /// metalloproteins and PETases, which is what makes the target reachable.
+    ///
+    /// A structure that fails to parse is skipped rather than fatal: a fixture
+    /// set is a convenience, and one unreadable file should not stop a corpus
+    /// build.
+    public static func fromFixtures(directories: [URL]) throws
+        -> [GroundedStructure] {
+        var out: [GroundedStructure] = []
+        var seen = Set<String>()
+        for d in directories {
+            for s in try fromFixtures(directory: d) {
+                // Dedup by identity, since `fixtures/cif` and `fixtures/pdb`
+                // may hold the same entry and a duplicated structure would
+                // silently weight its identifiers twice.
+                let key = s.accession.lowercased()
+                if seen.insert(key).inserted { out.append(s) }
+            }
+        }
+        return out
+    }
+
     public static func fromFixtures(directory: URL) throws -> [GroundedStructure] {
         let fm = FileManager.default
         let names = (try? fm.contentsOfDirectory(atPath: directory.path)) ?? []

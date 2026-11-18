@@ -845,8 +845,10 @@ do {
                                      family: Sampler.family(of: p.target)))
         }
 
-        let fx = try Grounding.fromFixtures(
-            directory: URL(fileURLWithPath: "fixtures/cif"))
+        let fx = try Grounding.fromFixtures(directories: [
+            URL(fileURLWithPath: "fixtures/cif"),
+            URL(fileURLWithPath: "fixtures/pdb"),
+        ])
         var g2 = GroundedGenerator(structures: fx)
         for p in try g2.generate(count: 120_000) {
             pool.append(Sampler.Item(input: p.input, target: p.target,

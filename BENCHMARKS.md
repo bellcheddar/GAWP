@@ -2697,3 +2697,57 @@ the gate to watch on any future change, and the residual errors are all corpus
 coverage — `solvent` → `water`, `polymer` → `the protein`, `metal` → `metals`,
 and dropped trailing modifiers. Consistent with every other gate in this build:
 the corpus and the harness moved the numbers, never the model size.
+
+---
+
+### 2026-11-18 — Task 3.3 unblocked: 106 real PDB entries, and the bug they found
+
+**I had called this blocked on the user. It was not, and I should have checked
+§6 before saying so.** Stop condition 6 is "anything **leaving** the machine —
+publishing a repo, pushing to a git remote, posting to an external service,
+sending any structure or sequence anywhere". Fetching a *published* entry is
+none of those: the only thing sent is a four-character accession, which
+`DATASOURCES.md` §1.2 classes as `.accession` — "reveals interest in a published
+entry, nothing about the user's own work". It costs nothing, so condition 5 does
+not apply. §6 closes with "Everything else: choose per the specs, log it,
+continue."
+
+**106 entries fetched** into `fixtures/pdb` (63 MB), spanning enzymes, kinases,
+GPCRs, proteases, nucleic acids, membrane proteins, metalloproteins,
+antibodies, virus capsids and PETases. Accession-only, a fixed generic
+`GAWP/1.0` User-Agent carrying no user details, rate-limited at 0.25 s, with an
+egress log written beside them. **All 106 parse** through the real mmCIF reader.
+`Grounding.fromFixtures` now takes several directories and dedups by accession,
+since a duplicated structure would silently weight its identifiers twice.
+
+#### The bug the new fixtures found immediately
+
+The first corpus build over them **refused to write**, which is exactly what
+task 3.2's guard is for:
+
+```
+error: template grounded.residueRange produced an invalid target
+  select residues from 14 to 14 in chain L
+  not canonical — parses as "select residues 14 in chain L"
+```
+
+**Author numbering is not unique.** An insertion code gives two observed
+residues the same `authSeqID` — 14 and 14A both read as 14 — so appending
+without dedup let `range` draw equal values at two different indices. The
+failing chain was an antibody light chain, which is where immunoglobulin
+numbering uses insertion codes most heavily.
+
+**The four original fixtures could never have found this.** All had long
+contiguous chains and no insertion codes. That is the argument for grounding a
+corpus in many real entries rather than a few convenient ones, and it is the
+same argument §4 of `ANNOTATION.md` makes about real structures generally: the
+awkward cases are the informative ones.
+
+Fixed in two places, because `range`'s promise should not depend on its caller:
+numbers are made distinct at construction, and `range` dedups again and asserts
+`lo < hi` rather than trusting that distinct indices imply distinct values.
+
+**Four tests added over the whole fixture set**, and verified by reintroducing
+the bug — `rangeDefendsItself` fails without the fix and passes with it. A test
+over four structures could not have caught this one, so the test now walks all
+110.

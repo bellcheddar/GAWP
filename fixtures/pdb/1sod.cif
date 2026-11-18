@@ -1,0 +1,1914 @@
+data_1SOD
+# 
+_entry.id   1SOD 
+# 
+_audit_conform.dict_name       mmcif_pdbx.dic 
+_audit_conform.dict_version    5.280 
+_audit_conform.dict_location   http://mmcif.pdb.org/dictionaries/ascii/mmcif_pdbx.dic 
+# 
+loop_
+_database_2.database_id 
+_database_2.database_code 
+PDB   1SOD         
+WWPDB D_1000176449 
+# 
+_pdbx_database_PDB_obs_spr.id               OBSLTE 
+_pdbx_database_PDB_obs_spr.date             1980-05-07 
+_pdbx_database_PDB_obs_spr.pdb_id           2SOD 
+_pdbx_database_PDB_obs_spr.replace_pdb_id   1SOD 
+_pdbx_database_PDB_obs_spr.details          ? 
+# 
+_pdbx_database_status.entry_id                        1SOD 
+_pdbx_database_status.status_code                     OBS 
+_pdbx_database_status.status_code_sf                  ? 
+_pdbx_database_status.status_code_mr                  ? 
+_pdbx_database_status.status_code_cs                  ? 
+_pdbx_database_status.recvd_initial_deposition_date   1975-08-01 
+_pdbx_database_status.deposit_site                    BNL 
+_pdbx_database_status.process_site                    BNL 
+_pdbx_database_status.SG_entry                        ? 
+_pdbx_database_status.pdb_format_compatible           Y 
+_pdbx_database_status.methods_development_category    ? 
+# 
+loop_
+_audit_author.name 
+_audit_author.pdbx_ordinal 
+'Richardson, J.S.' 1 
+'Thomas, K.A.'     2 
+'Richardson, D.C.' 3 
+# 
+loop_
+_citation.id 
+_citation.title 
+_citation.journal_abbrev 
+_citation.journal_volume 
+_citation.page_first 
+_citation.page_last 
+_citation.year 
+_citation.journal_id_ASTM 
+_citation.country 
+_citation.journal_id_ISSN 
+_citation.journal_id_CSD 
+_citation.book_publisher 
+_citation.pdbx_database_id_PubMed 
+_citation.pdbx_database_id_DOI 
+primary 'Alpha-Carbon Coordinates for Bovine Cu,Zn Superoxide Dismutase' Biochem.Biophys.Res.Comm.                         63  986 
+? 1975 BBRCA9 US 0006-291X     146 ?                                 ? ? 
+1       
+'Similarity of Three-Dimensional Structure between the Immunoglobulin Domain and the Copper,Zinc Superoxide Dismutase Subunit' 
+J.Mol.Biol.                                       102 221  ? 1976 JMOBAK UK 0022-2836     070 ?                                 ? 
+? 
+2       'Crystal Structure of Bovine Cu,Zn Superoxide Dismutase at 3 Angstroms Resolution,Chain Tracing and Metal Ligands' 
+Proc.Natl.Acad.Sci.USA                            72  1349 ? 1975 PNASA6 US 0027-8424     040 ?                                 ? 
+? 
+3       'The Crystal Structure of Bovine Cu==2+==,Zn==2+== Superoxide Dismutase at 5.5 Angstroms Resolution' J.Biol.Chem. 249 5677 
+? 1974 JBCHA3 US 0021-9258     071 ?                                 ? ? 
+4       'Two Crystal Forms of Bovine Superoxide Dismutase' J.Biol.Chem.                                      247 6368 ? 1972 
+JBCHA3 US 0021-9258     071 ?                                 ? ? 
+5       ? 'Atlas of Macromolecular Structure on Microfiche' ?   524  ? 1976 ?      ?  0-917934-01-6 434 
+'Tracor Jitco Inc.,Rockville,Md.' ? ? 
+# 
+loop_
+_citation_author.citation_id 
+_citation_author.name 
+_citation_author.ordinal 
+primary 'Richardson, J.S.' 1  
+primary 'Thomas, R.A.'     2  
+primary 'Richardson, D.C.' 3  
+1       'Richardson, J.S.' 4  
+1       'Richardson, D.C.' 5  
+1       'Thomas, K.A.'     6  
+1       'Silverton, E.W.'  7  
+1       'Davies, D.R.'     8  
+2       'Richardson, J.S.' 9  
+2       'Thomas, K.A.'     10 
+2       'Rubin, B.H.'      11 
+2       'Richardson, D.C.' 12 
+3       'Thomas, K.A.'     13 
+3       'Rubin, B.H.'      14 
+3       'Bier, C.J.'       15 
+3       'Richardson, J.S.' 16 
+3       'Richardson, D.C.' 17 
+4       'Richardson, D.C.' 18 
+4       'Bier, C.J.'       19 
+4       'Richardson, J.S.' 20 
+# 
+_citation_editor.citation_id   5 
+_citation_editor.name          'Feldmann, R.J.' 
+_citation_editor.ordinal       1 
+# 
+_cell.entry_id           1SOD 
+_cell.length_a           93.400 
+_cell.length_b           90.400 
+_cell.length_c           71.600 
+_cell.angle_alpha        90.00 
+_cell.angle_beta         95.10 
+_cell.angle_gamma        90.00 
+_cell.Z_PDB              16 
+_cell.pdbx_unique_axis   ? 
+# 
+_symmetry.entry_id                         1SOD 
+_symmetry.space_group_name_H-M             'C 1 2 1' 
+_symmetry.pdbx_full_space_group_name_H-M   ? 
+_symmetry.cell_setting                     ? 
+_symmetry.Int_Tables_number                5 
+# 
+loop_
+_entity.id 
+_entity.type 
+_entity.src_method 
+_entity.pdbx_description 
+_entity.formula_weight 
+_entity.pdbx_number_of_molecules 
+_entity.pdbx_ec 
+_entity.pdbx_mutation 
+_entity.pdbx_fragment 
+_entity.details 
+1 non-polymer man ALANINE           15574.321 1 ? ? ? ? 
+2 non-polymer syn 'COPPER (II) ION' 63.546    1 ? ? ? ? 
+3 non-polymer syn 'ZINC ION'        65.409    1 ? ? ? ? 
+# 
+loop_
+_chem_comp.id 
+_chem_comp.type 
+_chem_comp.mon_nstd_flag 
+_chem_comp.name 
+_chem_comp.pdbx_synonyms 
+_chem_comp.formula 
+_chem_comp.formula_weight 
+ALA 'L-peptide linking' y ALANINE           ? 'C3 H7 N O2'     89.093  
+ARG 'L-peptide linking' y ARGININE          ? 'C6 H15 N4 O2 1' 175.209 
+ASN 'L-peptide linking' y ASPARAGINE        ? 'C4 H8 N2 O3'    132.118 
+ASP 'L-peptide linking' y 'ASPARTIC ACID'   ? 'C4 H7 N O4'     133.103 
+CU  non-polymer         . 'COPPER (II) ION' ? 'Cu 2'           63.546  
+CYS 'L-peptide linking' y CYSTEINE          ? 'C3 H7 N O2 S'   121.158 
+GLN 'L-peptide linking' y GLUTAMINE         ? 'C5 H10 N2 O3'   146.144 
+GLU 'L-peptide linking' y 'GLUTAMIC ACID'   ? 'C5 H9 N O4'     147.129 
+GLY 'peptide linking'   y GLYCINE           ? 'C2 H5 N O2'     75.067  
+HIS 'L-peptide linking' y HISTIDINE         ? 'C6 H10 N3 O2 1' 156.162 
+ILE 'L-peptide linking' y ISOLEUCINE        ? 'C6 H13 N O2'    131.173 
+LEU 'L-peptide linking' y LEUCINE           ? 'C6 H13 N O2'    131.173 
+LYS 'L-peptide linking' y LYSINE            ? 'C6 H15 N2 O2 1' 147.195 
+MET 'L-peptide linking' y METHIONINE        ? 'C5 H11 N O2 S'  149.211 
+PHE 'L-peptide linking' y PHENYLALANINE     ? 'C9 H11 N O2'    165.189 
+PRO 'L-peptide linking' y PROLINE           ? 'C5 H9 N O2'     115.130 
+SER 'L-peptide linking' y SERINE            ? 'C3 H7 N O3'     105.093 
+THR 'L-peptide linking' y THREONINE         ? 'C4 H9 N O3'     119.119 
+TYR 'L-peptide linking' y TYROSINE          ? 'C9 H11 N O3'    181.189 
+VAL 'L-peptide linking' y VALINE            ? 'C5 H11 N O2'    117.146 
+ZN  non-polymer         . 'ZINC ION'        ? 'Zn 2'           65.409  
+# 
+_exptl.entry_id          1SOD 
+_exptl.method            'X-RAY DIFFRACTION' 
+_exptl.crystals_number   ? 
+# 
+_exptl_crystal.id                    1 
+_exptl_crystal.density_meas          ? 
+_exptl_crystal.density_Matthews      ? 
+_exptl_crystal.density_percent_sol   ? 
+_exptl_crystal.description           ? 
+# 
+_diffrn.id                     1 
+_diffrn.ambient_temp           ? 
+_diffrn.ambient_temp_details   ? 
+_diffrn.crystal_id             1 
+# 
+_diffrn_radiation.diffrn_id                        1 
+_diffrn_radiation.wavelength_id                    1 
+_diffrn_radiation.pdbx_monochromatic_or_laue_m_l   ? 
+_diffrn_radiation.monochromator                    ? 
+_diffrn_radiation.pdbx_diffrn_protocol             ? 
+_diffrn_radiation.pdbx_scattering_type             x-ray 
+# 
+_diffrn_radiation_wavelength.id           1 
+_diffrn_radiation_wavelength.wavelength   . 
+_diffrn_radiation_wavelength.wt           1.0 
+# 
+_refine.pdbx_refine_id                           'X-RAY DIFFRACTION' 
+_refine.entry_id                                 1SOD 
+_refine.pdbx_diffrn_id                           1 
+_refine.pdbx_TLS_residual_ADP_flag               ? 
+_refine.ls_number_reflns_obs                     ? 
+_refine.ls_number_reflns_all                     ? 
+_refine.pdbx_ls_sigma_I                          ? 
+_refine.pdbx_ls_sigma_F                          ? 
+_refine.pdbx_data_cutoff_high_absF               ? 
+_refine.pdbx_data_cutoff_low_absF                ? 
+_refine.pdbx_data_cutoff_high_rms_absF           ? 
+_refine.ls_d_res_low                             ? 
+_refine.ls_d_res_high                            . 
+_refine.ls_percent_reflns_obs                    ? 
+_refine.ls_R_factor_obs                          ? 
+_refine.ls_R_factor_all                          ? 
+_refine.ls_R_factor_R_work                       ? 
+_refine.ls_R_factor_R_free                       ? 
+_refine.ls_R_factor_R_free_error                 ? 
+_refine.ls_R_factor_R_free_error_details         ? 
+_refine.ls_percent_reflns_R_free                 ? 
+_refine.ls_number_reflns_R_free                  ? 
+_refine.ls_number_parameters                     ? 
+_refine.ls_number_restraints                     ? 
+_refine.occupancy_min                            ? 
+_refine.occupancy_max                            ? 
+_refine.correlation_coeff_Fo_to_Fc               ? 
+_refine.correlation_coeff_Fo_to_Fc_free          ? 
+_refine.B_iso_mean                               ? 
+_refine.aniso_B[1][1]                            ? 
+_refine.aniso_B[2][2]                            ? 
+_refine.aniso_B[3][3]                            ? 
+_refine.aniso_B[1][2]                            ? 
+_refine.aniso_B[1][3]                            ? 
+_refine.aniso_B[2][3]                            ? 
+_refine.solvent_model_details                    ? 
+_refine.solvent_model_param_ksol                 ? 
+_refine.solvent_model_param_bsol                 ? 
+_refine.pdbx_solvent_vdw_probe_radii             ? 
+_refine.pdbx_solvent_ion_probe_radii             ? 
+_refine.pdbx_solvent_shrinkage_radii             ? 
+_refine.pdbx_ls_cross_valid_method               ? 
+_refine.details                                  ? 
+_refine.pdbx_starting_model                      ? 
+_refine.pdbx_method_to_determine_struct          ? 
+_refine.pdbx_isotropic_thermal_model             ? 
+_refine.pdbx_stereochemistry_target_values       ? 
+_refine.pdbx_stereochem_target_val_spec_case     ? 
+_refine.pdbx_R_Free_selection_details            ? 
+_refine.pdbx_overall_ESU_R                       ? 
+_refine.pdbx_overall_ESU_R_Free                  ? 
+_refine.overall_SU_ML                            ? 
+_refine.pdbx_overall_phase_error                 ? 
+_refine.overall_SU_B                             ? 
+_refine.overall_SU_R_Cruickshank_DPI             ? 
+_refine.pdbx_overall_SU_R_free_Cruickshank_DPI   ? 
+_refine.pdbx_overall_SU_R_Blow_DPI               ? 
+_refine.pdbx_overall_SU_R_free_Blow_DPI          ? 
+# 
+_refine_hist.cycle_id                         LAST 
+_refine_hist.pdbx_number_atoms_protein        151 
+_refine_hist.pdbx_number_atoms_nucleic_acid   0 
+_refine_hist.pdbx_number_atoms_ligand         2 
+_refine_hist.number_atoms_solvent             0 
+_refine_hist.number_atoms_total               153 
+_refine_hist.d_res_high                       . 
+_refine_hist.d_res_low                        . 
+_refine_hist.pdbx_refine_id                   'X-RAY DIFFRACTION' 
+# 
+loop_
+_refine_ls_restr.type 
+_refine_ls_restr.dev_ideal 
+_refine_ls_restr.dev_ideal_target 
+_refine_ls_restr.weight 
+_refine_ls_restr.number 
+_refine_ls_restr.pdbx_refine_id 
+_refine_ls_restr.pdbx_restraint_function 
+o_bond_d                ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_bond_d_na             ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_bond_d_prot           ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_angle_d               ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_angle_d_na            ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_angle_d_prot          ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_angle_deg             ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_angle_deg_na          ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_angle_deg_prot        ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_dihedral_angle_d      ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_dihedral_angle_d_na   ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_dihedral_angle_d_prot ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_improper_angle_d      ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_improper_angle_d_na   ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_improper_angle_d_prot ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_mcbond_it             ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_mcangle_it            ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_scbond_it             ? ? ? ? 'X-RAY DIFFRACTION' ? 
+o_scangle_it            ? ? ? ? 'X-RAY DIFFRACTION' ? 
+# 
+_struct_ncs_oper.id             1 
+_struct_ncs_oper.code           generate 
+_struct_ncs_oper.details        ? 
+_struct_ncs_oper.matrix[1][1]   -1.000000 
+_struct_ncs_oper.matrix[1][2]   0.000000 
+_struct_ncs_oper.matrix[1][3]   0.000000 
+_struct_ncs_oper.matrix[2][1]   0.000000 
+_struct_ncs_oper.matrix[2][2]   1.000000 
+_struct_ncs_oper.matrix[2][3]   0.000000 
+_struct_ncs_oper.matrix[3][1]   0.000000 
+_struct_ncs_oper.matrix[3][2]   0.000000 
+_struct_ncs_oper.matrix[3][3]   -1.000000 
+_struct_ncs_oper.vector[1]      0.000000 
+_struct_ncs_oper.vector[2]      0.000000 
+_struct_ncs_oper.vector[3]      0.000000 
+# 
+_struct.entry_id                  1SOD 
+_struct.title                     'ALPHA-CARBON COORDINATES FOR BOVINE CU,ZN SUPEROXIDE DISMUTASE' 
+_struct.pdbx_descriptor           PROTEIN 
+_struct.pdbx_model_details        ? 
+_struct.pdbx_CASP_flag            ? 
+_struct.pdbx_model_type_details   ? 
+# 
+_struct_keywords.entry_id        1SOD 
+_struct_keywords.pdbx_keywords   'OXIDOREDUCTASE (SUPEROXIDE ACCEPTOR)' 
+_struct_keywords.text            'OXIDOREDUCTASE (SUPEROXIDE ACCEPTOR)' 
+# 
+loop_
+_struct_asym.id 
+_struct_asym.pdbx_blank_PDB_chainid_flag 
+_struct_asym.pdbx_modified 
+_struct_asym.entity_id 
+_struct_asym.details 
+A N N 1 ? 
+B N N 2 ? 
+C N N 3 ? 
+# 
+_struct_biol.id   1 
+# 
+_struct_sheet.id               S1 
+_struct_sheet.type             ? 
+_struct_sheet.number_strands   9 
+_struct_sheet.details          ? 
+# 
+loop_
+_struct_sheet_order.sheet_id 
+_struct_sheet_order.range_id_1 
+_struct_sheet_order.range_id_2 
+_struct_sheet_order.offset 
+_struct_sheet_order.sense 
+S1 1 2 ? anti-parallel 
+S1 2 3 ? anti-parallel 
+S1 3 4 ? anti-parallel 
+S1 4 5 ? anti-parallel 
+S1 5 6 ? anti-parallel 
+S1 6 7 ? anti-parallel 
+S1 7 8 ? anti-parallel 
+S1 8 9 ? anti-parallel 
+# 
+loop_
+_struct_sheet_range.sheet_id 
+_struct_sheet_range.id 
+_struct_sheet_range.beg_label_comp_id 
+_struct_sheet_range.beg_label_asym_id 
+_struct_sheet_range.beg_label_seq_id 
+_struct_sheet_range.pdbx_beg_PDB_ins_code 
+_struct_sheet_range.end_label_comp_id 
+_struct_sheet_range.end_label_asym_id 
+_struct_sheet_range.end_label_seq_id 
+_struct_sheet_range.pdbx_end_PDB_ins_code 
+_struct_sheet_range.beg_auth_comp_id 
+_struct_sheet_range.beg_auth_asym_id 
+_struct_sheet_range.beg_auth_seq_id 
+_struct_sheet_range.end_auth_comp_id 
+_struct_sheet_range.end_auth_asym_id 
+_struct_sheet_range.end_auth_seq_id 
+S1 1 THR A . ? ASP A . ? THR ? 2   ASP ? 11  
+S1 2 PRO A . ? GLY A . ? PRO ? 13  GLY ? 24  
+S1 3 ASP A . ? GLY A . ? ASP ? 25  GLY ? 35  
+S1 4 GLY A . ? PRO A . ? GLY ? 91  PRO ? 100 
+S1 5 GLY A . ? ASP A . ? GLY ? 80  ASP ? 88  
+S1 6 GLU A . ? HIS A . ? GLU ? 38  HIS ? 46  
+S1 7 ARG A . ? HIS A . ? ARG ? 113 HIS ? 118 
+S1 8 LEU A . ? ALA A . ? LEU ? 142 ALA ? 150 
+S1 9 THR A . ? ASP A . ? THR ? 2   ASP ? 11  
+# 
+loop_
+_struct_site.id 
+_struct_site.pdbx_evidence_code 
+_struct_site.pdbx_auth_asym_id 
+_struct_site.pdbx_auth_comp_id 
+_struct_site.pdbx_auth_seq_id 
+_struct_site.pdbx_auth_ins_code 
+_struct_site.pdbx_num_residues 
+_struct_site.details 
+CU ? ? ? ? ? 4 ? 
+ZN ? ? ? ? ? 4 ? 
+# 
+loop_
+_struct_site_gen.id 
+_struct_site_gen.site_id 
+_struct_site_gen.pdbx_num_res 
+_struct_site_gen.label_comp_id 
+_struct_site_gen.label_asym_id 
+_struct_site_gen.label_seq_id 
+_struct_site_gen.pdbx_auth_ins_code 
+_struct_site_gen.auth_comp_id 
+_struct_site_gen.auth_asym_id 
+_struct_site_gen.auth_seq_id 
+_struct_site_gen.label_atom_id 
+_struct_site_gen.label_alt_id 
+_struct_site_gen.symmetry 
+_struct_site_gen.details 
+1 CU 4 HIS A . ? HIS ? 44  . ? 1_555 ? 
+2 CU 4 HIS A . ? HIS ? 46  . ? 1_555 ? 
+3 CU 4 HIS A . ? HIS ? 61  . ? 1_555 ? 
+4 CU 4 HIS A . ? HIS ? 118 . ? 1_555 ? 
+5 ZN 4 HIS A . ? HIS ? 61  . ? 1_555 ? 
+6 ZN 4 HIS A . ? HIS ? 69  . ? 1_555 ? 
+7 ZN 4 HIS A . ? HIS ? 78  . ? 1_555 ? 
+8 ZN 4 ASP A . ? ASP ? 81  . ? 1_555 ? 
+# 
+_database_PDB_matrix.entry_id          1SOD 
+_database_PDB_matrix.origx[1][1]       1.000000 
+_database_PDB_matrix.origx[1][2]       0.000000 
+_database_PDB_matrix.origx[1][3]       0.000000 
+_database_PDB_matrix.origx[2][1]       0.000000 
+_database_PDB_matrix.origx[2][2]       1.000000 
+_database_PDB_matrix.origx[2][3]       0.000000 
+_database_PDB_matrix.origx[3][1]       0.000000 
+_database_PDB_matrix.origx[3][2]       0.000000 
+_database_PDB_matrix.origx[3][3]       1.000000 
+_database_PDB_matrix.origx_vector[1]   0.000000 
+_database_PDB_matrix.origx_vector[2]   0.000000 
+_database_PDB_matrix.origx_vector[3]   0.000000 
+# 
+_atom_sites.entry_id                    1SOD 
+_atom_sites.fract_transf_matrix[1][1]   0.010707 
+_atom_sites.fract_transf_matrix[1][2]   0.000000 
+_atom_sites.fract_transf_matrix[1][3]   0.000956 
+_atom_sites.fract_transf_matrix[2][1]   0.000000 
+_atom_sites.fract_transf_matrix[2][2]   0.011062 
+_atom_sites.fract_transf_matrix[2][3]   0.000000 
+_atom_sites.fract_transf_matrix[3][1]   0.000000 
+_atom_sites.fract_transf_matrix[3][2]   0.000000 
+_atom_sites.fract_transf_matrix[3][3]   0.014022 
+_atom_sites.fract_transf_vector[1]      0.00000 
+_atom_sites.fract_transf_vector[2]      0.00000 
+_atom_sites.fract_transf_vector[3]      0.00000 
+# 
+loop_
+_atom_type.symbol 
+C  
+CU 
+ZN 
+# 
+loop_
+_atom_site.group_PDB 
+_atom_site.id 
+_atom_site.type_symbol 
+_atom_site.label_atom_id 
+_atom_site.label_alt_id 
+_atom_site.label_comp_id 
+_atom_site.label_asym_id 
+_atom_site.label_entity_id 
+_atom_site.label_seq_id 
+_atom_site.pdbx_PDB_ins_code 
+_atom_site.Cartn_x 
+_atom_site.Cartn_y 
+_atom_site.Cartn_z 
+_atom_site.occupancy 
+_atom_site.B_iso_or_equiv 
+_atom_site.pdbx_formal_charge 
+_atom_site.auth_seq_id 
+_atom_site.auth_comp_id 
+_atom_site.auth_asym_id 
+_atom_site.auth_atom_id 
+_atom_site.pdbx_PDB_model_num 
+HETATM 1   C  CA . ALA A 1 . ? 8.100   -13.800 4.100  1.00 0.00 ? 1   ALA ? CA 1 
+HETATM 2   C  CA . THR A 1 . ? 9.100   -12.700 6.700  1.00 0.00 ? 2   THR ? CA 1 
+HETATM 3   C  CA . LYS A 1 . ? 8.900   -8.600  6.700  1.00 0.00 ? 3   LYS ? CA 1 
+HETATM 4   C  CA . ALA A 1 . ? 6.800   -5.500  7.000  1.00 0.00 ? 4   ALA ? CA 1 
+HETATM 5   C  CA . VAL A 1 . ? 5.700   -2.200  5.700  1.00 0.00 ? 5   VAL ? CA 1 
+HETATM 6   C  CA . CYS A 1 . ? 3.300   0.000   6.800  1.00 0.00 ? 6   CYS ? CA 1 
+HETATM 7   C  CA . VAL A 1 . ? 2.500   3.400   6.200  1.00 0.00 ? 7   VAL ? CA 1 
+HETATM 8   C  CA . LEU A 1 . ? 0.500   5.700   7.300  1.00 0.00 ? 8   LEU ? CA 1 
+HETATM 9   C  CA . LYS A 1 . ? -0.900  8.400   6.000  1.00 0.00 ? 9   LYS ? CA 1 
+HETATM 10  C  CA . GLY A 1 . ? -3.700  11.200  5.800  1.00 0.00 ? 10  GLY ? CA 1 
+HETATM 11  C  CA . ASP A 1 . ? -6.300  13.800  5.900  1.00 0.00 ? 11  ASP ? CA 1 
+HETATM 12  C  CA . GLY A 1 . ? -5.000  15.400  8.300  1.00 0.00 ? 12  GLY ? CA 1 
+HETATM 13  C  CA . PRO A 1 . ? -2.600  15.300  11.000 1.00 0.00 ? 13  PRO ? CA 1 
+HETATM 14  C  CA . VAL A 1 . ? -1.200  12.100  11.200 1.00 0.00 ? 14  VAL ? CA 1 
+HETATM 15  C  CA . GLN A 1 . ? 1.700   9.800   10.600 1.00 0.00 ? 15  GLN ? CA 1 
+HETATM 16  C  CA . GLY A 1 . ? 3.300   6.800   10.300 1.00 0.00 ? 16  GLY ? CA 1 
+HETATM 17  C  CA . THR A 1 . ? 5.500   4.200   10.500 1.00 0.00 ? 17  THR ? CA 1 
+HETATM 18  C  CA . ILE A 1 . ? 5.200   0.600   10.600 1.00 0.00 ? 18  ILE ? CA 1 
+HETATM 19  C  CA . HIS A 1 . ? 7.000   -2.300  11.400 1.00 0.00 ? 19  HIS ? CA 1 
+HETATM 20  C  CA . PHE A 1 . ? 6.100   -5.800  11.000 1.00 0.00 ? 20  PHE ? CA 1 
+HETATM 21  C  CA . GLU A 1 . ? 8.000   -9.300  11.800 1.00 0.00 ? 21  GLU ? CA 1 
+HETATM 22  C  CA . ALA A 1 . ? 8.100   -12.800 11.500 1.00 0.00 ? 22  ALA ? CA 1 
+HETATM 23  C  CA . LYS A 1 . ? 9.200   -14.600 14.000 1.00 0.00 ? 23  LYS ? CA 1 
+HETATM 24  C  CA . GLY A 1 . ? 7.600   -17.600 14.300 1.00 0.00 ? 24  GLY ? CA 1 
+HETATM 25  C  CA . ASP A 1 . ? 4.200   -18.100 15.500 1.00 0.00 ? 25  ASP ? CA 1 
+HETATM 26  C  CA . THR A 1 . ? 4.300   -15.100 16.900 1.00 0.00 ? 26  THR ? CA 1 
+HETATM 27  C  CA . VAL A 1 . ? 3.800   -11.800 15.100 1.00 0.00 ? 27  VAL ? CA 1 
+HETATM 28  C  CA . VAL A 1 . ? 5.600   -8.900  16.300 1.00 0.00 ? 28  VAL ? CA 1 
+HETATM 29  C  CA . VAL A 1 . ? 5.000   -5.400  16.100 1.00 0.00 ? 29  VAL ? CA 1 
+HETATM 30  C  CA . THR A 1 . ? 6.700   -2.500  15.900 1.00 0.00 ? 30  THR ? CA 1 
+HETATM 31  C  CA . GLY A 1 . ? 6.600   1.000   15.700 1.00 0.00 ? 31  GLY ? CA 1 
+HETATM 32  C  CA . SER A 1 . ? 5.900   4.400   15.600 1.00 0.00 ? 32  SER ? CA 1 
+HETATM 33  C  CA . ILE A 1 . ? 3.300   6.800   15.500 1.00 0.00 ? 33  ILE ? CA 1 
+HETATM 34  C  CA . THR A 1 . ? 2.900   10.800  15.400 1.00 0.00 ? 34  THR ? CA 1 
+HETATM 35  C  CA . GLY A 1 . ? 0.100   13.400  15.100 1.00 0.00 ? 35  GLY ? CA 1 
+HETATM 36  C  CA . LEU A 1 . ? -2.100  12.800  18.000 1.00 0.00 ? 36  LEU ? CA 1 
+HETATM 37  C  CA . THR A 1 . ? -4.700  13.000  20.200 1.00 0.00 ? 37  THR ? CA 1 
+HETATM 38  C  CA . GLU A 1 . ? -4.200  12.000  23.800 1.00 0.00 ? 38  GLU ? CA 1 
+HETATM 39  C  CA . GLY A 1 . ? -4.200  9.000   23.900 1.00 0.00 ? 39  GLY ? CA 1 
+HETATM 40  C  CA . ASP A 1 . ? -5.600  6.400   23.100 1.00 0.00 ? 40  ASP ? CA 1 
+HETATM 41  C  CA . HIS A 1 . ? -6.100  4.800   20.000 1.00 0.00 ? 41  HIS ? CA 1 
+HETATM 42  C  CA . GLY A 1 . ? -6.700  2.500   17.800 1.00 0.00 ? 42  GLY ? CA 1 
+HETATM 43  C  CA . PHE A 1 . ? -5.800  -0.200  16.100 1.00 0.00 ? 43  PHE ? CA 1 
+HETATM 44  C  CA . HIS A 1 . ? -6.900  -2.200  14.500 1.00 0.00 ? 44  HIS ? CA 1 
+HETATM 45  C  CA . VAL A 1 . ? -6.500  -3.900  11.100 1.00 0.00 ? 45  VAL ? CA 1 
+HETATM 46  C  CA . HIS A 1 . ? -8.900  -3.900  7.900  1.00 0.00 ? 46  HIS ? CA 1 
+HETATM 47  C  CA . GLU A 1 . ? -9.900  -6.100  4.900  1.00 0.00 ? 47  GLU ? CA 1 
+HETATM 48  C  CA . PHE A 1 . ? -8.800  -4.400  2.300  1.00 0.00 ? 48  PHE ? CA 1 
+HETATM 49  C  CA . GLY A 1 . ? -6.800  -2.500  0.900  1.00 0.00 ? 49  GLY ? CA 1 
+HETATM 50  C  CA . ASP A 1 . ? -8.000  0.100   -1.300 1.00 0.00 ? 50  ASP ? CA 1 
+HETATM 51  C  CA . ASN A 1 . ? -7.100  3.500   -1.500 1.00 0.00 ? 51  ASN ? CA 1 
+HETATM 52  C  CA . THR A 1 . ? -9.600  4.800   -3.200 1.00 0.00 ? 52  THR ? CA 1 
+HETATM 53  C  CA . GLN A 1 . ? -12.200 6.000   -1.400 1.00 0.00 ? 53  GLN ? CA 1 
+HETATM 54  C  CA . GLY A 1 . ? -10.100 7.000   1.000  1.00 0.00 ? 54  GLY ? CA 1 
+HETATM 55  C  CA . CYS A 1 . ? -9.400  5.300   3.900  1.00 0.00 ? 55  CYS ? CA 1 
+HETATM 56  C  CA . THR A 1 . ? -12.700 4.800   3.400  1.00 0.00 ? 56  THR ? CA 1 
+HETATM 57  C  CA . SER A 1 . ? -12.400 2.100   1.700  1.00 0.00 ? 57  SER ? CA 1 
+HETATM 58  C  CA . ALA A 1 . ? -11.100 0.000   3.500  1.00 0.00 ? 58  ALA ? CA 1 
+HETATM 59  C  CA . GLY A 1 . ? -13.100 -1.900  5.200  1.00 0.00 ? 59  GLY ? CA 1 
+HETATM 60  C  CA . PRO A 1 . ? -13.800 -3.800  7.500  1.00 0.00 ? 60  PRO ? CA 1 
+HETATM 61  C  CA . HIS A 1 . ? -12.400 -5.600  10.100 1.00 0.00 ? 61  HIS ? CA 1 
+HETATM 62  C  CA . PHE A 1 . ? -10.600 -9.000  9.800  1.00 0.00 ? 62  PHE ? CA 1 
+HETATM 63  C  CA . ASN A 1 . ? -12.100 -11.200 10.700 1.00 0.00 ? 63  ASN ? CA 1 
+HETATM 64  C  CA . PRO A 1 . ? -12.100 -13.900 9.700  1.00 0.00 ? 64  PRO ? CA 1 
+HETATM 65  C  CA . LEU A 1 . ? -13.800 -16.600 10.900 1.00 0.00 ? 65  LEU ? CA 1 
+HETATM 66  C  CA . SER A 1 . ? -16.500 -14.900 12.000 1.00 0.00 ? 66  SER ? CA 1 
+HETATM 67  C  CA . LYS A 1 . ? -16.200 -13.300 14.900 1.00 0.00 ? 67  LYS ? CA 1 
+HETATM 68  C  CA . LYS A 1 . ? -16.700 -10.600 17.300 1.00 0.00 ? 68  LYS ? CA 1 
+HETATM 69  C  CA . HIS A 1 . ? -14.800 -8.000  18.800 1.00 0.00 ? 69  HIS ? CA 1 
+HETATM 70  C  CA . GLY A 1 . ? -12.600 -8.100  20.700 1.00 0.00 ? 70  GLY ? CA 1 
+HETATM 71  C  CA . GLY A 1 . ? -9.500  -7.600  22.100 1.00 0.00 ? 71  GLY ? CA 1 
+HETATM 72  C  CA . PRO A 1 . ? -6.100  -8.400  21.700 1.00 0.00 ? 72  PRO ? CA 1 
+HETATM 73  C  CA . LYS A 1 . ? -6.200  -11.300 23.400 1.00 0.00 ? 73  LYS ? CA 1 
+HETATM 74  C  CA . ASP A 1 . ? -9.500  -12.800 23.800 1.00 0.00 ? 74  ASP ? CA 1 
+HETATM 75  C  CA . GLU A 1 . ? -11.300 -15.600 22.500 1.00 0.00 ? 75  GLU ? CA 1 
+HETATM 76  C  CA . GLU A 1 . ? -13.100 -13.500 20.900 1.00 0.00 ? 76  GLU ? CA 1 
+HETATM 77  C  CA . ARG A 1 . ? -10.900 -12.100 19.000 1.00 0.00 ? 77  ARG ? CA 1 
+HETATM 78  C  CA . HIS A 1 . ? -10.900 -10.800 15.900 1.00 0.00 ? 78  HIS ? CA 1 
+HETATM 79  C  CA . VAL A 1 . ? -8.000  -11.000 13.500 1.00 0.00 ? 79  VAL ? CA 1 
+HETATM 80  C  CA . GLY A 1 . ? -7.600  -8.000  13.400 1.00 0.00 ? 80  GLY ? CA 1 
+HETATM 81  C  CA . ASP A 1 . ? -7.600  -6.800  16.300 1.00 0.00 ? 81  ASP ? CA 1 
+HETATM 82  C  CA . LEU A 1 . ? -5.400  -5.600  17.800 1.00 0.00 ? 82  LEU ? CA 1 
+HETATM 83  C  CA . GLY A 1 . ? -5.400  -2.600  20.000 1.00 0.00 ? 83  GLY ? CA 1 
+HETATM 84  C  CA . ASN A 1 . ? -4.700  0.300   21.600 1.00 0.00 ? 84  ASN ? CA 1 
+HETATM 85  C  CA . VAL A 1 . ? -2.300  2.500   21.200 1.00 0.00 ? 85  VAL ? CA 1 
+HETATM 86  C  CA . THR A 1 . ? -1.100  5.000   23.600 1.00 0.00 ? 86  THR ? CA 1 
+HETATM 87  C  CA . ALA A 1 . ? -0.300  8.600   23.200 1.00 0.00 ? 87  ALA ? CA 1 
+HETATM 88  C  CA . ASP A 1 . ? 2.000   12.400  23.900 1.00 0.00 ? 88  ASP ? CA 1 
+HETATM 89  C  CA . LYS A 1 . ? 1.700   15.900  24.300 1.00 0.00 ? 89  LYS ? CA 1 
+HETATM 90  C  CA . ASN A 1 . ? 3.400   16.700  22.000 1.00 0.00 ? 90  ASN ? CA 1 
+HETATM 91  C  CA . GLY A 1 . ? 2.400   13.800  19.800 1.00 0.00 ? 91  GLY ? CA 1 
+HETATM 92  C  CA . VAL A 1 . ? 3.400   10.600  19.700 1.00 0.00 ? 92  VAL ? CA 1 
+HETATM 93  C  CA . ALA A 1 . ? 3.300   6.600   19.800 1.00 0.00 ? 93  ALA ? CA 1 
+HETATM 94  C  CA . ILE A 1 . ? 4.800   3.400   20.400 1.00 0.00 ? 94  ILE ? CA 1 
+HETATM 95  C  CA . VAL A 1 . ? 4.500   0.200   18.900 1.00 0.00 ? 95  VAL ? CA 1 
+HETATM 96  C  CA . ASP A 1 . ? 4.400   -2.800  20.800 1.00 0.00 ? 96  ASP ? CA 1 
+HETATM 97  C  CA . ILE A 1 . ? 2.900   -6.000  19.900 1.00 0.00 ? 97  ILE ? CA 1 
+HETATM 98  C  CA . VAL A 1 . ? 3.100   -9.900  20.000 1.00 0.00 ? 98  VAL ? CA 1 
+HETATM 99  C  CA . ASP A 1 . ? 0.500   -11.400 18.400 1.00 0.00 ? 99  ASP ? CA 1 
+HETATM 100 C  CA . PRO A 1 . ? -0.500  -14.500 18.000 1.00 0.00 ? 100 PRO ? CA 1 
+HETATM 101 C  CA . LEU A 1 . ? -2.000  -14.900 15.300 1.00 0.00 ? 101 LEU ? CA 1 
+HETATM 102 C  CA . ILE A 1 . ? -1.200  -13.300 12.800 1.00 0.00 ? 102 ILE ? CA 1 
+HETATM 103 C  CA . SER A 1 . ? 0.000   -14.700 9.800  1.00 0.00 ? 103 SER ? CA 1 
+HETATM 104 C  CA . LEU A 1 . ? 1.900   -13.600 7.200  1.00 0.00 ? 104 LEU ? CA 1 
+HETATM 105 C  CA . SER A 1 . ? 1.600   -16.400 5.200  1.00 0.00 ? 105 SER ? CA 1 
+HETATM 106 C  CA . GLY A 1 . ? -1.000  -17.600 4.300  1.00 0.00 ? 106 GLY ? CA 1 
+HETATM 107 C  CA . GLU A 1 . ? -4.400  -17.600 5.300  1.00 0.00 ? 107 GLU ? CA 1 
+HETATM 108 C  CA . TYR A 1 . ? -3.600  -15.200 7.500  1.00 0.00 ? 108 TYR ? CA 1 
+HETATM 109 C  CA . SER A 1 . ? -2.200  -12.600 5.900  1.00 0.00 ? 109 SER ? CA 1 
+HETATM 110 C  CA . ILE A 1 . ? -2.000  -9.200  6.400  1.00 0.00 ? 110 ILE ? CA 1 
+HETATM 111 C  CA . ILE A 1 . ? -0.900  -8.200  3.200  1.00 0.00 ? 111 ILE ? CA 1 
+HETATM 112 C  CA . GLY A 1 . ? -2.700  -6.200  1.400  1.00 0.00 ? 112 GLY ? CA 1 
+HETATM 113 C  CA . ARG A 1 . ? -4.100  -5.000  3.800  1.00 0.00 ? 113 ARG ? CA 1 
+HETATM 114 C  CA . THR A 1 . ? -4.900  -2.400  5.700  1.00 0.00 ? 114 THR ? CA 1 
+HETATM 115 C  CA . MET A 1 . ? -3.700  -0.900  8.700  1.00 0.00 ? 115 MET ? CA 1 
+HETATM 116 C  CA . VAL A 1 . ? -5.600  1.300   10.800 1.00 0.00 ? 116 VAL ? CA 1 
+HETATM 117 C  CA . VAL A 1 . ? -5.600  4.200   13.000 1.00 0.00 ? 117 VAL ? CA 1 
+HETATM 118 C  CA . HIS A 1 . ? -8.600  5.600   14.900 1.00 0.00 ? 118 HIS ? CA 1 
+HETATM 119 C  CA . GLU A 1 . ? -9.800  8.400   17.300 1.00 0.00 ? 119 GLU ? CA 1 
+HETATM 120 C  CA . LYS A 1 . ? -10.800 6.900   20.100 1.00 0.00 ? 120 LYS ? CA 1 
+HETATM 121 C  CA . PRO A 1 . ? -10.300 4.600   22.000 1.00 0.00 ? 121 PRO ? CA 1 
+HETATM 122 C  CA . ASP A 1 . ? -11.100 1.200   22.000 1.00 0.00 ? 122 ASP ? CA 1 
+HETATM 123 C  CA . ASP A 1 . ? -13.200 -0.800  24.000 1.00 0.00 ? 123 ASP ? CA 1 
+HETATM 124 C  CA . LEU A 1 . ? -12.000 -3.900  23.700 1.00 0.00 ? 124 LEU ? CA 1 
+HETATM 125 C  CA . GLY A 1 . ? -15.100 -5.600  23.600 1.00 0.00 ? 125 GLY ? CA 1 
+HETATM 126 C  CA . ARG A 1 . ? -17.500 -4.900  25.800 1.00 0.00 ? 126 ARG ? CA 1 
+HETATM 127 C  CA . GLY A 1 . ? -19.200 -2.100  25.600 1.00 0.00 ? 127 GLY ? CA 1 
+HETATM 128 C  CA . GLY A 1 . ? -23.300 -2.500  25.400 1.00 0.00 ? 128 GLY ? CA 1 
+HETATM 129 C  CA . ASN A 1 . ? -23.600 -1.700  22.300 1.00 0.00 ? 129 ASN ? CA 1 
+HETATM 130 C  CA . GLU A 1 . ? -23.900 -2.700  18.900 1.00 0.00 ? 130 GLU ? CA 1 
+HETATM 131 C  CA . GLU A 1 . ? -20.700 -1.200  18.300 1.00 0.00 ? 131 GLU ? CA 1 
+HETATM 132 C  CA . SER A 1 . ? -19.000 -3.300  19.700 1.00 0.00 ? 132 SER ? CA 1 
+HETATM 133 C  CA . THR A 1 . ? -19.400 -5.700  18.200 1.00 0.00 ? 133 THR ? CA 1 
+HETATM 134 C  CA . LYS A 1 . ? -18.300 -4.400  15.400 1.00 0.00 ? 134 LYS ? CA 1 
+HETATM 135 C  CA . THR A 1 . ? -16.000 -1.800  16.700 1.00 0.00 ? 135 THR ? CA 1 
+HETATM 136 C  CA . GLY A 1 . ? -15.200 -0.100  19.200 1.00 0.00 ? 136 GLY ? CA 1 
+HETATM 137 C  CA . ASN A 1 . ? -16.000 2.700   19.200 1.00 0.00 ? 137 ASN ? CA 1 
+HETATM 138 C  CA . ALA A 1 . ? -13.100 3.600   17.600 1.00 0.00 ? 138 ALA ? CA 1 
+HETATM 139 C  CA . GLY A 1 . ? -14.000 5.700   15.200 1.00 0.00 ? 139 GLY ? CA 1 
+HETATM 140 C  CA . SER A 1 . ? -12.900 7.100   13.000 1.00 0.00 ? 140 SER ? CA 1 
+HETATM 141 C  CA . ARG A 1 . ? -10.400 6.800   11.100 1.00 0.00 ? 141 ARG ? CA 1 
+HETATM 142 C  CA . LEU A 1 . ? -7.200  8.500   10.500 1.00 0.00 ? 142 LEU ? CA 1 
+HETATM 143 C  CA . ALA A 1 . ? -4.400  7.200   9.600  1.00 0.00 ? 143 ALA ? CA 1 
+HETATM 144 C  CA . CYS A 1 . ? -3.900  4.800   7.200  1.00 0.00 ? 144 CYS ? CA 1 
+HETATM 145 C  CA . GLY A 1 . ? -2.200  2.600   5.400  1.00 0.00 ? 145 GLY ? CA 1 
+HETATM 146 C  CA . VAL A 1 . ? -1.100  -0.300  3.000  1.00 0.00 ? 146 VAL ? CA 1 
+HETATM 147 C  CA . ILE A 1 . ? 0.800   -3.300  4.100  1.00 0.00 ? 147 ILE ? CA 1 
+HETATM 148 C  CA . GLY A 1 . ? 3.600   -4.600  2.800  1.00 0.00 ? 148 GLY ? CA 1 
+HETATM 149 C  CA . ILE A 1 . ? 6.200   -6.800  2.200  1.00 0.00 ? 149 ILE ? CA 1 
+HETATM 150 C  CA . ALA A 1 . ? 9.900   -6.500  3.600  1.00 0.00 ? 150 ALA ? CA 1 
+HETATM 151 C  CA . LYS A 1 . ? 13.600  -7.000  3.500  1.00 0.00 ? 151 LYS ? CA 1 
+HETATM 152 CU CU . CU  B 2 . ? -10.400 -0.600  13.200 1.00 0.00 ? 1   CU  ? CU 1 
+HETATM 153 ZN ZN . ZN  C 3 . ? -12.200 -5.700  15.400 1.00 0.00 ? 2   ZN  ? ZN 1 
+# 
+loop_
+_pdbx_nonpoly_scheme.asym_id 
+_pdbx_nonpoly_scheme.entity_id 
+_pdbx_nonpoly_scheme.mon_id 
+_pdbx_nonpoly_scheme.ndb_seq_num 
+_pdbx_nonpoly_scheme.pdb_seq_num 
+_pdbx_nonpoly_scheme.auth_seq_num 
+_pdbx_nonpoly_scheme.pdb_mon_id 
+_pdbx_nonpoly_scheme.auth_mon_id 
+_pdbx_nonpoly_scheme.pdb_strand_id 
+_pdbx_nonpoly_scheme.pdb_ins_code 
+A 1 ALA 1   1   1   ALA ALA ? . 
+A 1 THR 2   2   2   THR THR ? . 
+A 1 LYS 3   3   3   LYS LYS ? . 
+A 1 ALA 4   4   4   ALA ALA ? . 
+A 1 VAL 5   5   5   VAL VAL ? . 
+A 1 CYS 6   6   6   CYS CYS ? . 
+A 1 VAL 7   7   7   VAL VAL ? . 
+A 1 LEU 8   8   8   LEU LEU ? . 
+A 1 LYS 9   9   9   LYS LYS ? . 
+A 1 GLY 10  10  10  GLY GLY ? . 
+A 1 ASP 11  11  11  ASP ASP ? . 
+A 1 GLY 12  12  12  GLY GLY ? . 
+A 1 PRO 13  13  13  PRO PRO ? . 
+A 1 VAL 14  14  14  VAL VAL ? . 
+A 1 GLN 15  15  15  GLN GLN ? . 
+A 1 GLY 16  16  16  GLY GLY ? . 
+A 1 THR 17  17  17  THR THR ? . 
+A 1 ILE 18  18  18  ILE ILE ? . 
+A 1 HIS 19  19  19  HIS HIS ? . 
+A 1 PHE 20  20  20  PHE PHE ? . 
+A 1 GLU 21  21  21  GLU GLU ? . 
+A 1 ALA 22  22  22  ALA ALA ? . 
+A 1 LYS 23  23  23  LYS LYS ? . 
+A 1 GLY 24  24  24  GLY GLY ? . 
+A 1 ASP 25  25  25  ASP ASP ? . 
+A 1 THR 26  26  26  THR THR ? . 
+A 1 VAL 27  27  27  VAL VAL ? . 
+A 1 VAL 28  28  28  VAL VAL ? . 
+A 1 VAL 29  29  29  VAL VAL ? . 
+A 1 THR 30  30  30  THR THR ? . 
+A 1 GLY 31  31  31  GLY GLY ? . 
+A 1 SER 32  32  32  SER SER ? . 
+A 1 ILE 33  33  33  ILE ILE ? . 
+A 1 THR 34  34  34  THR THR ? . 
+A 1 GLY 35  35  35  GLY GLY ? . 
+A 1 LEU 36  36  36  LEU LEU ? . 
+A 1 THR 37  37  37  THR THR ? . 
+A 1 GLU 38  38  38  GLU GLU ? . 
+A 1 GLY 39  39  39  GLY GLY ? . 
+A 1 ASP 40  40  40  ASP ASP ? . 
+A 1 HIS 41  41  41  HIS HIS ? . 
+A 1 GLY 42  42  42  GLY GLY ? . 
+A 1 PHE 43  43  43  PHE PHE ? . 
+A 1 HIS 44  44  44  HIS HIS ? . 
+A 1 VAL 45  45  45  VAL VAL ? . 
+A 1 HIS 46  46  46  HIS HIS ? . 
+A 1 GLU 47  47  47  GLU GLU ? . 
+A 1 PHE 48  48  48  PHE PHE ? . 
+A 1 GLY 49  49  49  GLY GLY ? . 
+A 1 ASP 50  50  50  ASP ASP ? . 
+A 1 ASN 51  51  51  ASN ASN ? . 
+A 1 THR 52  52  52  THR THR ? . 
+A 1 GLN 53  53  53  GLN GLN ? . 
+A 1 GLY 54  54  54  GLY GLY ? . 
+A 1 CYS 55  55  55  CYS CYS ? . 
+A 1 THR 56  56  56  THR THR ? . 
+A 1 SER 57  57  57  SER SER ? . 
+A 1 ALA 58  58  58  ALA ALA ? . 
+A 1 GLY 59  59  59  GLY GLY ? . 
+A 1 PRO 60  60  60  PRO PRO ? . 
+A 1 HIS 61  61  61  HIS HIS ? . 
+A 1 PHE 62  62  62  PHE PHE ? . 
+A 1 ASN 63  63  63  ASN ASN ? . 
+A 1 PRO 64  64  64  PRO PRO ? . 
+A 1 LEU 65  65  65  LEU LEU ? . 
+A 1 SER 66  66  66  SER SER ? . 
+A 1 LYS 67  67  67  LYS LYS ? . 
+A 1 LYS 68  68  68  LYS LYS ? . 
+A 1 HIS 69  69  69  HIS HIS ? . 
+A 1 GLY 70  70  70  GLY GLY ? . 
+A 1 GLY 71  71  71  GLY GLY ? . 
+A 1 PRO 72  72  72  PRO PRO ? . 
+A 1 LYS 73  73  73  LYS LYS ? . 
+A 1 ASP 74  74  74  ASP ASP ? . 
+A 1 GLU 75  75  75  GLU GLU ? . 
+A 1 GLU 76  76  76  GLU GLU ? . 
+A 1 ARG 77  77  77  ARG ARG ? . 
+A 1 HIS 78  78  78  HIS HIS ? . 
+A 1 VAL 79  79  79  VAL VAL ? . 
+A 1 GLY 80  80  80  GLY GLY ? . 
+A 1 ASP 81  81  81  ASP ASP ? . 
+A 1 LEU 82  82  82  LEU LEU ? . 
+A 1 GLY 83  83  83  GLY GLY ? . 
+A 1 ASN 84  84  84  ASN ASN ? . 
+A 1 VAL 85  85  85  VAL VAL ? . 
+A 1 THR 86  86  86  THR THR ? . 
+A 1 ALA 87  87  87  ALA ALA ? . 
+A 1 ASP 88  88  88  ASP ASP ? . 
+A 1 LYS 89  89  89  LYS LYS ? . 
+A 1 ASN 90  90  90  ASN ASN ? . 
+A 1 GLY 91  91  91  GLY GLY ? . 
+A 1 VAL 92  92  92  VAL VAL ? . 
+A 1 ALA 93  93  93  ALA ALA ? . 
+A 1 ILE 94  94  94  ILE ILE ? . 
+A 1 VAL 95  95  95  VAL VAL ? . 
+A 1 ASP 96  96  96  ASP ASP ? . 
+A 1 ILE 97  97  97  ILE ILE ? . 
+A 1 VAL 98  98  98  VAL VAL ? . 
+A 1 ASP 99  99  99  ASP ASP ? . 
+A 1 PRO 100 100 100 PRO PRO ? . 
+A 1 LEU 101 101 101 LEU LEU ? . 
+A 1 ILE 102 102 102 ILE ILE ? . 
+A 1 SER 103 103 103 SER SER ? . 
+A 1 LEU 104 104 104 LEU LEU ? . 
+A 1 SER 105 105 105 SER SER ? . 
+A 1 GLY 106 106 106 GLY GLY ? . 
+A 1 GLU 107 107 107 GLU GLU ? . 
+A 1 TYR 108 108 108 TYR TYR ? . 
+A 1 SER 109 109 109 SER SER ? . 
+A 1 ILE 110 110 110 ILE ILE ? . 
+A 1 ILE 111 111 111 ILE ILE ? . 
+A 1 GLY 112 112 112 GLY GLY ? . 
+A 1 ARG 113 113 113 ARG ARG ? . 
+A 1 THR 114 114 114 THR THR ? . 
+A 1 MET 115 115 115 MET MET ? . 
+A 1 VAL 116 116 116 VAL VAL ? . 
+A 1 VAL 117 117 117 VAL VAL ? . 
+A 1 HIS 118 118 118 HIS HIS ? . 
+A 1 GLU 119 119 119 GLU GLU ? . 
+A 1 LYS 120 120 120 LYS LYS ? . 
+A 1 PRO 121 121 121 PRO PRO ? . 
+A 1 ASP 122 122 122 ASP ASP ? . 
+A 1 ASP 123 123 123 ASP ASP ? . 
+A 1 LEU 124 124 124 LEU LEU ? . 
+A 1 GLY 125 125 125 GLY GLY ? . 
+A 1 ARG 126 126 126 ARG ARG ? . 
+A 1 GLY 127 127 127 GLY GLY ? . 
+A 1 GLY 128 128 128 GLY GLY ? . 
+A 1 ASN 129 129 129 ASN ASN ? . 
+A 1 GLU 130 130 130 GLU GLU ? . 
+A 1 GLU 131 131 131 GLU GLU ? . 
+A 1 SER 132 132 132 SER SER ? . 
+A 1 THR 133 133 133 THR THR ? . 
+A 1 LYS 134 134 134 LYS LYS ? . 
+A 1 THR 135 135 135 THR THR ? . 
+A 1 GLY 136 136 136 GLY GLY ? . 
+A 1 ASN 137 137 137 ASN ASN ? . 
+A 1 ALA 138 138 138 ALA ALA ? . 
+A 1 GLY 139 139 139 GLY GLY ? . 
+A 1 SER 140 140 140 SER SER ? . 
+A 1 ARG 141 141 141 ARG ARG ? . 
+A 1 LEU 142 142 142 LEU LEU ? . 
+A 1 ALA 143 143 143 ALA ALA ? . 
+A 1 CYS 144 144 144 CYS CYS ? . 
+A 1 GLY 145 145 145 GLY GLY ? . 
+A 1 VAL 146 146 146 VAL VAL ? . 
+A 1 ILE 147 147 147 ILE ILE ? . 
+A 1 GLY 148 148 148 GLY GLY ? . 
+A 1 ILE 149 149 149 ILE ILE ? . 
+A 1 ALA 150 150 150 ALA ALA ? . 
+A 1 LYS 151 151 151 LYS LYS ? . 
+B 2 CU  1   1   1   CU  CU  ? . 
+C 3 ZN  1   2   2   ZN  ZN  ? . 
+# 
+loop_
+_pdbx_audit_revision_history.ordinal 
+_pdbx_audit_revision_history.data_content_type 
+_pdbx_audit_revision_history.major_revision 
+_pdbx_audit_revision_history.minor_revision 
+_pdbx_audit_revision_history.revision_date 
+1 'Structure model' 1 0 ?          
+2 'Structure model' 1 1 1980-05-07 
+# 
+loop_
+_pdbx_audit_revision_details.ordinal 
+_pdbx_audit_revision_details.revision_ordinal 
+_pdbx_audit_revision_details.data_content_type 
+_pdbx_audit_revision_details.provider 
+_pdbx_audit_revision_details.type 
+_pdbx_audit_revision_details.description 
+1 1 'Structure model' repository 'Initial release' ? 
+2 2 'Structure model' repository Obsolete          ? 
+# 
+loop_
+_pdbx_unobs_or_zero_occ_atoms.id 
+_pdbx_unobs_or_zero_occ_atoms.PDB_model_num 
+_pdbx_unobs_or_zero_occ_atoms.polymer_flag 
+_pdbx_unobs_or_zero_occ_atoms.occupancy_flag 
+_pdbx_unobs_or_zero_occ_atoms.auth_asym_id 
+_pdbx_unobs_or_zero_occ_atoms.auth_comp_id 
+_pdbx_unobs_or_zero_occ_atoms.auth_seq_id 
+_pdbx_unobs_or_zero_occ_atoms.PDB_ins_code 
+_pdbx_unobs_or_zero_occ_atoms.auth_atom_id 
+_pdbx_unobs_or_zero_occ_atoms.label_alt_id 
+_pdbx_unobs_or_zero_occ_atoms.label_asym_id 
+_pdbx_unobs_or_zero_occ_atoms.label_comp_id 
+_pdbx_unobs_or_zero_occ_atoms.label_seq_id 
+_pdbx_unobs_or_zero_occ_atoms.label_atom_id 
+1    1 N 1 . ALA 1   ? N   ? A ALA 1   N   
+2    1 N 1 . ALA 1   ? C   ? A ALA 1   C   
+3    1 N 1 . ALA 1   ? O   ? A ALA 1   O   
+4    1 N 1 . ALA 1   ? CB  ? A ALA 1   CB  
+5    1 N 1 . ALA 1   ? OXT ? A ALA 1   OXT 
+6    1 N 1 . THR 2   ? N   ? A THR 2   N   
+7    1 N 1 . THR 2   ? C   ? A THR 2   C   
+8    1 N 1 . THR 2   ? O   ? A THR 2   O   
+9    1 N 1 . THR 2   ? CB  ? A THR 2   CB  
+10   1 N 1 . THR 2   ? OG1 ? A THR 2   OG1 
+11   1 N 1 . THR 2   ? CG2 ? A THR 2   CG2 
+12   1 N 1 . THR 2   ? OXT ? A THR 2   OXT 
+13   1 N 1 . LYS 3   ? N   ? A LYS 3   N   
+14   1 N 1 . LYS 3   ? C   ? A LYS 3   C   
+15   1 N 1 . LYS 3   ? O   ? A LYS 3   O   
+16   1 N 1 . LYS 3   ? CB  ? A LYS 3   CB  
+17   1 N 1 . LYS 3   ? CG  ? A LYS 3   CG  
+18   1 N 1 . LYS 3   ? CD  ? A LYS 3   CD  
+19   1 N 1 . LYS 3   ? CE  ? A LYS 3   CE  
+20   1 N 1 . LYS 3   ? NZ  ? A LYS 3   NZ  
+21   1 N 1 . LYS 3   ? OXT ? A LYS 3   OXT 
+22   1 N 1 . ALA 4   ? N   ? A ALA 4   N   
+23   1 N 1 . ALA 4   ? C   ? A ALA 4   C   
+24   1 N 1 . ALA 4   ? O   ? A ALA 4   O   
+25   1 N 1 . ALA 4   ? CB  ? A ALA 4   CB  
+26   1 N 1 . ALA 4   ? OXT ? A ALA 4   OXT 
+27   1 N 1 . VAL 5   ? N   ? A VAL 5   N   
+28   1 N 1 . VAL 5   ? C   ? A VAL 5   C   
+29   1 N 1 . VAL 5   ? O   ? A VAL 5   O   
+30   1 N 1 . VAL 5   ? CB  ? A VAL 5   CB  
+31   1 N 1 . VAL 5   ? CG1 ? A VAL 5   CG1 
+32   1 N 1 . VAL 5   ? CG2 ? A VAL 5   CG2 
+33   1 N 1 . VAL 5   ? OXT ? A VAL 5   OXT 
+34   1 N 1 . CYS 6   ? N   ? A CYS 6   N   
+35   1 N 1 . CYS 6   ? C   ? A CYS 6   C   
+36   1 N 1 . CYS 6   ? O   ? A CYS 6   O   
+37   1 N 1 . CYS 6   ? CB  ? A CYS 6   CB  
+38   1 N 1 . CYS 6   ? SG  ? A CYS 6   SG  
+39   1 N 1 . CYS 6   ? OXT ? A CYS 6   OXT 
+40   1 N 1 . VAL 7   ? N   ? A VAL 7   N   
+41   1 N 1 . VAL 7   ? C   ? A VAL 7   C   
+42   1 N 1 . VAL 7   ? O   ? A VAL 7   O   
+43   1 N 1 . VAL 7   ? CB  ? A VAL 7   CB  
+44   1 N 1 . VAL 7   ? CG1 ? A VAL 7   CG1 
+45   1 N 1 . VAL 7   ? CG2 ? A VAL 7   CG2 
+46   1 N 1 . VAL 7   ? OXT ? A VAL 7   OXT 
+47   1 N 1 . LEU 8   ? N   ? A LEU 8   N   
+48   1 N 1 . LEU 8   ? C   ? A LEU 8   C   
+49   1 N 1 . LEU 8   ? O   ? A LEU 8   O   
+50   1 N 1 . LEU 8   ? CB  ? A LEU 8   CB  
+51   1 N 1 . LEU 8   ? CG  ? A LEU 8   CG  
+52   1 N 1 . LEU 8   ? CD1 ? A LEU 8   CD1 
+53   1 N 1 . LEU 8   ? CD2 ? A LEU 8   CD2 
+54   1 N 1 . LEU 8   ? OXT ? A LEU 8   OXT 
+55   1 N 1 . LYS 9   ? N   ? A LYS 9   N   
+56   1 N 1 . LYS 9   ? C   ? A LYS 9   C   
+57   1 N 1 . LYS 9   ? O   ? A LYS 9   O   
+58   1 N 1 . LYS 9   ? CB  ? A LYS 9   CB  
+59   1 N 1 . LYS 9   ? CG  ? A LYS 9   CG  
+60   1 N 1 . LYS 9   ? CD  ? A LYS 9   CD  
+61   1 N 1 . LYS 9   ? CE  ? A LYS 9   CE  
+62   1 N 1 . LYS 9   ? NZ  ? A LYS 9   NZ  
+63   1 N 1 . LYS 9   ? OXT ? A LYS 9   OXT 
+64   1 N 1 . GLY 10  ? N   ? A GLY 10  N   
+65   1 N 1 . GLY 10  ? C   ? A GLY 10  C   
+66   1 N 1 . GLY 10  ? O   ? A GLY 10  O   
+67   1 N 1 . GLY 10  ? OXT ? A GLY 10  OXT 
+68   1 N 1 . ASP 11  ? N   ? A ASP 11  N   
+69   1 N 1 . ASP 11  ? C   ? A ASP 11  C   
+70   1 N 1 . ASP 11  ? O   ? A ASP 11  O   
+71   1 N 1 . ASP 11  ? CB  ? A ASP 11  CB  
+72   1 N 1 . ASP 11  ? CG  ? A ASP 11  CG  
+73   1 N 1 . ASP 11  ? OD1 ? A ASP 11  OD1 
+74   1 N 1 . ASP 11  ? OD2 ? A ASP 11  OD2 
+75   1 N 1 . ASP 11  ? OXT ? A ASP 11  OXT 
+76   1 N 1 . GLY 12  ? N   ? A GLY 12  N   
+77   1 N 1 . GLY 12  ? C   ? A GLY 12  C   
+78   1 N 1 . GLY 12  ? O   ? A GLY 12  O   
+79   1 N 1 . GLY 12  ? OXT ? A GLY 12  OXT 
+80   1 N 1 . PRO 13  ? N   ? A PRO 13  N   
+81   1 N 1 . PRO 13  ? C   ? A PRO 13  C   
+82   1 N 1 . PRO 13  ? O   ? A PRO 13  O   
+83   1 N 1 . PRO 13  ? CB  ? A PRO 13  CB  
+84   1 N 1 . PRO 13  ? CG  ? A PRO 13  CG  
+85   1 N 1 . PRO 13  ? CD  ? A PRO 13  CD  
+86   1 N 1 . PRO 13  ? OXT ? A PRO 13  OXT 
+87   1 N 1 . VAL 14  ? N   ? A VAL 14  N   
+88   1 N 1 . VAL 14  ? C   ? A VAL 14  C   
+89   1 N 1 . VAL 14  ? O   ? A VAL 14  O   
+90   1 N 1 . VAL 14  ? CB  ? A VAL 14  CB  
+91   1 N 1 . VAL 14  ? CG1 ? A VAL 14  CG1 
+92   1 N 1 . VAL 14  ? CG2 ? A VAL 14  CG2 
+93   1 N 1 . VAL 14  ? OXT ? A VAL 14  OXT 
+94   1 N 1 . GLN 15  ? N   ? A GLN 15  N   
+95   1 N 1 . GLN 15  ? C   ? A GLN 15  C   
+96   1 N 1 . GLN 15  ? O   ? A GLN 15  O   
+97   1 N 1 . GLN 15  ? CB  ? A GLN 15  CB  
+98   1 N 1 . GLN 15  ? CG  ? A GLN 15  CG  
+99   1 N 1 . GLN 15  ? CD  ? A GLN 15  CD  
+100  1 N 1 . GLN 15  ? OE1 ? A GLN 15  OE1 
+101  1 N 1 . GLN 15  ? NE2 ? A GLN 15  NE2 
+102  1 N 1 . GLN 15  ? OXT ? A GLN 15  OXT 
+103  1 N 1 . GLY 16  ? N   ? A GLY 16  N   
+104  1 N 1 . GLY 16  ? C   ? A GLY 16  C   
+105  1 N 1 . GLY 16  ? O   ? A GLY 16  O   
+106  1 N 1 . GLY 16  ? OXT ? A GLY 16  OXT 
+107  1 N 1 . THR 17  ? N   ? A THR 17  N   
+108  1 N 1 . THR 17  ? C   ? A THR 17  C   
+109  1 N 1 . THR 17  ? O   ? A THR 17  O   
+110  1 N 1 . THR 17  ? CB  ? A THR 17  CB  
+111  1 N 1 . THR 17  ? OG1 ? A THR 17  OG1 
+112  1 N 1 . THR 17  ? CG2 ? A THR 17  CG2 
+113  1 N 1 . THR 17  ? OXT ? A THR 17  OXT 
+114  1 N 1 . ILE 18  ? N   ? A ILE 18  N   
+115  1 N 1 . ILE 18  ? C   ? A ILE 18  C   
+116  1 N 1 . ILE 18  ? O   ? A ILE 18  O   
+117  1 N 1 . ILE 18  ? CB  ? A ILE 18  CB  
+118  1 N 1 . ILE 18  ? CG1 ? A ILE 18  CG1 
+119  1 N 1 . ILE 18  ? CG2 ? A ILE 18  CG2 
+120  1 N 1 . ILE 18  ? CD1 ? A ILE 18  CD1 
+121  1 N 1 . ILE 18  ? OXT ? A ILE 18  OXT 
+122  1 N 1 . HIS 19  ? N   ? A HIS 19  N   
+123  1 N 1 . HIS 19  ? C   ? A HIS 19  C   
+124  1 N 1 . HIS 19  ? O   ? A HIS 19  O   
+125  1 N 1 . HIS 19  ? CB  ? A HIS 19  CB  
+126  1 N 1 . HIS 19  ? CG  ? A HIS 19  CG  
+127  1 N 1 . HIS 19  ? ND1 ? A HIS 19  ND1 
+128  1 N 1 . HIS 19  ? CD2 ? A HIS 19  CD2 
+129  1 N 1 . HIS 19  ? CE1 ? A HIS 19  CE1 
+130  1 N 1 . HIS 19  ? NE2 ? A HIS 19  NE2 
+131  1 N 1 . HIS 19  ? OXT ? A HIS 19  OXT 
+132  1 N 1 . PHE 20  ? N   ? A PHE 20  N   
+133  1 N 1 . PHE 20  ? C   ? A PHE 20  C   
+134  1 N 1 . PHE 20  ? O   ? A PHE 20  O   
+135  1 N 1 . PHE 20  ? CB  ? A PHE 20  CB  
+136  1 N 1 . PHE 20  ? CG  ? A PHE 20  CG  
+137  1 N 1 . PHE 20  ? CD1 ? A PHE 20  CD1 
+138  1 N 1 . PHE 20  ? CD2 ? A PHE 20  CD2 
+139  1 N 1 . PHE 20  ? CE1 ? A PHE 20  CE1 
+140  1 N 1 . PHE 20  ? CE2 ? A PHE 20  CE2 
+141  1 N 1 . PHE 20  ? CZ  ? A PHE 20  CZ  
+142  1 N 1 . PHE 20  ? OXT ? A PHE 20  OXT 
+143  1 N 1 . GLU 21  ? N   ? A GLU 21  N   
+144  1 N 1 . GLU 21  ? C   ? A GLU 21  C   
+145  1 N 1 . GLU 21  ? O   ? A GLU 21  O   
+146  1 N 1 . GLU 21  ? CB  ? A GLU 21  CB  
+147  1 N 1 . GLU 21  ? CG  ? A GLU 21  CG  
+148  1 N 1 . GLU 21  ? CD  ? A GLU 21  CD  
+149  1 N 1 . GLU 21  ? OE1 ? A GLU 21  OE1 
+150  1 N 1 . GLU 21  ? OE2 ? A GLU 21  OE2 
+151  1 N 1 . GLU 21  ? OXT ? A GLU 21  OXT 
+152  1 N 1 . ALA 22  ? N   ? A ALA 22  N   
+153  1 N 1 . ALA 22  ? C   ? A ALA 22  C   
+154  1 N 1 . ALA 22  ? O   ? A ALA 22  O   
+155  1 N 1 . ALA 22  ? CB  ? A ALA 22  CB  
+156  1 N 1 . ALA 22  ? OXT ? A ALA 22  OXT 
+157  1 N 1 . LYS 23  ? N   ? A LYS 23  N   
+158  1 N 1 . LYS 23  ? C   ? A LYS 23  C   
+159  1 N 1 . LYS 23  ? O   ? A LYS 23  O   
+160  1 N 1 . LYS 23  ? CB  ? A LYS 23  CB  
+161  1 N 1 . LYS 23  ? CG  ? A LYS 23  CG  
+162  1 N 1 . LYS 23  ? CD  ? A LYS 23  CD  
+163  1 N 1 . LYS 23  ? CE  ? A LYS 23  CE  
+164  1 N 1 . LYS 23  ? NZ  ? A LYS 23  NZ  
+165  1 N 1 . LYS 23  ? OXT ? A LYS 23  OXT 
+166  1 N 1 . GLY 24  ? N   ? A GLY 24  N   
+167  1 N 1 . GLY 24  ? C   ? A GLY 24  C   
+168  1 N 1 . GLY 24  ? O   ? A GLY 24  O   
+169  1 N 1 . GLY 24  ? OXT ? A GLY 24  OXT 
+170  1 N 1 . ASP 25  ? N   ? A ASP 25  N   
+171  1 N 1 . ASP 25  ? C   ? A ASP 25  C   
+172  1 N 1 . ASP 25  ? O   ? A ASP 25  O   
+173  1 N 1 . ASP 25  ? CB  ? A ASP 25  CB  
+174  1 N 1 . ASP 25  ? CG  ? A ASP 25  CG  
+175  1 N 1 . ASP 25  ? OD1 ? A ASP 25  OD1 
+176  1 N 1 . ASP 25  ? OD2 ? A ASP 25  OD2 
+177  1 N 1 . ASP 25  ? OXT ? A ASP 25  OXT 
+178  1 N 1 . THR 26  ? N   ? A THR 26  N   
+179  1 N 1 . THR 26  ? C   ? A THR 26  C   
+180  1 N 1 . THR 26  ? O   ? A THR 26  O   
+181  1 N 1 . THR 26  ? CB  ? A THR 26  CB  
+182  1 N 1 . THR 26  ? OG1 ? A THR 26  OG1 
+183  1 N 1 . THR 26  ? CG2 ? A THR 26  CG2 
+184  1 N 1 . THR 26  ? OXT ? A THR 26  OXT 
+185  1 N 1 . VAL 27  ? N   ? A VAL 27  N   
+186  1 N 1 . VAL 27  ? C   ? A VAL 27  C   
+187  1 N 1 . VAL 27  ? O   ? A VAL 27  O   
+188  1 N 1 . VAL 27  ? CB  ? A VAL 27  CB  
+189  1 N 1 . VAL 27  ? CG1 ? A VAL 27  CG1 
+190  1 N 1 . VAL 27  ? CG2 ? A VAL 27  CG2 
+191  1 N 1 . VAL 27  ? OXT ? A VAL 27  OXT 
+192  1 N 1 . VAL 28  ? N   ? A VAL 28  N   
+193  1 N 1 . VAL 28  ? C   ? A VAL 28  C   
+194  1 N 1 . VAL 28  ? O   ? A VAL 28  O   
+195  1 N 1 . VAL 28  ? CB  ? A VAL 28  CB  
+196  1 N 1 . VAL 28  ? CG1 ? A VAL 28  CG1 
+197  1 N 1 . VAL 28  ? CG2 ? A VAL 28  CG2 
+198  1 N 1 . VAL 28  ? OXT ? A VAL 28  OXT 
+199  1 N 1 . VAL 29  ? N   ? A VAL 29  N   
+200  1 N 1 . VAL 29  ? C   ? A VAL 29  C   
+201  1 N 1 . VAL 29  ? O   ? A VAL 29  O   
+202  1 N 1 . VAL 29  ? CB  ? A VAL 29  CB  
+203  1 N 1 . VAL 29  ? CG1 ? A VAL 29  CG1 
+204  1 N 1 . VAL 29  ? CG2 ? A VAL 29  CG2 
+205  1 N 1 . VAL 29  ? OXT ? A VAL 29  OXT 
+206  1 N 1 . THR 30  ? N   ? A THR 30  N   
+207  1 N 1 . THR 30  ? C   ? A THR 30  C   
+208  1 N 1 . THR 30  ? O   ? A THR 30  O   
+209  1 N 1 . THR 30  ? CB  ? A THR 30  CB  
+210  1 N 1 . THR 30  ? OG1 ? A THR 30  OG1 
+211  1 N 1 . THR 30  ? CG2 ? A THR 30  CG2 
+212  1 N 1 . THR 30  ? OXT ? A THR 30  OXT 
+213  1 N 1 . GLY 31  ? N   ? A GLY 31  N   
+214  1 N 1 . GLY 31  ? C   ? A GLY 31  C   
+215  1 N 1 . GLY 31  ? O   ? A GLY 31  O   
+216  1 N 1 . GLY 31  ? OXT ? A GLY 31  OXT 
+217  1 N 1 . SER 32  ? N   ? A SER 32  N   
+218  1 N 1 . SER 32  ? C   ? A SER 32  C   
+219  1 N 1 . SER 32  ? O   ? A SER 32  O   
+220  1 N 1 . SER 32  ? CB  ? A SER 32  CB  
+221  1 N 1 . SER 32  ? OG  ? A SER 32  OG  
+222  1 N 1 . SER 32  ? OXT ? A SER 32  OXT 
+223  1 N 1 . ILE 33  ? N   ? A ILE 33  N   
+224  1 N 1 . ILE 33  ? C   ? A ILE 33  C   
+225  1 N 1 . ILE 33  ? O   ? A ILE 33  O   
+226  1 N 1 . ILE 33  ? CB  ? A ILE 33  CB  
+227  1 N 1 . ILE 33  ? CG1 ? A ILE 33  CG1 
+228  1 N 1 . ILE 33  ? CG2 ? A ILE 33  CG2 
+229  1 N 1 . ILE 33  ? CD1 ? A ILE 33  CD1 
+230  1 N 1 . ILE 33  ? OXT ? A ILE 33  OXT 
+231  1 N 1 . THR 34  ? N   ? A THR 34  N   
+232  1 N 1 . THR 34  ? C   ? A THR 34  C   
+233  1 N 1 . THR 34  ? O   ? A THR 34  O   
+234  1 N 1 . THR 34  ? CB  ? A THR 34  CB  
+235  1 N 1 . THR 34  ? OG1 ? A THR 34  OG1 
+236  1 N 1 . THR 34  ? CG2 ? A THR 34  CG2 
+237  1 N 1 . THR 34  ? OXT ? A THR 34  OXT 
+238  1 N 1 . GLY 35  ? N   ? A GLY 35  N   
+239  1 N 1 . GLY 35  ? C   ? A GLY 35  C   
+240  1 N 1 . GLY 35  ? O   ? A GLY 35  O   
+241  1 N 1 . GLY 35  ? OXT ? A GLY 35  OXT 
+242  1 N 1 . LEU 36  ? N   ? A LEU 36  N   
+243  1 N 1 . LEU 36  ? C   ? A LEU 36  C   
+244  1 N 1 . LEU 36  ? O   ? A LEU 36  O   
+245  1 N 1 . LEU 36  ? CB  ? A LEU 36  CB  
+246  1 N 1 . LEU 36  ? CG  ? A LEU 36  CG  
+247  1 N 1 . LEU 36  ? CD1 ? A LEU 36  CD1 
+248  1 N 1 . LEU 36  ? CD2 ? A LEU 36  CD2 
+249  1 N 1 . LEU 36  ? OXT ? A LEU 36  OXT 
+250  1 N 1 . THR 37  ? N   ? A THR 37  N   
+251  1 N 1 . THR 37  ? C   ? A THR 37  C   
+252  1 N 1 . THR 37  ? O   ? A THR 37  O   
+253  1 N 1 . THR 37  ? CB  ? A THR 37  CB  
+254  1 N 1 . THR 37  ? OG1 ? A THR 37  OG1 
+255  1 N 1 . THR 37  ? CG2 ? A THR 37  CG2 
+256  1 N 1 . THR 37  ? OXT ? A THR 37  OXT 
+257  1 N 1 . GLU 38  ? N   ? A GLU 38  N   
+258  1 N 1 . GLU 38  ? C   ? A GLU 38  C   
+259  1 N 1 . GLU 38  ? O   ? A GLU 38  O   
+260  1 N 1 . GLU 38  ? CB  ? A GLU 38  CB  
+261  1 N 1 . GLU 38  ? CG  ? A GLU 38  CG  
+262  1 N 1 . GLU 38  ? CD  ? A GLU 38  CD  
+263  1 N 1 . GLU 38  ? OE1 ? A GLU 38  OE1 
+264  1 N 1 . GLU 38  ? OE2 ? A GLU 38  OE2 
+265  1 N 1 . GLU 38  ? OXT ? A GLU 38  OXT 
+266  1 N 1 . GLY 39  ? N   ? A GLY 39  N   
+267  1 N 1 . GLY 39  ? C   ? A GLY 39  C   
+268  1 N 1 . GLY 39  ? O   ? A GLY 39  O   
+269  1 N 1 . GLY 39  ? OXT ? A GLY 39  OXT 
+270  1 N 1 . ASP 40  ? N   ? A ASP 40  N   
+271  1 N 1 . ASP 40  ? C   ? A ASP 40  C   
+272  1 N 1 . ASP 40  ? O   ? A ASP 40  O   
+273  1 N 1 . ASP 40  ? CB  ? A ASP 40  CB  
+274  1 N 1 . ASP 40  ? CG  ? A ASP 40  CG  
+275  1 N 1 . ASP 40  ? OD1 ? A ASP 40  OD1 
+276  1 N 1 . ASP 40  ? OD2 ? A ASP 40  OD2 
+277  1 N 1 . ASP 40  ? OXT ? A ASP 40  OXT 
+278  1 N 1 . HIS 41  ? N   ? A HIS 41  N   
+279  1 N 1 . HIS 41  ? C   ? A HIS 41  C   
+280  1 N 1 . HIS 41  ? O   ? A HIS 41  O   
+281  1 N 1 . HIS 41  ? CB  ? A HIS 41  CB  
+282  1 N 1 . HIS 41  ? CG  ? A HIS 41  CG  
+283  1 N 1 . HIS 41  ? ND1 ? A HIS 41  ND1 
+284  1 N 1 . HIS 41  ? CD2 ? A HIS 41  CD2 
+285  1 N 1 . HIS 41  ? CE1 ? A HIS 41  CE1 
+286  1 N 1 . HIS 41  ? NE2 ? A HIS 41  NE2 
+287  1 N 1 . HIS 41  ? OXT ? A HIS 41  OXT 
+288  1 N 1 . GLY 42  ? N   ? A GLY 42  N   
+289  1 N 1 . GLY 42  ? C   ? A GLY 42  C   
+290  1 N 1 . GLY 42  ? O   ? A GLY 42  O   
+291  1 N 1 . GLY 42  ? OXT ? A GLY 42  OXT 
+292  1 N 1 . PHE 43  ? N   ? A PHE 43  N   
+293  1 N 1 . PHE 43  ? C   ? A PHE 43  C   
+294  1 N 1 . PHE 43  ? O   ? A PHE 43  O   
+295  1 N 1 . PHE 43  ? CB  ? A PHE 43  CB  
+296  1 N 1 . PHE 43  ? CG  ? A PHE 43  CG  
+297  1 N 1 . PHE 43  ? CD1 ? A PHE 43  CD1 
+298  1 N 1 . PHE 43  ? CD2 ? A PHE 43  CD2 
+299  1 N 1 . PHE 43  ? CE1 ? A PHE 43  CE1 
+300  1 N 1 . PHE 43  ? CE2 ? A PHE 43  CE2 
+301  1 N 1 . PHE 43  ? CZ  ? A PHE 43  CZ  
+302  1 N 1 . PHE 43  ? OXT ? A PHE 43  OXT 
+303  1 N 1 . HIS 44  ? N   ? A HIS 44  N   
+304  1 N 1 . HIS 44  ? C   ? A HIS 44  C   
+305  1 N 1 . HIS 44  ? O   ? A HIS 44  O   
+306  1 N 1 . HIS 44  ? CB  ? A HIS 44  CB  
+307  1 N 1 . HIS 44  ? CG  ? A HIS 44  CG  
+308  1 N 1 . HIS 44  ? ND1 ? A HIS 44  ND1 
+309  1 N 1 . HIS 44  ? CD2 ? A HIS 44  CD2 
+310  1 N 1 . HIS 44  ? CE1 ? A HIS 44  CE1 
+311  1 N 1 . HIS 44  ? NE2 ? A HIS 44  NE2 
+312  1 N 1 . HIS 44  ? OXT ? A HIS 44  OXT 
+313  1 N 1 . VAL 45  ? N   ? A VAL 45  N   
+314  1 N 1 . VAL 45  ? C   ? A VAL 45  C   
+315  1 N 1 . VAL 45  ? O   ? A VAL 45  O   
+316  1 N 1 . VAL 45  ? CB  ? A VAL 45  CB  
+317  1 N 1 . VAL 45  ? CG1 ? A VAL 45  CG1 
+318  1 N 1 . VAL 45  ? CG2 ? A VAL 45  CG2 
+319  1 N 1 . VAL 45  ? OXT ? A VAL 45  OXT 
+320  1 N 1 . HIS 46  ? N   ? A HIS 46  N   
+321  1 N 1 . HIS 46  ? C   ? A HIS 46  C   
+322  1 N 1 . HIS 46  ? O   ? A HIS 46  O   
+323  1 N 1 . HIS 46  ? CB  ? A HIS 46  CB  
+324  1 N 1 . HIS 46  ? CG  ? A HIS 46  CG  
+325  1 N 1 . HIS 46  ? ND1 ? A HIS 46  ND1 
+326  1 N 1 . HIS 46  ? CD2 ? A HIS 46  CD2 
+327  1 N 1 . HIS 46  ? CE1 ? A HIS 46  CE1 
+328  1 N 1 . HIS 46  ? NE2 ? A HIS 46  NE2 
+329  1 N 1 . HIS 46  ? OXT ? A HIS 46  OXT 
+330  1 N 1 . GLU 47  ? N   ? A GLU 47  N   
+331  1 N 1 . GLU 47  ? C   ? A GLU 47  C   
+332  1 N 1 . GLU 47  ? O   ? A GLU 47  O   
+333  1 N 1 . GLU 47  ? CB  ? A GLU 47  CB  
+334  1 N 1 . GLU 47  ? CG  ? A GLU 47  CG  
+335  1 N 1 . GLU 47  ? CD  ? A GLU 47  CD  
+336  1 N 1 . GLU 47  ? OE1 ? A GLU 47  OE1 
+337  1 N 1 . GLU 47  ? OE2 ? A GLU 47  OE2 
+338  1 N 1 . GLU 47  ? OXT ? A GLU 47  OXT 
+339  1 N 1 . PHE 48  ? N   ? A PHE 48  N   
+340  1 N 1 . PHE 48  ? C   ? A PHE 48  C   
+341  1 N 1 . PHE 48  ? O   ? A PHE 48  O   
+342  1 N 1 . PHE 48  ? CB  ? A PHE 48  CB  
+343  1 N 1 . PHE 48  ? CG  ? A PHE 48  CG  
+344  1 N 1 . PHE 48  ? CD1 ? A PHE 48  CD1 
+345  1 N 1 . PHE 48  ? CD2 ? A PHE 48  CD2 
+346  1 N 1 . PHE 48  ? CE1 ? A PHE 48  CE1 
+347  1 N 1 . PHE 48  ? CE2 ? A PHE 48  CE2 
+348  1 N 1 . PHE 48  ? CZ  ? A PHE 48  CZ  
+349  1 N 1 . PHE 48  ? OXT ? A PHE 48  OXT 
+350  1 N 1 . GLY 49  ? N   ? A GLY 49  N   
+351  1 N 1 . GLY 49  ? C   ? A GLY 49  C   
+352  1 N 1 . GLY 49  ? O   ? A GLY 49  O   
+353  1 N 1 . GLY 49  ? OXT ? A GLY 49  OXT 
+354  1 N 1 . ASP 50  ? N   ? A ASP 50  N   
+355  1 N 1 . ASP 50  ? C   ? A ASP 50  C   
+356  1 N 1 . ASP 50  ? O   ? A ASP 50  O   
+357  1 N 1 . ASP 50  ? CB  ? A ASP 50  CB  
+358  1 N 1 . ASP 50  ? CG  ? A ASP 50  CG  
+359  1 N 1 . ASP 50  ? OD1 ? A ASP 50  OD1 
+360  1 N 1 . ASP 50  ? OD2 ? A ASP 50  OD2 
+361  1 N 1 . ASP 50  ? OXT ? A ASP 50  OXT 
+362  1 N 1 . ASN 51  ? N   ? A ASN 51  N   
+363  1 N 1 . ASN 51  ? C   ? A ASN 51  C   
+364  1 N 1 . ASN 51  ? O   ? A ASN 51  O   
+365  1 N 1 . ASN 51  ? CB  ? A ASN 51  CB  
+366  1 N 1 . ASN 51  ? CG  ? A ASN 51  CG  
+367  1 N 1 . ASN 51  ? OD1 ? A ASN 51  OD1 
+368  1 N 1 . ASN 51  ? ND2 ? A ASN 51  ND2 
+369  1 N 1 . ASN 51  ? OXT ? A ASN 51  OXT 
+370  1 N 1 . THR 52  ? N   ? A THR 52  N   
+371  1 N 1 . THR 52  ? C   ? A THR 52  C   
+372  1 N 1 . THR 52  ? O   ? A THR 52  O   
+373  1 N 1 . THR 52  ? CB  ? A THR 52  CB  
+374  1 N 1 . THR 52  ? OG1 ? A THR 52  OG1 
+375  1 N 1 . THR 52  ? CG2 ? A THR 52  CG2 
+376  1 N 1 . THR 52  ? OXT ? A THR 52  OXT 
+377  1 N 1 . GLN 53  ? N   ? A GLN 53  N   
+378  1 N 1 . GLN 53  ? C   ? A GLN 53  C   
+379  1 N 1 . GLN 53  ? O   ? A GLN 53  O   
+380  1 N 1 . GLN 53  ? CB  ? A GLN 53  CB  
+381  1 N 1 . GLN 53  ? CG  ? A GLN 53  CG  
+382  1 N 1 . GLN 53  ? CD  ? A GLN 53  CD  
+383  1 N 1 . GLN 53  ? OE1 ? A GLN 53  OE1 
+384  1 N 1 . GLN 53  ? NE2 ? A GLN 53  NE2 
+385  1 N 1 . GLN 53  ? OXT ? A GLN 53  OXT 
+386  1 N 1 . GLY 54  ? N   ? A GLY 54  N   
+387  1 N 1 . GLY 54  ? C   ? A GLY 54  C   
+388  1 N 1 . GLY 54  ? O   ? A GLY 54  O   
+389  1 N 1 . GLY 54  ? OXT ? A GLY 54  OXT 
+390  1 N 1 . CYS 55  ? N   ? A CYS 55  N   
+391  1 N 1 . CYS 55  ? C   ? A CYS 55  C   
+392  1 N 1 . CYS 55  ? O   ? A CYS 55  O   
+393  1 N 1 . CYS 55  ? CB  ? A CYS 55  CB  
+394  1 N 1 . CYS 55  ? SG  ? A CYS 55  SG  
+395  1 N 1 . CYS 55  ? OXT ? A CYS 55  OXT 
+396  1 N 1 . THR 56  ? N   ? A THR 56  N   
+397  1 N 1 . THR 56  ? C   ? A THR 56  C   
+398  1 N 1 . THR 56  ? O   ? A THR 56  O   
+399  1 N 1 . THR 56  ? CB  ? A THR 56  CB  
+400  1 N 1 . THR 56  ? OG1 ? A THR 56  OG1 
+401  1 N 1 . THR 56  ? CG2 ? A THR 56  CG2 
+402  1 N 1 . THR 56  ? OXT ? A THR 56  OXT 
+403  1 N 1 . SER 57  ? N   ? A SER 57  N   
+404  1 N 1 . SER 57  ? C   ? A SER 57  C   
+405  1 N 1 . SER 57  ? O   ? A SER 57  O   
+406  1 N 1 . SER 57  ? CB  ? A SER 57  CB  
+407  1 N 1 . SER 57  ? OG  ? A SER 57  OG  
+408  1 N 1 . SER 57  ? OXT ? A SER 57  OXT 
+409  1 N 1 . ALA 58  ? N   ? A ALA 58  N   
+410  1 N 1 . ALA 58  ? C   ? A ALA 58  C   
+411  1 N 1 . ALA 58  ? O   ? A ALA 58  O   
+412  1 N 1 . ALA 58  ? CB  ? A ALA 58  CB  
+413  1 N 1 . ALA 58  ? OXT ? A ALA 58  OXT 
+414  1 N 1 . GLY 59  ? N   ? A GLY 59  N   
+415  1 N 1 . GLY 59  ? C   ? A GLY 59  C   
+416  1 N 1 . GLY 59  ? O   ? A GLY 59  O   
+417  1 N 1 . GLY 59  ? OXT ? A GLY 59  OXT 
+418  1 N 1 . PRO 60  ? N   ? A PRO 60  N   
+419  1 N 1 . PRO 60  ? C   ? A PRO 60  C   
+420  1 N 1 . PRO 60  ? O   ? A PRO 60  O   
+421  1 N 1 . PRO 60  ? CB  ? A PRO 60  CB  
+422  1 N 1 . PRO 60  ? CG  ? A PRO 60  CG  
+423  1 N 1 . PRO 60  ? CD  ? A PRO 60  CD  
+424  1 N 1 . PRO 60  ? OXT ? A PRO 60  OXT 
+425  1 N 1 . HIS 61  ? N   ? A HIS 61  N   
+426  1 N 1 . HIS 61  ? C   ? A HIS 61  C   
+427  1 N 1 . HIS 61  ? O   ? A HIS 61  O   
+428  1 N 1 . HIS 61  ? CB  ? A HIS 61  CB  
+429  1 N 1 . HIS 61  ? CG  ? A HIS 61  CG  
+430  1 N 1 . HIS 61  ? ND1 ? A HIS 61  ND1 
+431  1 N 1 . HIS 61  ? CD2 ? A HIS 61  CD2 
+432  1 N 1 . HIS 61  ? CE1 ? A HIS 61  CE1 
+433  1 N 1 . HIS 61  ? NE2 ? A HIS 61  NE2 
+434  1 N 1 . HIS 61  ? OXT ? A HIS 61  OXT 
+435  1 N 1 . PHE 62  ? N   ? A PHE 62  N   
+436  1 N 1 . PHE 62  ? C   ? A PHE 62  C   
+437  1 N 1 . PHE 62  ? O   ? A PHE 62  O   
+438  1 N 1 . PHE 62  ? CB  ? A PHE 62  CB  
+439  1 N 1 . PHE 62  ? CG  ? A PHE 62  CG  
+440  1 N 1 . PHE 62  ? CD1 ? A PHE 62  CD1 
+441  1 N 1 . PHE 62  ? CD2 ? A PHE 62  CD2 
+442  1 N 1 . PHE 62  ? CE1 ? A PHE 62  CE1 
+443  1 N 1 . PHE 62  ? CE2 ? A PHE 62  CE2 
+444  1 N 1 . PHE 62  ? CZ  ? A PHE 62  CZ  
+445  1 N 1 . PHE 62  ? OXT ? A PHE 62  OXT 
+446  1 N 1 . ASN 63  ? N   ? A ASN 63  N   
+447  1 N 1 . ASN 63  ? C   ? A ASN 63  C   
+448  1 N 1 . ASN 63  ? O   ? A ASN 63  O   
+449  1 N 1 . ASN 63  ? CB  ? A ASN 63  CB  
+450  1 N 1 . ASN 63  ? CG  ? A ASN 63  CG  
+451  1 N 1 . ASN 63  ? OD1 ? A ASN 63  OD1 
+452  1 N 1 . ASN 63  ? ND2 ? A ASN 63  ND2 
+453  1 N 1 . ASN 63  ? OXT ? A ASN 63  OXT 
+454  1 N 1 . PRO 64  ? N   ? A PRO 64  N   
+455  1 N 1 . PRO 64  ? C   ? A PRO 64  C   
+456  1 N 1 . PRO 64  ? O   ? A PRO 64  O   
+457  1 N 1 . PRO 64  ? CB  ? A PRO 64  CB  
+458  1 N 1 . PRO 64  ? CG  ? A PRO 64  CG  
+459  1 N 1 . PRO 64  ? CD  ? A PRO 64  CD  
+460  1 N 1 . PRO 64  ? OXT ? A PRO 64  OXT 
+461  1 N 1 . LEU 65  ? N   ? A LEU 65  N   
+462  1 N 1 . LEU 65  ? C   ? A LEU 65  C   
+463  1 N 1 . LEU 65  ? O   ? A LEU 65  O   
+464  1 N 1 . LEU 65  ? CB  ? A LEU 65  CB  
+465  1 N 1 . LEU 65  ? CG  ? A LEU 65  CG  
+466  1 N 1 . LEU 65  ? CD1 ? A LEU 65  CD1 
+467  1 N 1 . LEU 65  ? CD2 ? A LEU 65  CD2 
+468  1 N 1 . LEU 65  ? OXT ? A LEU 65  OXT 
+469  1 N 1 . SER 66  ? N   ? A SER 66  N   
+470  1 N 1 . SER 66  ? C   ? A SER 66  C   
+471  1 N 1 . SER 66  ? O   ? A SER 66  O   
+472  1 N 1 . SER 66  ? CB  ? A SER 66  CB  
+473  1 N 1 . SER 66  ? OG  ? A SER 66  OG  
+474  1 N 1 . SER 66  ? OXT ? A SER 66  OXT 
+475  1 N 1 . LYS 67  ? N   ? A LYS 67  N   
+476  1 N 1 . LYS 67  ? C   ? A LYS 67  C   
+477  1 N 1 . LYS 67  ? O   ? A LYS 67  O   
+478  1 N 1 . LYS 67  ? CB  ? A LYS 67  CB  
+479  1 N 1 . LYS 67  ? CG  ? A LYS 67  CG  
+480  1 N 1 . LYS 67  ? CD  ? A LYS 67  CD  
+481  1 N 1 . LYS 67  ? CE  ? A LYS 67  CE  
+482  1 N 1 . LYS 67  ? NZ  ? A LYS 67  NZ  
+483  1 N 1 . LYS 67  ? OXT ? A LYS 67  OXT 
+484  1 N 1 . LYS 68  ? N   ? A LYS 68  N   
+485  1 N 1 . LYS 68  ? C   ? A LYS 68  C   
+486  1 N 1 . LYS 68  ? O   ? A LYS 68  O   
+487  1 N 1 . LYS 68  ? CB  ? A LYS 68  CB  
+488  1 N 1 . LYS 68  ? CG  ? A LYS 68  CG  
+489  1 N 1 . LYS 68  ? CD  ? A LYS 68  CD  
+490  1 N 1 . LYS 68  ? CE  ? A LYS 68  CE  
+491  1 N 1 . LYS 68  ? NZ  ? A LYS 68  NZ  
+492  1 N 1 . LYS 68  ? OXT ? A LYS 68  OXT 
+493  1 N 1 . HIS 69  ? N   ? A HIS 69  N   
+494  1 N 1 . HIS 69  ? C   ? A HIS 69  C   
+495  1 N 1 . HIS 69  ? O   ? A HIS 69  O   
+496  1 N 1 . HIS 69  ? CB  ? A HIS 69  CB  
+497  1 N 1 . HIS 69  ? CG  ? A HIS 69  CG  
+498  1 N 1 . HIS 69  ? ND1 ? A HIS 69  ND1 
+499  1 N 1 . HIS 69  ? CD2 ? A HIS 69  CD2 
+500  1 N 1 . HIS 69  ? CE1 ? A HIS 69  CE1 
+501  1 N 1 . HIS 69  ? NE2 ? A HIS 69  NE2 
+502  1 N 1 . HIS 69  ? OXT ? A HIS 69  OXT 
+503  1 N 1 . GLY 70  ? N   ? A GLY 70  N   
+504  1 N 1 . GLY 70  ? C   ? A GLY 70  C   
+505  1 N 1 . GLY 70  ? O   ? A GLY 70  O   
+506  1 N 1 . GLY 70  ? OXT ? A GLY 70  OXT 
+507  1 N 1 . GLY 71  ? N   ? A GLY 71  N   
+508  1 N 1 . GLY 71  ? C   ? A GLY 71  C   
+509  1 N 1 . GLY 71  ? O   ? A GLY 71  O   
+510  1 N 1 . GLY 71  ? OXT ? A GLY 71  OXT 
+511  1 N 1 . PRO 72  ? N   ? A PRO 72  N   
+512  1 N 1 . PRO 72  ? C   ? A PRO 72  C   
+513  1 N 1 . PRO 72  ? O   ? A PRO 72  O   
+514  1 N 1 . PRO 72  ? CB  ? A PRO 72  CB  
+515  1 N 1 . PRO 72  ? CG  ? A PRO 72  CG  
+516  1 N 1 . PRO 72  ? CD  ? A PRO 72  CD  
+517  1 N 1 . PRO 72  ? OXT ? A PRO 72  OXT 
+518  1 N 1 . LYS 73  ? N   ? A LYS 73  N   
+519  1 N 1 . LYS 73  ? C   ? A LYS 73  C   
+520  1 N 1 . LYS 73  ? O   ? A LYS 73  O   
+521  1 N 1 . LYS 73  ? CB  ? A LYS 73  CB  
+522  1 N 1 . LYS 73  ? CG  ? A LYS 73  CG  
+523  1 N 1 . LYS 73  ? CD  ? A LYS 73  CD  
+524  1 N 1 . LYS 73  ? CE  ? A LYS 73  CE  
+525  1 N 1 . LYS 73  ? NZ  ? A LYS 73  NZ  
+526  1 N 1 . LYS 73  ? OXT ? A LYS 73  OXT 
+527  1 N 1 . ASP 74  ? N   ? A ASP 74  N   
+528  1 N 1 . ASP 74  ? C   ? A ASP 74  C   
+529  1 N 1 . ASP 74  ? O   ? A ASP 74  O   
+530  1 N 1 . ASP 74  ? CB  ? A ASP 74  CB  
+531  1 N 1 . ASP 74  ? CG  ? A ASP 74  CG  
+532  1 N 1 . ASP 74  ? OD1 ? A ASP 74  OD1 
+533  1 N 1 . ASP 74  ? OD2 ? A ASP 74  OD2 
+534  1 N 1 . ASP 74  ? OXT ? A ASP 74  OXT 
+535  1 N 1 . GLU 75  ? N   ? A GLU 75  N   
+536  1 N 1 . GLU 75  ? C   ? A GLU 75  C   
+537  1 N 1 . GLU 75  ? O   ? A GLU 75  O   
+538  1 N 1 . GLU 75  ? CB  ? A GLU 75  CB  
+539  1 N 1 . GLU 75  ? CG  ? A GLU 75  CG  
+540  1 N 1 . GLU 75  ? CD  ? A GLU 75  CD  
+541  1 N 1 . GLU 75  ? OE1 ? A GLU 75  OE1 
+542  1 N 1 . GLU 75  ? OE2 ? A GLU 75  OE2 
+543  1 N 1 . GLU 75  ? OXT ? A GLU 75  OXT 
+544  1 N 1 . GLU 76  ? N   ? A GLU 76  N   
+545  1 N 1 . GLU 76  ? C   ? A GLU 76  C   
+546  1 N 1 . GLU 76  ? O   ? A GLU 76  O   
+547  1 N 1 . GLU 76  ? CB  ? A GLU 76  CB  
+548  1 N 1 . GLU 76  ? CG  ? A GLU 76  CG  
+549  1 N 1 . GLU 76  ? CD  ? A GLU 76  CD  
+550  1 N 1 . GLU 76  ? OE1 ? A GLU 76  OE1 
+551  1 N 1 . GLU 76  ? OE2 ? A GLU 76  OE2 
+552  1 N 1 . GLU 76  ? OXT ? A GLU 76  OXT 
+553  1 N 1 . ARG 77  ? N   ? A ARG 77  N   
+554  1 N 1 . ARG 77  ? C   ? A ARG 77  C   
+555  1 N 1 . ARG 77  ? O   ? A ARG 77  O   
+556  1 N 1 . ARG 77  ? CB  ? A ARG 77  CB  
+557  1 N 1 . ARG 77  ? CG  ? A ARG 77  CG  
+558  1 N 1 . ARG 77  ? CD  ? A ARG 77  CD  
+559  1 N 1 . ARG 77  ? NE  ? A ARG 77  NE  
+560  1 N 1 . ARG 77  ? CZ  ? A ARG 77  CZ  
+561  1 N 1 . ARG 77  ? NH1 ? A ARG 77  NH1 
+562  1 N 1 . ARG 77  ? NH2 ? A ARG 77  NH2 
+563  1 N 1 . ARG 77  ? OXT ? A ARG 77  OXT 
+564  1 N 1 . HIS 78  ? N   ? A HIS 78  N   
+565  1 N 1 . HIS 78  ? C   ? A HIS 78  C   
+566  1 N 1 . HIS 78  ? O   ? A HIS 78  O   
+567  1 N 1 . HIS 78  ? CB  ? A HIS 78  CB  
+568  1 N 1 . HIS 78  ? CG  ? A HIS 78  CG  
+569  1 N 1 . HIS 78  ? ND1 ? A HIS 78  ND1 
+570  1 N 1 . HIS 78  ? CD2 ? A HIS 78  CD2 
+571  1 N 1 . HIS 78  ? CE1 ? A HIS 78  CE1 
+572  1 N 1 . HIS 78  ? NE2 ? A HIS 78  NE2 
+573  1 N 1 . HIS 78  ? OXT ? A HIS 78  OXT 
+574  1 N 1 . VAL 79  ? N   ? A VAL 79  N   
+575  1 N 1 . VAL 79  ? C   ? A VAL 79  C   
+576  1 N 1 . VAL 79  ? O   ? A VAL 79  O   
+577  1 N 1 . VAL 79  ? CB  ? A VAL 79  CB  
+578  1 N 1 . VAL 79  ? CG1 ? A VAL 79  CG1 
+579  1 N 1 . VAL 79  ? CG2 ? A VAL 79  CG2 
+580  1 N 1 . VAL 79  ? OXT ? A VAL 79  OXT 
+581  1 N 1 . GLY 80  ? N   ? A GLY 80  N   
+582  1 N 1 . GLY 80  ? C   ? A GLY 80  C   
+583  1 N 1 . GLY 80  ? O   ? A GLY 80  O   
+584  1 N 1 . GLY 80  ? OXT ? A GLY 80  OXT 
+585  1 N 1 . ASP 81  ? N   ? A ASP 81  N   
+586  1 N 1 . ASP 81  ? C   ? A ASP 81  C   
+587  1 N 1 . ASP 81  ? O   ? A ASP 81  O   
+588  1 N 1 . ASP 81  ? CB  ? A ASP 81  CB  
+589  1 N 1 . ASP 81  ? CG  ? A ASP 81  CG  
+590  1 N 1 . ASP 81  ? OD1 ? A ASP 81  OD1 
+591  1 N 1 . ASP 81  ? OD2 ? A ASP 81  OD2 
+592  1 N 1 . ASP 81  ? OXT ? A ASP 81  OXT 
+593  1 N 1 . LEU 82  ? N   ? A LEU 82  N   
+594  1 N 1 . LEU 82  ? C   ? A LEU 82  C   
+595  1 N 1 . LEU 82  ? O   ? A LEU 82  O   
+596  1 N 1 . LEU 82  ? CB  ? A LEU 82  CB  
+597  1 N 1 . LEU 82  ? CG  ? A LEU 82  CG  
+598  1 N 1 . LEU 82  ? CD1 ? A LEU 82  CD1 
+599  1 N 1 . LEU 82  ? CD2 ? A LEU 82  CD2 
+600  1 N 1 . LEU 82  ? OXT ? A LEU 82  OXT 
+601  1 N 1 . GLY 83  ? N   ? A GLY 83  N   
+602  1 N 1 . GLY 83  ? C   ? A GLY 83  C   
+603  1 N 1 . GLY 83  ? O   ? A GLY 83  O   
+604  1 N 1 . GLY 83  ? OXT ? A GLY 83  OXT 
+605  1 N 1 . ASN 84  ? N   ? A ASN 84  N   
+606  1 N 1 . ASN 84  ? C   ? A ASN 84  C   
+607  1 N 1 . ASN 84  ? O   ? A ASN 84  O   
+608  1 N 1 . ASN 84  ? CB  ? A ASN 84  CB  
+609  1 N 1 . ASN 84  ? CG  ? A ASN 84  CG  
+610  1 N 1 . ASN 84  ? OD1 ? A ASN 84  OD1 
+611  1 N 1 . ASN 84  ? ND2 ? A ASN 84  ND2 
+612  1 N 1 . ASN 84  ? OXT ? A ASN 84  OXT 
+613  1 N 1 . VAL 85  ? N   ? A VAL 85  N   
+614  1 N 1 . VAL 85  ? C   ? A VAL 85  C   
+615  1 N 1 . VAL 85  ? O   ? A VAL 85  O   
+616  1 N 1 . VAL 85  ? CB  ? A VAL 85  CB  
+617  1 N 1 . VAL 85  ? CG1 ? A VAL 85  CG1 
+618  1 N 1 . VAL 85  ? CG2 ? A VAL 85  CG2 
+619  1 N 1 . VAL 85  ? OXT ? A VAL 85  OXT 
+620  1 N 1 . THR 86  ? N   ? A THR 86  N   
+621  1 N 1 . THR 86  ? C   ? A THR 86  C   
+622  1 N 1 . THR 86  ? O   ? A THR 86  O   
+623  1 N 1 . THR 86  ? CB  ? A THR 86  CB  
+624  1 N 1 . THR 86  ? OG1 ? A THR 86  OG1 
+625  1 N 1 . THR 86  ? CG2 ? A THR 86  CG2 
+626  1 N 1 . THR 86  ? OXT ? A THR 86  OXT 
+627  1 N 1 . ALA 87  ? N   ? A ALA 87  N   
+628  1 N 1 . ALA 87  ? C   ? A ALA 87  C   
+629  1 N 1 . ALA 87  ? O   ? A ALA 87  O   
+630  1 N 1 . ALA 87  ? CB  ? A ALA 87  CB  
+631  1 N 1 . ALA 87  ? OXT ? A ALA 87  OXT 
+632  1 N 1 . ASP 88  ? N   ? A ASP 88  N   
+633  1 N 1 . ASP 88  ? C   ? A ASP 88  C   
+634  1 N 1 . ASP 88  ? O   ? A ASP 88  O   
+635  1 N 1 . ASP 88  ? CB  ? A ASP 88  CB  
+636  1 N 1 . ASP 88  ? CG  ? A ASP 88  CG  
+637  1 N 1 . ASP 88  ? OD1 ? A ASP 88  OD1 
+638  1 N 1 . ASP 88  ? OD2 ? A ASP 88  OD2 
+639  1 N 1 . ASP 88  ? OXT ? A ASP 88  OXT 
+640  1 N 1 . LYS 89  ? N   ? A LYS 89  N   
+641  1 N 1 . LYS 89  ? C   ? A LYS 89  C   
+642  1 N 1 . LYS 89  ? O   ? A LYS 89  O   
+643  1 N 1 . LYS 89  ? CB  ? A LYS 89  CB  
+644  1 N 1 . LYS 89  ? CG  ? A LYS 89  CG  
+645  1 N 1 . LYS 89  ? CD  ? A LYS 89  CD  
+646  1 N 1 . LYS 89  ? CE  ? A LYS 89  CE  
+647  1 N 1 . LYS 89  ? NZ  ? A LYS 89  NZ  
+648  1 N 1 . LYS 89  ? OXT ? A LYS 89  OXT 
+649  1 N 1 . ASN 90  ? N   ? A ASN 90  N   
+650  1 N 1 . ASN 90  ? C   ? A ASN 90  C   
+651  1 N 1 . ASN 90  ? O   ? A ASN 90  O   
+652  1 N 1 . ASN 90  ? CB  ? A ASN 90  CB  
+653  1 N 1 . ASN 90  ? CG  ? A ASN 90  CG  
+654  1 N 1 . ASN 90  ? OD1 ? A ASN 90  OD1 
+655  1 N 1 . ASN 90  ? ND2 ? A ASN 90  ND2 
+656  1 N 1 . ASN 90  ? OXT ? A ASN 90  OXT 
+657  1 N 1 . GLY 91  ? N   ? A GLY 91  N   
+658  1 N 1 . GLY 91  ? C   ? A GLY 91  C   
+659  1 N 1 . GLY 91  ? O   ? A GLY 91  O   
+660  1 N 1 . GLY 91  ? OXT ? A GLY 91  OXT 
+661  1 N 1 . VAL 92  ? N   ? A VAL 92  N   
+662  1 N 1 . VAL 92  ? C   ? A VAL 92  C   
+663  1 N 1 . VAL 92  ? O   ? A VAL 92  O   
+664  1 N 1 . VAL 92  ? CB  ? A VAL 92  CB  
+665  1 N 1 . VAL 92  ? CG1 ? A VAL 92  CG1 
+666  1 N 1 . VAL 92  ? CG2 ? A VAL 92  CG2 
+667  1 N 1 . VAL 92  ? OXT ? A VAL 92  OXT 
+668  1 N 1 . ALA 93  ? N   ? A ALA 93  N   
+669  1 N 1 . ALA 93  ? C   ? A ALA 93  C   
+670  1 N 1 . ALA 93  ? O   ? A ALA 93  O   
+671  1 N 1 . ALA 93  ? CB  ? A ALA 93  CB  
+672  1 N 1 . ALA 93  ? OXT ? A ALA 93  OXT 
+673  1 N 1 . ILE 94  ? N   ? A ILE 94  N   
+674  1 N 1 . ILE 94  ? C   ? A ILE 94  C   
+675  1 N 1 . ILE 94  ? O   ? A ILE 94  O   
+676  1 N 1 . ILE 94  ? CB  ? A ILE 94  CB  
+677  1 N 1 . ILE 94  ? CG1 ? A ILE 94  CG1 
+678  1 N 1 . ILE 94  ? CG2 ? A ILE 94  CG2 
+679  1 N 1 . ILE 94  ? CD1 ? A ILE 94  CD1 
+680  1 N 1 . ILE 94  ? OXT ? A ILE 94  OXT 
+681  1 N 1 . VAL 95  ? N   ? A VAL 95  N   
+682  1 N 1 . VAL 95  ? C   ? A VAL 95  C   
+683  1 N 1 . VAL 95  ? O   ? A VAL 95  O   
+684  1 N 1 . VAL 95  ? CB  ? A VAL 95  CB  
+685  1 N 1 . VAL 95  ? CG1 ? A VAL 95  CG1 
+686  1 N 1 . VAL 95  ? CG2 ? A VAL 95  CG2 
+687  1 N 1 . VAL 95  ? OXT ? A VAL 95  OXT 
+688  1 N 1 . ASP 96  ? N   ? A ASP 96  N   
+689  1 N 1 . ASP 96  ? C   ? A ASP 96  C   
+690  1 N 1 . ASP 96  ? O   ? A ASP 96  O   
+691  1 N 1 . ASP 96  ? CB  ? A ASP 96  CB  
+692  1 N 1 . ASP 96  ? CG  ? A ASP 96  CG  
+693  1 N 1 . ASP 96  ? OD1 ? A ASP 96  OD1 
+694  1 N 1 . ASP 96  ? OD2 ? A ASP 96  OD2 
+695  1 N 1 . ASP 96  ? OXT ? A ASP 96  OXT 
+696  1 N 1 . ILE 97  ? N   ? A ILE 97  N   
+697  1 N 1 . ILE 97  ? C   ? A ILE 97  C   
+698  1 N 1 . ILE 97  ? O   ? A ILE 97  O   
+699  1 N 1 . ILE 97  ? CB  ? A ILE 97  CB  
+700  1 N 1 . ILE 97  ? CG1 ? A ILE 97  CG1 
+701  1 N 1 . ILE 97  ? CG2 ? A ILE 97  CG2 
+702  1 N 1 . ILE 97  ? CD1 ? A ILE 97  CD1 
+703  1 N 1 . ILE 97  ? OXT ? A ILE 97  OXT 
+704  1 N 1 . VAL 98  ? N   ? A VAL 98  N   
+705  1 N 1 . VAL 98  ? C   ? A VAL 98  C   
+706  1 N 1 . VAL 98  ? O   ? A VAL 98  O   
+707  1 N 1 . VAL 98  ? CB  ? A VAL 98  CB  
+708  1 N 1 . VAL 98  ? CG1 ? A VAL 98  CG1 
+709  1 N 1 . VAL 98  ? CG2 ? A VAL 98  CG2 
+710  1 N 1 . VAL 98  ? OXT ? A VAL 98  OXT 
+711  1 N 1 . ASP 99  ? N   ? A ASP 99  N   
+712  1 N 1 . ASP 99  ? C   ? A ASP 99  C   
+713  1 N 1 . ASP 99  ? O   ? A ASP 99  O   
+714  1 N 1 . ASP 99  ? CB  ? A ASP 99  CB  
+715  1 N 1 . ASP 99  ? CG  ? A ASP 99  CG  
+716  1 N 1 . ASP 99  ? OD1 ? A ASP 99  OD1 
+717  1 N 1 . ASP 99  ? OD2 ? A ASP 99  OD2 
+718  1 N 1 . ASP 99  ? OXT ? A ASP 99  OXT 
+719  1 N 1 . PRO 100 ? N   ? A PRO 100 N   
+720  1 N 1 . PRO 100 ? C   ? A PRO 100 C   
+721  1 N 1 . PRO 100 ? O   ? A PRO 100 O   
+722  1 N 1 . PRO 100 ? CB  ? A PRO 100 CB  
+723  1 N 1 . PRO 100 ? CG  ? A PRO 100 CG  
+724  1 N 1 . PRO 100 ? CD  ? A PRO 100 CD  
+725  1 N 1 . PRO 100 ? OXT ? A PRO 100 OXT 
+726  1 N 1 . LEU 101 ? N   ? A LEU 101 N   
+727  1 N 1 . LEU 101 ? C   ? A LEU 101 C   
+728  1 N 1 . LEU 101 ? O   ? A LEU 101 O   
+729  1 N 1 . LEU 101 ? CB  ? A LEU 101 CB  
+730  1 N 1 . LEU 101 ? CG  ? A LEU 101 CG  
+731  1 N 1 . LEU 101 ? CD1 ? A LEU 101 CD1 
+732  1 N 1 . LEU 101 ? CD2 ? A LEU 101 CD2 
+733  1 N 1 . LEU 101 ? OXT ? A LEU 101 OXT 
+734  1 N 1 . ILE 102 ? N   ? A ILE 102 N   
+735  1 N 1 . ILE 102 ? C   ? A ILE 102 C   
+736  1 N 1 . ILE 102 ? O   ? A ILE 102 O   
+737  1 N 1 . ILE 102 ? CB  ? A ILE 102 CB  
+738  1 N 1 . ILE 102 ? CG1 ? A ILE 102 CG1 
+739  1 N 1 . ILE 102 ? CG2 ? A ILE 102 CG2 
+740  1 N 1 . ILE 102 ? CD1 ? A ILE 102 CD1 
+741  1 N 1 . ILE 102 ? OXT ? A ILE 102 OXT 
+742  1 N 1 . SER 103 ? N   ? A SER 103 N   
+743  1 N 1 . SER 103 ? C   ? A SER 103 C   
+744  1 N 1 . SER 103 ? O   ? A SER 103 O   
+745  1 N 1 . SER 103 ? CB  ? A SER 103 CB  
+746  1 N 1 . SER 103 ? OG  ? A SER 103 OG  
+747  1 N 1 . SER 103 ? OXT ? A SER 103 OXT 
+748  1 N 1 . LEU 104 ? N   ? A LEU 104 N   
+749  1 N 1 . LEU 104 ? C   ? A LEU 104 C   
+750  1 N 1 . LEU 104 ? O   ? A LEU 104 O   
+751  1 N 1 . LEU 104 ? CB  ? A LEU 104 CB  
+752  1 N 1 . LEU 104 ? CG  ? A LEU 104 CG  
+753  1 N 1 . LEU 104 ? CD1 ? A LEU 104 CD1 
+754  1 N 1 . LEU 104 ? CD2 ? A LEU 104 CD2 
+755  1 N 1 . LEU 104 ? OXT ? A LEU 104 OXT 
+756  1 N 1 . SER 105 ? N   ? A SER 105 N   
+757  1 N 1 . SER 105 ? C   ? A SER 105 C   
+758  1 N 1 . SER 105 ? O   ? A SER 105 O   
+759  1 N 1 . SER 105 ? CB  ? A SER 105 CB  
+760  1 N 1 . SER 105 ? OG  ? A SER 105 OG  
+761  1 N 1 . SER 105 ? OXT ? A SER 105 OXT 
+762  1 N 1 . GLY 106 ? N   ? A GLY 106 N   
+763  1 N 1 . GLY 106 ? C   ? A GLY 106 C   
+764  1 N 1 . GLY 106 ? O   ? A GLY 106 O   
+765  1 N 1 . GLY 106 ? OXT ? A GLY 106 OXT 
+766  1 N 1 . GLU 107 ? N   ? A GLU 107 N   
+767  1 N 1 . GLU 107 ? C   ? A GLU 107 C   
+768  1 N 1 . GLU 107 ? O   ? A GLU 107 O   
+769  1 N 1 . GLU 107 ? CB  ? A GLU 107 CB  
+770  1 N 1 . GLU 107 ? CG  ? A GLU 107 CG  
+771  1 N 1 . GLU 107 ? CD  ? A GLU 107 CD  
+772  1 N 1 . GLU 107 ? OE1 ? A GLU 107 OE1 
+773  1 N 1 . GLU 107 ? OE2 ? A GLU 107 OE2 
+774  1 N 1 . GLU 107 ? OXT ? A GLU 107 OXT 
+775  1 N 1 . TYR 108 ? N   ? A TYR 108 N   
+776  1 N 1 . TYR 108 ? C   ? A TYR 108 C   
+777  1 N 1 . TYR 108 ? O   ? A TYR 108 O   
+778  1 N 1 . TYR 108 ? CB  ? A TYR 108 CB  
+779  1 N 1 . TYR 108 ? CG  ? A TYR 108 CG  
+780  1 N 1 . TYR 108 ? CD1 ? A TYR 108 CD1 
+781  1 N 1 . TYR 108 ? CD2 ? A TYR 108 CD2 
+782  1 N 1 . TYR 108 ? CE1 ? A TYR 108 CE1 
+783  1 N 1 . TYR 108 ? CE2 ? A TYR 108 CE2 
+784  1 N 1 . TYR 108 ? CZ  ? A TYR 108 CZ  
+785  1 N 1 . TYR 108 ? OH  ? A TYR 108 OH  
+786  1 N 1 . TYR 108 ? OXT ? A TYR 108 OXT 
+787  1 N 1 . SER 109 ? N   ? A SER 109 N   
+788  1 N 1 . SER 109 ? C   ? A SER 109 C   
+789  1 N 1 . SER 109 ? O   ? A SER 109 O   
+790  1 N 1 . SER 109 ? CB  ? A SER 109 CB  
+791  1 N 1 . SER 109 ? OG  ? A SER 109 OG  
+792  1 N 1 . SER 109 ? OXT ? A SER 109 OXT 
+793  1 N 1 . ILE 110 ? N   ? A ILE 110 N   
+794  1 N 1 . ILE 110 ? C   ? A ILE 110 C   
+795  1 N 1 . ILE 110 ? O   ? A ILE 110 O   
+796  1 N 1 . ILE 110 ? CB  ? A ILE 110 CB  
+797  1 N 1 . ILE 110 ? CG1 ? A ILE 110 CG1 
+798  1 N 1 . ILE 110 ? CG2 ? A ILE 110 CG2 
+799  1 N 1 . ILE 110 ? CD1 ? A ILE 110 CD1 
+800  1 N 1 . ILE 110 ? OXT ? A ILE 110 OXT 
+801  1 N 1 . ILE 111 ? N   ? A ILE 111 N   
+802  1 N 1 . ILE 111 ? C   ? A ILE 111 C   
+803  1 N 1 . ILE 111 ? O   ? A ILE 111 O   
+804  1 N 1 . ILE 111 ? CB  ? A ILE 111 CB  
+805  1 N 1 . ILE 111 ? CG1 ? A ILE 111 CG1 
+806  1 N 1 . ILE 111 ? CG2 ? A ILE 111 CG2 
+807  1 N 1 . ILE 111 ? CD1 ? A ILE 111 CD1 
+808  1 N 1 . ILE 111 ? OXT ? A ILE 111 OXT 
+809  1 N 1 . GLY 112 ? N   ? A GLY 112 N   
+810  1 N 1 . GLY 112 ? C   ? A GLY 112 C   
+811  1 N 1 . GLY 112 ? O   ? A GLY 112 O   
+812  1 N 1 . GLY 112 ? OXT ? A GLY 112 OXT 
+813  1 N 1 . ARG 113 ? N   ? A ARG 113 N   
+814  1 N 1 . ARG 113 ? C   ? A ARG 113 C   
+815  1 N 1 . ARG 113 ? O   ? A ARG 113 O   
+816  1 N 1 . ARG 113 ? CB  ? A ARG 113 CB  
+817  1 N 1 . ARG 113 ? CG  ? A ARG 113 CG  
+818  1 N 1 . ARG 113 ? CD  ? A ARG 113 CD  
+819  1 N 1 . ARG 113 ? NE  ? A ARG 113 NE  
+820  1 N 1 . ARG 113 ? CZ  ? A ARG 113 CZ  
+821  1 N 1 . ARG 113 ? NH1 ? A ARG 113 NH1 
+822  1 N 1 . ARG 113 ? NH2 ? A ARG 113 NH2 
+823  1 N 1 . ARG 113 ? OXT ? A ARG 113 OXT 
+824  1 N 1 . THR 114 ? N   ? A THR 114 N   
+825  1 N 1 . THR 114 ? C   ? A THR 114 C   
+826  1 N 1 . THR 114 ? O   ? A THR 114 O   
+827  1 N 1 . THR 114 ? CB  ? A THR 114 CB  
+828  1 N 1 . THR 114 ? OG1 ? A THR 114 OG1 
+829  1 N 1 . THR 114 ? CG2 ? A THR 114 CG2 
+830  1 N 1 . THR 114 ? OXT ? A THR 114 OXT 
+831  1 N 1 . MET 115 ? N   ? A MET 115 N   
+832  1 N 1 . MET 115 ? C   ? A MET 115 C   
+833  1 N 1 . MET 115 ? O   ? A MET 115 O   
+834  1 N 1 . MET 115 ? CB  ? A MET 115 CB  
+835  1 N 1 . MET 115 ? CG  ? A MET 115 CG  
+836  1 N 1 . MET 115 ? SD  ? A MET 115 SD  
+837  1 N 1 . MET 115 ? CE  ? A MET 115 CE  
+838  1 N 1 . MET 115 ? OXT ? A MET 115 OXT 
+839  1 N 1 . VAL 116 ? N   ? A VAL 116 N   
+840  1 N 1 . VAL 116 ? C   ? A VAL 116 C   
+841  1 N 1 . VAL 116 ? O   ? A VAL 116 O   
+842  1 N 1 . VAL 116 ? CB  ? A VAL 116 CB  
+843  1 N 1 . VAL 116 ? CG1 ? A VAL 116 CG1 
+844  1 N 1 . VAL 116 ? CG2 ? A VAL 116 CG2 
+845  1 N 1 . VAL 116 ? OXT ? A VAL 116 OXT 
+846  1 N 1 . VAL 117 ? N   ? A VAL 117 N   
+847  1 N 1 . VAL 117 ? C   ? A VAL 117 C   
+848  1 N 1 . VAL 117 ? O   ? A VAL 117 O   
+849  1 N 1 . VAL 117 ? CB  ? A VAL 117 CB  
+850  1 N 1 . VAL 117 ? CG1 ? A VAL 117 CG1 
+851  1 N 1 . VAL 117 ? CG2 ? A VAL 117 CG2 
+852  1 N 1 . VAL 117 ? OXT ? A VAL 117 OXT 
+853  1 N 1 . HIS 118 ? N   ? A HIS 118 N   
+854  1 N 1 . HIS 118 ? C   ? A HIS 118 C   
+855  1 N 1 . HIS 118 ? O   ? A HIS 118 O   
+856  1 N 1 . HIS 118 ? CB  ? A HIS 118 CB  
+857  1 N 1 . HIS 118 ? CG  ? A HIS 118 CG  
+858  1 N 1 . HIS 118 ? ND1 ? A HIS 118 ND1 
+859  1 N 1 . HIS 118 ? CD2 ? A HIS 118 CD2 
+860  1 N 1 . HIS 118 ? CE1 ? A HIS 118 CE1 
+861  1 N 1 . HIS 118 ? NE2 ? A HIS 118 NE2 
+862  1 N 1 . HIS 118 ? OXT ? A HIS 118 OXT 
+863  1 N 1 . GLU 119 ? N   ? A GLU 119 N   
+864  1 N 1 . GLU 119 ? C   ? A GLU 119 C   
+865  1 N 1 . GLU 119 ? O   ? A GLU 119 O   
+866  1 N 1 . GLU 119 ? CB  ? A GLU 119 CB  
+867  1 N 1 . GLU 119 ? CG  ? A GLU 119 CG  
+868  1 N 1 . GLU 119 ? CD  ? A GLU 119 CD  
+869  1 N 1 . GLU 119 ? OE1 ? A GLU 119 OE1 
+870  1 N 1 . GLU 119 ? OE2 ? A GLU 119 OE2 
+871  1 N 1 . GLU 119 ? OXT ? A GLU 119 OXT 
+872  1 N 1 . LYS 120 ? N   ? A LYS 120 N   
+873  1 N 1 . LYS 120 ? C   ? A LYS 120 C   
+874  1 N 1 . LYS 120 ? O   ? A LYS 120 O   
+875  1 N 1 . LYS 120 ? CB  ? A LYS 120 CB  
+876  1 N 1 . LYS 120 ? CG  ? A LYS 120 CG  
+877  1 N 1 . LYS 120 ? CD  ? A LYS 120 CD  
+878  1 N 1 . LYS 120 ? CE  ? A LYS 120 CE  
+879  1 N 1 . LYS 120 ? NZ  ? A LYS 120 NZ  
+880  1 N 1 . LYS 120 ? OXT ? A LYS 120 OXT 
+881  1 N 1 . PRO 121 ? N   ? A PRO 121 N   
+882  1 N 1 . PRO 121 ? C   ? A PRO 121 C   
+883  1 N 1 . PRO 121 ? O   ? A PRO 121 O   
+884  1 N 1 . PRO 121 ? CB  ? A PRO 121 CB  
+885  1 N 1 . PRO 121 ? CG  ? A PRO 121 CG  
+886  1 N 1 . PRO 121 ? CD  ? A PRO 121 CD  
+887  1 N 1 . PRO 121 ? OXT ? A PRO 121 OXT 
+888  1 N 1 . ASP 122 ? N   ? A ASP 122 N   
+889  1 N 1 . ASP 122 ? C   ? A ASP 122 C   
+890  1 N 1 . ASP 122 ? O   ? A ASP 122 O   
+891  1 N 1 . ASP 122 ? CB  ? A ASP 122 CB  
+892  1 N 1 . ASP 122 ? CG  ? A ASP 122 CG  
+893  1 N 1 . ASP 122 ? OD1 ? A ASP 122 OD1 
+894  1 N 1 . ASP 122 ? OD2 ? A ASP 122 OD2 
+895  1 N 1 . ASP 122 ? OXT ? A ASP 122 OXT 
+896  1 N 1 . ASP 123 ? N   ? A ASP 123 N   
+897  1 N 1 . ASP 123 ? C   ? A ASP 123 C   
+898  1 N 1 . ASP 123 ? O   ? A ASP 123 O   
+899  1 N 1 . ASP 123 ? CB  ? A ASP 123 CB  
+900  1 N 1 . ASP 123 ? CG  ? A ASP 123 CG  
+901  1 N 1 . ASP 123 ? OD1 ? A ASP 123 OD1 
+902  1 N 1 . ASP 123 ? OD2 ? A ASP 123 OD2 
+903  1 N 1 . ASP 123 ? OXT ? A ASP 123 OXT 
+904  1 N 1 . LEU 124 ? N   ? A LEU 124 N   
+905  1 N 1 . LEU 124 ? C   ? A LEU 124 C   
+906  1 N 1 . LEU 124 ? O   ? A LEU 124 O   
+907  1 N 1 . LEU 124 ? CB  ? A LEU 124 CB  
+908  1 N 1 . LEU 124 ? CG  ? A LEU 124 CG  
+909  1 N 1 . LEU 124 ? CD1 ? A LEU 124 CD1 
+910  1 N 1 . LEU 124 ? CD2 ? A LEU 124 CD2 
+911  1 N 1 . LEU 124 ? OXT ? A LEU 124 OXT 
+912  1 N 1 . GLY 125 ? N   ? A GLY 125 N   
+913  1 N 1 . GLY 125 ? C   ? A GLY 125 C   
+914  1 N 1 . GLY 125 ? O   ? A GLY 125 O   
+915  1 N 1 . GLY 125 ? OXT ? A GLY 125 OXT 
+916  1 N 1 . ARG 126 ? N   ? A ARG 126 N   
+917  1 N 1 . ARG 126 ? C   ? A ARG 126 C   
+918  1 N 1 . ARG 126 ? O   ? A ARG 126 O   
+919  1 N 1 . ARG 126 ? CB  ? A ARG 126 CB  
+920  1 N 1 . ARG 126 ? CG  ? A ARG 126 CG  
+921  1 N 1 . ARG 126 ? CD  ? A ARG 126 CD  
+922  1 N 1 . ARG 126 ? NE  ? A ARG 126 NE  
+923  1 N 1 . ARG 126 ? CZ  ? A ARG 126 CZ  
+924  1 N 1 . ARG 126 ? NH1 ? A ARG 126 NH1 
+925  1 N 1 . ARG 126 ? NH2 ? A ARG 126 NH2 
+926  1 N 1 . ARG 126 ? OXT ? A ARG 126 OXT 
+927  1 N 1 . GLY 127 ? N   ? A GLY 127 N   
+928  1 N 1 . GLY 127 ? C   ? A GLY 127 C   
+929  1 N 1 . GLY 127 ? O   ? A GLY 127 O   
+930  1 N 1 . GLY 127 ? OXT ? A GLY 127 OXT 
+931  1 N 1 . GLY 128 ? N   ? A GLY 128 N   
+932  1 N 1 . GLY 128 ? C   ? A GLY 128 C   
+933  1 N 1 . GLY 128 ? O   ? A GLY 128 O   
+934  1 N 1 . GLY 128 ? OXT ? A GLY 128 OXT 
+935  1 N 1 . ASN 129 ? N   ? A ASN 129 N   
+936  1 N 1 . ASN 129 ? C   ? A ASN 129 C   
+937  1 N 1 . ASN 129 ? O   ? A ASN 129 O   
+938  1 N 1 . ASN 129 ? CB  ? A ASN 129 CB  
+939  1 N 1 . ASN 129 ? CG  ? A ASN 129 CG  
+940  1 N 1 . ASN 129 ? OD1 ? A ASN 129 OD1 
+941  1 N 1 . ASN 129 ? ND2 ? A ASN 129 ND2 
+942  1 N 1 . ASN 129 ? OXT ? A ASN 129 OXT 
+943  1 N 1 . GLU 130 ? N   ? A GLU 130 N   
+944  1 N 1 . GLU 130 ? C   ? A GLU 130 C   
+945  1 N 1 . GLU 130 ? O   ? A GLU 130 O   
+946  1 N 1 . GLU 130 ? CB  ? A GLU 130 CB  
+947  1 N 1 . GLU 130 ? CG  ? A GLU 130 CG  
+948  1 N 1 . GLU 130 ? CD  ? A GLU 130 CD  
+949  1 N 1 . GLU 130 ? OE1 ? A GLU 130 OE1 
+950  1 N 1 . GLU 130 ? OE2 ? A GLU 130 OE2 
+951  1 N 1 . GLU 130 ? OXT ? A GLU 130 OXT 
+952  1 N 1 . GLU 131 ? N   ? A GLU 131 N   
+953  1 N 1 . GLU 131 ? C   ? A GLU 131 C   
+954  1 N 1 . GLU 131 ? O   ? A GLU 131 O   
+955  1 N 1 . GLU 131 ? CB  ? A GLU 131 CB  
+956  1 N 1 . GLU 131 ? CG  ? A GLU 131 CG  
+957  1 N 1 . GLU 131 ? CD  ? A GLU 131 CD  
+958  1 N 1 . GLU 131 ? OE1 ? A GLU 131 OE1 
+959  1 N 1 . GLU 131 ? OE2 ? A GLU 131 OE2 
+960  1 N 1 . GLU 131 ? OXT ? A GLU 131 OXT 
+961  1 N 1 . SER 132 ? N   ? A SER 132 N   
+962  1 N 1 . SER 132 ? C   ? A SER 132 C   
+963  1 N 1 . SER 132 ? O   ? A SER 132 O   
+964  1 N 1 . SER 132 ? CB  ? A SER 132 CB  
+965  1 N 1 . SER 132 ? OG  ? A SER 132 OG  
+966  1 N 1 . SER 132 ? OXT ? A SER 132 OXT 
+967  1 N 1 . THR 133 ? N   ? A THR 133 N   
+968  1 N 1 . THR 133 ? C   ? A THR 133 C   
+969  1 N 1 . THR 133 ? O   ? A THR 133 O   
+970  1 N 1 . THR 133 ? CB  ? A THR 133 CB  
+971  1 N 1 . THR 133 ? OG1 ? A THR 133 OG1 
+972  1 N 1 . THR 133 ? CG2 ? A THR 133 CG2 
+973  1 N 1 . THR 133 ? OXT ? A THR 133 OXT 
+974  1 N 1 . LYS 134 ? N   ? A LYS 134 N   
+975  1 N 1 . LYS 134 ? C   ? A LYS 134 C   
+976  1 N 1 . LYS 134 ? O   ? A LYS 134 O   
+977  1 N 1 . LYS 134 ? CB  ? A LYS 134 CB  
+978  1 N 1 . LYS 134 ? CG  ? A LYS 134 CG  
+979  1 N 1 . LYS 134 ? CD  ? A LYS 134 CD  
+980  1 N 1 . LYS 134 ? CE  ? A LYS 134 CE  
+981  1 N 1 . LYS 134 ? NZ  ? A LYS 134 NZ  
+982  1 N 1 . LYS 134 ? OXT ? A LYS 134 OXT 
+983  1 N 1 . THR 135 ? N   ? A THR 135 N   
+984  1 N 1 . THR 135 ? C   ? A THR 135 C   
+985  1 N 1 . THR 135 ? O   ? A THR 135 O   
+986  1 N 1 . THR 135 ? CB  ? A THR 135 CB  
+987  1 N 1 . THR 135 ? OG1 ? A THR 135 OG1 
+988  1 N 1 . THR 135 ? CG2 ? A THR 135 CG2 
+989  1 N 1 . THR 135 ? OXT ? A THR 135 OXT 
+990  1 N 1 . GLY 136 ? N   ? A GLY 136 N   
+991  1 N 1 . GLY 136 ? C   ? A GLY 136 C   
+992  1 N 1 . GLY 136 ? O   ? A GLY 136 O   
+993  1 N 1 . GLY 136 ? OXT ? A GLY 136 OXT 
+994  1 N 1 . ASN 137 ? N   ? A ASN 137 N   
+995  1 N 1 . ASN 137 ? C   ? A ASN 137 C   
+996  1 N 1 . ASN 137 ? O   ? A ASN 137 O   
+997  1 N 1 . ASN 137 ? CB  ? A ASN 137 CB  
+998  1 N 1 . ASN 137 ? CG  ? A ASN 137 CG  
+999  1 N 1 . ASN 137 ? OD1 ? A ASN 137 OD1 
+1000 1 N 1 . ASN 137 ? ND2 ? A ASN 137 ND2 
+1001 1 N 1 . ASN 137 ? OXT ? A ASN 137 OXT 
+1002 1 N 1 . ALA 138 ? N   ? A ALA 138 N   
+1003 1 N 1 . ALA 138 ? C   ? A ALA 138 C   
+1004 1 N 1 . ALA 138 ? O   ? A ALA 138 O   
+1005 1 N 1 . ALA 138 ? CB  ? A ALA 138 CB  
+1006 1 N 1 . ALA 138 ? OXT ? A ALA 138 OXT 
+1007 1 N 1 . GLY 139 ? N   ? A GLY 139 N   
+1008 1 N 1 . GLY 139 ? C   ? A GLY 139 C   
+1009 1 N 1 . GLY 139 ? O   ? A GLY 139 O   
+1010 1 N 1 . GLY 139 ? OXT ? A GLY 139 OXT 
+1011 1 N 1 . SER 140 ? N   ? A SER 140 N   
+1012 1 N 1 . SER 140 ? C   ? A SER 140 C   
+1013 1 N 1 . SER 140 ? O   ? A SER 140 O   
+1014 1 N 1 . SER 140 ? CB  ? A SER 140 CB  
+1015 1 N 1 . SER 140 ? OG  ? A SER 140 OG  
+1016 1 N 1 . SER 140 ? OXT ? A SER 140 OXT 
+1017 1 N 1 . ARG 141 ? N   ? A ARG 141 N   
+1018 1 N 1 . ARG 141 ? C   ? A ARG 141 C   
+1019 1 N 1 . ARG 141 ? O   ? A ARG 141 O   
+1020 1 N 1 . ARG 141 ? CB  ? A ARG 141 CB  
+1021 1 N 1 . ARG 141 ? CG  ? A ARG 141 CG  
+1022 1 N 1 . ARG 141 ? CD  ? A ARG 141 CD  
+1023 1 N 1 . ARG 141 ? NE  ? A ARG 141 NE  
+1024 1 N 1 . ARG 141 ? CZ  ? A ARG 141 CZ  
+1025 1 N 1 . ARG 141 ? NH1 ? A ARG 141 NH1 
+1026 1 N 1 . ARG 141 ? NH2 ? A ARG 141 NH2 
+1027 1 N 1 . ARG 141 ? OXT ? A ARG 141 OXT 
+1028 1 N 1 . LEU 142 ? N   ? A LEU 142 N   
+1029 1 N 1 . LEU 142 ? C   ? A LEU 142 C   
+1030 1 N 1 . LEU 142 ? O   ? A LEU 142 O   
+1031 1 N 1 . LEU 142 ? CB  ? A LEU 142 CB  
+1032 1 N 1 . LEU 142 ? CG  ? A LEU 142 CG  
+1033 1 N 1 . LEU 142 ? CD1 ? A LEU 142 CD1 
+1034 1 N 1 . LEU 142 ? CD2 ? A LEU 142 CD2 
+1035 1 N 1 . LEU 142 ? OXT ? A LEU 142 OXT 
+1036 1 N 1 . ALA 143 ? N   ? A ALA 143 N   
+1037 1 N 1 . ALA 143 ? C   ? A ALA 143 C   
+1038 1 N 1 . ALA 143 ? O   ? A ALA 143 O   
+1039 1 N 1 . ALA 143 ? CB  ? A ALA 143 CB  
+1040 1 N 1 . ALA 143 ? OXT ? A ALA 143 OXT 
+1041 1 N 1 . CYS 144 ? N   ? A CYS 144 N   
+1042 1 N 1 . CYS 144 ? C   ? A CYS 144 C   
+1043 1 N 1 . CYS 144 ? O   ? A CYS 144 O   
+1044 1 N 1 . CYS 144 ? CB  ? A CYS 144 CB  
+1045 1 N 1 . CYS 144 ? SG  ? A CYS 144 SG  
+1046 1 N 1 . CYS 144 ? OXT ? A CYS 144 OXT 
+1047 1 N 1 . GLY 145 ? N   ? A GLY 145 N   
+1048 1 N 1 . GLY 145 ? C   ? A GLY 145 C   
+1049 1 N 1 . GLY 145 ? O   ? A GLY 145 O   
+1050 1 N 1 . GLY 145 ? OXT ? A GLY 145 OXT 
+1051 1 N 1 . VAL 146 ? N   ? A VAL 146 N   
+1052 1 N 1 . VAL 146 ? C   ? A VAL 146 C   
+1053 1 N 1 . VAL 146 ? O   ? A VAL 146 O   
+1054 1 N 1 . VAL 146 ? CB  ? A VAL 146 CB  
+1055 1 N 1 . VAL 146 ? CG1 ? A VAL 146 CG1 
+1056 1 N 1 . VAL 146 ? CG2 ? A VAL 146 CG2 
+1057 1 N 1 . VAL 146 ? OXT ? A VAL 146 OXT 
+1058 1 N 1 . ILE 147 ? N   ? A ILE 147 N   
+1059 1 N 1 . ILE 147 ? C   ? A ILE 147 C   
+1060 1 N 1 . ILE 147 ? O   ? A ILE 147 O   
+1061 1 N 1 . ILE 147 ? CB  ? A ILE 147 CB  
+1062 1 N 1 . ILE 147 ? CG1 ? A ILE 147 CG1 
+1063 1 N 1 . ILE 147 ? CG2 ? A ILE 147 CG2 
+1064 1 N 1 . ILE 147 ? CD1 ? A ILE 147 CD1 
+1065 1 N 1 . ILE 147 ? OXT ? A ILE 147 OXT 
+1066 1 N 1 . GLY 148 ? N   ? A GLY 148 N   
+1067 1 N 1 . GLY 148 ? C   ? A GLY 148 C   
+1068 1 N 1 . GLY 148 ? O   ? A GLY 148 O   
+1069 1 N 1 . GLY 148 ? OXT ? A GLY 148 OXT 
+1070 1 N 1 . ILE 149 ? N   ? A ILE 149 N   
+1071 1 N 1 . ILE 149 ? C   ? A ILE 149 C   
+1072 1 N 1 . ILE 149 ? O   ? A ILE 149 O   
+1073 1 N 1 . ILE 149 ? CB  ? A ILE 149 CB  
+1074 1 N 1 . ILE 149 ? CG1 ? A ILE 149 CG1 
+1075 1 N 1 . ILE 149 ? CG2 ? A ILE 149 CG2 
+1076 1 N 1 . ILE 149 ? CD1 ? A ILE 149 CD1 
+1077 1 N 1 . ILE 149 ? OXT ? A ILE 149 OXT 
+1078 1 N 1 . ALA 150 ? N   ? A ALA 150 N   
+1079 1 N 1 . ALA 150 ? C   ? A ALA 150 C   
+1080 1 N 1 . ALA 150 ? O   ? A ALA 150 O   
+1081 1 N 1 . ALA 150 ? CB  ? A ALA 150 CB  
+1082 1 N 1 . ALA 150 ? OXT ? A ALA 150 OXT 
+1083 1 N 1 . LYS 151 ? N   ? A LYS 151 N   
+1084 1 N 1 . LYS 151 ? C   ? A LYS 151 C   
+1085 1 N 1 . LYS 151 ? O   ? A LYS 151 O   
+1086 1 N 1 . LYS 151 ? CB  ? A LYS 151 CB  
+1087 1 N 1 . LYS 151 ? CG  ? A LYS 151 CG  
+1088 1 N 1 . LYS 151 ? CD  ? A LYS 151 CD  
+1089 1 N 1 . LYS 151 ? CE  ? A LYS 151 CE  
+1090 1 N 1 . LYS 151 ? NZ  ? A LYS 151 NZ  
+1091 1 N 1 . LYS 151 ? OXT ? A LYS 151 OXT 
+# 
+loop_
+_pdbx_entity_nonpoly.entity_id 
+_pdbx_entity_nonpoly.name 
+_pdbx_entity_nonpoly.comp_id 
+1 ALANINE           ALA 
+2 'COPPER (II) ION' CU  
+3 'ZINC ION'        ZN  
+# 
