@@ -4159,3 +4159,46 @@ never model size, never the schedule. The record:
 
 The one lever that was never tried is the one `BUILD.md`'s stop clause named as
 next: model size. It was never needed.
+
+### 2026-11-18 — G4 prepared: and it found that there is no app
+
+`RELEASE_REVIEW.md` assembles what `BUILD.md` §279 asks of G4 — benchmark table,
+eval report, PyMOL figure comparison, and the `INTERFACE.md` §7.3 Python-tells
+checklist. G4 is a §6 stop condition, so this is material for a decision rather
+than a decision.
+
+**Three of the four are complete.** The benchmark table and eval report are
+measured. The PyMOL comparison is established at the *scene* level: the
+`GRAMMAR.md` §12.1 script converts to the committed GAWP figure **line for line,
+byte-identical**, verified by `diff`.
+
+**Five of the eight Python tells are now asserted on every commit**, because they
+are decided by values rather than appearance — icon size and stroke weight, the
+8pt grid, progressive tabs, and the one most easily faked: **the two palettes are
+not inversions.** Measured, 0 of 7 greys is the other's complement, the depth
+ramp *reverses* direction between them, and the light theme gains chroma because
+on a light ground lightness alone reads as haze. One real gap found: **nothing
+encodes a type scale**, so tell 5 is open.
+
+#### The finding
+
+**There is no app.** Eight libraries and a CLI, one `NSViewRepresentable`
+(`MetalCanvas`, 157 lines), no app target, no `.xcodeproj`.
+
+`INTERFACE.md` §8: *"Canvas — proves the Metal renderer. Script — proves the
+grammar. Together these two are v1."*
+
+The chrome, command layer and script workspace exist as **behaviour models**
+with their own rationale — "checking it in a view means not checking it" — and
+they are tested. That looks like the right call. But they are not a shippable
+application, and **`BUILD.md`'s task list never asked for one**: task 3.10's
+criterion is "no state change without a script line (instrumented)", satisfied
+by the model without a rendered panel.
+
+So `BUILD.md`'s phases are complete, and completing them does not produce the v1
+`INTERFACE.md` describes. **That is a gap between two specs, not a failure of
+either**, and resolving it is a scope decision — which is exactly what §6
+reserves for the user. It is also why two tells and the visual half of the figure
+comparison are outstanding: there is nothing to look at.
+
+704 tests green.
