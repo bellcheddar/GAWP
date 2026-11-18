@@ -4110,3 +4110,52 @@ It is also only answerable because `ship.sh` was fixed this afternoon. `set -e`
 plus a non-zero exit from a failing gate table had been aborting the script
 before the 4-bit pass, so task 3.9's question had been unanswerable whenever the
 news was bad — which is exactly when it matters.
+
+### 2026-11-18 — Final verification with the shipping model
+
+`swift test` — **700 tests, 0 failures, no skips**, including the GPU timing
+tests (`GAWP_SKIP_PERF` unset).
+
+All four `BUILD.md` §7 demo commands, against `r6_fused`:
+
+```
+Phase 1   run fixtures/figure3.gawp --dry-run
+          → 7 statements round-trip to canonical text
+
+Phase 2   bench
+          → capsid shell 2,000,000 atoms @ 1920x1080, median 2.36 ms
+            (849k atoms/ms) — §2's 8.3 ms tier A budget met with 3.5× margin
+
+Phase 3   "show the ATP site as sticks with cyan carbons"
+          → exact, 1 mask call, 0 repairs
+
+Phase 4   run fixtures/figure3.gawp --export nature-single
+          → 89 mm · 300 dpi · 1051 px, white ground with the app chrome
+            excluded, hybrid vector/raster, type legible, provenance
+            regenerable
+```
+
+### Where the build stands
+
+- **Phases 1–4 complete**, all tasks 1.1–1.17, 2.1–2.x, 3.1–3.13, 4.1–4.18.
+- **G1, G2, G3 resolved.** G4 is the v1 release review, which is a §6 stop
+  condition and the user's call.
+- **Shipping model `gawp_qwen3-1.7b_250k_r6_fused` (bf16)**, all seven gates.
+- **One item genuinely left for the user:** the old `ml/.venv` is rebuildable
+  but deleting it is destructive and outside my authorisation.
+
+### What moved the numbers, across six rounds
+
+Every gate that ever moved, moved because of **the corpus or the harness** —
+never model size, never the schedule. The record:
+
+| round | what changed | outcome |
+|-------|--------------|---------|
+| r2 | first real corpus | 4 gates failed, traced to **label bugs** |
+| r3–r4 | corpus fixes, adversarial taught | 6 of 7, validity short |
+| r4 | **two-pass decoding** (harness) | all 7, adversarial by 2 cases |
+| r5 | 200k grounded corpus | *appeared* to regress — **sampler bug** |
+| r6 | sampler stratified, ③ restored | **all 7, adversarial by 13 cases** |
+
+The one lever that was never tried is the one `BUILD.md`'s stop clause named as
+next: model size. It was never needed.

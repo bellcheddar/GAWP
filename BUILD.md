@@ -216,13 +216,22 @@ before anything executes.
 
 **Out of scope** — surfaces, volumes, export, annotation beyond what Phase 1 parses.
 
-**Status 2026-11-18 — G3 RESOLVED, Phase 3 complete.** Tasks 3.1–3.13 done. All
-seven `LLM.md` §6 gates pass in one configuration under two-pass decoding
-(validity 100.00%, exact 99.86%, equivalence 99.86%, held-out family 100.00%,
-silent wrong-residue 0.00%, ask-rate 100.00%, adversarial 95.29%). Adversarial
-clears by two cases of 700 — the gate to watch. Generator ② reaches §4's
-200,000 from 110 grounded entries. Task 3.13 is wired to the real 16 GB planner
-through `gawp-cli plan`.
+**Status 2026-11-18 — G3 RESOLVED, Phase 3 complete.** Tasks 3.1–3.13 done.
+
+**Shipping model: `gawp_qwen3-1.7b_250k_r6_fused` (bf16).** All seven `LLM.md`
+§6 gates pass under two-pass decoding — validity 100.00%, exact match 100.00%,
+execution equivalence 100.00%, held-out family 100.00%, silent wrong-residue
+0.00%, ask-rate 100.00%, adversarial 96.86%.
+
+**Task 3.9: bf16 is kept.** 4-bit regresses exact match by 2.14 points
+(100.00% → 97.86%), outside the ≤1 point tolerance. The only clean comparison in
+the project: same corpus, splits, decoder and seeds, differing only in precision.
+
+Generator ② reaches §4's 200,000 from 110 grounded entries, and generator ③ is
+back in train after the sampler's template holdout was stratified by generator —
+round 5 had given the whole generator to the holdout, so it trained on zero
+PyMOL-conversion examples and was then evaluated on 52,324. Task 3.13 is wired
+to the real 16 GB planner through `gawp-cli plan`.
 
 **Exit gate G3** — proceed automatically if all `LLM.md` §6 gates pass, **including
 0% silent wrong-residue**.
