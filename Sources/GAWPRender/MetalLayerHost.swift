@@ -64,9 +64,33 @@ public final class MetalLayerHost {
     /// Resizes the drawable. Takes the backing scale explicitly rather than
     /// reading it from a screen, so a 2× Retina frame and a 1× export use the
     /// same path.
+    /// §2's dynamic resolution: 0.7× while dragging, 1.0× when settled.
+    ///
+    /// It lives on the HOST rather than at the call site because `layout()`
+    /// resizes from the view's own bounds and backing scale. A tier scale
+    /// applied only where the gesture fires would be undone by the next
+    /// layout pass — silently, and only when the window moved or resized
+    /// mid-drag, which is the worst kind of intermittent.
+    public var resolutionScale: CGFloat = 1 {
+        didSet {
+            guard resolutionScale != oldValue, lastSize != .zero else { return }
+            resize(width: Int(lastSize.width), height: Int(lastSize.height),
+                   scale: lastScale)
+        }
+    }
+    private var lastSize: CGSize = .zero
+    private var lastScale: CGFloat = 1
+
     public func resize(width: Int, height: Int, scale: CGFloat = 1) {
-        layer.drawableSize = CGSize(width: CGFloat(max(width, 1)) * scale,
-                                    height: CGFloat(max(height, 1)) * scale)
+        lastSize = CGSize(width: max(width, 1), height: max(height, 1))
+        lastScale = scale
+        let effective = scale * resolutionScale
+        layer.drawableSize = CGSize(width: lastSize.width * effective,
+                                    height: lastSize.height * effective)
+        // `contentsScale` stays at the BACKING scale, not the effective one:
+        // the layer still occupies the same points on screen and the smaller
+        // drawable is upscaled into it. Scaling contents too would shrink the
+        // viewport instead of rendering it coarsely.
         layer.contentsScale = scale
     }
 

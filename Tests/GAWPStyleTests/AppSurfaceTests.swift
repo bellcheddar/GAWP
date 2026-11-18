@@ -816,3 +816,42 @@ struct ViewportGestureTests {
                 "the drag origin is never reset, so the next drag jumps")
     }
 }
+
+@Suite("The app switches render tiers")
+struct AppTierTests {
+
+    /// §2's tiers existed, were tested, and **nothing in the app switched
+    /// between them** — the tenth gap of the same shape, found by auditing
+    /// every public verb rather than by reading another spec section.
+    @Test("every camera gesture drops and restores the tier")
+    func gesturesSwitchTiers() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // Three gestures, each dropping on change and restoring on end.
+        let drops = src.components(separatedBy: "setTier(.interactive)").count - 1
+        let restores = src.components(separatedBy: "setTier(.settled)").count - 1
+        #expect(drops == 3, "\(drops) gestures drop the tier, expected 3")
+        #expect(restores == 3, "\(restores) gestures restore it, expected 3")
+    }
+
+    /// The tier is set on the FIRST change, not a separate began event:
+    /// SwiftUI drags have no began, and waiting a frame spends full-resolution
+    /// work at exactly the moment the budget is tightest.
+    @Test("the drop happens inside onChanged")
+    func dropIsImmediate() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // Each `setTier(.interactive)` must be preceded by an onChanged with
+        // no onEnded between them.
+        for part in src.components(separatedBy: "setTier(.interactive)")
+            .dropLast() {
+            let lastChanged = part.range(of: ".onChanged", options: .backwards)
+            let lastEnded = part.range(of: ".onEnded", options: .backwards)
+            guard let lastChanged else {
+                Issue.record("a tier drop sits outside any gesture")
+                continue
+            }
+            if let lastEnded, lastEnded.lowerBound > lastChanged.lowerBound {
+                Issue.record("a tier drop sits in onEnded, not onChanged")
+            }
+        }
+    }
+}

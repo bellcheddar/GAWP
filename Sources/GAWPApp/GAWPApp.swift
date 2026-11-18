@@ -618,6 +618,21 @@ struct CanvasWorkspace: View {
         /// for them.
         var ribbon: RibbonMesh?
         var camera: Camera
+        /// §2's three tiers. Nothing in the app switched between them, so
+        /// every frame was rendered at full resolution whether or not the
+        /// camera was moving — and §2 calls dynamic resolution "most of how
+        /// 120 Hz is held on a capsid".
+        var tier: RenderTier = .settled
+
+        /// Switches tier and re-scales the drawable to match.
+        ///
+        /// §2: "0.7× while dragging, full res when settled … standard in
+        /// games, absent from every molecular viewer, nearly free."
+        func setTier(_ t: RenderTier) {
+            guard t != tier else { return }
+            tier = t
+            host.resolutionScale = CGFloat(t.resolutionScale)
+        }
 
         init?() {
             guard let r = try? ImpostorRenderer(),
@@ -827,31 +842,48 @@ struct CanvasWorkspace: View {
             .highPriorityGesture(
                 DragGesture().modifiers(.shift)
                     .onChanged { v in
+                        engine.setTier(.interactive)
                         let dx = Float(v.translation.width - lastDrag.width)
                         let dy = Float(v.translation.height - lastDrag.height)
                         engine.camera.pan(dx: dx, dy: dy)
                         lastDrag = v.translation
                     }
-                    .onEnded { _ in lastDrag = .zero }
+                    .onEnded { _ in
+                        lastDrag = .zero
+                        engine.setTier(.settled)
+                    }
             )
             .gesture(
                 DragGesture()
                     .onChanged { v in
+                        // Drop to the interactive tier on the FIRST change,
+                        // not on a separate began event: SwiftUI drags have no
+                        // began, and waiting for the second frame is one frame
+                        // of full-resolution work at exactly the moment the
+                        // budget is tightest.
+                        engine.setTier(.interactive)
                         let dx = Float(v.translation.width - lastDrag.width)
                         let dy = Float(v.translation.height - lastDrag.height)
                         engine.camera.orbit(dx: dx, dy: dy)
                         lastDrag = v.translation
                     }
-                    .onEnded { _ in lastDrag = .zero }
+                    .onEnded { _ in
+                        lastDrag = .zero
+                        engine.setTier(.settled)
+                    }
             )
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { v in
+                        engine.setTier(.interactive)
                         let f = Float(v.magnification / lastMagnification)
                         engine.camera.zoom(factor: f)
                         lastMagnification = v.magnification
                     }
-                    .onEnded { _ in lastMagnification = 1 }
+                    .onEnded { _ in
+                        lastMagnification = 1
+                        engine.setTier(.settled)
+                    }
             )
             // THE LOADED STRUCTURE REACHES THE VIEWPORT.
             //

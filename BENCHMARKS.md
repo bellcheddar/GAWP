@@ -5050,3 +5050,35 @@ which an exact lookup surfaced immediately. Substring matching has been the
 wrong instrument four times today.
 
 773 tests green; `ci.sh` green including the frame measurement.
+
+### 2026-11-18 — The render tiers had nothing to switch on
+
+`RENDERER.md` §2 specifies three tiers — interactive at 8.3 ms and 0.7×
+resolution, settled at 250 ms, publication at 1 s — and **nothing in the app
+ever switched between them**. Every frame rendered at full resolution whether
+or not the camera was moving, while §2 calls dynamic resolution "most of how
+120 Hz is held on a capsid".
+
+It went unnoticed for a reason worth recording: **until today the app drew no
+frames at all, and before that there was no way to move the camera.** A tier
+system has nothing to switch on when neither is true. Three gaps stacked, each
+hiding the next.
+
+All three gestures now drop to `.interactive` on the first change and restore
+`.settled` on end — on the FIRST change, not a separate began event, because
+SwiftUI drags have no began and waiting a frame spends full-resolution work at
+exactly the moment the budget is tightest.
+
+#### The scale belongs to the host
+
+`layout()` resizes from the view's own bounds and backing scale, so a tier
+scale applied where the gesture fires would be **silently undone by the next
+layout pass** — and only when the window moved or resized mid-drag, which is
+the worst kind of intermittent. `MetalLayerHost.resolutionScale` owns it, so
+every resize path respects the current tier.
+
+`contentsScale` deliberately stays at the backing scale. The layer occupies the
+same points and the smaller drawable is upscaled into it; scaling contents too
+would **shrink the viewport rather than coarsen it**.
+
+779 tests green; `ci.sh` green including the frame measurement.
