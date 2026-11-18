@@ -3919,3 +3919,34 @@ codebase's own test was both correct and already present.
 
 Coverage after today: `GAWPEval` 0.41 → **0.96**, `GAWPMigrate` 0.24 → **0.49**,
 `GAWPGrammar` 0.39 → **0.49**. 679 tests green.
+
+### 2026-11-18 — The character budget is calibrated exactly right
+
+Measured on the written corpus with the real tokeniser:
+
+```
+examples:        250000
+max tokens:      128
+over 128 tokens: 0 (0.0000%)
+longest:         'load 4hhb.pdb / hide everything / bg_color white / select pocket, …'
+```
+
+**Max exactly 128, zero over.** Before the 360-character budget, 36 of 250,000
+exceeded 128 tokens at a maximum of 136 — so the budget does precisely what it
+was introduced for, and the longest surviving example is a PyMOL script, exactly
+as its own note predicted. A truncated completion is a *wrong label* (it teaches
+the model to stop mid-statement), so zero is the only acceptable number here.
+
+Three tests added at the enforcement point: an over-long pair is rejected, **the
+writer actually drops it rather than writing it** (a budget that exists but is
+not applied at the point of writing is decoration), and the budget keeps
+headroom for the chat template's own tokens so a later "optimisation" cannot
+quietly reclaim the margin.
+
+**My first measurement said "max tokens: 2".** `apply_chat_template(…,
+tokenize=True)` returns a dict on this transformers version, so `len()` counted
+its two keys. Sixth time today an instrument needed checking before its reading
+— and the giveaway was that the number was absurd rather than merely wrong,
+which is the lucky case. The expensive version is a plausible wrong number.
+
+686 tests green.

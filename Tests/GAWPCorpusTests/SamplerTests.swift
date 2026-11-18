@@ -421,3 +421,66 @@ struct SamplerSerialisationTests {
                 == Sampler.pairDigest(item("hide water", "hide water")))
     }
 }
+
+@Suite("The character budget is the enforcement point for sequence length")
+struct CharacterBudgetTests {
+
+    /// WHY A CHARACTER BUDGET AT ALL. Training truncates at 128 tokens, and a
+    /// truncated completion is a WRONG LABEL — it teaches the model to stop
+    /// mid-statement. Before the budget, 36 of 250,000 examples exceeded 128
+    /// tokens (max 136): tiny, but a wrong label is not the kind of thing to
+    /// leave in because it is rare, and the alternative — raising the sequence
+    /// length by a quarter for 0.014% of the data — costs memory on every
+    /// batch.
+    ///
+    /// Measured on the written corpus after this change: **max exactly 128
+    /// tokens, 0 over, across 250,000 examples.** The longest is a PyMOL
+    /// script, exactly as the budget's own note predicted.
+    @Test("an over-long pair is rejected and a normal one is not")
+    func budgetRejectsOverLongPairs() {
+        func item(_ n: Int) -> Sampler.Item {
+            Sampler.Item(input: String(repeating: "x", count: n),
+                         target: "hide water", source: "s",
+                         generator: 1, family: "f")
+        }
+        #expect(Sampler.fits(item(10)), "a short pair was rejected")
+        #expect(!Sampler.fits(item(Sampler.characterBudget + 100)),
+                "an over-long pair was accepted")
+        #expect(Sampler.characterBudget > 0)
+    }
+
+    /// AND THE WRITER MUST ACTUALLY APPLY IT. A budget that exists but is not
+    /// enforced at the point of writing is decoration — the over-long pair
+    /// would land in `train.jsonl` and be truncated by the tokeniser, which is
+    /// the failure the budget exists to prevent.
+    @Test("the writer drops over-long pairs rather than writing them")
+    func writerEnforcesTheBudget() throws {
+        let good = Sampler.Item(input: "hide the water",
+                                target: "hide water", source: "s",
+                                generator: 1, family: "f")
+        let huge = Sampler.Item(
+            input: String(repeating: "verbose ", count: 200),
+            target: "hide water", source: "s", generator: 1, family: "f")
+
+        let text = Sampler.jsonl([good, huge])
+        let lines = text.split(separator: "\n").filter { !$0.isEmpty }
+        #expect(lines.count == 1,
+                "\(lines.count) lines written; the over-long pair was not dropped")
+        // And the one that survived is the short one.
+        let obj = try JSONSerialization.jsonObject(
+            with: Data(lines[0].utf8)) as? [String: Any]
+        #expect((obj?["prompt"] as? String)?.contains("hide the water") == true)
+    }
+
+    /// The budget has to leave room for the chat template's own tokens, or the
+    /// arithmetic is right and the outcome still wrong. ~3.1 chars/token on
+    /// this corpus, so 128 tokens ≈ 400 characters and the budget is 360 —
+    /// asserted so a later "optimisation" cannot quietly reclaim the margin.
+    @Test("the budget leaves headroom for the chat template")
+    func budgetHasHeadroom() {
+        #expect(Sampler.characterBudget <= 400,
+                "\(Sampler.characterBudget) leaves no room for the template")
+        #expect(Sampler.characterBudget >= 300,
+                "\(Sampler.characterBudget) is tighter than the data needs")
+    }
+}
