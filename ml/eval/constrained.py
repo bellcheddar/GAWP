@@ -338,6 +338,35 @@ def decode_free(model, tokenizer, prompt_text: str,
     return tokenizer.decode(out).strip()
 
 
+
+def require_local_model(path: str) -> None:
+    """Refuse a model path that is not already on disk.
+
+    `mlx_lm.load` treats a path it cannot find as a HUGGING FACE REPO ID and
+    tries to download it. So a typo in `--model` turned an evaluation run into
+    an unannounced network fetch — and `BUILD.md` R7 is explicit that the
+    offline path must stay offline.
+
+    This is the fourth place the same shape appeared today (a bash script that
+    logged for itself, `gawp-cli plan`, `uv run` reaching PyPI, and here), so
+    it is fixed at the SOURCE rather than in each caller: every shell script and
+    every direct invocation goes through this function.
+
+    A repo id is still usable deliberately — pass it with the directory
+    present, or download it first. Nothing is fetched as a side effect of a
+    local-looking command.
+    """
+    import os
+    if os.path.isdir(path):
+        return
+    print(f"error: no model at {path}\n"
+          "       Nothing is downloaded automatically: an implicit fetch is\n"
+          "       unclassified egress, and R7 keeps the offline path offline.\n"
+          "       Download the checkpoint first, then pass its directory.",
+          file=sys.stderr)
+    raise SystemExit(2)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
@@ -355,6 +384,7 @@ def main() -> int:
     args = ap.parse_args()
 
     from mlx_lm import load
+    require_local_model(args.model)
     model, tokenizer = load(args.model, adapter_path=args.adapter)
 
     rows = [json.loads(l) for l in open(args.data) if l.strip()]

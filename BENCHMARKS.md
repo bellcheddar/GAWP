@@ -3178,3 +3178,39 @@ opposite claim. Both halves have to travel or the distinction is unauditable —
 asserted in both directions.
 
 642 tests green.
+
+### 2026-11-18 — The same egress shape, a fourth time — fixed at the source
+
+`run_gates.sh models/nope` produced a Hugging Face repository lookup. Same
+mechanism as `gawp-cli plan`: **`mlx_lm.load` treats a path it cannot find as a
+repo id and tries to download it**, so a typo in `--model` turns an evaluation
+run into an unannounced network fetch. `BUILD.md` R7 is explicit that the
+offline path stays offline.
+
+Four instances of one shape, today:
+
+1. A bash script that fetched 106 fixtures and wrote its own log, bypassing the
+   ledger.
+2. `gawp-cli plan` with a mistyped checkpoint path → Hugging Face.
+3. `uv run` without `--offline` → PyPI, on a missing dependency.
+4. `constrained.py` / `predict.py` with a mistyped `--model` → Hugging Face.
+
+So this one is fixed **at the source** rather than in each caller:
+`require_local_model` sits in both Python entry points, so every shell script
+and every direct invocation goes through it. Fixing it in `run_gates.sh` alone
+would have left `run_constrained.sh`, `run_model.sh`, `ship.sh` and anyone
+running the module by hand still exposed.
+
+A repo id remains usable *deliberately* — download it, then pass the directory.
+What is refused is a fetch that happens as a **side effect of a local-looking
+command**.
+
+Verified both directions: the guard refuses a missing path with exit 2, and a
+real checkpoint still loads and decodes.
+
+**The generalisation worth keeping.** Every one of these four was outside the
+code that was designed to be careful. `Fetcher` classifies, consults policy and
+writes the ledger, and it was never the problem. The problem was always a
+library or a script doing I/O as a side effect — and none of it would have
+appeared in a review of the connector code. The audit only worked because it
+ran things and watched what they touched.
