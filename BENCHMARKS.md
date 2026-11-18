@@ -4495,3 +4495,36 @@ test that returned early in a clean checkout, and now a CI that compiled an
 executable nobody could launch.
 
 723 tests green; `ci.sh` green end to end including the bundle.
+
+### 2026-11-18 — Auditing §0 rule by rule found two deviations
+
+I had been checking the operating rules I remembered — R2, R5, R7, R9 — rather
+than reading the list. Reading it found two I had not.
+
+**R4: `RENDERER.md` §4's trajectory claim had no measurement.** "10,000 frames ×
+50,000 atoms × 3 axes × 2 bytes = 3.0 GB. Resident. GPU-addressable. **Zero
+streaming.**" R4 requires every performance claim in `RENDERER.md` to become a
+recorded measurement, and this one was arithmetic only — while being **the
+architectural argument a 24 GB discrete card cannot answer**, which makes it the
+worst one to leave unmeasured.
+
+Now measured on this host: the buffer allocates, `maxBufferLength` accommodates
+it, and it is written through and read back at frame granularity, in 0.030 s. A
+`makeBuffer` that succeeds is not the same as pages that exist, so the test
+touches the allocation rather than trusting the handle. A second test holds the
+16-bit fixed point to its own justification — 0.01 Å across a 300 Å box needs 15
+bits — because switching to Float32 later would double the figure silently.
+
+**R5: all four phases were developed on `phase-1-core`, and `main` did not
+exist.** R5 asks for one branch per phase and a merge to `main` when acceptance
+criteria are green. The history is linear and cannot be retroactively split
+without rewriting it, which would be worse than the deviation, so `main` is
+created from the completed work and the deviation is **recorded in BUILD.md §7a
+rather than silently corrected** — which is R1's own instruction for when
+implementation departs from spec.
+
+Both findings have the same shape as most of today's: nothing was failing, and
+nothing would have failed. A rule I had read was not being followed, and only
+reading the list rather than recalling it surfaced that.
+
+725 tests green.
