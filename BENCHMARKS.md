@@ -3411,3 +3411,76 @@ reported rather than dropped, a named selection surviving into a later command,
 and `set cartoon_transparency` becoming a modifier rather than a statement.
 
 648 tests green.
+
+---
+
+## 2026-11-18 — r5's gates: the hypothesis is falsified, and two real bugs behind it
+
+**My pre-registered prediction was wrong.** I said "if the corpus is the lever,
+the adversarial margin should widen." It narrowed: 95.29% → 94.14%. Four gates
+regressed against r4.
+
+| gate | r4 | r5 bf16 | |
+|------|----|---------|---|
+| grammar validity | 100.00% | 100.00% | PASS |
+| exact match | 99.86% | **98.43%** | FAIL |
+| execution equivalence | 99.86% | **98.43%** | FAIL |
+| held-out family | 100.00% | 100.00% | PASS |
+| silent wrong-residue | 0.00% | **0.89%** | FAIL |
+| ask-rate | 100.00% | 100.00% | PASS |
+| adversarial | 95.29% | **94.14%** | FAIL |
+| template-disjoint | 91.14% | 66.14% | (pre-registered non-comparable) |
+
+Reading the failures rather than the table changes what they mean.
+
+### Bug 1 — the sampler gave an entire GENERATOR to the holdout
+
+```
+r4 train:   [①:161189 ②:56846 ③:8802  ④:23163]
+r4 sealed:  [①:67600           ④:10812]
+
+r5 train:   [①:137493 ②:86366 ④:26141]          ← NO ③ AT ALL
+r5 sealed:  [①:104531 ③:52324 ④:7702]           ← ALL of it
+```
+
+**r5 trained on zero PyMOL-conversion examples and was then evaluated on
+52,324 of them.** Every silent wrong-residue case is a multi-line `.pml` input:
+a script that should produce `show residues within 5 Å of FMN as sticks in teal`
+came back as `show water`. The model never saw the task.
+
+The family/template holdout exists so the model generalises to unseen
+*phrasings*. Allocating a whole generator holds out an entire **input
+modality** — which is not a generalisation test, it is an untrained task. And
+because `adversarial` is built from sealed targets, its `pymolSyntax` cases
+inherited the same unseen modality, which is where its 1.15 points went.
+
+So **silent wrong-residue and adversarial are confounded**, not evidence about
+the corpus.
+
+### Bug 2 — exact match is the wrong metric for the refusal channel
+
+Of r5's 11 valid-split misses:
+
+- **10 are `refuse:` → `refuse:`** — correct refusals, different words.
+  `refuse: GAWP does not process diffraction data` vs `refuse: GAWP does not
+  process images. Load a reconstructed map.` Both right; exact match scores
+  zero.
+- **1 is a real behavioural error**: `please hide the water` → asked instead of
+  answering, where `hide water` is perfectly valid. An over-ask.
+
+**r5's real error rate on that split is 1 in 700.** The same 99.86% r4 reported.
+Exact match says 98.43% because the `refuse:` channel is *natural language by
+design* and exact-matching free text penalises wording. r4 scored higher partly
+by matching refusal phrasing more often — which is memorisation of phrasing,
+not capability.
+
+### What this actually licenses me to say
+
+**The experiment is inconclusive, not negative.** It changed two things at once:
+the corpus content *and* the split allocation, and the second swamped the first.
+A clean test needs ③ present in train before the corpus hypothesis can be
+retested.
+
+I am not claiming r5 is better. I am claiming the numbers do not support either
+direction, and the pre-registration is what makes that sayable — without it I
+could have told a story about 66.14% either way after the fact.
