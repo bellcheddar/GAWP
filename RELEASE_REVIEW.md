@@ -12,6 +12,9 @@ not verify. It is material for a decision, not a decision.
 |---|---|---|---|
 | Tier A frame, 2M atoms @ 1920×1080 (offscreen) | ≤ 8.3 ms (`RENDERER.md` §2) | **2.36 ms** median, 3.08 ms p95 | 3.5× margin |
 | Tier A frame, 2M atoms, **in the running app** | ≤ 8.3 ms (`RENDERER.md` §2) | **2.86 ms** median, 3.55 ms p95 | 2.3× margin at p95 |
+| Tier B settling | ~20 frames (§2) | **20 samples**, p95 0.33 ms | edges converge; measured by `ci.sh` |
+| Tier C publication render, 3,543 atoms | < 1 s (§2) | **0.89 s** at 256 samples × 4 bounces | analytic spheres, Metal RT |
+| Raymarched surface, interactive | — | **0.31 ms** median, 0.86 ms p95 | vs 0.44 s to rebuild as a mesh |
 | Throughput | — | 849k atoms/ms | |
 | GPU resident per atom | ≤ 20 B (`BUILD.md` 2.4) | **17.2 B** worst of 110 real structures | 0 over budget |
 | SDF brick | one 2 KB page (`RENDERER.md` §3) | exactly 2048 B | storage = bricks × 2 KB |
@@ -243,6 +246,27 @@ application rather than a shell:
 - **Nine representations draw**: spheres, sticks, cartoon, ribbon, tube, worm,
   trace, surface and mesh. Tube, worm and trace were implemented and
   unreachable because both front ends passed `.cartoon` regardless.
+
+### Closed: the three renderer tiers are built, not modelled
+
+The inventory of `GAWPRender` found that **tasks 4.1, 4.12 and 4.13 had models
+and no renderers** — a sparse SDF nothing drew, an accumulator nothing fed, and
+a path tracer that was a cost model predicting milliseconds for a renderer that
+did not exist. All three are built now:
+
+- **4.1 raymarched surfaces** — contour and carve are shader uniforms, so a
+  drag costs one parameter rather than a 0.44 s mesh rebuild.
+- **4.12 tier B** — the image settles over 20 jittered samples, every
+  intermediate frame a valid mean rather than a placeholder.
+- **4.13 tier C** — Metal RT custom intersection functions over the *same*
+  analytic spheres tier A draws, with an edge-aware denoiser. §1's "one
+  geometry, two renderers" is a property of the signature, not a promise.
+
+Three of the bugs found along the way compiled perfectly and drew nothing: a
+depth value never written, an intersection function whose buffer was bound to
+the wrong table, and a mesher duplicated on top of one already present. Each was
+caught by a test that counted pixels. **None would have been caught by reading
+the code.**
 
 ### Closed: a script produces the figure it describes
 
