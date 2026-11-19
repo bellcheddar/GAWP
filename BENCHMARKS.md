@@ -6642,3 +6642,44 @@ line, so the script text does not contain it. The count came back zero, which
 looked exactly like the bug it was meant to fix. Counted as they are made now.
 
 914 tests green; `ci.sh` green, measuring in a script every run.
+
+## 2026-11-19 — Task 4.10: the ribbon links both ways
+
+`ANNOTATION.md` §9 asks for **bidirectional** 3D linking: *"hover highlights;
+click selects; drag selects."*
+
+`RibbonGesture` and `RibbonSpan` have carried all three since Phase 2, along
+with `statement(for:chain:)` to turn a span into a script line. **The view had
+no gestures at all.** The ribbon drew its tracks and linked to nothing — which
+makes it a picture of a sequence, not an interface to one.
+
+#### A hover writes nothing, and the rule lives in one place
+
+`RibbonGesture.mutatesState` already made the distinction, and the handler
+guards on **that property** rather than on the case — so a gesture added later
+cannot slip through by defaulting to "writes a line". A hover that wrote one
+would fill the script with noise as the pointer moved.
+
+A click or drag **does** write a line, because §1 admits no other way for state
+to change, and a selection made by pointing is exactly the case where a user
+would otherwise have no record of what they did.
+
+#### Two details that would have read as sloppiness
+
+**The hover is an outline, not a fill.** A filled highlight hides the very
+track it points at — the residue's secondary structure or observed state is
+what the user is hovering to *read*.
+
+**The row width is measured, not assumed.** A hard-coded width puts the
+selection a few residues off at any other window size, and being slightly wrong
+about which residue was clicked is worse than being obviously broken.
+
+#### And the chain, which the ribbon does not carry
+
+`AnnotationRibbon` holds columns and tracks but not the chain they came from —
+`statement(for:chain:)` takes it as a parameter. The shell keeps it beside the
+ribbon rather than recovering it from the structure, which would be a second
+answer to "which chain is this".
+
+919 tests green; `ci.sh` green. The frame check skipped aloud: the display is
+asleep.

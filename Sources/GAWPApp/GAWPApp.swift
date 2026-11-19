@@ -163,6 +163,14 @@ struct ShellView: View {
     /// `ANNOTATION.md` §9's track ribbon. Modelled by task 4.10 and never
     /// drawn — the fifth view-shaped gap, found the same way as the other four.
     @State private var ribbon: AnnotationRibbon?
+    /// The chain the ribbon is showing.
+    ///
+    /// `AnnotationRibbon` holds columns and tracks but not the chain they
+    /// came from — `statement(for:chain:)` takes it as a parameter — so the
+    /// shell keeps it beside the ribbon rather than guessing it back out of
+    /// the structure, which would be a second answer to "which chain is
+    /// this".
+    @State private var ribbonChain: String = "A"
     /// The loaded structure. Held here because the canvas, the badge and the
     /// ribbon are all views OF it — keeping separate copies is how they end up
     /// disagreeing about what is on screen.
@@ -334,7 +342,8 @@ struct ShellView: View {
                 // viewport and above the command layer, which §6 says never
                 // moves.
                 if let ribbon, workspace == .canvas {
-                    RibbonView(ribbon: ribbon, theme: theme)
+                    RibbonView(ribbon: ribbon, theme: theme,
+                               onGesture: handleRibbon)
                 }
                 CommandBar(utterance: $utterance, cards: cards, pending: pending,
                            workspace: workspace, theme: theme,
@@ -365,6 +374,25 @@ struct ShellView: View {
                 .opacity(0)
                 .accessibilityLabel("Focus the command layer")
         }
+    }
+
+    /// §9's bidirectional link, in the direction the ribbon drives.
+    ///
+    /// A click or a drag **writes a script line**, because §1 admits no other
+    /// way for state to change — and a selection made by pointing is exactly
+    /// the case where a user would otherwise have no record of what they
+    /// did. A hover writes nothing: `RibbonGesture.mutatesState` says which
+    /// is which, so the rule lives in one place rather than in every call
+    /// site that handles a gesture.
+    private func handleRibbon(_ gesture: RibbonGesture) {
+        guard gesture.mutatesState else { return }
+        guard let ribbon,
+              let line = ribbon.statement(for: gesture.span,
+                                          chain: ribbonChain),
+              let parsed = try? Canon.parse(line) else { return }
+        _ = scene.apply(parsed)
+        _ = script.append(parsed)
+        contents.scriptStatementCount = scene.scene.script.count
     }
 
     /// Rebuilds the scene from the whole script after any card edit.
@@ -409,6 +437,7 @@ struct ShellView: View {
         contents.hasStructure = true
         self.structure = structure
         ribbon = Self.ribbon(for: structure)
+        ribbonChain = structure.chains.first?.authAsymID ?? "A"
     }
 
     /// Finds a structure by path or by accession.
@@ -1351,10 +1380,36 @@ struct ScaleBar: View {
 struct RibbonView: View {
     let ribbon: AnnotationRibbon
     let theme: Theme
+    /// §9: "hover highlights; click selects; drag selects."
+    ///
+    /// `RibbonGesture` and `RibbonSpan` have carried the three since Phase 2,
+    /// along with `statement(for:chain:)` to turn a span into a script line,
+    /// and **the view had no gestures at all** — so the ribbon drew its
+    /// tracks and linked to nothing. §9's whole claim is bidirectional
+    /// linking; a ribbon that only renders is a picture of a sequence.
+    var onGesture: (RibbonGesture) -> Void = { _ in }
+    /// The span under the pointer, highlighted but not selected.
+    @State private var hovered: RibbonSpan?
+    @State private var dragStart: Int?
 
     /// Tracks in a fixed reading order, filtered to those with data.
     private var tracks: [RibbonTrack] {
         RibbonTrack.allCases.filter { ribbon.availableTracks.contains($0) }
+    }
+
+    /// The drawn width of a track row, which the column hit test needs.
+    ///
+    /// Measured rather than assumed: a hard-coded width would put the
+    /// selection a few residues off at any other window size, and being
+    /// slightly wrong about which residue was clicked is worse than being
+    /// obviously broken.
+    @State private var rowWidth: CGFloat = 0
+
+    /// Which sequence column a point falls in.
+    private func column(at point: CGPoint, width: CGFloat) -> Int? {
+        guard width > 0, ribbon.columns.count > 0 else { return nil }
+        let fraction = max(0, min(point.x / width, 0.999))
+        return Int(fraction * CGFloat(ribbon.columns.count))
     }
 
     var body: some View {
@@ -1366,13 +1421,55 @@ struct RibbonView: View {
                         .foregroundStyle(swiftUIColour(theme.secondaryText))
                         .frame(width: CGFloat(IconMetrics.gridUnit * 10),
                                alignment: .leading)
-                    TrackRow(ribbon: ribbon, track: track, theme: theme)
+                    TrackRow(ribbon: ribbon, track: track, theme: theme,
+                             hovered: hovered)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { v in
+                                    guard let c = column(at: v.location,
+                                                         width: rowWidth)
+                                    else { return }
+                                    if dragStart == nil { dragStart = c }
+                                    let span = RibbonSpan(
+                                        from: min(dragStart ?? c, c),
+                                        to: max(dragStart ?? c, c))
+                                    hovered = span
+                                    // HOVER DOES NOT MUTATE. A hover that
+                                    // wrote a script line would fill the
+                                    // script with noise as the pointer moved
+                                    // — which is why `RibbonGesture` makes
+                                    // the distinction explicit rather than
+                                    // leaving it to the call site.
+                                    onGesture(.hover(span))
+                                }
+                                .onEnded { v in
+                                    defer { dragStart = nil }
+                                    guard let c = column(at: v.location,
+                                                         width: rowWidth)
+                                    else { return }
+                                    guard let start = dragStart, start != c
+                                    else {
+                                        onGesture(.click(c))
+                                        return
+                                    }
+                                    onGesture(.drag(RibbonSpan(
+                                        from: min(start, c),
+                                        to: max(start, c))))
+                                }
+                        )
                 }
             }
         }
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(swiftUIColour(theme.chromeGround))
+        .background {
+            GeometryReader { geo in
+                Color.clear.onAppear { rowWidth = geo.size.width }
+                    .onChange(of: geo.size.width) { _, w in rowWidth = w }
+            }
+        }
     }
 }
 
@@ -1381,6 +1478,8 @@ struct TrackRow: View {
     let ribbon: AnnotationRibbon
     let track: RibbonTrack
     let theme: Theme
+    /// The span under the pointer, drawn over the track.
+    var hovered: RibbonSpan?
 
     var body: some View {
         Canvas { context, size in
@@ -1391,6 +1490,21 @@ struct TrackRow: View {
                                   width: max(w, 0.5), height: size.height)
                 context.fill(Path(rect),
                              with: .color(colour(for: column)))
+            }
+            // THE HOVER, drawn as an outline rather than a fill.
+            //
+            // A filled highlight would hide the very track it is pointing
+            // at — the residue's own secondary structure or observed state
+            // is what the user is hovering to read.
+            if let hovered, hovered.to >= hovered.from {
+                let x = CGFloat(hovered.from) * w
+                let width = CGFloat(hovered.to - hovered.from + 1) * w
+                let rect = CGRect(x: x, y: 0.5,
+                                  width: max(width, 1),
+                                  height: size.height - 1)
+                context.stroke(Path(rect),
+                               with: .color(swiftUIColour(theme.text)),
+                               lineWidth: 1.5)
             }
         }
         .frame(height: CGFloat(IconMetrics.gridUnit * 1.5))
