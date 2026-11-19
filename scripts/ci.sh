@@ -142,6 +142,14 @@ echo "── ensemble ──"
   "show the protein as cartoon in deep blue" > /tmp/gawp-ci-nmr.log 2>&1
 grep -q "10 segments" /tmp/gawp-ci-nmr.log \
   || { echo "the ensemble did not build ten models"; exit 1; }
+# ALTERNATE CONFORMATIONS. Seven fixtures and not one altloc between them,
+# while any structure better than ~1.8 A has them. Crambin at 0.54 A has 381
+# of 843 atoms disordered, including three-way.
+echo "── conformers ──"
+./.build/release/gawp-cli render fixtures/cif/1ejg.cif /tmp/gawp-ci-alt.png \
+  "show conformer A as sticks in deep blue" > /tmp/gawp-ci-alt.log 2>&1
+grep -q "637 of 843" /tmp/gawp-ci-alt.log \
+  || { echo "conformer A did not select the shared backbone plus A"; exit 1; }
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5

@@ -608,6 +608,35 @@ public struct SelectionEngine {
         // different in a file that happens to have a model 1.
         if hint == .models, let m = modelReference(text) { return m }
 
+        // "conformer A" — `GRAMMAR.md` §7.1's third axis.
+        //
+        // The spec is explicit that altlocs are **both present at once**,
+        // occupancy-weighted, and that conflating them with frames "is how a
+        // figure silently shows half a disordered sidechain". Showing both by
+        // default is therefore right. But a figure that wants to discuss one
+        // conformer must be able to NAME it, and `conformer A` parsed and
+        // then failed with "nothing in this structure is called 'conformer
+        // A'" — on crambin at 0.54 Å, where 381 of 843 atoms carry an altloc.
+        //
+        // Atoms with no altloc at all belong to EVERY conformer: a backbone
+        // shared by two side-chain conformations is part of both, and
+        // dropping it would break the chain `conformer A` is meant to show.
+        if lower.hasPrefix("conformer ") || lower.hasPrefix("altloc ") {
+            let id = text.split(separator: " ").dropFirst()
+                .joined(separator: " ")
+                .trimmingCharacters(in: .whitespaces)
+            guard let letter = id.uppercased().unicodeScalars.first,
+                  letter.isASCII else {
+                throw SelectionError.unresolvedReference(text)
+            }
+            let code = UInt8(letter.value)
+            let present = s.atoms.altLoc.contains(code)
+            guard present else { throw SelectionError.unresolvedReference(text) }
+            return s.selection {
+                s.atoms.altLoc[$0] == 0 || s.atoms.altLoc[$0] == code
+            }
+        }
+
         // "chain A", "chains A and B"
         if lower.hasPrefix("chain ") || lower.hasPrefix("chains ") {
             let ids = text.split(separator: " ").dropFirst()

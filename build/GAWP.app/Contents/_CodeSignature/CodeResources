@@ -16,6 +16,10 @@
 		<data>
 		spPddzSsM3oDrT/REj9qvomuOr4=
 		</data>
+		<key>Resources/fixtures/cif/1ejg.cif</key>
+		<data>
+		MR9VdxDY9nPAF1+aTx2eUy2S9jU=
+		</data>
 		<key>Resources/fixtures/cif/1hho.cif</key>
 		<data>
 		/1s4aoIqIzP0LxPupio5NlDaG2w=
@@ -58,6 +62,13 @@
 			<key>hash2</key>
 			<data>
 			ckKFnzUI/xcR5bOKeLFMlg8TfAlvNjAkBiI8k7kJxAc=
+			</data>
+		</dict>
+		<key>Resources/fixtures/cif/1ejg.cif</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			xZsp1/B5Bk1zZn07UQ/dnTnrdOBMvUhQIrzJ/CODl40=
 			</data>
 		</dict>
 		<key>Resources/fixtures/cif/1hho.cif</key>

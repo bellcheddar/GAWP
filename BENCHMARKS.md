@@ -6090,3 +6090,49 @@ next real one. That is the cost, and it is why this is worth the paragraphs.
 
 864 tests green; `ci.sh` green, skipping the frame checks aloud while the
 display sleeps.
+
+## 2026-11-18 — Alternate conformations
+
+Seven committed fixtures and **not one altloc between them**, while any crystal
+structure better than about 1.8 A has them. Crambin at 0.54 A carries 381 of
+843 atoms disordered — 175 A, 172 B and **34 C**, because three-way disorder is
+real at that resolution.
+
+`GRAMMAR.md` §7.1 is explicit, and the renderer was already right about the
+important half: altlocs are *"both present at once, occupancy-weighted...
+Conflating them is how a figure silently shows half a disordered sidechain."*
+Showing both by default is correct and it does.
+
+What did not work was naming one. `conformer A` **parsed** and then failed with
+*"nothing in this structure is called 'conformer A'"* — §7.1's third axis
+specified, spelled out in the grammar, and unresolvable.
+
+**Atoms with no altloc belong to every conformer.** A backbone shared by two
+side-chain conformations is part of both, and dropping it would break the very
+chain `conformer A` exists to show — §7.1's half a sidechain from the other
+direction. So `conformer A` is 462 shared + 175 = **637**, and B is 462 + 172 =
+**634**. The arithmetic is asserted rather than described.
+
+An absent conformer is a loud failure rather than an empty selection, for the
+reason a missing model is: an empty result leaves a reader wondering whether
+conformer Z is genuinely unoccupied.
+
+Bond inference already took the primary conformer only, which the test now
+pins — a disordered side chain that bonded to its own alternate would clash
+with itself.
+
+868 tests green; `ci.sh` green, selecting a conformer every run.
+
+### Four fixture classes, sixteen bugs
+
+| added | what it exposed |
+|---|---|
+| 1HHO, a multimer | the cartoon and bond passes ignored the biological assembly |
+| 1BNA, a nucleic acid | `the protein` matched DNA; no nucleic entity; empty DNA cartoon; the camera never oriented |
+| 1D3Z, an NMR ensemble | DSSP bonded between models; bonds crossed models; `model 1` unresolvable |
+| 1EJG, 0.54 A with altlocs | `conformer A` unresolvable |
+
+**868 tests found none of these.** Four files did. The tests were not weak —
+they were exhaustive about the inputs they had, and every one of these bugs
+lived in the gap between what the fixtures represented and what the PDB
+contains.
