@@ -8195,3 +8195,44 @@ decoration with arrows:    strand arrows are drawn by the cartoon itself
 ```
 
 1,029 tests green; `ci.sh` green; 40 Phase 4 checks.
+
+## 2026-11-19 — `with 2 Å carve` did nothing
+
+§3: *"surface clipped to a selection's neighbourhood — **the most common
+surface idiom in med-chem figures**"*. §10 lists it in **v1**.
+
+`with 2 Å carve around the ligand` parsed and round-tripped, target and all.
+The scene recorded neither the radius nor what to carve around.
+
+```
+carve     the protein to 6.0 Å around the ligand · 180348 → 8472 triangles
+```
+
+The surface is now clipped to the ATP site, with the ligand's yellow carbons
+visible in the pocket.
+
+#### Three decisions
+
+**Clipped after meshing, not by shrinking the field.** Carving the field would
+round the cut edge into a new surface that does not exist — and a med-chem
+figure is read for exactly that edge.
+
+**All three vertices must be inside.** Keeping a triangle with one vertex
+inside leaves a ragged fringe reaching out of the carved region, which reads as
+surface that is there. The whole point of carving is to say what is near the
+ligand.
+
+**A degenerate carve is a no-op, not an erasure.** `with 0 Å carve` must not
+silently produce an empty figure.
+
+#### And the message reported the wrong number
+
+The first version printed `88106 → 88106 vertices`. Carving drops **faces** and
+leaves the vertex array alone, so a vertex count reports no change — it read as
+a no-op on a carve that had removed 95% of the surface. Triangles now: 180,348
+→ 8,472.
+
+That is the third statistic today that was true and read as its opposite, after
+`raymarch`'s "0 rays" and the cartoon's "0 pixels covered".
+
+1,033 tests green; `ci.sh` green; 41 Phase 4 checks.

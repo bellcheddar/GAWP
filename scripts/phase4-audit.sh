@@ -74,6 +74,15 @@ colour them in deep red
 export at 1200x900 as png
 S
 
+cat > "$T/carve.gawp" <<'S'
+load 1atp
+hide water
+show the protein as surface with 6 Å carve around the ligand
+show the ligand as sticks with yellow carbons
+look at the ligand
+export at 1200x900 as png
+S
+
 cat > "$T/outl.gawp" <<'S'
 load 1ubq
 hide water
@@ -260,6 +269,11 @@ export at 1200x900 as png
 S
 # §12.2's `show both as cartoon`. `both` threw as an unbuilt session noun, and
 # §5's defaults then overrode the style the script DID state.
+# §3's `with N Å carve` — "the most common surface idiom in med-chem figures",
+# a v1 item that parsed WITH its target and recorded neither radius nor target.
+check 3    "a surface carves to its target" "→ 8472 triangles" \
+  $G run "$T/carve.gawp" --export nature-single --out "$T/carve.png"
+
 # §3's `with outlines` — a v1 item that parsed, round-tripped, and produced a
 # pixel-identical figure. Six decorations were silent no-ops.
 check 3    "with outlines draws cel-shaded edges" "edge pixels" \

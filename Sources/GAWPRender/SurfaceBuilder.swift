@@ -149,6 +149,46 @@ public enum SurfaceBuilder {
     /// `show the protein as surface` surfaces the protein and not the waters
     /// around it — which is the usual request, and surfacing the waters would
     /// bury the molecule in a shell of unrelated blobs.
+    /// Clips a mesh to the neighbourhood of a set of points.
+    ///
+    /// §3's `with 2 Å carve` — *"surface clipped to a selection's
+    /// neighbourhood, the most common surface idiom in med-chem figures"*.
+    ///
+    /// A TRIANGLE survives only if ALL THREE vertices are inside. Keeping a
+    /// triangle with one vertex inside would leave a ragged fringe reaching
+    /// out of the carved region, which reads as surface that is there — and
+    /// the whole point of carving is to say what is near the ligand.
+    public static func carve(_ mesh: InterleavedMesh,
+                             to points: [SIMD3<Float>],
+                             within radius: Float) -> InterleavedMesh {
+        guard !points.isEmpty, radius > 0 else { return mesh }
+        let r2 = radius * radius
+        let stride = 8
+        let vertexCount = mesh.vertices.count / stride
+        var inside = [Bool](repeating: false, count: vertexCount)
+        for v in 0..<vertexCount {
+            let o = v * stride
+            let p = SIMD3(mesh.vertices[o], mesh.vertices[o + 1],
+                          mesh.vertices[o + 2])
+            for q in points where simd_length_squared(p - q) <= r2 {
+                inside[v] = true
+                break
+            }
+        }
+        var out = InterleavedMesh()
+        out.vertices = mesh.vertices
+        var i = 0
+        while i + 2 < mesh.indices.count {
+            let a = Int(mesh.indices[i]), b = Int(mesh.indices[i + 1])
+            let c = Int(mesh.indices[i + 2])
+            i += 3
+            guard a < inside.count, b < inside.count, c < inside.count,
+                  inside[a], inside[b], inside[c] else { continue }
+            out.indices.append(contentsOf: [UInt32(a), UInt32(b), UInt32(c)])
+        }
+        return out
+    }
+
     public static func mesh(for structure: Structure,
                             atoms: [Int],
                             parameters: Parameters = Parameters(),

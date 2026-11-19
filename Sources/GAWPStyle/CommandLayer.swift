@@ -98,6 +98,13 @@ public struct SceneState: Sendable {
     /// figure was pixel-identical.
     public private(set) var decorations: [String: Set<String>] = [:]
 
+    /// `with 2 Å carve around the ligand` — the radius and what to carve to.
+    ///
+    /// §3: *"surface clipped to a selection's neighbourhood — the most common
+    /// surface idiom in med-chem figures"*. The decoration parsed with its
+    /// target and the scene never recorded either.
+    public private(set) var carve: [String: (radius: Float, around: String)] = [:]
+
     /// Transparency per selection, 0 (opaque) to 1 (invisible).
     ///
     /// `STYLE.md` §10 lists transparency in **v1** and §12.1 opens with
@@ -245,6 +252,19 @@ public struct SceneState: Sendable {
                 let word = m.canonical
                     .replacingOccurrences(of: "with ", with: "")
                 decorations[key, default: []].insert(word)
+                // `2 Å carve around the ligand` → radius 2, around the ligand.
+                if word.contains("carve") {
+                    let parts = word.components(separatedBy: " carve")
+                    let radius = Float(parts[0]
+                        .replacingOccurrences(of: " Å", with: "")
+                        .trimmingCharacters(in: .whitespaces)) ?? 0
+                    var around = parts.count > 1
+                        ? parts[1].trimmingCharacters(in: .whitespaces) : ""
+                    if around.hasPrefix("around ") {
+                        around = String(around.dropFirst(7))
+                    }
+                    if radius > 0 { carve[key] = (radius, around) }
+                }
             }
             if let m = s.modifiers.first(where: { $0.kind == .withDecoration }),
                m.canonical.hasSuffix(" carbons") {

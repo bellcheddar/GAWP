@@ -421,8 +421,42 @@ public enum SceneRenderer {
                            + "\(sdf.storedBytes / 1024) KB — raymarched")
                 }
             case .mesh:
-                let mesh = SurfaceBuilder.mesh(for: structure, atoms: surfaced,
+                var mesh = SurfaceBuilder.mesh(for: structure, atoms: surfaced,
                                                colourFor: { _ in surfaceColour })
+                // `with 2 Å carve around the ligand` — §3's med-chem idiom.
+                //
+                // Clipped AFTER meshing rather than by shrinking the field,
+                // because the surface must keep its shape where it survives:
+                // carving the field would round the cut edge into a new
+                // surface that does not exist, and a med-chem figure is read
+                // for exactly that edge.
+                for (key, c) in scene.carve where surfaceKeys[key] != nil {
+                    guard !c.around.isEmpty else {
+                        notify("carve     \(key): `with \(c.radius) Å carve` "
+                               + "names nothing to carve around — say "
+                               + "`around <selection>`")
+                        continue
+                    }
+                    guard let target = atoms(of: c.around) else {
+                        notify("carve     \(c.around): "
+                               + (failure(of: c.around) ?? "selects nothing"))
+                        continue
+                    }
+                    // TRIANGLES, not vertices: carving drops faces and
+                    // leaves the vertex array alone, so a vertex count
+                    // reports no change and reads as a no-op.
+                    let before = mesh.indices.count / 3
+                    mesh = SurfaceBuilder.carve(
+                        mesh, to: target.atomIndices.map {
+                            SIMD3(structure.atoms.x[$0],
+                                  structure.atoms.y[$0],
+                                  structure.atoms.z[$0])
+                        }, within: c.radius)
+                    notify(String(format:
+                        "carve     %@ to %.1f Å around %@ · %d → %d triangles",
+                        key, c.radius, c.around, before,
+                        mesh.indices.count / 3))
+                }
                 if mesh.vertexCount > 0,
                    let m = try? RibbonMesh(device: device),
                    m.upload(vertices: mesh.vertices, indices: mesh.indices) {
