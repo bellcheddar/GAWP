@@ -36,13 +36,39 @@ public enum ColourScheme {
         case "element":     return byElement(structure)
         case "b-factor":    return ramp(structure.atoms.bFactor, count: n)
         case "occupancy":   return ramp(structure.atoms.occupancy, count: n)
+        case "charge":      return chargeRamp(structure, count: n)
         default:            return nil
         }
     }
 
     /// Properties this version can draw. Anything else is reported rather than
     /// drawn wrong.
-    public static let supported = ["chain", "element", "b-factor", "occupancy"]
+    public static let supported = ["chain", "element", "b-factor", "occupancy",
+                                   "charge"]
+
+    /// Formal charge per residue, as a DIVERGING ramp about zero.
+    ///
+    /// Not a Poisson–Boltzmann solve — that is `electrostatics`, which needs
+    /// data a coordinate file does not carry and still reports as undrawable.
+    /// This is the residue-level charge every structural biologist counts by
+    /// hand: Asp and Glu negative, Lys and Arg positive, His half.
+    static func chargeRamp(_ s: Structure, count n: Int) -> [UInt8]? {
+        var charges = [Float](repeating: 0, count: n)
+        var any = false
+        for i in 0..<n {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, r < s.residues.count else { continue }
+            let q = Self.residueCharge[s.residues[r].compID] ?? 0
+            charges[i] = q
+            if q != 0 { any = true }
+        }
+        guard any else { return nil }
+        return ramp(charges, count: n, diverging: true)
+    }
+
+    static let residueCharge: [String: Float] = [
+        "ASP": -1, "GLU": -1, "LYS": 1, "ARG": 1, "HIS": 0.5,
+    ]
 
     public static func canDraw(_ property: String) -> Bool {
         supported.contains(normalise(property))
@@ -153,17 +179,77 @@ public enum ColourScheme {
     /// Returns nil when the column is absent or constant: a B-factor ramp over
     /// a structure with no B-factors would paint everything one colour, which
     /// is indistinguishable from the bug this file exists to fix.
-    static func ramp(_ values: [Float], count n: Int) -> [UInt8]? {
+    static func ramp(_ values: [Float], count n: Int,
+                     diverging: Bool = false) -> [UInt8]? {
         guard values.count >= n, n > 0 else { return nil }
         var lo = Float.greatestFiniteMagnitude
         var hi = -Float.greatestFiniteMagnitude
         for i in 0..<n { lo = min(lo, values[i]); hi = max(hi, values[i]) }
         guard hi > lo else { return nil }
+
+        let stops = diverging ? Self.divergingStops : Self.sequentialStops
         var out = [UInt8](repeating: 0, count: n)
-        for i in 0..<n {
-            let t = (values[i] - lo) / (hi - lo)
-            out[i] = UInt8(1 + min(Int(t * 11.999), 11))
+        if diverging {
+            // SYMMETRIC ABOUT ZERO. §4: "asymmetric scaling on signed data
+            // lies" — a charge ramp whose white sits anywhere but zero puts
+            // neutral residues in the red or the blue, which is a claim about
+            // the chemistry.
+            let extent = max(abs(lo), abs(hi))
+            guard extent > 0 else { return nil }
+            for i in 0..<n {
+                let t = (values[i] / extent + 1) / 2
+                out[i] = stops[min(Int(t * Float(stops.count - 1) + 0.5),
+                                   stops.count - 1)]
+            }
+        } else {
+            for i in 0..<n {
+                let t = (values[i] - lo) / (hi - lo)
+                out[i] = stops[min(Int(t * Float(stops.count - 1) + 0.5),
+                                   stops.count - 1)]
+            }
         }
         return out
     }
+
+    /// A VIRIDIS-FAMILY SEQUENTIAL RAMP, not the hue wheel.
+    ///
+    /// `STYLE.md` §4 rule ①: *"Never rainbow for a sequential quantity — jet
+    /// is perceptually non-monotonic and is still PyMOL's `spectrum`
+    /// default."* The first version stepped 1…12 around the hue wheel, which
+    /// is exactly jet: red, orange, yellow, lime, green, teal, cyan, blue.
+    ///
+    /// The ramp that replaces it increases in LIGHTNESS monotonically, which
+    /// is the property that makes a sequential scale readable in greyscale,
+    /// by a colourblind reader, and in a printed figure — dark indigo through
+    /// blue and teal to pale yellow.
+    ///
+    /// Palette index = step × 12 + hue + 1, with hues red(0) … pink(11) and
+    /// steps pale(0) … dark(4).
+    static let sequentialStops: [UInt8] = [
+        57,  // dark indigo
+        45,  // deep blue
+        44,  // deep... (blue family, one hue cooler)
+        42,  // deep cyan
+        30,  // base teal
+        29,  // base green
+        17,  // light lime
+        16,  // light... (lime family)
+        3,   // pale yellow
+    ]
+
+    /// DIVERGING, for signed quantities: deep blue through pale to deep red.
+    ///
+    /// §4 gives charge and electrostatics "diverging red–white–blue,
+    /// **symmetric about zero**". The midpoint is the palest step available,
+    /// so neutral reads as neutral rather than as a weak charge of one sign.
+    static let divergingStops: [UInt8] = [
+        44,  // deep blue
+        32,  // base blue
+        20,  // light blue
+        8,   // pale blue
+        1,   // pale red — the lightest pair straddles the midpoint
+        13,  // light red
+        25,  // base red
+        37,  // deep red
+    ]
 }

@@ -6238,3 +6238,44 @@ today. It is that **looking is not enough when you do not know what the right
 answer looks like.** I checked that four subunits were present, because that was
 the claim under test, and did not ask whether two colours were distinguishable —
 because nothing had told me yet that they should have been three bugs apart.
+
+## 2026-11-18 — The ramp was jet, and the spec forbids jet by name
+
+`STYLE.md` §4 rule ①:
+
+> **Sequential for magnitude, diverging for signed, categorical for identity.**
+> Never rainbow for a sequential quantity — jet is perceptually non-monotonic
+> and is *still* PyMOL's `spectrum` default.
+
+And the table gives B-factor "sequential, **viridis family**".
+
+My `ramp` stepped 1 to 12 around the hue wheel: red, orange, yellow, lime,
+green, teal, cyan, blue. **That is jet.** The spec named the thing not to do and
+the implementation did it.
+
+It passed its tests, because the tests asked whether a ramp produced more than
+one colour and whether a constant column was refused — both true of jet.
+
+`figures/g4_1ubq_bfactor_rainbow.png` against
+`figures/g4_1ubq_bfactor_viridis.png`: a pastel cycle becomes dark indigo
+through blue and teal to green, with ubiquitin's mobile C-terminal tail the
+lightest thing in the frame.
+
+**Monotonic lightness is the property that matters**, and it is now asserted
+directly: every stop at least as light as the one before, spanning more than 0.4
+in OKLab L. A ramp that rises monotonically across a tenth of the range is
+monotonic and useless, so the span is asserted too.
+
+#### And charge, which §4 also specifies
+
+"Diverging red–white–blue, **symmetric about zero**", because *"asymmetric
+scaling on signed data lies"*. A min-max ramp over charges from −2 to +6 puts
+zero a quarter of the way up and colours neutral residues as negative — a claim
+about the chemistry, made by arithmetic.
+
+`colour by charge` now works, at the residue level a structural biologist counts
+by hand: Asp and Glu negative, Lys and Arg positive, His half. It is **not** a
+Poisson–Boltzmann solve — that is `electrostatics`, which needs data a
+coordinate file does not carry and still reports as undrawable.
+
+878 tests green; `ci.sh` green.

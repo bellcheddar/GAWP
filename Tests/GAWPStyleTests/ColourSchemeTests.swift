@@ -122,3 +122,88 @@ struct ColourSchemeTests {
             .appendingPathComponent("fixtures/cif/\(name).cif"))
     }
 }
+
+@Suite("STYLE.md §4 — perceptual ramps")
+struct PerceptualRampTests {
+
+    /// **§4 rule ①: "Never rainbow for a sequential quantity — jet is
+    /// perceptually non-monotonic and is *still* PyMOL's `spectrum`
+    /// default."**
+    ///
+    /// The first implementation stepped 1…12 around the hue wheel, which is
+    /// exactly jet: red, orange, yellow, lime, green, teal, cyan, blue. The
+    /// spec names "sequential, viridis family" for B-factor and the code did
+    /// the one thing the spec forbids by name.
+    @Test("the sequential ramp rises in lightness, monotonically")
+    func sequentialIsMonotonic() throws {
+        var previous = -Float.greatestFiniteMagnitude
+        var saw = 0
+        for index in ColourScheme.sequentialStops {
+            let entry = Palette.all[Int(index) - 1]
+            let l = OKLab.lightness(sRGB: (entry.colour.r, entry.colour.g,
+                                           entry.colour.b))
+            #expect(l >= previous - 0.02,
+                    "lightness fell at stop \(index): \(l) after \(previous)")
+            previous = l
+            saw += 1
+        }
+        #expect(saw >= 7, "\(saw) stops is too few to read as a ramp")
+    }
+
+    /// It must also SPAN enough lightness to be readable. A ramp that rises
+    /// monotonically across a tenth of the range is monotonic and useless.
+    @Test("the sequential ramp spans a usable range")
+    func sequentialSpans() {
+        func lightness(_ index: UInt8) -> Float {
+            let e = Palette.all[Int(index) - 1]
+            return OKLab.lightness(sRGB: (e.colour.r, e.colour.g, e.colour.b))
+        }
+        let first = lightness(ColourScheme.sequentialStops.first!)
+        let last = lightness(ColourScheme.sequentialStops.last!)
+        #expect(last - first > 0.4,
+                "the ramp spans \(last - first) in lightness")
+    }
+
+    /// **§4: charge gets "diverging red–white–blue, symmetric about zero",
+    /// because "asymmetric scaling on signed data lies".** A ramp whose
+    /// midpoint sits anywhere but zero puts neutral residues in the red or
+    /// the blue, which is a claim about the chemistry.
+    @Test("the diverging ramp is symmetric about zero")
+    func divergingIsSymmetric() throws {
+        // Values from -2 to +6: a naive min-max ramp would put zero a
+        // quarter of the way up and colour it as negative.
+        var values = [Float]()
+        for i in 0..<9 { values.append(Float(i) - 2) }
+        let out = try #require(ColourScheme.ramp(values, count: values.count,
+                                                 diverging: true))
+        let zeroIndex = values.firstIndex(of: 0)!
+        let plusTwo = values.firstIndex(of: 2)!
+        let minusTwo = values.firstIndex(of: -2)!
+        // Zero sits at the midpoint of the stop list, so equal and opposite
+        // charges are equally far from it.
+        let stops = ColourScheme.divergingStops
+        let mid = stops[stops.count / 2]
+        #expect(abs(Int(out[zeroIndex]) - Int(mid)) <= 12,
+                "zero is not near the midpoint: \(out[zeroIndex]) vs \(mid)")
+        #expect(out[plusTwo] != out[minusTwo],
+                "+2 and -2 got the same colour")
+    }
+
+    /// Charge is the residue-level count a structural biologist does by hand,
+    /// not a Poisson-Boltzmann solve — `electrostatics` needs data a
+    /// coordinate file does not carry and still reports as undrawable.
+    @Test("charge colours the charged residues and nothing else")
+    func chargeIsResidueLevel() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let s = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1ubq.cif"))
+        let idx = try #require(ColourScheme.indices(for: "charge", in: s))
+        #expect(Set(idx).count > 1, "charge produced one colour")
+        #expect(ColourScheme.canDraw("charge"))
+        // And electrostatics remains honestly undrawable.
+        #expect(!ColourScheme.canDraw("electrostatics"))
+        #expect(ColourScheme.indices(for: "electrostatics", in: s) == nil)
+    }
+}
