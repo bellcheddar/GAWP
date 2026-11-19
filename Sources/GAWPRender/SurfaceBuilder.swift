@@ -9,6 +9,32 @@ import Foundation
 import GAWPData
 import simd
 
+/// `SurfaceMesh` in `RibbonMesh`'s vertex layout: interleaved float4
+/// (position.xyz, colourIndex) + float4 (normal.xyz, 0).
+///
+/// Sharing that layout is what lets a surface use the ribbon's pipeline with
+/// no new shader; the mesher is free to keep its own natural
+/// positions/normals/indices form.
+public struct InterleavedMesh: Sendable {
+    public var vertices: [Float] = []
+    public var indices: [UInt32] = []
+    public var vertexCount: Int { vertices.count / 8 }
+    public var triangleCount: Int { indices.count / 3 }
+
+    public init() {}
+
+    public init(_ mesh: SurfaceMesh, colourFor: (SIMD3<Float>) -> UInt8) {
+        indices = mesh.indices
+        vertices.reserveCapacity(mesh.positions.count * 8)
+        for (i, p) in mesh.positions.enumerated() {
+            let n = i < mesh.normals.count ? mesh.normals[i]
+                                           : SIMD3<Float>(0, 1, 0)
+            vertices.append(contentsOf: [p.x, p.y, p.z, Float(colourFor(p)),
+                                         n.x, n.y, n.z, 0])
+        }
+    }
+}
+
 public enum SurfaceBuilder {
 
     /// §3's three draggable parameters, with the defaults a structural
@@ -52,8 +78,8 @@ public enum SurfaceBuilder {
                             atoms: [Int],
                             parameters: Parameters = Parameters(),
                             colourFor: (SIMD3<Float>) -> UInt8 = { _ in 0 })
-        -> SurfaceNets.Mesh {
-        guard !atoms.isEmpty else { return SurfaceNets.Mesh() }
+        -> InterleavedMesh {
+        guard !atoms.isEmpty else { return InterleavedMesh() }
         var positions: [SIMD3<Float>] = []
         var radii: [Float] = []
         positions.reserveCapacity(atoms.count)
@@ -67,7 +93,7 @@ public enum SurfaceBuilder {
             // pocket they are touching.
             radii.append(Element.radius(z: t.elementZ[i]))
         }
-        guard !positions.isEmpty else { return SurfaceNets.Mesh() }
+        guard !positions.isEmpty else { return InterleavedMesh() }
 
         // The origin is placed at the atoms' lower corner, less the probe and
         // one brick of margin. Starting at the world origin instead would make
@@ -153,9 +179,22 @@ public enum SurfaceBuilder {
             // exists to prevent.
             guard SolventExcluded.apply(to: &sdf,
                                         probeRadius: parameters.probeRadius)
-            else { return SurfaceNets.Mesh() }
+            else { return InterleavedMesh() }
         }
-        return SurfaceNets.build(sdf, isoLevel: parameters.contour,
-                                 colourFor: colourFor)
+        // THROUGH THE MESHER THAT ALREADY EXISTED.
+        //
+        // I wrote a second one. `MarchingCubes.swift` was already here — 201
+        // lines, tested, with a `MeshRequest` type that restricts meshing to
+        // export — and I argued at length for surface nets over marching
+        // cubes without opening it. It implements **surface nets**: "Average
+        // the edge crossings — the Surface Nets vertex." Same algorithm,
+        // different file, and the file name says the opposite of what it does.
+        //
+        // One implementation, as with SceneRenderer, and for the same reason:
+        // this project's whole claim is that the figure matches the script,
+        // and two meshers are two surfaces.
+        let mesh = MarchingCubes.mesh(
+            sdf, MeshRequest(isoLevel: parameters.contour))
+        return InterleavedMesh(mesh, colourFor: colourFor)
     }
 }

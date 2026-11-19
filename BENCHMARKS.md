@@ -5446,3 +5446,52 @@ to parse. The grammar has no conjunction and statements are one per line, which
 is a limit rather than a bug — but worth knowing before writing a script.
 
 807 tests green; `ci.sh` green.
+
+## 2026-11-18 — I wrote a mesher that already existed
+
+Checking my surface work against `BUILD.md`'s Phase 4 task list found
+`MarchingCubes.swift`: **201 lines, already in the repository, already tested**,
+with a `MeshRequest` type that restricts meshing to export.
+
+I argued at length for surface nets over marching cubes — the 256-entry edge
+table, the 256×16 triangle table, one wrong entry making holes that appear only
+on some molecules — **without opening the file.** It has no tables. Its own
+comment reads *"Average the edge crossings — the Surface Nets vertex."* It is
+surface nets. The file name says the opposite of what it does, and I reinvented
+it anyway.
+
+This is the duplication I had just spent the previous commit removing, created
+in the same session, for the same reason: **I did not look.**
+
+`SurfaceNets.swift` is deleted. `SurfaceBuilder` goes through the existing
+mesher, and `InterleavedMesh` adapts its positions/normals/indices into
+`RibbonMesh`'s layout so a surface still needs no new shader. Costs 0.39 s
+against my 0.14 s for 1UBQ, because the existing mesher samples trilinearly and
+supports `carve`, which mine did not.
+
+#### And task 4.1 is not what the record says
+
+`BUILD.md` task 4.1 is "Sparse bricked SDF surfaces, **raymarched**", accepted
+on "probe/carve are uniforms; surface visible during drag; only affected bricks
+recompute". Its `BENCHMARKS.md` entry opens: *"So there is no mesh — a signed
+distance field over occupied space only, raymarched."*
+
+**No raymarcher exists.** The data structure, the LOD policy, the
+`requiresRecompute` contract and the invalidation count were all built and
+tested; nothing ever drew the field. That is what my audit found when
+`SDFSurface` turned up with no renderer integration.
+
+So the honest state:
+
+| | status |
+|---|---|
+| 4.2 — mesh on export only | **done**, and was done before today |
+| 4.1 — raymarched, interactive | **not built** |
+
+Surfaces are export-quality and **not interactive**: 0.39 s for ubiquitin, 1.1 s
+for a GPCR. §3's opening line — *"regenerates during drag is only achievable by
+never building a display mesh"* — is a claim the build does not yet meet, and
+the app currently meets it by building a mesh, which is the approach §3 rules
+out.
+
+807 tests green; `ci.sh` green.

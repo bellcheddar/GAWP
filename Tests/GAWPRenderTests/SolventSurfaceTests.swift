@@ -26,15 +26,13 @@ struct SurfaceNetsTests {
         for k in sdf.bricks.keys {
             sdf.compute(k, positions: [centre], radii: [1.70], probeRadius: 1.4)
         }
-        let mesh = SurfaceNets.build(sdf)
-        #expect(mesh.vertexCount > 200, "\(mesh.vertexCount) vertices")
+        let mesh = MarchingCubes.mesh(sdf, MeshRequest())
+        #expect(mesh.positions.count > 200, "\(mesh.positions.count) vertices")
         #expect(mesh.triangleCount > 300, "\(mesh.triangleCount) triangles")
 
         let expected: Float = 1.70 + 1.4
         var worst: Float = 0
-        for v in stride(from: 0, to: mesh.vertices.count, by: 8) {
-            let p = SIMD3(mesh.vertices[v], mesh.vertices[v+1],
-                          mesh.vertices[v+2])
+        for p in mesh.positions {
             worst = max(worst, abs(simd_length(p - centre) - expected))
         }
         // Within one voxel: surface nets places a vertex at the centroid of a
@@ -54,14 +52,12 @@ struct SurfaceNetsTests {
         for k in sdf.bricks.keys {
             sdf.compute(k, positions: [centre], radii: [1.70], probeRadius: 1.4)
         }
-        let mesh = SurfaceNets.build(sdf)
+        let mesh = MarchingCubes.mesh(sdf, MeshRequest())
         var inward = 0
-        for v in stride(from: 0, to: mesh.vertices.count, by: 8) {
-            let p = SIMD3(mesh.vertices[v], mesh.vertices[v+1],
-                          mesh.vertices[v+2])
-            let n = SIMD3(mesh.vertices[v+4], mesh.vertices[v+5],
-                          mesh.vertices[v+6])
-            if simd_dot(simd_normalize(p - centre), n) < 0 { inward += 1 }
+        for (i, p) in mesh.positions.enumerated() where i < mesh.normals.count {
+            if simd_dot(simd_normalize(p - centre), mesh.normals[i]) < 0 {
+                inward += 1
+            }
         }
         #expect(inward == 0, "\(inward) normals point inward")
     }
@@ -81,7 +77,7 @@ struct SurfaceNetsTests {
                 sdf.compute(k, positions: [a, b], radii: [1.7, 1.7],
                             probeRadius: 1.4)
             }
-            return SurfaceNets.build(sdf).vertexCount
+            return MarchingCubes.mesh(sdf, MeshRequest()).positions.count
         }
         // Bonded distance: one merged surface, so FEWER vertices than two
         // separate shells of the same atoms.
@@ -145,13 +141,9 @@ struct SolventExcludedTests {
             if excluded {
                 _ = SolventExcluded.apply(to: &sdf, probeRadius: 1.4)
             }
-            let mesh = SurfaceNets.build(sdf)
+            let mesh = MarchingCubes.mesh(sdf, MeshRequest())
             var sum: Float = 0, n: Float = 0
-            for v in stride(from: 0, to: mesh.vertices.count, by: 8) {
-                sum += simd_length(SIMD3(mesh.vertices[v], mesh.vertices[v+1],
-                                         mesh.vertices[v+2]))
-                n += 1
-            }
+            for p in mesh.positions { sum += simd_length(p); n += 1 }
             return n > 0 ? sum / n : 0
         }
         let accessible = radius(excluded: false)
