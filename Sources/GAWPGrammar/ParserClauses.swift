@@ -370,8 +370,19 @@ extension Parser {
                     let name = try consumeName()
                     out.append(Modifier(kind: .asName, canonical: "as \(name)",
                                         operands: [name]))
+                } else if verb == .export, let f = matchFormat() {
+                    // §4: `export [at WxH] [as FORMAT]`. The clause was
+                    // specified and unparsed — `as` always meant a style, so
+                    // `export as png` failed with "Expected a style, found
+                    // png". FORMAT is nowhere defined in GRAMMAR.md, which is
+                    // why it was never built; the vocabulary is recorded in
+                    // the §14 decision log rather than invented here silently.
+                    out.append(Modifier(kind: .asName, canonical: "as \(f)",
+                                        operands: [f]))
                 } else {
-                    throw GrammarError.expected("a style", got: cur?.raw ?? "end")
+                    throw GrammarError.expected(
+                        verb == .export ? "a format" : "a style",
+                        got: cur?.raw ?? "end")
                 }
             case "in", "bare-colour":
                 if head == "in" { i += 1 }
@@ -558,6 +569,22 @@ extension Parser {
         return Modifier(kind: .withDecoration,
                         canonical: "with \(colour) \(dec)",
                         operands: [colour, dec])
+    }
+
+    /// Figure formats for `export [at WxH] [as FORMAT]`.
+    ///
+    /// GRAMMAR.md §4 specifies the clause and defines no FORMAT production,
+    /// which is why it was never implemented. The vocabulary is the figure
+    /// formats the specs themselves name — PNG and PDF — plus the two a
+    /// journal submission routinely asks for. Which of them the renderer can
+    /// actually WRITE is a separate question, answered loudly at export time
+    /// rather than by refusing to parse: a format the grammar cannot say is
+    /// a format a user cannot ask for, and R2 prefers a clear refusal to a
+    /// silent absence.
+    mutating func matchFormat() -> String? {
+        guard let c = cur, Vocab.formats.contains(c.lower) else { return nil }
+        i += 1
+        return c.lower
     }
 
     mutating func matchStyle() -> String? {

@@ -5317,3 +5317,41 @@ everything one colour — which is indistinguishable from the bug this whole
 entry is about.
 
 797 tests green; `ci.sh` green.
+
+### 2026-11-18 — A verb whose own documented syntax its parser rejected
+
+Auditing the thirteen verbs against what the scene models turned up `export`.
+`GRAMMAR.md` §4 specifies `export [at WxH] [as FORMAT]`, and:
+
+```
+export as png → error: Expected a style, found "png".
+```
+
+**The clause was specified and nothing parsed it.** `as` always introduced a
+style. It survived because **`FORMAT` is defined nowhere in `GRAMMAR.md`** —
+there was no production to implement, so nobody implemented one. A gap in a
+spec is quieter than a gap in code: nothing fails to compile.
+
+`FORMAT := png | pdf | svg | tiff` — the two the specs themselves name, plus
+the two a journal submission routinely asks for. Logged in §14 rather than
+invented silently, which is this repository's standing convention for
+under-specified points.
+
+**JPEG is deliberately excluded.** A lossy codec on a figure that encodes
+scientific claims is a corruption the reader cannot see — ringing around a
+ribbon edge looks like rendering, not like compression.
+
+Which formats the renderer can *write* is a separate question, answered loudly
+at export time rather than by refusing to parse: a format the grammar cannot
+say is a format a user cannot ask for.
+
+The error now names a format rather than a style — "Expected a style" on an
+export line sent the reader looking through a list that could never contain the
+answer.
+
+`call that NAME` was fine; my first test of it used the wrong syntax, not the
+parser's. Three of thirteen verbs are modelled in `SceneState` (show, hide,
+colour), which is a documented decision rather than a gap: an unmodelled effect
+is a missing feature, an unwritten line would be a broken invariant.
+
+801 tests green; `ci.sh` green.

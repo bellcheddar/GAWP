@@ -156,6 +156,9 @@ enum Vocab {
         "gray20": "grey 20%", "grey20": "grey 20%",
     ]
 
+    /// `export [as FORMAT]` — GRAMMAR.md §4. See the §14 decision log.
+    static let formats: Set<String> = ["png", "pdf", "svg", "tiff"]
+
     // MARK: Properties for `colour by` / `with <property>`
 
     static let properties: [String] = [
