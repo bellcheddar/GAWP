@@ -38,6 +38,30 @@ func executeScript(_ script: Script, to outPath: String,
             }
             loaded = try MMCIFReader().read(contentsOf: url)
             print("load      \(name) · \(loaded?.atomCount ?? 0) atoms")
+            scene.apply(statement)
+
+            // §5's DEFAULTS, written as script lines.
+            //
+            // `Defaults.appearance` has mapped chain count and
+            // predicted-ness to an appearance since Phase 2 and nothing
+            // called it, so loading an AlphaFold model showed a uniform
+            // colour — which §5 names as "the field's current systemic
+            // problem".
+            //
+            // Emitted as LINES, not applied behind the script's back: §1 is
+            // absolute that nothing changes without one, and a later line in
+            // the user's own script simply overrides them, which is exactly
+            // how a default should behave.
+            if let s = loaded {
+                for line in Defaults.scriptLines(
+                    chainCount: LoadDefaults.polymerChainCount(s),
+                    isPredicted: LoadDefaults.looksPredicted(s)) {
+                    guard let parsed = try? Canon.parse(line) else { continue }
+                    scene.apply(parsed)
+                    print("default   \(line)")
+                }
+            }
+            continue
         }
         scene.apply(statement)
     }
@@ -171,6 +195,40 @@ func executeScript(_ script: Script, to outPath: String,
     try RasterExport.writePNG(frame, dpi: plan.dpi, to: outPath)
     print("wrote     \(outPath)  \(plan.pixelWidth)×\(height) "
           + "at \(plan.dpi) dpi · spec \(stamp.version)")
+}
+
+enum LoadDefaults {
+    /// Distinct author chains carrying a polymer.
+    ///
+    /// Author chains, not asym units: a glycoprotein has one asym unit per
+    /// sugar, and §5's "multiple chains" means the chains a reader can see.
+    static func polymerChainCount(_ s: Structure) -> Int {
+        var ids = Set<String>()
+        for r in s.residues where r.isObserved {
+            guard let e = s.entities[r.entityID], e.type == .polymer else {
+                continue
+            }
+            let c = r.chainIndex
+            guard c >= 0, c < s.chains.count else { continue }
+            ids.insert(s.chains[c].authAsymID)
+        }
+        return max(ids.count, 1)
+    }
+
+    /// Whether this is a predicted model, FROM THE FILE.
+    ///
+    /// The first version guessed from the B-factor range — 0…100 with values
+    /// above 90 — and fired on haemoglobin, a 1983 crystal structure, because
+    /// B-factors of 60–100 Å² are entirely ordinary in a flexible loop. I had
+    /// even written that `exptl.method` "would settle it outright" rather
+    /// than reading it.
+    ///
+    /// AlphaFold and Boltz files carry no `exptl` block at all, so an absent
+    /// method counts as predicted: a file that states no experiment was not
+    /// an experiment, and a real deposition always states one.
+    static func looksPredicted(_ s: Structure) -> Bool {
+        s.method.isPredicted
+    }
 }
 
 /// Resolves an accession against the committed fixtures.

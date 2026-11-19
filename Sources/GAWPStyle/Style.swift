@@ -265,6 +265,40 @@ public enum Defaults {
         return Appearance(style: .cartoon, colour: nil, ramp: Ramps.categorical)
     }
 
+    /// The default statements a `load` should write into the script.
+    ///
+    /// **§5's defaults were implemented and never applied.** `Defaults
+    /// .appearance` has mapped chain count and predicted-ness to an
+    /// appearance since Phase 2, and nothing called it — so loading an
+    /// AlphaFold model showed a uniform colour, which §5 calls out by name:
+    /// *"A uniform colour invites over-trust, the field's current systemic
+    /// problem."*
+    ///
+    /// They are emitted as SCRIPT LINES rather than applied behind the
+    /// script's back. §1 is absolute that nothing changes without a line, and
+    /// a default that bypassed it would be invisible state — the figure would
+    /// differ from the script, which is the one thing this project cannot
+    /// allow. Written as lines, a default is visible, overridable by a later
+    /// line, and part of the record a reviewer gets.
+    public static func scriptLines(chainCount: Int,
+                                   isPredicted: Bool) -> [String] {
+        let look = appearance(chainCount: chainCount, isPredicted: isPredicted)
+        var lines = ["show the protein as \(look.style.rawValue)"]
+        if isPredicted {
+            lines.append("colour the protein by pLDDT")
+        } else if chainCount > 1 {
+            lines.append("colour the protein by chain")
+        } else if look.colour != nil {
+            // §5: "single chain | LIGHT GREY cartoon". Written literally,
+            // because `Palette.all` is the twelve chromatic hues and holds no
+            // greys at all — a reverse lookup through it matched the spec's
+            // grey to a LIGHT GREEN, and emitted that as the default for
+            // every monomer.
+            lines.append("colour the protein in light grey")
+        }
+        return lines
+    }
+
     /// A ligand is element-coloured with a distinct carbon — not a fixed
     /// green. `STYLE.md` §4: carbon takes the object's theme colour, so a
     /// ligand reads as belonging to its structure.

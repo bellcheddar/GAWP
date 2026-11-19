@@ -40,6 +40,8 @@ public enum ColourScheme {
         case "occupancy":
             return ramp(structure.atoms.occupancy, count: n, range: range)
         case "charge":      return chargeRamp(structure, count: n)
+        case "plddt":       return banded(structure.atoms.bFactor, count: n,
+                                          ramp: Ramps.pLDDT)
         default:            return nil
         }
     }
@@ -47,7 +49,32 @@ public enum ColourScheme {
     /// Properties this version can draw. Anything else is reported rather than
     /// drawn wrong.
     public static let supported = ["chain", "element", "b-factor", "occupancy",
-                                   "charge"]
+                                   "charge", "plddt"]
+
+    /// A BANDED ramp — pLDDT's four AlphaFold bins, not a continuous scale.
+    ///
+    /// `STYLE.md` §4: the AlphaFold colours and the AlphaFold cut points,
+    /// *"read instantly by everyone; deviating is harmful"*. A band is a hard
+    /// edge on purpose: 89 and 91 mean different things about whether to
+    /// believe a loop, and a smooth ramp between them hides exactly that.
+    ///
+    /// pLDDT lives in the B-factor column of a predicted model, which is why
+    /// this needs no new data — and why it must only be offered when the file
+    /// IS a prediction. A crystal structure's B-factors in these bands would
+    /// be meaningless, so `load` asks for pLDDT only when `exptl.method` says
+    /// the model was computed.
+    static func banded(_ values: [Float], count n: Int,
+                       ramp: Ramp) -> [UInt8]? {
+        guard values.count >= n, n > 0, !ramp.bands.isEmpty else { return nil }
+        var out = [UInt8](repeating: 0, count: n)
+        for i in 0..<n {
+            let v = values[i]
+            let band = ramp.bands.first { v >= $0.lower && v < $0.upper }
+                ?? ramp.bands.last!
+            out[i] = nearestPaletteIndex(band.colour)
+        }
+        return out
+    }
 
     /// Formal charge per residue, as a DIVERGING ramp about zero.
     ///
@@ -79,7 +106,8 @@ public enum ColourScheme {
 
     static func normalise(_ p: String) -> String {
         let t = p.lowercased().trimmingCharacters(in: .whitespaces)
-        return t == "bfactor" ? "b-factor" : t
+        if t == "bfactor" { return "b-factor" }
+        return t
     }
 
     /// One hue per chain, in the order the chains first appear.

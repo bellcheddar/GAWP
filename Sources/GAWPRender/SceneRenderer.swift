@@ -113,9 +113,16 @@ public enum SceneRenderer {
             // that a reader can tell whether two figures share a scale. A
             // frozen range that never appears in the output is a freeze
             // nobody can check.
-            let scale = scene.colourRanges[key].map {
-                " over \($0.lowerBound)…\($0.upperBound) [frozen]"
-            } ?? " auto-scaled"
+            // A SCALE NOTE ONLY WHERE THERE IS A SCALE. `by element` and
+            // `by chain` are categorical — §4's "categorical for identity" —
+            // and reporting them as "auto-scaled" describes a normalisation
+            // that does not exist.
+            let categorical = ["chain", "element"].contains(
+                property.lowercased())
+            let scale = categorical ? ""
+                : scene.colourRanges[key].map {
+                    " over \($0.lowerBound)…\($0.upperBound) [frozen]"
+                } ?? " auto-scaled"
             notify("colour    by \(property) → "
                    + "\(Set(indices.prefix(total)).count) distinct over "
                    + "\(painted) atoms\(scale)")

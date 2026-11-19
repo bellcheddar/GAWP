@@ -6353,3 +6353,66 @@ I had spent two edits fixing something that was correct, and the only reason I
 stopped was running the monotonicity test instead of looking again.
 
 882 tests green; `ci.sh` green.
+
+## 2026-11-18 — §5's defaults were written and never applied
+
+The `GAWPStyle` inventory I should have taken three duplications ago lists 21
+unreached public types. `Defaults` was the first one worth opening.
+
+`Defaults.appearance(chainCount:isPredicted:)` has mapped a structure to its
+load appearance since Phase 2 — light grey cartoon for a monomer, categorical
+for a complex, **pLDDT for a predicted model** — and **nothing called it**. §5
+is unusually direct about why the last one matters:
+
+> If you load an AlphaFold or Boltz model, the first thing you should see is
+> which parts to believe. **A uniform colour invites over-trust, the field's
+> current systemic problem.**
+
+#### Emitted as script lines, not applied behind the script
+
+§1 is absolute that nothing changes without a line. A default applied silently
+would be invisible state, and the figure would differ from the script — the one
+thing this project cannot allow. So `load` now writes its defaults into the
+script:
+
+```
+load      1ubq · 660 atoms
+default   show the protein as cartoon
+default   colour the protein in light grey
+```
+
+A later line in the user's own script simply overrides them, which is how a
+default should behave and is verified: `show the protein as spheres` after a
+`load` wins.
+
+#### Three mistakes of mine, in one feature
+
+**A grey cannot be named from `Palette.all`.** It holds the twelve chromatic
+hues and no greys, so my reverse lookup matched §5's "light grey" to a **light
+green** and emitted that as the default for every monomer.
+
+**My predicted-model heuristic fired on haemoglobin.** I inferred prediction
+from the B-factor range — 0…100 with values above 90 — and a 1983 crystal
+structure matched, because B-factors of 60–100 Å² are ordinary in a flexible
+loop. I had even written in the comment that `exptl.method` "would settle it
+outright" **rather than reading it**. The reader captures it now: X-ray, cryo-EM
+and NMR are each identified, and a file with no `exptl` block at all counts as
+computed, because AlphaFold and Boltz carry none and a real deposition always
+does.
+
+**`by element` reported itself "auto-scaled".** It is categorical — §4's
+"categorical for identity" — and has no scale to normalise.
+
+#### And pLDDT, which needed no new data
+
+It lives in the B-factor column of a predicted model. `Ramps.pLDDT` already had
+AlphaFold's four bands and cut points; `colour by pLDDT` now uses them. Banded,
+not smooth, because **89 and 91 mean different things about whether to believe a
+loop** and interpolating hides exactly that.
+
+**Not verified against a real AlphaFold file.** `alphafold.ebi.ac.uk` returns
+403 to this client, so no predicted fixture is committed and the §5 predicted
+default is implemented and untested on real data. That is a gap, and it is the
+sixth fixture class.
+
+890 tests green; `ci.sh` green.

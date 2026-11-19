@@ -57,6 +57,41 @@ public enum PolymerKind: String, Sendable, Equatable {
     }
 }
 
+/// How the structure was determined, from `exptl.method`.
+///
+/// Read because a HEURISTIC was not good enough. I guessed predicted-ness from
+/// the B-factor range — 0…100 with values above 90 — and it fired on
+/// haemoglobin, a 1983 crystal structure, because B-factors of 60–100 Å² are
+/// entirely ordinary in a flexible loop. The file states the answer on one
+/// line and I had written "the reader does not capture `exptl.method`, which
+/// would settle it outright" rather than capturing it.
+public enum ExperimentalMethod: String, Sendable, Equatable {
+    case xray, electronMicroscopy, nmr, neutron, predicted, other, unknown
+
+    public init(cif: String?) {
+        let t = (cif ?? "").uppercased()
+        if t.isEmpty { self = .unknown }
+        else if t.contains("X-RAY") || t.contains("XRAY") { self = .xray }
+        else if t.contains("ELECTRON MICROSCOPY")
+                 || t.contains("ELECTRON CRYSTALLOGRAPHY") {
+            self = .electronMicroscopy
+        }
+        else if t.contains("NMR") { self = .nmr }
+        else if t.contains("NEUTRON") { self = .neutron }
+        else if t.contains("PREDICT") || t.contains("THEORETICAL") {
+            self = .predicted
+        }
+        else { self = .other }
+    }
+
+    /// Whether the model is computed rather than measured.
+    ///
+    /// AlphaFold and Boltz files carry no `exptl` block at all, so `unknown`
+    /// counts: a file that states no experiment was not an experiment. A real
+    /// deposition always states one.
+    public var isPredicted: Bool { self == .predicted || self == .unknown }
+}
+
 public struct StructureEntity: Sendable {
     public let id: String
     public let type: EntityType
@@ -209,6 +244,9 @@ public struct Structure: Sendable {
     /// Distinct `pdbx_PDB_model_num` values, ascending. One for crystallography,
     /// many for NMR ensembles and for a trajectory read as models.
     public let modelNumbers: [Int32]
+    /// From `exptl.method`. `.unknown` when the file states none, which is
+    /// what a predicted model looks like.
+    public var method: ExperimentalMethod = .unknown
 
     public var atomCount: Int { atoms.count }
     public var residueCount: Int { residues.count }

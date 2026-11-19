@@ -182,11 +182,16 @@ public struct MMCIFReader {
             }
         }
 
-        return Structure(
+        var structure = Structure(
             id: id, title: title, atoms: atoms, residues: residues, chains: chains,
             entities: entities, components: components, assemblies: assemblies,
             operations: operations, atomNames: names,
             modelNumbers: models.sorted())
+        // `exptl.method` — one line in the file, and the difference between
+        // knowing how a model was made and guessing from its B-factors.
+        structure.method = ExperimentalMethod(
+            cif: block["exptl"]?.string("method", 0))
+        return structure
     }
 
     // MARK: - categories
