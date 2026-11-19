@@ -62,6 +62,47 @@ check 1.3 "nested booleans are refused clearly" "error" \
 check 1.9 "mmCIF parses; author numbering is default" "author" \
   $G cif fixtures/cif/1ubq.cif
 
+# §4's table gives `compare STRUCT to STRUCT [by PROPERTY]` as a v1 verb form,
+# and it did nothing in a script while `gawp-cli compare` reported RMSD.
+cat > "$T/cmp.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+compare the mutant to wild type by RMSD
+hide water
+show the protein as cartoon
+export at 900x700 as png
+S
+check 1.2  "compare reports RMSD from a script" "RMSD 0.09 Å over 76 CA atoms" \
+  $G run "$T/cmp.gawp" --export nature-single --out "$T/cmp.png"
+
+# AND IT MOVES NOTHING, which is what distinguishes it from `align`: the figure
+# must be pixel-identical to not having said it at all.
+cat > "$T/plain.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+hide water
+show the protein as cartoon
+export at 900x700 as png
+S
+$G run "$T/plain.gawp" --export nature-single --out "$T/plain.png" >/dev/null 2>&1
+if python3 - "$T/cmp.png" "$T/plain.png" <<'PX'
+import struct, zlib, sys
+def idat(p):
+    d = open(p, "rb").read(); i = 8; out = b""
+    while i < len(d):
+        n = struct.unpack(">I", d[i:i+4])[0]; t = d[i+4:i+8]
+        if t == b"IDAT": out += d[i+8:i+8+n]
+        i += 12 + n
+        if t == b"IEND": break
+    return zlib.decompress(out)
+sys.exit(0 if idat(sys.argv[1]) == idat(sys.argv[2]) else 1)
+PX
+then
+  printf '  %-5s ✔ %s\n' 1.2 "compare moves no coordinates"; pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.2 "compare moved the structure"; fail=$((fail+1))
+fi
+
 # EVERY VERB EITHER ACTS OR SAYS WHY NOT. Sweeping all seventeen through a
 # script found five that parsed, did nothing and said nothing — `compare`,
 # `compute`, `sharpen`, `slice`, `unalign` — two of them (`sharpen`, `slice`)

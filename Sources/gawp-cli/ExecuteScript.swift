@@ -522,17 +522,50 @@ func executeScript(_ script: Script, to outPath: String,
         // lists it as PyMOL tell 7.
         switch statement.verb {
         case .compare:
-            // THE INVOCATION IS QUOTED EXACTLY, because my first version
-            // wrote `gawp-cli compare A.cif B.cif` and that prints the usage
-            // banner — the subcommand needs a SELECTION as its third
-            // argument. Naming a remedy without running it is the mistake
-            // `re-resolve` taught me this morning, and I made it again
-            // within the hour.
-            print("compare   \(statement.render()) NOT RUN in a script — "
-                  + "`gawp-cli compare A.cif B.cif \"the protein\"` does it "
-                  + "now (it reports RMSD and the chain pairing), and a "
-                  + "script comparison needs the Sheet workspace "
-                  + "(INTERFACE.md §3), which is not in v1", to: &stdErr)
+            // §4's table gives `compare STRUCT to STRUCT [by PROPERTY]` as a
+            // v1 verb form, and two-structure scripts are in scope — §12.2
+            // is a whole worked example of one.
+            //
+            // IT REPORTS WITHOUT MOVING ANYTHING. That is what distinguishes
+            // it from `align`: a comparison states how different two things
+            // are, and a user who wanted them superposed has `align` for it.
+            // Conflating the two would silently move coordinates on a verb
+            // whose name promises only to look.
+            //
+            // GRAMMAR.md §12's own `compare` example is in a trajectory
+            // context — frames, a pocket CNN — which is out of v1, so only
+            // the structure-to-structure form runs.
+            let names = (statement.object?.text ?? "",
+                         statement.modifiers
+                             .first { $0.kind == .toTarget }?
+                             .operands.first ?? "")
+            if let a = member(names.0, in: members),
+               let b = member(names.1, in: members) {
+                do {
+                    let al = try Aligner.align(
+                        mobile: a, named: names.0, to: b, named: names.1,
+                        by: .caAtoms)
+                    let rmsd = String(format: "%.2f", al.rmsd)
+                    let pairs = al.chainPairs
+                        .map { "\($0.mobile)→\($0.reference)" }
+                        .joined(separator: ", ")
+                    print("compare   \(statement.render())")
+                    print("compare     -> RMSD \(rmsd) Å over "
+                          + "\(al.atomPairCount) CA atoms · chains \(pairs) "
+                          + "[\(Aligner.today())] · reported only, "
+                          + "coordinates unmoved (`align` moves them)")
+                    frozenBindings += 1
+                } catch {
+                    print("compare   \(statement.render()) NOT RUN — "
+                          + "\(error)", to: &stdErr)
+                }
+            } else {
+                let loadedNames = memberOrder.joined(separator: ", ")
+                print("compare   \(statement.render()) NOT RUN — needs two "
+                      + "structures this script loaded. Loaded: "
+                      + "\(loadedNames.isEmpty ? "none" : loadedNames). "
+                      + "`load 1ubi as the mutant` names one.", to: &stdErr)
+            }
         case .compute:
             print("compute   \(statement.render()) NOT RUN — v1 computes "
                   + "secondary structure, SASA, contacts, clashes, H-bonds "

@@ -9215,3 +9215,41 @@ only the first. Now only the no-map case refuses, and it names the remedy.
 3.2% of the figure changes; three runs are byte-identical.
 
 1,078 tests green; `ci.sh` green; 65 Phase 4 and 35 Phase 1–3 checks.
+
+## 2026-11-19 — `compare` reports, and moves nothing
+
+§4's table gives `compare STRUCT to STRUCT [by PROPERTY]` as a v1 verb form,
+and in a script it did nothing while `gawp-cli compare` reported RMSD all
+along. Two-structure scripts are in scope — §12.2 is a whole worked example of
+one.
+
+```
+compare   compare the mutant to wild type by RMSD
+compare     -> RMSD 0.09 Å over 76 CA atoms · chains A→A [2026-11-19]
+             · reported only, coordinates unmoved (`align` moves them)
+```
+
+0.09 Å over 76 CA atoms, matching the subcommand exactly — 1UBQ and 1UBI are
+the same protein at different resolutions, so a near-zero RMSD is the right
+answer and a large one would have meant the pairing was wrong.
+
+#### Reporting is the whole verb
+
+**It moves nothing**, which is what distinguishes it from `align`. A
+comparison states how different two things are; a user who wanted them
+superposed has `align`. Conflating the two would silently move coordinates on
+a verb whose name promises only to look.
+
+Verified rather than asserted, which matters because the claim is in the
+output where a user will read it:
+
+```
+compare leaves the figure unchanged: identical pixels
+align DOES change it:                pixels differ
+```
+
+GRAMMAR.md §12's own `compare` example is in a trajectory context — frames, a
+pocket CNN — which is out of v1, so only the structure-to-structure form runs,
+and the refusal for one structure names what the script actually loaded.
+
+1,078 tests green; `ci.sh` green; 65 Phase 4 and 37 Phase 1–3 checks.
