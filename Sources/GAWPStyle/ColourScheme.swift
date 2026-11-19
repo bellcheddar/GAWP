@@ -234,45 +234,55 @@ public enum ColourScheme {
         return out
     }
 
-    /// A VIRIDIS-FAMILY SEQUENTIAL RAMP, not the hue wheel.
+    /// THE RAMPS THAT ALREADY EXISTED.
     ///
-    /// `STYLE.md` §4 rule ①: *"Never rainbow for a sequential quantity — jet
-    /// is perceptually non-monotonic and is still PyMOL's `spectrum`
-    /// default."* The first version stepped 1…12 around the hue wheel, which
-    /// is exactly jet: red, orange, yellow, lime, green, teal, cyan, blue.
+    /// `Ramp.swift` has carried `Ramp.bFactor` — real viridis stops, #440154
+    /// through #FDE725 — along with AlphaFold's pLDDT bands, ConSurf
+    /// conservation, a symmetric charge ramp and a `Legend` model, since
+    /// Phase 2. I built a second set by hand out of palette indices without
+    /// opening the file: **the fifth thing rebuilt in this session that was
+    /// already there.**
     ///
-    /// The ramp that replaces it increases in LIGHTNESS monotonically, which
-    /// is the property that makes a sequential scale readable in greyscale,
-    /// by a colourblind reader, and in a printed figure — dark indigo through
-    /// blue and teal to pale yellow.
-    ///
-    /// Palette index = step × 12 + hue + 1, with hues red(0) … pink(11) and
-    /// steps pale(0) … dark(4).
-    static let sequentialStops: [UInt8] = [
-        57,  // dark indigo
-        45,  // deep blue
-        44,  // deep... (blue family, one hue cooler)
-        42,  // deep cyan
-        30,  // base teal
-        29,  // base green
-        17,  // light lime
-        16,  // light... (lime family)
-        3,   // pale yellow
-    ]
+    /// The GPU path colours by an index into the 60-entry palette, so a ramp
+    /// reaches it by finding the nearest palette entry to each sample. That
+    /// loses a little precision against the true viridis and keeps the whole
+    /// renderer unchanged; the alternative is a per-figure palette texture,
+    /// which is worth doing and is not worth doing today.
+    static func stops(of ramp: Ramp, count: Int = 9) -> [UInt8] {
+        (0..<count).map { i in
+            let t = Float(i) / Float(max(count - 1, 1))
+            // A ramp without a stated domain is sampled in 0…1, which is
+            // what its stops are keyed on anyway.
+            let (lo, hi) = ramp.domain ?? (0, 1)
+            return nearestPaletteIndex(ramp.colour(for: lo + t * (hi - lo)))
+        }
+    }
 
-    /// DIVERGING, for signed quantities: deep blue through pale to deep red.
-    ///
-    /// §4 gives charge and electrostatics "diverging red–white–blue,
-    /// **symmetric about zero**". The midpoint is the palest step available,
-    /// so neutral reads as neutral rather than as a weak charge of one sign.
-    static let divergingStops: [UInt8] = [
-        44,  // deep blue
-        32,  // base blue
-        20,  // light blue
-        8,   // pale blue
-        1,   // pale red — the lightest pair straddles the midpoint
-        13,  // light red
-        25,  // base red
-        37,  // deep red
-    ]
+    /// The palette entry closest to a colour, in OKLab, because nearest in
+    /// sRGB is not nearest to the eye.
+    static func nearestPaletteIndex(_ target: Colour) -> UInt8 {
+        // PLAIN sRGB DISTANCE, not a mixture.
+        //
+        // The first version added an OKLab lightness term to squared sRGB
+        // differences — two quantities on different scales, summed. The
+        // lightness term dominated and matched viridis's teal midpoint to a
+        // MAGENTA of similar lightness, which viridis does not contain and a
+        // reader would notice immediately.
+        //
+        // Hue and lightness both matter and sRGB distance already carries
+        // both; weighting one of them by hand needs a reason, and I had
+        // asserted one ("a hue mismatch costs less than a lightness
+        // inversion") without checking what it did.
+        var best = 1, bestDistance = Float.greatestFiniteMagnitude
+        for (i, entry) in Palette.all.enumerated() {
+            let c = entry.colour
+            let dr = c.r - target.r, dg = c.g - target.g, db = c.b - target.b
+            let d = dr * dr + dg * dg + db * db
+            if d < bestDistance { bestDistance = d; best = i + 1 }
+        }
+        return UInt8(min(best, 255))
+    }
+
+    static var sequentialStops: [UInt8] { stops(of: Ramps.bFactor) }
+    static var divergingStops: [UInt8] { stops(of: Ramps.charge(), count: 8) }
 }

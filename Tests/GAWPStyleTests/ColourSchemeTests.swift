@@ -298,3 +298,65 @@ struct FrozenRangeTests {
                 "an auto-scaled figure does not say so")
     }
 }
+
+@Suite("One set of ramps")
+struct RampConsolidationTests {
+
+    /// **`Ramps` has existed since Phase 2** — real viridis stops (#440154
+    /// through #FDE725), AlphaFold's pLDDT bands, ConSurf conservation, a
+    /// symmetric charge ramp, and a `Legend` model — and I built a second set
+    /// by hand out of palette indices without opening the file.
+    ///
+    /// The fifth thing rebuilt in one session that was already there, after
+    /// `SceneRenderer`, `SurfaceNets`, `TierScheduler` and
+    /// `GPUGeometry.isVisible`.
+    @Test("the scheme samples the real ramps")
+    func schemeUsesRamps() throws {
+        let src = try RampConsolidationTests.code(
+            "Sources/GAWPStyle/ColourScheme.swift")
+        #expect(src.contains("stops(of: Ramps.bFactor)"),
+                "the sequential ramp is still hand-written")
+        #expect(src.contains("stops(of: Ramps.charge()"),
+                "the diverging ramp is still hand-written")
+    }
+
+    /// `Ramps.bFactor` is viridis, and viridis begins at a DARK PURPLE —
+    /// #440154. Seeing purple in a B-factor figure is the ramp working, not a
+    /// palette-matching failure, which is what I first suspected.
+    @Test("viridis begins dark purple and ends pale yellow")
+    func viridisEndsAreRight() {
+        let ramp = Ramps.bFactor
+        let (lo, hi) = ramp.domain ?? (0, 1)
+        let low = ramp.colour(for: lo), high = ramp.colour(for: hi)
+        // Dark and blue-violet at the bottom.
+        #expect(low.b > low.g, "the low end is not blue-violet")
+        #expect(OKLab.lightness(sRGB: (low.r, low.g, low.b)) < 0.4,
+                "the low end is not dark")
+        // Light and yellow at the top.
+        #expect(high.r > 0.8 && high.g > 0.8 && high.b < 0.4,
+                "the high end is not yellow")
+    }
+
+    /// The palette match is an APPROXIMATION and is documented as one. Nine
+    /// ramp samples collapse to six distinct palette entries in a 60-colour
+    /// palette, and the alternative — a per-figure palette texture — is worth
+    /// doing and was not worth doing today.
+    @Test("the approximation is lossy and says so")
+    func approximationIsDocumented() throws {
+        let src = try RampConsolidationTests.code(
+            "Sources/GAWPStyle/ColourScheme.swift")
+        #expect(src.contains("nearest palette entry"),
+                "the lossy step is undocumented")
+        // Distinct enough to read as a ramp even after collapsing.
+        #expect(Set(ColourScheme.sequentialStops).count >= 5,
+                "\(Set(ColourScheme.sequentialStops).count) distinct stops")
+    }
+
+    static func code(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent(path),
+                          encoding: .utf8)
+    }
+}

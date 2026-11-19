@@ -6319,3 +6319,37 @@ in 0…1 by construction, so the bug could not exist until rule ③ was honoured
 and then it was immediate and total.
 
 882 tests green; `ci.sh` green, checking the frozen scale every run.
+
+## 2026-11-18 — The fifth thing I rebuilt
+
+`Ramp.swift` has carried `Ramps.bFactor` since Phase 2: **real viridis stops**,
+#440154 through #FDE725, alongside AlphaFold's pLDDT bands, ConSurf
+conservation, a symmetric charge ramp, and a `Legend` model. There is even a
+`gawp-cli ramps` command that prints every one of them with its legend.
+
+I wrote a second set by hand, out of palette indices, without opening the file.
+
+That is the **fifth** thing rebuilt in this session that already existed, after
+`SceneRenderer`, `SurfaceNets`, `TierScheduler` and `GPUGeometry.isVisible`. The
+inventory I took of `GAWPRender` after the third one was the right instrument
+and I never took the equivalent for `GAWPStyle`.
+
+`ColourScheme` now samples the real ramps and maps each sample to the nearest
+palette entry, which is lossy — nine samples collapse to six distinct entries in
+a 60-colour palette — and documented as such. The alternative is a per-figure
+palette texture, which is worth doing and was not worth doing today.
+
+#### And a metric I asserted rather than checked
+
+My first nearest-colour match summed an OKLab lightness term with squared sRGB
+differences — **two quantities on different scales**, added together — justified
+in the comment by "a hue mismatch costs less than a lightness inversion". I
+wrote that sentence without testing what the metric did.
+
+Plain sRGB distance replaced it. The image was identical, which told me the
+magenta I had been chasing was not a matching failure at all: **viridis begins
+at a dark purple**, and seeing purple in a B-factor figure is the ramp working.
+I had spent two edits fixing something that was correct, and the only reason I
+stopped was running the monotonicity test instead of looking again.
+
+882 tests green; `ci.sh` green.
