@@ -88,15 +88,32 @@ public final class GPUGeometry {
     public let colourIndex: MTLBuffer
     /// One bit per atom.
     public let visibility: MTLBuffer
+    /// TWO BITS PER ATOM — `ANNOTATION.md` §7's model-honesty texture.
+    ///
+    /// §7's acceptance is exact: the flags are *"encoded as texture, never
+    /// colour"*. That is not a stylistic preference. The colour channel is
+    /// already carrying data — B-factor, pLDDT, chain, charge — and a figure
+    /// that spent it on provenance would have to stop showing the property it
+    /// was made to show. Honesty has to be legible **beside** the data, not
+    /// instead of it.
+    ///
+    /// Two bits give the four textures `HonestyTexture` defines — ghosted,
+    /// hatched, outlined, dotted — at **0.25 bytes/atom**: 0.5 MB on a 2M-atom
+    /// capsid, against §9's 40 MB budget that currently measures 34.4 MB.
+    /// A byte per atom would have been 2 MB for four states, and the flags are
+    /// sparse besides.
+    public let honesty: MTLBuffer
 
     private let positionStore: PageAlignedStorage
     private let colourStore: PageAlignedStorage
     private let visibilityStore: PageAlignedStorage
+    private let honestyStore: PageAlignedStorage
 
     /// Bytes actually resident on the GPU for this geometry, which is the
     /// number `RENDERER.md` §9 budgets.
     public var residentBytes: Int {
-        positionStore.byteCount + colourStore.byteCount + visibilityStore.byteCount
+        positionStore.byteCount + colourStore.byteCount
+            + visibilityStore.byteCount + honestyStore.byteCount
     }
     public var bytesPerAtom: Double {
         atomCount > 0 ? Double(residentBytes) / Double(atomCount) : 0
@@ -112,7 +129,10 @@ public final class GPUGeometry {
         let positionBytes = atomCount * 16
         let colourBytes = atomCount
         let visibilityBytes = (atomCount + 7) / 8
+        // Two bits each, so four atoms to the byte.
+        let honestyBytes = (atomCount + 3) / 4
         let total = positionBytes + colourBytes + visibilityBytes
+            + honestyBytes
         guard positionBytes <= device.maxBufferLength else {
             throw GPUError.bufferTooLarge(bytes: positionBytes,
                                           limit: device.maxBufferLength)
@@ -122,6 +142,7 @@ public final class GPUGeometry {
         positionStore = try PageAlignedStorage(byteCount: max(positionBytes, 1))
         colourStore = try PageAlignedStorage(byteCount: max(colourBytes, 1))
         visibilityStore = try PageAlignedStorage(byteCount: max(visibilityBytes, 1))
+        honestyStore = try PageAlignedStorage(byteCount: max(honestyBytes, 1))
 
         // bytesNoCopy: the GPU reads the same pages the CPU wrote. No upload,
         // no blit, no staging buffer. The deallocator is nil because
@@ -138,6 +159,7 @@ public final class GPUGeometry {
         positionRadius = try wrap(positionStore)
         colourIndex = try wrap(colourStore)
         visibility = try wrap(visibilityStore)
+        honesty = try wrap(honestyStore)
     }
 
     /// Writes positions and radii straight into the shared pages.
@@ -188,6 +210,49 @@ public final class GPUGeometry {
     /// VISIBILITY IS BIT-PACKED — reading it as bytes once had me tracing 76
     /// atoms of 602 and believing it, since 76 happened to be ubiquitin's
     /// residue count.
+    /// Writes the per-atom honesty texture, two bits each.
+    ///
+    /// Takes `HonestyTexture` rather than a raw code so the shader's four
+    /// values and the data layer's enum cannot drift apart — the mapping
+    /// lives in `textureCode` and nowhere else.
+    public func write(honesty textures: [HonestyTexture]) {
+        let p = honestyStore.pointer.assumingMemoryBound(to: UInt8.self)
+        let bytes = (atomCount + 3) / 4
+        for i in 0..<bytes { p[i] = 0 }
+        for i in 0..<min(atomCount, textures.count) {
+            let code = GPUGeometry.textureCode(textures[i])
+            guard code != 0 else { continue }
+            // Four atoms to the byte, two bits each, low pair first.
+            p[i / 4] |= UInt8(code << ((i % 4) * 2))
+        }
+    }
+
+    /// The shader's encoding of a texture. 0 means none, so a zeroed buffer
+    /// draws an unflagged structure — the same reasoning as palette index 0.
+    public static func textureCode(_ t: HonestyTexture) -> Int {
+        switch t {
+        case .none: 0
+        case .ghosted: 1
+        case .hatched: 2
+        case .dotted: 3
+        // `outlined` shares the hatched code: four textures need two bits and
+        // §7 names five states including none. Outlining a sphere impostor is
+        // also the one that reads worst at figure scale, so it folds into the
+        // texture that carries the same meaning — "this is modelled, not
+        // observed as drawn".
+        case .outlined: 2
+        }
+    }
+
+    /// Reads it back, for the same reason `isVisible` exists: bit-packed
+    /// state read as bytes is how I once traced 76 atoms of 602 and believed
+    /// it.
+    public func honestyTexture(_ i: Int) -> Int {
+        guard i >= 0, i < atomCount else { return 0 }
+        let p = honestyStore.pointer.assumingMemoryBound(to: UInt8.self)
+        return Int((p[i / 4] >> ((i % 4) * 2)) & 0b11)
+    }
+
     public var visibleCount: Int {
         (0..<atomCount).reduce(into: 0) { n, i in
             if isVisible(i) { n += 1 }
@@ -204,7 +269,9 @@ public final class GPUGeometry {
 
     /// The §9 budget line for a given atom count, without allocating it.
     public static func projectedBytes(atoms: Int) -> Int {
-        atoms * 16 + atoms + (atoms + 7) / 8
+        // 16 position+radius · 1 colour index · 1/8 visibility bit ·
+        // 1/4 honesty texture (ANNOTATION.md §7) = 17.375 B/atom.
+        atoms * 16 + atoms + (atoms + 7) / 8 + (atoms + 3) / 4
     }
 }
 

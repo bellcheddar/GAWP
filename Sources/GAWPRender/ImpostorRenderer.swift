@@ -571,6 +571,11 @@ public final class ImpostorRenderer {
         enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                            index: 3)
         enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
+        // §7's honesty texture. Bound at every site the colour buffer is,
+        // because a fragment shader that reads an unbound buffer does not
+        // fail — it reads whatever was last there, and the flags would be
+        // someone else's bytes.
+        enc.setFragmentBuffer(geometry.honesty, offset: 0, index: 5)
         enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                              index: 3)
         enc.setFragmentTexture(palette, index: 0)
@@ -627,6 +632,11 @@ public final class ImpostorRenderer {
         enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                            index: 3)
         enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
+        // §7's honesty texture. Bound at every site the colour buffer is,
+        // because a fragment shader that reads an unbound buffer does not
+        // fail — it reads whatever was last there, and the flags would be
+        // someone else's bytes.
+        enc.setFragmentBuffer(geometry.honesty, offset: 0, index: 5)
         enc.setFragmentBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                              index: 3)
         enc.setFragmentTexture(palette, index: 0)

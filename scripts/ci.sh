@@ -222,6 +222,25 @@ grep -q "1 frozen binding(s) after execution" /tmp/gawp-ci-meas.log \
 # checks the FILE: a real PDF, with vector paths and no image XObject.
 # TASK 4.8 — layer ④. The acceptance is "survives save/load; shareable", so
 # the annotation has to come back OUT of the figure, not merely go in.
+# TASK 4.9 — §7's honesty texture must reach a FIGURE, not just a CLI count.
+# ModelHonesty printed counts since Phase 1 and nothing in the renderer read
+# them, so 1EJG's 19 alternate-conformation residues were invisible.
+echo "── honesty ──"
+cat > /tmp/gawp-ci-hon.gawp <<'SCRIPT'
+load 1ejg
+show the protein as spheres
+colour the protein by B-factor
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-hon.gawp --export nature-single \
+  --out /tmp/gawp-ci-hon.png > /tmp/gawp-ci-hon.log 2>&1 \
+  || { echo "honesty export failed"; exit 1; }
+grep -q "alternateConformation → hatched" /tmp/gawp-ci-hon.log \
+  || { echo "altlocs were not flagged in a 0.54 A structure"; exit 1; }
+# AND THE COLOUR CHANNEL IS STILL CARRYING DATA. §7's claim is 'texture, never
+# colour', so a figure must show B-factor AND honesty at once.
+grep -q "legend    B-factor" /tmp/gawp-ci-hon.log \
+  || { echo "the colour channel stopped carrying its property"; exit 1; }
 echo "── annotate ──"
 cat > /tmp/gawp-ci-anno.gawp <<'SCRIPT'
 load 1atp

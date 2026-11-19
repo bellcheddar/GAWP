@@ -330,6 +330,46 @@ public enum SceneRenderer {
         }
 
         geometry.write(visible: visible)
+
+        // ANNOTATION.md §7 — the model-honesty texture.
+        //
+        // Computed from the mmCIF ALONE, which is §7's whole constraint: no
+        // network, no reference sequence, no curation. What the file does not
+        // determine is reported as not determinable rather than guessed.
+        let flagged = ModelHonesty.analyse(structure)
+        if !flagged.isEmpty {
+            var textures = [HonestyTexture](repeating: .none, count: total)
+            var residueTexture = [HonestyTexture](
+                repeating: .none, count: structure.residues.count)
+            for f in flagged {
+                guard f.residueIndex >= 0,
+                      f.residueIndex < residueTexture.count else { continue }
+                // A residue can carry several flags; the first that maps to a
+                // texture wins, in the ENUM's order, so the choice is stable
+                // rather than dependent on Set iteration order.
+                for flag in HonestyFlag.allCases where f.flags.contains(flag) {
+                    let t = ModelHonesty.texture(for: flag)
+                    if t != .none { residueTexture[f.residueIndex] = t; break }
+                }
+            }
+            for i in 0..<total {
+                let r = Int(structure.atoms.residueIndex[i])
+                guard r >= 0, r < residueTexture.count else { continue }
+                textures[i] = residueTexture[r]
+            }
+            geometry.write(honesty: textures)
+
+            // §1: NOTHING CHANGES STATE WITHOUT A SCRIPT LINE, and that
+            // applies to automatic behaviour most of all. A texture appearing
+            // in a figure with nothing to explain it would be exactly the
+            // unexplained mark §7 exists to prevent.
+            let summary = ModelHonesty.summarise(flagged)
+            for (flag, n) in summary.counts.sorted(by: { $0.value > $1.value })
+            where ModelHonesty.texture(for: flag) != .none {
+                notify("honesty   \(n) residue(s) \(flag) → "
+                       + "\(ModelHonesty.texture(for: flag))")
+            }
+        }
         geometry.write(colourIndices: colours)
 
         // Framed on the atoms' bounding sphere — half a box diagonal over-pads

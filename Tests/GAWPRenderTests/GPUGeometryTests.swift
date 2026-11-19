@@ -25,8 +25,20 @@ struct GPUGeometryTests {
         g.write(structure: s)
 
         #expect(g.bytesPerAtom <= 20.0, "measured \(g.bytesPerAtom) B/atom")
-        // 16 position+radius, 1 colour index, 1/8 visibility bit.
-        #expect(abs(g.bytesPerAtom - 17.125) < 0.01)
+        // 16 position+radius · 1 colour index · 1/8 visibility bit ·
+        // 1/4 honesty texture = 17.375.
+        //
+        // THE QUARTER BYTE IS `ANNOTATION.md` §7's model-honesty channel, and
+        // this test firing is why it is a quarter byte rather than a whole
+        // one. Two bits give the four textures `HonestyTexture` defines; a
+        // byte per atom would have cost 2 MB on a 2M-atom capsid to carry
+        // four states, and the flags are sparse besides.
+        //
+        // §7 requires honesty "encoded as texture, never colour" because the
+        // colour channel is already carrying data — so the cost is real and
+        // had to be paid somewhere. 34.75 MB at 2M atoms, inside §9's 40.
+        #expect(abs(g.bytesPerAtom - 17.375) < 0.01,
+                "measured \(g.bytesPerAtom) B/atom")
 
         // The §9 line, projected rather than allocated.
         let twoMillion = GPUGeometry.projectedBytes(atoms: 2_000_000)
@@ -116,9 +128,14 @@ struct GPUGeometryTests {
         for i in 0..<n {
             #expect(g.isVisible(i) == (i % 3 == 0), "atom \(i)")
         }
-        // 1000 atoms need 125 bytes, not 1000.
+        // 1000 atoms need 125 bytes of visibility, not 1000 — and 250 of
+        // honesty texture at two bits each, not 1000 at a byte each. Both
+        // packings are stated here so a future widening of either has to come
+        // through this test rather than through the budget line alone.
         #expect(g.visibility.length >= 125)
-        #expect(GPUGeometry.projectedBytes(atoms: n) == n * 16 + n + 125)
+        #expect(GPUGeometry.projectedBytes(atoms: n)
+                == n * 16 + n + 125 + 250,
+                "\(GPUGeometry.projectedBytes(atoms: n))")
     }
 
     @Test("the palette is a texture, so colour by is a bind not a rewrite")

@@ -187,6 +187,7 @@ public enum ImpostorShaders {
         ImpostorOut in                  [[stage_in]],
         const device uchar *colourIdx   [[buffer(1)]],
         constant CameraUniforms &cam    [[buffer(3)]],
+        const device uchar *honesty     [[buffer(5)]],
         texture1d<float> palette        [[texture(0)]])
     {
         FragmentOut out;
@@ -218,7 +219,46 @@ public enum ImpostorShaders {
         // stays continuous rather than snapping when the camera settles.
         float3 light = normalize(float3(0.3, 0.5, 1.0));
         float diffuse = max(dot(normal, light), 0.0);
-        out.colour = float4(base.rgb * (0.25 + 0.75 * diffuse), 1.0);
+        float3 lit = base.rgb * (0.25 + 0.75 * diffuse);
+
+        // ANNOTATION.md §7 — MODEL HONESTY AS TEXTURE, NEVER COLOUR.
+        //
+        // The colour channel is already carrying data: B-factor, pLDDT,
+        // chain, charge. A figure that spent it on provenance would stop
+        // showing the property it was made to show, so honesty has to be
+        // legible BESIDE the data rather than instead of it.
+        //
+        // Computed in SCREEN space, not on the sphere. A texture mapped onto
+        // the impostor would shrink with the atom and vanish at exactly the
+        // scale a published figure is read at — a 3 Å sphere in an 89 mm
+        // column is a few pixels across. In screen space the stripe stays one
+        // stripe wide however far away the atom is.
+        uint code = (honesty[in.atomID >> 2] >> ((in.atomID & 3u) * 2u)) & 3u;
+        if (code == 1u) {
+            // GHOSTED — unobserved, or zero occupancy. Toward the ground
+            // rather than transparent: an alpha hole would let whatever is
+            // behind it read as the molecule.
+            lit = mix(lit, float3(0.86), 0.62);
+        } else if (code == 2u) {
+            // HATCHED — modelled differently from how it is drawn: altlocs,
+            // engineered mutations, a side chain the depositor could not see.
+            // `in.position` IS the fragment coordinate. A separate
+            // `float4 fragCoord [[position]]` parameter is what I wrote
+            // first, and Metal rejected it: ImpostorOut already declares
+            // [[position]], and one shader cannot claim that attribute
+            // twice. The Swift compiled; the shader did not.
+            float stripe = fract((in.position.x + in.position.y) * 0.17);
+            if (stripe < 0.42) { lit = mix(lit, float3(0.97), 0.55); }
+        } else if (code == 3u) {
+            // DOTTED — crystallisation chemistry and expression tags: present
+            // in the file, not part of the biology. The single most common
+            // way a figure overstates its evidence is a glycerol drawn like a
+            // ligand.
+            float2 cell = fract(in.position.xy * 0.22) - 0.5;
+            if (dot(cell, cell) < 0.1) { lit = mix(lit, float3(0.97), 0.7); }
+        }
+
+        out.colour = float4(lit, 1.0);
         // 0 means "no atom", so the ID buffer can be cleared to zero.
         out.atomID = in.atomID + 1u;
         return out;

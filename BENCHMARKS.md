@@ -6883,3 +6883,60 @@ has rather than invent the one I assumed it had.
 
 937 tests green; `ci.sh` green, round-tripping an assertion through a figure
 every build.
+
+## 2026-11-19 — Task 4.9: model honesty reaches the figure
+
+`ANNOTATION.md` §7's acceptance is exact: honesty flags **"encoded as texture,
+never colour."**
+
+`ModelHonesty`, `HonestyFlag` and `HonestyTexture` had existed since Phase 1,
+with a CLI command that printed counts. **Nothing in the renderer read them.**
+`gawp-cli honesty 6vxx.cif` reported 927 unobserved residues in the spike
+trimer, and a figure of it showed none of that.
+
+#### Why "never colour" is not a stylistic preference
+
+The colour channel is **already carrying data** — B-factor, pLDDT, chain,
+charge. A figure that spent it on provenance would have to stop showing the
+property it was made to show. Honesty has to be legible *beside* the data.
+
+The proof is a single figure of 1EJG at 0.54 Å: viridis B-factor fully legible
+with its legend, **and** the 19 alternate-conformation residues hatched. Two
+independent channels, neither crowding the other.
+
+#### Two bits per atom, and the budget test that forced the decision
+
+`GPUGeometryTests` asserts 17.125 B/atom exactly, and §9 budgets 2M atoms into
+40 MB. A byte per atom would have cost **2 MB on a capsid to carry four
+states**, and the flags are sparse besides. Two bits give the four textures
+`HonestyTexture` defines at 0.25 B/atom:
+
+| | before | after |
+|---|---|---|
+| per atom | 17.125 B | **17.375 B** |
+| 2M-atom capsid | 34.4 MB | **34.75 MB** (budget 40) |
+
+The guard firing is the reason the channel is a quarter byte rather than a
+whole one — the cost was real and had to be paid somewhere.
+
+#### Screen space, not surface space
+
+A texture mapped onto the impostor would shrink with the atom and vanish at
+exactly the scale a published figure is read at: **a 3 Å sphere in an 89 mm
+column is a few pixels across.** In screen space the stripe stays one stripe
+wide however far away the atom is.
+
+#### And the shader did not compile, from Swift that did
+
+I wrote `float4 fragCoord [[position]]` as a second fragment parameter. Metal
+rejected it: `ImpostorOut` already declares `[[position]]`, and one shader
+cannot claim that attribute twice. `in.position` **is** the fragment
+coordinate. The fourth time this session that Swift compiled perfectly and the
+GPU work was wrong.
+
+Then the test for it matched **its own explanatory comment** inside the shader
+string — the seventh source-scanning test this session to find the words
+describing a bug rather than the bug. Comments stripped before scanning.
+
+942 tests green; `ci.sh` green, and it checks *both* channels: that altlocs are
+hatched and that B-factor is still on the colour.
