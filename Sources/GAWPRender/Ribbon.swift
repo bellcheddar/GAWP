@@ -74,7 +74,21 @@ public enum RibbonBuilder {
     public static let maximumPLeap: Float = 9.0
 
     public static func build(_ s: Structure,
-                             secondary: SecondaryStructure? = nil) -> RibbonGeometry {
+                             secondary: SecondaryStructure? = nil,
+                             /// Trace only these residues.
+                             ///
+                             /// The ribbon was built from the STRUCTURE and
+                             /// ignored visibility entirely — `visible` only
+                             /// ever controlled atom impostors. So hiding
+                             /// part of a chain left its cartoon drawn, and a
+                             /// transparent cartoon could not be rendered as
+                             /// its own layer because both layers came out
+                             /// identical: 0 pixels differed.
+                             ///
+                             /// Nil traces everything, which is what every
+                             /// existing caller wants.
+                             residues onlyResidues: Set<Int>? = nil)
+        -> RibbonGeometry {
         let ss = secondary ?? DSSP.assign(s)
 
         // Control points: one Cα per observed amino-acid residue, grouped into
@@ -92,6 +106,7 @@ public enum RibbonBuilder {
 
         for (i, r) in s.residues.enumerated() {
             guard r.isObserved, Aligner.oneLetter(r.compID) != nil else { continue }
+            if let onlyResidues, !onlyResidues.contains(i) { continue }
             var ca: Int? = nil, c: Int? = nil, o: Int? = nil
             // NUCLEIC ACID BACKBONE, traced through P and C4'.
             //

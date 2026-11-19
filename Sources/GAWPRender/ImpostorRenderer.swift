@@ -161,6 +161,58 @@ public final class ImpostorRenderer {
         /// Normalised device depth in [0, 1]; 1 where nothing was drawn.
         public let depth: [Float]
 
+        /// Blends a TRANSPARENT layer over an opaque base.
+        ///
+        /// `alpha` is the layer's opacity: `60% transparent` is alpha 0.4.
+        ///
+        /// Correct for ONE transparent layer over opaque geometry, which is
+        /// what §12.1 asks for — the standard back-to-front composite with a
+        /// single transparent surface. **Two overlapping transparent
+        /// selections would need true order-independent blending**, which is
+        /// what `TransparencyPass` implements and this does not; stated here
+        /// rather than discovered by someone whose figure has two.
+        ///
+        /// Where the layer is BEHIND the opaque base it does not show at all,
+        /// which is why the depth test stays: a transparent cartoon behind a
+        /// solid ligand is still behind it.
+        /// Returns the blended frame AND how many pixels it touched.
+        ///
+        /// The count was a static `var` at first. swift-testing runs tests in
+        /// parallel, so one test's write raced another's read — and a global
+        /// mutable counter is shared state in a library besides. Returned,
+        /// it belongs to the call that produced it.
+        public static func blended(_ base: Frame, with layer: Frame,
+                                   alpha: Float)
+            -> (frame: Frame, pixels: Int) {
+            guard base.width == layer.width, base.height == layer.height,
+                  base.depth.count == layer.depth.count else {
+                return (base, 0)
+            }
+            var colour = base.colour
+            var ids = base.ids
+            var depth = base.depth
+            let a = min(max(alpha, 0), 1)
+            var touched = 0
+            for i in 0..<depth.count {
+                guard layer.depth[i] < base.depth[i] else { continue }
+                touched += 1
+                let o = i * 4
+                for k in 0..<4 {
+                    let src = Float(layer.colour[o + k])
+                    let dst = Float(colour[o + k])
+                    colour[o + k] = UInt8(max(0, min(255,
+                        (src * a + dst * (1 - a)).rounded())))
+                }
+                // The ID and depth take the layer's only where it is nearly
+                // opaque: a 40%-opaque cartoon should not claim the pixel for
+                // picking, and a later layer must still be able to blend
+                // against what is behind it.
+                if a > 0.5 { ids[i] = layer.ids[i]; depth[i] = layer.depth[i] }
+            }
+            return (Frame(width: base.width, height: base.height,
+                          colour: colour, ids: ids, depth: depth), touched)
+        }
+
         /// Merges two independently rendered frames by taking the NEARER
         /// fragment at each pixel.
         ///

@@ -131,6 +131,19 @@ public enum SceneRenderer {
                              /// so it could not tell a peer from an unknown
                              /// word and fell through to the entity lookup.
                              peers: StructureSet? = nil,
+                             /// Draw only these atoms, whatever the scene
+                             /// otherwise shows.
+                             ///
+                             /// A transparent selection is rendered as its
+                             /// OWN layer and blended over the rest, which
+                             /// needs the rest drawn without it and it drawn
+                             /// without the rest. Ribbons write no atom IDs,
+                             /// so masking the finished frame by ID cannot
+                             /// separate a transparent CARTOON from what is
+                             /// behind it — the layers have to be built.
+                             restrictTo: Selection? = nil,
+                             /// Draw everything EXCEPT these atoms.
+                             excluding: Selection? = nil,
                              notify: (String) -> Void = { _ in })
         throws -> SceneGPUState {
         // WHICH MEMBER THIS IS.
@@ -184,6 +197,16 @@ public enum SceneRenderer {
         // verb a user must say, and a viewer that showed nothing until told
         // would make `load` useless on its own.
         var visible = [Bool](repeating: true, count: total)
+        if let restrictTo {
+            for i in 0..<total where !restrictTo.contains(i) {
+                visible[i] = false
+            }
+        }
+        if let excluding {
+            for i in 0..<total where excluding.contains(i) {
+                visible[i] = false
+            }
+        }
         for key in scene.hidden {
             guard let sel = atoms(of: key) else { continue }
             for i in 0..<total where sel.contains(i) { visible[i] = false }
@@ -401,7 +424,20 @@ public enum SceneRenderer {
             break
         }
         if let polymerStyle, surfaceKeys.isEmpty {
-            let geo = RibbonBuilder.build(structure)
+            // Only the residues this layer is drawing. A chain break is
+            // still a break, so a restricted ribbon stops where the selection
+            // does rather than bridging across it.
+            var ribbonResidues: Set<Int>?
+            if restrictTo != nil || excluding != nil {
+                var keep: Set<Int> = []
+                for i in 0..<total where visible[i] {
+                    let r = Int(structure.atoms.residueIndex[i])
+                    if r >= 0 { keep.insert(r) }
+                }
+                ribbonResidues = keep
+            }
+            let geo = RibbonBuilder.build(structure,
+                                          residues: ribbonResidues)
             // A RESIDUE INDEX, NOT AN ATOM INDEX.
             //
             // `RibbonMesh.build` documents its closure as "maps a RESIDUE

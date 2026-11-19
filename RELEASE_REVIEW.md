@@ -406,26 +406,26 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 - **`ml/.venv`** — rebuildable, still syncing to iCloud. Deleting it is
   destructive and outside my authorisation. Raised twice and left alone; I will
   not raise it again.
-- **Transparency parses and does nothing — a v1 item.** `STYLE.md` §10 lists
-  transparency in the **v1** column, and §12.1's worked example opens with
-  `show the protein as cartoon in light grey, 60% transparent`. The modifier
-  parses, round-trips, and the figure is **byte-identical with and without
-  it**.
+- **Transparency: built, with a stated limit.** `STYLE.md` §10 lists it in
+  v1 and §12.1 opens with `60% transparent`. The modifier parsed,
+  round-tripped, and the figure was **byte-identical with and without it**.
 
-  `TransparencyPass` is a complete weighted-blended OIT implementation —
-  accumulation and revealage targets, `weight(alpha:viewDepth:)`, a resolve
-  pass, and a `Layer` primitive whose tests assert that submitting layers in
-  **any order** gives the same pixels. What is missing is the integration: the
-  impostor and ribbon pipelines carry no alpha and are not configured for
-  accumulation blending.
+  It is applied now — the transparent selection is rendered as its **own
+  layer** and blended over the rest, which needed no shader change and left
+  the opaque path that 34 acceptance checks depend on untouched. §12.1's
+  cartoon fades behind its ligand: 229,670 pixels blended.
 
-  I did not attempt it. It is a real renderer change rather than a wiring job,
-  against a pipeline that 32 acceptance checks now depend on, at the end of a
-  long session — and a subtle break in the opaque path would cost more than
-  this feature is worth today. **The statement is now reported as unapplied on
-  every export**, because a figure that quietly ignores a line of its own
-  script is precisely the failure this project exists to prevent. This is the
-  one place I have chosen to leave a v1 item unbuilt and say so.
+  **The limit, stated:** this is correct for ONE transparent selection over
+  opaque geometry, which is what §12.1 asks for. Two *overlapping* transparent
+  selections need true order-independent blending — which `TransparencyPass`
+  implements and this path does not. The output says so on every export that
+  uses it, rather than leaving it for someone whose figure has two.
+
+  Getting there required one real fix underneath: **the ribbon was built from
+  the structure and ignored visibility entirely.** `visible` only ever
+  controlled atom impostors, so hiding part of a chain left its cartoon drawn
+  — and the two layers came out identical, 0 pixels different. That bug was
+  invisible while nothing ever asked for a partial ribbon.
 
 - **A type is not a feature, and the suite will not tell you.** 962 tests
   passed while nine Phase 4 tasks had no path from the language to them. The

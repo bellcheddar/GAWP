@@ -78,6 +78,14 @@ public struct SceneState: Sendable {
     /// the one §12.2 statement still doing nothing after the pronoun
     /// register landed.
     public private(set) var labelled: [String] = []
+    /// Transparency per selection, 0 (opaque) to 1 (invisible).
+    ///
+    /// `STYLE.md` §10 lists transparency in **v1** and §12.1 opens with
+    /// `60% transparent`. The modifier parsed, round-tripped, and the scene
+    /// never recorded it — so nothing downstream could act on it even in
+    /// principle.
+    public private(set) var transparency: [String: Float] = [:]
+
     /// Keys whose label is per-residue rather than one for the selection.
     public private(set) var labelEachResidue: Set<String> = []
 
@@ -213,6 +221,12 @@ public struct SceneState: Sendable {
                 names[object.text] = phrase
             }
         case .show:
+            if let m = s.modifiers.first(where: { $0.kind == .transparency }),
+               let pc = m.operands.first?
+                   .replacingOccurrences(of: "%", with: ""),
+               let v = Float(pc) {
+                transparency[key] = min(max(v / 100, 0), 1)
+            }
             hidden.remove(key)
             if let style = s.modifiers.first(where: { $0.kind == .asStyle })?
                 .operands.first {

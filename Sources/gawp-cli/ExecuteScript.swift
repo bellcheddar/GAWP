@@ -547,35 +547,63 @@ func executeScript(_ script: Script, to outPath: String,
                      Date().timeIntervalSince(t0)))
     }
 
-    // `60% transparent` IS NOT APPLIED, and the figure must say so.
+    // §12.1's `60% transparent`, applied.
     //
-    // `STYLE.md` §10 lists transparency in **v1**, and §12.1's worked example
-    // opens with `show the protein as cartoon in light grey, 60%
-    // transparent`. The modifier parses, round-trips, and changes nothing:
-    // the figure is byte-identical with and without it.
+    // `STYLE.md` §10 lists transparency in **v1**. The modifier parsed,
+    // round-tripped, and the figure was byte-identical with and without it.
     //
-    // `TransparencyPass` is a complete weighted-blended OIT implementation —
-    // accumulation and revealage targets, `weight(alpha:viewDepth:)`, a
-    // resolve pass, and a `Layer` primitive whose tests assert that
-    // submitting layers in ANY order gives the same pixels. What does not
-    // exist is the integration: the impostor and ribbon pipelines carry no
-    // alpha and are not configured for accumulation blending.
+    // TWO LAYERS, BLENDED — not alpha in the shaders. The scene is already
+    // rendered per member and composited, so a transparent selection is one
+    // more layer: the rest of the figure without it, then it over the top at
+    // its own opacity. No shader changes, and the opaque path that 34
+    // acceptance checks depend on is untouched.
     //
-    // That is a real renderer change, not a wiring job, and it is recorded in
-    // RELEASE_REVIEW.md as a v1 gap rather than attempted at the end of a
-    // long session against a pipeline 32 acceptance checks now depend on.
-    // Until then the statement is reported, because a figure that quietly
-    // ignores a line of its own script is the failure this project exists to
-    // prevent.
-    for line in scene.script {
-        guard let st = try? Canon.parse(line),
-              let pc = st.modifiers.first(where: { $0.kind == .transparency })
+    // It has to be two real layers rather than a mask over the finished
+    // frame, because ribbons write no atom IDs — a transparent CARTOON
+    // cannot be told from what is behind it by ID.
+    //
+    // Correct for ONE transparent selection over opaque geometry, which is
+    // what §12.1 asks for. Two overlapping transparent selections need true
+    // order-independent blending, which `TransparencyPass` implements and
+    // this does not — said in the output rather than left for someone whose
+    // figure has two.
+    for (key, fraction) in scene.transparency.sorted(by: { $0.key < $1.key })
+    where fraction > 0 {
+        guard let object = try? Canon.parse("show \(key)").object,
+              let sel = try? SelectionEngine(structure: structure)
+                  .resolve(object), sel.count > 0 else {
+            print("transparent \(key): selects nothing", to: &stdErr)
+            continue
+        }
+        guard let behind = try? SceneRenderer.build(
+                scene: scene, structure: structure, device: renderer.device,
+                surfaces: .mesh, selfName: memberOrder.first,
+                peers: peerSet(members, alignments: alignments),
+                excluding: sel, notify: { _ in }),
+              let front = try? SceneRenderer.build(
+                scene: scene, structure: structure, device: renderer.device,
+                surfaces: .mesh, selfName: memberOrder.first,
+                peers: peerSet(members, alignments: alignments),
+                restrictTo: sel, notify: { _ in })
         else { continue }
-        print("transparent \(pc.canonical) not applied — the OIT core is "
-              + "built and tested, its integration with the impostor and "
-              + "ribbon pipelines is not (RELEASE_REVIEW.md §6). The figure "
-              + "is opaque.", to: &stdErr)
-        break
+
+        let clear = MTLClearColorMake(Double(g), Double(g), Double(g), 1)
+        let base = try renderer.render(
+            geometry: behind.geometry, bonds: behind.bonds,
+            ribbon: behind.ribbon, instances: behind.instances,
+            camera: camera, width: plan.pixelWidth, height: height,
+            clear: clear, samples: samples)
+        let over = try renderer.render(
+            geometry: front.geometry, bonds: front.bonds,
+            ribbon: front.ribbon, instances: front.instances,
+            camera: camera, width: plan.pixelWidth, height: height,
+            clear: clear, samples: samples)
+        let blend = ImpostorRenderer.Frame.blended(base, with: over,
+                                                   alpha: 1 - fraction)
+        frame = blend.frame
+        print(String(format: "transparent %@ at %.0f%% · %d pixels blended"
+                     + " (overlapping transparent selections would need OIT)",
+                     key, fraction * 100, blend.pixels))
     }
 
     // `spin` IN A STILL EXPORT. Correct to do nothing; wrong to say nothing.

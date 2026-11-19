@@ -7941,3 +7941,48 @@ the frame rather than quietly dropping them.
 
 1,003 tests green; `ci.sh` green; **32 acceptance checks**, one of which is now
 §12.2 end to end.
+
+## 2026-11-19 — Transparency, and the ribbon that ignored visibility
+
+`STYLE.md` §10 lists transparency in **v1**, and §12.1 opens with
+`show the protein as cartoon in light grey, 60% transparent`. The modifier
+parsed, round-tripped, and the figure was **byte-identical with and without
+it**.
+
+I had written it off an hour earlier as too risky to attempt — a renderer
+change against a pipeline 34 acceptance checks depend on, at the end of a long
+session. That reasoning was weaker than it looked: **those 34 checks and 1,000
+tests are exactly the safety net such a change needs**, and there was a bounded
+way in. The scene is already rendered per member and composited, so a
+transparent selection is one more layer: render the rest without it, render it
+alone, blend. No shader change, and the opaque path is untouched.
+
+#### 0 pixels blended
+
+The first working version reported exactly that, which is the number you get
+when both layers are identical.
+
+**The ribbon was built from the STRUCTURE and ignored visibility entirely.**
+`visible` only ever controlled atom impostors, so hiding half a chain left its
+cartoon fully drawn. Nothing had ever asked for a partial ribbon, so the bug
+had never had an opportunity to show.
+
+With the builder taking a residue set, §12.1's cartoon fades behind its ligand:
+**229,670 pixels blended.**
+
+#### The limit, said in the output
+
+Correct for ONE transparent selection over opaque geometry, which is what
+§12.1 asks for. Two *overlapping* transparent selections need true
+order-independent blending — which `TransparencyPass` implements and this path
+does not. Every export that uses transparency says so.
+
+#### And a static counter that raced its own test
+
+The blended-pixel count started as a `static var`. swift-testing runs tests in
+parallel, so one test's write raced another's read — and a global mutable
+counter is shared state in a library besides. **The test caught it on its first
+run.** Returned with the frame now, where it belongs to the call that produced
+it.
+
+1,007 tests green; `ci.sh` green; 34 acceptance checks.

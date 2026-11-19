@@ -230,8 +230,9 @@ S
 # was missing from a figure whose script claimed it.
 check 12.1 "the measurement resolves a pronoun operand" "15 bonds" \
   $G run "$T/s121.gawp" --export nature-single-column --out "$T/s121.png"
-# And the one v1 item left unbuilt says so, every export.
-check 12.1 "unapplied transparency is reported" "not applied" \
+# STYLE.md §10 lists transparency in v1. The modifier parsed, round-tripped,
+# and the figure was byte-identical with and without it.
+check 12.1 "transparency reaches the figure" "pixels blended" \
   $G run "$T/s121.gawp" --export nature-single-column --out "$T/s121b.png"
 
 # §12.2 AS THE SPEC WRITES IT, end to end. R1: the examples win.
