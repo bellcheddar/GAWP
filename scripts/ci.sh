@@ -165,6 +165,22 @@ SCRIPT
   --out /tmp/gawp-ci-spike.png > /tmp/gawp-ci-spike.log 2>&1
 grep -q "36 segments" /tmp/gawp-ci-spike.log \
   || { echo "the spike cartoon did not break at its disordered loops"; exit 1; }
+# §4 RULE ③ — an explicit, frozen ramp range. This crashed the exporter with a
+# Swift trap until the clamp was applied at both ends, and auto-scaling could
+# never have revealed it.
+echo "── frozen scale ──"
+cat > /tmp/gawp-ci-frozen.gawp <<'SCRIPT'
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein by b-factor from 10 to 40
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-frozen.gawp \
+  --export nature-single --out /tmp/gawp-ci-frozen.png \
+  > /tmp/gawp-ci-frozen.log 2>&1
+grep -q "10.0…40.0 \[frozen\]" /tmp/gawp-ci-frozen.log \
+  || { echo "the frozen range was not honoured or not reported"; exit 1; }
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5

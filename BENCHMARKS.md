@@ -6279,3 +6279,43 @@ Poisson–Boltzmann solve — that is `electrostatics`, which needs data a
 coordinate file does not carry and still reports as undrawable.
 
 878 tests green; `ci.sh` green.
+
+## 2026-11-18 — The frozen range was parsed and discarded
+
+`STYLE.md` §4 rule ③ gives `colour the predictions by PAE from 0 to 30` and
+explains why it exists:
+
+> Default is per-structure min/max, but **two structures each auto-scaled to
+> their own range are not comparable** — and they get compared constantly,
+> including in print.
+
+The `from … to …` tail parsed. The scheme name was taken as everything before
+`" from "`, and **the range went nowhere**. A script could state a range, a
+reader could see it in the script, and the figure auto-scaled anyway.
+
+That is worse than not supporting it. An unsupported feature is a gap; a feature
+that accepts input and ignores it is a figure whose caption is wrong.
+
+The range now reaches the ramp and is **reported**, because a freeze nobody can
+see is a freeze nobody can check:
+
+```
+colour    by B-factor → 9 distinct over 602 atoms over 10.0…40.0 [frozen]
+colour    by B-factor → 9 distinct over 602 atoms auto-scaled
+```
+
+#### And honouring it crashed the exporter
+
+`ramp` clamped the **top** of the scale with `min` and not the bottom. A
+B-factor below the stated lower bound gave `t < 0`, a negative array index, and
+a Swift trap: **exit 133 from a perfectly legal figure script.**
+
+The comment above that code said values "clamp to the end stops". It clamped
+one end. I wrote the claim and the code beside it in the same minute and they
+did not agree.
+
+**Auto-scaling hid it completely.** When the range comes from the data, `t` is
+in 0…1 by construction, so the bug could not exist until rule ③ was honoured —
+and then it was immediate and total.
+
+882 tests green; `ci.sh` green, checking the frozen scale every run.

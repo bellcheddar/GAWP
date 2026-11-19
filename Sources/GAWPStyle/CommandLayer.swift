@@ -52,6 +52,20 @@ public struct SceneState: Sendable {
     /// Styles currently asserted, keyed by the canonical object text.
     public private(set) var styles: [String: String] = [:]
     public private(set) var colours: [String: String] = [:]
+    /// An explicit, frozen ramp range: `by B-factor from 10 to 40`.
+    ///
+    /// **`STYLE.md` §4 rule ③.** The default is per-structure min/max, and
+    /// the spec is emphatic about why that is not enough: *"two structures
+    /// each auto-scaled to their own range are not comparable — and they get
+    /// compared constantly, including in print."*
+    ///
+    /// The `from … to …` tail parsed and was **thrown away**: the scheme name
+    /// was taken as everything before " from ", and the range went nowhere.
+    /// A script could state a range, a reader could see it in the script, and
+    /// the figure auto-scaled anyway — which is worse than not supporting it,
+    /// because the script says one thing and the image does another.
+    public private(set) var colourRanges: [String: ClosedRange<Float>] = [:]
+
     /// `colour NOUN by PROPERTY`, keyed the same way.
     ///
     /// The scene tracked only `in COLOUR`, so `colour the protein by chain`
@@ -103,10 +117,21 @@ public struct SceneState: Sendable {
             if let m = s.modifiers.first(where: { $0.kind == .byProperty }) {
                 let word = m.canonical.hasPrefix("by ")
                     ? String(m.canonical.dropFirst(3)) : m.canonical
-                // `by <property> from N to M` carries its range in the same
-                // modifier; the property is what precedes the range.
-                colourSchemes[key] = word.components(separatedBy: " from ")[0]
+                let parts = word.components(separatedBy: " from ")
+                colourSchemes[key] = parts[0]
                 colours.removeValue(forKey: key)
+                // The range, which used to be discarded with the rest of the
+                // string after " from ".
+                if parts.count > 1 {
+                    let bounds = parts[1].components(separatedBy: " to ")
+                        .compactMap { Float($0.trimmingCharacters(
+                            in: .whitespaces)) }
+                    if bounds.count == 2, bounds[0] < bounds[1] {
+                        colourRanges[key] = bounds[0]...bounds[1]
+                    }
+                } else {
+                    colourRanges.removeValue(forKey: key)
+                }
             }
         default:
             // Every other verb still writes its line; the scene model here

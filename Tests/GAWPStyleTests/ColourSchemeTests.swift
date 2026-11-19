@@ -207,3 +207,94 @@ struct PerceptualRampTests {
         #expect(ColourScheme.indices(for: "electrostatics", in: s) == nil)
     }
 }
+
+@Suite("STYLE.md §4 rule ③ — the frozen range")
+struct FrozenRangeTests {
+
+    /// **The `from … to …` tail parsed and was thrown away.**
+    ///
+    /// The scheme name was taken as everything before " from " and the range
+    /// went nowhere, so a script could state a range, a reader could see it in
+    /// the script, and the figure auto-scaled anyway. That is worse than not
+    /// supporting it: the script says one thing and the image does another.
+    ///
+    /// §4 rule ③ exists because *"two structures each auto-scaled to their own
+    /// range are not comparable — and they get compared constantly, including
+    /// in print."*
+    @Test("the scene records an explicit range")
+    func sceneRecordsRange() throws {
+        var scene = SceneState()
+        _ = scene.apply(try Canon.parse(
+            "colour the protein by b-factor from 10 to 40"))
+        #expect(scene.colourSchemes["the protein"] == "B-factor",
+                "\(scene.colourSchemes)")
+        let range = try #require(scene.colourRanges["the protein"])
+        #expect(range == 10...40, "\(range)")
+
+        // Without the tail there is no range, and the scheme is unchanged.
+        var auto = SceneState()
+        _ = auto.apply(try Canon.parse("colour the protein by b-factor"))
+        #expect(auto.colourSchemes["the protein"] == "B-factor")
+        #expect(auto.colourRanges["the protein"] == nil,
+                "a range appeared from nowhere")
+    }
+
+    /// **An explicit range OVERRIDES the data.** A range that quietly widened
+    /// to fit an outlier would defeat the entire purpose.
+    @Test("the stated range beats the data's own")
+    func statedRangeWins() throws {
+        // Values 0…100, coloured over 40…60: everything below 40 must share
+        // the bottom stop and everything above 60 the top.
+        var values = [Float]()
+        for i in 0...100 { values.append(Float(i)) }
+        let narrow = try #require(ColourScheme.ramp(values,
+                                                    count: values.count,
+                                                    range: 40...60))
+        #expect(narrow[0] == narrow[39],
+                "values below the range differ from one another")
+        #expect(narrow[61] == narrow[100],
+                "values above the range differ from one another")
+        #expect(narrow[0] != narrow[100],
+                "the two extremes collapsed to one colour")
+        // And the full-range version spreads them out instead.
+        let wide = try #require(ColourScheme.ramp(values,
+                                                  count: values.count))
+        #expect(wide[0] != wide[39], "the auto ramp lost its spread")
+    }
+
+    /// **A value outside the range crashed the exporter.** The clamp was
+    /// written in a comment and applied only to the top, with `min`, so a
+    /// B-factor below the stated lower bound produced a NEGATIVE array index
+    /// and a Swift trap — exit 133 from a perfectly legal figure script.
+    ///
+    /// Auto-scaling hid it completely: `t` is in 0…1 by construction when the
+    /// range comes from the data, so this could only appear once rule ③ was
+    /// honoured.
+    @Test("values outside the range clamp instead of crashing")
+    func outOfRangeClamps() throws {
+        let values: [Float] = [-500, -1, 0, 50, 100, 1e6]
+        let out = try #require(ColourScheme.ramp(values, count: values.count,
+                                                 range: 0...100))
+        #expect(out.count == values.count)
+        for v in out { #expect(v >= 1 && v <= 60, "palette index \(v)") }
+        #expect(out[0] == out[1], "the two values far below the range differ")
+        #expect(out[4] == out[5], "the two values far above the range differ")
+    }
+
+    /// The range is REPORTED, because a freeze nobody can see is a freeze
+    /// nobody can check.
+    @Test("the renderer says which scale it used")
+    func rangeIsReported() throws {
+        let src = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent(
+                    "Sources/GAWPRender/SceneRenderer.swift"),
+            encoding: .utf8)
+        #expect(src.contains("[frozen]"),
+                "a frozen range is never reported")
+        #expect(src.contains("auto-scaled"),
+                "an auto-scaled figure does not say so")
+    }
+}

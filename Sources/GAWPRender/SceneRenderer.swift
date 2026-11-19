@@ -97,8 +97,9 @@ public enum SceneRenderer {
         var colours = [UInt8](repeating: 0, count: total)
         for (key, property) in scene.colourSchemes {
             guard let sel = atoms(of: key) else { continue }
-            guard let indices = ColourScheme.indices(for: property,
-                                                     in: structure) else {
+            guard let indices = ColourScheme.indices(
+                for: property, in: structure,
+                range: scene.colourRanges[key]) else {
                 notify("colour    by \(property) NOT DRAWN in v1 — needs data "
                        + "a coordinate file does not carry")
                 continue
@@ -108,9 +109,16 @@ public enum SceneRenderer {
                 colours[i] = indices[i]
                 painted += 1
             }
+            // The range is REPORTED, because §4 rule ③'s whole purpose is
+            // that a reader can tell whether two figures share a scale. A
+            // frozen range that never appears in the output is a freeze
+            // nobody can check.
+            let scale = scene.colourRanges[key].map {
+                " over \($0.lowerBound)…\($0.upperBound) [frozen]"
+            } ?? " auto-scaled"
             notify("colour    by \(property) → "
                    + "\(Set(indices.prefix(total)).count) distinct over "
-                   + "\(painted) atoms")
+                   + "\(painted) atoms\(scale)")
         }
         for (key, name) in scene.colours {
             guard let sel = atoms(of: key),

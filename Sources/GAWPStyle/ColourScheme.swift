@@ -28,14 +28,17 @@ public enum ColourScheme {
     /// chain, or the first element, with the default grey and look like a
     /// rendering bug rather than an indexing one.
     public static func indices(for property: String,
-                               in structure: Structure) -> [UInt8]? {
+                               in structure: Structure,
+                               range: ClosedRange<Float>? = nil) -> [UInt8]? {
         let n = structure.atomCount
         guard n > 0 else { return [] }
         switch normalise(property) {
         case "chain":       return byChain(structure)
         case "element":     return byElement(structure)
-        case "b-factor":    return ramp(structure.atoms.bFactor, count: n)
-        case "occupancy":   return ramp(structure.atoms.occupancy, count: n)
+        case "b-factor":
+            return ramp(structure.atoms.bFactor, count: n, range: range)
+        case "occupancy":
+            return ramp(structure.atoms.occupancy, count: n, range: range)
         case "charge":      return chargeRamp(structure, count: n)
         default:            return nil
         }
@@ -180,15 +183,39 @@ public enum ColourScheme {
     /// a structure with no B-factors would paint everything one colour, which
     /// is indistinguishable from the bug this file exists to fix.
     static func ramp(_ values: [Float], count n: Int,
-                     diverging: Bool = false) -> [UInt8]? {
+                     diverging: Bool = false,
+                     range: ClosedRange<Float>? = nil) -> [UInt8]? {
         guard values.count >= n, n > 0 else { return nil }
         var lo = Float.greatestFiniteMagnitude
         var hi = -Float.greatestFiniteMagnitude
         for i in 0..<n { lo = min(lo, values[i]); hi = max(hi, values[i]) }
+        // AN EXPLICIT RANGE OVERRIDES THE DATA, which is the entire point:
+        // §4 rule ③ exists so two figures can be compared, and a range that
+        // quietly widened to fit an outlier would defeat it. Values outside
+        // it clamp to the end stops rather than being dropped — a residue
+        // beyond the stated range is still there, at the extreme.
+        if let range { lo = range.lowerBound; hi = range.upperBound }
         guard hi > lo else { return nil }
 
         let stops = diverging ? Self.divergingStops : Self.sequentialStops
         var out = [UInt8](repeating: 0, count: n)
+        // CLAMPED AT BOTH ENDS.
+        //
+        // The comment above says values outside an explicit range clamp to
+        // the end stops. The code clamped only the top, with `min`. A
+        // B-factor below the stated lower bound gave a negative index and
+        // **crashed the exporter** — exit 133, a Swift trap, from a figure
+        // script that was perfectly legal.
+        //
+        // Auto-scaling hid it completely: t is in 0…1 by construction when
+        // the range comes from the data, so the bug could only appear once
+        // §4 rule ③ was honoured.
+        func stop(_ t: Float, _ list: [UInt8]) -> UInt8 {
+            let clamped = max(0, min(t, 1))
+            let i = Int(clamped * Float(list.count - 1) + 0.5)
+            return list[max(0, min(i, list.count - 1))]
+        }
+
         if diverging {
             // SYMMETRIC ABOUT ZERO. §4: "asymmetric scaling on signed data
             // lies" — a charge ramp whose white sits anywhere but zero puts
@@ -197,15 +224,11 @@ public enum ColourScheme {
             let extent = max(abs(lo), abs(hi))
             guard extent > 0 else { return nil }
             for i in 0..<n {
-                let t = (values[i] / extent + 1) / 2
-                out[i] = stops[min(Int(t * Float(stops.count - 1) + 0.5),
-                                   stops.count - 1)]
+                out[i] = stop((values[i] / extent + 1) / 2, stops)
             }
         } else {
             for i in 0..<n {
-                let t = (values[i] - lo) / (hi - lo)
-                out[i] = stops[min(Int(t * Float(stops.count - 1) + 0.5),
-                                   stops.count - 1)]
+                out[i] = stop((values[i] - lo) / (hi - lo), stops)
             }
         }
         return out
