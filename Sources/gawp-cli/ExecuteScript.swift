@@ -189,10 +189,24 @@ func executeScript(_ script: Script, to outPath: String,
                      Date().timeIntervalSince(t0)))
     }
 
-    // Through the same overload the `render` command uses, which knows the
-    // frame's byte order. Spelling the order out again here is how the red
-    // channel ended up blue the first time.
-    try RasterExport.writePNG(frame, dpi: plan.dpi, to: outPath)
+    // §4 RULE ②: the legend. A property-coloured figure without a scale is
+    // uninterpretable, and every one this project has produced went out
+    // without one.
+    var pixels = frame.colour
+    if let legend = state.legend {
+        LegendRenderer.draw(legend, into: &pixels,
+                            width: plan.pixelWidth, height: height,
+                            scale: CGFloat(plan.dpi) / 150,
+                            dark: figure.background != "white")
+        print("legend    \(legend.title), \(legend.entries.count) entries")
+    }
+    // The pixel overload, with the order stated: the frame is BGRA, which is
+    // what the renderer produces and what the `Frame` overload assumes
+    // internally. Saying it here rather than rebuilding a `Frame` keeps the
+    // legend composite out of the renderer's own type.
+    try RasterExport.writePNG(rgba: pixels, width: plan.pixelWidth,
+                              height: height, dpi: plan.dpi, order: .bgra,
+                              to: outPath)
     print("wrote     \(outPath)  \(plan.pixelWidth)×\(height) "
           + "at \(plan.dpi) dpi · spec \(stamp.version)")
 }

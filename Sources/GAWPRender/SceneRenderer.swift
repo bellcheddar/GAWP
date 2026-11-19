@@ -32,6 +32,14 @@ public struct SceneGPUState {
     /// than meshed. §3: "'Regenerates during drag' is only achievable by never
     /// building a display mesh."
     public var surfaceField: SparseSDF?
+    /// The legend §4 rule ② requires, when the scene colours by a property.
+    ///
+    /// *"A property-coloured figure without a scale is uninterpretable."*
+    /// `Legend` has existed since Phase 2 and nothing ever drew one, so every
+    /// property-coloured figure this project produced went out with no scale
+    /// — the exact PyMOL behaviour §4 cites as the thing to fix.
+    public var legend: Legend?
+
     /// Biological assembly transforms, when the structure declares more than
     /// the identity.
     ///
@@ -95,6 +103,8 @@ public enum SceneRenderer {
         }
 
         var colours = [UInt8](repeating: 0, count: total)
+        // Collected here and attached once `state` exists.
+        var pendingLegend: Legend?
         for (key, property) in scene.colourSchemes {
             guard let sel = atoms(of: key) else { continue }
             guard let indices = ColourScheme.indices(
@@ -123,6 +133,23 @@ public enum SceneRenderer {
                 : scene.colourRanges[key].map {
                     " over \($0.lowerBound)…\($0.upperBound) [frozen]"
                 } ?? " auto-scaled"
+            // The legend for the ramp actually used, with the range that
+            // was actually applied — a legend showing a different scale from
+            // the figure would be worse than none.
+            if let ramp = Ramps.default(for: property) {
+                var shown = ramp
+                // THE RANGE THE FIGURE ACTUALLY USED, frozen or auto-scaled.
+                // The first version used the ramp's declared domain, so an
+                // auto-scaled B-factor figure carried a legend reading
+                // 0…100 Å² whatever the data contained.
+                if let r = ColourScheme.effectiveRange(
+                    for: property, in: structure,
+                    range: scene.colourRanges[key]) {
+                    shown = ramp.withDomain(min: r.lowerBound,
+                                            max: r.upperBound)
+                }
+                pendingLegend = shown.legend()
+            }
             notify("colour    by \(property) → "
                    + "\(Set(indices.prefix(total)).count) distinct over "
                    + "\(painted) atoms\(scale)")
@@ -150,6 +177,7 @@ public enum SceneRenderer {
         }
 
         var state = SceneGPUState(geometry: geometry)
+        state.legend = pendingLegend
 
         // The assembly, read from the file rather than assumed. A structure
         // that declares a dimer must open as a dimer: showing one chain of a

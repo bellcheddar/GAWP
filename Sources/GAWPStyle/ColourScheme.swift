@@ -27,6 +27,32 @@ public enum ColourScheme {
     /// scheme starts at 1 — an off-by-one here would silently paint the first
     /// chain, or the first element, with the default grey and look like a
     /// rendering bug rather than an indexing one.
+    /// The range a ramp WILL use, so a legend can state the truth.
+    ///
+    /// A legend built from the ramp's declared domain says 0…100 Å² while an
+    /// auto-scaled figure spans whatever the data happened to contain. That
+    /// is a legend lying about its own figure, which §4 rule ② exists to
+    /// prevent — and worse than no legend, because a reader believes it.
+    public static func effectiveRange(for property: String,
+                                      in structure: Structure,
+                                      range: ClosedRange<Float>?)
+        -> ClosedRange<Float>? {
+        if let range { return range }
+        let column: [Float]
+        switch normalise(property) {
+        case "b-factor":  column = structure.atoms.bFactor
+        case "occupancy": column = structure.atoms.occupancy
+        case "plddt":     column = structure.atoms.bFactor
+        default:          return nil
+        }
+        let n = structure.atomCount
+        guard column.count >= n, n > 0 else { return nil }
+        var lo = Float.greatestFiniteMagnitude
+        var hi = -Float.greatestFiniteMagnitude
+        for i in 0..<n { lo = min(lo, column[i]); hi = max(hi, column[i]) }
+        return hi > lo ? lo...hi : nil
+    }
+
     public static func indices(for property: String,
                                in structure: Structure,
                                range: ClosedRange<Float>? = nil) -> [UInt8]? {

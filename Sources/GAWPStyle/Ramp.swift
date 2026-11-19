@@ -216,10 +216,42 @@ public extension Ramp {
                 return Legend(title: name, entries: [], note: "no range")
             }
             let n = max(2, ticks)
+            // SIGNIFICANT FIGURES, not raw interpolation. Dividing a real
+            // B-factor range into five gives labels like "13.225 Å²", which
+            // no published figure carries — a legend is read at a glance and
+            // three decimal places are noise that costs legibility.
+            //
+            // The step is rounded to one significant figure and the ticks
+            // land on multiples of it, so a reader sees 0, 10, 20, 30, 40
+            // rather than the exact quintiles of whatever this file holds.
+            // A NICE STEP from {1, 2, 2.5, 5} × 10ⁿ, the standard axis-tick
+            // set — not one significant figure, which rounded a perfectly
+            // readable 25 up to 30 and lost the 100 endpoint of a 0…100 ramp.
+            let span = d.max - d.min
+            let rawStep = span / Float(n - 1)
+            let magnitude = pow(10, (log10(max(rawStep, 1e-6))).rounded(.down))
+            let normalised = rawStep / magnitude
+            let nice: Float
+            switch normalised {
+            case ..<1.5:  nice = 1
+            case ..<2.25: nice = 2
+            case ..<3.5:  nice = 2.5
+            case ..<7.5:  nice = 5
+            default:      nice = 10
+            }
+            let step = max(nice * magnitude, 1e-6)
             var entries: [Legend.Entry] = []
+            var seen = Set<String>()
             for k in 0..<n {
-                let v = d.min + (d.max - d.min) * Float(k) / Float(n - 1)
-                let label = String(format: "%g%@", v, units.map { " \($0)" } ?? "")
+                let v = (d.min / step).rounded(.down) * step + step * Float(k)
+                guard v <= d.max + step * 0.5 else { break }
+                let decimals = step < 1 ? max(0, Int(-log10(step)).magnitude) : 0
+                let label = String(format: "%.\(decimals)f%@", v,
+                                   units.map { " \($0)" } ?? "")
+                // A rounded step can repeat a label at the ends; one entry
+                // per value keeps the legend honest about how many levels
+                // there are.
+                guard seen.insert(label).inserted else { continue }
                 entries.append(.init(label: label, colour: colour(for: v)))
             }
             return Legend(title: name, entries: entries, note: frozenRange)

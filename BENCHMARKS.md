@@ -6454,3 +6454,41 @@ one still missing.
 | 6VXX | glycoprotein trimer, cryo-EM | ribbon colour indexed by atom; asym chains not author chains; adjacent hues |
 
 893 tests green; `ci.sh` green.
+
+## 2026-11-19 — The legend §4 demands, finally drawn
+
+> **② Always emit a legend.** PyMOL colours by B-factor and says nothing about
+> the scale. A property-coloured figure without a scale is uninterpretable.
+
+`Legend` has existed since Phase 2. `gawp-cli ramps` prints one as text.
+**Nothing ever drew one into a figure**, so every property-coloured figure this
+project produced — B-factor, chain, element, charge — went out with no scale,
+which is the exact PyMOL behaviour the rule names as the thing to fix.
+
+`figures/g4_1ubq_bfactor_legend.png` carries one now: viridis swatches, the
+title, and tick labels at 0, 10, 20, 30, 40 Å².
+
+#### Two mistakes on the way, both mine
+
+**The first legend lied about its own figure.** Built from the ramp's declared
+domain, it read **0…100 Å²** while the figure was auto-scaled to ubiquitin's
+actual 2…46.9. A legend showing a different scale from the figure is worse than
+no legend, because a reader believes it — and I had written exactly that
+sentence in the comment above the code that did it, having handled only the
+frozen case.
+
+**Then my tick rounding broke the nominal one.** Dividing a real range into five
+gave "13.225 Å²", which no published figure carries, so I rounded the step to
+one significant figure — which turned a perfectly readable **25 into 30** and
+lost the 100 endpoint of a 0…100 ramp. An existing test caught it immediately.
+The fix is the standard axis-tick set, {1, 2, 2.5, 5} × 10ⁿ, which keeps 25.
+
+#### Byte order, stated once
+
+The composite reads and writes the frame's own BGRA buffer and passes
+`order: .bgra` to the PNG writer explicitly. One opinion about byte order in the
+whole pipeline — the project has already paid once for two, when a red ligand
+came out blue.
+
+897 tests green; `ci.sh` green, and failing if a property-coloured figure
+carries no legend.

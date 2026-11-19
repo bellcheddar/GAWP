@@ -181,6 +181,12 @@ SCRIPT
   > /tmp/gawp-ci-frozen.log 2>&1
 grep -q "10.0…40.0 \[frozen\]" /tmp/gawp-ci-frozen.log \
   || { echo "the frozen range was not honoured or not reported"; exit 1; }
+# §4 RULE ② — the legend. Every property-coloured figure this project made
+# before today went out with no scale, which is the PyMOL behaviour the rule
+# names as the thing to fix.
+echo "── legend ──"
+grep -q "legend    B-factor" /tmp/gawp-ci-frozen.log \
+  || { echo "a property-coloured figure carried no legend"; exit 1; }
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5
