@@ -386,6 +386,27 @@ S
   fi
 done
 
+# 4.18: "all pass offline tests against recorded fixtures". The TEST passed —
+# and the transport that makes it possible lived in the test file, so
+# `gawp-cli fetch --offline` accepted the flag, ignored it, and went to the
+# network. A flag that promises no egress and permits it is worse than no flag.
+check 4.18 "--offline says it is offline" "no egress" \
+  env GAWP_EGRESS_LEDGER="$T/eg.jsonl" \
+  $G fetch rcsb 1ubq --offline
+
+# AND EVERY TIER 0 CONNECTOR RESOLVES FROM A RECORDED FIXTURE, from the tool
+# rather than only from the suite.
+for pair in "rcsb 1ubq" "ccd GOL" "sifts 2rh1" "afdb P00000"; do
+  set -- $pair
+  out=$(env GAWP_EGRESS_LEDGER="$T/eg.jsonl" \
+        $G fetch "$1" "$2" --offline 2>&1 || true)
+  if printf '%s' "$out" | grep -qE "[0-9]+ bytes from"; then
+    printf '  %-5s ✔ %s\n' 4.18 "$1 resolves offline"; pass=$((pass+1))
+  else
+    printf '  %-5s ✘ %s\n' 4.18 "$1 did not resolve offline"; fail=$((fail+1))
+  fi
+done
+
 # §6's MATERIALS. All seven rendered byte-identically: the modifier parsed,
 # SceneState.materials recorded it, TierAAppearance mapped it, SurfaceRaymarch
 # read it — and the three shaders every figure uses took a fixed Lambert. §6's

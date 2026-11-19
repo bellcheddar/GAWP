@@ -9837,3 +9837,56 @@ something else does.**
 
 1,098 tests green; `ci.sh` green; 72 Phase 4 and 51 Phase 1–3 checks; three
 runs byte-identical.
+
+## 2026-11-19 — A flag that promised no network and permitted it
+
+Checking task 4.18 — *"all pass offline tests against recorded fixtures"* —
+found the acceptance met and the capability unshippable.
+
+```
+$ gawp-cli fetch afdb P00000 --offline
+error: network error: HTTP 404 from alphafold.ebi.ac.uk
+```
+
+`--offline` is in the known-flag list, so it did not even error as unknown;
+the fetch path simply never read it. **A flag that promises no egress and
+permits it is worse than no flag**, because a user who typed it believed
+something about what their machine had just done.
+
+The cause: `RecordedTransport` lived in the TEST file. So the offline path
+4.18's criterion rests on could not be reached from the tool. **A fixture path
+only tests can reach is a fixture path nobody can trust.** Moved into
+GAWPData, public, so the CLI and the suite use one transport — and all five
+tier 0 connectors now resolve offline from the tool:
+
+```
+rcsb 1ubq       103220 bytes from RCSB PDB
+ccd GOL           6597 bytes from Chemical Component Dictionary
+sifts 2rh1        1016 bytes from PDBe SIFTS
+afdb P00000      69506 bytes from AlphaFold DB
+emdb EMD-1234      579 bytes from EMDB
+```
+
+#### And then I nearly believed the AlphaFold fixture
+
+69,506 bytes "from AlphaFold DB" looked, for a moment, like the real
+predicted-model fixture this build has never had.
+
+`afdb.prediction.P00000.cif` is **1CRN — crambin, an X-ray crystal
+structure**, carrying ten `_exptl` rows. It is a perfectly good stand-in for
+what it is for: proving the connector resolves, records its egress class and
+parses. It is **not a prediction**, and a file with an `exptl` block takes the
+measured path by definition — so verifying §5's predicted default against it
+would pass for the wrong reason.
+
+The README now says so, and two tests sit beside each other asserting the
+opposite facts: the AlphaFold stand-in is `.xray`, and `synth-pred.cif` is
+predicted and declares itself synthetic. If someone later replaces the
+stand-in with a real capture, the first test fails and tells them to move the
+predicted-path check onto it.
+
+**A stand-in is honest while its limits are written down, and misleading the
+moment they are not.** I read the filename and drew the conclusion its name
+invited — which is what a name is for, and why this one needed a note.
+
+1,100 tests green; `ci.sh` green; 77 Phase 4 and 51 Phase 1–3 checks.

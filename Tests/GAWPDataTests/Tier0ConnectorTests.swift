@@ -10,34 +10,9 @@ import Foundation
 /// id, accession — rather than from a per-test table, so a manifest whose path
 /// or id changed would stop resolving here instead of silently continuing to
 /// pass against a stale mapping.
-struct RecordedTransport: Transport {
-    let directory: URL
-    /// Every URL this transport was asked for, so a test can assert what
-    /// would have gone out.
-    final class Log: @unchecked Sendable {
-        var urls: [URL] = []
-    }
-    let log = Log()
-
-    func get(_ url: URL, headers: [String: String]) async throws -> Data {
-        log.urls.append(url)
-        // Find a recorded file whose name matches the last path component.
-        let name = url.lastPathComponent
-        let candidates = (try? FileManager.default
-            .contentsOfDirectory(atPath: directory.path)) ?? []
-        for file in candidates where file.hasSuffix(name) {
-            return try Data(contentsOf: directory.appendingPathComponent(file))
-        }
-        // Accession-keyed fallback: the recorded name ends with the accession
-        // and extension, which is how EMDB's nested paths resolve.
-        for file in candidates
-        where name.contains(URL(fileURLWithPath: file)
-            .deletingPathExtension().pathExtension) {
-            return try Data(contentsOf: directory.appendingPathComponent(file))
-        }
-        throw FetchError.transport("no recorded fixture for \(name)")
-    }
-}
+// `RecordedTransport` now lives in GAWPData, so the CLI's
+// `--offline` and these tests use ONE transport — a fixture
+// path only tests can reach is one nobody can trust.
 
 @Suite("Tier 0 connectors · DATASOURCES.md §4 · BUILD.md 4.18")
 struct Tier0ConnectorTests {
@@ -301,5 +276,56 @@ struct LocalEgressTests {
                                            accession: "1ubq", reason: "test")
         #expect(!data.isEmpty)
         #expect(transport.log.urls.count == 1)
+    }
+}
+
+@Suite("What the recorded stand-ins are, and are not")
+struct RecordedFixtureHonestyTests {
+
+    static func recorded(_ name: String) throws -> Structure {
+        try MMCIFReader().read(contentsOf:
+            Tier0ConnectorTests.recordedDirectory
+                .appendingPathComponent(name))
+    }
+
+    /// **`afdb.prediction.P00000.cif` is 1CRN — crambin, an X-ray crystal
+    /// structure.** It stands in for the AlphaFold DB connector's response so
+    /// 4.18's offline test can prove the connector resolves, records its
+    /// egress class and parses.
+    ///
+    /// It is NOT a predicted model, and this test exists because I read the
+    /// file's NAME and briefly took it for one. A future reader could use it
+    /// to "verify" STYLE.md §5's predicted default and get a pass for the
+    /// wrong reason — a file with an `exptl` block takes the measured path by
+    /// definition.
+    @Test("the AlphaFold stand-in is measured, not predicted")
+    func alphafoldStandInIsMeasured() throws {
+        let s = try Self.recorded("afdb.prediction.P00000.cif")
+        // Hoisted: `#expect` takes a `Comment?`, so a `+` concatenation
+        // does not compile. Interpolate once, always.
+        let why = "the stand-in now looks predicted — if it was replaced with "
+            + "a real prediction, say so in the README and move the "
+            + "predicted-path check onto it"
+        #expect(!s.method.isPredicted, "\(why)")
+        #expect(s.method == .xray, "\(s.method)")
+    }
+
+    /// And the file that IS the predicted path carries no `exptl` block,
+    /// which is the whole marker. Asserted here beside its opposite so the
+    /// two cannot be confused by someone reading only one test.
+    @Test("the synthetic predicted fixture is predicted")
+    func syntheticIsPredicted() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let s = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/synth-pred.cif"))
+        #expect(s.method.isPredicted, "\(s.method)")
+        // And it says what it is, in the file, where a reader will see it.
+        let text = try String(contentsOf: root
+            .appendingPathComponent("fixtures/cif/synth-pred.cif"),
+            encoding: .utf8)
+        #expect(text.contains("SYNTHETIC PREDICTED MODEL"),
+                "the fixture no longer declares itself synthetic")
     }
 }

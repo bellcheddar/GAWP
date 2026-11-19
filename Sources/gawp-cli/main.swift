@@ -1697,8 +1697,26 @@ do {
                                    allowedHosts: [manifest.host])
         let cache = try ContentCache(
             root: URL(fileURLWithPath: ".build/gawp-cache"))
+        // `--offline` INSTALLS THE RECORDED TRANSPORT.
+        //
+        // The flag was in the known-flag list and the fetch path never read
+        // it: a user who typed `--offline` got a real network call. That is
+        // worse than no flag, because they believed something about what
+        // their machine had just done.
+        //
+        // The recorded fixtures are the same ones 4.18's acceptance tests
+        // use — one transport, so the offline path cannot work in tests and
+        // fail in the tool.
+        let offline = rest.contains("--offline")
+        let transport: any Transport = offline
+            ? RecordedTransport(directory: URL(
+                fileURLWithPath: "fixtures/recorded"))
+            : URLSessionTransport()
+        if offline {
+            print("offline   recorded fixtures only, no egress", to: &stdErr)
+        }
         let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
-                              transport: URLSessionTransport())
+                              transport: transport)
 
         let data = try await fetcher.fetch(
             manifest, endpointID: endpointID, accession: accession,
