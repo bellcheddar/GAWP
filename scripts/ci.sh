@@ -82,4 +82,9 @@ test -s /tmp/gawp-ci-pt.png || { echo "no traced figure"; exit 1; }
 ./.build/release/gawp-cli pathtrace fixtures/cif/1ubq.cif \
   /tmp/gawp-ci-pt-dn.png --samples 8 --bounces 3 --denoise
 test -s /tmp/gawp-ci-pt-dn.png || { echo "no denoised figure"; exit 1; }
+# TASK 4.3 — a raymarched density isosurface, contour as a uniform.
+echo "── density ──"
+./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
+  --sigma 1.5
+test -s /tmp/gawp-ci-map.png || { echo "no density figure"; exit 1; }
 echo "── done  ──"

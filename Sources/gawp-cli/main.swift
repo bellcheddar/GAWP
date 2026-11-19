@@ -685,6 +685,61 @@ do {
         print("may end here: \(Continuations.mayEnd(prefix))")
         print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
 
+    case "density":
+        // TASK 4.3. A raymarched isosurface over a density volume, with the
+        // contour as a UNIFORM — so a slider costs one shader parameter and
+        // not a rebuild, which is the task's whole acceptance criterion.
+        let dargs = rest.filter { !$0.hasPrefix("--") }
+        guard dargs.count >= 2 else {
+            print("usage: gawp-cli density <structure.cif> <out.png> "
+                  + "[--sigma <n>] [--resolution <A>]", to: &stdErr)
+            exit(2)
+        }
+        let dst = try MMCIFReader().read(
+            contentsOf: URL(fileURLWithPath: dargs[0]))
+        let dsel = try SelectionEngine(structure: dst)
+            .resolve(Canon.parse("show the protein").object!)
+        let dAtoms = (0..<dst.atomCount).filter(dsel.contains)
+        let resolution = Float(flagValue("--resolution") ?? "") ?? 2.0
+        let dt0 = Date()
+        guard let grid = DensityField.compute(for: dst, atoms: dAtoms,
+                                              resolution: resolution) else {
+            print("could not compute a density", to: &stdErr); exit(1)
+        }
+        let stats = DensityField.statistics(grid.samples)
+        let sigma = Float(flagValue("--sigma") ?? "") ?? 1.5
+        let level = stats.mean + sigma * stats.sigma
+        print(String(format: "density   %dx%dx%d voxels, mean %.3f sigma "
+                     + "%.3f, contour %.1f sigma = %.3f, in %.2fs",
+                     grid.dimensions.x, grid.dimensions.y, grid.dimensions.z,
+                     stats.mean, stats.sigma, sigma, level,
+                     Date().timeIntervalSince(dt0)), to: &stdErr)
+
+        guard let dr = try? ImpostorRenderer() else {
+            print("no Metal device", to: &stdErr); exit(1)
+        }
+        let dmarch = try SurfaceRaymarch(device: dr.device)
+        guard try dmarch.upload(samples: grid.samples,
+                                dimensions: grid.dimensions,
+                                origin: grid.origin,
+                                spacing: grid.spacing) else {
+            print("volume too large to upload", to: &stdErr); exit(1)
+        }
+        var dcam = Camera(isOrthographic: true)
+        let centre = grid.origin + SIMD3<Float>(
+            Float(grid.dimensions.x), Float(grid.dimensions.y),
+            Float(grid.dimensions.z)) * grid.spacing * 0.5
+        dcam.frame(centre: centre,
+                   radius: Float(max(grid.dimensions.x, grid.dimensions.z))
+                           * grid.spacing * 0.5)
+        let dframe = try dr.renderSurface(
+            dmarch, camera: dcam, width: 900, height: 700,
+            occlusionRays: Int(flagValue("--ao") ?? "") ?? 0,
+            samples: Int(flagValue("--samples") ?? "") ?? 1,
+            isDensity: true, isoLevel: level)
+        try RasterExport.writePNG(dframe, dpi: 300, to: dargs[1])
+        print("wrote \(dargs[1])")
+
     case "pathtrace":
         // TIER C. Traced through Metal RT custom intersection functions over
         // the same analytic spheres tier A draws — §1's "one geometry, two

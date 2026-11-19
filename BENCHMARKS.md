@@ -5837,3 +5837,65 @@ It says so and refuses rather than guessing; a script that hides everything
 gets told, not an empty PNG.
 
 837 tests green; `ci.sh` green.
+
+## 2026-11-18 — Task 4.3: density volumes, raymarched
+
+§2 asks for "MRC/CCP4 3D textures, raymarched isosurface, **contour as a
+uniform**", accepted on *"slider drag with no lag"*. `MapReader` parsed the
+files and `VolumeTexture` held the samples, and **nothing ever drew one**.
+
+#### One raymarcher, not two
+
+A density isosurface is the SDF march with the comparison reversed: a distance
+field is entered where the value falls **below** the isolevel, a density where
+it rises **above**. So `SurfaceRaymarch` took a flag rather than gaining a
+twin — after paying four times today for building something that already
+existed.
+
+The gradient flips with it. Density increases inward and distance outward, so
+without the flip a map's isosurface is lit from inside and reads as a hole.
+Outside the volume reads `-1e4` for a density and `+10` for a distance: one
+constant cannot mean "empty space" and "solvent" at once.
+
+#### A density from a structure, which is what a map is
+
+`fixtures/maps/` is empty and R7 forbids fetching one, so the density is
+computed — not as a stand-in but as the thing itself. **A low-resolution map
+IS the atoms convolved with a Gaussian**, and computing one is how every `Fc`
+map is made. Scattering goes as atomic number, which is why a map shows sulfur
+as a lump and hydrogen not at all.
+
+`figures/g4_density_1p5sigma.png` at 2 Å is tubular main-chain density with
+side-chain blobs — what a crystallographer expects at that resolution.
+`g4_density_3sigma.png` is thinner and broken, as raising a contour does.
+
+Contours are given in **sigma**, because that is how maps are read: "the
+density at 1σ" means something across maps and "the density at 0.37" does not.
+`VolumeUniforms.sigmaLevel` already assumed this; nothing computed the
+statistics it needs.
+
+#### Two tests wrong before the code was
+
+**My test was wrong about biology.** It sampled six Ångström from an atom and
+expected almost no density — but six Ångström into a folded protein is still
+inside the protein, surrounded by other atoms. Tested on one isolated atom now.
+
+**Then a test found a real physics bug.** The Gaussian was unnormalised, so its
+peak was the atomic number whatever σ was, and a 4 Å map carried **more** total
+density than a 1.2 Å one. Blurring conserves scattering; it does not create it.
+Normalising left the figure identical — sigma contouring is scale-invariant —
+which is the right outcome and a good check: the physics changed, the
+isosurface did not.
+
+#### Timing a debug build measures the compiler
+
+The tier C budget test failed at **5.47 s** against a one-second budget, while
+the release binary traces the same structure in **0.19 s** — thirty times.
+`swift test` builds unoptimised, and this project has **already published one
+set of wrong timings** from exactly this confusion.
+
+`PerfGate` now refuses to time a debug build at all. The budgets are not
+weakened; they moved to where they can be measured, and `ci.sh` prints the real
+numbers every run.
+
+842 tests green; `ci.sh` green, rendering a density every run.

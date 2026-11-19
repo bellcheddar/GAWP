@@ -308,7 +308,9 @@ public final class ImpostorRenderer {
     public func renderSurface(_ surface: SurfaceRaymarch, camera: Camera,
                               width: Int, height: Int,
                               occlusionRays: Int = 0,
-                              samples: Int = 1) throws -> Frame {
+                              samples: Int = 1,
+                              isDensity: Bool = false,
+                              isoLevel: Float = 0) throws -> Frame {
         var sum = [Float](repeating: 0, count: width * height * 4)
         for i in 0..<max(samples, 1) {
             let colourTex = try texture(Self.colourFormat, width, height,
@@ -329,8 +331,10 @@ public final class ImpostorRenderer {
             else { throw RenderError.noCommandQueue }
             surface.encode(into: enc, camera: camera, width: width,
                            height: height,
-                           uniforms: .init(occlusionRays: occlusionRays,
-                                           sampleIndex: i))
+                           uniforms: .init(isoLevel: isoLevel,
+                                           occlusionRays: occlusionRays,
+                                           sampleIndex: i,
+                                           isDensity: isDensity))
             enc.endEncoding()
             cmd.commit()
             cmd.waitUntilCompleted()

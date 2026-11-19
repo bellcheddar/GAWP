@@ -52,19 +52,30 @@ public final class SurfaceRaymarch {
         /// that makes a surface figure read as three-dimensional, which is
         /// what a crevice in a binding site needs to be legible.
         public var occlusionRays: Int = 0
+        /// Whether the field is a DENSITY rather than a signed distance.
+        ///
+        /// Task 4.3 wants a raymarched isosurface over an MRC/CCP4 map, and
+        /// that is this march with the comparison reversed: a distance field
+        /// is entered where the value drops BELOW the isolevel, a density
+        /// where it rises ABOVE it. One pass with a flag rather than a second
+        /// raymarcher — the project has paid four times today for building
+        /// something that already existed.
+        public var isDensity: Bool = false
         /// Which accumulation sample this is, so the secondary rays differ
         /// between frames instead of repeating the same pattern.
         public var sampleIndex: Int = 0
 
         public init(isoLevel: Float = 0, carveDistance: Float = 0,
                     opacity: Float = 1, colourIndex: Float = 0,
-                    occlusionRays: Int = 0, sampleIndex: Int = 0) {
+                    occlusionRays: Int = 0, sampleIndex: Int = 0,
+                    isDensity: Bool = false) {
             self.isoLevel = isoLevel
             self.carveDistance = carveDistance
             self.opacity = opacity
             self.colourIndex = colourIndex
             self.occlusionRays = occlusionRays
             self.sampleIndex = sampleIndex
+            self.isDensity = isDensity
         }
     }
 
@@ -106,6 +117,45 @@ public final class SurfaceRaymarch {
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = true
         depthState = device.makeDepthStencilState(descriptor: ds)!
+    }
+
+    /// Uploads a dense scalar field directly — a density map, or anything
+    /// else already on a regular grid.
+    ///
+    /// Task 4.3's path: `MapReader` gives samples on a grid and there is no
+    /// `SparseSDF` in between, so forcing one would mean bricking a volume
+    /// that is already dense in order to immediately flatten it again.
+    @discardableResult
+    public func upload(samples: [Float], dimensions dim: SIMD3<Int>,
+                       origin: SIMD3<Float>, spacing: Float,
+                       maximumVoxels: Int = 200_000_000) throws -> Bool {
+        let total = dim.x * dim.y * dim.z
+        guard total > 0, total <= maximumVoxels,
+              samples.count >= total else { return false }
+        var voxels = [Float16](repeating: 0, count: total)
+        for i in 0..<total { voxels[i] = Float16(samples[i]) }
+
+        let desc = MTLTextureDescriptor()
+        desc.textureType = .type3D
+        desc.pixelFormat = Self.fieldFormat
+        desc.width = dim.x; desc.height = dim.y; desc.depth = dim.z
+        desc.usage = [.shaderRead]
+        desc.storageMode = .shared
+        guard let t = device.makeTexture(descriptor: desc) else {
+            throw GPUError.allocationFailed(bytes: total * 2)
+        }
+        voxels.withUnsafeBytes { raw in
+            t.replace(region: MTLRegionMake3D(0, 0, 0, dim.x, dim.y, dim.z),
+                      mipmapLevel: 0, slice: 0,
+                      withBytes: raw.baseAddress!,
+                      bytesPerRow: dim.x * 2,
+                      bytesPerImage: dim.x * dim.y * 2)
+        }
+        field = t
+        voxelSize = spacing
+        voxelCounts = dim
+        fieldOrigin = origin
+        return true
     }
 
     /// Uploads a `SparseSDF` as a dense 3D texture over its bounding box.
@@ -195,7 +245,7 @@ public final class SurfaceRaymarch {
             depthParams: SIMD4(camera.nearPlane, camera.farPlane,
                                camera.isOrthographic ? 1 : 0, 0),
             secondary: SIMD4(Float(u.occlusionRays), Float(u.sampleIndex),
-                             0, 0))
+                             u.isDensity ? 1 : 0, 0))
         enc.setRenderPipelineState(pipeline)
         enc.setDepthStencilState(depthState)
         enc.setVertexBytes(&s, length: MemoryLayout<ShaderUniforms>.stride,
@@ -242,7 +292,10 @@ public final class SurfaceRaymarch {
                              float3 p) {
         float3 local = (p - u.origin.xyz) / u.origin.w;
         if (any(local < float3(0.0)) || any(local >= u.dimensions.xyz)) {
-            return 10.0;
+            // Outside the volume: far OUTSIDE whichever way the field runs.
+            // A density must read as empty space, a distance as solvent, and
+            // the same large positive number does not serve both.
+            return u.secondary.z > 0.5 ? -1e4 : 10.0;
         }
         constexpr sampler s(filter::linear, address::clamp_to_edge);
         return f.sample(s, local / u.dimensions.xyz).r;
@@ -281,6 +334,7 @@ public final class SurfaceRaymarch {
         float t = max(tEnter, 0.0);
 
         float iso = u.params.x - u.params.y;   // contour minus carve
+        bool density = u.secondary.z > 0.5;
         float step = u.origin.w;               // one voxel
         bool hit = false;
         float3 p = nearP;
@@ -292,7 +346,10 @@ public final class SurfaceRaymarch {
         // the step count is bounded so a degenerate ray cannot hang the GPU.
         for (int i = 0; i < 512 && t < tExit; ++i) {
             p = nearP + dir * t;
-            if (sampleField(fieldTex, u, p) < iso) { hit = true; break; }
+            float v = sampleField(fieldTex, u, p);
+            // A DISTANCE field is entered where the value falls below the
+            // isolevel; a DENSITY where it rises above. Same march.
+            if (density ? (v > iso) : (v < iso)) { hit = true; break; }
             t += step;
         }
         if (!hit) { discard_fragment(); }
@@ -303,23 +360,24 @@ public final class SurfaceRaymarch {
         float lo = max(t - step, tEnter), hi = t;
         for (int i = 0; i < 6; ++i) {
             float mid = 0.5 * (lo + hi);
-            if (sampleField(fieldTex, u, nearP + dir * mid) < iso) {
-                hi = mid;
-            } else {
-                lo = mid;
-            }
+            float v = sampleField(fieldTex, u, nearP + dir * mid);
+            if (density ? (v > iso) : (v < iso)) { hi = mid; } else { lo = mid; }
         }
         p = nearP + dir * hi;
 
         // Central differences for the normal, at one voxel.
         float h = u.origin.w;
-        float3 n = normalize(float3(
+        float3 grad = float3(
             sampleField(fieldTex, u, p + float3(h, 0, 0))
           - sampleField(fieldTex, u, p - float3(h, 0, 0)),
             sampleField(fieldTex, u, p + float3(0, h, 0))
           - sampleField(fieldTex, u, p - float3(0, h, 0)),
             sampleField(fieldTex, u, p + float3(0, 0, h))
-          - sampleField(fieldTex, u, p - float3(0, 0, h))));
+          - sampleField(fieldTex, u, p - float3(0, 0, h)));
+        // Density increases INWARD, distance increases outward, so the
+        // gradient points the wrong way for one of them. Without the flip a
+        // map's isosurface is lit from inside and reads as a hole.
+        float3 n = normalize(density ? -grad : grad);
 
         // THE DEPTH OF THE HIT, which this did not write.
         //
@@ -369,7 +427,8 @@ public final class SurfaceRaymarch {
                 bool blocked = false;
                 for (int k = 1; k <= 8; ++k) {
                     float3 q = start + dirAO * (reach * float(k) / 8.0);
-                    if (sampleField(fieldTex, u, q) < iso) {
+                    float vq = sampleField(fieldTex, u, q);
+                    if (density ? (vq > iso) : (vq < iso)) {
                         blocked = true; break;
                     }
                 }

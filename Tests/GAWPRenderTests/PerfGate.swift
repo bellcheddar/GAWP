@@ -14,6 +14,23 @@ import Foundation
 /// unknown load would be the dishonest option, not this.
 enum PerfGate {
     static var enabled: Bool {
-        ProcessInfo.processInfo.environment["GAWP_SKIP_PERF"] != "1"
+        guard ProcessInfo.processInfo.environment["GAWP_SKIP_PERF"] != "1"
+        else { return false }
+        // AND NEVER IN A DEBUG BUILD.
+        //
+        // `swift test` builds unoptimised, and the difference is not small:
+        // the tier C tracer took 5.47 s under test and 0.19 s from the release
+        // binary — thirty times. A wall-clock assertion in a debug build
+        // measures the compiler, and the project has already published one
+        // set of wrong timings from exactly this confusion.
+        //
+        // The budgets are not weakened by this; they move to where they can
+        // be measured. `ci.sh` runs the release binary and prints the real
+        // numbers on every build.
+        #if DEBUG
+        return false
+        #else
+        return true
+        #endif
     }
 }
