@@ -37,7 +37,27 @@ public struct Script: Equatable, Sendable {
     // MARK: parsing
 
     public static func parse(_ text: String) throws -> Script {
-        let raw = text.components(separatedBy: "\n")
+        // THE FILE'S TERMINATING NEWLINE IS NOT A BLANK LINE.
+        //
+        // `"a\nb\n".components(separatedBy: "\n")` is `["a", "b", ""]`, and
+        // that final empty string became a `.blank` line — which `text` then
+        // re-emitted with a terminator of its own. So **every save/load/save
+        // added one newline**, and task 1.8's acceptance is "byte-identical
+        // save/load/save". Ten saves, ten blank lines.
+        //
+        // ALL trailing empties, not just the terminator.
+        //
+        // `text` joins its lines WITHOUT a terminator, so a trailing blank
+        // line has no representation it can survive: write it out and the
+        // next parse cannot tell it from the file's own newline. Dropping
+        // exactly one made the first round trip right and the second wrong.
+        //
+        // Normalising them away is the stable choice, and the defensible
+        // one: §1 makes the SCRIPT the state, and trailing whitespace is not
+        // state. Blank lines INSIDE a script are structure — they separate
+        // stanzas — and are preserved.
+        var raw = text.components(separatedBy: "\n")
+        while raw.last == "" { raw.removeLast() }
         var locale = ScriptLocale.enGB
         var lines: [Line] = []
 

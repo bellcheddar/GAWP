@@ -8354,3 +8354,37 @@ run, so it keeps the default colour. That is right, and the test was
 over-specified. Scoped to chains with more than one residue.
 
 1,047 tests green; `ci.sh` green; 47 Phase 4 checks.
+
+## 2026-11-19 — Every save added a newline
+
+Task 1.8's acceptance is **"byte-identical save/load/save"**. It had been
+quietly false for any file ending in a newline, which is every file.
+
+```
+$ gawp-cli run figure3.gawp --dry-run > a.gawp
+$ gawp-cli run a.gawp        --dry-run > b.gawp
+$ diff a.gawp b.gawp
+17a18
+> 
+```
+
+`"a\nb\n".components(separatedBy: "\n")` is `["a", "b", ""]`, and that final
+empty string became a `.blank` line — which `text` then re-emitted with a
+terminator of its own. **Ten saves, ten blank lines.**
+
+#### Dropping one terminator fixed the first round trip and broke the second
+
+`text` joins its lines WITHOUT a terminator, so a trailing blank line has no
+representation it can survive: written out, the next parse cannot tell it from
+the file's own newline. The test caught that immediately — the first cycle was
+stable and the second was not.
+
+Trailing blanks are normalised away now, which is the stable choice and the
+defensible one: **§1 makes the script the state, and trailing whitespace is not
+state.** Blank lines *inside* a script are structure — they separate stanzas —
+and are preserved.
+
+Four successive saves of `figure3.gawp` are now identical, and `ci.sh` runs
+three of them every build.
+
+1,051 tests green; `ci.sh` green; 17 Phase 1–3 checks.

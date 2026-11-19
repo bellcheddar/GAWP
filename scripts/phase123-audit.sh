@@ -99,6 +99,21 @@ check 3.5 "ask/refuse channels stay distinct from answers" \
 check 3.5 "every answer target is canonical GAWP" \
   "every answer target is canonical" $G ambiguity 100 "$T/amb.jsonl"
 
+# 1.8's acceptance is "byte-identical save/load/save". Every cycle added one
+# newline: the file's terminator was parsed as a blank line and re-emitted with
+# a terminator of its own, so ten saves gave ten blank lines.
+$G run fixtures/figure3.gawp --dry-run > "$T/rt1.gawp" 2>/dev/null
+$G run "$T/rt1.gawp" --dry-run > "$T/rt2.gawp" 2>/dev/null
+$G run "$T/rt2.gawp" --dry-run > "$T/rt3.gawp" 2>/dev/null
+if cmp -s "$T/rt1.gawp" "$T/rt2.gawp" && cmp -s "$T/rt2.gawp" "$T/rt3.gawp"
+then
+  printf '  %-5s ✔ %s\n' 1.8 "save/load/save is byte-identical"; pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.8 "save/load/save is not byte-identical"
+  diff "$T/rt1.gawp" "$T/rt2.gawp" | head -3
+  fail=$((fail+1))
+fi
+
 # `residues 10 to 20` selected residue 10: the bare number made a 10–10 range
 # and `to 20` was taken as an alignment target. Eleven residues asked for, one
 # returned, and the statement round-tripped perfectly.
