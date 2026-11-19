@@ -236,8 +236,8 @@ public enum SceneRenderer {
             guard let indices = ColourScheme.indices(
                 for: property, in: structure,
                 range: scene.colourRanges[key]) else {
-                notify("colour    by \(property) NOT DRAWN in v1 — needs data "
-                       + "a coordinate file does not carry")
+                notify("colour    by \(property) NOT DRAWN in v1 — "
+                       + MissingInput.reason(for: property))
                 continue
             }
             var painted = 0

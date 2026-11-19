@@ -8664,3 +8664,46 @@ carries a header saying it is illustrative and why, and `figure3` is asserted
 to write a real file — so "the examples win" is checked rather than assumed.
 
 1,060 tests green; `ci.sh` green; 26 Phase 1–3 checks.
+
+## 2026-11-19 — One sentence for five different reasons
+
+The synthetic predicted model let me test §5's PAE example at last:
+`colour the predictions by PAE from 0 to 30`, from STYLE.md line 116. It
+parses, and it refuses — correctly, because PAE is a pairwise N×N matrix
+AlphaFold ships as a separate JSON and genuinely is not in the coordinate
+file.
+
+But all five refused schemes gave the **same sentence**:
+
+```
+by PAE              NOT DRAWN in v1 — needs data a coordinate file does not carry
+by conservation     NOT DRAWN in v1 — needs data a coordinate file does not carry
+by RMSF             NOT DRAWN in v1 — needs data a coordinate file does not carry
+by electrostatics   NOT DRAWN in v1 — needs data a coordinate file does not carry
+by local resolution NOT DRAWN in v1 — needs data a coordinate file does not carry
+```
+
+True of three. **Misleading about RMSF**, which needs a trajectory — and
+GAWP's grammar already loads one, `load petase.pdb with petase_md.xtc`, so
+the message hid a capability the tool has. **Wrong about electrostatics**,
+which is not missing data at all: it is missing a Poisson–Boltzmann solve, and
+telling a user the file lacks something sends them hunting for a file that
+does not exist.
+
+§4 rule ② says a missing feature must be loud. **Loud about the wrong reason
+is its own kind of quiet** — the user believes they have been told why.
+
+Each now names its own input, and electrostatics names what *does* work
+(`colour by charge`, formal charge per residue), because a refusal that offers
+nothing is how a user concludes the tool cannot do the job at all.
+
+#### And I made the mistake my own notes warn about
+
+`#expect(r.contains("COMPUTATION"), r)` — a bare `String` where swift-testing
+wants `Comment?`. Interpolate, always. Caught at compile time, as it always is.
+
+I also read `152` out of a `grep -c "error:"` on a build that had in fact
+succeeded; checking `swift build`'s exit code showed 0 errors. **Exit codes
+beat greps**, which is the same lesson as the `tail` exit code an hour ago.
+
+1,064 tests green; `ci.sh` green; 51 Phase 4 checks.

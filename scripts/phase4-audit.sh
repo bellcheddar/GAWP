@@ -230,6 +230,31 @@ check 4.15 "figure owns its background" "ground    white" \
 check 4.16 "hybrid export: cartoons are vectors" "entirely vector" \
   $G run "$T/surf.gawp" --export nature-single --out "$T/4_16.pdf"
 
+# §4 rule ② — a missing feature must be loud. All five refused schemes gave
+# ONE sentence, "needs data a coordinate file does not carry": true of three,
+# misleading about RMSF (GAWP already loads trajectories), and wrong about
+# electrostatics (missing COMPUTATION, not a file). Loud about the wrong reason
+# is its own kind of quiet.
+cat > "$T/ele.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein by electrostatics
+export at 900x700 as png
+S
+check 4.4  "electrostatics says computation, not a missing file" "COMPUTATION" \
+  $G run "$T/ele.gawp" --export nature-single --out "$T/ele.png"
+
+cat > "$T/rmsf.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein by RMSF
+export at 900x700 as png
+S
+check 4.4  "RMSF names the trajectory syntax GAWP has" "with run.xtc" \
+  $G run "$T/rmsf.gawp" --export nature-single --out "$T/rmsf.png"
+
 # Coincident geometry is ambiguous by construction and is the one place the
 # renderer is not bit-reproducible: at a coplanar tie the rasteriser's winner
 # varies between runs (3 bytes of 3,313,540 on 1ATP). Disjoint selections are

@@ -573,3 +573,48 @@ public enum ColourScheme {
     static var sequentialStops: [UInt8] { stops(of: Ramps.bFactor) }
     static var divergingStops: [UInt8] { stops(of: Ramps.charge(), count: 8) }
 }
+
+/// WHAT A REFUSED COLOUR SCHEME IS ACTUALLY MISSING.
+///
+/// All five refusals read *"needs data a coordinate file does not carry"*.
+/// True of three of them, misleading about one, and simply wrong about
+/// another:
+///
+///  · `electrostatics` is not missing DATA. It is missing a
+///    Poisson–Boltzmann solve, which GAWP does not do. Telling a user the
+///    file lacks something sends them looking for a file.
+///  · `RMSF` needs a trajectory, and GAWP's grammar ALREADY LOADS ONE —
+///    `load petase.pdb with petase_md.xtc`. The generic message hides a
+///    capability the tool has.
+///  · `PAE` needs a file the user very likely already has, sitting beside
+///    the model they downloaded.
+///
+/// §4 rule ②: a missing feature must be loud. Loud about the wrong reason is
+/// its own kind of quiet — the user believes they have been told why.
+public enum MissingInput {
+    public static func reason(for property: String) -> String {
+        switch property.lowercased() {
+        case "pae":
+            return "needs the pairwise PAE matrix, which AlphaFold ships "
+                 + "beside the model as *_predicted_aligned_error.json — "
+                 + "not in the coordinate file, and v1 cannot read it yet"
+        case "conservation":
+            return "needs a multiple sequence alignment; a single structure "
+                 + "cannot say what is conserved across a family"
+        case "rmsf":
+            return "needs a trajectory — GAWP can load one "
+                 + "(`load model.pdb with run.xtc`), but v1 computes no "
+                 + "per-residue fluctuation from it"
+        case "electrostatics":
+            return "needs a Poisson–Boltzmann solve, which v1 does not do; "
+                 + "this is missing COMPUTATION, not a missing file. "
+                 + "`colour by charge` is formal charge per residue and "
+                 + "works now"
+        case "local resolution":
+            return "needs a local-resolution map from cryo-EM processing, "
+                 + "a separate volume from the one being displayed"
+        default:
+            return "needs data a coordinate file does not carry"
+        }
+    }
+}
