@@ -230,6 +230,33 @@ check 4.15 "figure owns its background" "ground    white" \
 check 4.16 "hybrid export: cartoons are vectors" "entirely vector" \
   $G run "$T/surf.gawp" --export nature-single --out "$T/4_16.pdf"
 
+# SYMMETRY_MAPS.md §2.1's OWN example — `load refine_001.mtz as the map` —
+# failed with "value with no preceding tag at line 1": the CIF tokeniser
+# choking on binary. The readers worked the whole time and were reachable from
+# `gawp-cli mtz` and FROM NO SCRIPT.
+cat > "$T/map.gawp" <<'S'
+load 1crn
+load fixtures/maps/1crn_calc.ccp4 as the map
+show the protein as cartoon
+show the map as mesh
+export at 1200x900 as png
+S
+check 4.4  "a script can load a map, and says what it read" "grid over" \
+  $G run "$T/map.gawp" --export nature-single --out "$T/map.png"
+
+# And §2.1's column detection reaches `load`, stated and frozen.
+cat > "$T/mtz.gawp" <<'S'
+load fixtures/maps/synthetic.mtz as the map
+export at 1200x900 as png
+S
+check 4.4  "MTZ columns are stated and frozen by load" "FWT/PHWT → 2mFo-DFc" \
+  $G run "$T/mtz.gawp" --export nature-single --out "$T/mtz.png"
+
+# A mesh of a map is an ISOSURFACE, which v1 does not draw — said out loud
+# rather than dropped with a bare `continue`, which is what it was.
+check 4.3  "an unreachable isosurface says so" "no isosurface from a volume" \
+  $G run "$T/map.gawp" --export nature-single --out "$T/map2.png"
+
 # §4 rule ② — a missing feature must be loud. All five refused schemes gave
 # ONE sentence, "needs data a coordinate file does not carry": true of three,
 # misleading about RMSF (GAWP already loads trajectories), and wrong about

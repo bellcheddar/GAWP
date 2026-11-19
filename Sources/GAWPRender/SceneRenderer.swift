@@ -468,8 +468,33 @@ public enum SceneRenderer {
         }
         if !surfaceKeys.isEmpty {
             var surfaced: [Int] = []
-            for key in surfaceKeys.keys {
-                guard let sel = atoms(of: key) else { continue }
+            // ORDERED, and LOUD on failure — the same two defects the colour
+            // ramp loop had.
+            //
+            // `surfaced.first` below picks the surface colour, so hash order
+            // chose it; and `guard … else { continue }` meant
+            // `show the map as mesh` was dropped in SILENCE. The map had
+            // loaded, its columns were detected and reported, and then
+            // nothing was said about it at all.
+            for (key, _) in scene.inOrder(surfaceKeys) {
+                guard let sel = atoms(of: key) else {
+                    if key.lowercased().contains("map") {
+                        // A MAP IS NOT AN ATOM SELECTION, and a mesh of one is
+                        // an ISOSURFACE — task 4.3's raymarched volume, which
+                        // v1 does not draw. The reader, the column detection
+                        // and the σ statistics all work and are reported by
+                        // `load`; what is missing is the extraction.
+                        notify("mesh      the map loaded and was reported, "
+                               + "but v1 draws no isosurface from a volume — "
+                               + "that is a raymarched 3D texture (task 4.3), "
+                               + "not an atom surface. `gawp-cli mtz` shows "
+                               + "what was read")
+                    } else {
+                        notify("surface   \(key): "
+                               + (failure(of: key) ?? "selects nothing"))
+                    }
+                    continue
+                }
                 surfaced.append(contentsOf: (0..<total).filter(sel.contains))
             }
             // The colour of a SURFACED atom, never of atom zero: a selection

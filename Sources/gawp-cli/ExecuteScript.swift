@@ -104,6 +104,8 @@ func executeScript(_ script: Script, to outPath: String,
     var memberOrder: [String] = []
     /// Frozen alignments, mobile name → the superposition onto its reference.
     var alignments: [String: Alignment] = [:]
+    /// Maps the script loaded, by the name it gave them.
+    var mapsLoaded: [String: URL] = [:]
 
     for statement in script.statements {
         // `load` is the only verb that reaches outside the scene, and it
@@ -113,6 +115,32 @@ func executeScript(_ script: Script, to outPath: String,
             let name = statement.object?.text ?? ""
             guard let url = locateStructure(name) else {
                 print("load      \(name) NOT FOUND", to: &stdErr)
+                continue
+            }
+            // A MAP IS NOT A COORDINATE FILE.
+            //
+            // This read every path with `MMCIFReader`, so
+            // SYMMETRY_MAPS.md §2.1's own backticked example —
+            // `load refine_001.mtz as the map` — failed with
+            // *"value with no preceding tag at line 1"*: the CIF tokeniser
+            // choking on binary, naming nothing a user could act on.
+            //
+            // The readers worked the whole time. `gawp-cli mtz` reads the
+            // committed fixture and CI checks its column detection. They
+            // were reachable from a subcommand and **from no script**, which
+            // is the same "a type is not a feature" shape as the colour
+            // ramps: built, tested, and wired to nothing a user types.
+            let ext = url.pathExtension.lowercased()
+            if ["mtz", "ccp4", "map", "mrc"].contains(ext) {
+                do {
+                    let line = try describeMap(at: url, ext: ext)
+                    print("load      \(name) · \(line)")
+                    mapsLoaded[name] = url
+                } catch {
+                    // LOUD, and about the map rather than about CIF syntax.
+                    print("load      \(name) is a map GAWP could not read: "
+                          + "\(error)", to: &stdErr)
+                }
                 continue
             }
             let read = try MMCIFReader().read(contentsOf: url)
@@ -402,6 +430,21 @@ func executeScript(_ script: Script, to outPath: String,
         // failed, and the message sent the reader looking for a missing
         // statement that was there all along.
         let said = script.statements.contains { $0.verb == .load }
+        // A MAP IS LOADED, AND IS NOT A STRUCTURE.
+        //
+        // The moment `load … as the map` started working, this said *"every
+        // `load` in this script failed"* about a map that had just been read
+        // and reported. A figure still cannot be drawn — there are no atoms —
+        // but the reason is different and the remedy is different, and a
+        // message that blames the load sends the user to check the path.
+        if !mapsLoaded.isEmpty {
+            print("no atoms — "
+                  + "\(mapsLoaded.keys.sorted().joined(separator: ", ")) "
+                  + "loaded as a map, and a map has no atoms to draw. "
+                  + "Load a model alongside it: `load 1crn` then "
+                  + "`show the map as mesh`", to: &stdErr)
+            exit(2)
+        }
         print(said
               ? "nothing loaded — every `load` in this script failed; see the "
                 + "NOT FOUND lines above"
@@ -1195,4 +1238,40 @@ enum ScriptRunFailure: Error, CustomStringConvertible {
         case .unknownPreset(let p): "unknown export preset: \(p)"
         }
     }
+}
+
+/// §2.1's own report line, for a map loaded by a script.
+///
+/// *"Auto-detect conventional PHENIX/REFMAC column names, state the choice,
+/// freeze it."* The detector and the reader both existed and were exercised
+/// by `gawp-cli mtz`; nothing connected them to `load`.
+func describeMap(at url: URL, ext: String) throws -> String {
+    if ext == "mtz" {
+        let mtz = try MTZReader().read(contentsOf: url)
+        // BOTH KINDS ARE REPORTED, because §2.1's trap is choosing the wrong
+        // one silently: `FWT/PHWT` is 2mFo-DFc and `DELFWT/PHDELWT` is the
+        // difference map, and a user looking at the wrong one has no
+        // indication at all.
+        var parts: [String] = []
+        for kind in [MapKind.twoFoFc, .difference] {
+            if let pairing = try? MTZColumnDetector.detect(in: mtz,
+                                                           wanting: kind) {
+                parts.append(pairing.describe(
+                    resolution: mtz.resolutionRange.high, gridSpacing: nil))
+            }
+        }
+        guard !parts.isEmpty else {
+            return "\(mtz.reflectionCount) reflections, but NO usable "
+                 + "amplitude/phase column pair — columns are "
+                 + "\(mtz.columnLabels.joined(separator: " "))"
+        }
+        return parts.joined(separator: "  ·  ") + "   [frozen]"
+    }
+    let v = try MapReader().read(contentsOf: url)
+    let cell = String(format: "%.1f×%.1f×%.1f Å",
+                      v.cellLengths.a, v.cellLengths.b, v.cellLengths.c)
+    let stats = String(format: "min %.3f, max %.3f, mean %.3f",
+                       v.minValue, v.maxValue, v.meanValue)
+    return "\(v.columns)×\(v.rows)×\(v.sections) grid over \(cell), "
+         + "\(stats)   [frozen]"
 }

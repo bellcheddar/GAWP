@@ -8707,3 +8707,65 @@ succeeded; checking `swift build`'s exit code showed 0 errors. **Exit codes
 beat greps**, which is the same lesson as the `tail` exit code an hour ago.
 
 1,064 tests green; `ci.sh` green; 51 Phase 4 checks.
+
+## 2026-11-19 — The map readers were reachable from no script
+
+`SYMMETRY_MAPS.md` §2.1 writes its own example in backticks:
+
+```
+load refine_001.mtz as the map
+   -> FWT/PHWT → 2mFo-DFc, 1.9 Å, grid 0.3 Å                   [frozen]
+```
+
+It failed with **`error: value with no preceding tag at line 1`** — the mmCIF
+tokeniser choking on binary, naming nothing a user could act on. The script
+loader read every path with `MMCIFReader` and dispatched on nothing but
+`bcif`.
+
+**The readers worked the whole time.** `gawp-cli mtz` reads the committed
+fixture, and `ci.sh` has checked its column detection since Phase 4 began.
+They were reachable from a subcommand and **from no script** — the same shape
+as the colour ramps three weeks of work ago: built, tested, and wired to
+nothing a user types. *A type is not a feature*, and neither is a subcommand.
+
+`load` now dispatches on extension and prints §2.1's line:
+
+```
+load  synthetic.mtz · FWT/PHWT → 2mFo-DFc, 2.0 Å  ·  DELFWT/PHDELWT → mFo-DFc, 2.0 Å   [frozen]
+load  1crn_calc.ccp4 · 36×30×36 grid over 36.0×30.0×36.0 Å, min 0.000, max 22.360, mean 1.168   [frozen]
+```
+
+**Both kinds are reported, not just the one chosen**, because §2.1's trap is
+picking wrong in silence: `FWT/PHWT` is 2mFo-DFc and `DELFWT/PHDELWT` is the
+difference map, and a user looking at the wrong one has no indication at all.
+
+#### Three things broke the moment it worked
+
+**The summary line went false.** *"nothing loaded — every `load` in this
+script failed"*, about a map that had just been read and reported. A figure
+still cannot be drawn — there are no atoms — but the reason and the remedy are
+different, and blaming the load sends the user to check the path.
+
+**The remedy I wrote into that message had to be tested.** `load 1crn` then
+`show the map as mesh` — exit 0, a figure written. I have now been burnt once
+by naming `re-resolve` without running it.
+
+**And `show the map as mesh` was silent.** Another
+`guard let sel = atoms(of: key) else { continue }`, the third of that exact
+shape today. The map loaded, its columns were detected, its σ statistics
+reported — and then nothing was said about it at all. It now states that v1
+draws no isosurface from a volume, that this is a raymarched 3D texture (task
+4.3) rather than an atom surface, and where to see what was read.
+
+That loop also picked the surface colour with `surfaced.first` over
+**hash-ordered keys**, so it joins the ordered ones.
+
+#### What is honestly still missing
+
+Task 4.3's isosurface. `MarchingCubes.mesh` takes a `SparseSDF` — a signed
+distance field with its own brick structure — not an arbitrary scalar field,
+so pointing it at a `VolumeMap` is the GPU work the task describes, not a
+wire-up. Task 4.4's own acceptance (*"`FWT/PHWT` detected and recorded"*) is
+met, and now met from a script.
+
+1,064 tests green; `ci.sh` green; 54 Phase 4 and 26 Phase 1–3 checks.
