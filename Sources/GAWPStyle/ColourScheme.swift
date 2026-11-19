@@ -142,6 +142,71 @@ public enum ColourScheme {
     /// get the same two colours whether its chains are A/B or H/L, and a
     /// reader comparing two panels cares that chain 1 is chain 1, not that H
     /// sorts before L.
+    /// The legend for `colour by chain`, built from the CHAINS THAT EXIST.
+    ///
+    /// **`Ramps.categorical` holds twelve fixed stops, and the categorical
+    /// legend enumerated all twelve, labelled "1"…"12".** On 1ATP — two
+    /// chains, E and I — the figure carried a legend claiming twelve chains
+    /// with numbers for names. The colouring itself was right: it reported
+    /// "by chain → 2 distinct over 2934 atoms" on the line above.
+    ///
+    /// A legend is the one part of a figure a reader trusts without checking,
+    /// which is why §4 rule ② required one at all. One that invents ten
+    /// chains and renames the other two is worse than none.
+    public static func chainLegend(_ s: Structure) -> Legend {
+        var order: [String] = []
+        var colourOf: [String: UInt8] = [:]
+        var next: UInt8 = 0
+        // The same walk `byChain` does, so the legend's colours are the
+        // figure's colours by construction rather than by coincidence.
+        for i in 0..<s.atomCount {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, r < s.residues.count else { continue }
+            let chain = s.residues[r].chainIndex
+            let id = chain >= 0 && chain < s.chains.count
+                ? s.chains[chain].authAsymID : "?"
+            if colourOf[id] == nil {
+                colourOf[id] = Self.chainHue(next)
+                order.append(id)
+                next = next &+ 1
+            }
+        }
+        // `chainHue` returns a PALETTE INDEX, 1-based, with 0 reserved for
+        // "the style's default colour" — the same convention
+        // `PaletteTexture.indices()` builds the shader's 1-D texture from. So
+        // index n is `Palette.all[n - 1]`, and getting that off by one would
+        // give a legend whose swatches are each one hue from the figure's.
+        return Legend(
+            title: "chain",
+            entries: order.map { id in
+                let slot = Int(colourOf[id] ?? 0)
+                let colour = slot >= 1 && slot <= Palette.all.count
+                    ? Palette.all[slot - 1].colour
+                    : Palette.grey(percent: 80)
+                return Legend.Entry(label: id, colour: colour)
+            },
+            // THE WHEEL WRAPS AT TWELVE, and the legend must say so.
+            //
+            // The SARS-CoV-2 spike has 18 author chains, so six pairs of them
+            // get the same hue. A legend listing eighteen entries where six
+            // pairs look identical is not interpretable, and a reader would
+            // reasonably conclude the figure was mislabelled rather than that
+            // the palette ran out.
+            //
+            // Said in the legend rather than fixed by inventing more colours:
+            // twelve is as many as the OKLCH wheel supports at equal
+            // lightness, and a thirteenth that was merely *different* would
+            // break the property §1 of `STYLE.md` built the palette for.
+            note: {
+                if order.count == 1 { return "one chain" }
+                let used = Set(order.compactMap { colourOf[$0] })
+                return used.count < order.count
+                    ? "\(order.count) chains, \(used.count) colours — "
+                      + "the palette wraps at 12, so some share a hue"
+                    : nil
+            }())
+    }
+
     static func byChain(_ s: Structure) -> [UInt8] {
         var seen: [String: UInt8] = [:]
         var next: UInt8 = 0

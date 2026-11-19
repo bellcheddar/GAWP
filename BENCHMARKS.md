@@ -7572,3 +7572,54 @@ at 150 for the poster, with the dpi in the PNG's own `pHYs` chunk rather than
 only in the plan.
 
 983 tests green; `ci.sh` green.
+
+## 2026-11-19 — A legend that invented ten chains
+
+```
+colour    by chain → 2 distinct over 2934 atoms
+legend    chain, 12 entries, 7.0 pt
+```
+
+Those two lines are printed **one after the other**. The colouring found two
+chains; the legend drew twelve, labelled "1"…"12". 1ATP's chains are **E and
+I**.
+
+`Ramps.categorical` holds twelve fixed stops and the categorical legend
+enumerated all of them, regardless of the data. So a figure of a kinase carried
+a legend inventing ten chains and renaming the other two.
+
+**A legend is the one part of a figure a reader trusts without checking**,
+which is why §4 rule ② required one at all. One that is wrong is worse than
+none — and this one was wrong in the direction that looks most authoritative.
+
+Built from the data now: the same walk `byChain` does, the same `chainHue`, the
+same palette indexing, so the swatches are the figure's colours by construction
+rather than by coincidence. A test checks an atom of each chain against its own
+swatch, because off by one in the palette lookup gives a legend one hue from
+the figure's — which looks right and is wrong.
+
+#### And the wheel wraps at twelve, which it now says
+
+The SARS-CoV-2 spike has **18 author chains** (51 label chains), so six pairs
+share a hue. The legend lists all eighteen and notes *"18 chains, 12 colours —
+the palette wraps at 12, so some share a hue"*.
+
+Said rather than fixed by inventing a thirteenth colour: twelve is as many as
+the OKLCH wheel supports at equal lightness, and a thirteenth that was merely
+*different* would break the property the palette was built for.
+
+#### How it surfaced
+
+By implementing `look at the ligand` — `GRAMMAR.md` §12.1's own worked example,
+which **did nothing**: the verb parsed, the script recorded it, and the camera
+went on framing the whole structure. Framing a figure on the ligand is the
+daily job this tool exists for; a kinase drawn whole is a grey blob.
+
+With the camera finally on the site, the legend was large in frame and plainly
+wrong. **Three verbs were silent no-ops** — `look at`, `spin`, `label` — found
+by rendering each with and without its line and comparing **pixels**. Comparing
+files no longer works: the embedded provenance makes any script change a file
+change even when the image is identical, and my first attempt at that check
+reported all three as working.
+
+987 tests green; `ci.sh` green.

@@ -168,7 +168,13 @@ public enum SceneRenderer {
                     shown = ramp.withDomain(min: r.lowerBound,
                                             max: r.upperBound)
                 }
-                pendingLegend = shown.legend()
+                // A CHAIN legend must come from the chains that exist, not
+                // from the ramp's twelve fixed stops. Everything else —
+                // B-factor, pLDDT, charge — is a real ramp whose own legend
+                // describes it correctly.
+                pendingLegend = property == "chain"
+                    ? ColourScheme.chainLegend(structure)
+                    : shown.legend()
             }
             notify("colour    by \(property) → "
                    + "\(Set(indices.prefix(total)).count) distinct over "

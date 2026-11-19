@@ -6,6 +6,7 @@
 // artifact handed to a reviewer"; a reviewer had no way to hand it back.
 
 import Foundation
+import simd
 import GAWPData
 import GAWPGrammar
 import GAWPRender
@@ -204,6 +205,51 @@ func executeScript(_ script: Script, to outPath: String,
                                         notify: { print($0) })
     var camera = Camera(isOrthographic: true)
     camera.frame(centre: state.centre, radius: state.radius)
+
+    // `look at ATP` — GRAMMAR.md §12.1's WORKED EXAMPLE, which did nothing.
+    //
+    // The verb parsed, the script recorded it, and the camera went on framing
+    // the whole structure. Framing a figure on the ligand is the daily job
+    // this tool exists for: a kinase drawn whole is a grey blob, and the
+    // point of the figure is the 31 atoms in the site.
+    //
+    // Found by rendering a script with and without the line and comparing
+    // PIXELS — comparing files no longer works, because the embedded
+    // provenance makes any script change a file change even when the image
+    // is identical. My first attempt at this check compared files and
+    // reported that all four verbs worked.
+    if let target = scene.script.compactMap({ line -> Statement? in
+        guard let st = try? Canon.parse(line), st.verb == .lookAt else {
+            return nil
+        }
+        return st
+    }).last, let object = target.object, let s = loaded {
+        let engine = SelectionEngine(structure: s)
+        if let sel = try? engine.resolve(object), sel.count > 0 {
+            var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+            var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+            for i in sel.atomIndices {
+                let p = SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
+                lo = simd_min(lo, p); hi = simd_max(hi, p)
+            }
+            let centre = (lo + hi) * 0.5
+            // A margin, because a ligand framed to its own bounding box
+            // touches the edge of the figure and reads as cropped. 4 Å is
+            // about one water shell, which is also what a reader needs to see
+            // to judge contacts.
+            let radius = simd_length(hi - lo) * 0.5 + 4
+            camera.frame(centre: centre, radius: radius)
+            print("look at   \(object.text) · "
+                  + String(format: "centre %.1f %.1f %.1f, radius %.1f Å",
+                           centre.x, centre.y, centre.z, radius))
+        } else {
+            // LOUD: a `look at` that resolves to nothing would otherwise
+            // leave the camera where it was, and the script would claim a
+            // framing the figure does not have.
+            print("look at   \(object.text) selects nothing — "
+                  + "the camera still frames everything", to: &stdErr)
+        }
+    }
 
     let height = Int(Double(plan.pixelWidth) * 0.75)
     // The FIGURE's ground, not the app's (STYLE.md §7). A figure exported on

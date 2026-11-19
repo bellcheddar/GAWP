@@ -33,6 +33,14 @@ check() {   # check <task> <description> <grep-pattern> <command...>
   fi
 }
 
+cat > "$T/look.gawp" <<'S'
+load 1atp
+hide water
+show the protein as cartoon
+look at the ligand
+export at 1200x900 as png
+S
+
 echo "Phase 4 acceptance, exercised:"
 
 check 4.1 "surface raymarched" "primary rays" \
@@ -113,6 +121,12 @@ check 4.14 "a §6 lighting preset reaches the shader" "AO rays" \
   $G raymarch fixtures/cif/1crn.cif "$T/4_14b.png" --lighting dramatic
 check 4.14 "an unknown preset is refused, not defaulted" "§6 names" \
   $G raymarch fixtures/cif/1crn.cif "$T/4_14c.png" --lighting cinematic
+
+# §4 rule ② — a legend that is WRONG is worse than none. The chain legend
+# enumerated the ramp's twelve fixed stops, so 1ATP's two chains were reported
+# as twelve numbered ones.
+check 4.15 "a chain legend lists the real chains" "chain, 2 entries" \
+  $G run "$T/look.gawp" --export nature-single-column --out "$T/4_15b.png"
 
 check 4.15 "figure owns its background" "white" \
   $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15.png"
