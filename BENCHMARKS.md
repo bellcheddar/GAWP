@@ -7302,3 +7302,41 @@ within the one 8-byte word by which their visibility rounding differs. They
 cannot drift apart again.
 
 970 tests green; `ci.sh` green.
+
+## 2026-11-19 — The superposition was never asked to rotate
+
+`gawp-cli align 1ubq 1ubi` reports **RMSD 0.09 Å over 76 Cα**. Two
+independently determined structures usually give 0.2–0.5 Å, so I checked the
+number instead of nodding at a small one.
+
+It is correct: the two entries are deposited in the **same crystal frame**, and
+their raw unaligned Cα–Cα mean separation is **0.08 Å**. The aligner is right.
+
+**But that means no test ever asked it to rotate anything.** A Kabsch
+implementation that returned the identity matrix and ignored its input would
+have satisfied every alignment test in the suite — "two ubiquitin crystals
+align with a real, nonzero RMSD", "the recorded transform actually superposes
+the structures", and the bitwise round trip. All of which I believed covered
+this.
+
+#### Now it is asked
+
+A known **73° rotation about a skew axis** with a 120 Å translation, applied to
+ubiquitin, which the aligner must recover: RMSD < 0.01 Å, and the recovered
+rotation must have large off-diagonal terms. Nothing about it can be satisfied
+by doing nothing.
+
+And the determinant is checked. **A naive SVD superposition happily returns an
+improper rotation** — determinant −1 — which superposes a structure onto its
+mirror image. For a protein that is nonsense: it would align an L-amino-acid
+chain onto a D one and report an excellent RMSD.
+
+The rotated structure is written as mmCIF and read back through the real
+reader, because `Structure.atoms` is deliberately immutable — §9 makes
+alignment non-destructive, so nothing in the library can move coordinates in
+place. Going through the file is the stronger test anyway.
+
+Both pass. The aligner was correct all along; it is now **proven** rather than
+assumed.
+
+972 tests green; `ci.sh` green.
