@@ -90,6 +90,14 @@ public struct SceneState: Sendable {
     /// script. Comparing pixels showed it did nothing.
     public private(set) var carbonColour: [String: String] = [:]
 
+    /// Decorations the script asked for, by key — `with outlines` and the
+    /// rest of §3's closed set.
+    ///
+    /// Recorded so a decoration GAWP does not act on can SAY so. Six of them
+    /// were silent no-ops: the statement parsed, round-tripped, and the
+    /// figure was pixel-identical.
+    public private(set) var decorations: [String: Set<String>] = [:]
+
     /// Transparency per selection, 0 (opaque) to 1 (invisible).
     ///
     /// `STYLE.md` §10 lists transparency in **v1** and §12.1 opens with
@@ -233,6 +241,11 @@ public struct SceneState: Sendable {
                 names[object.text] = phrase
             }
         case .show:
+            for m in s.modifiers where m.kind == .withDecoration {
+                let word = m.canonical
+                    .replacingOccurrences(of: "with ", with: "")
+                decorations[key, default: []].insert(word)
+            }
             if let m = s.modifiers.first(where: { $0.kind == .withDecoration }),
                m.canonical.hasSuffix(" carbons") {
                 let words = m.canonical

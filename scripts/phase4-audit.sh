@@ -74,6 +74,13 @@ colour them in deep red
 export at 1200x900 as png
 S
 
+cat > "$T/outl.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon in deep blue with outlines
+export at 1200x900 as png
+S
+
 cat > "$T/s121.gawp" <<'S'
 load 1atp
 show the protein as cartoon in light grey, 60% transparent
@@ -81,6 +88,14 @@ show ATP as sticks with yellow carbons
 show sidechains within 4.5 Å of ATP as sticks with cyan carbons
 measure hydrogen bonds between ATP and those sidechains
 look at ATP
+export at 1200x900 as png
+S
+
+cat > "$T/dec.gawp" <<'S'
+load 1atp
+hide water
+show the protein as cartoon
+show ATP as sticks with hydrogens
 export at 1200x900 as png
 S
 
@@ -245,6 +260,13 @@ export at 1200x900 as png
 S
 # §12.2's `show both as cartoon`. `both` threw as an unbuilt session noun, and
 # §5's defaults then overrode the style the script DID state.
+# §3's `with outlines` — a v1 item that parsed, round-tripped, and produced a
+# pixel-identical figure. Six decorations were silent no-ops.
+check 3    "with outlines draws cel-shaded edges" "edge pixels" \
+  $G run "$T/outl.gawp" --export nature-single --out "$T/outl.png"
+check 3    "a decoration that does nothing says why" "models no hydrogens" \
+  $G run "$T/dec.gawp" --export nature-single --out "$T/dec.png"
+
 # §12.1 AS THE SPEC WRITES IT. The measurement's second operand is a PRONOUN
 # — `between ATP and those sidechains` — which failed, so the §3 frozen record
 # was missing from a figure whose script claimed it.

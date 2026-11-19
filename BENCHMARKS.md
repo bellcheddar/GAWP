@@ -8153,3 +8153,45 @@ cartoon to stop suppressing them, the measurement's pronoun to resolve, and
 the carbons to colour. **Every one of those was a silent no-op this morning.**
 
 1,021 tests green; `ci.sh` green; 38 Phase 4 checks.
+
+## 2026-11-19 — Six decorations, all silent
+
+After `with carbons` turned out to be a no-op I checked the rest of §3's closed
+set with the **pixel** comparison rather than the file one. All six were
+pixel-identical with and without:
+
+`with hydrogens` · `with outlines` · `with shadows` · `with sidechains` ·
+`with arrows` · `with labels`
+
+Not all of them should do something. `with hydrogens` on a structure that
+models none is genuinely nothing; `with arrows` on sticks is meaningless. **But
+silence does not distinguish "nothing to do" from "not built"**, and the user
+cannot tell which they have.
+
+#### `with outlines` is built
+
+§3 calls it *"cel-shaded edges; enormously popular for figures, currently needs
+`ray_trace_mode` plus guesswork"*, and §10 lists it in **v1**.
+
+A post-pass over the depth buffer, not a shader change: the frame already
+carries depth, so an edge is a depth discontinuity. That also works for both
+pipelines at once — a ribbon writes no atom IDs, so an ID-based detector would
+outline spheres and miss cartoons entirely. 6,890 edge pixels on ubiquitin.
+
+Three details the tests pin: the **background is not outlined** (the far plane
+has no silhouette, and outlining it would frame the image); depth is read from
+a **copy**, so an edge drawn at one pixel cannot seed the next and thicken the
+line along whichever way the loop runs; and the threshold is **relative**, so a
+smooth gradient is not an edge and a capsid outlines like a peptide.
+
+#### And the other five say what is true
+
+```
+decoration with hydrogens: this structure models no hydrogens, so there are
+                           none to show
+decoration with shadows:   shadows need the tier C path; use --trace
+decoration with sidechains: use `show sidechains … as sticks`, which draws them
+decoration with arrows:    strand arrows are drawn by the cartoon itself
+```
+
+1,029 tests green; `ci.sh` green; 40 Phase 4 checks.

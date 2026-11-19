@@ -735,6 +735,47 @@ func executeScript(_ script: Script, to outPath: String,
     // uninterpretable, and every one this project has produced went out
     // without one.
     var pixels = frame.colour
+
+    // §3's DECORATIONS: applied, or said to be unapplied.
+    //
+    // Six of them were silent no-ops — the statement parsed, round-tripped,
+    // and the figure came out pixel-identical. Some are legitimately nothing
+    // in context (`with hydrogens` on a structure that has none, `with
+    // arrows` on sticks), and that is worth SAYING rather than leaving a
+    // reader to wonder which.
+    var decorationsSeen: Set<String> = []
+    for (_, set) in scene.decorations { decorationsSeen.formUnion(set) }
+    if decorationsSeen.contains("outlines") {
+        let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
+                                      width: plan.pixelWidth, height: height)
+        print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
+    }
+    for word in decorationsSeen.sorted() where word != "outlines"
+        && !word.hasSuffix("carbons") {
+        // Each of these has a reason it does nothing here, and the reason is
+        // what a user needs — not silence.
+        let why: String
+        switch word {
+        case "hydrogens":
+            let h = (0..<structure.atomCount)
+                .filter { structure.atoms.elementZ[$0] == 1 }.count
+            why = h == 0
+                ? "this structure models no hydrogens, so there are none to show"
+                : "\(h) hydrogens are already shown"
+        case "labels":
+            why = "use `label <selection>`, which draws one"
+        case "arrows":
+            why = "strand arrows are drawn by the cartoon itself"
+        case "sidechains":
+            why = "use `show sidechains … as sticks`, which draws them"
+        case "shadows":
+            why = "shadows need the tier C path; use --trace"
+        default:
+            why = "not applied in v1"
+        }
+        print("decoration with \(word): \(why)", to: &stdErr)
+    }
+
     if let legend = state.legend {
         // 7 pt, checked against §8 rather than assumed. The exporter already
         // refuses a label below the minimum; its own legend must not be the
