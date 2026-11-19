@@ -110,3 +110,73 @@ struct LoadDefaultsTests {
         #expect(ExperimentalMethod(cif: nil).isPredicted)
     }
 }
+
+@Suite("The predicted-model default, without a predicted fixture")
+struct PredictedDefaultTests {
+
+    /// **No AlphaFold fixture is committed.** `alphafold.ebi.ac.uk` returns
+    /// 403 to this client — with curl's own user-agent as well as GAWP's — so
+    /// the network is blocked rather than the client string being at fault.
+    ///
+    /// Rather than fabricate a file that could be mistaken for a real
+    /// prediction, the path is tested where the decision is actually made: a
+    /// structure whose `exptl.method` is absent must take the predicted
+    /// default. That is exactly what an AlphaFold file looks like — they
+    /// carry no `exptl` block at all — and it exercises every line of the
+    /// decision without inventing coordinates.
+    @Test("a file stating no experiment takes the predicted default")
+    func absentMethodIsPredicted() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        var s = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1ubq.cif"))
+        #expect(s.method == .xray, "the fixture is not X-ray")
+        #expect(!s.method.isPredicted)
+
+        // As a predicted file arrives: no exptl block.
+        s.method = .unknown
+        #expect(s.method.isPredicted,
+                "a file stating no experiment is not treated as computed")
+        let lines = Defaults.scriptLines(chainCount: 1,
+                                         isPredicted: s.method.isPredicted)
+        #expect(lines.contains("colour the protein by pLDDT"), "\(lines)")
+        // And NOT the grey a monomer would otherwise get: §5's whole point is
+        // that a prediction must not open looking like a measurement.
+        #expect(!lines.contains { $0.contains("grey") }, "\(lines)")
+    }
+
+    /// pLDDT must be drawable, or the default asks for something the renderer
+    /// reports as missing — which is worse than no default at all, because
+    /// every predicted model would open with a warning.
+    @Test("pLDDT is drawable from a B-factor column")
+    func plddtIsDrawable() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let s = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1ubq.cif"))
+        #expect(ColourScheme.canDraw("plddt"))
+        let idx = try #require(ColourScheme.indices(for: "pLDDT", in: s))
+        #expect(idx.count == s.atomCount)
+    }
+
+    /// The bands separate at AlphaFold's cut points, tested on values rather
+    /// than on a file: 49/51, 69/71 and 89/91 must each land in different
+    /// bands, because those boundaries are what a reader acts on.
+    @Test("the band edges fall where AlphaFold puts them")
+    func bandEdgesAreExact() throws {
+        let pairs: [(Float, Float)] = [(49, 51), (69, 71), (89, 91)]
+        for (below, above) in pairs {
+            let a = ColourScheme.banded([below], count: 1, ramp: Ramps.pLDDT)
+            let b = ColourScheme.banded([above], count: 1, ramp: Ramps.pLDDT)
+            let why = "\(below) and \(above) share a band — the cut point "
+                    + "between them is not where AlphaFold puts it"
+            #expect(a != b, "\(why)")
+        }
+        // Within a band, two values agree.
+        let low = ColourScheme.banded([55], count: 1, ramp: Ramps.pLDDT)
+        let alsoLow = ColourScheme.banded([65], count: 1, ramp: Ramps.pLDDT)
+        #expect(low == alsoLow, "55 and 65 are both 'low' and must match")
+    }
+}

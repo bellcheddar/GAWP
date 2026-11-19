@@ -300,6 +300,21 @@ default for this document.
 
 ## 6. Also outstanding
 
+- **No predicted-model fixture.** `alphafold.ebi.ac.uk` returns 403 to this
+  client — with curl's own user-agent as well as GAWP's, so the network is
+  blocked rather than the client string being at fault. §5's predicted default
+  (open coloured by pLDDT) is implemented and tested at the decision point: a
+  structure whose `exptl.method` is absent takes the predicted path, which is
+  exactly what an AlphaFold file looks like. It is **not** verified end to end
+  on a real prediction. Fabricating one would have put invented coordinates in
+  `fixtures/` where they could be mistaken for a deposition.
+
+- **Six fixture classes now committed**, each of which found bugs no test had:
+  a multimer (1HHO), a nucleic acid (1BNA), an NMR ensemble (1D3Z), a 0.54 Å
+  structure with three-way disorder (1EJG), a kinase with a ligand (1ATP), and a
+  glycoprotein trimer from cryo-EM (6VXX). A predicted model is the seventh and
+  is missing.
+
 - **`ml/.venv`** — rebuildable, still syncing to iCloud. Deleting it is
   destructive and outside my authorisation. Raised twice and left alone; I will
   not raise it again.

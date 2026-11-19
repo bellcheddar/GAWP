@@ -6416,3 +6416,41 @@ default is implemented and untested on real data. That is a gap, and it is the
 sixth fixture class.
 
 890 tests green; `ci.sh` green.
+
+## 2026-11-19 — Closing the predicted-model gap without fabricating one
+
+`alphafold.ebi.ac.uk` returns **403 to this client** — with curl's own
+user-agent as well as GAWP's, so the network is blocked rather than the client
+string being at fault. No predicted fixture can be committed from here.
+
+The temptation was to synthesise one: strip the `exptl` block from a crystal
+structure, write plausible pLDDT values into the B-factor column, commit it.
+**That would put invented coordinates in `fixtures/` where they could be
+mistaken for a deposition**, and this project's entire argument is that a figure
+should not be able to mislead about what it shows. A fixture is no different.
+
+So the path is tested where the decision is actually made: a structure whose
+`exptl.method` is absent takes the predicted default, which is precisely what an
+AlphaFold file looks like — they carry no `exptl` block at all. That exercises
+every line of the decision without inventing a molecule.
+
+The band edges are tested on values rather than on a file: 49/51, 69/71 and
+89/91 must each land in different bands, because those boundaries are what a
+reader acts on when deciding whether to believe a loop.
+
+**It is still not verified end to end on a real prediction**, and
+`RELEASE_REVIEW.md` §6 says so. That is the seventh fixture class and the only
+one still missing.
+
+### Six fixture classes, and what each found
+
+| fixture | class | found |
+|---|---|---|
+| 1HHO | multimer | cartoon and bonds ignored the biological assembly |
+| 1BNA | nucleic acid | `the protein` matched DNA; no nucleic entity; empty cartoon; camera never oriented |
+| 1D3Z | NMR ensemble | DSSP bonded between models; bonds crossed models; `model 1` unresolvable |
+| 1EJG | 0.54 Å, three-way disorder | `conformer A` unresolvable |
+| 1ATP | kinase with ligand | **nothing** — a negative result that stopped a wrong fix |
+| 6VXX | glycoprotein trimer, cryo-EM | ribbon colour indexed by atom; asym chains not author chains; adjacent hues |
+
+893 tests green; `ci.sh` green.
