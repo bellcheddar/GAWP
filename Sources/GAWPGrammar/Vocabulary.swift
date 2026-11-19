@@ -221,6 +221,25 @@ enum Vocab {
     /// not give a colour, so the list is only what is specified as colourable.
     static let colourableDecorations: Set<String> = ["carbons", "hydrogens"]
 
+    /// Decorations GAWP RECOGNISES, as opposed to the ones it draws.
+    ///
+    /// `with X` parses any name at all, so `show residues with clashes as
+    /// sticks` became a decoration nobody applied — and the sticks went on
+    /// **all 660 atoms**, a figure of the whole protein captioned as a
+    /// subset. The note said "with clashes: not applied in v1", which a user
+    /// reads as a skipped flourish rather than as *your selection was
+    /// ignored*.
+    ///
+    /// Recognised is not the same as drawn: `with arrows` is recognised and
+    /// explained ("strand arrows are drawn by the cartoon itself"). The list
+    /// exists so an UNrecognised word can be refused instead of becoming a
+    /// silent no-op, and it lives here rather than in the executor because
+    /// it is a fact about the language.
+    static let decorations: Set<String> = [
+        "outlines", "hydrogens", "labels", "arrows", "sidechains",
+        "shadows", "carve", "carbons", "probe",
+    ]
+
     static let measureKinds: [String] = [
         "hydrogen bonds", "buried area", "radius of gyration", "centre of mass",
         "contacts", "clashes", "distance", "angle", "dihedral", "rmsd",

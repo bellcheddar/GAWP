@@ -8980,3 +8980,37 @@ clause in the grammar, since filters are `within`, `above`, `below`, `of`,
 **A refusal costs the user a line. This cost them the figure.**
 
 1,074 tests green; `ci.sh` green; 57 Phase 4 and 30 Phase 1–3 checks.
+
+## 2026-11-19 — The same clause on `show` drew every residue
+
+`select` was refusing unknown filters, and `show` was not:
+
+```
+show residues with clashes as sticks
+→ decoration with clashes: not applied in v1
+→ sticks    residues → 660 atoms
+```
+
+The note is true and useless. A user reads *"not applied in v1"* as a skipped
+visual flourish, not as **your selection was ignored and the figure now shows
+the whole protein**. The sticks went on all 660 atoms as though every residue
+clashed.
+
+The decorations GAWP recognises are a closed set — recognised is not the same
+as drawn, since `with arrows` is recognised and explained ("strand arrows are
+drawn by the cartoon itself"). The list now lives in `Vocab.decorations`,
+because it is a fact about the language rather than about the executor, and
+anything outside it is refused with both alternatives named: the decorations
+that draw, and the filters that compute.
+
+#### I broke `with yellow carbons` and the test caught it
+
+My first check read `m.operands.first`. `with yellow carbons` parses to
+operands `["yellow", "carbons"]`, so `.first` is the COLOUR — and the clause
+§12.1's own migration example depends on was refused.
+
+Found by running **all nine** legitimate decorations rather than the one I had
+just changed. Nine passed, two bogus ones refused, and the two-line fix was to
+read the noun from the end.
+
+1,076 tests green; `ci.sh` green; 57 Phase 4 and 32 Phase 1–3 checks.

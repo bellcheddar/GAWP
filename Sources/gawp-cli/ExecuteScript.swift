@@ -238,6 +238,53 @@ func executeScript(_ script: Script, to outPath: String,
         // "not applied in v1". On `select` there is no legitimate `with`
         // clause in the grammar — filters are `within`, `above`, `below`,
         // `of`, `in` — so an unknown one is refused outright.
+        // THE SAME CLAUSE ON `show` DREW EVERY RESIDUE.
+        //
+        //     show residues with clashes as sticks
+        //     → decoration with clashes: not applied in v1
+        //     → sticks    residues → 660 atoms
+        //
+        // The note is true and useless: a user reads "not applied in v1" as
+        // a skipped visual flourish, not as *your selection was ignored and
+        // the figure now shows the whole protein*. The sticks went on all
+        // 660 atoms as though every residue clashed.
+        //
+        // The decorations the renderer actually handles are a CLOSED SET —
+        // they are enumerated by the switch that explains each one further
+        // down this file. Anything outside it is a filter the user meant or
+        // a typo, and both deserve a refusal rather than a figure.
+        // The list lives in `Vocab.decorations`, because it is a fact about
+        // the language rather than about this executor.
+        func isKnownDecoration(_ m: Modifier) -> Bool {
+            // THE LAST OPERAND, NOT THE FIRST. `with yellow carbons` parses
+            // to operands ["yellow", "carbons"] — my first version checked
+            // `.first` and REFUSED it, breaking the one decoration §12.1's
+            // own migration example depends on. Caught by running all nine.
+            if let noun = m.operands.last,
+               GrammarVocabulary.decorations.contains(noun) { return true }
+            // Parameterised forms whose noun is inside a longer phrase:
+            // `with 2 Å carve around the ligand`, `with 1.4 Å probe`.
+            let c = m.canonical
+            if GrammarVocabulary.decorations.contains(where: {
+                c.contains($0) }) { return true }
+            return c.hasPrefix("with their ")
+        }
+        if [.show, .colour].contains(statement.verb),
+           let bad = statement.modifiers.first(where: {
+               $0.kind == .withDecoration && !isKnownDecoration($0) }) {
+            let noun = statement.object?.text ?? "atom"
+            let why = "`\(bad.canonical)` is neither a decoration GAWP draws "
+                + "nor a filter it computes. Applied as written it would "
+                + "style EVERY \(noun), which is what it did until now — a "
+                + "figure of the whole protein captioned as a subset. "
+                + "Decorations: `with outlines`, `with <colour> carbons`, "
+                + "`with N Å carve around X`. Filters: `buried`, `exposed`, "
+                + "`with SASA above N`, `within N Å of X`."
+            print("\(statement.verb.canonical)      \(statement.render()) "
+                  + "REFUSED: \(why)", to: &stdErr)
+            continue
+        }
+
         if statement.verb == .select,
            let bad = statement.modifiers.first(where: {
                $0.kind == .withDecoration }) {

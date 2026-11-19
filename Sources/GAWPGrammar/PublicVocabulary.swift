@@ -13,6 +13,15 @@ import Foundation
 
 public enum GrammarVocabulary {
 
+    /// Decorations the language RECOGNISES — not the ones it draws.
+    ///
+    /// Exposed because the executor must tell an unrecognised `with` clause
+    /// from a recognised one: `show residues with clashes as sticks` styled
+    /// **all 660 atoms** while reporting "with clashes: not applied in v1",
+    /// which reads as a skipped flourish rather than as an ignored
+    /// selection.
+    public static var decorations: Set<String> { Vocab.decorations }
+
     /// Whether a word is a pronoun (GRAMMAR.md §5.3). Needed outside the
     /// grammar module because the Script workspace has to know which lines
     /// depend on their predecessor and so cannot be freely reordered.

@@ -92,3 +92,44 @@ struct ComputedFilterTests {
         #expect(r.favoured > 60, "\(r.favoured) favoured")
     }
 }
+
+@Suite("An unrecognised `with` clause must not style everything")
+struct DecorationVocabularyTests {
+
+    /// **`show residues with clashes as sticks` styled all 660 atoms** while
+    /// reporting "with clashes: not applied in v1" — which a user reads as a
+    /// skipped visual flourish, not as *your selection was ignored and the
+    /// figure now shows the whole protein*.
+    @Test("the recognised decorations are a closed set")
+    func decorationsAreClosed() {
+        let d = GrammarVocabulary.decorations
+        // Recognised is not the same as DRAWN: `arrows` is recognised and
+        // explained ("strand arrows are drawn by the cartoon itself"). The
+        // set exists so an unrecognised word can be refused rather than
+        // becoming a silent no-op.
+        for word in ["outlines", "carbons", "carve", "probe", "hydrogens",
+                     "labels", "arrows", "sidechains", "shadows"] {
+            #expect(d.contains(word), "\(word) is not recognised")
+        }
+        for word in ["clashes", "gribbly bits", "purple spots",
+                     "poor Ramachandran"] {
+            #expect(!d.contains(word), "\(word) is treated as a decoration")
+        }
+    }
+
+    /// **The LAST operand, not the first.** `with yellow carbons` parses to
+    /// operands `["yellow", "carbons"]`, so checking `.first` refused it —
+    /// breaking the one decoration §12.1's own migration example depends on.
+    ///
+    /// Caught by running all nine legitimate decorations rather than the one
+    /// I had just changed.
+    @Test("a coloured decoration keeps its noun last")
+    func colouredDecorationNounIsLast() throws {
+        let st = try Canon.parse("show ATP as sticks with yellow carbons")
+        let m = try #require(st.modifiers.first { $0.kind == .withDecoration })
+        #expect(m.operands.first == "yellow", "\(m.operands)")
+        #expect(m.operands.last == "carbons", "\(m.operands)")
+        #expect(GrammarVocabulary.decorations.contains(m.operands.last ?? ""),
+                "the noun is not in the recognised set")
+    }
+}

@@ -129,6 +129,32 @@ S
 check 1.3  "an unknown select filter is refused, not ignored" "REFUSED" \
   $G run "$T/filt.gawp" --export nature-single --out "$T/filt.png"
 
+# THE SAME CLAUSE ON `show` DREW EVERY RESIDUE: 'show residues with clashes as
+# sticks' styled all 660 atoms while reporting "not applied in v1" — which reads
+# as a skipped flourish, not as an ignored selection.
+cat > "$T/shw.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+show residues with clashes as sticks
+export at 900x700 as png
+S
+check 1.3  "an unknown show decoration is refused" "REFUSED" \
+  $G run "$T/shw.gawp" --export nature-single --out "$T/shw.png"
+
+# AND THE NINE LEGITIMATE ONES STILL WORK. My first version checked the FIRST
+# operand, and `with yellow carbons` parses to ["yellow", "carbons"] — so it
+# refused the one decoration §12.1's migration example depends on.
+cat > "$T/carb.gawp" <<'S'
+load 1atp
+hide water
+show the protein as cartoon
+show ATP as sticks with yellow carbons
+export at 900x700 as png
+S
+check 1.3  "with yellow carbons still draws" "carbons" \
+  $G run "$T/carb.gawp" --export nature-single --out "$T/carb.png"
+
 # And SASA is COMPUTED, not carried: Shrake–Rupley needs only coordinates, and
 # `select residues with SASA above 50` threw "carries no SASA values".
 cat > "$T/sasa.gawp" <<'S'
