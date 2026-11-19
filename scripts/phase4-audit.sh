@@ -65,6 +65,15 @@ colour the mutant in deep red
 export at 1200x900 as png
 S
 
+cat > "$T/pron.gawp" <<'S'
+load 1atp
+hide water
+show the protein as cartoon
+show residues within 5 Å of the ligand as sticks
+colour them in deep red
+export at 1200x900 as png
+S
+
 echo "Phase 4 acceptance, exercised:"
 
 check 4.1 "surface raymarched" "primary rays" \
@@ -172,6 +181,12 @@ check 4.17 "a reviewer regenerates from the figure" "recovered from the figure" 
 
 # §1.4's reference register: `call that the site`, then style the name. Four
 # statements passed in silence and the figure showed none of them.
+# §5.3's pronouns. `label them` failed with "nothing in this structure is
+# called 'them'" — true of every structure, and no help to anyone.
+check 1.4  "a pronoun refers to the last selection" \
+  "colour    residues within 5 Å of the ligand deep red" \
+  $G run "$T/pron.gawp" --export nature-single-column --out "$T/pron.png"
+
 check 1.4  "a named selection styles through its name" "the site deep red" \
   $G run "$T/site.gawp" --export nature-single-column --out "$T/site.png"
 

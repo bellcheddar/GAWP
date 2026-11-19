@@ -66,8 +66,13 @@ public struct SceneState: Sendable {
     /// is replayed against a renumbered file, which is the whole reason §6
     /// freezes vague terms explicitly rather than everything implicitly.
     public private(set) var names: [String: String] = [:]
-    /// The most recent selection phrase, which `call that …` names.
+    /// The most recent selection phrase, which `call that …` names and a
+    /// pronoun refers back to.
     public private(set) var lastSelection: String?
+
+    /// §5.3's pronouns, matching the grammar's own set.
+    static let pronouns: Set<String> = ["it", "that", "them", "those",
+                                        "these"]
 
     /// Named materials, keyed the same way: `in waxy deep blue`.
     ///
@@ -138,12 +143,45 @@ public struct SceneState: Sendable {
         let line = s.render(locale: locale)
         script.append(line)
 
-        let key = s.object?.text ?? "the scene"
+        // A PRONOUN RESOLVES TO THE LAST SELECTION.
+        //
+        // §1.4's reference register covers `it`, `that`, `them`, `those`,
+        // `these`, and §12.2 ends with `label them with their names`. The
+        // pronoun parsed and then failed at resolution with "nothing in this
+        // structure is called 'them'" — which is true of every structure and
+        // tells the user nothing.
+        //
+        // Keyed by what the pronoun MEANS rather than by the word, so the
+        // scene records the selection while the script keeps the pronoun.
+        // The script is still the state; `them` is simply not a thing a
+        // renderer can resolve on its own.
+        let rawKey = s.object?.text ?? "the scene"
+        let key = Self.pronouns.contains(rawKey.lowercased())
+            ? (lastSelection ?? rawKey)
+            : rawKey
+        // A STYLED SELECTION IS ALSO AN ANTECEDENT.
+        //
+        // §12.2 says `show residues … as sticks` and then `label them`, with
+        // no `select` between — "them" is the residues just shown.
+        //
+        // Set HERE rather than inside the cases, because my first attempt
+        // added `case .show, .colour, .hide:` with a `fallthrough` and
+        // Swift's fallthrough goes to the NEXT case in source order, which
+        // was `.call`. Every show, colour and hide was therefore treated as a
+        // `call`, and the real cases below became unreachable. It compiled.
+        defer {
+            if let object = s.object,
+               [.show, .colour, .hide, .select].contains(s.verb),
+               !Self.pronouns.contains(object.text.lowercased()) {
+                lastSelection = object.text
+            }
+        }
+
         switch s.verb {
         // §1.4's reference register. `select` remembers the phrase; `call
         // that X` binds it to a name; later statements use the name.
         case .select:
-            if let object = s.object { lastSelection = object.text }
+            break
         case .call:
             if let object = s.object, let phrase = lastSelection {
                 // The name as written, so `show the site` finds what `call

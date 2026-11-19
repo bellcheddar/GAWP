@@ -7859,3 +7859,39 @@ spheres` draws spheres, and a script that states no style still gets its
 legend.
 
 999 tests green; `ci.sh` green; 29 acceptance checks.
+
+## 2026-11-19 — `label them` said no structure contains "them"
+
+§12.2's last line is `label them with their names`. It failed with:
+
+```
+error: nothing in this structure is called 'them'
+```
+
+Which is true of every structure ever deposited, and tells the user nothing.
+
+§1.4's reference register covers `it`, `that`, `them`, `those`, `these`. A
+pronoun now resolves to the last selection — **keyed by what it means while the
+script keeps the pronoun**, so the figure's embedded script still reads
+`colour them in deep red` and §1's "the script is the state" holds.
+
+A **styled** selection is an antecedent too: §12.2 writes `show residues … as
+sticks` and then `label them`, with no `select` between. And a pronoun never
+becomes its own antecedent, or `colour it` followed by `show it` would refer to
+"it" forever.
+
+#### My first attempt broke every style, and compiled
+
+I added `case .show, .colour, .hide:` with a `fallthrough`. **Swift's
+fallthrough goes to the next case in SOURCE ORDER**, which here was `.call` —
+so every show, colour and hide was treated as a naming statement, and the real
+cases below became unreachable.
+
+The figure came out with no sticks and no colour. Nothing failed to build.
+
+The antecedent is set in a `defer` before the switch now, which needs no
+fallthrough at all. A test asserts the ordinary cases still work and that
+nothing is bound as a name, because that is precisely what the broken version
+did.
+
+1,003 tests green; `ci.sh` green; 31 acceptance checks.

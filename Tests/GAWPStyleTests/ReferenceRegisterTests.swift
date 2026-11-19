@@ -70,3 +70,67 @@ struct ReferenceRegisterTests {
         #expect(try Canon.parse("show \(bound)").object != nil, "\(bound)")
     }
 }
+
+@Suite("GRAMMAR.md §5.3 — pronouns")
+struct PronounTests {
+
+    /// **`label them with their names` failed with "nothing in this structure
+    /// is called 'them'"** — which is true of every structure and tells the
+    /// user nothing. §12.2 ends with that line.
+    ///
+    /// §1.4's register covers `it`, `that`, `them`, `those`, `these`. A
+    /// pronoun now resolves to the last selection, keyed by what it MEANS
+    /// while the script keeps the pronoun — the script is still the state.
+    @Test("a pronoun refers to the last selection")
+    func pronounRefersBack() throws {
+        var scene = SceneState()
+        scene.apply(try Canon.parse(
+            "show residues within 5 Å of the ligand as sticks"))
+        scene.apply(try Canon.parse("colour them in deep red"))
+        #expect(scene.colours["residues within 5 Å of the ligand"]
+                == "deep red", "\(scene.colours)")
+        // And the pronoun is NOT a key of its own.
+        #expect(scene.colours["them"] == nil, "\(scene.colours)")
+    }
+
+    /// **A styled selection is an antecedent too.** §12.2 says `show residues
+    /// … as sticks` and then `label them`, with no `select` between.
+    @Test("show sets the antecedent, not only select")
+    func showSetsAntecedent() throws {
+        var scene = SceneState()
+        scene.apply(try Canon.parse("show the ligand as sticks"))
+        scene.apply(try Canon.parse("colour it in deep blue"))
+        #expect(scene.colours["the ligand"] == "deep blue",
+                "\(scene.colours)")
+    }
+
+    /// A pronoun does not become its own antecedent, or `colour it red` then
+    /// `show it as sticks` would refer to "it" forever.
+    @Test("a pronoun does not overwrite the antecedent")
+    func pronounDoesNotSelfReference() throws {
+        var scene = SceneState()
+        scene.apply(try Canon.parse("show the ligand as sticks"))
+        scene.apply(try Canon.parse("colour it in deep blue"))
+        scene.apply(try Canon.parse("hide it"))
+        #expect(scene.hidden.contains("the ligand"), "\(scene.hidden)")
+    }
+
+    /// **The first attempt added `case .show, .colour, .hide:` with a
+    /// `fallthrough`**, and Swift's fallthrough goes to the NEXT case in
+    /// source order — which was `.call`. Every show, colour and hide was
+    /// treated as a `call`, and the real cases became unreachable. It
+    /// compiled, and every style silently stopped working.
+    @Test("show still shows, colour still colours")
+    func theOrdinaryCasesStillWork() throws {
+        var scene = SceneState()
+        scene.apply(try Canon.parse("show the protein as cartoon"))
+        scene.apply(try Canon.parse("colour the protein in deep blue"))
+        scene.apply(try Canon.parse("hide water"))
+        #expect(scene.styles["the protein"] == "cartoon", "\(scene.styles)")
+        #expect(scene.colours["the protein"] == "deep blue",
+                "\(scene.colours)")
+        #expect(scene.hidden.contains("water"), "\(scene.hidden)")
+        // And nothing was bound as a name, which is what the fallthrough did.
+        #expect(scene.names.isEmpty, "\(scene.names)")
+    }
+}
