@@ -86,6 +86,7 @@ func usage() -> Never {
       canon <statement>        canonicalise one statement
       parse <statement>        print the parsed AST
       run <file.gawp>          parse a script (use --dry-run to print canonical text)
+      map <file.ccp4> [sigma]  a map's grid, σ basis, and what a contour resolves to
       diff <file.gawp>         show where round-trip differs from the source
       validate                 read statements on stdin, verify each is canonical
       convert <file.pml>       translate a PyMOL script to canonical GAWP
@@ -546,6 +547,47 @@ do {
     // every test built an `MTZFile` by hand; nothing could read one, so the
     // check that makes "the wrong-column class of error impossible" could not
     // be pointed at a file — which is the only place that error occurs.
+    // `gawp-cli map` DID NOT EXIST. I reached for it to inspect a fixture
+    // early today and got the usage banner, then worked around it.
+    //
+    // The reachability test then caught `MapIsosurface` as a public type no
+    // other module mentions — "either dead or a feature nothing can reach".
+    // Both gaps have the same answer: a user wants to ask what a map
+    // contours to WITHOUT making a figure, and that is exactly the call the
+    // renderer makes.
+    case "map":
+        guard let path = rest.first else {
+            print("usage: gawp-cli map <file.ccp4|.mrc> [sigma]"); exit(2)
+        }
+        let level = Float(rest.count > 1 ? rest[1] : "1.5") ?? 1.5
+        let vol: VolumeMap
+        do { vol = try MapReader().read(
+            contentsOf: URL(fileURLWithPath: path)) } catch {
+            print("\(error)"); exit(1)
+        }
+        print("grid      \(vol.columns)×\(vol.rows)×\(vol.sections)")
+        let cellText = String(format: "%.2f %.2f %.2f  %.2f %.2f %.2f",
+                              vol.cellLengths.a, vol.cellLengths.b,
+                              vol.cellLengths.c, vol.cellAngles.alpha,
+                              vol.cellAngles.beta, vol.cellAngles.gamma)
+        print("cell      \(cellText)")
+        let statsText = String(format: "min %.3f  max %.3f  mean %.3f  σ %.3f",
+                               vol.minValue, vol.maxValue, vol.meanValue,
+                               vol.sigma)
+        print("values    \(statsText)")
+        // §2.2 decision 3: state what σ is computed over, because it changes
+        // the number and nobody says which they used.
+        print("sigma     over the \(vol.sigmaBasis)")
+        print("difference \(vol.looksLikeDifferenceMap ? "yes — signed, paired contours apply" : "no")")
+        if let (m, contour) = MapIsosurface.mesh(from: vol, sigmaLevel: level) {
+            print("contour   \(contour.describe)")
+            print("mesh      \(m.triangleCount) triangles, "
+                  + "\(m.positions.count) vertices")
+        } else {
+            print("contour   none at \(level)σ — σ is \(vol.sigma)")
+        }
+        exit(0)
+
     case "mtz":
         guard let path = rest.first else {
             print("usage: gawp-cli mtz <file.mtz> [--grid N]"); exit(2)

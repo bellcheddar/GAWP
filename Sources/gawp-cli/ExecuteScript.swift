@@ -459,10 +459,32 @@ func executeScript(_ script: Script, to outPath: String,
     // MESHED, because this writes a file. §3 item 3: "Marching cubes runs
     // only on export, when geometry is needed for a vector figure" — a PDF
     // cannot contain a raymarch.
+    // THE MAP REACHES THE RENDERER.
+    //
+    // It was read, reported and dropped: `mapsLoaded` held a URL and nothing
+    // opened it again. Loading it here rather than at `load` keeps the
+    // reporting where a user expects it and the volume where it is used.
+    var volume: VolumeMap?
+    if let url = mapsLoaded.values.sorted(by: { $0.path < $1.path }).first,
+       !["mtz"].contains(url.pathExtension.lowercased()) {
+        volume = try? MapReader().read(contentsOf: url)
+    } else if let url = mapsLoaded.values.first,
+              url.pathExtension.lowercased() == "mtz" {
+        // An MTZ holds REFLECTIONS. Turning them into a map needs the FFT,
+        // which is task 4.4's other half — the columns are detected and
+        // frozen, and the transform is not wired to `load` yet. Said here
+        // rather than silently drawing nothing.
+        print("mesh      \(url.lastPathComponent) is reflections, not a map: "
+              + "the columns are detected and frozen (see the `load` line), "
+              + "but v1 does not run the FFT from a script. A .ccp4/.mrc map "
+              + "draws.")
+    }
     let state = try SceneRenderer.build(scene: scene, structure: structure,
                                         device: renderer.device,
                                         surfaces: .mesh,
                                         selfName: memberOrder.first,
+                                        map: volume,
+                                        mapSigma: scene.mapSigma,
                                         peers: peerSet(members, alignments: alignments),
                                         notify: { print($0) })
     var camera = Camera(isOrthographic: true)
@@ -612,6 +634,32 @@ func executeScript(_ script: Script, to outPath: String,
         width: plan.pixelWidth, height: height,
         clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
         samples: samples)
+
+    // THE MAP CONTOUR, COMPOSITED OVER THE MODEL.
+    //
+    // A density figure is a model AND a contour; they cannot share the one
+    // ribbon slot, so the contour is rendered as its own layer and blended —
+    // the mechanism the transparency layers below already use.
+    //
+    // Semi-transparent, because a solid contour hides the model it is there
+    // to justify. 0.45 is close to the mesh weight a crystallographer
+    // expects from Coot.
+    if let mapMesh = state.mapMesh, mapMesh.vertexCount > 0,
+       let mapRibbon = try? RibbonMesh(device: renderer.device),
+       mapRibbon.upload(vertices: mapMesh.vertices, indices: mapMesh.indices) {
+        let over = try renderer.render(
+            geometry: state.geometry, bonds: state.bonds, ribbon: mapRibbon,
+            instances: state.instances, camera: camera,
+            width: plan.pixelWidth, height: height,
+            clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+            samples: samples)
+        let blend = ImpostorRenderer.Frame.blended(frame, with: over,
+                                                   alpha: 0.45)
+        frame = blend.frame
+        print("mesh      the map composited over the model, "
+              + "\(blend.pixels) pixels — 45% so the contour does not hide "
+              + "the model it justifies")
+    }
 
     // EVERY OTHER STRUCTURE THE SCRIPT LOADED, COMPOSITED BY DEPTH.
     //

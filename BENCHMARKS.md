@@ -8814,3 +8814,68 @@ line now carries the count and lets the reader judge:
 58 is right — 1UBQ has 58 ordered waters, one oxygen each.
 
 1,066 tests green; `ci.sh` green; 54 Phase 4 and 28 Phase 1–3 checks.
+
+## 2026-11-19 — Task 4.3: the isosurface, and the diff that flattered me
+
+I had written that task 4.3's isosurface was *"the GPU work the task
+describes, not a wire-up"*. That was wrong, and checking took twenty minutes.
+
+`MarchingCubes.mesh` takes a `SparseSDF`. A `VolumeMap` is also a sampled
+scalar field. **The only real difference is the sign convention** — an SDF is
+negative inside, density is HIGH inside — so the field stored is
+`threshold − density`, which puts the contour at zero and the dense side
+negative, and the mesher is used unchanged.
+
+```
+$ gawp-cli map fixtures/maps/1crn_calc.ccp4 2.0
+values    min 0.000  max 22.360  mean 1.168  σ 3.122
+sigma     over the whole map
+contour   +2.0σ = 7.411 absolute (σ over the whole map), 150 bricks, 75200 voxels
+mesh      17182 triangles, 8049 vertices
+```
+
+#### The test that catches a sign error
+
+A higher contour must enclose LESS. An inverted field still produces a
+surface — just the wrong one, growing where it should shrink — so triangle
+count at 1σ versus 3σ is the check that distinguishes them. 3σ gives fewer.
+
+#### And the diff that flattered me
+
+With the contour wired in, the figure changed by **15.5% of its bytes** and I
+was a sentence away from recording that as the surface appearing.
+
+It was the **cartoon vanishing.** I had injected the map into `surfaceKeys`,
+which made it non-empty, and `if let polymerStyle, surfaceKeys.isEmpty` then
+suppressed the polymer style. `show the map at 3 sigma` destroyed the ribbon
+and drew nothing in its place.
+
+**A pixel diff tells you THAT something changed, never WHAT** — and the
+flattering explanation is the one that comes to mind. The check that caught it
+was asking the output what it had drawn: no `cartoon` line.
+
+The map has its own slot now and composites as its own layer, the way the
+transparency layers already do. A density figure is a model AND a contour —
+§2.2 decision 1's "carve by default" assumes exactly that.
+
+```
+1σ   the map composited over the model, 186591 pixels
+3σ   the map composited over the model, 127933 pixels
+```
+
+Verified in the rendered image, not the mesh: 1σ vs 3σ differ by 11.6%, the
+contour ADDS 8.4% rather than replacing anything, and four runs at 3σ are
+byte-identical.
+
+#### Two of my own guards caught this
+
+`ReachabilityTests` flagged `MapIsosurface` as a public type no other module
+mentions — *"either dead or a feature nothing can reach"*. And the Phase 4
+audit still asserted the old refusal text.
+
+Both had the same answer: **`gawp-cli map` did not exist.** I had reached for
+it hours earlier to inspect a fixture, got the usage banner, and worked
+around it. A user wants to ask what a map contours to without making a
+figure, and that is exactly the call the renderer makes.
+
+1,070 tests green; `ci.sh` green; 56 Phase 4 and 28 Phase 1–3 checks.

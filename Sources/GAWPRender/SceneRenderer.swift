@@ -52,6 +52,12 @@ public struct SceneGPUState {
     /// was uploaded to the GPU and **the triangles were thrown away** — so a
     /// vector figure had nothing to emit and fell back to raster.
     public var surfaceMesh: InterleavedMesh?
+    /// A map contour, kept SEPARATE from `ribbon` so a density figure can
+    /// show the model and the density together — which is the only kind of
+    /// density figure anybody makes.
+    public var mapMesh: InterleavedMesh?
+    /// What the contour resolved to, for the provenance line.
+    public var mapContour: String?
     /// The legend §4 rule ② requires, when the scene colours by a property.
     ///
     /// *"A property-coloured figure without a scale is uninterpretable."*
@@ -130,6 +136,19 @@ public enum SceneRenderer {
                              /// another member's name, and `peers` was nil,
                              /// so it could not tell a peer from an unknown
                              /// word and fell through to the entity lookup.
+                             /// A volume the script loaded with
+                             /// `load x.ccp4 as the map`.
+                             ///
+                             /// Without it, `show the map as mesh` could only
+                             /// say that v1 drew no isosurface. The field a
+                             /// map makes is a `SparseSDF` like any other, so
+                             /// it goes down the same raymarch path the atom
+                             /// surface uses.
+                             map: VolumeMap? = nil,
+                             /// σ level for a map contour. §2.2 decision 3:
+                             /// crystallographers think in σ, so that is the
+                             /// unit, and the absolute value is reported.
+                             mapSigma: Float = 1.5,
                              peers: StructureSet? = nil,
                              /// Draw only these atoms, whatever the scene
                              /// otherwise shows.
@@ -490,8 +509,40 @@ public enum SceneRenderer {
 
         // SURFACE suppresses its atoms, as a cartoon does, and shares the mesh
         // slot — so the two cannot both be live.
-        let surfaceKeys = scene.styles.filter {
+        var surfaceKeys = scene.styles.filter {
             Style(rawValue: $0.value)?.group == .surface
+        }
+        // THE MAP GETS ITS OWN SLOT, NOT `surfaceKeys`.
+        //
+        // My first version injected `the map` into `surfaceKeys`, which made
+        // it non-empty — and `if let polymerStyle, surfaceKeys.isEmpty`
+        // then SUPPRESSED THE CARTOON. `show the map at 3 sigma` destroyed
+        // the protein ribbon and drew nothing in its place.
+        //
+        // The pixel comparison said 15.5% of the image had changed and I
+        // nearly recorded that as the surface appearing. It was the ribbon
+        // vanishing. A diff tells you THAT something changed, never WHAT,
+        // and the flattering explanation is the one that comes to mind.
+        //
+        // A density figure is a model AND a contour — §2.2 decision 1's
+        // "carve by default" assumes exactly that — so the two cannot share
+        // the single ribbon slot. The map mesh is built here and composited
+        // as its own layer, the way the transparency layers already are.
+        if scene.mapShown, let map {
+            if let (m, contour) = MapIsosurface.mesh(from: map,
+                                                     sigmaLevel: mapSigma) {
+                // `InterleavedMesh(_:colourFor:)` already does this
+                // conversion — I was hand-rolling a vertex type that does
+                // not exist. A density contour is conventionally neutral, so
+                // palette 0.
+                state.mapMesh = InterleavedMesh(m, colourFor: { _ in 0 })
+                state.mapContour = contour.describe
+                notify("mesh      the map at \(contour.describe), "
+                       + "\(m.triangleCount) triangles")
+            } else {
+                notify("mesh      the map has no contour at \(mapSigma)σ: "
+                       + "σ is \(map.sigma)")
+            }
         }
         if !surfaceKeys.isEmpty {
             var surfaced: [Int] = []
@@ -506,16 +557,39 @@ public enum SceneRenderer {
             for (key, _) in scene.inOrder(surfaceKeys) {
                 guard let sel = atoms(of: key) else {
                     if key.lowercased().contains("map") {
-                        // A MAP IS NOT AN ATOM SELECTION, and a mesh of one is
-                        // an ISOSURFACE — task 4.3's raymarched volume, which
-                        // v1 does not draw. The reader, the column detection
-                        // and the σ statistics all work and are reported by
-                        // `load`; what is missing is the extraction.
-                        notify("mesh      the map loaded and was reported, "
-                               + "but v1 draws no isosurface from a volume — "
-                               + "that is a raymarched 3D texture (task 4.3), "
-                               + "not an atom surface. `gawp-cli mtz` shows "
-                               + "what was read")
+                        // TASK 4.3 — AN ISOSURFACE FROM THE VOLUME.
+                        //
+                        // A map is not an atom selection, so `atoms(of:)`
+                        // rightly fails here. The mesh comes from the FIELD
+                        // instead: `threshold − density`, which puts the
+                        // contour at zero and the dense side negative — the
+                        // mesher's own convention, unchanged.
+                        guard let map else {
+                            notify("mesh      the map: no volume was loaded. "
+                                   + "`load refine.mtz as the map` first "
+                                   + "(SYMMETRY_MAPS.md §2.1)")
+                            continue
+                        }
+                        guard let (field, contour) = MapIsosurface.field(
+                            from: map, sigmaLevel: mapSigma) else {
+                            notify("mesh      the map has no contour: σ is "
+                                   + "\(map.sigma), so no level is "
+                                   + "meaningful")
+                            continue
+                        }
+                        // BOTH SURFACES WANT THE SAME SLOT, and one silently
+                        // winning is the defect shape this file has given up
+                        // four times today.
+                        if state.surfaceField != nil {
+                            notify("mesh      the map and an atom surface "
+                                   + "both asked for the surface slot; the "
+                                   + "map is drawn and the atom surface is "
+                                   + "not — say one or the other")
+                        }
+                        state.surfaceField = field
+                        state.surfacePaletteIndex = 0
+                        notify("mesh      the map at \(contour.describe)")
+                        continue
                     } else {
                         notify("surface   \(key): "
                                + (failure(of: key) ?? "selects nothing"))

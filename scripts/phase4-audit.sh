@@ -252,10 +252,28 @@ S
 check 4.4  "MTZ columns are stated and frozen by load" "FWT/PHWT → 2mFo-DFc" \
   $G run "$T/mtz.gawp" --export nature-single --out "$T/mtz.png"
 
-# A mesh of a map is an ISOSURFACE, which v1 does not draw — said out loud
-# rather than dropped with a bare `continue`, which is what it was.
-check 4.3  "an unreachable isosurface says so" "no isosurface from a volume" \
-  $G run "$T/map.gawp" --export nature-single --out "$T/map2.png"
+# TASK 4.3 — the isosurface is DRAWN now, not refused. `MarchingCubes` takes a
+# `SparseSDF`, and a density map is the same thing with the opposite sign
+# convention: the field is `threshold − density`.
+cat > "$T/iso.gawp" <<'S'
+load 1crn
+load fixtures/maps/1crn_calc.ccp4 as the map
+show the protein as cartoon
+show the map at 3 sigma
+export at 1200x900 as png
+S
+check 4.3  "a map contours, in σ AND absolute" "+3.0σ = 10.533 absolute" \
+  $G run "$T/iso.gawp" --export nature-single --out "$T/iso.png"
+
+# THE MODEL SURVIVES. My first version injected the map into `surfaceKeys`,
+# which made it non-empty and SUPPRESSED THE CARTOON — the contour replaced
+# the model instead of joining it. A density figure is both.
+check 4.3  "the cartoon survives a map contour" "cartoon" \
+  $G run "$T/iso.gawp" --export nature-single --out "$T/iso2.png"
+
+# And `gawp-cli map` answers what a contour resolves to without a figure.
+check 4.3  "a map's sigma basis is stated" "over the whole map" \
+  $G map fixtures/maps/1crn_calc.ccp4 2.0
 
 # §4 rule ② — a missing feature must be loud. All five refused schemes gave
 # ONE sentence, "needs data a coordinate file does not carry": true of three,

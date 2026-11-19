@@ -76,6 +76,13 @@ public struct SceneState: Sendable {
     ///
     /// Alphabetical order would be deterministic but WRONG: in a script the
     /// LAST statement wins, so the order has to be the order the user wrote.
+    /// Whether a script asked to see a map, and at what contour.
+    ///
+    /// §2.2 decision 3: σ is the unit a crystallographer thinks in, so that
+    /// is what a script says; the absolute value it resolves to is reported.
+    public private(set) var mapShown = false
+    public private(set) var mapSigma: Float = 1.5
+
     public private(set) var assertionOrder: [String: Int] = [:]
     private var assertionClock = 0
 
@@ -304,6 +311,24 @@ public struct SceneState: Sendable {
                 names[object.text] = phrase
             }
         case .show:
+            // `show the map at 3 sigma` — SYMMETRY_MAPS.md §2.2's own
+            // example. `atSigma` parsed into the AST and the scene threw it
+            // away, so the statement drew nothing at all: another modifier
+            // that parses and does nothing.
+            //
+            // Showing a map IS asking for its contour, so no `as mesh` is
+            // needed — the style is implied by the noun, the way `show the
+            // protein` implies a polymer style.
+            if key.lowercased().contains("map") {
+                mapShown = true
+                if let m = s.modifiers.first(where: { $0.kind == .atSigma }) {
+                    let digits = m.canonical
+                        .replacingOccurrences(of: "at ", with: "")
+                        .replacingOccurrences(of: " sigma", with: "")
+                        .trimmingCharacters(in: .whitespaces)
+                    if let v = Float(digits) { mapSigma = v }
+                }
+            }
             for m in s.modifiers where m.kind == .withDecoration {
                 let word = m.canonical
                     .replacingOccurrences(of: "with ", with: "")
