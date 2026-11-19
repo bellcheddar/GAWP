@@ -108,6 +108,27 @@ public final class RibbonMesh {
         return vertices != nil && indices != nil
     }
 
+    /// Uploads an already-built mesh in this class's own vertex layout.
+    ///
+    /// The surface shares the ribbon's pipeline rather than getting one of
+    /// its own: same interleaved float4+float4 vertices, same index buffer,
+    /// same shader. A second triangle pipeline that differed only in where its
+    /// vertices came from would be two things to keep in step for no gain.
+    @discardableResult
+    public func upload(vertices verts: [Float], indices idx: [UInt32]) -> Bool {
+        vertexCount = verts.count / 8
+        indexCount = idx.count
+        guard vertexCount > 0, indexCount > 0 else {
+            vertices = nil; indices = nil
+            return false
+        }
+        vertices = device.makeBuffer(bytes: verts, length: verts.count * 4,
+                                     options: .storageModeShared)
+        indices = device.makeBuffer(bytes: idx, length: idx.count * 4,
+                                    options: .storageModeShared)
+        return vertices != nil && indices != nil
+    }
+
     public var residentBytes: Int {
         vertexCount * Self.bytesPerVertex + indexCount * 4
     }

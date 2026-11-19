@@ -796,11 +796,36 @@ struct CanvasWorkspace: View {
             // worm and trace were already implemented and the app passed
             // `.cartoon` regardless, so three working representations were
             // unreachable for the cost of one argument.
+            // SURFACE first: it suppresses the atoms like a cartoon does and
+            // shares the same mesh slot, so the two cannot both be live.
+            let surfaceKeys = state.styles.filter {
+                Style(rawValue: $0.value)?.group == .surface
+            }
+            if !surfaceKeys.isEmpty, ribbon == nil {
+                var surfaced: [Int] = []
+                for key in surfaceKeys.keys {
+                    guard let sel = atoms(of: key) else { continue }
+                    surfaced.append(contentsOf: (0..<total).filter(sel.contains))
+                }
+                let mesh = SurfaceBuilder.mesh(
+                    for: s, atoms: surfaced,
+                    colourFor: { _ in
+                        colours.first { $0 != 0 } ?? 0
+                    })
+                if mesh.vertexCount > 0,
+                   let m = try? RibbonMesh(device: renderer.device),
+                   m.upload(vertices: mesh.vertices, indices: mesh.indices) {
+                    ribbon = m
+                    for i in surfaced where i < total { visible[i] = false }
+                    geometry.write(visible: visible)
+                }
+            }
+
             let polymerStyle: Style? = state.styles.values.compactMap {
                 guard let st = Style(rawValue: $0) else { return nil }
                 return st.group == .polymer ? st : nil
             }.first
-            if let polymerStyle, ribbon == nil {
+            if let polymerStyle, ribbon == nil, surfaceKeys.isEmpty {
                 let geo = RibbonBuilder.build(s)
                 if let m = try? RibbonMesh(device: renderer.device),
                    (try? m.build(geo, style: polymerStyle,
@@ -826,7 +851,7 @@ struct CanvasWorkspace: View {
                     }
                     geometry.write(visible: visible)
                 }
-            } else if polymerStyle == nil {
+            } else if polymerStyle == nil, surfaceKeys.isEmpty {
                 ribbon = nil
             }
         }

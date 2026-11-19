@@ -5115,3 +5115,75 @@ from the request. Echoing it would let the badge read `1UBQ` while the viewport
 showed whatever that path happened to contain.
 
 782 tests green; `ci.sh` green from inside and outside the checkout.
+
+## 2026-11-18 — Surfaces
+
+You declined to pick a scope, so I built it rather than shipped without it.
+`SparseSDF` could allocate, compute and sample and nothing turned it into
+geometry, so `as surface` was a style the grammar accepted and the card
+apologised for.
+
+#### Surface nets, not marching cubes
+
+Marching cubes needs a 256-entry edge table and a 256×16 triangle table — a
+large block of transcribed constants where one wrong entry makes holes that
+appear only on some molecules at some isolevels. Surface nets needs no tables:
+one vertex per straddling cell at the centroid of its edge crossings, then
+quads between adjacent cells. Slightly smoother, markedly less likely to be
+subtly wrong, which matters more for a figure in a paper than triangle count.
+
+It shares `RibbonMesh`'s vertex layout, so it shares the pipeline — **no new
+shader, no renderer change.**
+
+#### Then I looked at it, and it was the wrong surface
+
+The first render was a correct **solvent-ACCESSIBLE** surface: the locus of
+probe centres, a union of probe-expanded spheres with every atom bulging
+through it. Next to PyMOL the difference was unmistakable.
+
+What everyone means by "show the surface" is the **solvent-EXCLUDED** surface —
+the locus of the probe's near side, what a rolling water actually touches. It
+is smooth and it bridges clefts narrower than the probe.
+
+**Shipping SAS under the name `surface` would have been the same R2 violation I
+had just fixed one level up** — similar enough to pass inspection, different
+enough to change what a figure claims about a binding site.
+
+It cannot be had by shifting the isolevel: offsetting a union of balls inward
+gives a union of smaller balls and loses the concave patches entirely. It needs
+a distance transform seeded on the solvent region:
+
+```
+SES(p) = probeRadius − distance(p, { q : SAS(q) ≥ 0 })
+```
+
+The single-atom case pins it exactly — accessible 3.10 Å, excluded 1.70 Å, the
+van der Waals radius, because the probe touches the atom with nothing to bridge
+to. Both asserted.
+
+#### 47s → 3.85s, with identical output
+
+`compute` tested every sample against every atom: 800k cells × 660 atoms =
+**528 million distance evaluations.** A spatial hash restricts each brick to
+the atoms that can reach it, and the neighbour ring is now provably sufficient
+rather than conservatively padded.
+
+| | vertices (SAS / SES) | time |
+|---|---|---|
+| brute force | 32802 / 27315 | 47.0 s |
+| spatial hash | 32802 / 27315 | 10.2 s |
+| tightened ring | 32802 / 27315 | 3.85 s |
+
+**The vertex counts are identical at every step.** That is the check that
+separates an optimisation from an approximation, and it is why the ring could
+be tightened with any confidence at all.
+
+Oversized fields are REFUSED, not approximated: a surface costing a minute and
+tens of gigabytes is not a feature, and quietly falling back to the accessible
+surface would be the substitution this whole change exists to prevent.
+
+`Style.isRenderable` now reports surface and mesh as drawable, so the v1
+warning stops firing on a feature that works — a warning that cries wolf stops
+being read.
+
+789 tests green; `ci.sh` green from inside and outside the checkout.

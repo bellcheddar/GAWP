@@ -823,7 +823,26 @@ do {
         let polymerStyle = Style(rawValue: styleWord).flatMap {
             $0.group == .polymer ? $0 : nil
         }
-        if let polymerStyle {
+        // SURFACE. Shares the ribbon's pipeline and buffers — same vertex
+        // layout, same shader — so drawing one needed no renderer change.
+        if Style(rawValue: styleWord) == .surface
+            || Style(rawValue: styleWord) == .mesh {
+            let t0 = Date()
+            let mesh = SurfaceBuilder.mesh(
+                for: structure, atoms: (0..<attrs.atomCount).filter(selection.contains),
+                colourFor: { _ in colours.first ?? 0 })
+            if mesh.vertexCount > 0,
+               let m = try? RibbonMesh(device: renderer.device),
+               m.upload(vertices: mesh.vertices, indices: mesh.indices) {
+                ribbonMesh = m
+                geometry.write(visible: [Bool](repeating: false,
+                                               count: attrs.atomCount))
+                print(String(format: "surface   %d vertices, %d triangles "
+                             + "in %.2fs", mesh.vertexCount,
+                             mesh.triangleCount, Date().timeIntervalSince(t0)),
+                      to: &stdErr)
+            }
+        } else if let polymerStyle {
             let geo = RibbonBuilder.build(structure)
             if let m = try? RibbonMesh(device: renderer.device),
                (try? m.build(geo, style: polymerStyle, colourFor: { atom in

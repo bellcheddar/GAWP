@@ -18,12 +18,12 @@ struct UnrenderableStyleTests {
     @Test("an undrawable style says so on the card")
     func undrawableStyleIsLoud() throws {
         var scene = JournalledScene()
-        let echo = try CommandLayer.compile("show the protein as surface")
+        let echo = try CommandLayer.compile("show the protein as volume")
         let card = try CommandLayer.run(echo, on: &scene)
         let title = card.title
         #expect(title.contains("not drawn in v1"),
                 "the card is silent about an undrawable style: \(title)")
-        #expect(card.chips.contains { $0.detail.contains("surface") },
+        #expect(card.chips.contains { $0.detail.contains("volume") },
                 "no chip marks the gap: \(card.chips)")
     }
 
@@ -34,9 +34,9 @@ struct UnrenderableStyleTests {
     @Test("the statement still applies and stays in the script")
     func statementStillApplies() throws {
         var scene = JournalledScene()
-        let echo = try CommandLayer.compile("show the protein as surface")
+        let echo = try CommandLayer.compile("show the protein as volume")
         _ = try CommandLayer.run(echo, on: &scene)
-        #expect(scene.scene.styles["the protein"] == "surface",
+        #expect(scene.scene.styles["the protein"] == "volume",
                 "the request was dropped: \(scene.scene.styles)")
         #expect(scene.scene.script.count == 1,
                 "the script lost the line")
@@ -46,7 +46,8 @@ struct UnrenderableStyleTests {
     /// stops being read — the failure mode of every warning that cries wolf.
     @Test("a drawable style is not marked")
     func drawableStyleIsQuiet() throws {
-        for style in ["cartoon", "sticks", "spheres", "tube", "trace"] {
+        for style in ["cartoon", "sticks", "spheres", "tube", "trace",
+                      "surface"] {
             var scene = JournalledScene()
             let echo = try CommandLayer.compile("show the protein as \(style)")
             let card = try CommandLayer.run(echo, on: &scene)
@@ -65,7 +66,14 @@ struct UnrenderableStyleTests {
         for s in [Style.spheres, .sticks, .cartoon, .ribbon, .tube, .worm, .trace] {
             #expect(s.isRenderable, "\(s.rawValue) should be drawable")
         }
-        for s in [Style.surface, .mesh, .volume, .slice, .lines, .dots] {
+        // surface and mesh moved to drawable when surface nets landed. The
+        // flag has to track the renderer or the warning lies in one direction
+        // or the other — and a warning that fires on a feature that works is
+        // how warnings stop being read.
+        for s in [Style.surface, .mesh] {
+            #expect(s.isRenderable, "\(s.rawValue) is drawable now")
+        }
+        for s in [Style.volume, .slice, .lines, .dots] {
             #expect(!s.isRenderable, "\(s.rawValue) has no renderer in v1")
         }
     }

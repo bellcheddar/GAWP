@@ -38,14 +38,15 @@ public enum Style: String, Sendable, Equatable, CaseIterable {
     /// second is the first is exactly the plausible wrong answer R2 forbids,
     /// and it is the kind a reviewer would never catch from the figure.
     ///
-    /// `SparseSDF` exists and has no renderer; the volume path likewise. They
-    /// are v1.1 work, and until then they say so.
+    /// The volume path is still v1.1 work, and until then it says so.
     public var isRenderable: Bool {
         switch self {
         case .spheres, .sticks: true
         case .cartoon, .ribbon, .tube, .worm, .trace: true
         case .lines, .ballAndStick, .dots: false
-        case .surface, .mesh: false
+        // Drawable as of the surface-nets work: a solvent-EXCLUDED surface,
+        // which is what "show the surface" means to everyone who says it.
+        case .surface, .mesh: true
         case .volume, .slice: false
         }
     }
