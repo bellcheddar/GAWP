@@ -214,6 +214,38 @@ grep -q "1 frozen binding(s) after execution" /tmp/gawp-ci-meas.log \
 # found: the defaults named 'the protein' unconditionally, which selects
 # nothing in a DNA duplex, and each feature looked right on the file I had in
 # mind while writing it.
+# TASK 4.17 — "a reviewer can regenerate from the figure." Metadata being
+# present is not the claim; the claim is that someone holding ONLY the PNG can
+# reproduce it. So the round trip runs, and the pixels are compared.
+echo "── regenerate ──"
+cat > /tmp/gawp-ci-prov.gawp <<'SCRIPT'
+load 1ubq
+hide water
+show the protein as cartoon in deep blue
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-prov.gawp --export nature-single \
+  --out /tmp/gawp-ci-prov.png > /tmp/gawp-ci-prov.log 2>&1 \
+  || { echo "export failed"; exit 1; }
+./.build/release/gawp-cli regenerate /tmp/gawp-ci-prov.png \
+  /tmp/gawp-ci-regen.png > /tmp/gawp-ci-regen.log 2>&1 \
+  || { echo "regeneration from the figure failed"; exit 1; }
+python3 - <<'PYEOF' || exit 1
+import zlib, struct, sys
+def pixels(path):
+    d = open(path, 'rb').read(); i = 8; idat = b''
+    while i < len(d):
+        ln = struct.unpack('>I', d[i:i+4])[0]; t = d[i+4:i+8]
+        if t == b'IDAT': idat += d[i+8:i+8+ln]
+        i += 12 + ln
+        if t == b'IEND': break
+    return zlib.decompress(idat)
+a = pixels('/tmp/gawp-ci-prov.png')
+b = pixels('/tmp/gawp-ci-regen.png')
+if a != b:
+    print('a figure regenerated from its own provenance differs from the '
+          'original'); sys.exit(1)
+PYEOF
 echo "── sweep ──"
 for f in fixtures/cif/*.cif; do
   ./.build/release/gawp-cli render "$f" /tmp/gawp-ci-sweep.png \

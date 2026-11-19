@@ -46,6 +46,7 @@ func usage() -> Never {
       dssp <file>              secondary structure from coordinates alone
       sasa <file>              solvent-accessible surface area
       measure <file> <kind> <A> [<B>]   §3 measurement with frozen criteria
+      regenerate <figure.png> [<out>]  rebuild a figure from its own metadata
       palette                  print the OKLCH palette (STYLE.md §1)
       ramps                    print every ramp with its legend (STYLE.md §4)
       bench [atoms]            measure the RENDERER.md §9 raster line
@@ -83,6 +84,7 @@ do {
 
     case "run":
         guard let path = rest.first else { usage() }
+        _ = path
         let text = try String(contentsOfFile: path, encoding: .utf8)
         let script = try Script.parse(text)
         if rest.contains("--dry-run") { print(script.text) }
@@ -479,6 +481,55 @@ do {
                          r.authSeqID.map(String.init) ?? "?", area.perResidue[i],
                          area.relative[i] ?? 0))
         }
+
+    // TASK 4.17's ACCEPTANCE, AS A THING YOU CAN DO: "a reviewer can
+    // regenerate from the figure."
+    //
+    // Metadata being present is not the claim. The claim is that someone
+    // holding only the PNG — no script, no session, no email thread — can
+    // reproduce it. So that has to be one command, and it has to be run in
+    // CI, or it is an assertion rather than a capability.
+    case "regenerate":
+        guard rest.count >= 1 else {
+            print("usage: gawp-cli regenerate <figure.png> [<out.png>]")
+            exit(2)
+        }
+        let figure = rest[0]
+        let entries: [String: String]
+        do { entries = try PNGTextChunks.read(figure) } catch {
+            print("cannot read \(figure): \(error)"); exit(2)
+        }
+        guard let embedded = entries[FigureProvenance.Key.script.rawValue] else {
+            // LOUD, per R2. A figure without provenance is not regenerable,
+            // and saying so is the whole point of embedding it.
+            print("""
+                \(figure) carries no GAWP script.
+                Nothing in it says how it was made, so it cannot be \
+                regenerated — which is exactly what the embedded provenance \
+                exists to prevent.
+                """)
+            exit(1)
+        }
+        if let stamp = entries[FigureProvenance.Key.stamp.rawValue] {
+            print("stamp     \(stamp)")
+        }
+        let lines = embedded.components(separatedBy: "\n")
+        print("script    \(lines.count) line(s) recovered from the figure")
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("gawp-regen-\(UUID().uuidString).gawp")
+        try embedded.write(to: tmp, atomically: true, encoding: .utf8)
+        let out = rest.count > 1 ? rest[1]
+            : figure.replacingOccurrences(of: ".png",
+                                          with: "-regenerated.png")
+        // Re-entered through `run` rather than reimplemented here. Building a
+        // second export path would be the sixth duplication of this session,
+        // and a regeneration that took a DIFFERENT path to the original would
+        // prove nothing about the original.
+        print("regenerate → \(out)")
+        try runScript(path: tmp.path, exportPreset: "nature-single",
+                      outPath: out)
+        try? FileManager.default.removeItem(at: tmp)
+        exit(0)
 
     case "measure":
         guard rest.count >= 3 else { usage() }

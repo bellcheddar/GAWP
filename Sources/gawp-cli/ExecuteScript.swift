@@ -254,8 +254,20 @@ func executeScript(_ script: Script, to outPath: String,
     // what the renderer produces and what the `Frame` overload assumes
     // internally. Saying it here rather than rebuilding a `Frame` keeps the
     // legend composite out of the renderer's own type.
+    // THE SCRIPT TRAVELS WITH THE FIGURE. A PNG and its script can be
+    // separated by one drag into a folder; embedded, they cannot.
+    let record = FigureProvenance(
+        script: scene.script.joined(separator: "\n"),
+        stamp: stamp, application: "GAWP", created: Date())
+    if !record.keysFit(.png) {
+        // Reported, not truncated. A PNG keyword silently truncates past 79
+        // characters, and a half-written provenance block is worse than none
+        // because it looks complete.
+        print("provenance keys do not fit a PNG — not embedded", to: &stdErr)
+    }
     try RasterExport.writePNG(rgba: pixels, width: plan.pixelWidth,
                               height: height, dpi: plan.dpi, order: .bgra,
+                              provenance: record.keysFit(.png) ? record : nil,
                               to: outPath)
     print("wrote     \(outPath)  \(plan.pixelWidth)×\(height) "
           + "at \(plan.dpi) dpi · spec \(stamp.version)")
@@ -380,4 +392,42 @@ func locateStructure(_ name: String) -> URL? {
         if fm.fileExists(atPath: u.path) { return u }
     }
     return nil
+}
+
+/// Runs a `.gawp` file to a figure through the same path `run` takes.
+///
+/// Exists so `regenerate` does not build a second export path. A regeneration
+/// that took a DIFFERENT path to the original would prove nothing about the
+/// original — and a second copy of this plumbing would be the sixth
+/// duplication of the session.
+@MainActor
+func runScript(path: String, exportPreset: String,
+               outPath: String) throws {
+    let text = try String(contentsOfFile: path, encoding: .utf8)
+    let script = try Script.parse(text)
+    guard let preset = JournalPreset.allCases.first(where: {
+        $0.rawValue.lowercased().replacingOccurrences(of: " ", with: "-")
+            .hasPrefix(exportPreset.lowercased())
+    }) else { throw ScriptRunFailure.unknownPreset(exportPreset) }
+
+    var figure = FigureAppearance()
+    figure.background = "white"
+    let labels = script.statements.contains { $0.verb == .label } ? [7.0] : []
+    let plan = try Exporter.plan(ExportRequest(
+        preset: preset,
+        composedWidthMillimetres: preset.widthMillimetres,
+        labelPoints: labels,
+        contents: [.cartoon, .label, .surface]))
+    let stamp = ScriptStamp(locale: script.locale, authoredWith: nil)
+    try executeScript(script, to: outPath, plan: plan, preset: preset,
+                      figure: figure, stamp: stamp)
+}
+
+enum ScriptRunFailure: Error, CustomStringConvertible {
+    case unknownPreset(String)
+    var description: String {
+        switch self {
+        case .unknownPreset(let p): "unknown export preset: \(p)"
+        }
+    }
 }

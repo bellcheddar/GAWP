@@ -17,6 +17,7 @@ import Foundation
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
+import GAWPStyle
 
 public enum RasterExport {
 
@@ -25,6 +26,8 @@ public enum RasterExport {
         case noContext
         case noDestination(String)
         case writeFailed(String)
+        /// A provenance entry did not survive the write.
+        case provenanceNotStored(String)
 
         public var description: String {
             switch self {
@@ -32,6 +35,9 @@ public enum RasterExport {
             case .noContext: "could not create a bitmap context"
             case .noDestination(let p): "could not open \(p) for writing"
             case .writeFailed(let p): "writing \(p) failed"
+            case .provenanceNotStored(let k):
+                "the figure was written but its provenance did not survive: "
+                + "\(k) is missing or altered in the file"
             }
         }
     }
@@ -54,6 +60,7 @@ public enum RasterExport {
 
     public static func writePNG(rgba: [UInt8], width: Int, height: Int,
                                 dpi: Int, order: ByteOrder = .rgba,
+                                provenance: FigureProvenance? = nil,
                                 to path: String) throws {
         guard width > 0, height > 0, rgba.count >= width * height * 4 else {
             throw Failure.badDimensions(width, height)
@@ -83,13 +90,50 @@ public enum RasterExport {
 
         // The dpi in the file, not just in the plan. §8's journal presets are
         // meaningless if the submission system reads 72.
-        let properties: [CFString: Any] = [
+        var properties: [CFString: Any] = [
             kCGImagePropertyDPIWidth: dpi,
             kCGImagePropertyDPIHeight: dpi,
         ]
+
+        // THE SCRIPT, IN THE FIGURE. Task 4.17: "a reviewer can regenerate
+        // from the figure."
+        //
+        // `FigureProvenance` has modelled the entries since Phase 2 —
+        // including `keysFit`, which exists because a PNG keyword silently
+        // truncates past 79 characters and makes the block unreadable in
+        // exactly the case it is needed — and **nothing ever wrote them**.
+        // An exported figure carried a dpi and no record of how it was made.
+        //
+        // A figure that cannot be traced back to its script is the thing this
+        // project exists to replace: the script IS the provenance, and
+        // leaving it out of the file means the two can be separated by one
+        // drag into a folder.
+        // NOT through kCGImagePropertyPNGDictionary, which accepts only the
+        // standard PNG keywords — Author, Description, Software and a few
+        // more. GAWP's keys are `gawp:script`, `gawp:stamp`, `gawp:created`;
+        // ImageIO DROPPED THEM WITHOUT A WORD and the figure came out
+        // carrying one Adobe XMP chunk and nothing else, from a clean build
+        // and a write that reported success.
+        //
+        // `PNGTextChunks` writes the iTXt chunks itself, after this file is
+        // closed, and the exporter reads them back to check.
+        _ = provenance
         CGImageDestinationAddImage(dest, image, properties as CFDictionary)
         guard CGImageDestinationFinalize(dest) else {
             throw Failure.writeFailed(path)
+        }
+
+        // The script, into the closed file.
+        if let provenance {
+            let entries = provenance.entries()
+            try PNGTextChunks.append(entries, to: path)
+            // VERIFIED, NOT ASSUMED. The bug this replaced was a write that
+            // reported success and stored nothing, so a figure claiming to be
+            // reproducible has to prove it before the exporter says so.
+            let got = try PNGTextChunks.read(path)
+            for (key, value) in entries where got[key] != value {
+                throw Failure.provenanceNotStored(key)
+            }
         }
     }
 

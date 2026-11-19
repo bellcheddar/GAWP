@@ -6719,3 +6719,52 @@ such a file to look at — and the nucleic acid is still drawn by the `show`
 line's own default.
 
 922 tests green; `ci.sh` green, sweeping every fixture each run.
+
+## 2026-11-19 — Task 4.17: the figure carries its own script
+
+§3 calls the script *"the artifact handed to a reviewer"*. Task 4.17's
+acceptance is sharper: **"a reviewer can regenerate from the figure."**
+
+Exported figures carried a dpi and **nothing else**. `FigureProvenance` had
+modelled the entries since Phase 2 — including `keysFit`, written because a PNG
+keyword silently truncates past 79 characters — and nothing ever wrote them.
+
+#### The first fix stored nothing, from a clean build
+
+It passed the provenance through `kCGImagePropertyPNGDictionary`, which accepts
+only the standard PNG keywords: Author, Description, Software and a handful
+more. GAWP's keys are `gawp:script`, `gawp:stamp`, `gawp:created`.
+
+**ImageIO dropped them without a word.** The figure came out carrying one Adobe
+XMP chunk and nothing else, and the write reported success. That is the same
+silent-truncation failure `keysFit` guards against, arriving by a route it does
+not cover — which is why the exporter now **reads back what it wrote** and
+throws if an entry is missing or altered.
+
+#### iTXt, not tEXt
+
+A GAWP script is UTF-8: frozen measurement records contain Å, ≤ and ···, and
+statements are newline-separated. `tEXt` is Latin-1, so it would mangle exactly
+the provenance a reviewer needs. The CRC covers the chunk **type and body, not
+the length** — taken on faith, that produces a file every decoder rejects, so
+it is checked against the spec's published `IEND` value `AE426082`.
+
+#### And the round trip, which is the actual claim
+
+```
+$ gawp-cli regenerate figure.png out.png
+stamp     # gawp 0.1 · locale en-GB
+script    6 line(s) recovered from the figure
+```
+
+**The regenerated pixels are byte-identical to the original.** CI runs the
+round trip and compares the decompressed IDAT every build.
+
+`regenerate` re-enters `run` rather than reimplementing the export. A second
+copy would have been this session's sixth duplication — and a regeneration
+taking a *different* path to the original would prove nothing about the
+original.
+
+A figure with no script says so and exits non-zero, per R2.
+
+927 tests green; `ci.sh` green.
