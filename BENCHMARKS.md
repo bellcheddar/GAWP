@@ -9253,3 +9253,50 @@ pocket CNN — which is out of v1, so only the structure-to-structure form runs,
 and the refusal for one structure names what the script actually loaded.
 
 1,078 tests green; `ci.sh` green; 65 Phase 4 and 37 Phase 1–3 checks.
+
+## 2026-11-19 — `compute`, and the clause I tested without
+
+The last of the five silent verbs. My refusal said *"v1 computes these as part
+of the statements that USE them, so a bare `compute` has nothing to
+produce"* — and I had reached that conclusion by testing
+`compute the secondary structure`, **which is not the form the spec writes.**
+
+§4's table: `compute KIND for NOUN [over FRAME-SCOPE]`. With the `for` clause
+it is an ordinary analysis statement, and every kind in ANNOTATION.md's layer
+① is already computed somewhere in the codebase.
+
+```
+compute   SASA 15566 Å² over the protein · Shrake–Rupley, 1.4 Å probe (water)
+compute   SASA 3 Å² over the ligand · Shrake–Rupley, 1.4 Å probe (water)
+compute   secondary structure over the protein · 106 helix, 43 strand, 3 other
+compute   Ramachandran over the protein · 67 favoured, 7 allowed, 0 outlier
+```
+
+**ATP in PKA has 3 Å² accessible.** A ~31-atom ligand at 99.5% occluded is
+exactly right — that cleft is a drug target *because* it is a deep closed
+pocket — and PKA's 106 helix to 43 strand fits its large helical C-lobe. The
+numbers are checkable against biology rather than against themselves.
+
+The frame scope needs a trajectory and stays out of v1; `compute the average
+structure` refuses and names what does work.
+
+#### `for the protein` parses as a DURATION
+
+The parser gives `for X` the kind `.forDuration` — the same one `spin for 2
+seconds` gets. So my first version read `.forTarget`, found nothing, and
+reported **"over everything"** while the user had named a scope. The number
+was right (4873 Å² matches `gawp-cli sasa` for the whole structure) and the
+scope was silently wrong, which is the quietest kind of error: a correct
+answer to a question nobody asked.
+
+Both kinds are read now. The mis-labelling is recorded in GRAMMAR.md §14
+rather than repaired: `for N seconds` and `for <noun>` are distinguishable on
+whether the operand is a quantity, but changing the kind moves the decoding
+automaton, and that is the author's call.
+
+**All five verbs from the sweep now act or say why.** Three were implementable
+in under an hour each — `sharpen`, `slice`, `compare`, `compute` — and the
+refusals I wrote for them described the implementations well enough to be
+treated as specifications.
+
+1,078 tests green; `ci.sh` green; 65 Phase 4 and 38 Phase 1–3 checks.

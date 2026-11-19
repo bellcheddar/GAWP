@@ -103,6 +103,21 @@ else
   printf '  %-5s ✘ %s\n' 1.2 "compare moved the structure"; fail=$((fail+1))
 fi
 
+# §4's form is `compute KIND for NOUN`, and I had tested it WITHOUT the `for`
+# clause and concluded there was nothing for it to produce.
+cat > "$T/comp.gawp" <<'S'
+load 1atp
+hide water
+show the protein as cartoon
+compute SASA for the ligand
+export at 900x700 as png
+S
+# ATP IN PKA IS BURIED: 3 Å² of a ~31-atom ligand is ~99.5% occluded, which is
+# why that cleft is a drug target. A large number would mean the scope was
+# being ignored — which it was, reporting "over everything".
+check 1.2  "compute scopes to the noun it is given" "3 Å² over the ligand" \
+  $G run "$T/comp.gawp" --export nature-single --out "$T/comp.png"
+
 # EVERY VERB EITHER ACTS OR SAYS WHY NOT. Sweeping all seventeen through a
 # script found five that parsed, did nothing and said nothing — `compare`,
 # `compute`, `sharpen`, `slice`, `unalign` — two of them (`sharpen`, `slice`)
