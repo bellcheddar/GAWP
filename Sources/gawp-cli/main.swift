@@ -1073,8 +1073,19 @@ do {
                                         width: 900, height: 700,
                                         occlusionRays: rays, samples: shots,
                                         material: material)
-        print(String(format: "raymarch  %d rays x %d samples in %.2fs",
-                     rays, shots, Date().timeIntervalSince(t0)))
+        // "0 rays" WAS TRUE AND READ AS FALSE.
+        //
+        // `rays` counts AMBIENT-OCCLUSION rays, which default to none — so a
+        // raymarch that marched 630,000 primary rays and produced a correct
+        // surface reported "0 rays x 1 samples". Literally accurate, and it
+        // says the work did not happen.
+        //
+        // A statistic that reads as the opposite of what it measures is the
+        // same failure as a status written from types, in one line of
+        // output: the number was right and the sentence was wrong.
+        print(String(format:
+            "raymarch  %d primary rays · %d AO rays · %d samples in %.2fs",
+            900 * 700, rays, shots, Date().timeIntervalSince(t0)))
         try RasterExport.writePNG(frame, dpi: 300, to: qargs[1])
         print("wrote \(qargs[1])")
 

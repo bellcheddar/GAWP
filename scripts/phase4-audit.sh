@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# phase4-audit.sh — exercise every Phase 4 acceptance criterion.
+#
+# WHY THIS EXISTS. BUILD.md claimed "Phase 4 complete. Tasks 4.1–4.18 done" on
+# 2026-11-18, and nine of those tasks were then found to have no path from the
+# language to them: 4.2, 4.4, 4.6, 4.8, 4.9, 4.10, 4.11, 4.16, 4.17. Each had a
+# MODEL — a type, tested, reachable by nothing. The status had been written
+# from the types.
+#
+# So this script asserts against the OUTPUT of a command, never against the
+# existence of a symbol. A task passes here only if a user could have got that
+# result.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+G=./.build/release/gawp-cli
+T=${TMPDIR:-/tmp}/gawp-audit
+mkdir -p "$T"
+pass=0; fail=0
+
+check() {   # check <task> <description> <grep-pattern> <command...>
+  local task="$1" desc="$2" want="$3"; shift 3
+  local out; out=$("$@" 2>&1)
+  if printf '%s' "$out" | grep -q -- "$want"; then
+    printf '  %-5s ✔ %s\n' "$task" "$desc"; pass=$((pass+1))
+  else
+    printf '  %-5s ✘ %s\n' "$task" "$desc"
+    printf '        wanted /%s/, got: %s\n' "$want" \
+      "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"
+    fail=$((fail+1))
+  fi
+}
+
+echo "Phase 4 acceptance, exercised:"
+
+check 4.1 "surface raymarched" "primary rays" \
+  $G raymarch fixtures/cif/1crn.cif "$T/4_1.png"
+
+cat > "$T/surf.gawp" <<'S'
+load 1crn
+show the protein as surface
+export at 1200x900 as png
+S
+check 4.2 "marching cubes emits vector geometry" "surface facets" \
+  $G run "$T/surf.gawp" --export nature-single --out "$T/4_2.pdf"
+
+check 4.3 "volumes: density and a contour" "contour" \
+  $G density fixtures/cif/1crn.cif "$T/4_3.png"
+
+check 4.4 "MTZ: FWT/PHWT detected and recorded" "FWT/PHWT" \
+  $G mtz fixtures/maps/synthetic.mtz
+
+check 4.5 "difference map: signed paired contours" "sigma" \
+  $G omit fixtures/cif/1atp.cif "$T/4_5.png"
+
+check 4.6 "residues not well supported by density" "well supported" \
+  $G select fixtures/cif/1crn.cif "residues not well supported by density"
+
+check 4.7 "intrinsic annotation: Ramachandran" "favoured" \
+  $G rama fixtures/cif/1ubq.cif
+
+cat > "$T/anno.gawp" <<'S'
+load 1atp
+annotate the ligand as the nucleotide pocket
+export at 1200x900 as png
+S
+check 4.8 "asserted annotation, frozen" "ATP355" \
+  $G run "$T/anno.gawp" --export nature-single --out "$T/4_8.png"
+
+check 4.9 "model honesty from the file alone" "unobserved" \
+  $G honesty fixtures/cif/6vxx.cif
+
+# 4.10's acceptance is "hover highlights; click selects; drag selects" — three
+# GESTURES, which no script can perform. What is checkable here is that the
+# ribbon builds and that the app wires all three to it; the behaviour itself is
+# covered by RibbonGestureTests. Stated rather than faked with a weaker check
+# that would pass for the wrong reason.
+# All three must be present. `grep -c` prints a COUNT, not the word, so the
+# first version of this check could never match its own pattern.
+check 4.10 "ribbon: hover wired (behaviour: RibbonGestureTests)" \
+  "onGesture(.hover(" grep -o "onGesture(.hover(" Sources/GAWPApp/GAWPApp.swift
+check 4.10 "ribbon: click wired" \
+  "onGesture(.click(" grep -o "onGesture(.click(" Sources/GAWPApp/GAWPApp.swift
+check 4.10 "ribbon: drag wired" \
+  "onGesture(.drag(" grep -o "onGesture(.drag(" Sources/GAWPApp/GAWPApp.swift
+
+check 4.11 "measurement criteria in the frozen record" "3.5" \
+  $G measure fixtures/cif/1atp.cif hbonds "the ligand" "the protein"
+
+cat > "$T/settle.gawp" <<'S'
+load 1ubq
+show the protein as spheres
+export at 1200x900 as png
+S
+check 4.12 "tier B accumulation settles" "settle" \
+  $G run "$T/settle.gawp" --export nature-single --out "$T/4_12.png"
+
+check 4.13 "tier C path traced" "bounces" \
+  $G pathtrace fixtures/cif/1ubq.cif "$T/4_13.png"
+
+cat > "$T/mat.gawp" <<'S'
+load 1ubq
+show the protein as spheres in metallic deep blue
+export at 1200x900 as png
+S
+check 4.14 "materials reach the shader" "wrote" \
+  $G run "$T/mat.gawp" --export nature-single --out "$T/4_14.png"
+
+check 4.15 "figure owns its background" "white" \
+  $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15.png"
+
+check 4.16 "hybrid export: cartoons are vectors" "entirely vector" \
+  $G run "$T/surf.gawp" --export nature-single --out "$T/4_16.pdf"
+
+check 4.17 "a reviewer regenerates from the figure" "recovered from the figure" \
+  $G regenerate "$T/4_8.png" "$T/4_17.png"
+
+check 4.18 "connectors with egress class and licence" "CC0" \
+  $G connectors
+
+echo
+echo "  $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

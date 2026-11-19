@@ -319,6 +319,24 @@ populated.
 > Tasks 4.1–4.18 are now done in fact, each with an end-to-end check in
 > `ci.sh` that exercises the FILE or the round trip rather than the type.
 
+**Status 2026-11-19 — Phase 4 complete, exercised.** `scripts/phase4-audit.sh`
+runs every acceptance criterion as a command and asserts against its **output**,
+never against the existence of a symbol. **20 checks, 0 failures**, and `ci.sh`
+runs it each build, so this status cannot drift from the code the way the last
+one did.
+
+Three of those twenty check task 4.10 separately, because its acceptance is
+*"hover highlights; click selects; drag selects"* — three **gestures**, which
+no script can perform. The audit checks that all three are wired and says so;
+the behaviour is covered by `RibbonGestureTests`. Stated rather than faked with
+a weaker check that would pass for the wrong reason.
+
+The audit found one further defect the day's work had left: `raymarch` reported
+**"0 rays"** while producing a correct surface from 630,000 primary rays — the
+counter was for *ambient-occlusion* rays, which default to none. Literally
+accurate, and it said the work had not happened. That is a status written from
+the wrong variable, in one line of output.
+
 ---
 
 # 5. Phase dependency and effort

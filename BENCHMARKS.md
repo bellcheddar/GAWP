@@ -7118,3 +7118,38 @@ treating them as zero puts a hole in the map where there is simply no
 measurement.
 
 962 tests green; `ci.sh` green, reading an MTZ and transforming it every build.
+
+## 2026-11-19 — Phase 4, exercised rather than asserted
+
+`scripts/phase4-audit.sh` runs every Phase 4 acceptance criterion as a command
+and asserts against its **output**, never against the existence of a symbol.
+**20 checks, 0 failures.** `ci.sh` runs it each build, so the status cannot
+drift from the code the way the last one did.
+
+It exists because BUILD.md claimed *"Phase 4 complete. Tasks 4.1–4.18 done"* on
+2026-11-18 and **nine** of those tasks were then found to have no path from the
+language to them — 4.2, 4.4, 4.6, 4.8, 4.9, 4.10, 4.11, 4.16, 4.17. Each had a
+model: a type, tested, reachable by nothing.
+
+#### What the audit found that a day of building had not
+
+`raymarch` reported **"0 rays"** while producing a correct surface — with
+ambient occlusion visible in the crevices — from 630,000 primary rays. The
+counter was for *ambient-occlusion* rays, which default to none.
+
+Literally accurate. And it said the work had not happened. **That is a status
+written from the wrong variable, in one line of output** — the same failure as
+a phase status written from types, at a thousandth of the scale.
+
+#### And three checks it refuses to fake
+
+Task 4.10's acceptance is *"hover highlights; click selects; drag selects"* —
+three **gestures**, which no script can perform. The audit checks that all
+three are wired, says that is what it is checking, and leaves the behaviour to
+`RibbonGestureTests`. A weaker check that passed for the wrong reason would
+have been worse than none, because the whole point of the audit is that it
+cannot be satisfied by something that merely exists.
+
+My first version of that check used `grep -c`, which prints a **count** rather
+than the word — so it could never match its own pattern. The audit caught its
+own bad check, which is the behaviour one wants from an instrument.

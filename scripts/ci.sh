@@ -356,4 +356,16 @@ echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5
 test -s /tmp/gawp-ci-map.png || { echo "no density figure"; exit 1; }
+# EVERY PHASE 4 ACCEPTANCE, EXERCISED. Asserts against the OUTPUT of a command,
+# never against the existence of a symbol — because the status that claimed
+# "Phase 4 complete" was written from types, and nine of those tasks had no
+# path from the language to them.
+echo "── phase 4 ──"
+./scripts/phase4-audit.sh > /tmp/gawp-ci-audit.log 2>&1 || {
+  echo "a Phase 4 acceptance criterion no longer holds:"
+  grep "✘" /tmp/gawp-ci-audit.log
+  exit 1
+}
+tail -2 /tmp/gawp-ci-audit.log
+
 echo "── done  ──"
