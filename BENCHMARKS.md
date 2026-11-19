@@ -7275,3 +7275,30 @@ The default is unchanged, so an ordinary `fetch` still records where it always
 did. CI leaves the tree clean.
 
 968 tests green.
+
+## 2026-11-19 — The §9 budget had two answers
+
+`RENDERER.md` §9 budgets 2M atoms into 40 MB, and the per-atom figure was
+computed in **two modules**: `GPUGeometry.projectedBytes` and
+`RenderAttributes.residentBytes`.
+
+When the model-honesty channel landed this morning (task 4.9), **only one of
+them learned about it.** The budget test asserted 17.375 B/atom; `gawp-cli
+select` printed 17.125 — differing by exactly the two bits per atom I had just
+added, and nothing noticed.
+
+§9 is a budget a reviewer is invited to check. **Two answers to it is worse
+than a wrong one**, because a reader has no way to know which is the claim.
+
+#### How it was found
+
+Not by a test. By sweeping every command over every fixture and **reading the
+numbers** — the same sweep that found a nucleic-acid structure defaulting to
+`colour the protein` a few hours earlier. The crash sweep before it found
+nothing; the correctness sweep found this.
+
+`BudgetAgreementTests` now asserts the two paths agree on four structures, to
+within the one 8-byte word by which their visibility rounding differs. They
+cannot drift apart again.
+
+970 tests green; `ci.sh` green.

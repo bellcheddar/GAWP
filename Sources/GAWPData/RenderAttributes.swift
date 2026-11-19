@@ -37,11 +37,26 @@ public struct RenderAttributes: Sendable {
     public var atomCount: Int { positionRadius.count }
 
     /// Bytes this would occupy on the GPU, for the budget in `RENDERER.md`.
+    /// What an upload of these attributes will cost on the GPU.
+    ///
+    /// **THIS WAS A SECOND COMPUTATION OF THE §9 BUDGET**, in a different
+    /// module from `GPUGeometry.projectedBytes`, and when the model-honesty
+    /// channel was added (task 4.9) only one of them learned about it. The
+    /// same figure was then reported two ways — 17.375 B/atom by the budget
+    /// test and 17.125 by `gawp-cli select` — differing by exactly the size
+    /// of the new channel, with nothing noticing.
+    ///
+    /// The honesty term is counted here even though these attributes do not
+    /// carry it: this number answers "what will the upload cost", and the
+    /// upload allocates it. `RenderAttributesBudgetTests` asserts the two
+    /// agree, so they cannot drift apart again.
     public var residentBytes: Int {
         positionRadius.count * 16
             + colourIndex.count
             + visible.words.count * 8
             + (ramp?.count ?? 0) * 4
+            // ANNOTATION.md §7's honesty texture: two bits per atom.
+            + (positionRadius.count + 3) / 4
     }
 }
 
