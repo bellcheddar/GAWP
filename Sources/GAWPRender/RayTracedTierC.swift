@@ -39,6 +39,7 @@ public final class RayTracedTierC {
     private var structure: MTLAccelerationStructure?
     private var spheres: MTLBuffer?
     private var colours: MTLBuffer?
+    private var paletteBuffer: MTLBuffer?
     public private(set) var atomCount = 0
 
     public var isAvailable: Bool { structure != nil }
@@ -86,7 +87,8 @@ public final class RayTracedTierC {
     /// drift from the first. §2's "identical scene data" is a consequence of
     /// the signature rather than a promise in prose.
     public func build(positionRadius: [SIMD4<Float>],
-                      colourIndices: [UInt8]) throws {
+                      colourIndices: [UInt8],
+                      palette: [SIMD4<Float>] = []) throws {
         atomCount = positionRadius.count
         guard atomCount > 0 else { structure = nil; return }
 
@@ -125,6 +127,23 @@ public final class RayTracedTierC {
         }
         colours = device.makeBuffer(bytes: cols, length: cols.count,
                                     options: .storageModeShared)
+
+        // THE REAL PALETTE, not a hash of the index.
+        //
+        // The shader derived an albedo from `fract(index * 0.17)` and friends,
+        // which gave a stable colour per index and THE WRONG ONE: oxygen
+        // traced purple where the raster path draws it red. A figure whose
+        // colours change when it is rendered for publication is a figure
+        // whose caption describes the screen rather than the file.
+        var rgb = palette
+        if rgb.isEmpty {
+            rgb = [SIMD4<Float>](repeating: SIMD4(0.70, 0.71, 0.74, 1),
+                                 count: 256)
+        }
+        while rgb.count < 256 { rgb.append(SIMD4(0.70, 0.71, 0.74, 1)) }
+        paletteBuffer = device.makeBuffer(
+            bytes: rgb, length: 256 * MemoryLayout<SIMD4<Float>>.stride,
+            options: .storageModeShared)
 
         let geometry = MTLAccelerationStructureBoundingBoxGeometryDescriptor()
         geometry.boundingBoxBuffer = boxBuffer
@@ -189,6 +208,7 @@ public final class RayTracedTierC {
         enc.setTexture(target, index: 0)
         enc.setBuffer(spheres, offset: 0, index: 0)
         enc.setBuffer(colours, offset: 0, index: 1)
+        enc.setBuffer(paletteBuffer, offset: 0, index: 6)
         enc.setBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 2)
         if let guides {
             enc.setTexture(guides.normal, index: 1)
@@ -291,7 +311,8 @@ public final class RayTracedTierC {
                       constant Uniforms &u [[buffer(2)]],
                       acceleration_structure<> accel [[buffer(3)]],
                       intersection_function_table<> table [[buffer(4)]],
-                      constant bool &writeGuides [[buffer(5)]]) {
+                      constant bool &writeGuides [[buffer(5)]],
+                      device const float4 *palette [[buffer(6)]]) {
         uint w = out.get_width(), h = out.get_height();
         if (tid.x >= w || tid.y >= h) { return; }
 
@@ -338,11 +359,10 @@ public final class RayTracedTierC {
 
             // Albedo from the SAME palette index tier A uses, so a traced
             // figure is the same colours as the one on screen.
-            float idx = float(colours[hit.primitive_id]);
-            float3 albedo = idx == 0.0 ? float3(0.70, 0.71, 0.74)
-                : normalize(float3(0.45 + 0.5 * fract(idx * 0.17),
-                                   0.45 + 0.5 * fract(idx * 0.39),
-                                   0.45 + 0.5 * fract(idx * 0.71)));
+            // Straight from the palette the raster path uses, so a traced
+            // figure is the same colours as the one it was approved from.
+            uint idx = uint(colours[hit.primitive_id]);
+            float3 albedo = palette[idx].rgb;
 
             // Written from the FIRST hit only. Later bounces are where the
             // randomness lives, so a guide taken from them would carry the

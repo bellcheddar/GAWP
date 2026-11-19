@@ -72,6 +72,88 @@ func executeScript(_ script: Script, to outPath: String,
     // nothing a user notices, because they already pressed export.
     let samples = Int(flagValue("--samples") ?? "") ?? 20
     let t0 = Date()
+
+    // TIER C FROM A SCRIPT. `gawp-cli pathtrace` could trace a figure and the
+    // figure WORKFLOW could not reach it, so a publication render was a thing
+    // the renderer could do and a user could not ask for — the gap this
+    // project keeps finding, one layer up from the code.
+    if rest.contains("--trace") {
+        guard let tracer = try? RayTracedTierC(device: renderer.device) else {
+            // Reported, never worked around. Falling back to the raster path
+            // would hand back a different image under the same flag.
+            print("this device cannot ray trace", to: &stdErr)
+            exit(1)
+        }
+        // THE TRACED FIGURE MUST MATCH THE SCRIPT.
+        //
+        // The first version built the tracer from `renderAttributes()` — every
+        // atom in the file — so a script saying `hide water` and
+        // `show the protein as cartoon` traced a space-filling model WITH the
+        // waters in it. It looked like a fine figure and was not the one the
+        // script described, which is the only failure this project cannot
+        // tolerate. Caught by looking at the output, not by any test.
+        //
+        // `SceneGPUState` already carries what is visible, in the geometry
+        // tier A would draw, so the tracer reads it from there.
+        var spheres: [SIMD4<Float>] = []
+        var indices: [UInt8] = []
+        let pr = state.geometry.positionRadius.contents()
+            .bindMemory(to: Float.self, capacity: state.geometry.atomCount * 4)
+        let col = state.geometry.colourIndex.contents()
+            .bindMemory(to: UInt8.self, capacity: state.geometry.atomCount)
+        // `isVisible`, not a byte read: visibility is BIT-PACKED. Reading it
+        // as bytes compiled, ran, and traced 76 atoms of 602 — the first 76,
+        // not the visible ones. The count happened to equal ubiquitin's
+        // residue count, which is the kind of coincidence that sends you
+        // looking for a selection bug that is not there.
+        for i in 0..<state.geometry.atomCount
+        where state.geometry.isVisible(i) {
+            spheres.append(SIMD4(pr[i * 4], pr[i * 4 + 1], pr[i * 4 + 2],
+                                 pr[i * 4 + 3]))
+            indices.append(col[i])
+        }
+        guard !spheres.isEmpty else {
+            print("nothing visible to trace — the script hides everything, "
+                  + "or asks only for a representation tier C cannot draw",
+                  to: &stdErr)
+            exit(1)
+        }
+        // LOUD about what tier C cannot represent. It traces spheres; a
+        // cartoon or a surface is a different geometry, and tracing the atoms
+        // underneath one would hand back a space-filling model under the name
+        // of a ribbon — the same substitution as `as surface` drawing spheres.
+        let untraceable = scene.styles.filter {
+            guard let st = Style(rawValue: $0.value) else { return false }
+            return st.group == .polymer || st.group == .surface
+        }
+        if !untraceable.isEmpty {
+            let names = Set(untraceable.values).sorted().joined(separator: ", ")
+            print("tier C    \(names) NOT traced — tier C draws spheres; "
+                  + "export without --trace for those")
+        }
+        // Palette index 0 is the renderer's default grey; 1...n are
+        // `Palette.all`, so index i is `Palette.all[i - 1]`.
+        var rgb: [SIMD4<Float>] = [SIMD4(0.70, 0.71, 0.74, 1)]
+        for entry in Palette.all.prefix(255) {
+            let c = entry.colour
+            rgb.append(SIMD4(c.r, c.g, c.b, 1))
+        }
+        try tracer.build(positionRadius: spheres, colourIndices: indices,
+                         palette: rgb)
+        var traceCam = Camera(isOrthographic: false)
+        traceCam.frame(centre: state.centre, radius: state.radius)
+        let traced = try renderer.renderTraced(
+            tracer, camera: traceCam, width: plan.pixelWidth, height: height,
+            samples: Int(flagValue("--samples") ?? "") ?? 64,
+            bounces: Int(flagValue("--bounces") ?? "") ?? 3,
+            denoise: !rest.contains("--no-denoise"))
+        print(String(format: "tier C    %d atoms traced in %.2fs",
+                     spheres.count, Date().timeIntervalSince(t0)))
+        try RasterExport.writePNG(traced, dpi: plan.dpi, to: outPath)
+        print("wrote     \(outPath)  \(plan.pixelWidth)×\(height) "
+              + "at \(plan.dpi) dpi · spec \(stamp.version) · path traced")
+        return
+    }
     let frame = try renderer.render(
         geometry: state.geometry, bonds: state.bonds, ribbon: state.ribbon,
         instances: nil, camera: camera,

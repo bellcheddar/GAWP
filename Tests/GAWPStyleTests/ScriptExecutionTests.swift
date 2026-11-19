@@ -71,3 +71,79 @@ struct ScriptExecutionTests {
                           encoding: .utf8)
     }
 }
+
+@Suite("A traced figure is the figure the script describes")
+struct TracedFigureTests {
+
+    /// **The first `--trace` build read `renderAttributes()` — every atom in
+    /// the file.** A script saying `hide water` and
+    /// `show the protein as cartoon` traced a space-filling model WITH the
+    /// waters in it: a perfectly good-looking figure that was not the one the
+    /// script described, which is the only failure this project cannot
+    /// tolerate.
+    @Test("the tracer reads the scene, not the file")
+    func tracerReadsTheScene() throws {
+        let src = try TracedFigureTests.code(
+            "Sources/gawp-cli/ExecuteScript.swift")
+        #expect(src.contains("state.geometry.isVisible(i)"),
+                "the tracer traces atoms the script hid")
+        #expect(!src.contains("let attrs = structure.renderAttributes()\n"
+                              + "        for (i, v) in attrs"),
+                "the tracer still builds from the whole file")
+    }
+
+    /// **Visibility is BIT-PACKED.** Reading it as bytes compiles, runs, and
+    /// answers a different question — "is any atom in this group of eight
+    /// visible" — then takes the first N atoms regardless. It traced 76 of
+    /// 602, and 76 happens to be ubiquitin's residue count, which is the kind
+    /// of coincidence that sends you hunting a selection bug that is not
+    /// there.
+    @Test("visibility is read through the accessor")
+    func visibilityUsesTheAccessor() throws {
+        let src = try TracedFigureTests.code(
+            "Sources/gawp-cli/ExecuteScript.swift")
+        #expect(!src.contains("state.geometry.visibility.contents()"),
+                "the bit-packed visibility buffer is read as bytes")
+    }
+
+    /// **Tier C draws spheres.** A cartoon or a surface is different
+    /// geometry, and tracing the atoms underneath one would hand back a
+    /// space-filling model under the name of a ribbon — the same substitution
+    /// as `as surface` drawing spheres, which R2 forbids.
+    @Test("styles tier C cannot trace are reported")
+    func untraceableStylesAreLoud() throws {
+        let src = try TracedFigureTests.code(
+            "Sources/gawp-cli/ExecuteScript.swift")
+        #expect(src.contains("NOT traced"),
+                "an untraceable style is silently traced as spheres")
+        #expect(src.contains("nothing visible to trace"),
+                "a fully hidden scene traces an empty image without saying so")
+    }
+
+    /// The traced figure must use the SAME palette the raster path draws
+    /// with. The shader hashed the index into a colour — stable per index and
+    /// wrong: oxygen traced purple where the raster path draws it red. A
+    /// figure whose colours change when rendered for publication has a
+    /// caption describing the screen rather than the file.
+    @Test("traced colours come from the real palette")
+    func tracedColoursMatch() throws {
+        let tracer = try TracedFigureTests.code(
+            "Sources/GAWPRender/RayTracedTierC.swift")
+        #expect(tracer.contains("palette[idx].rgb"),
+                "the shader still derives colour from the index")
+        #expect(!tracer.contains("fract(idx * 0.17)"),
+                "the colour hash is still there")
+        let cli = try TracedFigureTests.code(
+            "Sources/gawp-cli/ExecuteScript.swift")
+        #expect(cli.contains("Palette.all.prefix(255)"),
+                "the CLI does not supply the real palette")
+    }
+
+    static func code(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent(path),
+                          encoding: .utf8)
+    }
+}

@@ -5788,3 +5788,52 @@ incrementally rather than all at once — so editing a running shell script
 corrupts its own execution. The next run was clean.
 
 833 tests green; `ci.sh` green, tracing and denoising a figure every run.
+
+## 2026-11-18 — Tier C from a script, and three bugs behind it
+
+`gawp-cli pathtrace` could trace a figure and the figure **workflow** could
+not reach it, so a publication render was a thing the renderer could do and a
+user could not ask for — this project's recurring gap, one layer up from the
+code. `run … --trace` traces the script's own scene now.
+
+Then I looked at the output, and it was wrong three times over.
+
+#### 1. The traced figure was not the figure the script described
+
+The tracer built from `renderAttributes()` — **every atom in the file** — so a
+script saying `hide water` and `show the protein as cartoon` traced a
+space-filling model **with the waters in it**. A perfectly good-looking figure
+that was not the one the script asked for, which is the only failure this
+project cannot tolerate. It reads `SceneGPUState` now.
+
+#### 2. Visibility is bit-packed, and I read it as bytes
+
+One bit per atom, because a byte per atom costs two megabytes on a capsid for
+one bit of information. Reading bytes compiles, runs, and answers a **different
+question** — "is any atom in this group of eight visible" — then takes the
+first N atoms regardless.
+
+It traced **76 atoms of 602**. Ubiquitin has **76 residues**. The number looked
+meaningful and was a coincidence, and I nearly went looking for a selection bug
+that did not exist. `GPUGeometry.isVisible` already existed; I wrote a
+duplicate of it before noticing — **the fourth thing I have rebuilt today that
+was already there.**
+
+#### 3. The traced colours were not the rastered colours
+
+The shader derived an albedo from `fract(index * 0.17)` — stable per index and
+**wrong**: oxygen traced purple where the raster path draws it red. A figure
+whose colours change when it is rendered for publication has a caption
+describing the screen rather than the file. The real palette is passed in now,
+and `figures/g4_tierC_from_script.png` is CPK: grey carbon, blue nitrogen, red
+oxygen, matching the rastered figure beside it.
+
+#### And what tier C will not do
+
+It traces **spheres**. A cartoon or a surface is different geometry, and
+tracing the atoms underneath one would hand back a space-filling model under
+the name of a ribbon — the same substitution as `as surface` drawing spheres.
+It says so and refuses rather than guessing; a script that hides everything
+gets told, not an empty PNG.
+
+837 tests green; `ci.sh` green.
