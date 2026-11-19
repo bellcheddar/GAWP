@@ -9359,3 +9359,43 @@ That is also the first place `canDraw` and `indices` part company: one answers
 *is this a property GAWP knows*, the other *can it be drawn for THIS file*.
 
 1,082 tests green; `ci.sh` green; 66 Phase 4 and 38 Phase 1–3 checks.
+
+## 2026-11-19 — Ten models drawn, and nothing said
+
+The RMSF work left a loose thread worth pulling. 1D3Z loads as **760 residues
+and ten chains all labelled A**, so I checked what `colour by chain` does with
+that:
+
+```
+colour    by chain → 1 distinct over 12310 atoms
+```
+
+Correct — chain colouring keys on the auth identifier, not the reader's
+per-model chain entries, so the ensemble is one chain and the default is light
+grey rather than ten colours. No defect there.
+
+But the load line said only this:
+
+```
+load      fixtures/cif/1d3z.cif · 12310 atoms
+```
+
+And then drew **ten overlaid copies of ubiquitin.** A user expecting one
+structure sees a fuzzy figure with no explanation anywhere in the output. §1's
+whole premise is that nothing changes state without a script line — and here
+the FILE's multiplicity silently multiplied what was drawn.
+
+The ensemble figure is the right default: that is what an NMR ensemble is for,
+and `colour by RMSF` now measures exactly the spread it shows. **But a default
+is only honest when it is stated.**
+
+```
+load   1d3z.cif · 12310 atoms · 10 models, all drawn
+       (one figure of the ensemble; `colour by RMSF` measures its spread)
+```
+
+A single-model file says nothing extra, which the audit checks in both
+directions — a note on every load would be noise, and noise is how a reader
+learns to skip the line that matters.
+
+1,082 tests green; `ci.sh` green; 66 Phase 4 and 40 Phase 1–3 checks.

@@ -103,6 +103,28 @@ else
   printf '  %-5s ✘ %s\n' 1.2 "compare moved the structure"; fail=$((fail+1))
 fi
 
+# A MULTI-MODEL FILE DRAWS EVERY MODEL AND MUST SAY SO. `load 1d3z` reported
+# "12310 atoms" and nothing else, then drew ten overlaid copies of ubiquitin — a
+# user expecting one structure sees a fuzzy figure with no explanation.
+cat > "$T/ens2.gawp" <<'S'
+load fixtures/cif/1d3z.cif
+show the protein as cartoon
+export at 1200x900 as png
+S
+check 1.1  "a multi-model file says how many it draws" "10 models, all drawn" \
+  $G run "$T/ens2.gawp" --export nature-single --out "$T/ens2.png"
+
+# AND A SINGLE-MODEL FILE SAYS NOTHING EXTRA, so the note marks the unusual
+# case rather than becoming noise on every load.
+if $G run fixtures/figure3.gawp --export nature-single \
+     --out "$T/one.png" 2>&1 | grep -q "models, all drawn"; then
+  printf '  %-5s ✘ %s\n' 1.1 "a one-model load claims an ensemble"
+  fail=$((fail+1))
+else
+  printf '  %-5s ✔ %s\n' 1.1 "a one-model load says nothing extra"
+  pass=$((pass+1))
+fi
+
 # §4's form is `compute KIND for NOUN`, and I had tested it WITHOUT the `for`
 # clause and concluded there was nothing for it to produce.
 cat > "$T/comp.gawp" <<'S'

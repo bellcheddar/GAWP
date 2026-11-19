@@ -159,8 +159,25 @@ func executeScript(_ script: Script, to outPath: String,
                 .first { $0.kind == .asName }?.operands.first
             members[asName ?? name.lowercased()] = read
             memberOrder.append(asName ?? name.lowercased())
+            // A MULTI-MODEL FILE DRAWS EVERY MODEL, AND MUST SAY SO.
+            //
+            // `load 1d3z` reported "12310 atoms" and nothing else, then drew
+            // ten overlaid copies of ubiquitin. A user expecting one
+            // structure sees a fuzzy figure with no explanation, and §1's
+            // whole premise is that nothing changes state without a script
+            // line — here the FILE's multiplicity silently multiplied what
+            // was drawn.
+            //
+            // The ensemble figure is the right default: that is what an NMR
+            // ensemble is for, and `colour by RMSF` now measures it. But a
+            // default is only honest when it is stated.
+            let models = read.modelNumbers.count
+            let modelNote = models > 1
+                ? " · \(models) models, all drawn (one figure of the "
+                  + "ensemble; `colour by RMSF` measures its spread)"
+                : ""
             print("load      \(name) · \(read.atomCount) atoms"
-                  + (asName.map { " as \($0)" } ?? ""))
+                  + (asName.map { " as \($0)" } ?? "") + modelNote)
             // Kept so an annotation records WHAT it was asserted about. An
             // annotation that does not name its structure is not shareable:
             // the receiver cannot tell which file it belongs to.
