@@ -725,6 +725,8 @@ struct CanvasWorkspace: View {
         /// and the ribbon sweep are real work and most statements do not ask
         /// for them.
         var ribbon: RibbonMesh?
+        /// Biological assembly copies, when the file declares them.
+        var instances: InstanceTransforms?
         var camera: Camera
         /// §2's tier state machine — **the one that already existed.**
         ///
@@ -885,6 +887,7 @@ struct CanvasWorkspace: View {
             geometry = built.geometry
             bonds = built.bonds
             ribbon = built.ribbon
+            instances = built.instances
             if let field = built.surfaceField {
                 _ = try? surface?.upload(field)
             } else {
@@ -926,6 +929,7 @@ struct CanvasWorkspace: View {
                 try? engine.renderer.draw(
                     into: drawable, geometry: engine.geometry,
                     bonds: engine.bonds, ribbon: engine.ribbon,
+                    instances: engine.instances,
                     camera: engine.camera,
                     clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                              Double(g.b), 1),

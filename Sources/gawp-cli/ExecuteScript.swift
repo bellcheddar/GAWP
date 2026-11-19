@@ -156,7 +156,7 @@ func executeScript(_ script: Script, to outPath: String,
     }
     let frame = try renderer.render(
         geometry: state.geometry, bonds: state.bonds, ribbon: state.ribbon,
-        instances: nil, camera: camera,
+        instances: state.instances, camera: camera,
         width: plan.pixelWidth, height: height,
         clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
         samples: samples)

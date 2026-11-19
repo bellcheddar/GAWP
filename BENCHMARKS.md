@@ -5899,3 +5899,33 @@ weakened; they moved to where they can be measured, and `ci.sh` prints the real
 numbers every run.
 
 842 tests green; `ci.sh` green, rendering a density every run.
+
+## 2026-11-18 — Biological assemblies reach the renderer
+
+`GRAMMAR.md` §14, recorded 2026-11-17: *"Default view on load is biological
+assembly 1."* `AssemblyExpander.instances` has been able to produce the
+transforms since Phase 1 and **nothing called it**, so every structure opened
+as its asymmetric unit.
+
+**Every committed fixture is a monomer whose assembly is the identity**, which
+is exactly why it went unnoticed: for 1UBQ, 1UBI, 1CRN and 2RH1 the asymmetric
+unit and assembly 1 are the same picture. The decision was recorded, the code
+to honour it existed, and the one class of file that would have exposed the
+gap is the one class not in the fixture set.
+
+A structure that declares a dimer must open as a dimer. **Showing one chain of
+a two-chain biological unit is a claim about the molecule**, not a display
+preference — and it is the claim most likely to be wrong, because the
+asymmetric unit is an artefact of crystallography and the assembly is the
+biology.
+
+Built only when the file declares something beyond the identity: a one-copy
+instance buffer for every monomer is a buffer and a branch for no change in
+the picture. The identity is **always first**, inserted if the file's list
+omits it, so deposited coordinates can never be dropped by an assembly record.
+
+Both front ends pass it. One that did not would draw a different molecule from
+the other — which this project has already paid for once, when a surface was
+orange in the app and grey in the exported file.
+
+846 tests green; `ci.sh` green.

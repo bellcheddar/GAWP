@@ -32,6 +32,18 @@ public struct SceneGPUState {
     /// than meshed. §3: "'Regenerates during drag' is only achievable by never
     /// building a display mesh."
     public var surfaceField: SparseSDF?
+    /// Biological assembly transforms, when the structure declares more than
+    /// the identity.
+    ///
+    /// `GRAMMAR.md` §14: "Default view on load is biological assembly 1."
+    /// `AssemblyExpander.instances` has been able to produce them since
+    /// Phase 1 and **nothing called it**, so every structure opened as its
+    /// asymmetric unit. For the committed fixtures — all monomers with
+    /// identity-only assemblies — those are the same thing, which is exactly
+    /// why it went unnoticed.
+    public var instances: InstanceTransforms?
+    /// How many copies the assembly asks for, including the identity.
+    public var instanceCount: Int { instances?.count ?? 1 }
 }
 
 public enum SceneRenderer {
@@ -123,6 +135,20 @@ public enum SceneRenderer {
         }
 
         var state = SceneGPUState(geometry: geometry)
+
+        // The assembly, read from the file rather than assumed. A structure
+        // that declares a dimer must open as a dimer: showing one chain of a
+        // two-chain biological unit is a claim about the molecule, not a
+        // display choice, and it is the claim most likely to be wrong.
+        if let list = try? AssemblyExpander.instances(of: structure),
+           list.contains(where: { !$0.isIdentity }),
+           let transforms = try? InstanceTransforms(device: device,
+                                                    instances: list) {
+            state.instances = transforms
+            notify("assembly  \(transforms.count) copies "
+                   + "(\(Set(transforms.provenance).count) distinct "
+                   + "operations)")
+        }
 
         // SURFACE suppresses its atoms, as a cartoon does, and shares the mesh
         // slot — so the two cannot both be live.
