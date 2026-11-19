@@ -8236,3 +8236,41 @@ That is the third statistic today that was true and read as its opposite, after
 `raymarch`'s "0 rays" and the cartoon's "0 pixels covered".
 
 1,033 tests green; `ci.sh` green; 41 Phase 4 checks.
+
+## 2026-11-19 — Three of the fourteen styles were one picture
+
+§10's v1 list says **"all fourteen styles"**. Rendering each and comparing
+pixels:
+
+`lines`, `ball and stick` and `dots` were **identical to `spheres`**.
+
+They were marked `isRenderable: false` and fell back — three names for one
+picture. The tool said `style lines on the protein NOT DRAWN in v1`, so it was
+loud rather than wrong, but it was still three styles short of its own v1 list.
+
+#### Every number they needed was already there
+
+`Style.sphereRadiusScale` gives ball-and-stick **0.28** and dots **0.06**.
+`Style.bondRadius` gives ball-and-stick **0.12** and lines **0.02** — with the
+comment *"a line is a very thin cylinder, not a GL_LINE"*, written by someone
+who had thought about it carefully.
+
+Nothing read either. The stick path filtered on the literal string `"sticks"`,
+so the two other bond-drawing styles never reached it, and the sphere path used
+full van der Waals for everything.
+
+Now: ball-and-stick draws small spheres with thin cylinders, lines draws bonds
+and no spheres at all, dots draws one 6%-radius sphere per atom — which is what
+§2 means by listing `dots` under **Atomic** styles rather than surfaces.
+
+#### Two guards had pinned the old behaviour, and one was well named
+
+*"renderability matches the renderer"* — which is exactly the right test to
+have, and it asserted these three were undrawn. Updating it was the work, not
+an obstacle: the flag has to track the renderer *"or the warning lies in one
+direction or the other — and a warning that fires on a feature that works is
+how warnings stop being read."*
+
+`volume` and `slice` remain undrawn and still say so. They are v1.1.
+
+1,039 tests green; `ci.sh` green; 44 Phase 4 checks.

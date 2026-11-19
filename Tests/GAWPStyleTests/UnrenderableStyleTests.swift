@@ -73,7 +73,15 @@ struct UnrenderableStyleTests {
         for s in [Style.surface, .mesh] {
             #expect(s.isRenderable, "\(s.rawValue) is drawable now")
         }
-        for s in [Style.volume, .slice, .lines, .dots] {
+        // `lines`, `ball and stick` and `dots` moved to drawable on
+        // 2026-11-19. All three were fully specified — `sphereRadiusScale`
+        // and `bondRadius` carried their numbers since Phase 2 — and nothing
+        // read either, so all three fell back to plain spheres: three of
+        // §10's "all fourteen styles" were one picture under three names.
+        for s in [Style.lines, .ballAndStick, .dots] {
+            #expect(s.isRenderable, "\(s.rawValue) is drawable now")
+        }
+        for s in [Style.volume, .slice] {
             #expect(!s.isRenderable, "\(s.rawValue) has no renderer in v1")
         }
     }

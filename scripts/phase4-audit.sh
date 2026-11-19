@@ -269,6 +269,25 @@ export at 1200x900 as png
 S
 # §12.2's `show both as cartoon`. `both` threw as an unbuilt session noun, and
 # §5's defaults then overrode the style the script DID state.
+# §10's v1 list says "all fourteen styles". Three of them — lines, ball and
+# stick, dots — were marked unrenderable and fell back to plain spheres, so
+# three names gave one picture.
+for ST in lines "ball and stick" dots; do
+  cat > "$T/style.gawp" <<S
+load 1crn
+hide water
+show the protein as $ST
+export at 1200x900 as png
+S
+  out=$($G run "$T/style.gawp" --export nature-single \
+        --out "$T/style_${ST// /_}.png" 2>&1)
+  if printf '%s' "$out" | grep -q "NOT DRAWN"; then
+    printf '  %-5s ✘ %s\n' 10 "style '$ST' is still not drawn"; fail=$((fail+1))
+  else
+    printf '  %-5s ✔ %s\n' 10 "style '$ST' is drawn"; pass=$((pass+1))
+  fi
+done
+
 # §3's `with N Å carve` — "the most common surface idiom in med-chem figures",
 # a v1 item that parsed WITH its target and recorded neither radius nor target.
 check 3    "a surface carves to its target" "→ 8472 triangles" \

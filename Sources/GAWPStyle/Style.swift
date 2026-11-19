@@ -43,7 +43,12 @@ public enum Style: String, Sendable, Equatable, CaseIterable {
         switch self {
         case .spheres, .sticks: true
         case .cartoon, .ribbon, .tube, .worm, .trace: true
-        case .lines, .ballAndStick, .dots: false
+        // DRAWN AS OF 2026-11-19. All three were fully specified —
+        // `sphereRadiusScale` gives ball-and-stick 0.28 and dots 0.06,
+        // `bondRadius` gives ball-and-stick 0.12 and lines 0.02 — and
+        // nothing read either, so all three fell back to plain spheres and
+        // said "NOT DRAWN in v1". §10's v1 list is "all fourteen styles".
+        case .lines, .ballAndStick, .dots: true
         // Drawable as of the surface-nets work: a solvent-EXCLUDED surface,
         // which is what "show the surface" means to everyone who says it.
         case .surface, .mesh: true

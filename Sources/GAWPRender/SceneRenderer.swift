@@ -357,7 +357,23 @@ public enum SceneRenderer {
                    + "the rest CPK")
         }
 
-        let attrs = structure.renderAttributes()
+        // THE STYLE'S OWN SPHERE RADIUS.
+        //
+        // `spheres` is full van der Waals, `ball and stick` is 0.28 of it and
+        // `dots` 0.06 — the numbers have been in `Style.sphereRadiusScale`
+        // since Phase 2. Reading them is the difference between three
+        // distinct styles and three names for the same picture.
+        var sphereScale: Float = 1
+        for (_, name) in scene.styles {
+            guard let st = Style(rawValue: name), st.group == .atomic,
+                  let scale = st.sphereRadiusScale else { continue }
+            sphereScale = min(sphereScale, scale)
+        }
+        // `lines` draws no spheres at all: it is bonds and nothing else.
+        let drawsSpheres = !scene.styles.values.contains("lines")
+            || scene.styles.values.contains { $0 != "lines" }
+        let attrs = structure.renderAttributes(
+            radiusScale: drawsSpheres ? sphereScale : 0)
         guard attrs.atomCount > 0,
               let geometry = try? GPUGeometry(device: device,
                                               atomCount: attrs.atomCount)
@@ -567,7 +583,14 @@ public enum SceneRenderer {
             }
         }
 
-        let stickKeys = scene.styles.filter { $0.value == "sticks" }
+        // EVERY STYLE THAT DRAWS BONDS, not just `sticks`.
+        //
+        // `lines` and `ball and stick` both have a `bondRadius` and neither
+        // reached this filter, so both fell back to plain spheres — three of
+        // §10's "all fourteen styles" were one picture under three names.
+        let stickKeys = scene.styles.filter {
+            Style(rawValue: $0.value)?.bondRadius != nil
+        }
         if !stickKeys.isEmpty {
             // ONLY THE SELECTIONS THAT ASKED FOR STICKS.
             //
@@ -597,8 +620,16 @@ public enum SceneRenderer {
             if table.bonds.count > 0,
                let b = try? BondGeometry(device: device,
                                          bondCount: table.bonds.count) {
+                // The thinnest bond any stick-ish style asked for, so
+                // `lines` is a line (0.02) and `sticks` a stick (0.18).
+                var bondRadius = BondGeometry.defaultRadius
+                for (_, name) in scene.styles {
+                    guard let st = Style(rawValue: name),
+                          let r = st.bondRadius else { continue }
+                    bondRadius = min(bondRadius, r)
+                }
                 b.write(structure: structure, bonds: table,
-                        colourIndices: colours)
+                        radius: bondRadius, colourIndices: colours)
                 state.bonds = b
                 notify("sticks    \(table.bonds.count) bonds")
             }

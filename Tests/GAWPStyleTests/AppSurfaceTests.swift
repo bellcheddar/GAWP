@@ -763,7 +763,12 @@ struct StyleReachesRenderTests {
     func bondsAreLazy() throws {
         let src = try AppSurfaceTests.code(
             at: "Sources/GAWPRender/SceneRenderer.swift")
-        #expect(src.contains("\"sticks\""),
+        // The gate is now "any style with a bondRadius" rather than the
+        // literal "sticks": `lines` and `ball and stick` draw bonds too, and
+        // both fell back to plain spheres while this matched one spelling.
+        // What the test asserts is unchanged — bonds are built only when a
+        // style asks for them.
+        #expect(src.contains("bondRadius != nil"),
                 "bonds are inferred regardless of style")
         // The shared renderer builds fresh state on every call, so laziness
         // is STRUCTURAL rather than something to undo: bonds exist only if
@@ -771,7 +776,7 @@ struct StyleReachesRenderTests {
         // `bonds = nil`, a clearing step that no longer needs to exist —
         // asserting the absence of a bug is weaker than asserting the shape
         // that makes it impossible.
-        #expect(src.contains("scene.styles.filter { $0.value == \"sticks\" }"),
+        #expect(src.contains("let stickKeys = scene.styles.filter"),
                 "bonds are inferred outside a style check")
     }
 
