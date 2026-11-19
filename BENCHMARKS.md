@@ -7895,3 +7895,49 @@ nothing is bound as a name, because that is precisely what the broken version
 did.
 
 1,003 tests green; `ci.sh` green; 31 acceptance checks.
+
+## 2026-11-19 — §12.2 runs, as the spec writes it
+
+```
+load 1ubi as the mutant
+load 1ubq as wild type
+align the mutant to wild type by their CA atoms
+show both as cartoon
+colour wild type in light grey
+colour the mutant in light pink
+show residues of the mutant that moved more than 2 Å from wild type as sticks
+label them with their names
+export at 1200x900
+```
+
+Every line now does what it says. `label 27 of 27 residues named`.
+
+#### The last fault was the architecture being right
+
+`colour residues of the mutant that moved … from wild type in deep red`
+printed **nothing at all** — `atoms(of:)` returned nil for both "selects
+nothing" and "threw", and every caller skipped silently on nil.
+
+Made loud, the answer was already written and correct:
+
+> the mutant and wild type have not been aligned, so GAWP will not compare
+> them. Run `align the mutant to wild type by their CA atoms` first.
+
+That is §9.1 holding: cross-structure comparison goes through a **frozen
+alignment**, never through numbering, and `StructureSet` refuses without one.
+§12.2 runs that line three statements earlier — I computed the alignment, froze
+it into the script, and **never handed it to the set.**
+
+So the refusal was right, the message was right, and the only thing missing was
+one call. It was invisible because a statement that could not resolve printed
+no line at all.
+
+#### And `with their names` means the names
+
+A single label on a 27-residue selection names none of them. §12.2's own output
+shows `6 residues · A/Phe146 Leu18 Val25 Thr183 Lys72 Asp86`, so the modifier
+puts one label at each residue's centroid — and says how many landed outside
+the frame rather than quietly dropping them.
+
+1,003 tests green; `ci.sh` green; **32 acceptance checks**, one of which is now
+§12.2 end to end.

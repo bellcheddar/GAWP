@@ -194,6 +194,18 @@ check 1.4  "a named selection styles through its name" "the site deep red" \
 # worked example that loads TWO structures. The second load replaced the first,
 # so two went in and one came out, and both per-structure colour lines were
 # no-ops. R1: the examples win.
+cat > "$T/spec122.gawp" <<'S'
+load 1ubi as the mutant
+load 1ubq as wild type
+align the mutant to wild type by their CA atoms
+show both as cartoon
+colour wild type in light grey
+colour the mutant in light pink
+show residues of the mutant that moved more than 0.2 Å from wild type as sticks
+label them with their names
+export at 1200x900 as png
+S
+
 cat > "$T/both.gawp" <<'S'
 load 1ubq as first
 load 1crn as second
@@ -203,6 +215,10 @@ export at 1200x900 as png
 S
 # §12.2's `show both as cartoon`. `both` threw as an unbuilt session noun, and
 # §5's defaults then overrode the style the script DID state.
+# §12.2 AS THE SPEC WRITES IT, end to end. R1: the examples win.
+check 12.2 "the whole worked example runs" "residues named" \
+  $G run "$T/spec122.gawp" --export nature-single-column --out "$T/s122.png"
+
 check 12.2 "both resolves in a two-structure session" "compose   second" \
   $G run "$T/both.gawp" --export nature-single-column --out "$T/both.png"
 

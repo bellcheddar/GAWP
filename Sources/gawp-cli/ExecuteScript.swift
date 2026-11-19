@@ -25,9 +25,23 @@ import Metal
 /// `residues of the mutant` must select NOTHING of wild type, and
 /// `structureScope` has always said so — but only when it can tell a peer's
 /// name from an unknown word, which needs this.
-func peerSet(_ members: [String: Structure]) -> StructureSet {
+func peerSet(_ members: [String: Structure],
+             alignments: [String: Alignment] = [:]) -> StructureSet {
     var set = StructureSet()
     for (name, s) in members { set.add(s, as: name) }
+    // THE ALIGNMENTS TOO.
+    //
+    // §9.1: cross-structure comparison goes through a FROZEN alignment,
+    // never through numbering — and `StructureSet` refuses to answer a
+    // comparison without one, with a message naming the `align` line to run.
+    //
+    // §12.2 runs that line. The alignment was computed, frozen into the
+    // script, and never handed to the set — so `residues of the mutant that
+    // moved more than 2 Å from wild type` refused, correctly, about an
+    // alignment that existed three statements earlier.
+    for (mobile, a) in alignments {
+        set.record(a, mobile: mobile, reference: a.referenceID)
+    }
     return set
 }
 
@@ -333,7 +347,7 @@ func executeScript(_ script: Script, to outPath: String,
                                         device: renderer.device,
                                         surfaces: .mesh,
                                         selfName: memberOrder.first,
-                                        peers: peerSet(members),
+                                        peers: peerSet(members, alignments: alignments),
                                         notify: { print($0) })
     var camera = Camera(isOrthographic: true)
     camera.frame(centre: state.centre, radius: state.radius)
@@ -506,7 +520,7 @@ func executeScript(_ script: Script, to outPath: String,
         guard let other = members[name] else { continue }
         let extra = try SceneRenderer.build(
             scene: scene, structure: other, device: renderer.device,
-            surfaces: .mesh, selfName: name, peers: peerSet(members),
+            surfaces: .mesh, selfName: name, peers: peerSet(members, alignments: alignments),
             notify: { print("  \(name): \($0)") })
         var instances = extra.instances
         if let a = alignments[name] {
@@ -560,13 +574,27 @@ func executeScript(_ script: Script, to outPath: String,
     // every export *for labels*. A script could say `label the ligand`, pass
     // the 5 pt check, and produce a figure with no text on it.
     var placedLabels: [LabelRenderer.Placed] = []
-    if let s = loaded {
-        let engine = SelectionEngine(structure: s)
+    do {
+        // THE PRIMARY, not whatever was read last.
+        //
+        // `loaded` holds the last structure, so §12.2's `label them` — where
+        // "them" is `residues of the mutant that moved…` — was resolved
+        // against wild type, correctly found nothing there, and drew no
+        // label. The same mistake the colour path made, in a second place.
+        let s = structure
+        var engine = SelectionEngine(structure: s)
+        engine.selfName = memberOrder.first ?? s.id
+        engine.peers = peerSet(members, alignments: alignments)
         let aspect = Float(plan.pixelWidth) / Float(height)
         let vp = camera.viewProjection(aspect: aspect)
-        for line in scene.script {
-            guard let st = try? Canon.parse(line), st.verb == .label,
-                  let object = st.object,
+        // From the SCENE's resolved keys, not the raw script lines.
+        //
+        // Parsing the line gave `them` to the engine, which cannot resolve a
+        // pronoun — so `label them with their names` was the one §12.2
+        // statement still silent after the pronoun register landed.
+        for key in scene.labelled {
+            guard let parsed = try? Canon.parse("show \(key)"),
+                  let object = parsed.object,
                   let sel = try? engine.resolve(object), sel.count > 0
             else { continue }
             var sum = SIMD3<Float>(repeating: 0)
@@ -580,6 +608,37 @@ func executeScript(_ script: Script, to outPath: String,
             let residues = Set(sel.atomIndices.map {
                 Int(s.atoms.residueIndex[$0])
             })
+
+            // `with their names`: one label per residue, at each residue's
+            // own centroid. A single label on a six-residue selection names
+            // none of them, which is why §12.2 asks for the names.
+            if scene.labelEachResidue.contains(key) {
+                var drawn = 0
+                for r in residues.sorted() where r < s.residues.count {
+                    let atoms = sel.atomIndices.filter {
+                        Int(s.atoms.residueIndex[$0]) == r
+                    }
+                    guard !atoms.isEmpty else { continue }
+                    var sum = SIMD3<Float>(repeating: 0)
+                    for i in atoms {
+                        sum += SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
+                    }
+                    let res = s.residues[r]
+                    let text = "\(res.compID)"
+                        + (res.authSeqID.map(String.init) ?? "")
+                    if let placed = LabelRenderer.place(
+                        text, at: sum / Float(atoms.count),
+                        viewProjection: vp,
+                        width: plan.pixelWidth, height: height) {
+                        placedLabels.append(placed)
+                        drawn += 1
+                    }
+                }
+                print("label     \(drawn) of \(residues.count) residues "
+                      + "named" + (drawn < residues.count
+                                   ? " (the rest are outside the frame)" : ""))
+                continue
+            }
             let text: String
             if residues.count == 1, let r = residues.first,
                r >= 0, r < s.residues.count {

@@ -149,6 +149,23 @@ public enum SceneRenderer {
         engine.peers = peers
         let total = structure.atomCount
 
+        /// Why a selection could not be resolved, for the caller to report.
+        ///
+        /// `atoms(of:)` returned nil for both "this selects nothing" and
+        /// "this threw", and every caller skipped silently on nil. A
+        /// statement whose selection could not be RESOLVED printed no line at
+        /// all — so `colour residues of the mutant that moved more than 0.2 Å
+        /// from wild type in deep red` vanished without a word.
+        func failure(of objectText: String) -> String? {
+            let text = scene.names[objectText] ?? objectText
+            guard let st = try? Canon.parse("show \(text)"),
+                  let object = st.object else {
+                return "'\(text)' does not parse as a selection"
+            }
+            do { _ = try engine.resolve(object); return nil }
+            catch { return "\(error)" }
+        }
+
         func atoms(of objectText: String) -> Selection? {
             // A NAME BOUND BY `call that …` RESOLVES TO ITS PHRASE.
             //
@@ -232,7 +249,13 @@ public enum SceneRenderer {
                    + "\(painted) atoms\(scale)")
         }
         for (key, name) in scene.colours {
-            guard let sel = atoms(of: key) else { continue }
+            guard let sel = atoms(of: key) else {
+                // LOUD. A colour statement that cannot resolve its selection
+                // is a line in the script the figure does not reflect.
+                notify("colour    \(key): "
+                       + (failure(of: key) ?? "selects nothing"))
+                continue
+            }
             // THROUGH THE COLOUR PARSER, NOT A NAME LOOKUP.
             //
             // This matched `name` against `Palette.all`, which holds the

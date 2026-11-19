@@ -70,6 +70,17 @@ public struct SceneState: Sendable {
     /// pronoun refers back to.
     public private(set) var lastSelection: String?
 
+    /// Selections the script asked to label, in order, already resolved.
+    ///
+    /// Recorded here rather than re-read from the script, so `label them`
+    /// carries the selection the pronoun meant. The executor used to parse
+    /// the raw line and hand `them` to the engine, which cannot resolve it —
+    /// the one §12.2 statement still doing nothing after the pronoun
+    /// register landed.
+    public private(set) var labelled: [String] = []
+    /// Keys whose label is per-residue rather than one for the selection.
+    public private(set) var labelEachResidue: Set<String> = []
+
     /// §5.3's pronouns, matching the grammar's own set.
     static let pronouns: Set<String> = ["it", "that", "them", "those",
                                         "these"]
@@ -182,6 +193,18 @@ public struct SceneState: Sendable {
         // that X` binds it to a name; later statements use the name.
         case .select:
             break
+        case .label:
+            labelled.append(key)
+            // `with their names` — ONE LABEL PER RESIDUE, which is what
+            // §12.2's own output shows: "6 residues · A/Phe146 Leu18 Val25
+            // Thr183 Lys72 Asp86". A single label on a six-residue selection
+            // names none of them.
+            if s.modifiers.contains(where: {
+                $0.kind == .withDecoration
+                    && $0.canonical.contains("names")
+            }) {
+                labelEachResidue.insert(key)
+            }
         case .call:
             if let object = s.object, let phrase = lastSelection {
                 // The name as written, so `show the site` finds what `call
