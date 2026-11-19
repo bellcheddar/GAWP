@@ -6517,3 +6517,49 @@ compliance: a value that passes at one preset and fails at another is not a
 policy.
 
 900 tests green; `ci.sh` green.
+
+## 2026-11-19 — Task 4.5: difference maps, and an omit map that looks like one
+
+`DifferenceContours` has been complete since Phase 2 — symmetric signed lobes,
++3σ green and −3σ red, a carve radius, and `scriptLines` that write the
+automatic styling into the script — and **nothing ever drew one**.
+
+The canonical case is an **omit map**: leave the ligand out of the calculation
+and positive density appears exactly where it sits. That is
+`DifferenceContours`' own wording for the green lobe — *"unmodelled density:
+something is there"*.
+
+`figures/g4_1atp_omit_map.png` is 1ATP with its ATP omitted, and the density is
+**the shape of ATP**: the adenine ring, the ribose, the triphosphate tail. A
+crystallographer would recognise it without a caption, which is the whole point
+of the convention.
+
+**No red lobe, correctly.** Removing atoms can only remove density from the
+calculated map, so an omit map is non-negative everywhere — asserted, because a
+red lobe here would mean the subtraction ran the wrong way round.
+
+#### Details that matter
+
+**Both maps on one grid.** `compute` sizes its grid from the atoms it is given,
+so the partial map would otherwise be a smaller box — and a difference between
+two maps on different grids is not a difference, it is an interpolation
+artefact wearing one's clothes.
+
+**The negation happens in the sampler**, not at the hit test, so the whole
+march — hit, bisection, gradient and occlusion — sees one consistent field.
+Negating at the hit test alone gives a surface whose normals point the wrong
+way, which reads as a lighting bug and is a sign error.
+
+**Framed on the omitted atoms.** A map framed on the whole kinase shows a speck.
+
+**§1 applies to automatic behaviour.** The contours were not asked for, so the
+script is the only place a user can learn what was drawn — which makes the
+script line more important here, not less:
+
+```
+script    show the difference map at +3 sigma in green
+script    show the difference map at −3 sigma in red
+script    carve the difference map to 2 Å around the ligand
+```
+
+905 tests green; `ci.sh` green, rendering an omit map every run.

@@ -187,6 +187,14 @@ grep -q "10.0…40.0 \[frozen\]" /tmp/gawp-ci-frozen.log \
 echo "── legend ──"
 grep -q "legend    B-factor" /tmp/gawp-ci-frozen.log \
   || { echo "a property-coloured figure carried no legend"; exit 1; }
+# TASK 4.5 — an omit difference map with automatic signed contours, and the
+# script lines they write. §1 applies to automatic behaviour as much as to
+# anything typed.
+echo "── omit map ──"
+./.build/release/gawp-cli omit fixtures/cif/1atp.cif /tmp/gawp-ci-omit.png \
+  > /tmp/gawp-ci-omit.log 2>&1
+grep -q "+3 sigma in green" /tmp/gawp-ci-omit.log \
+  || { echo "the difference contours were not recorded"; exit 1; }
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5

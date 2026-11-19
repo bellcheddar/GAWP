@@ -103,6 +103,96 @@ public enum DensityField {
         return (samples, dim, origin, spacing)
     }
 
+    /// An OMIT MAP: density from the whole structure, minus density from the
+    /// same structure with a selection left out.
+    ///
+    /// This is the canonical difference map and the canonical reason to look
+    /// at one. Leave the ligand out of the calculation, and positive density
+    /// appears exactly where it sits — *"unmodelled density: something is
+    /// there"*, which is `DifferenceContours`' own wording for the green
+    /// lobe.
+    ///
+    /// Both halves are computed on ONE grid, because a difference between two
+    /// maps on different grids is not a difference, it is an interpolation
+    /// artefact wearing one's clothes.
+    public static func omit(for structure: Structure,
+                            all: [Int], omitted: Set<Int>,
+                            resolution: Float = 2.0,
+                            spacing: Float = defaultSpacing)
+        -> (samples: [Float], dimensions: SIMD3<Int>,
+            origin: SIMD3<Float>, spacing: Float)? {
+        guard let full = compute(for: structure, atoms: all,
+                                 resolution: resolution, spacing: spacing)
+        else { return nil }
+        let kept = all.filter { !omitted.contains($0) }
+        guard kept.count < all.count else { return nil }
+
+        // The partial map is computed over the SAME extent, by passing the
+        // full atom list's grid: `compute` sizes its grid from the atoms it
+        // is given, so a smaller selection would produce a smaller box.
+        guard let partial = computeOnGrid(structure: structure, atoms: kept,
+                                          resolution: resolution,
+                                          dimensions: full.dimensions,
+                                          origin: full.origin,
+                                          spacing: full.spacing)
+        else { return nil }
+
+        var difference = full.samples
+        for i in 0..<difference.count { difference[i] -= partial[i] }
+        return (difference, full.dimensions, full.origin, full.spacing)
+    }
+
+    /// Density on a GIVEN grid, rather than one sized from the atoms.
+    static func computeOnGrid(structure: Structure, atoms: [Int],
+                              resolution: Float,
+                              dimensions dim: SIMD3<Int>,
+                              origin: SIMD3<Float>,
+                              spacing: Float) -> [Float]? {
+        let t = structure.atoms
+        var positions: [SIMD3<Float>] = []
+        var weights: [Float] = []
+        for i in atoms where i >= 0 && i < structure.atomCount {
+            positions.append(SIMD3(t.x[i], t.y[i], t.z[i]))
+            weights.append(Float(max(t.elementZ[i], 1)))
+        }
+        let total = dim.x * dim.y * dim.z
+        guard total > 0 else { return nil }
+        var samples = [Float](repeating: 0, count: total)
+        guard !positions.isEmpty else { return samples }
+
+        let sigma = max(resolution / 2.5, 0.4)
+        let reach = sigma * 3
+        let twoSigmaSq = 2 * sigma * sigma
+        let norm = 1 / pow(sigma * (2 * Float.pi).squareRoot(), 3)
+        let cellsOut = Int((reach / spacing).rounded(.up))
+
+        for (k, p) in positions.enumerated() {
+            let g = (p - origin) / spacing
+            let gi = SIMD3<Int>(Int(g.x), Int(g.y), Int(g.z))
+            let w = weights[k]
+            for dz in -cellsOut...cellsOut {
+                let z = gi.z + dz
+                guard z >= 0, z < dim.z else { continue }
+                for dy in -cellsOut...cellsOut {
+                    let y = gi.y + dy
+                    guard y >= 0, y < dim.y else { continue }
+                    for dx in -cellsOut...cellsOut {
+                        let x = gi.x + dx
+                        guard x >= 0, x < dim.x else { continue }
+                        let centre = origin
+                            + SIMD3<Float>(Float(x), Float(y), Float(z))
+                            * spacing
+                        let d2 = simd_length_squared(centre - p)
+                        guard d2 < reach * reach else { continue }
+                        samples[(z * dim.y + y) * dim.x + x]
+                            += w * norm * exp(-d2 / twoSigmaSq)
+                    }
+                }
+            }
+        }
+        return samples
+    }
+
     /// Mean and standard deviation, so a contour can be given in SIGMA.
     ///
     /// Crystallographers read maps in sigma, never in absolute units: "the

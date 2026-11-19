@@ -61,6 +61,14 @@ public final class SurfaceRaymarch {
         /// raymarcher — the project has paid four times today for building
         /// something that already existed.
         public var isDensity: Bool = false
+        /// The surface's colour. Needed because a difference map draws TWO
+        /// lobes in one frame — green for unmodelled density, red for density
+        /// the model does not account for — and §2.2 is explicit that the
+        /// pair must be comparable at a glance.
+        public var colour: SIMD3<Float> = SIMD3(0.72, 0.74, 0.78)
+        /// Negate the field before contouring, so one pass can draw the
+        /// NEGATIVE lobe of a signed map without a second upload.
+        public var negate: Bool = false
         /// Which accumulation sample this is, so the secondary rays differ
         /// between frames instead of repeating the same pattern.
         public var sampleIndex: Int = 0
@@ -68,7 +76,9 @@ public final class SurfaceRaymarch {
         public init(isoLevel: Float = 0, carveDistance: Float = 0,
                     opacity: Float = 1, colourIndex: Float = 0,
                     occlusionRays: Int = 0, sampleIndex: Int = 0,
-                    isDensity: Bool = false) {
+                    isDensity: Bool = false,
+                    colour: SIMD3<Float> = SIMD3(0.72, 0.74, 0.78),
+                    negate: Bool = false) {
             self.isoLevel = isoLevel
             self.carveDistance = carveDistance
             self.opacity = opacity
@@ -76,6 +86,8 @@ public final class SurfaceRaymarch {
             self.occlusionRays = occlusionRays
             self.sampleIndex = sampleIndex
             self.isDensity = isDensity
+            self.colour = colour
+            self.negate = negate
         }
     }
 
@@ -87,7 +99,8 @@ public final class SurfaceRaymarch {
         var dimensions: SIMD4<Float>  // xyz = voxel counts, w = unused
         var params: SIMD4<Float>      // iso, carve, opacity, colourIndex
         var depthParams: SIMD4<Float> // near, far, isOrthographic, unused
-        var secondary: SIMD4<Float>   // occlusionRays, sampleIndex, 0, 0
+        var secondary: SIMD4<Float>   // occlusionRays, sampleIndex, density, negate
+        var tint: SIMD4<Float>        // rgb, unused
     }
 
     private let device: MTLDevice
@@ -245,7 +258,8 @@ public final class SurfaceRaymarch {
             depthParams: SIMD4(camera.nearPlane, camera.farPlane,
                                camera.isOrthographic ? 1 : 0, 0),
             secondary: SIMD4(Float(u.occlusionRays), Float(u.sampleIndex),
-                             u.isDensity ? 1 : 0, 0))
+                             u.isDensity ? 1 : 0, u.negate ? 1 : 0),
+            tint: SIMD4(u.colour.x, u.colour.y, u.colour.z, 1))
         enc.setRenderPipelineState(pipeline)
         enc.setDepthStencilState(depthState)
         enc.setVertexBytes(&s, length: MemoryLayout<ShaderUniforms>.stride,
@@ -268,7 +282,8 @@ public final class SurfaceRaymarch {
         float4 dimensions;  // xyz voxel counts
         float4 params;      // iso, carve, opacity, colourIndex
         float4 depthParams; // near, far, isOrthographic
-        float4 secondary;   // occlusionRays, sampleIndex
+        float4 secondary;   // occlusionRays, sampleIndex, density, negate
+        float4 tint;        // rgb
     };
 
     struct VOut { float4 position [[position]]; float2 ndc; };
@@ -298,7 +313,12 @@ public final class SurfaceRaymarch {
             return u.secondary.z > 0.5 ? -1e4 : 10.0;
         }
         constexpr sampler s(filter::linear, address::clamp_to_edge);
-        return f.sample(s, local / u.dimensions.xyz).r;
+        float v = f.sample(s, local / u.dimensions.xyz).r;
+        // NEGATED IN THE SAMPLER, so the whole march — hit test, bisection,
+        // gradient and occlusion — sees one consistent field. Negating at the
+        // hit test alone would give a surface whose normals pointed the wrong
+        // way, which reads as a lighting bug.
+        return u.secondary.w > 0.5 ? -v : v;
     }
 
     fragment FOut surface_fragment(VOut in [[stage_in]],
@@ -437,7 +457,7 @@ public final class SurfaceRaymarch {
             visibility = 1.0 - 0.75 * (occluded / float(rays));
         }
 
-        float3 base = float3(0.72, 0.74, 0.78);
+        float3 base = u.tint.rgb;
         out.colour = float4(base * (0.25 + 0.75 * lambert) * visibility,
                             u.params.z);
         return out;

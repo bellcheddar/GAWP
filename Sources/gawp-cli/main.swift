@@ -686,6 +686,72 @@ do {
         print("may end here: \(Continuations.mayEnd(prefix))")
         print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
 
+    case "omit":
+        // TASK 4.5 — an omit difference map with automatic signed contours.
+        // The canonical reason to look at one: leave the ligand out of the
+        // calculation and positive density appears exactly where it sits.
+        let oargs = rest.filter { !$0.hasPrefix("--") }
+        guard oargs.count >= 2 else {
+            print("usage: gawp-cli omit <structure.cif> <out.png> "
+                  + "[--sigma <n>]", to: &stdErr)
+            exit(2)
+        }
+        let ost = try MMCIFReader().read(
+            contentsOf: URL(fileURLWithPath: oargs[0]))
+        let oEngine = SelectionEngine(structure: ost)
+        let allAtoms = Array(0..<ost.atomCount)
+        let ligand = try oEngine.resolve(
+            Canon.parse("show the ligand").object!)
+        let omitted = Set((0..<ost.atomCount).filter(ligand.contains))
+        guard !omitted.isEmpty else {
+            print("this structure has no ligand to omit", to: &stdErr)
+            exit(2)
+        }
+        guard let diff = DensityField.omit(for: ost, all: allAtoms,
+                                           omitted: omitted) else {
+            print("could not compute an omit map", to: &stdErr); exit(1)
+        }
+        let dstats = DensityField.statistics(diff.samples)
+        let contours = DifferenceContours(
+            level: Float(flagValue("--sigma") ?? "") ?? 3.0)
+        print(String(format: "omit      %d atoms omitted, sigma %.3f",
+                     omitted.count, dstats.sigma), to: &stdErr)
+        // §1 APPLIES TO AUTOMATIC BEHAVIOUR TOO. The contours were not asked
+        // for, so the script is the only place a user can find out what was
+        // drawn.
+        for line in DifferenceMapStyling.scriptLines(
+            contours, map: "the difference map",
+            carvedAround: "the ligand") {
+            print("script    \(line)", to: &stdErr)
+        }
+        guard let orend = try? ImpostorRenderer() else {
+            print("no Metal device", to: &stdErr); exit(1)
+        }
+        let omarch = try SurfaceRaymarch(device: orend.device)
+        guard try omarch.upload(samples: diff.samples,
+                                dimensions: diff.dimensions,
+                                origin: diff.origin,
+                                spacing: diff.spacing) else {
+            print("volume too large", to: &stdErr); exit(1)
+        }
+        var ocam = Camera(isOrthographic: true)
+        var olo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        var ohi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+        for i in omitted {
+            let q = SIMD3(ost.atoms.x[i], ost.atoms.y[i], ost.atoms.z[i])
+            olo = simd_min(olo, q); ohi = simd_max(ohi, q)
+        }
+        // Framed on the OMITTED atoms, because they are the subject: a map
+        // framed on the whole protein shows a speck.
+        ocam.frame(centre: (olo + ohi) * 0.5,
+                   radius: simd_length(ohi - olo) * 0.5 + 4)
+        let oframe = try orend.renderSurface(
+            omarch, camera: ocam, width: 900, height: 700,
+            occlusionRays: 4, samples: 4,
+            signed: contours, sigma: dstats.sigma)
+        try RasterExport.writePNG(oframe, dpi: 300, to: oargs[1])
+        print("wrote \(oargs[1])")
+
     case "density":
         // TASK 4.3. A raymarched isosurface over a density volume, with the
         // contour as a UNIFORM — so a slider costs one shader parameter and

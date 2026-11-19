@@ -310,7 +310,9 @@ public final class ImpostorRenderer {
                               occlusionRays: Int = 0,
                               samples: Int = 1,
                               isDensity: Bool = false,
-                              isoLevel: Float = 0) throws -> Frame {
+                              isoLevel: Float = 0,
+                              signed: DifferenceContours? = nil,
+                              sigma: Float = 1) throws -> Frame {
         var sum = [Float](repeating: 0, count: width * height * 4)
         for i in 0..<max(samples, 1) {
             let colourTex = try texture(Self.colourFormat, width, height,
@@ -329,12 +331,38 @@ public final class ImpostorRenderer {
             guard let cmd = queue.makeCommandBuffer(),
                   let enc = cmd.makeRenderCommandEncoder(descriptor: pass)
             else { throw RenderError.noCommandQueue }
-            surface.encode(into: enc, camera: camera, width: width,
-                           height: height,
-                           uniforms: .init(isoLevel: isoLevel,
-                                           occlusionRays: occlusionRays,
-                                           sampleIndex: i,
-                                           isDensity: isDensity))
+            if let signed {
+                // BOTH LOBES, in one frame and one depth buffer. §2.2 is
+                // explicit that positive and negative must be comparable at
+                // a glance, and comparing them IS the task — two separate
+                // images could not be compared at all.
+                //
+                // Green for unmodelled density, red for density the model
+                // does not account for: the convention every crystallographer
+                // reads without a caption.
+                let green = SIMD3<Float>(0.18, 0.78, 0.33)
+                let red = SIMD3<Float>(0.88, 0.22, 0.22)
+                surface.encode(into: enc, camera: camera, width: width,
+                               height: height,
+                               uniforms: .init(
+                                isoLevel: signed.positive.sigmaLevel * sigma,
+                                occlusionRays: occlusionRays, sampleIndex: i,
+                                isDensity: true, colour: green))
+                surface.encode(into: enc, camera: camera, width: width,
+                               height: height,
+                               uniforms: .init(
+                                isoLevel: abs(signed.negative.sigmaLevel)
+                                          * sigma,
+                                occlusionRays: occlusionRays, sampleIndex: i,
+                                isDensity: true, colour: red, negate: true))
+            } else {
+                surface.encode(into: enc, camera: camera, width: width,
+                               height: height,
+                               uniforms: .init(isoLevel: isoLevel,
+                                               occlusionRays: occlusionRays,
+                                               sampleIndex: i,
+                                               isDensity: isDensity))
+            }
             enc.endEncoding()
             cmd.commit()
             cmd.waitUntilCompleted()
