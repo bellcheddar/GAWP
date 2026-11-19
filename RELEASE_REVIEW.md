@@ -350,6 +350,72 @@ when reading the rest of this document, including the parts I wrote.
 
 ---
 
+### Closed, 2026-11-19 (later): what four systematic sweeps found
+
+The nine Phase 4 tasks above were found by one instrument — a type inventory.
+Having seen that work, I ran the same kind of sweep over four more surfaces.
+Each found defects, and the pattern across them is worth more than any single
+fix.
+
+**Every verb (17).** Five parsed, did nothing, and said nothing: `compare`,
+`compute`, `sharpen`, `slice`, `unalign`. Two of those — `sharpen` and
+`slice` — are SYMMETRY_MAPS.md §2.3's own backticked examples. **Four turned
+out to be implementable in under an hour each**, and the refusals I first
+wrote for them described their own implementations closely enough to serve as
+specifications: the `sharpen` refusal stated the formula (`exp(−B·s²/4)`) that
+was the whole change.
+
+**Every subcommand (43), asked whether a script can reach it.** The MTZ and
+CCP4 readers, the FFT, SASA thresholds, Ramachandran, per-selection
+measurement and the superlative ranking were all reachable from a
+command-line subcommand and from **no script**. That sentence — *"it exists
+somewhere a script cannot reach"* — was the finding **eight separate times**
+in one day.
+
+**Every backticked statement in all eleven spec files (391 candidates).**
+STYLE.md §8 writes four export forms in a single fenced block and **none of
+them parsed**, while all twelve presets existed with raw values spelled
+exactly as §8 spells them.
+
+**Every §5.1 filter form (19).** One — `"the equivalent" entity "of"
+structure-ref` — had its `Filter.Kind` in the AST and its keyword in the
+vocabulary since Phase 1, with no clause reading either. It is the filter §9
+builds its cross-structure example on.
+
+#### What the sweeps say about the suite
+
+Each sweep is a few lines of shell. None of them is automated. The tests
+passed throughout: **1,098 now, 962 when the nine tasks were found**, and the
+count was never the thing that moved.
+
+What they have in common is that they **ask the built binary a question a user
+would ask**, rather than asking the code about itself. The audits do the same
+— they assert against command output, never against symbol existence — which
+is why they caught three of today's regressions within a minute of my causing
+them.
+
+#### Two defects worth naming individually
+
+**Non-determinism.** `colour everything by charge` with a chain default active
+produced **three chain legends and three charge legends in six runs** of one
+script, with pixels confirmed different. The render loops walked their
+dictionaries in hash order and Swift seeds its hasher per process. §1 makes
+the script the state and §6 promises replay gives an identical figure; a coin
+flip voids both, and it is the only defect class where every other bug is at
+least the same every time. Two dictionaries had already been patched with an
+*alphabetical* sort — deterministic but wrong, since a script's last statement
+should win.
+
+**`select residues with <anything>` returned every residue.** `with X` falls
+through to a catch-all decoration for any unrecognised name, and `select`
+never read those — so the filter was discarded and the unfiltered noun
+resolved. 1UBQ has **zero** Ramachandran outliers (`gawp-cli rama`: 67
+favoured, 7 allowed, 0 outlier) and `select residues with poor Ramachandran`
+returned all 660 atoms. A figure captioned for a subset would have shown the
+whole protein, and nothing in the image says otherwise. The same clause on
+`show` styled all 660 while reporting *"not applied in v1"* — true, and read
+by a user as a skipped flourish rather than an ignored selection.
+
 ## 5b. The v1.1 scope question, narrowed
 
 One of the three decisions this review hands to Marc is "what goes in v1.1".
@@ -388,14 +454,32 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 
 ## 6. Also outstanding
 
-- **No predicted-model fixture.** `alphafold.ebi.ac.uk` returns 403 to this
-  client — with curl's own user-agent as well as GAWP's, so the network is
-  blocked rather than the client string being at fault. §5's predicted default
-  (open coloured by pLDDT) is implemented and tested at the decision point: a
-  structure whose `exptl.method` is absent takes the predicted path, which is
-  exactly what an AlphaFold file looks like. It is **not** verified end to end
-  on a real prediction. Fabricating one would have put invented coordinates in
-  `fixtures/` where they could be mistaken for a deposition.
+- **Predicted-model fixture: now synthetic, and labelled as such.**
+  `alphafold.ebi.ac.uk` returns 403 to this client — with curl's own
+  user-agent as well as GAWP's, so the network is blocked rather than the
+  client string being at fault.
+
+  I had written here that fabricating one "would have put invented coordinates
+  in `fixtures/` where they could be mistaken for a deposition". That risk is
+  real and it is answered by labelling rather than by avoidance:
+  `fixtures/cif/synth-pred.cif` is named SYNTH_PRED, says in its first line
+  that it is synthetic, repeats it in `_struct.title`, and is an ideal
+  poly-alanine helix — not a plausible deposition. Its pLDDT values span all
+  four AlphaFold bands, which is what makes the banding visible at all.
+
+  §5's predicted default is now verified **end to end**: the file takes the
+  predicted path on the absent `exptl` block, opens coloured by pLDDT, and
+  draws a four-entry legend.
+
+  It is still not verified against a real AlphaFold download, and the
+  **PAE** half of §5 remains unreachable — PAE is a pairwise matrix shipped as
+  a separate JSON, and colouring a structure by it also needs a stated
+  per-residue reduction, which is a decision rather than a build.
+
+  `scripts/make-predicted-fixture.py` regenerates the file byte-identically.
+  The fixture's header named that script for one commit before it existed — a
+  committed file claiming a provenance that was not there, which is the same
+  class of error as a comment describing behaviour the code does not have.
 
 - **Six fixture classes now committed**, each of which found bugs no test had:
   a multimer (1HHO), a nucleic acid (1BNA), an NMR ensemble (1D3Z), a 0.54 Å
