@@ -9470,3 +9470,63 @@ looking in the wrong place. Captured to a variable now, and the other audit
 pipelines swept for the same shape.
 
 1,082 tests green; `ci.sh` green; 66 Phase 4 and 40 Phase 1–3 checks.
+
+## 2026-11-19 — §5's list production, for residues too
+
+Triaging the rest of the spec-example sweep. Two GRAMMAR.md cases survived:
+one — `show CAU of 2rh1 as sticks` — is already recorded in §14 as a
+deliberate open item for the author, and the other led here.
+
+§9 writes, in a fenced block under *"Cross-structure equivalence only ever
+goes through a frozen alignment"*:
+
+```
+show residue 238 of the mutant and the equivalent residue of wild type
+```
+
+It fails on *"Nested boolean logic is not part of the grammar"*, and
+narrowing that down turned up something simpler and worse:
+
+```
+show residues 238 and 240   → "Nested boolean logic is not part of the grammar"
+show residues 238, 240      → "Expected a transparency percentage, found …"
+show chains A and B         → works
+```
+
+**§5's `list` production applies to any entity** — `noun-phrase := [count]
+entity list? filter*`, `list := id ("," id)* (("and" | "or") id)?` — and it
+was implemented for chains, models and frames only.
+
+The comma error is the worse of the two: it fell through to the transparency
+clause, so the message named a feature the statement never mentioned. **An
+error that points at the wrong clause costs more than no error**, because the
+reader goes and checks the wrong thing.
+
+```
+residues 10 and 20       → 10 atoms
+residues 10, 20 and 30   → 18 atoms
+residues 10 to 12        → 20 atoms   (range form untouched)
+residues 10 and 9999     → nothing in this structure is called 'residue 9999'
+```
+
+10 and 18 are checkable against the sequence: 1UBQ reads
+`MQIFVKTLTG KTITLEVEPS DTIENVKAKI`, so residue 10 is Gly (4 atoms), 20 is Ser
+(6) and 30 is Ile (8).
+
+#### Three decisions inside it
+
+**A list reuses the chain mechanism**, so there is one union path rather than
+a second kind of residue selection — and the range stays a range, because
+there must be exactly one representation of a residue range.
+
+**`or` over single residues is a union.** A residue cannot be two numbers at
+once, so an intersection would select nothing and read as a silent empty.
+
+**A number not in the file is refused**, not skipped. A typo in a list would
+otherwise leave the figure short of one sidechain with nothing said, and the
+author would never learn which one.
+
+§9.1 calls the author-numbering rule load-bearing — *"never a global index,
+never `label_seq_id`"* — so the resolver reads `authSeqID` and nothing else.
+
+1,086 tests green; `ci.sh` green; 66 Phase 4 and 42 Phase 1–3 checks.

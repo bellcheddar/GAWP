@@ -312,9 +312,50 @@ struct Parser {
                 i += 1
                 upper = try advance().raw
             }
-            bareNumber = Filter(kind: .range, negated: false,
-                                canonical: "from \(number) to \(upper)",
-                                operands: [number, upper])
+            // `residues 238, 240 and 242` — §5's LIST, for residues too.
+            //
+            // §5 writes `list := id ("," id)* (("and" | "or") id)?` as part
+            // of `noun-phrase := [count] entity list? filter*`, with no
+            // restriction on which entity. It was implemented for chains,
+            // models and frames only, so:
+            //
+            //     show residues 238 and 240  → "Nested boolean logic …"
+            //     show residues 238, 240     → "Expected a transparency
+            //                                   percentage, found …"
+            //
+            // The second is the worse of the two: a comma fell through to
+            // the transparency clause, so the error named a feature the
+            // statement never mentioned and sent the reader nowhere useful.
+            //
+            // A range is kept as a range; a LIST of numbers becomes the same
+            // union `chains A and B` produces, so there is one mechanism for
+            // both rather than a second kind of residue selection.
+            var numbers: [String] = []
+            if upper == number, let c = cur,
+               c.kind == .comma || c.lower == "and" || c.lower == "or" {
+                numbers = [number]
+                while let c = cur {
+                    if c.kind == .comma { i += 1 }
+                    else if c.lower == "and" { np.listIsUnion = true; i += 1 }
+                    else if c.lower == "or" { np.listIsUnion = false; i += 1 }
+                    else { break }
+                    guard let n2 = cur, n2.kind == .number else { break }
+                    numbers.append(try advance().raw)
+                }
+            }
+            if numbers.count > 1 {
+                np.list = numbers
+                if np.listIsUnion == false, numbers.count > 1 {
+                    // `or` over single residues is still a union: a residue
+                    // cannot be two numbers at once, so an intersection
+                    // would select nothing and read as a silent empty.
+                    np.listIsUnion = true
+                }
+            } else {
+                bareNumber = Filter(kind: .range, negated: false,
+                                    canonical: "from \(number) to \(upper)",
+                                    operands: [number, upper])
+            }
         }
 
         // `+=` after the assignment below would be overwritten, so the bare

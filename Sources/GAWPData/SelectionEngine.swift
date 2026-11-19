@@ -817,6 +817,30 @@ public struct SelectionEngine {
         // different in a file that happens to have a model 1.
         if hint == .models, let m = modelReference(text) { return m }
 
+        // A BARE NUMBER IN A RESIDUE LIST IS AN AUTHOR RESIDUE NUMBER.
+        //
+        // §5's `list` production applies to any entity, and once residues
+        // could PARSE a list — `show residues 238, 240 and 242` — each
+        // element arrived here and failed with *"nothing in this structure is
+        // called '238'"*, which is false about a residue that is plainly
+        // there.
+        //
+        // §9.1 calls the rule load-bearing: "`residue 238` always means
+        // author numbering of the named structure. Never a global index.
+        // Never `label_seq_id`." So this reads `authSeqID` and nothing else.
+        if hint == .residues, let n = Int(text) {
+            let sel = s.selection { a in
+                s.residue(ofAtom: a).authSeqID == n
+            }
+            // LOUD when the number is not in the file. A residue list with a
+            // typo in it would otherwise quietly select the others and the
+            // figure would be short of one sidechain with nothing said.
+            guard sel.count > 0 else {
+                throw SelectionError.unresolvedReference("residue \(n)")
+            }
+            return sel
+        }
+
         // "conformer A" — `GRAMMAR.md` §7.1's third axis.
         //
         // The spec is explicit that altlocs are **both present at once**,

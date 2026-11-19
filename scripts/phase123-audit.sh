@@ -309,6 +309,34 @@ S
 check 1.3  "SASA thresholds select by residue area" "SASA above 50 → 351" \
   $G run "$T/sasa.gawp" --export nature-single --out "$T/sasa.png"
 
+# §5's `list` production applies to ANY entity and was built for chains,
+# models and frames only. `show residues 238 and 240` gave "Nested boolean
+# logic is not part of the grammar", and `show residues 238, 240` gave
+# "Expected a transparency percentage" — a comma falling through to the
+# transparency clause, so the error named a feature the statement never used.
+cat > "$T/rlist.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+show residues 10, 20 and 30 as sticks
+export at 900x700 as png
+S
+# Gly10 (4 atoms) + Ser20 (6) + Ile30 (8) = 18, from 1UBQ's own sequence.
+check 1.3  "a residue list selects exactly its residues" "and 30 → 18 atoms" \
+  $G run "$T/rlist.gawp" --export nature-single --out "$T/rlist.png"
+
+# A TYPO IN A LIST MUST BE LOUD: selecting the others quietly would leave the
+# figure short of one sidechain with nothing said.
+cat > "$T/rbad.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+show residues 10 and 9999 as sticks
+export at 900x700 as png
+S
+check 1.3  "a residue not in the file is refused" "nothing in this structure" \
+  $G run "$T/rbad.gawp" --export nature-single --out "$T/rbad.png"
+
 # A `hide` THAT FAILED IS THE WORST ONE TO DROP IN SILENCE. A failed `colour`
 # is at least visible — the thing is the wrong colour. A failed `hide` leaves
 # the figure showing exactly what the user asked to remove, and there is
