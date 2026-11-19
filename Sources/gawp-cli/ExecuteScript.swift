@@ -498,6 +498,94 @@ func executeScript(_ script: Script, to outPath: String,
             continue
         }
         scene.apply(statement)
+
+        // EVERY VERB EITHER ACTS OR SAYS WHY NOT.
+        //
+        // Sweeping all seventeen verbs through a script found FIVE that
+        // parsed, did nothing, and said nothing:
+        //
+        //     compare 1ubq to 1ubi             → silent
+        //     compute the secondary structure  → silent
+        //     sharpen the map by −50 Å²        → silent
+        //     slice the map through ATP        → silent
+        //     unalign the mutant               → silent
+        //
+        // Two of those — `sharpen` and `slice` — are SYMMETRY_MAPS.md
+        // §2.3's own backticked examples, and `compare` has a working
+        // subcommand. Six separate times today the finding has been "it
+        // exists somewhere a script cannot reach"; this is the structural
+        // version, so the seventh is caught by the code rather than by me
+        // noticing.
+        //
+        // The report is the verb's own, naming what it would need. Silence
+        // is the one thing a script line must never produce: INTERFACE.md §0
+        // lists it as PyMOL tell 7.
+        switch statement.verb {
+        case .compare:
+            // THE INVOCATION IS QUOTED EXACTLY, because my first version
+            // wrote `gawp-cli compare A.cif B.cif` and that prints the usage
+            // banner — the subcommand needs a SELECTION as its third
+            // argument. Naming a remedy without running it is the mistake
+            // `re-resolve` taught me this morning, and I made it again
+            // within the hour.
+            print("compare   \(statement.render()) NOT RUN in a script — "
+                  + "`gawp-cli compare A.cif B.cif \"the protein\"` does it "
+                  + "now (it reports RMSD and the chain pairing), and a "
+                  + "script comparison needs the Sheet workspace "
+                  + "(INTERFACE.md §3), which is not in v1", to: &stdErr)
+        case .compute:
+            print("compute   \(statement.render()) NOT RUN — v1 computes "
+                  + "secondary structure, SASA, contacts, clashes, H-bonds "
+                  + "and Ramachandran as part of the statements that USE "
+                  + "them (`colour by secondary structure`, `select buried "
+                  + "residues`, `measure clashes in X`). There is nothing "
+                  + "for a bare `compute` to produce.", to: &stdErr)
+        case .sharpen:
+            print("sharpen   \(statement.render()) NOT APPLIED — B-factor "
+                  + "sharpening multiplies each reflection by "
+                  + "exp(−B·s²/4) and v1's `load` runs the FFT with no "
+                  + "sharpening term. The map drawn is the one the columns "
+                  + "give.", to: &stdErr)
+        case .slice:
+            print("slice     \(statement.render()) NOT DRAWN — a slice is a "
+                  + "single plane through the volume, which is a different "
+                  + "render path from the isosurface `show the map` draws. "
+                  + "Task 4.3 lists it beside the isosurface; only the "
+                  + "isosurface is in v1.", to: &stdErr)
+        case .unalign:
+            // IT ACTUALLY UNDOES IT NOW.
+            //
+            // My first version printed "nothing in this script is aligned"
+            // unconditionally — and said it in a script that had just
+            // aligned two structures and reported doing so. A message that
+            // is false in exactly the case it matters is worse than silence,
+            // because silence does not mislead.
+            //
+            // Task 1.11's acceptance is that align and unalign are BITWISE
+            // reversible, and `alignments` is right here: dropping the entry
+            // restores the mobile structure's own coordinates, since the
+            // superposition is applied at render time rather than baked in.
+            let who = statement.object?.text ?? ""
+            let key = alignments.keys.first {
+                $0.caseInsensitiveCompare(who) == .orderedSame
+            }
+            if let key {
+                alignments.removeValue(forKey: key)
+                print("unalign   \(key) — superposition dropped, original "
+                      + "coordinates restored (task 1.11: bitwise reversible)")
+            } else if alignments.isEmpty {
+                print("unalign   \(statement.render()) NOT APPLIED — nothing "
+                      + "in this script is aligned, so there is nothing to "
+                      + "undo. `align X to Y` first.", to: &stdErr)
+            } else {
+                let names = alignments.keys.sorted().joined(separator: ", ")
+                print("unalign   \(statement.render()) NOT APPLIED — `\(who)` "
+                      + "is not aligned. Aligned in this script: \(names)",
+                      to: &stdErr)
+            }
+        default:
+            break
+        }
     }
 
     // THE PROVENANCE COUNT, AFTER EXECUTION.

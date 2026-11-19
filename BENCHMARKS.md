@@ -9060,3 +9060,62 @@ Identical, criteria and caveat alike. And the first bond listed is
 biology rather than an internal consistency check agreeing with itself.
 
 1,076 tests green; `ci.sh` green; 61 Phase 4 and 32 Phase 1–3 checks.
+
+## 2026-11-19 — Five verbs that parsed, did nothing, and said nothing
+
+Six separate times today the finding has been *"it exists somewhere a script
+cannot reach"*. So instead of waiting for the seventh, I swept all seventeen
+verbs through a script:
+
+```
+compare 1ubq to 1ubi             → silent
+compute the secondary structure  → silent
+sharpen the map by −50 Å²        → silent
+slice the map through ATP        → silent
+unalign the mutant               → silent
+```
+
+**Two of those — `sharpen` and `slice` — are SYMMETRY_MAPS.md §2.3's own
+backticked examples**, and `compare` has a working subcommand.
+
+Each now reports what it would need. The report is the verb's own: `sharpen`
+says B-factor sharpening multiplies each reflection by exp(−B·s²/4) and that
+v1's FFT carries no sharpening term; `compute` says v1 computes these
+quantities as part of the statements that USE them, so a bare `compute` has
+nothing to produce.
+
+#### Then I got two of those messages wrong, within the hour
+
+`gawp-cli compare A.cif B.cif` — **prints the usage banner.** The subcommand
+needs a selection as its third argument. I wrote the invocation into a user-
+facing message without running it, which is precisely the mistake
+`re-resolve` taught me this morning.
+
+And `unalign` printed *"nothing in this script is aligned"* **in a script that
+had just aligned two structures and reported doing so, on the line above.** A
+message that is false in exactly the case it matters is worse than silence,
+because silence does not mislead.
+
+`unalign` now actually undoes it — task 1.11's acceptance is that the pair is
+bitwise reversible, and the superposition is applied at render time, so
+dropping the entry restores the original coordinates. Three cases: undone,
+nothing aligned, or the wrong name (which lists what IS aligned).
+
+#### Reversible at the figure, not just in the matrix
+
+```
+never aligned vs align-then-unalign:  identical pixels
+0 of 3313540 bytes differ (0.000%), 0 of 788 rows
+```
+
+#### And my audit check for that was wrong the same way
+
+`cmp -s "$T/ua.png" "$T/never.png"` **failed** — because a PNG carries its
+script in an `iTXt` chunk, so two figures made by different scripts differ as
+FILES even when every pixel matches. That is how I reported "with yellow
+carbons works" this morning and was wrong.
+
+The check decompresses the IDAT stream now. **The image is the pixels; the
+file is the pixels plus the provenance.**
+
+1,076 tests green; `ci.sh` green; 61 Phase 4 and 35 Phase 1–3 checks.

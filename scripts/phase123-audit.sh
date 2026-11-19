@@ -62,6 +62,69 @@ check 1.3 "nested booleans are refused clearly" "error" \
 check 1.9 "mmCIF parses; author numbering is default" "author" \
   $G cif fixtures/cif/1ubq.cif
 
+# EVERY VERB EITHER ACTS OR SAYS WHY NOT. Sweeping all seventeen through a
+# script found five that parsed, did nothing and said nothing — `compare`,
+# `compute`, `sharpen`, `slice`, `unalign` — two of them (`sharpen`, `slice`)
+# SYMMETRY_MAPS.md §2.3's own backticked examples.
+cat > "$T/verbs.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+sharpen the map by -50 Å²
+export at 900x700 as png
+S
+check 1.2  "a verb that does nothing says why" "NOT APPLIED" \
+  $G run "$T/verbs.gawp" --export nature-single --out "$T/verbs.png"
+
+# AND `unalign` ACTUALLY UNDOES IT. My first version printed "nothing in this
+# script is aligned" unconditionally — in a script that had just aligned two
+# structures and reported doing so.
+cat > "$T/ua.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+align the mutant to wild type by their CA atoms
+unalign the mutant
+hide water
+show the protein as cartoon
+export at 900x700 as png
+S
+check 1.11 "unalign drops the superposition" "coordinates restored" \
+  $G run "$T/ua.gawp" --export nature-single --out "$T/ua.png"
+
+# REVERSIBLE AT THE FIGURE, not just in the matrix: align-then-unalign must
+# give byte-identical pixels to never having aligned.
+cat > "$T/never.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+hide water
+show the protein as cartoon
+export at 900x700 as png
+S
+$G run "$T/never.gawp" --export nature-single --out "$T/never.png" >/dev/null 2>&1
+# PIXELS, NOT FILES. A PNG carries its script in an iTXt chunk, so two figures
+# made by different scripts differ as FILES even when every pixel matches —
+# which is how I reported "with yellow carbons works" this morning and was
+# wrong. The IDAT stream is the image.
+if python3 - "$T/ua.png" "$T/never.png" <<'PX'
+import struct, zlib, sys
+def idat(p):
+    d = open(p, "rb").read(); i = 8; out = b""
+    while i < len(d):
+        n = struct.unpack(">I", d[i:i+4])[0]; t = d[i+4:i+8]
+        if t == b"IDAT": out += d[i+8:i+8+n]
+        i += 12 + n
+        if t == b"IEND": break
+    return zlib.decompress(out)
+sys.exit(0 if idat(sys.argv[1]) == idat(sys.argv[2]) else 1)
+PX
+then
+  printf '  %-5s ✔ %s\n' 1.11 "align+unalign is pixel-identical to never aligning"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.11 "align+unalign left the figure changed"
+  fail=$((fail+1))
+fi
+
 # 1.11 — align then unalign is BITWISE identical, not approximately.
 check 1.11 "align then unalign is bitwise identical" "bitwise identical" \
   $G align fixtures/cif/1ubq.cif fixtures/cif/1ubi.cif
