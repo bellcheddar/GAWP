@@ -244,6 +244,19 @@ application rather than a shell:
   trace, surface and mesh. Tube, worm and trace were implemented and
   unreachable because both front ends passed `.cartoon` regardless.
 
+### Closed: a script produces the figure it describes
+
+`gawp-cli run` validated a script and wrote nothing; `render` took a single
+statement. The workflow the tool exists for — a `.gawp` file in, a figure out —
+**did not exist** until today. It does now, and `ci.sh` runs one every build.
+
+Turning a scene into GPU state had **three implementations** (the app, the CLI's
+`render`, and none for `run`), which is how the same script gave an orange
+surface on screen and a grey one in the exported PNG. There is one now, and both
+front ends are asserted not to duplicate it.
+
+`figures/g4_script_to_figure.png` is a five-line script's output.
+
 ### Closed: surfaces, and the right surface
 
 `as surface` applied cleanly and left the spheres on screen — a plausible wrong
