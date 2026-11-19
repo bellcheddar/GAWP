@@ -8487,3 +8487,36 @@ the interaction worth checking: an indented binding line has to survive
 re-parsing as a binding rather than becoming a comment or a statement.
 
 1,054 tests green; `ci.sh` green; 48 Phase 4 checks.
+
+## 2026-11-19 — What else was counting those lines
+
+Making the frozen record travel in `script` was right. The question I had
+failed to ask an hour earlier — *what else reads this?* — turned out to matter
+immediately.
+
+Four consumers. Three parse each line and drop what is not a statement, so an
+indented binding passes through them harmlessly. The fourth:
+
+```swift
+contents.scriptStatementCount = scene.scene.script.count
+```
+
+**The app's own status line.** A script of three statements and two frozen
+bindings now reported five.
+
+A `statementCount` that skips the indented lines fixes it, and the test asserts
+both numbers on the same scene — 4 lines, 3 statements — so the two cannot
+drift apart again.
+
+#### The habit this is teaching
+
+Earlier today the same dropped-bindings gap produced a provenance counter that
+scraped the rendered script for `->` and found nothing. I fixed the counter and
+moved on. Had I asked then what *else* depended on `script` carrying its
+bindings, I would have found both the figure provenance and this count in one
+pass instead of three.
+
+**A symptom fixed without asking what shares its cause is a symptom that will
+return wearing different clothes.**
+
+1,057 tests green; `ci.sh` green; the app bundles.

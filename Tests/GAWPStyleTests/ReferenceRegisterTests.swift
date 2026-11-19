@@ -134,3 +134,58 @@ struct PronounTests {
         #expect(scene.names.isEmpty, "\(scene.names)")
     }
 }
+
+@Suite("The script carries its bindings, and callers must know")
+struct ScriptBindingTests {
+
+    /// **The frozen record now travels in `script`**, so it reaches a
+    /// figure's embedded provenance — without it, a figure regenerated from
+    /// itself RECOMPUTED its measurements, breaking §6's guarantee for the
+    /// one case it exists for.
+    @Test("a binding appears in the script, indented")
+    func bindingIsInTheScript() throws {
+        var scene = SceneState()
+        var st = try Canon.parse("annotate the ligand as the pocket")
+        st.bindings.append(FreezeBinding(
+            subject: nil, resolution: "1 residue(s): ATP355/E",
+            stamp: "2020-01-01"))
+        scene.apply(st)
+        #expect(scene.script.count == 2, "\(scene.script)")
+        #expect(scene.script[1].hasPrefix("  "),
+                "the binding is not indented: \(scene.script[1])")
+        #expect(scene.script[1].contains("2020-01-01"))
+    }
+
+    /// **And every caller counting `script.count` silently started counting
+    /// them.** A script of three statements and two bindings reported five —
+    /// which is the app's own status line.
+    @Test("statementCount excludes bindings")
+    func statementCountExcludesBindings() throws {
+        var scene = SceneState()
+        scene.apply(try Canon.parse("load 1atp"))
+        var st = try Canon.parse("annotate the ligand as the pocket")
+        st.bindings.append(FreezeBinding(subject: nil, resolution: "x",
+                                         stamp: "2020-01-01"))
+        scene.apply(st)
+        scene.apply(try Canon.parse("show the protein as cartoon"))
+        #expect(scene.script.count == 4, "\(scene.script.count)")
+        #expect(scene.statementCount == 3, "\(scene.statementCount)")
+    }
+
+    /// The script round-trips with its bindings: an indented line has to
+    /// survive re-parsing AS A BINDING, not as a comment or a statement.
+    @Test("a script with bindings re-parses")
+    func scriptWithBindingsReparses() throws {
+        var scene = SceneState()
+        var st = try Canon.parse("annotate the ligand as the pocket")
+        st.bindings.append(FreezeBinding(
+            subject: nil, resolution: "1 residue(s): ATP355/E",
+            stamp: "2020-01-01"))
+        scene.apply(st)
+        let text = scene.script.joined(separator: "\n")
+        let parsed = try Script.parse(text)
+        let frozen = parsed.statements.filter { !$0.bindings.isEmpty }
+        #expect(frozen.count == 1, "the binding did not re-parse as one")
+        #expect(frozen.first?.bindings.first?.stamp == "2020-01-01")
+    }
+}

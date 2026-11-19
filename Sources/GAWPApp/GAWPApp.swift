@@ -392,7 +392,7 @@ struct ShellView: View {
               let parsed = try? Canon.parse(line) else { return }
         _ = scene.apply(parsed)
         _ = script.append(parsed)
-        contents.scriptStatementCount = scene.scene.script.count
+        contents.scriptStatementCount = scene.scene.statementCount
     }
 
     /// Rebuilds the scene from the whole script after any card edit.
@@ -413,7 +413,7 @@ struct ShellView: View {
             fresh.apply(card.statement)
         }
         scene = fresh
-        contents.scriptStatementCount = scene.scene.script.count
+        contents.scriptStatementCount = scene.scene.statementCount
     }
 
     /// Resolves an accession against the committed fixtures and opens it.
@@ -534,7 +534,7 @@ struct ShellView: View {
         }
         utterance = ""
         pending = nil
-        contents.scriptStatementCount = scene.scene.script.count
+        contents.scriptStatementCount = scene.scene.statementCount
         // §1's invariant, checked where it is easiest to break: if a run ever
         // changed the scene without writing a line, the app should not quietly
         // carry on.

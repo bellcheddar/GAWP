@@ -48,6 +48,19 @@ public struct SceneEffect: Sendable, Equatable {
 public struct SceneState: Sendable {
     /// Statement lines in application order. This is the script.
     public private(set) var script: [String] = []
+
+    /// Statements only — the script WITHOUT its frozen binding lines.
+    ///
+    /// `script` gained those lines so the record travels with a figure, and
+    /// every caller counting `script.count` silently started counting them
+    /// too. A script of three statements and two frozen bindings reported
+    /// five, which is the app's own status line.
+    ///
+    /// A binding is indented, which is how §3 writes it and how
+    /// `Script.parse` reads it back.
+    public var statementCount: Int {
+        script.filter { !$0.hasPrefix("  ") }.count
+    }
     public private(set) var effects: [SceneEffect] = []
     /// Styles currently asserted, keyed by the canonical object text.
     public private(set) var styles: [String: String] = [:]
