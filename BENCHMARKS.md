@@ -6221,3 +6221,20 @@ has two chains whose adjacent hues looked like shading.
 **Five fixture classes, nineteen bugs.** The 874 tests found none of them.
 
 874 tests green; `ci.sh` green, rendering the trimer every run.
+
+### Re-examining a figure I had accepted
+
+`figures/g4_1hho_assembly_tetramer.png` is re-rendered. When I first produced it
+I wrote that the tetramer was "four globin subunits about the pseudo-2-fold" and
+accepted it. It was — but **both chains were drawn in near-identical pink**, and
+I read that as shading.
+
+With the colour fix the alpha and beta subunits are teal and salmon, and the
+alpha-2-beta-2 arrangement is immediately legible: two of each, each with its
+haem. That is the figure haemoglobin is supposed to make.
+
+The lesson is narrower than "look at the output", which I had already learned
+today. It is that **looking is not enough when you do not know what the right
+answer looks like.** I checked that four subunits were present, because that was
+the claim under test, and did not ask whether two colours were distinguishable —
+because nothing had told me yet that they should have been three bugs apart.
