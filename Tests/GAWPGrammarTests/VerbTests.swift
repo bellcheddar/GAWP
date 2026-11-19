@@ -7,12 +7,18 @@ struct VerbTests {
 
     @Test("the verb set is closed and every verb round-trips")
     func sixteenVerbs() {
-        // 18, not GRAMMAR.md §4's prose "16". SYMMETRY_MAPS.md §2.3 lists
+        // 19, not GRAMMAR.md §4's prose "16". `annotate` is the nineteenth:
+        // ANNOTATION.md §2's layer ④ is the user's own assertion, and §2 is
+        // explicit that it must be "versioned, frozen, exportable and
+        // shareable" — which under §1 means it has to be a VERB, because the
+        // script is the only thing that carries those four properties.
+        //
+        // SYMMETRY_MAPS.md §2.3 lists
         // `sharpen` and `slice` under "Further verbs" with worked examples, so
         // under R1 the examples win and §4's count is corrected in the
         // decision log — the same correction INTERFACE.md §2 needed when it
         // said "the eight things" above a list of seven.
-        #expect(Verb.allCases.count == 18)
+        #expect(Verb.allCases.count == 19, "\(Verb.allCases.count)")
     }
 
     @Test("verb shapes from §4 parse", arguments: [

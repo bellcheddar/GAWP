@@ -212,3 +212,17 @@ public enum AnnotationError: Error, CustomStringConvertible, Equatable {
         }
     }
 }
+
+extension AssertedAnnotation {
+    /// Today, in the stamp format frozen bindings use.
+    ///
+    /// Here rather than in the caller so an annotation's stamp and a
+    /// measurement's stamp cannot drift into two formats.
+    public static func stampToday() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.locale = Locale(identifier: "en_GB")
+        return f.string(from: Date())
+    }
+}

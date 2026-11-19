@@ -27,6 +27,8 @@ func executeScript(_ script: Script, to outPath: String,
     var scene = SceneState()
     var loaded: Structure?
     var frozenBindings = 0
+    var annotations: [AssertedAnnotation] = []
+    var loadedIdentifier: String?
 
     for statement in script.statements {
         // `load` is the only verb that reaches outside the scene, and it
@@ -40,6 +42,10 @@ func executeScript(_ script: Script, to outPath: String,
             }
             loaded = try MMCIFReader().read(contentsOf: url)
             print("load      \(name) · \(loaded?.atomCount ?? 0) atoms")
+            // Kept so an annotation records WHAT it was asserted about. An
+            // annotation that does not name its structure is not shareable:
+            // the receiver cannot tell which file it belongs to.
+            loadedIdentifier = name
             scene.apply(statement)
 
             // §5's DEFAULTS, written as script lines.
@@ -78,6 +84,79 @@ func executeScript(_ script: Script, to outPath: String,
         // in the script is a number a reviewer cannot check — and the
         // criteria are the whole argument, because "4 hydrogen bonds" means
         // nothing without the cut-offs that produced it.
+        // ANNOTATION.md §2 LAYER ④ — the user's own assertion, frozen.
+        //
+        // Frozen to AUTHOR chain and number, not internal indices: indices
+        // would make the freeze worthless the moment the file is re-read,
+        // which is the one thing an assertion has to survive.
+        if statement.verb == .annotate, let s = loaded,
+           let object = statement.object,
+           let name = statement.modifiers
+               .first(where: { $0.kind == .asName })?.operands.first {
+            // THE EXISTING TYPE, not a new one.
+            //
+            // I wrote a second `AssertedAnnotation` before looking, and
+            // `GAWPData` already had a better one: `AssertedResidue` carries
+            // `expectedCompID` so renumbering is DETECTABLE,
+            // `AssertionVersion` carries the version, author and date, and
+            // `AnnotationSet` is Codable so the set survives save and load.
+            // The model for task 4.8 was complete; only the verb and the
+            // execution were missing. **Deleted — the sixth duplication of
+            // this session, and I had written a comment warning against
+            // exactly this two commits earlier.**
+            let engine = SelectionEngine(structure: s)
+            var residues: [AssertedResidue] = []
+            var unnumbered = 0
+            if let selection = try? engine.resolve(object) {
+                var seen = Set<Int>()
+                for atom in selection.atomIndices {
+                    let r = Int(s.atoms.residueIndex[atom])
+                    guard r >= 0, r < s.residues.count, seen.insert(r).inserted
+                    else { continue }
+                    let res = s.residues[r]
+                    let chain = s.chains[Int(res.chainIndex)].authAsymID
+                    // A residue with no author number cannot be frozen to
+                    // one, and inventing a label-sequence number in its place
+                    // would make the record look author-framed when it is
+                    // not. Skipped and counted, never fabricated.
+                    guard let number = res.authSeqID else {
+                        unnumbered += 1
+                        continue
+                    }
+                    residues.append(AssertedResidue(
+                        chain: chain, number: number,
+                        expectedCompID: res.compID))
+                }
+            }
+            let note = AssertedAnnotation(
+                structureID: loadedIdentifier ?? "?",
+                text: name, residues: residues)
+            annotations.append(note)
+            // §3's worked form: the statement, then its frozen line indented.
+            let record = residues.isEmpty
+                // LOUD, per R2. An assertion over nothing is the one case
+                // where silence is actively harmful: the user believes they
+                // have recorded something and have not.
+                ? "resolved to NO residues — nothing was recorded"
+                : "v\(note.version) · \(residues.count) residue(s): "
+                  + residues.prefix(5)
+                      .map { "\($0.expectedCompID ?? "")\($0.number)/\($0.chain)" }
+                      .joined(separator: ", ")
+                  + (residues.count > 5 ? " … \(residues.count - 5) more" : "")
+                  + (unnumbered > 0
+                     ? "; \(unnumbered) residue(s) have no author number and "
+                       + "were not recorded"
+                     : "")
+            var frozen = statement
+            frozen.bindings.append(FreezeBinding(
+                subject: nil, resolution: record,
+                stamp: AssertedAnnotation.stampToday()))
+            print("annotate  \(frozen.render())")
+            for b in frozen.bindings { print("annotate    " + b.render()) }
+            scene.apply(frozen)
+            frozenBindings += 1
+            continue
+        }
         if statement.verb == .measure, let s = loaded,
            let result = LoadDefaults.evaluate(statement, in: s) {
             let frozen = MeasurementFreezing.freeze(statement, with: result)

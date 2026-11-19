@@ -6,6 +6,16 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// `sharpen the map by −50 Å²` and `slice the map through ATP`
     /// (SYMMETRY_MAPS.md §2.3, "Further verbs").
     case sharpen, slice
+    /// `annotate the catalytic triad as "the nucleophile elbow"`
+    /// (ANNOTATION.md §2, layer ④).
+    ///
+    /// Layer ④ is the one that has nowhere else to live: *"a structural
+    /// biologist's most valuable annotations are the ones they worked out
+    /// themselves, and no existing tool gives them anywhere to live except a
+    /// lab-book photo."* Making it a VERB rather than a side panel is what
+    /// makes it versioned, frozen and exportable — because §1 then carries it
+    /// in the script with everything else.
+    case annotate
 
     public var canonical: String {
         switch self {

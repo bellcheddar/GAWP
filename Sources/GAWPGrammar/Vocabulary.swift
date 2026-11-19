@@ -16,6 +16,10 @@ enum Vocab {
         // verbs"; these make 18, and the count is corrected in its decision
         // log rather than the spec's own examples being left unparseable (R1).
         ("sharpen", .sharpen), ("slice", .slice),
+        // ANNOTATION.md §2 layer ④. 19 verbs now; the count lives in
+        // GRAMMAR.md's decision log rather than the spec's examples being
+        // left unparseable (R1).
+        ("annotate", .annotate),
     ]
 
     /// Input-only abbreviations and legacy synonyms (GRAMMAR.md §2).
@@ -26,6 +30,8 @@ enum Vocab {
         "center": "look at", "centre": "look at", "zoom": "look at",
         "ray": "export", "png": "export", "super": "align", "cealign": "align",
         "reresolve": "re-resolve",
+        // `note` is what a user reaches for first; it means annotate.
+        "note": "annotate", "assert": "annotate",
     ]
 
     // MARK: Entities (GRAMMAR.md §5)

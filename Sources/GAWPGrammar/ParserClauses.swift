@@ -366,7 +366,14 @@ extension Parser {
                 if let style = matchStyle() {
                     out.append(Modifier(kind: .asStyle, canonical: "as \(style)",
                                         operands: [style]))
-                } else if verb == .load {
+                } else if verb == .load || verb == .annotate {
+                    // `annotate the catalytic triad as the nucleophile elbow`.
+                    //
+                    // A NAME, not a quoted string: the lexer has no quoted
+                    // token, and controlled English reads better without
+                    // them — `call that the pocket` already works this way,
+                    // so an assertion looks like every other naming in the
+                    // language rather than like a string literal smuggled in.
                     let name = try consumeName()
                     out.append(Modifier(kind: .asName, canonical: "as \(name)",
                                         operands: [name]))

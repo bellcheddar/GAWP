@@ -6825,3 +6825,61 @@ export to .pdf for cartoon, label`.
 
 932 tests green; `ci.sh` green, checking the PDF's own bytes for vector fills
 and the absence of an image XObject.
+
+## 2026-11-19 — Task 4.8: the user's own assertion, layer ④
+
+`ANNOTATION.md` §2 on why this layer is the one that matters:
+
+> "A structural biologist's most valuable annotations are the ones they worked
+> out themselves, and no existing tool gives them anywhere to live except a
+> lab-book photo. Make them **versioned, frozen, exportable and shareable** and
+> GAWP becomes the place institutional knowledge accumulates."
+
+The other three layers are computed — DSSP, a UniProt transfer, a PROSITE hit —
+so losing one costs time. **Layer ④ cannot be recomputed by anyone.**
+
+#### So it is a verb, not a side panel
+
+§1 admits no other way for state to change, and that is exactly what buys all
+four properties at once: versioned (the script is), frozen (the binding records
+what it resolved to), exportable (the script is embedded in the figure) and
+shareable (the figure carries it). A side panel would have needed four separate
+mechanisms and would have lost the annotation the first time someone sent a PNG.
+
+```
+annotate the ligand as the nucleotide pocket
+  -> v1 · 1 residue(s): ATP355/E  [2026-11-19]
+```
+
+Then, from the PNG alone and nothing else:
+
+```
+$ gawp-cli regenerate anno.png out.png
+script    7 line(s) recovered from the figure
+annotate  annotate the ligand as the nucleotide pocket
+annotate       -> v1 · 1 residue(s): ATP355/E [2026-11-19]
+```
+
+#### The sixth duplication, and I had warned myself about it two commits ago
+
+**I wrote a whole second `AssertedAnnotation` before looking.** `GAWPData`
+already had a better one: `AssertedResidue` carries `expectedCompID` so
+renumbering is *detectable*, `AssertionVersion` carries version, author and
+date, `revise()` keeps the earlier text readable, and `AnnotationSet` is
+Codable. The model for task 4.8 was complete; only the verb and the execution
+were missing. Deleted.
+
+#### Three guards fired the moment the verb existed, and all three were right
+
+- `Verb.allCases.count == 18` → 19.
+- `ml/eval/automaton.json` went stale — and the test's failure message names
+  its own fix, `gawp-cli automaton ml/eval/automaton.json`.
+- "every canonical verb appears in some template" — `annotate` had none.
+
+Then a fourth: **`of chain {chain}` is not grammar.** I wrote it into a
+template from habit and the generator refused the corpus. `show residues 10 to
+20 of chain A` fails identically, so the fix was to use the form the language
+has rather than invent the one I assumed it had.
+
+937 tests green; `ci.sh` green, round-tripping an assertion through a figure
+every build.

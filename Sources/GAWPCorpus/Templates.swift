@@ -364,6 +364,29 @@ public enum Templates {
                      features: ["verb:slice", "mod:through"]),
             Template(id: "slice.through.chain", pattern: "slice the map through chain {chain}",
                      features: ["verb:slice", "mod:through"]),
+
+            // ANNOTATION.md §2 layer ④ — the user's own assertion.
+            //
+            // A verb with no template is a verb the corpus never exercises,
+            // and `SamplerTests` catches exactly that: "every canonical verb
+            // appears in some template". It caught `annotate` the moment the
+            // verb existed, which is the guard working rather than a chore.
+            Template(id: "annotate.ligand",
+                     pattern: "annotate the ligand as {selectionName}",
+                     features: ["verb:annotate", "mod:asName"]),
+            // `of chain {chain}` IS NOT GRAMMAR. I wrote it into this
+            // template from habit, and the generator's own guard caught it:
+            // "template annotate.residues produced an invalid target".
+            // `show residues 10 to 20 of chain A` fails identically, so the
+            // fix is to use the form the language has rather than to invent
+            // the one I assumed it had.
+            Template(id: "annotate.residues",
+                     pattern: "annotate residues {residueRange} "
+                            + "as {selectionName}",
+                     features: ["verb:annotate", "mod:asName", "sel:range"]),
+            Template(id: "annotate.chain",
+                     pattern: "annotate chain {chain} as {selectionName}",
+                     features: ["verb:annotate", "mod:asName", "sel:chain"]),
         ]
     }
 

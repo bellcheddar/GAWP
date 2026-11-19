@@ -220,6 +220,26 @@ grep -q "1 frozen binding(s) after execution" /tmp/gawp-ci-meas.log \
 # §8's HYBRID EXPORT — "cartoons are vectors". The plan reported a layer split
 # on every export since Phase 2 and there was no PDF writer at all, so this
 # checks the FILE: a real PDF, with vector paths and no image XObject.
+# TASK 4.8 — layer ④. The acceptance is "survives save/load; shareable", so
+# the annotation has to come back OUT of the figure, not merely go in.
+echo "── annotate ──"
+cat > /tmp/gawp-ci-anno.gawp <<'SCRIPT'
+load 1atp
+hide water
+show the protein as cartoon
+annotate the ligand as the nucleotide pocket
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-anno.gawp --export nature-single \
+  --out /tmp/gawp-ci-anno.png > /tmp/gawp-ci-anno.log 2>&1 \
+  || { echo "annotating export failed"; exit 1; }
+grep -q "ATP355/E" /tmp/gawp-ci-anno.log \
+  || { echo "an assertion did not freeze to a residue"; exit 1; }
+./.build/release/gawp-cli regenerate /tmp/gawp-ci-anno.png \
+  /tmp/gawp-ci-anno2.png > /tmp/gawp-ci-anno2.log 2>&1 \
+  || { echo "regeneration failed"; exit 1; }
+grep -q "annotate the ligand as the nucleotide pocket" /tmp/gawp-ci-anno2.log \
+  || { echo "the assertion did not survive the figure round trip"; exit 1; }
 echo "── vector ──"
 cat > /tmp/gawp-ci-vec.gawp <<'SCRIPT'
 load 1ubq
