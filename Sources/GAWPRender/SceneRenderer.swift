@@ -711,6 +711,42 @@ public enum SceneRenderer {
             }
         }
 
+        // COINCIDENT GEOMETRY IS REPORTED, BECAUSE IT IS AMBIGUOUS BY
+        // CONSTRUCTION.
+        //
+        // `show everything as sticks` followed by `show the protein as
+        // cartoon` draws cylinders along the same bonds the ribbon already
+        // covers. A reviewer cannot tell which is which, and neither can the
+        // author a month later.
+        //
+        // It is also the only place in the renderer that is not
+        // bit-reproducible: at a coplanar tie the rasteriser's winner varies
+        // between runs. Measured on 1ATP it is 3 bytes of 3,313,540 — one or
+        // two pixels on two scanlines of 788 — and disjoint selections are
+        // byte-identical across every run. Nothing scientific changes, but
+        // §6 promises replay gives an identical figure, so the honest thing
+        // is to name the one case where "identical" means "to within a
+        // rasterisation tie".
+        var polymerCovered = Set<Int>()
+        for (key, style) in scene.inOrder(scene.styles)
+        where Style(rawValue: style)?.group == .polymer {
+            if let sel = atoms(of: key) {
+                polymerCovered.formUnion((0..<total).filter(sel.contains))
+            }
+        }
+        if !polymerCovered.isEmpty {
+            for (key, style) in scene.inOrder(scene.styles)
+            where Style(rawValue: style)?.group == .atomic {
+                guard let sel = atoms(of: key) else { continue }
+                let both = polymerCovered.filter(sel.contains).count
+                guard both > 0 else { continue }
+                notify("overlap   \(style) on \(key) covers \(both) atoms a "
+                       + "polymer style already draws — the two are "
+                       + "coincident, and a tie between them is the one thing "
+                       + "a replay may rasterise differently")
+            }
+        }
+
         for (key, style) in scene.styles {
             guard let st = Style(rawValue: style), !st.isRenderable else {
                 continue

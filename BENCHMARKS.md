@@ -8590,3 +8590,46 @@ and "everything" is neither spelling. A **synonym** renders the canonical
 form. §5's spelling is `atoms`.
 
 1,060 tests green; `ci.sh` green; 48 Phase 4 and 21 Phase 1–3 checks.
+
+## 2026-11-19 — One pixel, and where it came from
+
+Having fixed the dictionary-order non-determinism, I looked for more of it.
+Two overlapping STYLES — `show everything as sticks` then `show the protein
+as cartoon` — gave three different images from six runs of one script.
+
+The five `scene.styles` loops are all commutative (`min`, uniform assignment),
+so none of them explained it. The semantic log was identical across ten runs,
+differing only in the output filename. The pixels were not:
+
+```
+run 2   3 of 3313540 bytes differ (0.000%), 2 of 788 rows
+```
+
+**One or two pixels.** And disjoint selections — `the protein as cartoon`,
+`the ligand as sticks` — are byte-identical across every run.
+
+So it is a rasterisation tie between COINCIDENT geometry: the cylinders run
+along the same bonds the ribbon already covers, and where they are exactly
+coplanar the winner is not stable. Not a logic bug, and nothing scientific
+changes.
+
+#### The real problem is not the pixel
+
+A cartoon with sticks drawn through it at the same coordinates is **ambiguous
+by construction**. A reviewer cannot tell which is which, and neither can the
+author a month later. That is worth saying out loud:
+
+```
+overlap   sticks on atoms covers 2934 atoms a polymer style already draws —
+          the two are coincident, and a tie between them is the one thing a
+          replay may rasterise differently
+```
+
+§6 promises replay gives an identical figure, so the honest thing is to name
+the one case where "identical" means "to within a rasterisation tie" — rather
+than leave a byte-exactness claim that is true of every figure but this shape.
+
+The measurement is what made this reportable instead of alarming: *3 bytes of
+3,313,540* is a different fact from "the figure changed".
+
+1,060 tests green; `ci.sh` green; 49 Phase 4 and 21 Phase 1–3 checks.

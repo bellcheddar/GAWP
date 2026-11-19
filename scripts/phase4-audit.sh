@@ -230,6 +230,20 @@ check 4.15 "figure owns its background" "ground    white" \
 check 4.16 "hybrid export: cartoons are vectors" "entirely vector" \
   $G run "$T/surf.gawp" --export nature-single --out "$T/4_16.pdf"
 
+# Coincident geometry is ambiguous by construction and is the one place the
+# renderer is not bit-reproducible: at a coplanar tie the rasteriser's winner
+# varies between runs (3 bytes of 3,313,540 on 1ATP). Disjoint selections are
+# byte-identical across every run.
+cat > "$T/ov.gawp" <<'S'
+load 1atp
+hide water
+show everything as sticks
+show the protein as cartoon
+export at 1200x900 as png
+S
+check 4.6  "coincident styles are reported" "already draws" \
+  $G run "$T/ov.gawp" --export nature-single --out "$T/ov.png"
+
 # §6's frozen binding must TRAVEL with the figure. `scene.script` held
 # rendered statement lines and dropped their bindings, so a figure regenerated
 # from its own provenance RECOMPUTED the measurement — breaking the guarantee
