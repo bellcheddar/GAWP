@@ -7190,3 +7190,67 @@ audit asserts that one.
 
 Every phase of `BUILD.md` is now checked by running it: **33 acceptance checks
 across four phases, all passing, every build.**
+
+## 2026-11-19 — The inventory, automated, and what it found in its first run
+
+`ReachabilityTests` is the type inventory as a test: every public type in every
+library, cross-referenced against the modules that import it.
+
+**Its first run found task 4.14's missing half.** §6 is "Materials **and**
+lighting — named, not sliders", and `Lighting` had carried five presets since
+Phase 2 with nothing reading them. I built the materials this morning and
+missed the second half, and 962 tests could not tell me.
+
+#### What the test can and cannot do, stated in it
+
+It catches a type that no other module mentions. It **cannot** catch a type
+that is mentioned and still does nothing — `ExportPlan.vectorContents` was read
+on every export, printed, and honoured by nothing. For that there is no
+substitute for running the acceptance criterion, which is what the phase audits
+do.
+
+The exemption list is where this test goes to die, so **every entry carries a
+reason** and the reasons are grouped by kind: errors thrown and caught as
+`Error`, Metal shader source, values that travel inside a public type's fields.
+`Lighting` was on that list for about an hour and came off it.
+
+#### The rig
+
+Five presets, as a view-space light rig — view space so a preset means the same
+thing however the molecule is turned. A key fixed in world space would swing
+across the subject as the camera moved, which is the opposite of what a named
+preset is for.
+
+| preset | distinct tones, clay surface |
+|---|---|
+| three point | 256 |
+| dramatic | 256, higher contrast |
+| flat | 171 |
+| ambient only | **11** |
+
+**Eleven is the correct answer**, and it is the informative one: `ambient only`
+has no directional term at all, so with no occlusion rays there is nothing to
+shade with. Turn AO on and it becomes 174 — and the result is exactly what §6
+promises for clay: *"AO only, no specular — the best material for reading shape
+and almost nobody knows to build it by hand."*
+
+Clamped at 1, and tested over 200 normals rather than one convenient direction:
+a rig that summed above one would blow out the lit side, and **the colour would
+stop meaning the property it encodes.**
+
+#### The capability is built; the sentence is not invented
+
+§6 demonstrates materials with `show the protein as cartoon in waxy deep blue`
+and gives lighting **no example at all**; §11's delta lists `lighting := …`
+without showing where it attaches. Materials prefix a colour because they
+qualify one selection's appearance; lighting is scene-level and has no such
+slot.
+
+So the rig is reachable through `--lighting` and the grammar attachment is left
+to the spec, logged in `STYLE.md`'s decision log. **This is the one §6
+capability a script cannot yet state** — which under §1 means a figure using a
+non-default rig is not fully described by its script. The default is therefore
+`three point`, so a script that says nothing gets exactly what §6 says it
+should.
+
+968 tests green; `ci.sh` green, 35 acceptance checks across four phases.

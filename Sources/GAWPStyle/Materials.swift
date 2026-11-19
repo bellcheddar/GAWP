@@ -1,4 +1,5 @@
 // Tasks 4.14 and 4.15 — tier A material approximation, and who owns the
+import simd
 // background. `STYLE.md` §6 and §7.
 //
 // `Material` and `Lighting` already exist in `Style.swift` from Phase 2, with
@@ -171,5 +172,100 @@ public struct FigureAppearance: Sendable, Equatable {
     public var isWYSIWYG: Bool {
         exportedBackground == background
             && exportedBackground != Self.appChrome
+    }
+}
+
+/// A light rig, from `STYLE.md` §6's five named presets.
+///
+/// **§6 names the presets and gives no example sentence for them**, unlike
+/// materials, which §6 demonstrates with `show the protein as cartoon in waxy
+/// deep blue`. §11's grammar delta lists `lighting := …` as a production
+/// without showing where it attaches. So the capability is built here and
+/// reached through the CLI; **the sentence form is left to the spec rather
+/// than invented**, and the question is logged in `STYLE.md`'s decision log.
+///
+/// The directions are in VIEW space, so a preset means the same thing however
+/// the molecule is turned — a key light fixed in world space would swing
+/// across the subject as the camera moved, which is the opposite of what a
+/// named preset is for.
+public struct LightRig: Sendable, Equatable {
+
+    /// Direction toward the key light.
+    public let key: SIMD3<Float>
+    public let keyIntensity: Float
+    /// Opposite side, softer: fills the shadow the key leaves.
+    public let fill: SIMD3<Float>
+    public let fillIntensity: Float
+    /// Behind, to separate the subject from the ground.
+    public let rim: SIMD3<Float>
+    public let rimIntensity: Float
+    public let ambient: Float
+
+    public init(_ preset: Lighting) {
+        // A key light OFFSET FROM THE EYE, for the reason task 4.14 found the
+        // hard way: a pure headlight puts the highlight dead centre on every
+        // curved surface, which reads as a flat disc rather than a sphere.
+        let standardKey = simd_normalize(SIMD3<Float>(-0.45, 0.55, 1.0))
+        switch preset {
+        case .threePoint:
+            // The default, and the one a figure should use unless there is a
+            // reason: key, softer fill, rim for separation.
+            self.init(key: standardKey, keyIntensity: 0.75,
+                      fill: simd_normalize(SIMD3(0.6, -0.2, 0.8)),
+                      fillIntensity: 0.25,
+                      rim: simd_normalize(SIMD3(0.1, 0.3, -1.0)),
+                      rimIntensity: 0.35, ambient: 0.2)
+        case .flat:
+            // Ambient only plus a head-on key: no modelling at all. Correct
+            // for a diagram where shape is carried by outline, wrong for
+            // anything where the reader must judge a surface.
+            self.init(key: SIMD3(0, 0, 1), keyIntensity: 0.35,
+                      fill: SIMD3(0, 0, 1), fillIntensity: 0,
+                      rim: SIMD3(0, 0, 1), rimIntensity: 0, ambient: 0.65)
+        case .rim:
+            // Strong separation, weak modelling: a silhouette treatment.
+            self.init(key: standardKey, keyIntensity: 0.35,
+                      fill: simd_normalize(SIMD3(0.6, -0.2, 0.8)),
+                      fillIntensity: 0.15,
+                      rim: simd_normalize(SIMD3(0.0, 0.2, -1.0)),
+                      rimIntensity: 0.9, ambient: 0.15)
+        case .dramatic:
+            // One hard key, almost no fill. High contrast reads well on a
+            // slide and badly in print, where the shadow goes solid black.
+            self.init(key: simd_normalize(SIMD3(-0.8, 0.5, 0.5)),
+                      keyIntensity: 1.0,
+                      fill: simd_normalize(SIMD3(0.8, -0.3, 0.5)),
+                      fillIntensity: 0.05,
+                      rim: simd_normalize(SIMD3(0.2, 0.4, -1.0)),
+                      rimIntensity: 0.3, ambient: 0.08)
+        case .ambientOnly:
+            // No directional light at all: shape comes entirely from
+            // occlusion. This is what makes `clay` legible, and it is the
+            // pairing §6 means by naming both.
+            self.init(key: SIMD3(0, 0, 1), keyIntensity: 0,
+                      fill: SIMD3(0, 0, 1), fillIntensity: 0,
+                      rim: SIMD3(0, 0, 1), rimIntensity: 0, ambient: 1.0)
+        }
+    }
+
+    init(key: SIMD3<Float>, keyIntensity: Float,
+         fill: SIMD3<Float>, fillIntensity: Float,
+         rim: SIMD3<Float>, rimIntensity: Float, ambient: Float) {
+        self.key = key; self.keyIntensity = keyIntensity
+        self.fill = fill; self.fillIntensity = fillIntensity
+        self.rim = rim; self.rimIntensity = rimIntensity
+        self.ambient = ambient
+    }
+
+    /// Lambert against the three lights plus ambient, which is what a tier A
+    /// or raymarch shader needs and what the vector exporter repeats.
+    ///
+    /// Clamped at 1: a rig whose intensities sum above one would blow out the
+    /// lit side and the colour would stop meaning the property it encodes.
+    public func intensity(normal n: SIMD3<Float>) -> Float {
+        let k = max(simd_dot(n, key), 0) * keyIntensity
+        let f = max(simd_dot(n, fill), 0) * fillIntensity
+        let r = max(simd_dot(n, rim), 0) * rimIntensity
+        return min(ambient + k + f + r, 1)
     }
 }

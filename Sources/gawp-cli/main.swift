@@ -55,6 +55,7 @@ func usage() -> Never {
       -- figures (Phase 4) --
       render <cif> <out.png> <statement…>   one-shot raster figure
       raymarch <cif> <out.png> surface by raymarching (task 4.1)
+                               --material/--lighting name a §6 preset
       pathtrace <cif> <out.png>  tier C path trace (task 4.13)
       density <cif> <out.png>  Gaussian density map and contour (task 4.3)
       omit <cif> <out.png>     omit-map difference contours (task 4.5)
@@ -1069,10 +1070,25 @@ do {
         // seen rather than argued about.
         let materialName = flagValue("--material") ?? "matte"
         let material = Material(rawValue: materialName) ?? .matte
+        // §6's lighting preset, named on the command line for the same
+        // reason the material is: so the difference can be SEEN rather than
+        // argued about. Three point is §6's own default.
+        let lightingName = flagValue("--lighting") ?? "three point"
+        guard let lighting = Lighting(rawValue: lightingName) else {
+            // LOUD. A misspelled preset silently falling back to the default
+            // would produce a figure that looks fine and is not the one asked
+            // for, which is the whole class of error §6's named presets exist
+            // to remove.
+            let names = Lighting.allCases.map(\.rawValue)
+            print("unknown lighting '\(lightingName)'; §6 names: "
+                  + names.joined(separator: ", "), to: &stdErr)
+            exit(2)
+        }
         let frame = try r.renderSurface(march, camera: cam,
                                         width: 900, height: 700,
                                         occlusionRays: rays, samples: shots,
-                                        material: material)
+                                        material: material,
+                                        lighting: lighting)
         // "0 rays" WAS TRUE AND READ AS FALSE.
         //
         // `rays` counts AMBIENT-OCCLUSION rays, which default to none — so a

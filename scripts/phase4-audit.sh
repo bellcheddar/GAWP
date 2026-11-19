@@ -104,6 +104,12 @@ export at 1200x900 as png
 S
 check 4.14 "materials reach the shader" "wrote" \
   $G run "$T/mat.gawp" --export nature-single --out "$T/4_14.png"
+# 4.14 is "materials AND lighting presets". The lighting half was missed until
+# an automated reachability inventory named the type.
+check 4.14 "a §6 lighting preset reaches the shader" "AO rays" \
+  $G raymarch fixtures/cif/1crn.cif "$T/4_14b.png" --lighting dramatic
+check 4.14 "an unknown preset is refused, not defaulted" "§6 names" \
+  $G raymarch fixtures/cif/1crn.cif "$T/4_14c.png" --lighting cinematic
 
 check 4.15 "figure owns its background" "white" \
   $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15.png"

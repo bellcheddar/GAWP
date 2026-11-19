@@ -314,6 +314,9 @@ public final class ImpostorRenderer {
                               signed: DifferenceContours? = nil,
                               sigma: Float = 1,
                               material: Material = .matte,
+                              /// §6's lighting preset; three point is its own
+                              /// default.
+                              lighting: Lighting = .threePoint,
                               tint: SIMD3<Float> = SIMD3(0.72, 0.74, 0.78))
         throws -> Frame {
         var sum = [Float](repeating: 0, count: width * height * 4)
@@ -366,7 +369,8 @@ public final class ImpostorRenderer {
                                                sampleIndex: i,
                                                isDensity: isDensity,
                                                colour: tint,
-                                               material: material))
+                                               material: material,
+                                               lighting: lighting))
             }
             enc.endEncoding()
             cmd.commit()

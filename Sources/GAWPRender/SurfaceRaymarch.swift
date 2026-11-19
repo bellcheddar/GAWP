@@ -78,6 +78,8 @@ public final class SurfaceRaymarch {
         /// `in waxy deep blue` form the grammar gained specifically to say
         /// otherwise.
         public var material: Material = .matte
+        /// §6's lighting preset. Three point is the default, as §6 says.
+        public var lighting: Lighting = .threePoint
         /// Which accumulation sample this is, so the secondary rays differ
         /// between frames instead of repeating the same pattern.
         public var sampleIndex: Int = 0
@@ -88,7 +90,8 @@ public final class SurfaceRaymarch {
                     isDensity: Bool = false,
                     colour: SIMD3<Float> = SIMD3(0.72, 0.74, 0.78),
                     negate: Bool = false,
-                    material: Material = .matte) {
+                    material: Material = .matte,
+                    lighting: Lighting = .threePoint) {
             self.isoLevel = isoLevel
             self.carveDistance = carveDistance
             self.opacity = opacity
@@ -99,6 +102,7 @@ public final class SurfaceRaymarch {
             self.colour = colour
             self.negate = negate
             self.material = material
+            self.lighting = lighting
         }
     }
 
@@ -113,6 +117,16 @@ public final class SurfaceRaymarch {
         var secondary: SIMD4<Float>   // occlusionRays, sampleIndex, density, negate
         var tint: SIMD4<Float>        // rgb, unused
         var surface: SIMD4<Float>     // specExponent, specStrength, ssao, posterise
+        /// §6's LIGHT RIG, in view space.
+        ///
+        /// View space so a preset means the same thing however the molecule
+        /// is turned — a key fixed in world space would swing across the
+        /// subject as the camera moved, which is the opposite of what a named
+        /// preset is for.
+        var keyLight: SIMD4<Float>    // xyz direction, w intensity
+        var fillLight: SIMD4<Float>
+        var rimLight: SIMD4<Float>    // w intensity; ambient in `surface2.x`
+        var ambient: SIMD4<Float>     // x ambient, yzw spare
     }
 
     private let device: MTLDevice
@@ -257,6 +271,9 @@ public final class SurfaceRaymarch {
         let aspect = Float(width) / Float(max(height, 1))
         let vp = camera.viewProjection(aspect: aspect)
         let e = camera.eye
+        // The rig in VIEW space, so a preset means the same thing however
+        // the molecule is turned.
+        let rig = LightRig(u.lighting)
         var s = ShaderUniforms(
             viewProjection: vp,
             inverseViewProjection: vp.inverse,
@@ -276,7 +293,11 @@ public final class SurfaceRaymarch {
                 let a = TierAAppearance(approximating: u.material)
                 return SIMD4(a.specularExponent, a.specularStrength,
                              a.ssaoWeight, a.posterise ? 1 : 0)
-            }())
+            }(),
+            keyLight: SIMD4(rig.key, rig.keyIntensity),
+            fillLight: SIMD4(rig.fill, rig.fillIntensity),
+            rimLight: SIMD4(rig.rim, rig.rimIntensity),
+            ambient: SIMD4(rig.ambient, 0, 0, 0))
         enc.setRenderPipelineState(pipeline)
         enc.setDepthStencilState(depthState)
         enc.setVertexBytes(&s, length: MemoryLayout<ShaderUniforms>.stride,
@@ -302,6 +323,10 @@ public final class SurfaceRaymarch {
         float4 secondary;   // occlusionRays, sampleIndex, density, negate
         float4 tint;        // rgb
         float4 surface;     // specExponent, specStrength, ssao, posterise
+        float4 keyLight;    // xyz direction (view space), w intensity
+        float4 fillLight;
+        float4 rimLight;
+        float4 ambient;     // x
     };
 
     struct VOut { float4 position [[position]]; float2 ndc; };
@@ -490,12 +515,26 @@ public final class SurfaceRaymarch {
         // Offset up and to the left, which is where a reader's visual system
         // expects light to come from and where every molecular viewer puts
         // it.
-        float3 key = normalize(toEye + float3(-0.45, 0.55, 0.0));
+        // §6's RIG, three lights and an ambient term, replacing the single
+        // hard-coded key. `Lighting` has carried five presets since Phase 2
+        // and nothing read it — task 4.14 is "materials AND lighting", and I
+        // built the materials and missed the second half until an automated
+        // reachability inventory named the type.
+        float3 key = normalize(u.keyLight.xyz);
+        float3 fill = normalize(u.fillLight.xyz);
+        float3 rimDir = normalize(u.rimLight.xyz);
         // Not `h` (the voxel step, above) and not `half` (a Metal type).
         float3 halfway = normalize(toEye + key);
         float spec = pow(max(dot(n, halfway), 0.0), max(u.surface.x, 1.0))
-                   * u.surface.y;
-        float diffuse = 0.25 + 0.75 * lambert;
+                   * u.surface.y * u.keyLight.w;
+        // Clamped at 1: a rig whose intensities summed above one would blow
+        // out the lit side, and the colour would stop meaning the property it
+        // encodes.
+        float diffuse = min(u.ambient.x
+                            + max(dot(n, key), 0.0) * u.keyLight.w
+                            + max(dot(n, fill), 0.0) * u.fillLight.w
+                            + max(dot(n, rimDir), 0.0) * u.rimLight.w,
+                            1.0);
         if (u.surface.w > 0.5) {
             // Four bands, which is what a toon shader is: the quantisation
             // IS the style, so it happens before the specular is added and

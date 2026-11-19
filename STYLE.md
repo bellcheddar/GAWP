@@ -283,6 +283,7 @@ the whole list**, because they fix published-figure errors rather than appearanc
 | 2026-11-17 | Predicted models default to colour-by-pLDDT |
 | 2026-11-17 | Element colouring: carbon takes the object's theme colour, never fixed green |
 | 2026-11-17 | Materials and lighting are named presets, not slider sets |
+| 2026-11-19 | **Lighting presets are built and reachable; their SENTENCE FORM is still unspecified.** §6 demonstrates materials with `show the protein as cartoon in waxy deep blue` and gives lighting no example at all, and §11's delta lists `lighting := …` without showing where it attaches. Materials prefix a colour because they qualify one selection's appearance; lighting is scene-level and has no such slot. Rather than invent a sentence, the five presets are implemented as a view-space light rig and reached through `--lighting`; the grammar attachment is left to the spec. **This is the one §6 capability a script cannot yet state**, which under §1 means a figure using a non-default rig is not fully described by its script — so the default is `three point` and a script that says nothing gets exactly what §6 says it should. |
 | 2026-11-17 | The figure owns its background, independent of app chrome |
 | 2026-11-17 | Export enforces a minimum legible type size |
 | 2026-11-17 | Hybrid vector/raster export; cartoons are vectors |
