@@ -727,7 +727,23 @@ public struct SelectionEngine {
                     + "for any multi-model file")
             }
 
-        case .when, .byProperty:
+        case .when:
+            // §12's example is `select frames when the pocket is open`, with
+            // a frozen binding reading `[frozen, pocket-CNN v1.2]`. The
+            // condition names a CLASSIFIER, and v1 ships none — so the
+            // refusal names that rather than "needs data", which sent a user
+            // looking for a file.
+            let cond = f.operands.first ?? f.canonical
+            throw SelectionError.resultInAnotherStructure(
+                "when \(cond): a `when` condition is answered by a trained "
+                + "classifier over a trajectory — §12's own example freezes "
+                + "`[frozen, pocket-CNN v1.2]` into the script — and v1 "
+                + "ships no classifier and reads no trajectory. What a "
+                + "single structure can answer is in §5.1's filter list: "
+                + "`buried`, `exposed`, `within N Å of X`, "
+                + "`with SASA above N`.")
+
+        case .byProperty:
             throw SelectionError.unsupportedFilter(f.canonical)
         }
     }

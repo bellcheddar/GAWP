@@ -264,3 +264,60 @@ struct EnsembleRankingTests {
         #expect(seen.count == 5, "\(why)")
     }
 }
+
+@Suite("§5.1's `when` condition, delimited")
+struct WhenFilterTests {
+
+    /// **`when` ate the rest of the statement.**
+    ///
+    /// `while !done { words.append(…) }` consumed everything to the end, so
+    /// `show residues when the pocket is open AS STICKS` put `as sticks`
+    /// inside the condition. The statement then had no style, drew nothing,
+    /// and said nothing — the one combination R2 forbids outright.
+    ///
+    /// §12's example is `select frames when the pocket is open` with nothing
+    /// after it, which is why greedy consumption looked correct for as long
+    /// as nobody wrote a style on the same line.
+    @Test("a style after a when condition survives")
+    func styleSurvives() throws {
+        let st = try Canon.parse(
+            "show residues when the pocket is open as sticks")
+        let f = try #require(st.object?.nounPhrase?.filters
+            .first { $0.kind == .when })
+        #expect(f.operands.first == "the pocket is open", "\(f.operands)")
+        // The style must be a MODIFIER, not part of the condition.
+        let style = st.modifiers.first { $0.kind == .asStyle }
+        #expect(style?.operands.first == "sticks",
+                "the style was eaten: \(st.modifiers)")
+        // And it round-trips.
+        #expect(st.render()
+                == "show residues when the pocket is open as sticks",
+                "\(st.render())")
+    }
+
+    /// `when` with nothing after it is incomplete, not a condition of zero
+    /// words — which would have matched everything.
+    @Test("a bare when is refused")
+    func bareWhenRefused() {
+        #expect(throws: (any Error).self) {
+            _ = try Canon.parse("show residues when")
+        }
+    }
+
+    /// The refusal names a CLASSIFIER, because the condition names one. The
+    /// generic "needs data GAWP has not computed yet" sent a user looking
+    /// for a file.
+    @Test("the refusal names the classifier and what does work")
+    func refusalNamesClassifier() throws {
+        let s = try ResidueListTests.structure("1ubq")
+        let engine = SelectionEngine(structure: s)
+        var thrown: Error?
+        do {
+            _ = try engine.resolve(Canon.parse(
+                "select residues when the pocket is open").object!)
+        } catch { thrown = error }
+        let m = "\(thrown.map { "\($0)" } ?? "no error")"
+        #expect(m.contains("classifier"), "\(m)")
+        #expect(m.contains("buried"), "it does not name what works: \(m)")
+    }
+}

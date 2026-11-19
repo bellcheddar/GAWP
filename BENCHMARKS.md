@@ -9674,3 +9674,48 @@ two runs of one script must not disagree about which five residues the figure
 shows. Four runs agree.
 
 1,095 tests green; `ci.sh` green; 66 Phase 4 and 49 Phase 1–3 checks.
+
+## 2026-11-19 — `when` ate the rest of the statement
+
+The last of §5.1's nineteen filter forms. `residues when the pocket is open`
+produced **no output at all** — and the cause was not the unimplemented
+classifier:
+
+```
+show residues when the pocket is open as sticks
+  object  residues when the pocket is open as sticks
+  filter  when the pocket is open as sticks
+```
+
+`while !done { words.append(…) }` consumed everything to the end of the
+statement, so **`as sticks` went inside the condition.** The statement then had
+no style, drew nothing, and said nothing — the one combination R2 forbids
+outright.
+
+§12's example is `select frames when the pocket is open`, with nothing after
+it, which is why greedy consumption looked correct for as long as nobody wrote
+a style on the same line.
+
+The condition cannot be parsed — it names a classifier GAWP does not have — so
+it can only be **delimited**: five words can follow a noun phrase (`as`, `in`,
+`with`, `at`, `by`), and the condition stops at any of them. A bare `when` is
+now refused as incomplete rather than becoming a condition of zero words,
+which would have matched everything.
+
+#### And the refusal names a classifier, because the condition names one
+
+```
+when the pocket is open: a `when` condition is answered by a trained
+classifier over a trajectory — §12's own example freezes
+`[frozen, pocket-CNN v1.2]` into the script — and v1 ships no classifier and
+reads no trajectory. What a single structure can answer is in §5.1's filter
+list: `buried`, `exposed`, `within N Å of X`, `with SASA above N`.
+```
+
+The generic *"needs data GAWP has not computed yet"* sent a user looking for a
+file. §12 says exactly what answers this, and the refusal can quote it.
+
+**§5.1's filter list is now fully accounted for**: eighteen resolve, and
+`when` refuses for a reason the spec itself states.
+
+1,098 tests green; `ci.sh` green; 66 Phase 4 and 51 Phase 1–3 checks.

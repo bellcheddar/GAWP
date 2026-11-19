@@ -337,6 +337,23 @@ S
 check 1.3  "a residue not in the file is refused" "nothing in this structure" \
   $G run "$T/rbad.gawp" --export nature-single --out "$T/rbad.png"
 
+# `when` ATE THE REST OF THE STATEMENT: 'show residues when the pocket is open
+# AS STICKS' put `as sticks` inside the condition, so the statement had no
+# style, drew nothing, and said nothing.
+cat > "$T/when.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+show residues when the pocket is open as sticks
+export at 900x700 as png
+S
+check 1.3  "a when condition does not eat the style" "classifier" \
+  $G run "$T/when.gawp" --export nature-single --out "$T/when.png"
+
+check 1.3  "a when condition round-trips with its style" \
+  "show residues when the pocket is open as sticks" \
+  $G canon "show residues when the pocket is open as sticks"
+
 # `the top 5 residues by B-factor` refused as a vague term while naming the
 # property in the same statement: SelectionEngine.rankingProperty exists and
 # `gawp-cli select` set it, so the SUBCOMMAND answered and a script could not.

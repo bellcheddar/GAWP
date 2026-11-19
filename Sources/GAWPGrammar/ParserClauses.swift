@@ -386,8 +386,30 @@ extension Parser {
 
         case "when":
             i += 1
+            // STOPS AT A MODIFIER, rather than eating the statement.
+            //
+            // `while !done { words.append(…) }` consumed everything to the
+            // end, so `show residues when the pocket is open AS STICKS` put
+            // `as sticks` inside the condition. The statement then had no
+            // style, drew nothing, and said nothing — the one combination R2
+            // forbids outright.
+            //
+            // §12's example is `select frames when the pocket is open`, with
+            // nothing after it, which is why greedy consumption looked
+            // correct for as long as nobody wrote a style on the same line.
+            //
+            // The condition is free text — it names a classifier GAWP does
+            // not have — so it cannot be parsed, only delimited. These five
+            // words are the ones that can follow a noun phrase.
+            let stops: Set<String> = ["as", "in", "with", "at", "by"]
             var words: [String] = []
-            while !done { words.append(try advance().raw) }
+            while !done, let c = cur, !stops.contains(c.lower) {
+                words.append(try advance().raw)
+            }
+            guard !words.isEmpty else {
+                throw GrammarError.expected("a condition after \"when\"",
+                                            got: cur?.raw ?? "end")
+            }
             let cond = words.joined(separator: " ")
             return Filter(kind: .when, negated: negated,
                           canonical: "when \(cond)", operands: [cond])
