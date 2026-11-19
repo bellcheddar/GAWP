@@ -135,3 +135,45 @@ struct FlagCheckTests {
                 "the suggestion is unbounded and will propose nonsense")
     }
 }
+
+@Suite("run says when it does something other than asked")
+struct RunHonestyTests {
+
+    /// **`run script.gawp --out figure.png` exited 0 and wrote nothing.**
+    ///
+    /// A user naming an output path and getting silent success is the same
+    /// shape as `render` dropping statements: the command agreed and did not
+    /// do it.
+    ///
+    /// Refused rather than defaulting to a preset, because the preset decides
+    /// the physical width and dpi of a figure someone will submit to a
+    /// journal — choosing one for them is exactly the invisible decision §8
+    /// exists to prevent.
+    @Test("--out without --export is refused with the command to use")
+    func outWithoutExportRefuses() throws {
+        let src = try CLIUsageTests.main()
+        #expect(src.contains("--out names a file but no --export preset"),
+                "--out alone writes nothing, silently, again")
+        #expect(src.contains("GAWP will not choose one for you"),
+                "the refusal does not say why it will not guess")
+    }
+
+    /// **`export at 1200x900` is `GRAMMAR.md` §12.1's own worked example**,
+    /// and with a preset the figure came out 1051×788 with nothing said.
+    ///
+    /// The preset is the right winner — it is what the journal requires — but
+    /// §1 makes the script the state. A script saying one size and a file
+    /// being another has to be stated, or the script has stopped describing
+    /// the figure.
+    @Test("a preset overriding the script's size is reported")
+    func sizeOverrideIsReported() throws {
+        let src = try CLIUsageTests.main()
+        #expect(src.contains("the script asks for"),
+                "the preset silently overrides the script's size")
+        // Matched on a fragment that survives the source's line wrapping —
+        // the message is split across two string literals, so the full
+        // sentence never appears contiguously in the file.
+        #expect(src.contains("wins, because it is what the journal requires"),
+                "the override is reported without saying which wins or why")
+    }
+}

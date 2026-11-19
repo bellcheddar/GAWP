@@ -7529,3 +7529,46 @@ separately. **Each was caught by running it** — which is the same lesson the
 features taught.
 
 981 tests green; `ci.sh` green.
+
+## 2026-11-19 — Two more silent agreements
+
+**`run script.gawp --out figure.png` exited 0 and wrote nothing.**
+
+No preset, no file, no message. A user naming an output path and getting silent
+success is the same shape as `render` dropping statements an hour earlier: the
+command agreed and did not do it.
+
+Refused now, rather than defaulting to a preset — the preset decides the
+physical width and dpi of a figure someone will submit to a journal, and
+choosing one for them is exactly the invisible decision §8 exists to prevent.
+
+#### And the preset overrode the script's size without saying so
+
+`export at 1200x900` is `GRAMMAR.md` §12.1's **own worked example**. With a
+preset the figure came out 1051×788 and nothing mentioned the difference.
+
+The preset is the right winner — it is what the journal requires — but §1 makes
+the script the state, so a script saying one size and a file being another has
+to be stated, or the script has stopped describing the figure:
+
+```
+export    Nature single column · 89 mm · 300 dpi · 1051 px
+          the script asks for 1200x900; the preset wins, because it is
+          what the journal requires
+```
+
+#### The presets themselves check out
+
+| preset | width | against the journal |
+|---|---|---|
+| Nature single / double | 89 / 183 mm | correct |
+| Science single | 55 mm | correct |
+| PNAS single | 87 mm | correct |
+| ACS single | 83 mm | 3.25 in |
+| poster | 841 mm | A0 width |
+
+And the written files match: 1051×788 at 300 dpi for Nature single, 4967×3725
+at 150 for the poster, with the dpi in the PNG's own `pHYs` chunk rather than
+only in the plan.
+
+983 tests green; `ci.sh` green.

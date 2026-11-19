@@ -181,6 +181,31 @@ do {
         // illegible, because §8's whole argument is that a 4 pt label is
         // wasted work and a warning clicked through at the end of an
         // afternoon is barely better than no check.
+        // `--out` WITHOUT `--export` WROTE NOTHING AND SAID NOTHING.
+        //
+        // `run script.gawp --out figure.png` exited 0 and produced no file. A
+        // user naming an output path and getting silent success is the same
+        // shape as the dropped statements: the command agreed and did not do
+        // it.
+        //
+        // Refused rather than guessing a preset, because the preset decides
+        // the physical size and dpi of a figure someone will submit — picking
+        // one for them is exactly the kind of invisible decision §8 exists to
+        // stop.
+        if rest.contains("--out"), !rest.contains("--export") {
+            print("""
+                --out names a file but no --export preset was given, so there \
+                is nothing to write it from.
+
+                  gawp-cli run \(path) --export nature-single-column \
+                --out <file>
+
+                The preset decides the figure's physical width and dpi, so \
+                GAWP will not choose one for you.
+                """, to: &stdErr)
+            exit(2)
+        }
+
         if let i = rest.firstIndex(of: "--export") {
             guard i + 1 < rest.count,
                   let preset = JournalPreset.allCases.first(where: {
@@ -230,6 +255,21 @@ do {
             print("export    \(preset.rawValue) · "
                   + "\(Int(preset.widthMillimetres)) mm · \(plan.dpi) dpi · "
                   + "\(plan.pixelWidth) px")
+            // THE SCRIPT ASKED FOR A SIZE AND THE PRESET OVERRODE IT.
+            //
+            // `export at 1200x900` is GRAMMAR.md §12.1's own worked example,
+            // and with a preset the figure came out 1051×788 with nothing
+            // said. The preset is the right winner — it is what a journal
+            // requires — but §1 makes the script the state, so a script
+            // saying one size and a file being another has to be stated.
+            if let sized = script.statements.first(where: { st in
+                st.verb == .export && st.modifiers.contains { $0.kind == .atSize }
+            }), let asked = sized.modifiers
+                .first(where: { $0.kind == .atSize })?.operands.first,
+               !asked.hasPrefix("\(plan.pixelWidth)x") {
+                print("          the script asks for \(asked); the preset "
+                      + "wins, because it is what the journal requires")
+            }
             print("ground    \(figure.background) "
                   + "(app chrome \(FigureAppearance.appChrome), not exported)")
             // WHAT THE CONTAINER CAN CARRY, not what this figure contains.
