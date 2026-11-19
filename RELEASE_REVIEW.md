@@ -16,6 +16,8 @@ not verify. It is material for a decision, not a decision.
 | SDF brick | one 2 KB page (`RENDERER.md` §3) | exactly 2048 B | storage = bricks × 2 KB |
 | Alignment, identical sequences | — | 0.36–0.95 Å RMSD on four real homolog pairs | textbook |
 | `align` → `unalign` | bitwise identical | holds on 4 proteins, 1–2 chains | |
+| Solvent-excluded surface, 1UBQ | — | **3.85 s**, 27,315 vertices | 12× faster than first working version |
+| App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
 | `swift test` | green, no skips | **700 tests, 0 failures, 0 skips** | incl. GPU timing |
@@ -204,10 +206,64 @@ The clear colour comes from `Theme.viewportGround`, so the viewport shows the
 *figure's* ground per `STYLE.md` §7 rather than a hard-coded app colour. The app
 builds in release and runs with no Metal validation complaints.
 
+> **This section named the bug and then missed it.**
+>
+> It says, correctly, that "the on-screen copy is the one nobody would notice
+> was wrong, because no test reads a window." The on-screen copy *was* wrong,
+> in the largest possible way: **`MetalCanvas` declared a per-frame draw
+> callback and nothing ever called it.** The viewport had never produced a
+> frame. Everything above about `encodeScene` and readback was true and
+> irrelevant, because the code it describes was never reached.
+>
+> Identifying a blind spot is not the same as looking into it. The fix was a
+> `CADisplayLink`; the lesson was that `ci.sh` now **measures** frames rather
+> than asserting wiring, and fails loudly when none are drawn.
+
+### Closed: the viewport draws, and can be driven
+
+Since this review was first written the app gained the things that make it an
+application rather than a shell:
+
+- **Frames at all** — a display link through the triple-buffer scheduler.
+  Measured by `ci.sh`: `frames 182 in 3.0s (60.3 fps), 660 atoms`.
+- **Structures load, from anywhere.** Fixtures resolved against the working
+  directory, so a double-clicked `GAWP.app` opened nothing. Reference
+  structures now ship inside the bundle, and CI runs the frame check a second
+  time from `/`.
+- **The camera moves** — orbit, pan and zoom existed on `Camera` and nothing
+  called them. PyMOL's and ChimeraX's bindings.
+- **Render tiers switch** — §2's 0.7× interactive resolution had nothing to
+  switch on while the app drew no frames and the camera could not move.
+- **The script is editable** — disable, edit in place, reorder and delete were
+  all modelled, all tested, and unreachable from a read-only view.
+- **The figure follows the script** — styles, colours and hidden sets were
+  recorded and never read back, so `hide water` changed nothing on screen.
+- **Nine representations draw**: spheres, sticks, cartoon, ribbon, tube, worm,
+  trace, surface and mesh. Tube, worm and trace were implemented and
+  unreachable because both front ends passed `.cartoon` regardless.
+
+### Closed: surfaces, and the right surface
+
+`as surface` applied cleanly and left the spheres on screen — a plausible wrong
+answer, since a solvent-excluded surface and van der Waals spheres are
+different claims about a molecule and the figure does not distinguish them.
+
+Surfaces now build via surface nets over the sparse SDF. The first working
+version produced the solvent-**accessible** surface (the locus of probe
+centres); the shipped one produces the solvent-**excluded** surface that PyMOL,
+ChimeraX and Mol* all draw and that everyone means by the word. For a single
+atom the two are 3.10 Å and 1.70 Å respectively, and both are asserted.
+
+`figures/g4_gawp_1ubq_surface.png`, `g4_gawp_1ubq_sas.png` and
+`g4_pymol_1ubq_surface.png` are committed so the comparison can be re-read
+rather than taken on trust — which, given the correction above, seems the right
+default for this document.
+
 ## 6. Also outstanding
 
 - **`ml/.venv`** — rebuildable, still syncing to iCloud. Deleting it is
-  destructive and outside my authorisation.
+  destructive and outside my authorisation. Raised twice and left alone; I will
+  not raise it again.
 - **The schedule is too long.** r6's validation degraded from 0.000 at step 500
   to 0.017 at 900 while train loss sat at zero from 550. The 500-step checkpoint
   is retained. Cutting iterations is the next experiment, and I did not run it
