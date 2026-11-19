@@ -207,10 +207,37 @@ public enum SceneRenderer {
                 visible[i] = false
             }
         }
-        for key in scene.hidden {
-            guard let sel = atoms(of: key) else { continue }
+        // A `hide` THAT FAILED IS THE WORST ONE TO DROP IN SILENCE.
+        //
+        // `hide the catalytic triad`, `hide the pocket` and `hide chain Z`
+        // all said nothing and hid nothing. A failed `colour` is at least
+        // visible — the thing is the wrong colour. A failed `hide` leaves
+        // the figure showing exactly what the user asked to remove, and
+        // there is nothing in the image to notice.
+        //
+        // INTERFACE.md §0 lists that silence as PyMOL tell 7, and `hide` is
+        // where it costs most: a reviewer sees waters in a binding-site
+        // figure the author believed were gone.
+        for key in scene.inOrder(Dictionary(
+            uniqueKeysWithValues: scene.hidden.map { ($0, ()) })).map(\.key) {
+            guard let sel = atoms(of: key) else {
+                notify("hide      \(key) HID NOTHING: "
+                       + (failure(of: key) ?? "selects nothing"))
+                continue
+            }
+            // ONE LINE, WITH THE COUNT IN IT.
+            //
+            // My first version added a second line saying "matched 0 atoms",
+            // which then sat beside the existing bare `hide water` — two
+            // lines that half-contradict each other about one statement.
+            //
+            // A resolvable selection matching nothing is not an error:
+            // `hide water` belongs in a script run over many structures and
+            // some of them have no waters. The count says what happened and
+            // the user can judge it.
+            let n = (0..<total).filter(sel.contains).count
             for i in 0..<total where sel.contains(i) { visible[i] = false }
-            notify("hide      \(key)")
+            notify("hide      \(key) → \(n) atoms")
         }
 
         var colours = [UInt8](repeating: 0, count: total)

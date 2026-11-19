@@ -113,6 +113,30 @@ S
 check 1.7  "a frozen measurement replays, not recomputes" "99 bonds" \
   $G run "$T/frozen.gawp" --export nature-single --out "$T/frozen.png"
 
+# A `hide` THAT FAILED IS THE WORST ONE TO DROP IN SILENCE. A failed `colour`
+# is at least visible — the thing is the wrong colour. A failed `hide` leaves
+# the figure showing exactly what the user asked to remove, and there is
+# nothing in the image to notice.
+cat > "$T/hide.gawp" <<'S'
+load 1ubq
+hide the catalytic triad
+show the protein as cartoon
+export at 900x700 as png
+S
+check 1.4  "a hide that resolved nothing says so" "HID NOTHING" \
+  $G run "$T/hide.gawp" --export nature-single --out "$T/hide.png"
+
+# And a resolvable selection matching nothing reports a COUNT, not an error:
+# `hide water` belongs in a script run over many structures, and 1CRN has none.
+cat > "$T/hide0.gawp" <<'S'
+load 1crn
+hide water
+show the protein as cartoon
+export at 900x700 as png
+S
+check 1.4  "hide reports how many atoms it hid" "water → 0 atoms" \
+  $G run "$T/hide0.gawp" --export nature-single --out "$T/hide0.png"
+
 # R1 — THE EXAMPLES WIN. Every committed script must parse, and three of the
 # four cannot RUN: `comparison`, `triage` and `petase_md` load the spec's
 # placeholder names (`7xyz`, `1abc`, `boltz_run_7/*.cif`, `petase.pdb`), which

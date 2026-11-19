@@ -91,3 +91,52 @@ struct RenderOrderTests {
         }
     }
 }
+
+@Suite("A hide that failed is the worst one to drop")
+struct HideHonestyTests {
+
+    /// **`hide the catalytic triad` said nothing and hid nothing.**
+    ///
+    /// A failed `colour` is at least visible — the thing is the wrong colour.
+    /// A failed `hide` leaves the figure showing exactly what the user asked
+    /// to remove, and there is nothing in the image to notice. A reviewer
+    /// sees waters in a binding-site figure the author believed were gone.
+    ///
+    /// INTERFACE.md §0 lists that silence as PyMOL tell 7, and `hide` is
+    /// where it costs most.
+    @Test("the render path reports a hide that resolved nothing")
+    func failedHideIsLoud() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let src = try String(
+            contentsOf: root.appendingPathComponent(
+                "Sources/GAWPRender/SceneRenderer.swift"), encoding: .utf8)
+        #expect(src.contains("HID NOTHING"),
+                "a hide that resolves nothing is silent again")
+        // And the count travels with the success case, so a resolvable
+        // selection matching nothing is reported as a number rather than as
+        // an error — `hide water` belongs in a script run over many
+        // structures and some have no waters.
+        #expect(src.contains("hide      \\(key) → \\(n) atoms"),
+                "the hide report lost its count")
+    }
+
+    /// My first version printed "matched 0 atoms" on its own line, which then
+    /// sat beside the existing bare `hide water` — two lines half
+    /// contradicting each other about one statement.
+    @Test("one line per hide, not two")
+    func oneLinePerHide() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let src = try String(
+            contentsOf: root.appendingPathComponent(
+                "Sources/GAWPRender/SceneRenderer.swift"), encoding: .utf8)
+        let code = src.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+        #expect(!code.contains("matched 0 atoms"),
+                "the duplicate zero-match line is back")
+    }
+}

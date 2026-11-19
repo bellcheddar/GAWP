@@ -8769,3 +8769,48 @@ wire-up. Task 4.4's own acceptance (*"`FWT/PHWT` detected and recorded"*) is
 met, and now met from a script.
 
 1,064 tests green; `ci.sh` green; 54 Phase 4 and 26 Phase 1–3 checks.
+
+## 2026-11-19 — The fourth silent `continue`, and the one that cost most
+
+Three `guard let sel = atoms(of: key) else { continue }` of the same shape
+turned up today by accident — the colour ramp, the surface mesh, and the
+coincident-geometry check. So I swept for the rest instead of waiting to trip
+over the fourth.
+
+Five remained. Four are harmless: duplicate visibility passes and count
+loops whose keys the main style loop already reports. **The fifth was
+`scene.hidden`.**
+
+```
+hide the pocket            → nothing at all
+hide the catalytic triad   → nothing at all
+hide chain Z               → nothing at all
+```
+
+A failed `colour` is at least visible — the thing is the wrong colour. **A
+failed `hide` leaves the figure showing exactly what the user asked to
+remove, and there is nothing in the image to notice.** INTERFACE.md §0 calls
+that silence PyMOL tell 7, and `hide` is where it costs most: a reviewer sees
+waters in a binding-site figure the author believed were gone.
+
+All three are loud now, and `the catalytic triad` gets §6's full answer —
+that GAWP has no resolver, *not* that this structure lacks one.
+
+#### And my first fix printed two lines that disagreed
+
+I added `matched 0 atoms — nothing was hidden`, which then sat beside the
+existing bare `hide water`. Two lines about one statement, half
+contradicting each other.
+
+A resolvable selection matching nothing is **not an error**: `hide water`
+belongs in a script run across many structures and some have no waters. One
+line now carries the count and lets the reader judge:
+
+```
+1crn   hide      water → 0 atoms
+1ubq   hide      water → 58 atoms
+```
+
+58 is right — 1UBQ has 58 ordered waters, one oxygen each.
+
+1,066 tests green; `ci.sh` green; 54 Phase 4 and 28 Phase 1–3 checks.
