@@ -8520,3 +8520,73 @@ pass instead of three.
 return wearing different clothes.**
 
 1,057 tests green; `ci.sh` green; the app bundles.
+
+## 2026-11-19 — The same script gave two different figures
+
+The worst defect in this session, and it came out of a fixture I built for
+something else.
+
+§5 says a predicted model opens coloured by pLDDT. There was no way to test
+it: R7 forbids network access and `alphafold.ebi.ac.uk` returns 403 to us. So
+I generated `fixtures/cif/synth-pred.cif` — an ideal 40-residue poly-alanine
+helix with pLDDT in the B-factor column spanning all four AlphaFold bands, and
+**no `exptl` block**, which is the marker that a file was computed rather than
+measured. The default fires correctly end to end.
+
+#### The report said "auto-scaled" about fixed bands
+
+`colour by pLDDT → 4 distinct over 200 atoms auto-scaled`. The banding is at
+AlphaFold's own cut points — STYLE.md §4: *"read instantly by everyone;
+deviating is harmful"* — so the behaviour was right and the sentence was
+false. A reader told the bands were scaled to this file would be right to
+distrust them against another figure, and wrong.
+
+`categorical` listed only chain and element. Four kinds now, each saying what
+it is: categorical, banded at named cut points, positional, and continuous
+(auto-scaled or frozen). Hydrophobicity was also mislabelled — Kyte–Doolittle
+bands at ±1.5 are fixed too.
+
+#### Then `colour everything by charge` was silently ignored
+
+`everything` was not in the grammar at all, so it reported *"nothing in this
+structure is called 'everything'"* — false in the way the vague-term errors
+were, about a word every PyMOL user types without thinking. §12.1's own
+migration example opens with `hide everything`, and the converter handled it,
+so a **migrated** script worked while the same word typed by hand did not.
+
+And the ramp loop dropped it with a bare `continue`. The plain-colour loop
+twenty lines below already reported its failures loudly; the ramp path was
+written later and the reporting was never copied across.
+
+#### Which exposed the real defect
+
+With `everything` resolving, two colour schemes overlapped: the `by chain`
+default on `the protein`, and the script's own `colour everything by charge`.
+The render loop walked `colourSchemes` in **dictionary order**, and a later
+entry overwrites an earlier one. **Swift seeds its hasher per process.**
+
+```
+$ for i in 1 2 3 4 5 6; do gawp-cli run ch.gawp … ; done
+   3 chain, 2 entries
+   3 charge, 4 entries
+```
+
+Three runs to three. Identical script, different pixels — confirmed by
+comparing them, not by reading the log. §1 makes the script the state and §6
+promises replay gives an identical figure; a coin flip between two colourings
+voids both. **Every other bug in this file is at least the same every time.**
+
+Two of the dictionaries had already been patched with an ALPHABETICAL sort,
+which is deterministic but wrong: in a script the LAST statement wins.
+`assertionOrder` records when each subject was first spoken about, and every
+render loop now walks the script's own order. Forty iterations in a test, four
+runs in the audit.
+
+#### And the canonical form was ungrammatical
+
+As an entity phrase, `everything` came back as `colour atom by charge` —
+singular, because the parser sets `wrotePlural = (name == entity.canonical)`
+and "everything" is neither spelling. A **synonym** renders the canonical
+form. §5's spelling is `atoms`.
+
+1,060 tests green; `ci.sh` green; 48 Phase 4 and 21 Phase 1–3 checks.

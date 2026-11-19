@@ -48,6 +48,10 @@
 		<data>
 		aO1m/RXY0U0WmbZh0IpKbCzwHK4=
 		</data>
+		<key>Resources/fixtures/cif/synth-pred.cif</key>
+		<data>
+		luslIVSz//yLPryWGe0ASUSPdDE=
+		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
@@ -126,6 +130,13 @@
 			<key>hash2</key>
 			<data>
 			dM6sYtxF40gY98bzL8EmkPJQrYA7mZwdc5mjYuzYaYQ=
+			</data>
+		</dict>
+		<key>Resources/fixtures/cif/synth-pred.cif</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			MdoyvMlOGiy93swuMB3ng6mm+ccly843gN1lhg6nqd8=
 			</data>
 		</dict>
 	</dict>

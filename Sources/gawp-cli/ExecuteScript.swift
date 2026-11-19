@@ -639,7 +639,7 @@ func executeScript(_ script: Script, to outPath: String,
     // order-independent blending, which `TransparencyPass` implements and
     // this does not — said in the output rather than left for someone whose
     // figure has two.
-    for (key, fraction) in scene.transparency.sorted(by: { $0.key < $1.key })
+    for (key, fraction) in scene.inOrder(scene.transparency)
     where fraction > 0 {
         guard let object = try? Canon.parse("show \(key)").object,
               let sel = try? SelectionEngine(structure: structure)

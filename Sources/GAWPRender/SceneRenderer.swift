@@ -216,8 +216,23 @@ public enum SceneRenderer {
         var colours = [UInt8](repeating: 0, count: total)
         // Collected here and attached once `state` exists.
         var pendingLegend: Legend?
-        for (key, property) in scene.colourSchemes {
-            guard let sel = atoms(of: key) else { continue }
+        for (key, property) in scene.inOrder(scene.colourSchemes) {
+            // LOUD, LIKE THE PLAIN-COLOUR LOOP TWENTY LINES BELOW.
+            //
+            // This was `guard let sel = atoms(of: key) else { continue }` —
+            // a silent drop. `colour everything by charge` resolved nothing,
+            // said nothing, and the figure came out coloured by chain from
+            // the default. The user asked for charge and got identity, with
+            // no indication the line had been ignored.
+            //
+            // The plain-colour path already reported its failures. A ramp is
+            // not less important than a flat colour; it was simply written
+            // later and the reporting was not copied across.
+            guard let sel = atoms(of: key) else {
+                notify("colour    by \(property) NOT APPLIED to \(key): "
+                       + (failure(of: key) ?? "selects nothing"))
+                continue
+            }
             guard let indices = ColourScheme.indices(
                 for: property, in: structure,
                 range: scene.colourRanges[key]) else {
@@ -238,12 +253,35 @@ public enum SceneRenderer {
             // `by chain` are categorical — §4's "categorical for identity" —
             // and reporting them as "auto-scaled" describes a normalisation
             // that does not exist.
-            let categorical = ["chain", "element"].contains(
-                property.lowercased())
-            let scale = categorical ? ""
-                : scene.colourRanges[key].map {
+            // NOT EVERY SCHEME HAS A SCALE, AND SAYING "auto-scaled" OF ONE
+            // THAT HAS NONE IS A FALSE CLAIM ABOUT THE FIGURE.
+            //
+            // `categorical` listed only chain and element, so pLDDT reported
+            // `auto-scaled` — about the one property STYLE.md §4 says must
+            // use AlphaFold's OWN cut points, *"read instantly by everyone;
+            // deviating is harmful"*. A reader told the bands were scaled to
+            // this file would be right to distrust them against another
+            // figure, and wrong, because they are fixed.
+            //
+            // Four kinds, and each says what it is:
+            //  · categorical — no scale exists
+                //  · banded — fixed cut points, named so they can be checked
+            //  · positional — an axis with no units at all
+            //  · continuous — auto-scaled, or frozen to a stated range
+            let prop = property.lowercased()
+            let scale: String
+            switch prop {
+            case "chain", "element", "secondary structure":
+                scale = ""
+            case "plddt":
+                scale = " in AlphaFold's fixed bands (<50, 50–70, 70–90, >90)"
+            case "rainbow":
+                scale = " N→C per chain (a position, not a scale)"
+            default:
+                scale = scene.colourRanges[key].map {
                     " over \($0.lowerBound)…\($0.upperBound) [frozen]"
                 } ?? " auto-scaled"
+            }
             // The legend for the ramp actually used, with the range that
             // was actually applied — a legend showing a different scale from
             // the figure would be worse than none.
@@ -291,7 +329,7 @@ public enum SceneRenderer {
                    + "\(Set(indices.prefix(total)).count) distinct over "
                    + "\(painted) atoms\(scale)")
         }
-        for (key, name) in scene.colours {
+        for (key, name) in scene.inOrder(scene.colours) {
             guard let sel = atoms(of: key) else {
                 // LOUD. A colour statement that cannot resolve its selection
                 // is a line in the script the figure does not reflect.
@@ -347,7 +385,7 @@ public enum SceneRenderer {
         // oxygen red, sulfur yellow. Recolouring everything would throw away
         // the element information the convention exists to carry, and two
         // ligands distinguished by their carbons is the whole point.
-        for (key, hue) in scene.carbonColour.sorted(by: { $0.key < $1.key }) {
+        for (key, hue) in scene.inOrder(scene.carbonColour) {
             guard let sel = atoms(of: key) else {
                 notify("carbons   \(key): "
                        + (failure(of: key) ?? "selects nothing"))
@@ -466,7 +504,7 @@ public enum SceneRenderer {
                 // carving the field would round the cut edge into a new
                 // surface that does not exist, and a med-chem figure is read
                 // for exactly that edge.
-                for (key, c) in scene.carve where surfaceKeys[key] != nil {
+                for (key, c) in scene.inOrder(scene.carve) where surfaceKeys[key] != nil {
                     guard !c.around.isEmpty else {
                         notify("carve     \(key): `with \(c.radius) Å carve` "
                                + "names nothing to carve around — say "

@@ -113,6 +113,33 @@ S
 check 1.7  "a frozen measurement replays, not recomputes" "99 bonds" \
   $G run "$T/frozen.gawp" --export nature-single --out "$T/frozen.png"
 
+# THE SAME SCRIPT MUST GIVE THE SAME FIGURE. The render loops walked their
+# dictionaries in hash order, and Swift seeds its hasher per process, so with
+# two overlapping colour subjects the winner changed between runs: three runs
+# charge, three runs chain, from one script.
+cat > "$T/det.gawp" <<'S'
+load 1atp
+hide water
+show the protein as cartoon
+colour everything by charge
+export at 1200x900 as png
+S
+legends=$(for i in 1 2 3 4; do
+  $G run "$T/det.gawp" --export nature-single --out "$T/det$i.png" 2>&1 \
+    | grep -E "^legend" | sed 's/^legend  *//'
+done | sort -u | wc -l | tr -d ' ')
+if [ "$legends" = "1" ]; then
+  printf '  %-5s ✔ %s\n' 1.1 "four runs of one script agree"; pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.1 "four runs of one script gave $legends answers"
+  fail=$((fail+1))
+fi
+
+# `everything` and `all` were not in the grammar, so `colour everything by
+# charge` denied the word existed — about §12.1's own migration example.
+check 1.1  "everything canonicalises to atoms" "colour atoms by charge" \
+  $G parse "colour everything by charge"
+
 # §6 makes `re-resolve` the ONLY way to update a frozen binding, and it did
 # nothing — so the remedy the refusal names was itself a no-op and a frozen
 # script could never be updated at all.

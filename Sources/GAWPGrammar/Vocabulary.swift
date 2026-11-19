@@ -84,6 +84,21 @@ enum Vocab {
         "nucleic": "the nucleic acid", "nucleic acid": "the nucleic acid",
         "sc": "sidechains", "bb": "backbone",
         "res": "residues", "resi": "residues", "resn": "residues",
+        // `everything` AND `all` ARE `atoms` BY ANOTHER NAME.
+        //
+        // Both were absent, so `colour everything by charge` reported
+        // *"nothing in this structure is called 'everything'"* — false in the
+        // same way §6's vague-term errors were, and about a word every PyMOL
+        // user types without thinking: §12.1's own migration example opens
+        // with `hide everything`. The converter handled it, so a MIGRATED
+        // script worked while the same word typed by hand did not.
+        //
+        // SYNONYMS, not entity phrases. In the phrase table the parser sets
+        // `wrotePlural = (name == entity.canonical)`, so "everything" came
+        // back as the SINGULAR `colour atom by charge` — ungrammatical, and
+        // not §5's spelling. A synonym renders the canonical form, which is
+        // `atoms`. Recorded in GRAMMAR.md §5 and §14.
+        "everything": "atoms", "all": "atoms",
     ]
 
     // MARK: Filters (GRAMMAR.md §5.1) — all keyword-led

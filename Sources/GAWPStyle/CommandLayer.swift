@@ -61,6 +61,31 @@ public struct SceneState: Sendable {
     public var statementCount: Int {
         script.filter { !$0.hasPrefix("  ") }.count
     }
+    /// WHEN EACH SUBJECT WAS FIRST SPOKEN ABOUT.
+    ///
+    /// The render loops iterated `colourSchemes`, `colours` and `styles` in
+    /// DICTIONARY order, and a later entry overwrites an earlier one. Swift
+    /// seeds its hasher per process, so with two overlapping subjects the
+    /// winner changed between runs:
+    ///
+    ///     colour everything by charge   → 3 runs charge, 3 runs chain
+    ///
+    /// Identical script, different pixels, three and three. §1 makes the
+    /// script the state and §6 promises replay gives an identical figure; a
+    /// coin flip between two colourings voids both.
+    ///
+    /// Alphabetical order would be deterministic but WRONG: in a script the
+    /// LAST statement wins, so the order has to be the order the user wrote.
+    public private(set) var assertionOrder: [String: Int] = [:]
+    private var assertionClock = 0
+
+    /// A dictionary's pairs in the order their subjects were first asserted.
+    public func inOrder<V>(_ d: [String: V]) -> [(key: String, value: V)] {
+        d.sorted { (assertionOrder[$0.key] ?? .max)
+                     < (assertionOrder[$1.key] ?? .max) }
+            .map { (key: $0.key, value: $0.value) }
+    }
+
     public private(set) var effects: [SceneEffect] = []
     /// Styles currently asserted, keyed by the canonical object text.
     public private(set) var styles: [String: String] = [:]
@@ -201,6 +226,12 @@ public struct SceneState: Sendable {
                               atomsAffected: Int? = nil) -> SceneEffect {
         let line = s.render(locale: locale)
         script.append(line)
+        // Recorded before the switch, for every statement with a subject, so
+        // the render loops can replay the script's own order.
+        if let subject = s.object?.text, assertionOrder[subject] == nil {
+            assertionOrder[subject] = assertionClock
+            assertionClock += 1
+        }
         // THE FROZEN BINDINGS TRAVEL WITH THE STATEMENT.
         //
         // `script` held rendered statement lines and dropped their bindings,
