@@ -16,6 +16,13 @@ import GAWPGrammar
 public enum SelectionError: Error, CustomStringConvertible, Equatable {
     case unsupportedEntity(String)
     case unsupportedFilter(String)
+    /// The filter is understood but no map is loaded.
+    ///
+    /// Distinct from `unsupportedFilter` because the two need different
+    /// answers from the user: one means "GAWP cannot do this", the other
+    /// means "load a map". Collapsing them would send someone looking for a
+    /// missing feature that is already built.
+    case needsDensityMap(String)
     case unresolvedReference(String)
     case propertyNotLoaded(String)
     case malformedOperand(filter: String, operand: String)
@@ -32,6 +39,11 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
             "'\(e)' needs data GAWP has not computed yet"
         case .unsupportedFilter(let f):
             "the filter '\(f)' needs data GAWP has not computed yet"
+        case .needsDensityMap(let f):
+            "'\(f)' needs a density map, and none is loaded. "
+            + "Load one with `load <file>.ccp4` — GAWP will not answer this "
+            + "from the coordinates alone, because the answer would be about "
+            + "the model rather than the evidence for it."
         case .unresolvedReference(let r):
             "nothing in this structure is called '\(r)'"
         case .propertyNotLoaded(let p):
@@ -57,6 +69,17 @@ public struct SelectionEngine {
     /// recomputed per query — a session issues many selections against one
     /// structure, and the assignment never changes.
     public var secondary: SecondaryStructure?
+
+    /// Per-residue density support, when a map has been loaded.
+    ///
+    /// Optional for the same reason `secondary` is: the answer depends on
+    /// data the structure alone does not carry. **Without a map the filter
+    /// must refuse, not return an empty selection** — an empty answer to
+    /// "which residues are not well supported by density" reads as "none of
+    /// them", which is the most reassuring possible wrong answer and exactly
+    /// what R2 forbids.
+    public var densitySupport: [ResidueDensitySupport]?
+    public var densityCriteria = DensitySupportCriteria()
     /// Solvent accessibility, likewise computed once. Costlier than DSSP, so a
     /// session should hold it rather than let each query rebuild it.
     public var sasa: SASA?
@@ -563,6 +586,35 @@ public struct SelectionEngine {
         case "charged":     return byResidueName(ResidueChemistry.charged)
         case "polar":       return byResidueName(ResidueChemistry.polar)
         case "aromatic":    return byResidueName(ResidueChemistry.aromatic)
+
+        // SYMMETRY_MAPS.md §2.4's worked example, and task 4.6's acceptance:
+        // `select residues not well supported by density`.
+        case "well supported by density", "not well supported by density":
+            guard let support = densitySupport else {
+                // LOUD. The alternative is an empty selection, which reads as
+                // "every residue is well supported" — a reassuring wrong
+                // answer about the one thing a reviewer is checking.
+                throw SelectionError.needsDensityMap(word)
+            }
+            let wantSupported = word == "well supported by density"
+            var byResidue = [Bool?](repeating: nil,
+                                    count: structure.residues.count)
+            for r in support where r.residueIndex >= 0
+                && r.residueIndex < byResidue.count {
+                byResidue[r.residueIndex] =
+                    DensitySupport.wellSupported(r, densityCriteria)
+            }
+            return s.selection { atom in
+                let r = Int(s.atoms.residueIndex[atom])
+                guard r >= 0, r < byResidue.count,
+                      // A residue with too few samples is NEITHER supported
+                      // nor unsupported. It is excluded from both answers,
+                      // because "we could not tell" is a third state and
+                      // folding it into either one would be a claim about
+                      // evidence that was never examined.
+                      let supported = byResidue[r] else { return false }
+                return supported == wantSupported
+            }
 
         case "buried", "exposed":
             // Real solvent accessibility (Shrake–Rupley), compared on the

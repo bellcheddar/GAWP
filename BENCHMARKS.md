@@ -6940,3 +6940,53 @@ describing a bug rather than the bug. Comments stripped before scanning.
 
 942 tests green; `ci.sh` green, and it checks *both* channels: that altlocs are
 hatched and that B-factor is still on the colour.
+
+## 2026-11-19 — Task 4.6: density support, and the function nobody could call
+
+Task 4.6's acceptance is verbatim: **`select residues not well supported by
+density` works.**
+
+It parsed since Phase 1 and threw `unsupportedFilter` at resolution — loud, so
+never a wrong answer, but not the feature either.
+
+#### The reason it could not work is worth naming
+
+`DensitySupport.perResidue` takes `observed:` and `calculated:` as **closures**,
+and `VolumeMap` could be **read but not sampled**. There was no way to ask a map
+for the density at a Cartesian point. A correlation function, a criteria struct
+and a CCP4 reader sat in the repository with nothing able to connect them.
+
+`VolumeMap.value(at:)` is trilinear interpolation through fractional
+coordinates and then the cell's **own axis order** — MAPC/MAPR/MAPS, which the
+reader has always kept rather than assumed, because *a wrong-axis map looks
+like density and is wrong*. Orthogonal cells only, stated: a triclinic cell
+needs the full deorthogonalisation matrix, and a plausible number for one would
+be worse than `nil`.
+
+#### A map fixture, generated offline (R7)
+
+`fixtures/maps/1crn_calc.ccp4` — 153 KB, computed from 1CRN's own coordinates
+with per-element electron counts, so the three disulphide sulphurs are the
+strongest peaks and it behaves like density rather than a uniform blob.
+
+#### Both controls, because one of them proves nothing
+
+- **Positive:** >90% of crambin's residues are well supported by density
+  computed from their own coordinates. If that failed, the sampling or the
+  frame was wrong and every later judgement would have been wrong quietly.
+- **Negative:** sampling the same map **6 Å away** supports <50%. A test that
+  only ever sees agreement cannot tell a working correlation from a function
+  that returns 1.
+
+#### Three states, not two
+
+A residue with too few samples is **neither** supported nor unsupported. It is
+excluded from both selections, because "we could not tell" is a third answer and
+folding it into either would be a claim about evidence never examined.
+
+And with no map loaded the filter **refuses**, with a message that says to load
+one rather than implying the feature is missing — an empty selection would read
+as *"every residue is well supported"*, the most reassuring possible wrong
+answer about the one thing a reviewer is checking.
+
+947 tests green; `ci.sh` green.

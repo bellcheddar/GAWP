@@ -52,6 +52,69 @@ public struct VolumeMap: Sendable {
 
     /// A value in units of σ. Crystallographers think in σ; this is the
     /// conversion, and it is explicit so nobody has to guess the basis.
+    /// The density at a Cartesian point, trilinearly interpolated.
+    ///
+    /// **THE MAP COULD BE READ AND NOT SAMPLED.** `DensitySupport.perResidue`
+    /// takes `observed:` and `calculated:` as closures, and nothing could
+    /// supply the observed one — so task 4.6's "select residues not well
+    /// supported by density" had a correlation function, a criteria struct
+    /// and a reader, with no way to connect them.
+    ///
+    /// Orthogonal cells only, which is stated rather than assumed: a
+    /// triclinic cell needs the full deorthogonalisation matrix, and
+    /// returning a plausible number for one would be worse than returning
+    /// nil. `nil` outside the map, so a caller cannot mistake "no data" for
+    /// "no density" — the difference between an unmodelled region and an
+    /// empty one is the whole subject here.
+    public func value(at p: SIMD3<Float>) -> Float? {
+        guard abs(cellAngles.alpha - 90) < 0.5,
+              abs(cellAngles.beta - 90) < 0.5,
+              abs(cellAngles.gamma - 90) < 0.5 else { return nil }
+        guard gridSampling.x > 0, gridSampling.y > 0, gridSampling.z > 0,
+              cellLengths.a > 0, cellLengths.b > 0, cellLengths.c > 0
+        else { return nil }
+
+        // Cartesian → fractional → grid index, in the CELL's axis order.
+        let fractional = SIMD3<Float>(p.x / cellLengths.a,
+                                      p.y / cellLengths.b,
+                                      p.z / cellLengths.c)
+        let cell = SIMD3<Float>(fractional.x * Float(gridSampling.x),
+                                fractional.y * Float(gridSampling.y),
+                                fractional.z * Float(gridSampling.z))
+
+        // Then into ARRAY order, which need not be x,y,z — a wrong-axis map
+        // looks like density and is wrong, which is why the reader keeps
+        // MAPC/MAPR/MAPS rather than assuming them.
+        func cellAxis(_ which: Int) -> Float {
+            switch which {
+            case 1: cell.x
+            case 2: cell.y
+            default: cell.z
+            }
+        }
+        let g = SIMD3<Float>(cellAxis(axisOrder.col) - Float(origin.col),
+                             cellAxis(axisOrder.row) - Float(origin.row),
+                             cellAxis(axisOrder.sec) - Float(origin.sec))
+
+        let i0 = Int(floor(g.x)), j0 = Int(floor(g.y)), k0 = Int(floor(g.z))
+        guard i0 >= 0, j0 >= 0, k0 >= 0,
+              i0 + 1 < columns, j0 + 1 < rows, k0 + 1 < sections
+        else { return nil }
+        let fx = g.x - Float(i0), fy = g.y - Float(j0), fz = g.z - Float(k0)
+
+        func at(_ i: Int, _ j: Int, _ k: Int) -> Float {
+            samples[(k * rows + j) * columns + i]
+        }
+        let c00 = at(i0, j0, k0) * (1 - fx) + at(i0 + 1, j0, k0) * fx
+        let c10 = at(i0, j0 + 1, k0) * (1 - fx) + at(i0 + 1, j0 + 1, k0) * fx
+        let c01 = at(i0, j0, k0 + 1) * (1 - fx) + at(i0 + 1, j0, k0 + 1) * fx
+        let c11 = at(i0, j0 + 1, k0 + 1) * (1 - fx)
+                + at(i0 + 1, j0 + 1, k0 + 1) * fx
+        let c0 = c00 * (1 - fy) + c10 * fy
+        let c1 = c01 * (1 - fy) + c11 * fy
+        return c0 * (1 - fz) + c1 * fz
+    }
+
     public func absolute(fromSigma s: Float) -> Float { meanValue + s * sigma }
     public func sigmaValue(fromAbsolute v: Float) -> Float {
         sigma > 0 ? (v - meanValue) / sigma : 0
