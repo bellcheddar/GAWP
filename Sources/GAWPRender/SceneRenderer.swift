@@ -122,6 +122,15 @@ public enum SceneRenderer {
                              device: MTLDevice,
                              surfaces: SurfaceMode = .raymarch,
                              selfName: String? = nil,
+                             /// The other structures the script loaded.
+                             ///
+                             /// Without them `residues of the mutant` put
+                             /// sticks on BOTH structures: `structureScope`
+                             /// has always returned an empty selection for
+                             /// another member's name, and `peers` was nil,
+                             /// so it could not tell a peer from an unknown
+                             /// word and fell through to the entity lookup.
+                             peers: StructureSet? = nil,
                              notify: (String) -> Void = { _ in })
         throws -> SceneGPUState {
         // WHICH MEMBER THIS IS.
@@ -137,6 +146,7 @@ public enum SceneRenderer {
         // point removed: the comparison is the colours.
         var engine = SelectionEngine(structure: structure)
         if let selfName { engine.selfName = selfName }
+        engine.peers = peers
         let total = structure.atomCount
 
         func atoms(of objectText: String) -> Selection? {
@@ -242,8 +252,26 @@ public enum SceneRenderer {
                 continue
             }
             let paletteIndex = Self.paletteIndex(for: colour, named: name)
-            for i in 0..<total where sel.contains(i) { colours[i] = paletteIndex }
-            notify("colour    \(key) \(name) → palette index \(paletteIndex)")
+            var touched = 0
+            for i in 0..<total where sel.contains(i) {
+                colours[i] = paletteIndex
+                touched += 1
+            }
+            // HOW MANY ATOMS, because the line printed either way.
+            //
+            // In a two-structure script every colour statement is reported
+            // for every member — `colour wild type in light grey` appears
+            // while building the mutant — and it correctly colours nothing
+            // there, because a peer's name selects none of THIS structure.
+            // Printing the statement without the count made that look like a
+            // bug, and would have hidden a real one: a statement that
+            // genuinely matched nothing read exactly the same.
+            if touched == 0 {
+                notify("colour    \(key) \(name) → no atoms here")
+            } else {
+                notify("colour    \(key) \(name) → palette index "
+                       + "\(paletteIndex), \(touched) atoms")
+            }
         }
 
         let attrs = structure.renderAttributes()

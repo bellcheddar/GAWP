@@ -7773,3 +7773,50 @@ Four palette-size tests failed on the way, each pinning 61 slots. All four were
 right to.
 
 995 tests green; `ci.sh` green; **29 acceptance checks**.
+
+## 2026-11-19 — The atom count that caught a swapped structure
+
+Making the colour loop report **how many atoms it touched** turned a confusing
+line into a plain one — and immediately exposed a bug I had just written.
+
+```
+colour    wild type light grey → palette index 65, 683 atoms
+```
+
+**683 is 1UBI's atom count. Wild type is 1UBQ, which has 660.**
+
+`loaded` holds the LAST structure read, so the two-structure path rendered the
+second one under the first one's name, then composited the second again: one
+structure drawn twice and the other not at all. The statement alone looked
+right; only the count gave it away.
+
+#### Why the count was needed at all
+
+In a two-structure script every colour statement is reported for every member —
+`colour wild type in light grey` appears while building the mutant — and it
+correctly colours nothing there, because a peer's name selects none of THIS
+structure. Printing the statement without the count made correct behaviour look
+like a bug, and would have hidden a real one: a statement that genuinely
+matched nothing read exactly the same.
+
+Now: `→ no atoms here` when it matches nothing, `→ palette index 65, 660 atoms`
+when it does.
+
+#### The peers were never passed
+
+`structureScope` has always returned an empty selection for another member's
+name. `peers` was nil in the renderer's engine, so it could not tell a peer
+from an unknown word. `residues of the mutant` would have put sticks on both
+structures.
+
+#### And a figure that looked wrong and was right
+
+With the structures correctly assigned, the two-ubiquitin figure came out
+entirely grey — the red mutant gone. That is **correct**: at 0.09 Å RMSD the
+two backbones superpose to well under a pixel, so the one drawn behind is
+hidden. The earlier image that showed red was the artifact.
+
+Proved by compositing two structures that genuinely differ — ubiquitin grey and
+crambin red, sitting apart at their own coordinates, both in one figure.
+
+999 tests green; `ci.sh` green; 29 acceptance checks.

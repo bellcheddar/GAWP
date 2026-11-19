@@ -20,6 +20,17 @@ import Metal
 /// path the app draws. Two front ends with one opinion about what a script
 /// means — the alternative already cost us a surface that was orange in one
 /// and grey in the other.
+/// The loaded members as a `StructureSet`, so cross-structure phrases work.
+///
+/// `residues of the mutant` must select NOTHING of wild type, and
+/// `structureScope` has always said so — but only when it can tell a peer's
+/// name from an unknown word, which needs this.
+func peerSet(_ members: [String: Structure]) -> StructureSet {
+    var set = StructureSet()
+    for (name, s) in members { set.add(s, as: name) }
+    return set
+}
+
 /// Looks a member up by the name a script used for it.
 ///
 /// Tolerant of the article and of case, because `wild type`, `the mutant` and
@@ -270,7 +281,19 @@ func executeScript(_ script: Script, to outPath: String,
         print("provenance \(frozenBindings) frozen binding(s) after execution")
     }
 
-    guard let structure = loaded else {
+    // THE FIRST MEMBER IS THE PRIMARY, and it must be the one whose name
+    // the build is given.
+    //
+    // `loaded` holds the LAST structure read, so a two-structure script
+    // rendered the second one under the first one's name: `colour wild type`
+    // reported 683 atoms, which is 1UBI's count, not 1UBQ's 660. The figure
+    // then composited the second structure again, so one was drawn twice and
+    // the other not at all.
+    //
+    // Caught by printing how many atoms each colour touched — the statement
+    // alone looked right.
+    let primary = memberOrder.first.flatMap { members[$0] } ?? loaded
+    guard let structure = primary else {
         print("nothing loaded — the script never says `load`", to: &stdErr)
         exit(2)
     }
@@ -286,6 +309,7 @@ func executeScript(_ script: Script, to outPath: String,
                                         device: renderer.device,
                                         surfaces: .mesh,
                                         selfName: memberOrder.first,
+                                        peers: peerSet(members),
                                         notify: { print($0) })
     var camera = Camera(isOrthographic: true)
     camera.frame(centre: state.centre, radius: state.radius)
@@ -458,7 +482,7 @@ func executeScript(_ script: Script, to outPath: String,
         guard let other = members[name] else { continue }
         let extra = try SceneRenderer.build(
             scene: scene, structure: other, device: renderer.device,
-            surfaces: .mesh, selfName: name,
+            surfaces: .mesh, selfName: name, peers: peerSet(members),
             notify: { print("  \(name): \($0)") })
         var instances = extra.instances
         if let a = alignments[name] {
