@@ -38,6 +38,11 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # in BENCHMARKS.md and is reproduced with --stress 2000000.
   echo "── budget ──"
   ./build/GAWP.app/Contents/MacOS/GAWP --stress 500000 --frametest 3
+  # TASK 4.1's acceptance: "surface visible during drag". A raymarched surface
+  # must hold the frame budget where a meshed one cannot — rebuilding the mesh
+  # for ubiquitin takes 0.44 s, which is two frames per second.
+  echo "── surface ──"
+  ./build/GAWP.app/Contents/MacOS/GAWP --open 1ubq --surface --frametest 3
   echo "── frames (outside the checkout) ──"
   ( cd / && "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \
       --open 1ubq --frametest 2 )

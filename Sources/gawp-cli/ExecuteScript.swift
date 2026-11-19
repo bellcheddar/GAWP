@@ -51,8 +51,12 @@ func executeScript(_ script: Script, to outPath: String,
         exit(1)
     }
 
+    // MESHED, because this writes a file. §3 item 3: "Marching cubes runs
+    // only on export, when geometry is needed for a vector figure" — a PDF
+    // cannot contain a raymarch.
     let state = try SceneRenderer.build(scene: scene, structure: structure,
                                         device: renderer.device,
+                                        surfaces: .mesh,
                                         notify: { print($0) })
     var camera = Camera(isOrthographic: true)
     camera.frame(centre: state.centre, radius: state.radius)

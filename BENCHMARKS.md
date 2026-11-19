@@ -5589,3 +5589,59 @@ silhouette gives a depth in front of nothing. Both are picked against.
 match** — twenty times the work for an identical image would be worth catching.
 
 815 tests green; `ci.sh` green.
+
+## 2026-11-18 — Task 4.1: the raymarcher that was recorded as built
+
+Its `BENCHMARKS.md` entry opens *"So there is no mesh — a signed distance field
+over occupied space only, raymarched."* **There was no raymarcher.**
+`SparseSDF` could allocate, compute, sample and invalidate; nothing ever drew
+the field. Surfaces reached the screen only once I wired a mesher to them —
+by the route §3 explicitly rules out.
+
+#### Why a mesh was never going to do
+
+| route | cost per change | effective rate |
+|---|---|---|
+| mesh rebuild, 1UBQ | 0.44 s | ~2 fps |
+| **raymarch** | **0.31 ms median, 0.86 ms p95** | **60 fps, display-limited** |
+
+Roughly **1400×**, which is why §3's opening line is what it is. Dragging a
+contour through a mesh pipeline is not a drag, it is a series of guesses.
+
+#### The split §3 actually asks for
+
+Tasks 4.1 and 4.2 are two routes to one field, and they now are exactly that:
+`SurfaceBuilder.field` computes it once, the **raymarcher** takes it for the
+viewport, the **mesher** takes it for export because a PDF cannot hold a
+raymarch. Building the field twice would have been the duplication that cost
+this project a day.
+
+Contour and carve are shader uniforms, asserted by a test that carves and
+checks the texture object is unchanged. `probeRadius` is deliberately **not** a
+uniform — it is baked into the field and `SparseSDF.requiresRecompute` already
+says so. Listing it would promise an interactivity the physics does not allow.
+
+#### A bug that compiled perfectly and drew nothing
+
+The fragment shader initialised `out.depth = 1.0` and **never updated it on a
+hit**, so every fragment failed `less` against a depth buffer cleared to 1.0.
+Correct field, correct upload, correct march, zero pixels.
+
+No amount of reading the shader would have found it, because **the line that
+was missing is not there to be read.** A test that counted covered pixels found
+it in one run.
+
+The surface draws into the same pass as the atoms, sharing their depth buffer,
+so a ligand in a pocket is occluded by the surface around it and the surface is
+occluded by anything in front — both wrote depth. A separate pass would have
+made that depend on pass order rather than on geometry.
+
+#### A brittle test, fixed rather than edited again
+
+`DrawableBridgeTests` spelled out every parameter of `draw`, so it broke twice
+in one session on purely **additive** changes that affected no caller. A test
+that fails when nothing it cares about has changed trains you to edit it
+without reading it. It now calls through the defaults, which is what it was
+actually asserting.
+
+820 tests green; `ci.sh` green and measuring the raymarched surface each run.

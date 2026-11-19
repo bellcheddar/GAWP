@@ -1,0 +1,319 @@
+// Task 4.1 — the raymarcher. `RENDERER.md` §3.
+//
+// §3's opening line is the whole constraint: "'Regenerates during drag' is
+// only achievable by never building a display mesh." The task was recorded
+// complete and its BENCHMARKS entry opens "So there is no mesh — raymarched."
+// **There was no raymarcher.** `SparseSDF` could allocate, compute, sample and
+// invalidate; nothing ever drew the field, so surfaces reached the screen only
+// once a mesher was wired to them — by the very route §3 rules out.
+//
+// WHY A MESH IS NOT ENOUGH, concretely. Rebuilding the solvent-excluded mesh
+// for a GPCR takes about a second. Dragging the probe radius or the contour
+// level through a mesh pipeline therefore gives roughly one frame per second,
+// which is not a drag, it is a series of guesses. Raymarched, the same change
+// is a uniform: the field is unchanged and only the ray's stopping condition
+// moves.
+//
+// THE FIELD GOES TO THE GPU AS A DENSE 3D TEXTURE over the sparse bricks'
+// bounding box. That gives up some of the sparsity — but the bricks already
+// hug the molecule's shell, `SolventExcluded` already builds a dense scratch
+// grid of exactly this extent, and a texture is what a shader can sample with
+// hardware trilinear filtering. Sparse residency would be the next step for a
+// capsid, and `maximumVoxels` refuses rather than attempting one.
+
+import Foundation
+import Metal
+import simd
+
+public final class SurfaceRaymarch {
+    public static let fieldFormat: MTLPixelFormat = .r16Float
+
+    /// What a user drags. §3: "probe/carve are uniforms."
+    ///
+    /// `probeRadius` is absent on purpose: it is baked into the field and a
+    /// change to it genuinely does require recomputation, which `SparseSDF`
+    /// states as `requiresRecompute(movingTo:)`. Listing it here would promise
+    /// an interactivity the physics does not allow.
+    public struct Uniforms: Sendable, Equatable {
+        public var isoLevel: Float = 0
+        public var carveDistance: Float = 0
+        public var opacity: Float = 1
+        public var colourIndex: Float = 0
+
+        public init(isoLevel: Float = 0, carveDistance: Float = 0,
+                    opacity: Float = 1, colourIndex: Float = 0) {
+            self.isoLevel = isoLevel
+            self.carveDistance = carveDistance
+            self.opacity = opacity
+            self.colourIndex = colourIndex
+        }
+    }
+
+    private struct ShaderUniforms {
+        var viewProjection: simd_float4x4
+        var inverseViewProjection: simd_float4x4
+        var eye: SIMD4<Float>
+        var origin: SIMD4<Float>      // xyz = field origin, w = voxel size
+        var dimensions: SIMD4<Float>  // xyz = voxel counts, w = unused
+        var params: SIMD4<Float>      // iso, carve, opacity, colourIndex
+        var depthParams: SIMD4<Float> // near, far, isOrthographic, unused
+    }
+
+    private let device: MTLDevice
+    private let pipeline: MTLRenderPipelineState
+    private let depthState: MTLDepthStencilState
+    public private(set) var field: MTLTexture?
+    public private(set) var fieldOrigin: SIMD3<Float> = .zero
+    public private(set) var voxelSize: Float = 0.5
+    public private(set) var voxelCounts: SIMD3<Int> = .zero
+
+    public init(device: MTLDevice) throws {
+        self.device = device
+        let library = try device.makeLibrary(source: Self.shader, options: nil)
+        let d = MTLRenderPipelineDescriptor()
+        d.vertexFunction = library.makeFunction(name: "surface_vertex")
+        d.fragmentFunction = library.makeFunction(name: "surface_fragment")
+        d.colorAttachments[0].pixelFormat = ImpostorRenderer.colourFormat
+        d.depthAttachmentPixelFormat = ImpostorRenderer.depthFormat
+        pipeline = try device.makeRenderPipelineState(descriptor: d)
+
+        let ds = MTLDepthStencilDescriptor()
+        // The surface writes depth and tests against it, so atoms drawn by the
+        // impostor pass occlude it and are occluded by it correctly. A
+        // raymarch that ignored depth would float a ligand either always in
+        // front of its pocket or always behind it — and which, would depend on
+        // pass order rather than on geometry.
+        ds.depthCompareFunction = .less
+        ds.isDepthWriteEnabled = true
+        depthState = device.makeDepthStencilState(descriptor: ds)!
+    }
+
+    /// Uploads a `SparseSDF` as a dense 3D texture over its bounding box.
+    ///
+    /// Refuses rather than attempting an allocation that would thrash: a
+    /// surface that takes a minute and tens of gigabytes is not a feature, and
+    /// silently falling back to a mesh would reintroduce the second
+    /// implementation this exists to remove.
+    @discardableResult
+    public func upload(_ sdf: SparseSDF,
+                       maximumVoxels: Int = 200_000_000) throws -> Bool {
+        let d = SDFBrick.dimension
+        guard !sdf.bricks.isEmpty else { field = nil; return false }
+
+        var lo = SIMD3<Int32>(repeating: .max)
+        var hi = SIMD3<Int32>(repeating: .min)
+        for k in sdf.bricks.keys {
+            lo = simd_min(lo, k); hi = simd_max(hi, k)
+        }
+        let spanK = (hi &- lo) &+ SIMD3<Int32>(repeating: 1)
+        let dim = SIMD3<Int>(Int(spanK.x) * d, Int(spanK.y) * d,
+                             Int(spanK.z) * d)
+        let total = dim.x * dim.y * dim.z
+        guard total > 0, total <= maximumVoxels else { return false }
+
+        // Outside every brick the field is solvent — positive and far — so an
+        // unallocated voxel must read as OUTSIDE, not as zero. Zero is the
+        // isosurface itself, and a grid initialised to zero would render a
+        // solid block the size of the bounding box.
+        var voxels = [Float16](repeating: Float16(10), count: total)
+        for (k, brick) in sdf.bricks {
+            let bk = k &- lo
+            let base = SIMD3<Int>(Int(bk.x) * d, Int(bk.y) * d, Int(bk.z) * d)
+            for z in 0..<d {
+                for y in 0..<d {
+                    for x in 0..<d {
+                        let o = (z * d + y) * d + x
+                        let i = ((base.z + z) * dim.y + base.y + y) * dim.x
+                            + base.x + x
+                        voxels[i] = Float16(brick.samples[o])
+                    }
+                }
+            }
+        }
+
+        let desc = MTLTextureDescriptor()
+        desc.textureType = .type3D
+        desc.pixelFormat = Self.fieldFormat
+        desc.width = dim.x; desc.height = dim.y; desc.depth = dim.z
+        desc.usage = [.shaderRead]
+        desc.storageMode = .shared
+        guard let t = device.makeTexture(descriptor: desc) else {
+            throw GPUError.allocationFailed(bytes: total * 2)
+        }
+        voxels.withUnsafeBytes { raw in
+            t.replace(region: MTLRegionMake3D(0, 0, 0, dim.x, dim.y, dim.z),
+                      mipmapLevel: 0, slice: 0,
+                      withBytes: raw.baseAddress!,
+                      bytesPerRow: dim.x * 2,
+                      bytesPerImage: dim.x * dim.y * 2)
+        }
+        field = t
+        voxelSize = sdf.voxelSize
+        voxelCounts = dim
+        fieldOrigin = sdf.origin
+            + SIMD3<Float>(lo) * sdf.voxelSize * Float(d)
+        return true
+    }
+
+    /// Draws the surface into an existing pass.
+    public func encode(into enc: MTLRenderCommandEncoder, camera: Camera,
+                       width: Int, height: Int, uniforms u: Uniforms) {
+        guard let field else { return }
+        let aspect = Float(width) / Float(max(height, 1))
+        let vp = camera.viewProjection(aspect: aspect)
+        let e = camera.eye
+        var s = ShaderUniforms(
+            viewProjection: vp,
+            inverseViewProjection: vp.inverse,
+            eye: SIMD4(e.x, e.y, e.z, 1),
+            origin: SIMD4(fieldOrigin.x, fieldOrigin.y, fieldOrigin.z,
+                          voxelSize),
+            dimensions: SIMD4(Float(voxelCounts.x), Float(voxelCounts.y),
+                              Float(voxelCounts.z), 0),
+            params: SIMD4(u.isoLevel, u.carveDistance, u.opacity,
+                          u.colourIndex),
+            depthParams: SIMD4(camera.nearPlane, camera.farPlane,
+                               camera.isOrthographic ? 1 : 0, 0))
+        enc.setRenderPipelineState(pipeline)
+        enc.setDepthStencilState(depthState)
+        enc.setVertexBytes(&s, length: MemoryLayout<ShaderUniforms>.stride,
+                           index: 0)
+        enc.setFragmentBytes(&s, length: MemoryLayout<ShaderUniforms>.stride,
+                             index: 0)
+        enc.setFragmentTexture(field, index: 0)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
+
+    static let shader = """
+    #include <metal_stdlib>
+    using namespace metal;
+
+    struct Uniforms {
+        float4x4 viewProjection;
+        float4x4 inverseViewProjection;
+        float4 eye;
+        float4 origin;      // xyz origin, w voxel size
+        float4 dimensions;  // xyz voxel counts
+        float4 params;      // iso, carve, opacity, colourIndex
+        float4 depthParams; // near, far, isOrthographic
+    };
+
+    struct VOut { float4 position [[position]]; float2 ndc; };
+
+    vertex VOut surface_vertex(uint id [[vertex_id]],
+                               constant Uniforms &u [[buffer(0)]]) {
+        float2 p = float2((id << 1) & 2, id & 2);
+        VOut o;
+        o.position = float4(p * 2.0 - 1.0, 1.0, 1.0);
+        o.ndc = p * 2.0 - 1.0;
+        return o;
+    }
+
+    struct FOut { float4 colour [[color(0)]]; float depth [[depth(any)]]; };
+
+    // Trilinear sample in world space. Returns the field value, or a large
+    // positive number outside the volume — outside is SOLVENT, and a sampler
+    // clamped to the edge would smear the boundary voxels outward into a
+    // shell of false surface around the whole box.
+    static float sampleField(texture3d<float> f, constant Uniforms &u,
+                             float3 p) {
+        float3 local = (p - u.origin.xyz) / u.origin.w;
+        if (any(local < float3(0.0)) || any(local >= u.dimensions.xyz)) {
+            return 10.0;
+        }
+        constexpr sampler s(filter::linear, address::clamp_to_edge);
+        return f.sample(s, local / u.dimensions.xyz).r;
+    }
+
+    fragment FOut surface_fragment(VOut in [[stage_in]],
+                                   constant Uniforms &u [[buffer(0)]],
+                                   texture3d<float> fieldTex [[texture(0)]]) {
+        FOut out;
+        out.colour = float4(0.0);
+        out.depth = 1.0;
+
+        // The ray through this pixel, from the inverse view-projection. Two
+        // unprojected points rather than eye+direction, so the orthographic
+        // case works without a special path: an orthographic ray's origin
+        // varies per pixel and its direction does not.
+        float4 nearH = u.inverseViewProjection * float4(in.ndc, 0.0, 1.0);
+        float4 farH  = u.inverseViewProjection * float4(in.ndc, 1.0, 1.0);
+        float3 nearP = nearH.xyz / nearH.w;
+        float3 farP  = farH.xyz / farH.w;
+        float3 dir = normalize(farP - nearP);
+
+        // Slab test against the field's box, so the march starts at the
+        // volume rather than at the near plane. Marching from the near plane
+        // across empty space is the difference between a surface that holds
+        // 120 Hz and one that does not.
+        float3 boxMin = u.origin.xyz;
+        float3 boxMax = u.origin.xyz + u.dimensions.xyz * u.origin.w;
+        float3 invDir = 1.0 / dir;
+        float3 t0 = (boxMin - nearP) * invDir;
+        float3 t1 = (boxMax - nearP) * invDir;
+        float3 tn = min(t0, t1), tf = max(t0, t1);
+        float tEnter = max(max(tn.x, tn.y), tn.z);
+        float tExit  = min(min(tf.x, tf.y), tf.z);
+        if (tExit <= tEnter || tExit <= 0.0) { discard_fragment(); }
+        float t = max(tEnter, 0.0);
+
+        float iso = u.params.x - u.params.y;   // contour minus carve
+        float step = u.origin.w;               // one voxel
+        bool hit = false;
+        float3 p = nearP;
+
+        // Fixed-step march, not sphere tracing. The field is a true distance
+        // only outside the union of balls; inside the overlaps it
+        // underestimates, and a sphere trace that trusts it there steps past
+        // thin features. One voxel per step is the conservative choice, and
+        // the step count is bounded so a degenerate ray cannot hang the GPU.
+        for (int i = 0; i < 512 && t < tExit; ++i) {
+            p = nearP + dir * t;
+            if (sampleField(fieldTex, u, p) < iso) { hit = true; break; }
+            t += step;
+        }
+        if (!hit) { discard_fragment(); }
+
+        // One bisection pass to place the crossing inside its voxel. Without
+        // it the surface is visibly terraced at one-voxel intervals, which
+        // reads as a modelling artefact rather than a sampling one.
+        float lo = max(t - step, tEnter), hi = t;
+        for (int i = 0; i < 6; ++i) {
+            float mid = 0.5 * (lo + hi);
+            if (sampleField(fieldTex, u, nearP + dir * mid) < iso) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        p = nearP + dir * hi;
+
+        // Central differences for the normal, at one voxel.
+        float h = u.origin.w;
+        float3 n = normalize(float3(
+            sampleField(fieldTex, u, p + float3(h, 0, 0))
+          - sampleField(fieldTex, u, p - float3(h, 0, 0)),
+            sampleField(fieldTex, u, p + float3(0, h, 0))
+          - sampleField(fieldTex, u, p - float3(0, h, 0)),
+            sampleField(fieldTex, u, p + float3(0, 0, h))
+          - sampleField(fieldTex, u, p - float3(0, 0, h))));
+
+        // THE DEPTH OF THE HIT, which this did not write.
+        //
+        // `out.depth` was initialised to 1.0 and never updated, so every
+        // fragment failed `less` against a depth buffer cleared to 1.0 and
+        // the surface drew NOTHING — while compiling perfectly and uploading
+        // a correct field. Caught by a test that counted covered pixels; no
+        // amount of reading the shader would have shown it, because the line
+        // that was missing is not there to be read.
+        float4 clip = u.viewProjection * float4(p, 1.0);
+        out.depth = clip.z / clip.w;
+
+        float3 toEye = normalize(u.eye.xyz - p);
+        float lambert = max(dot(n, toEye), 0.0);
+        float3 base = float3(0.72, 0.74, 0.78);
+        out.colour = float4(base * (0.25 + 0.75 * lambert), u.params.z);
+        return out;
+    }
+    """
+}

@@ -28,6 +28,10 @@ public struct SceneGPUState {
     /// Styles the scene asked for that this build cannot draw. Reported, never
     /// substituted — R2's "a missing feature must be LOUD".
     public var undrawable: [String] = []
+    /// The signed distance field, when surfaces are drawn by RAYMARCH rather
+    /// than meshed. §3: "'Regenerates during drag' is only achievable by never
+    /// building a display mesh."
+    public var surfaceField: SparseSDF?
 }
 
 public enum SceneRenderer {
@@ -38,9 +42,23 @@ public enum SceneRenderer {
     /// the CLI prints and the app ignores. Giving both the same narration
     /// means a disagreement between them shows up as different text rather
     /// than as a different picture noticed months later.
+    /// How surfaces reach the screen.
+    ///
+    /// §3 splits this across two tasks and they are genuinely different
+    /// pipelines: 4.1 raymarches an SDF so a drag stays interactive, 4.2
+    /// meshes it **only on export**, because a PDF cannot hold a raymarch.
+    /// The field is the same either way; only the route differs.
+    public enum SurfaceMode: Sendable {
+        /// Interactive. Contour and carve become shader uniforms.
+        case raymarch
+        /// Export. Triangles for a vector figure.
+        case mesh
+    }
+
     public static func build(scene: SceneState,
                              structure: Structure,
                              device: MTLDevice,
+                             surfaces: SurfaceMode = .raymarch,
                              notify: (String) -> Void = { _ in })
         throws -> SceneGPUState {
         let engine = SelectionEngine(structure: structure)
@@ -122,15 +140,29 @@ public enum SceneRenderer {
             // `in orange` then rendered grey.
             let surfaceColour = surfaced.first { colours[$0] != 0 }
                 .map { colours[$0] } ?? 0
-            let mesh = SurfaceBuilder.mesh(for: structure, atoms: surfaced,
-                                           colourFor: { _ in surfaceColour })
-            if mesh.vertexCount > 0,
-               let m = try? RibbonMesh(device: device),
-               m.upload(vertices: mesh.vertices, indices: mesh.indices) {
-                state.ribbon = m
-                for i in surfaced where i < total { visible[i] = false }
-                notify("surface   \(mesh.vertexCount) vertices, "
-                       + "\(mesh.triangleCount) triangles")
+            switch surfaces {
+            case .raymarch:
+                // TASK 4.1. The field goes to the GPU and the surface is
+                // traced per pixel, so contour and carve are uniforms and a
+                // drag costs one shader parameter rather than a rebuild.
+                if let sdf = SurfaceBuilder.field(for: structure,
+                                                  atoms: surfaced) {
+                    state.surfaceField = sdf
+                    for i in surfaced where i < total { visible[i] = false }
+                    notify("surface   \(sdf.brickCount) bricks, "
+                           + "\(sdf.storedBytes / 1024) KB — raymarched")
+                }
+            case .mesh:
+                let mesh = SurfaceBuilder.mesh(for: structure, atoms: surfaced,
+                                               colourFor: { _ in surfaceColour })
+                if mesh.vertexCount > 0,
+                   let m = try? RibbonMesh(device: device),
+                   m.upload(vertices: mesh.vertices, indices: mesh.indices) {
+                    state.ribbon = m
+                    for i in surfaced where i < total { visible[i] = false }
+                    notify("surface   \(mesh.vertexCount) vertices, "
+                           + "\(mesh.triangleCount) triangles")
+                }
             }
         }
 

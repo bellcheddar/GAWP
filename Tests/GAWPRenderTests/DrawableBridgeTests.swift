@@ -58,13 +58,22 @@ struct DrawableBridgeTests {
         // Referencing the method is the assertion: if it were not public this
         // file would not compile, and GAWPRenderTests imports the module
         // normally as well as @testable.
-        // The trailing accumulation parameters are tier B's, added when the
-        // GPU accumulation pass landed; they default, so every existing
-        // caller is unchanged, but a function TYPE spells out every parameter
-        // and so has to name them.
-        let fn: (CAMetalDrawable, GPUGeometry, BondGeometry?, RibbonMesh?,
-                 InstanceTransforms?, Camera, MTLClearColor,
-                 AccumulationPass?, Int) throws -> Void = r.draw
+        // A CALL through the defaults, not a spelled-out function type.
+        //
+        // The original named every parameter, so it broke twice in one
+        // session on purely ADDITIVE changes — tier B's accumulation
+        // arguments, then task 4.1's surface arguments — neither of which
+        // affected a single caller. A test that fails when nothing it cares
+        // about has changed trains you to edit the test without reading it.
+        //
+        // What it actually asserts is that `draw` is public and reachable
+        // from outside the module with its defaults, and a closure that calls
+        // it says exactly that while staying silent about the rest.
+        let fn: (CAMetalDrawable, GPUGeometry, Camera, MTLClearColor)
+            throws -> Void = { drawable, geometry, camera, clear in
+                try r.draw(into: drawable, geometry: geometry,
+                           camera: camera, clear: clear)
+            }
         _ = fn
         #expect(Bool(true))
     }

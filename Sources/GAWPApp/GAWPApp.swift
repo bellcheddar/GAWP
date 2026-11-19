@@ -241,6 +241,12 @@ struct ShellView: View {
         }
     }
 
+    /// `--surface` loads with the protein surfaced, so task 4.1's claim —
+    /// "surface visible during drag" — is a measurement rather than a story.
+    private var launchSurface: Bool {
+        CommandLine.arguments.contains("--surface")
+    }
+
     private var launchAccession: String? {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--open"), i + 1 < args.count
@@ -304,6 +310,14 @@ struct ShellView: View {
         .background(swiftUIColour(theme.chromeGround))
         .onAppear {
             if let a = launchAccession { loadStructure(named: a) }
+            if launchSurface, let parsed = try? Canon.parse(
+                "show the protein as surface") {
+                // Applied to the scene only. The canvas follows through its
+                // own `onChange(of: sceneState.script.count)` — reaching into
+                // the engine from here would be a second route into the
+                // viewport, which is the thing SceneRenderer exists to stop.
+                _ = scene.apply(parsed)
+            }
             if let seconds = frametestSeconds { runFrameTest(for: seconds) }
         }
         .preferredColorScheme(nil)   // follow the system; both palettes exist
@@ -726,6 +740,10 @@ struct CanvasWorkspace: View {
         /// not as clean, which is the right way for an optional improvement to
         /// fail.
         var accumulation: AccumulationPass?
+        /// Task 4.1's raymarcher. Built once; the field is re-uploaded only
+        /// when the scene changes, never when contour or carve move.
+        var surface: SurfaceRaymarch?
+        var surfaceUniforms = SurfaceRaymarch.Uniforms()
 
         /// The user is interacting: tier A at 0.7×.
         func beginInteraction() {
@@ -777,6 +795,7 @@ struct CanvasWorkspace: View {
             self.geometry = g
             self.camera = cam
             self.accumulation = try? AccumulationPass(device: r.device)
+            self.surface = try? SurfaceRaymarch(device: r.device)
             // SETTLED AT REST. `TierScheduler` starts `.interactive`, which is
             // right for a scheduler that expects `settle()` to follow a drag
             // — and wrong for an app at launch, where nothing is being
@@ -866,6 +885,14 @@ struct CanvasWorkspace: View {
             geometry = built.geometry
             bonds = built.bonds
             ribbon = built.ribbon
+            if let field = built.surfaceField {
+                _ = try? surface?.upload(field)
+            } else {
+                // No surface in the script: drop the field rather than leave
+                // the last one on screen under a scene that no longer asks
+                // for it.
+                surface = try? SurfaceRaymarch(device: renderer.device)
+            }
             camera.frame(centre: built.centre, radius: built.radius)
         }
     }
@@ -903,7 +930,10 @@ struct CanvasWorkspace: View {
                     clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                              Double(g.b), 1),
                     accumulation: settling ? engine.accumulation : nil,
-                    sampleIndex: engine.accumulation?.samples ?? 0)
+                    sampleIndex: engine.accumulation?.samples ?? 0,
+                    surface: engine.surface?.field == nil ? nil
+                                                          : engine.surface,
+                    surfaceUniforms: engine.surfaceUniforms)
             }
             .ignoresSafeArea()
             // ORBIT, PAN, ZOOM. `Camera` has had all three since task 2.x and

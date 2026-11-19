@@ -506,7 +506,10 @@ public final class ImpostorRenderer {
                      instances: InstanceTransforms? = nil,
                      camera: Camera, clear: MTLClearColor,
                      accumulation: AccumulationPass? = nil,
-                     sampleIndex: Int = 0) throws {
+                     sampleIndex: Int = 0,
+                     surface: SurfaceRaymarch? = nil,
+                     surfaceUniforms: SurfaceRaymarch.Uniforms = .init())
+        throws {
         let width = drawable.texture.width, height = drawable.texture.height
         let instanceCount = instances?.count ?? 1
 
@@ -556,6 +559,13 @@ public final class ImpostorRenderer {
         encodeScene(into: enc, geometry: geometry, bonds: bonds,
                     ribbon: ribbon, instances: instances,
                     uniforms: &uniforms, instanceCount: instanceCount)
+        // AFTER the atoms, into the same pass, sharing the same depth buffer.
+        // A separate pass would need the depth texture carried across and
+        // would lose the one guarantee that matters here: a ligand inside a
+        // pocket is occluded by the surface around it, and the surface is
+        // occluded by anything in front of it, because both wrote depth.
+        surface?.encode(into: enc, camera: camera, width: width,
+                        height: height, uniforms: surfaceUniforms)
         enc.endEncoding()
 
         if let accumulation {
