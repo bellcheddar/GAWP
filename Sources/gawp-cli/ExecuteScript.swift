@@ -770,6 +770,16 @@ func executeScript(_ script: Script, to outPath: String,
             why = "use `show sidechains … as sticks`, which draws them"
         case "shadows":
             why = "shadows need the tier C path; use --trace"
+        case let w where w.hasSuffix("probe"):
+            // NOT in §10's v1 list, and the reason matters: the probe radius
+            // changes what the surface IS, not how it looks. 1.4 Å is water,
+            // which is what "solvent-excluded" means — a figure made with
+            // another probe is a different claim about the molecule, and
+            // GAWP will not make it silently.
+            why = "the probe radius is fixed at 1.4 Å — water — because that "
+                + "is what a solvent-excluded surface means. Another probe "
+                + "is a different claim about the molecule, and `with probe` "
+                + "is not in STYLE.md §10's v1 list"
         default:
             why = "not applied in v1"
         }
