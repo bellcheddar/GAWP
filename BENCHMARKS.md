@@ -5495,3 +5495,43 @@ the app currently meets it by building a mesh, which is the approach §3 rules
 out.
 
 807 tests green; `ci.sh` green.
+
+## 2026-11-18 — An inventory I should have taken first
+
+Three times in one session I built something that already existed:
+`SceneRenderer` (three copies of scene-to-GPU), `SurfaceNets` (a mesher on top
+of `MarchingCubes.swift`, which is itself surface nets under the wrong name),
+and a hand-rolled `setTier(_:)` while `TierScheduler.beginInteraction()` and
+`.settle()` sat in `ProgressiveAccumulation.swift` carrying the reset rules and
+convergence measurement too.
+
+The cause is the same each time: **I was finding gaps by reading specs against
+code paths, which shows what is missing from a path and never shows what is
+already sitting in the module.**
+
+So, the inventory. Of 54 public types in `GAWPRender`, these carry real
+capability and nothing outside the module reaches them:
+
+| type | task | state |
+|---|---|---|
+| `ProgressiveAccumulator`, `TierScheduler` | 4.12 tier B | CPU model and state machine only — **no GPU accumulation pass** |
+| `PathTracer`, `PathTraceSettings` | 4.13 tier C | **nothing calls it** |
+| `VolumeTexture`, `VolumeUniforms` | 4.3 volumes | **nothing calls it** |
+| `TransparencyPass` | OIT | reached only by `SDFSurface` |
+| `SparseSDF`, `SDFBrick`, `SolventExcluded` | 4.1 | reached, but by a mesh — §3 asks for a raymarch |
+| `InstanceTransforms` | assemblies | **nothing calls it** |
+| `PaletteTexture` | — | **nothing calls it** |
+
+The rest are shader sources, uniform structs and error types, legitimately
+internal.
+
+`TierScheduler` is now the app's tier machine, replacing my duplicate. Its
+accumulator resets on every tier change even though no GPU pass consumes it
+yet — when one lands, the reset rule is already correct and already tested.
+
+**§2's tier claims, honestly stated:** tier A works and is measured (2.86 ms
+median at 2M atoms). Tier B's "image visibly settles over ~20 frames" and tier
+C's "publication render under 1 s" are **model and state machine only** — the
+passes that would make them happen do not exist.
+
+807 tests green; `ci.sh` green.

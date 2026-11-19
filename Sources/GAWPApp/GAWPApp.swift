@@ -702,20 +702,32 @@ struct CanvasWorkspace: View {
         /// for them.
         var ribbon: RibbonMesh?
         var camera: Camera
-        /// §2's three tiers. Nothing in the app switched between them, so
-        /// every frame was rendered at full resolution whether or not the
-        /// camera was moving — and §2 calls dynamic resolution "most of how
-        /// 120 Hz is held on a capsid".
-        var tier: RenderTier = .settled
-
-        /// Switches tier and re-scales the drawable to match.
+        /// §2's tier state machine — **the one that already existed.**
         ///
-        /// §2: "0.7× while dragging, full res when settled … standard in
-        /// games, absent from every molecular viewer, nearly free."
-        func setTier(_ t: RenderTier) {
-            guard t != tier else { return }
-            tier = t
-            host.resolutionScale = CGFloat(t.resolutionScale)
+        /// I hand-rolled a `setTier(_:)` with the same logic while
+        /// `TierScheduler.beginInteraction()` and `.settle()` were sitting in
+        /// `ProgressiveAccumulation.swift`, carrying the reset rules and the
+        /// convergence measurement too. The third thing I rebuilt in one
+        /// session without looking first.
+        var scheduler = TierScheduler(width: 1, height: 1)
+        var tier: RenderTier { scheduler.tier }
+
+        /// The user is interacting: tier A at 0.7×.
+        func beginInteraction() {
+            guard scheduler.tier != .interactive else { return }
+            scheduler.beginInteraction()
+            host.resolutionScale = CGFloat(RenderTier.interactive.resolutionScale)
+        }
+
+        /// The camera stopped: tier B at full resolution.
+        ///
+        /// The scheduler also resets its accumulator here, which matters even
+        /// though no GPU accumulation pass exists yet — when one lands, the
+        /// reset rule is already correct and already tested.
+        func settle() {
+            guard scheduler.tier != .settled else { return }
+            scheduler.settle()
+            host.resolutionScale = CGFloat(RenderTier.settled.resolutionScale)
         }
 
         init?() {
@@ -870,7 +882,7 @@ struct CanvasWorkspace: View {
             .highPriorityGesture(
                 DragGesture().modifiers(.shift)
                     .onChanged { v in
-                        engine.setTier(.interactive)
+                        engine.beginInteraction()
                         let dx = Float(v.translation.width - lastDrag.width)
                         let dy = Float(v.translation.height - lastDrag.height)
                         engine.camera.pan(dx: dx, dy: dy)
@@ -878,7 +890,7 @@ struct CanvasWorkspace: View {
                     }
                     .onEnded { _ in
                         lastDrag = .zero
-                        engine.setTier(.settled)
+                        engine.settle()
                     }
             )
             .gesture(
@@ -889,7 +901,7 @@ struct CanvasWorkspace: View {
                         // began, and waiting for the second frame is one frame
                         // of full-resolution work at exactly the moment the
                         // budget is tightest.
-                        engine.setTier(.interactive)
+                        engine.beginInteraction()
                         let dx = Float(v.translation.width - lastDrag.width)
                         let dy = Float(v.translation.height - lastDrag.height)
                         engine.camera.orbit(dx: dx, dy: dy)
@@ -897,20 +909,20 @@ struct CanvasWorkspace: View {
                     }
                     .onEnded { _ in
                         lastDrag = .zero
-                        engine.setTier(.settled)
+                        engine.settle()
                     }
             )
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { v in
-                        engine.setTier(.interactive)
+                        engine.beginInteraction()
                         let f = Float(v.magnification / lastMagnification)
                         engine.camera.zoom(factor: f)
                         lastMagnification = v.magnification
                     }
                     .onEnded { _ in
                         lastMagnification = 1
-                        engine.setTier(.settled)
+                        engine.settle()
                     }
             )
             // THE LOADED STRUCTURE REACHES THE VIEWPORT.

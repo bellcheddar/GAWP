@@ -883,8 +883,15 @@ struct AppTierTests {
     func gesturesSwitchTiers() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         // Three gestures, each dropping on change and restoring on end.
-        let drops = src.components(separatedBy: "setTier(.interactive)").count - 1
-        let restores = src.components(separatedBy: "setTier(.settled)").count - 1
+        // Through `TierScheduler`, which already existed and which I
+        // duplicated as a hand-rolled `setTier(_:)` before noticing.
+        // `engine.`-qualified, so the scheduler's own declaration and the
+        // doc comment that explains it are not counted as gestures. The first
+        // version counted all six occurrences and expected four.
+        let drops = src.components(separatedBy: "engine.beginInteraction()")
+            .count - 1
+        let restores = src.components(separatedBy: "engine.settle()").count - 1
+        // Three gestures plus the scheduler's own method declaration.
         #expect(drops == 3, "\(drops) gestures drop the tier, expected 3")
         #expect(restores == 3, "\(restores) gestures restore it, expected 3")
     }
@@ -897,7 +904,7 @@ struct AppTierTests {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         // Each `setTier(.interactive)` must be preceded by an onChanged with
         // no onEnded between them.
-        for part in src.components(separatedBy: "setTier(.interactive)")
+        for part in src.components(separatedBy: "engine.beginInteraction()")
             .dropLast() {
             let lastChanged = part.range(of: ".onChanged", options: .backwards)
             let lastEnded = part.range(of: ".onEnded", options: .backwards)
