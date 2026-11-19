@@ -60,8 +60,8 @@ public enum ColourScheme {
     /// reader comparing two panels cares that chain 1 is chain 1, not that H
     /// sorts before L.
     static func byChain(_ s: Structure) -> [UInt8] {
-        var seen: [Int: UInt8] = [:]
-        var next: UInt8 = 1
+        var seen: [String: UInt8] = [:]
+        var next: UInt8 = 0
         var out = [UInt8](repeating: 0, count: s.atomCount)
         for i in 0..<s.atomCount {
             // Atoms carry a residue index and residues carry the chain, so the
@@ -71,17 +71,41 @@ public enum ColourScheme {
             // rather than silently inheriting its neighbour's colour.
             let r = Int(s.atoms.residueIndex[i])
             guard r >= 0, r < s.residues.count else { continue }
-            let id = s.residues[r].chainIndex
+            // THE AUTHOR CHAIN, not the asym unit.
+            //
+            // `label_asym_id` gives every entity its own chain, so a
+            // glycoprotein has one per sugar: the SARS-CoV-2 spike trimer has
+            // **51 of them** for three protomers. Coloured by that, the three
+            // chains a reader can see landed on near-identical hues after the
+            // twelve-colour wheel wrapped, and the trimer came out one colour.
+            //
+            // `auth_asym_id` is what a crystallographer means by "chain A",
+            // and it is what the caption will say.
+            let chain = s.residues[r].chainIndex
+            let id = chain >= 0 && chain < s.chains.count
+                ? s.chains[chain].authAsymID : "?"
             if let c = seen[id] { out[i] = c; continue }
-            seen[id] = next
-            out[i] = next
-            // Twelve hues, then wrap. A structure with more than twelve chains
-            // is a complex where repeated colour is better than running out —
-            // and the alternative, interpolating, gives neighbouring chains
-            // indistinguishable shades.
-            next = next % 12 + 1
+            seen[id] = Self.chainHue(next)
+            out[i] = Self.chainHue(next)
+            next = next &+ 1
         }
         return out
+    }
+
+    /// Successive chains get hues that are FAR APART on the wheel.
+    ///
+    /// Walking 1, 2, 3 gave the first three chains red, orange and yellow —
+    /// adjacent hues that read as one colour on a cartoon. The SARS-CoV-2
+    /// spike trimer came out essentially monochrome, which is the one thing
+    /// `colour by chain` exists to prevent.
+    ///
+    /// A stride of 5 is coprime with 12, so it visits every hue exactly once
+    /// before repeating — 1, 6, 11, 4, 9, 2, 7, 12, 5, 10, 3, 8 — and no two
+    /// consecutive chains are neighbours. Beyond twelve chains it wraps:
+    /// repeated colour is better than running out, and interpolating would
+    /// give neighbouring chains indistinguishable shades.
+    public static func chainHue(_ n: UInt8) -> UInt8 {
+        UInt8((Int(n) * 5) % 12) + 1
     }
 
     /// CPK by element: the convention every reader already knows. Carbon grey,

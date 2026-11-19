@@ -1,0 +1,108 @@
+import Testing
+import Foundation
+import GAWPData
+import GAWPStyle
+import Metal
+import simd
+@testable import GAWPRender
+
+@Suite("The cartoon takes the colour of its residue")
+struct RibbonColourTests {
+
+    /// **A RESIDUE INDEX IS NOT AN ATOM INDEX.**
+    ///
+    /// `RibbonMesh.build` documents its closure as "maps a residue index to a
+    /// palette index", and `SceneRenderer` read `colours[atom]` — an
+    /// atom-indexed array. Residue 0…n therefore took the colour of ATOMS
+    /// 0…n, which for any structure is the first few hundred atoms, all in
+    /// the first chain.
+    ///
+    /// It looked right on every fixture until one needed more than one
+    /// colour. The SARS-CoV-2 spike trimer came out **monochrome** under
+    /// `colour by chain` — three protomers, one colour — because every
+    /// residue index landed inside chain A.
+    @Test("the colour lookup is indexed by residue")
+    func colourIsByResidue() throws {
+        let src = try RibbonColourTests.code(
+            "Sources/GAWPRender/SceneRenderer.swift")
+        #expect(src.contains("var residueColour"),
+                "the ribbon still colours from an atom-indexed array")
+        #expect(src.contains("colourFor: { residue in"),
+                "the closure parameter is still named for an atom")
+        #expect(!src.contains("colourFor: { atom in"),
+                "an atom-indexed lookup remains")
+    }
+
+    /// The trimer, end to end: three author chains must receive three
+    /// different palette indices, and every residue of one chain the same.
+    @Test("a trimer gets three colours")
+    func trimerIsThreeColours() throws {
+        let s = try RibbonColourTests.structure("6vxx")
+        let indices = try #require(ColourScheme.indices(for: "chain", in: s))
+
+        // Collect the colour used by each AUTHOR chain of the protein.
+        var byChain: [String: Set<UInt8>] = [:]
+        for i in 0..<s.atomCount {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, r < s.residues.count else { continue }
+            let c = s.residues[r].chainIndex
+            guard c >= 0, c < s.chains.count else { continue }
+            byChain[s.chains[c].authAsymID, default: []].insert(indices[i])
+        }
+        // Each chain is one colour.
+        for (id, colours) in byChain {
+            #expect(colours.count == 1,
+                    "chain \(id) has \(colours.count) colours")
+        }
+        // And the three protomers differ from one another.
+        let protomers = ["A", "B", "C"].compactMap { byChain[$0]?.first }
+        #expect(protomers.count == 3, "\(protomers.count) protomer chains")
+        #expect(Set(protomers).count == 3,
+                "the three protomers share a colour: \(protomers)")
+    }
+
+    /// **Successive chains must get hues that are far apart.** Walking 1, 2, 3
+    /// gave red, orange and yellow — adjacent on the wheel and one colour on a
+    /// cartoon, which is the single thing `colour by chain` exists to prevent.
+    @Test("consecutive chains are not neighbouring hues")
+    func chainHuesAreSpread() {
+        let first = (0..<12).map { ColourScheme.chainHue(UInt8($0)) }
+        // Every hue exactly once before repeating: a stride coprime with 12.
+        #expect(Set(first).count == 12, "\(first)")
+        // No two consecutive chains are adjacent on the wheel.
+        for i in 1..<first.count {
+            let gap = abs(Int(first[i]) - Int(first[i - 1]))
+            let wheel = min(gap, 12 - gap)
+            #expect(wheel >= 3,
+                    "chains \(i-1) and \(i) are \(wheel) apart: \(first)")
+        }
+    }
+
+    /// `auth_asym_id`, not `label_asym_id`. The latter gives every entity its
+    /// own chain, so a glycoprotein has one per sugar — 51 for the spike's
+    /// three protomers — and the twelve-colour wheel wrapped before it reached
+    /// the chains a reader can actually see.
+    @Test("chains are the author's chains")
+    func authorChainsAreUsed() throws {
+        let src = try RibbonColourTests.code(
+            "Sources/GAWPStyle/ColourScheme.swift")
+        #expect(src.contains("authAsymID"),
+                "colour by chain uses the asym unit, not the author chain")
+    }
+
+    static func structure(_ name: String) throws -> Structure {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/\(name).cif"))
+    }
+
+    static func code(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent(path),
+                          encoding: .utf8)
+    }
+}

@@ -199,10 +199,31 @@ public enum SceneRenderer {
         }.first
         if let polymerStyle, surfaceKeys.isEmpty {
             let geo = RibbonBuilder.build(structure)
+            // A RESIDUE INDEX, NOT AN ATOM INDEX.
+            //
+            // `RibbonMesh.build` documents its closure as "maps a RESIDUE
+            // index to a palette index" and this read `colours[atom]`, an
+            // atom-indexed array. Residue 0..n therefore took the colour of
+            // ATOMS 0..n — which for any structure is the first few hundred
+            // atoms, all in the first chain.
+            //
+            // It looked right on every fixture until one needed more than one
+            // colour: the SARS-CoV-2 spike trimer came out monochrome under
+            // `colour by chain`, because every residue index landed inside
+            // chain A.
+            var residueColour = [UInt8](repeating: 0,
+                                        count: structure.residues.count)
+            for i in 0..<total {
+                let r = Int(structure.atoms.residueIndex[i])
+                guard r >= 0, r < residueColour.count else { continue }
+                // First atom of the residue wins; a residue is one colour.
+                if residueColour[r] == 0 { residueColour[r] = colours[i] }
+            }
             if let m = try? RibbonMesh(device: device),
-               (try? m.build(geo, style: polymerStyle, colourFor: { atom in
-                   let i = Int(atom)
-                   return i >= 0 && i < colours.count ? colours[i] : 0
+               (try? m.build(geo, style: polymerStyle, colourFor: { residue in
+                   let r = Int(residue)
+                   return r >= 0 && r < residueColour.count
+                       ? residueColour[r] : 0
                })) == true {
                 state.ribbon = m
                 for (key, style) in scene.styles

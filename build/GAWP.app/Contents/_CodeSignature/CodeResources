@@ -44,6 +44,10 @@
 		<data>
 		zx/ZsC8opOb9X/++UABzWwQXcQw=
 		</data>
+		<key>Resources/fixtures/cif/6vxx.cif</key>
+		<data>
+		aO1m/RXY0U0WmbZh0IpKbCzwHK4=
+		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
@@ -115,6 +119,13 @@
 			<key>hash2</key>
 			<data>
 			1upIDzXUYbzNpBoUELm8BxhETm3lr1hAWlgAcbYGsXE=
+			</data>
+		</dict>
+		<key>Resources/fixtures/cif/6vxx.cif</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			dM6sYtxF40gY98bzL8EmkPJQrYA7mZwdc5mjYuzYaYQ=
 			</data>
 		</dict>
 	</dict>

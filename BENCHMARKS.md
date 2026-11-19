@@ -6171,3 +6171,53 @@ already references — and the test now pins the negative result so a future
 change that *does* bridge a chain break will fail.
 
 870 tests green; `ci.sh` green.
+
+## 2026-11-18 — A glycoprotein trimer, and the colour that never arrived
+
+6VXX: the SARS-CoV-2 spike, 23,694 atoms, 51 asym chains for three protomers,
+927 unobserved residues, glycans, and a cryo-EM provenance. Four unrepresented
+things at once.
+
+#### It confirmed the chain-break handling, positively
+
+**36 segments.** The previous entry's negative result said the ribbon breaks
+correctly and 1ATP simply had no spatial break. Here is a structure with 927
+unobserved residues and genuine internal disorder, and the cartoon breaks
+thirty-six times. The mechanism works; 1ATP really was continuous.
+
+#### And then: the cartoon was monochrome
+
+`colour the protein by chain` on a trimer produced **one colour**. Three bugs
+stacked, each hiding the next.
+
+**1. A residue index is not an atom index.** `RibbonMesh.build` documents its
+closure as *"maps a residue index to a palette index"* and `SceneRenderer` read
+`colours[atom]` — an atom-indexed array. Residue 0…n took the colour of ATOMS
+0…n, which for any structure is the first few hundred atoms, **all in the first
+chain**. It looked right on every fixture until one needed more than one colour.
+
+**2. Chains were the asym units, not the author's.** `label_asym_id` gives every
+entity its own chain, so a glycoprotein has one per sugar — 51 for three
+protomers — and the twelve-colour wheel wrapped long before reaching the chains
+a reader can see. `auth_asym_id` is what a crystallographer means by "chain A",
+and what the caption will say.
+
+**3. Consecutive chains got adjacent hues.** Walking 1, 2, 3 gave red, orange
+and yellow: neighbours on the wheel and one colour on a cartoon. A stride of 5
+is coprime with 12, so it visits every hue once before repeating and no two
+consecutive chains are neighbours.
+
+`figures/g4_6vxx_spike_monochrome.png` against
+`figures/g4_6vxx_spike_by_chain.png`: one pink blur becomes three protomers in
+salmon, violet and teal, with the 3-fold immediately readable.
+
+#### What `colour by chain` is for
+
+It exists to make a complex legible, and it had been returning a single colour
+for every multimer in the project's history. Ubiquitin, crambin and the DNA
+duplex all have so few chains that the first bug was invisible, and haemoglobin
+has two chains whose adjacent hues looked like shading.
+
+**Five fixture classes, nineteen bugs.** The 874 tests found none of them.
+
+874 tests green; `ci.sh` green, rendering the trimer every run.

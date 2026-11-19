@@ -150,6 +150,21 @@ echo "── conformers ──"
   "show conformer A as sticks in deep blue" > /tmp/gawp-ci-alt.log 2>&1
 grep -q "637 of 843" /tmp/gawp-ci-alt.log \
   || { echo "conformer A did not select the shared backbone plus A"; exit 1; }
+# A GLYCOPROTEIN TRIMER. 51 asym chains for three protomers, 927 unobserved
+# residues, and the one structure that needed `colour by chain` to actually
+# produce more than one colour.
+echo "── trimer ──"
+cat > /tmp/gawp-ci-spike.gawp <<'SCRIPT'
+load 6vxx
+hide water
+show the protein as cartoon
+colour the protein by chain
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-spike.gawp --export nature-single \
+  --out /tmp/gawp-ci-spike.png > /tmp/gawp-ci-spike.log 2>&1
+grep -q "36 segments" /tmp/gawp-ci-spike.log \
+  || { echo "the spike cartoon did not break at its disordered loops"; exit 1; }
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5
