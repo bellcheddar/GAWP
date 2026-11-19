@@ -333,7 +333,15 @@ func executeScript(_ script: Script, to outPath: String,
     // alone looked right.
     let primary = memberOrder.first.flatMap { members[$0] } ?? loaded
     guard let structure = primary else {
-        print("nothing loaded — the script never says `load`", to: &stdErr)
+        // WHICH of the two it is. This said "the script never says `load`"
+        // about a script whose first line is `load 1abc` — the load had
+        // failed, and the message sent the reader looking for a missing
+        // statement that was there all along.
+        let said = script.statements.contains { $0.verb == .load }
+        print(said
+              ? "nothing loaded — every `load` in this script failed; see the "
+                + "NOT FOUND lines above"
+              : "nothing loaded — the script never says `load`", to: &stdErr)
         exit(2)
     }
     guard let renderer = try? ImpostorRenderer() else {

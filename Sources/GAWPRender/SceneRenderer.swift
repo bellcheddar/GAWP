@@ -472,6 +472,25 @@ public enum SceneRenderer {
                     guard let sel = atoms(of: key) else { continue }
                     for i in 0..<total where sel.contains(i) { visible[i] = false }
                 }
+                // BUT NOT ATOMS ANOTHER STATEMENT ASKED TO DRAW.
+                //
+                // A cartoon suppresses the polymer's atom impostors, which is
+                // right — the ribbon IS the protein. It suppressed them for
+                // the whole protein though, including the sidechains a later
+                // statement had asked for as sticks.
+                //
+                // So §12.1's figure — `show the protein as cartoon` then
+                // `show sidechains within 4.5 Å of ATP as sticks` — drew the
+                // cartoon and NONE of the sidechains, and reported "0 atoms"
+                // for a selection that resolves to 101. The binding site, in
+                // a binding-site figure.
+                for (key, style) in scene.styles
+                where Style(rawValue: style)?.group != .polymer {
+                    guard let sel = atoms(of: key) else { continue }
+                    for i in 0..<total where sel.contains(i) {
+                        visible[i] = true
+                    }
+                }
                 notify("\(polymerStyle.rawValue)   \(geo.samples.count) samples, "
                        + "\(geo.segments.count) segments")
             }
@@ -479,7 +498,31 @@ public enum SceneRenderer {
 
         let stickKeys = scene.styles.filter { $0.value == "sticks" }
         if !stickKeys.isEmpty {
+            // ONLY THE SELECTIONS THAT ASKED FOR STICKS.
+            //
+            // The table was inferred for the whole structure and all of it
+            // drawn, so `show ATP as sticks` rendered every bond in the file
+            // — a ligand-site figure came out as the entire protein in
+            // sticks, which is what §7's own demo produced.
+            var stickAtoms: Set<Int32> = []
+            for key in stickKeys.keys.sorted() {
+                guard let sel = atoms(of: key) else {
+                    // LOUD: a stick selection that cannot resolve would
+                    // otherwise just contribute nothing, and the figure would
+                    // be short of sticks with no line to say why.
+                    notify("sticks    \(key): "
+                           + (failure(of: key) ?? "selects nothing"))
+                    continue
+                }
+                var added = 0
+                for i in sel.atomIndices where visible[i] {
+                    stickAtoms.insert(Int32(i))
+                    added += 1
+                }
+                notify("sticks    \(key) → \(added) atoms")
+            }
             let table = BondInference.infer(structure)
+                .restricted(to: stickAtoms)
             if table.bonds.count > 0,
                let b = try? BondGeometry(device: device,
                                          bondCount: table.bonds.count) {

@@ -40,6 +40,31 @@ public struct BondTable: Sendable {
     /// Bonds per atom, for valence checks and for walking the graph.
     public let perAtom: [[Int32]]
 
+    public init(bonds: [Bond], perAtom: [[Int32]]) {
+        self.bonds = bonds
+        self.perAtom = perAtom
+    }
+
+    /// The bonds whose BOTH atoms are in a set.
+    ///
+    /// `show ATP as sticks` drew every bond in the file: the table was
+    /// inferred for the whole structure and all of it was handed to the
+    /// renderer, whatever selection had asked for sticks. A figure of a
+    /// ligand site came out as the entire protein in sticks.
+    ///
+    /// Both atoms, not either: a bond with one end outside the selection
+    /// would be drawn half in space, which looks like a modelling error
+    /// rather than a selection boundary.
+    public func restricted(to atoms: Set<Int32>) -> BondTable {
+        let kept = bonds.filter { atoms.contains($0.a) && atoms.contains($0.b) }
+        var per = [[Int32]](repeating: [], count: perAtom.count)
+        for b in kept {
+            if Int(b.a) < per.count { per[Int(b.a)].append(b.b) }
+            if Int(b.b) < per.count { per[Int(b.b)].append(b.a) }
+        }
+        return BondTable(bonds: kept, perAtom: per)
+    }
+
     public var count: Int { bonds.count }
     public func neighbours(of atom: Int) -> [Int32] {
         atom >= 0 && atom < perAtom.count ? perAtom[atom] : []

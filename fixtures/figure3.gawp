@@ -1,10 +1,16 @@
 # gawp 0.1 · locale en-GB
-# GRAMMAR.md §12.1 — ligand-site figure
-load 1abc
+# GRAMMAR.md §12.1 — ligand-site figure.
+#
+# §12.1 writes `load 1abc`, a placeholder accession. The residues its frozen
+# line names — Lys72, Asp86, Glu91, Phe146 — are PKA's, so the structure the
+# example describes is 1ATP, which is committed. BUILD.md §7 names THIS FILE
+# as the Phase 4 demo, so it has to load something that exists: a demo that
+# cannot run is not a demo.
+load 1atp
+hide water
 show the protein as cartoon in light grey, 60% transparent
 show ATP as sticks with yellow carbons
 show sidechains within 4.5 Å of ATP as sticks with cyan carbons
-   -> 7 residues · A/Lys72 Asp86 Glu91 Phe146 Leu18 Val25 Thr183
 measure hydrogen bonds between ATP and those sidechains
 look at ATP
-export at 1200x900
+export at 1200x900 as png

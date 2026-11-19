@@ -180,8 +180,22 @@ check 4.15 "look at reframes the camera" "look at   the ligand" \
 check 4.15 "a chain legend lists the real chains" "chain, 2 entries" \
   $G run "$T/look.gawp" --export nature-single-column --out "$T/4_15b.png"
 
-check 4.15 "figure owns its background" "white" \
+# ASSERTS THE FIGURE WAS WRITTEN, not just that a plan was printed. This
+# grepped for "white" from the ground line, which is printed BEFORE the load —
+# so it passed while the demo failed on a placeholder accession.
+# `show ATP as sticks` drew every bond in the file, and the cartoon then
+# suppressed the sidechains that asked for sticks: §7's demo drew the whole
+# protein in sticks and none of its binding site.
+check 4.15 "sticks are drawn only for what asked" "sticks    113 bonds" \
+  $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15c.png"
+check 4.15 "a cartoon does not suppress a stick selection" \
+  "sidechains within 4.5 Å of ATP → 101 atoms" \
+  $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15d.png"
+
+check 4.15 "the §7 demo script produces a figure" "wrote" \
   $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15.png"
+check 4.15 "figure owns its background" "ground    white" \
+  $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15b.png"
 
 check 4.16 "hybrid export: cartoons are vectors" "entirely vector" \
   $G run "$T/surf.gawp" --export nature-single --out "$T/4_16.pdf"

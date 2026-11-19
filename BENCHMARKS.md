@@ -8063,3 +8063,52 @@ template writes its own `from`: a slot that sometimes brings its own keyword is
 a trap.
 
 1,018 tests green; `ci.sh` green; 16 Phase 1–3 and 34 Phase 4 checks.
+
+## 2026-11-19 — The project's own demo did not run
+
+`BUILD.md` §7 names `gawp-cli run fixtures/figure3.gawp --export nature-single`
+as the Phase 4 demo. It failed:
+
+```
+load      1abc NOT FOUND
+nothing loaded — the script never says `load`
+```
+
+**Two faults in two lines.** The fixture mirrors §12.1 verbatim, including its
+placeholder accession `1abc`. And the diagnosis is wrong: the script's first
+line *is* `load 1abc`, so the message sends a reader hunting for a missing
+statement that was there. It now distinguishes "no load statement" from "every
+load failed".
+
+The residues §12.1's frozen line names — Lys72, Asp86, Glu91, Phe146 — are
+PKA's, so the structure the example describes is **1ATP**, which is committed.
+A demo that cannot run is not a demo.
+
+#### My own audit check passed while the demo failed
+
+Check 4.15 grepped for `white` from the ground line — which is printed
+**before** the load. It now asserts `wrote`.
+
+#### Then the figure was the whole protein in sticks
+
+`show ATP as sticks` drew **every bond in the file**: the table was inferred
+for the structure and all of it handed to the renderer, whatever had asked for
+sticks. 3,040 bonds for a 31-atom ligand.
+
+Restricted to the atoms that asked, and to bonds with **both** ends inside —
+a bond with one end outside would be drawn half in space, which reads as a
+modelling error rather than a selection boundary.
+
+#### And then it drew no sidechains at all
+
+`sidechains within 4.5 Å of ATP → 0 atoms`, for a selection that resolves to
+101. **The cartoon suppressed them.** Suppressing the polymer's atom impostors
+is right — the ribbon *is* the protein — but it suppressed the whole protein,
+including atoms a later statement had asked for as sticks. The binding site, in
+a binding-site figure.
+
+33 bonds → **113**, and §7's demo is now the figure §12.1 describes: a
+transparent cartoon, the ligand in sticks, its contact residues in sticks,
+framed on the ligand.
+
+1,018 tests green; `ci.sh` green; 37 Phase 4 checks.
