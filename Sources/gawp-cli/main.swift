@@ -59,6 +59,7 @@ func usage() -> Never {
       density <cif> <out.png>  Gaussian density map and contour (task 4.3)
       omit <cif> <out.png>     omit-map difference contours (task 4.5)
       honesty <cif>            model-honesty flags from the file (task 4.9)
+      mtz <file.mtz>           read an MTZ, state the columns, transform
       rama <cif>               Ramachandran outliers (task 4.7)
 
       -- model and corpus (Phase 3) --
@@ -432,6 +433,80 @@ do {
             mob.residues[$0].label(chainID: mob.chains[mob.residues[$0].chainIndex].authAsymID)
         }
         if !names.isEmpty { print("  first          \(names.joined(separator: " "))") }
+
+    // TASK 4.4, REACHABLE. The detector was tested from Phase 4's start and
+    // every test built an `MTZFile` by hand; nothing could read one, so the
+    // check that makes "the wrong-column class of error impossible" could not
+    // be pointed at a file — which is the only place that error occurs.
+    case "mtz":
+        guard let path = rest.first else {
+            print("usage: gawp-cli mtz <file.mtz> [--grid N]"); exit(2)
+        }
+        let mtzData = try Data(contentsOf: URL(fileURLWithPath: path))
+        let mtz: MTZFile
+        do { mtz = try MTZReader().read(mtzData) } catch {
+            print("\(error)"); exit(1)
+        }
+        // Hoisted: a multi-line String(format:) inside an interpolation
+        // does not parse, and the error it gives names the line rather than
+        // the cause.
+        let cellText = String(format: "%.2f %.2f %.2f  %.2f %.2f %.2f",
+                              mtz.cellLengths.a, mtz.cellLengths.b,
+                              mtz.cellLengths.c, mtz.cellAngles.alpha,
+                              mtz.cellAngles.beta, mtz.cellAngles.gamma)
+        print("cell      \(cellText)")
+        print("columns   \(mtz.columnLabels.joined(separator: " "))")
+        print("reflections \(mtz.reflectionCount)")
+
+        // STATED AND FROZEN, which is task 4.4's actual requirement: the
+        // columns used are reported, not chosen silently.
+        for kind in [MapKind.twoFoFc, .difference] {
+            if let pairing = try? MTZColumnDetector.detect(in: mtz,
+                                                           wanting: kind) {
+                print("detect    \(kind.rawValue): "
+                      + pairing.describe(resolution: mtz.resolutionRange.high,
+                                         gridSpacing: nil))
+            } else {
+                // LOUD. A map kind GAWP cannot find columns for is named, so
+                // a user knows which of the two is missing rather than
+                // getting one map and assuming it was the one they wanted.
+                print("detect    \(kind.rawValue): no usable column pair")
+            }
+        }
+
+        if let pairing = try? MTZColumnDetector.detect(in: mtz,
+                                                       wanting: .twoFoFc) {
+            let rows = try MTZReader().reflections(
+                mtzData, columns: mtz.columns.count,
+                count: mtz.reflectionCount)
+            let reflections = StructureFactors.reflections(
+                from: rows, columns: mtz.columns, pairing: pairing)
+            let n = rest.firstIndex(of: "--grid")
+                .flatMap { $0 + 1 < rest.count ? Int(rest[$0 + 1]) : nil } ?? 24
+            let sampling = (x: n,
+                            y: max(4, Int(Float(n) * mtz.cellLengths.b
+                                          / mtz.cellLengths.a)),
+                            z: max(4, Int(Float(n) * mtz.cellLengths.c
+                                          / mtz.cellLengths.a)))
+            let t0 = Date()
+            do {
+                let map = try StructureFactors.transform(
+                    reflections: reflections, cell: mtz.cellLengths,
+                    sampling: sampling, spaceGroup: mtz.spaceGroupNumber)
+                print(String(format:
+                    "transform %d×%d×%d from %d reflections in %.2fs "
+                    + "(direct summation, not an FFT)",
+                    sampling.x, sampling.y, sampling.z,
+                    reflections.count, Date().timeIntervalSince(t0)))
+                print(String(format: "map       min %.3f max %.3f mean %.3f "
+                             + "sigma %.3f", map.minValue, map.maxValue,
+                             map.meanValue, map.sigma))
+            } catch {
+                print("transform \(error)")
+                exit(1)
+            }
+        }
+        exit(0)
 
     case "honesty":
         let url = URL(fileURLWithPath: rest.first ?? "fixtures/cif/2rh1.cif")

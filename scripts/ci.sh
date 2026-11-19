@@ -225,6 +225,18 @@ grep -q "1 frozen binding(s) after execution" /tmp/gawp-ci-meas.log \
 # TASK 4.9 — §7's honesty texture must reach a FIGURE, not just a CLI count.
 # ModelHonesty printed counts since Phase 1 and nothing in the renderer read
 # them, so 1EJG's 19 alternate-conformation residues were invisible.
+# TASK 4.4 — the detector was tested from Phase 4's start and every test built
+# an MTZFile by hand. Nothing could read one, so the check that makes the
+# wrong-column class of error impossible could not be pointed at a file.
+echo "── mtz ──"
+./.build/release/gawp-cli mtz fixtures/maps/synthetic.mtz \
+  > /tmp/gawp-ci-mtz.log 2>&1 || { echo "MTZ read failed"; exit 1; }
+grep -q "FWT/PHWT" /tmp/gawp-ci-mtz.log \
+  || { echo "FWT/PHWT was not detected from a real file"; exit 1; }
+grep -q "DELFWT/PHDELWT" /tmp/gawp-ci-mtz.log \
+  || { echo "the difference map columns were not kept distinct"; exit 1; }
+grep -q "transform" /tmp/gawp-ci-mtz.log \
+  || { echo "reflections were never transformed"; exit 1; }
 echo "── honesty ──"
 cat > /tmp/gawp-ci-hon.gawp <<'SCRIPT'
 load 1ejg

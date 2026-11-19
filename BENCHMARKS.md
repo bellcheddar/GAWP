@@ -7055,3 +7055,66 @@ source rather than running the binary, so it works in a checkout that has not
 been built.
 
 951 tests green; `ci.sh` green.
+
+## 2026-11-19 — Task 4.4: MTZ to map, and the detector that had no file
+
+`MTZColumnDetector` has been thoroughly tested since Phase 4 began: eight tests
+covering FWT/PHWT, DELFWT/PHDELWT, missing pairs, ambiguous pairs, and column
+**types** rather than just labels.
+
+**Every one of them constructs an `MTZFile` by hand.** Nothing could read one —
+so the detector that makes *"the wrong-column class of error impossible"* could
+not be pointed at a file, which is the only place that class of error occurs.
+
+`MTZError` already had `notAnMTZ` and `truncated`: error cases for a reader
+that was never written.
+
+#### The format, because it is not obvious from the bytes
+
+The header location is stored **in 4-byte words and 1-indexed** — two chances
+to be off by a factor of four and one to be off by one. All three are checked
+against the file's length rather than trusted, and a corrupt location is
+refused with the reason rather than followed into the middle of the
+reflections.
+
+`RESO` is in **1/d²**. Read as resolution in Å it gives numbers near zero,
+which look like a spectacular dataset.
+
+#### Then the transform, with its limitation in the error message
+
+```
+$ gawp-cli mtz fixtures/maps/synthetic.mtz
+cell      40.96 18.65 22.52  90.00 90.77 90.00
+detect    2mFo-DFc: FWT/PHWT → 2mFo-DFc, 2.0 Å
+detect    mFo-DFc: DELFWT/PHDELWT → mFo-DFc, 2.0 Å
+transform 24×10×13 from 1286 reflections in 0.03s (direct summation, not an FFT)
+map       min -0.814 max 0.702 mean -0.000 sigma 0.205
+```
+
+Mean −0.000 is the check that it is a real Fourier map: without F(000) the mean
+is zero by construction.
+
+**It is a direct summation, not a fast one, and it says so.** O(reflections ×
+voxels) against an FFT's O(n log n): 1,286 reflections on a 40³ grid is 82M
+terms and under a second; 200,000 reflections on a 200³ grid is 1.6 × 10¹² and
+takes hours. So it **refuses** past a stated limit — a function that silently
+takes four hours is worse than one that says it cannot.
+
+#### Two details that would have produced a plausible wrong map
+
+**The factor of two is Friedel's law.** An MTZ holds one of each ±(h,k,l) pair
+and the other is its conjugate, so each listed reflection contributes twice.
+Omitting it halves every density and leaves a map that still looks like a map.
+
+**The phase is in degrees.** Taking degrees as radians where the phases happen
+to be small would look like density. The test is a single reflection: (1,0,0)
+at phase 0 must be one cosine period along x and flat in y and z, and 180° must
+negate it **exactly**. Swapped axes, wrong phase sign or wrong units all fail
+it — and none of them would be visible in a map of real data, which looks
+plausible however it is wrong.
+
+**A missing amplitude is not a zero one.** MTZ writes absent values as NaN;
+treating them as zero puts a hole in the map where there is simply no
+measurement.
+
+962 tests green; `ci.sh` green, reading an MTZ and transforming it every build.
