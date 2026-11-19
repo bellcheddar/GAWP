@@ -23,6 +23,14 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
     /// means "load a map". Collapsing them would send someone looking for a
     /// missing feature that is already built.
     case needsDensityMap(String)
+    /// A `GRAMMAR.md` §6 vague term with no resolver behind it.
+    ///
+    /// Distinct from `unresolvedReference` because the two say opposite
+    /// things. "Nothing in this structure is called 'the catalytic triad'" is
+    /// false about every kinase ever deposited; the truth is that GAWP has no
+    /// detector for one. Telling a user their structure lacks a feature it
+    /// plainly has is worse than saying nothing.
+    case needsResolver(String)
     case unresolvedReference(String)
     case propertyNotLoaded(String)
     case malformedOperand(filter: String, operand: String)
@@ -39,6 +47,12 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
             "'\(e)' needs data GAWP has not computed yet"
         case .unsupportedFilter(let f):
             "the filter '\(f)' needs data GAWP has not computed yet"
+        case .needsResolver(let t):
+            "'\(t)' is a vague term (GRAMMAR.md §6) and GAWP has no resolver "
+            + "for it yet. It is not that this structure lacks one — it is "
+            + "that nothing here can find it. §6 requires such a term to "
+            + "resolve ONCE and freeze its answer into the script, so a "
+            + "guess would be frozen into a published figure."
         case .needsDensityMap(let f):
             "'\(f)' needs a density map, and none is loaded. "
             + "Load one with `load <file>.ccp4` — GAWP will not answer this "
@@ -329,6 +343,16 @@ public struct SelectionEngine {
         "hydrogens": .hydrogens, "metals": .metals,
         "sidechains": .sidechains, "backbone": .backbone,
         "the interface": .interface, "the pocket": .pocket,
+    ]
+
+    /// `GRAMMAR.md` §6's vague terms, minus the two that have real answers.
+    ///
+    /// A superlative is also vague per §6 — `the best`, `the top 5` — and is
+    /// caught by the ranking filter rather than here, because it arrives as a
+    /// comparator rather than a name.
+    static let vagueTerms: Set<String> = [
+        "the binding site", "the catalytic triad", "the hinge",
+        "the hrd motif", "the oxyanion hole", "the active site",
     ]
 
     static let metals: Set<UInt8> = [3,11,12,19,20,25,26,27,28,29,30,42,47,48,55,56,80]
@@ -714,6 +738,23 @@ public struct SelectionEngine {
             }
             guard matched else { throw SelectionError.unresolvedReference(text) }
             return out
+        }
+
+        // GRAMMAR.md §6's VAGUE TERMS, which need a resolver GAWP has not
+        // got. Listed from the spec verbatim:
+        //
+        //   "Vague terms requiring resolvers include: `the binding site`,
+        //    `the pocket`, `the interface`, `the catalytic triad`,
+        //    `the hinge`, `the HRD motif`, `the oxyanion hole`, and every
+        //    superlative."
+        //
+        // `the pocket` and `the interface` are handled below — the first
+        // refuses through `baseSet`, the second is computed geometrically
+        // from inter-chain contacts, which is a real answer rather than a
+        // guess. The rest reached the generic "nothing in this structure is
+        // called …", which is FALSE about every kinase ever deposited.
+        if Self.vagueTerms.contains(lower) {
+            throw SelectionError.needsResolver(text)
         }
 
         // An entity phrase used as a target: "the ligand", "the protein", "water".

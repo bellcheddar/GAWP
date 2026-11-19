@@ -7383,3 +7383,51 @@ nucleic-acid structure defaulting to `colour the protein`, and the §9 budget
 having two answers.
 
 975 tests green; `ci.sh` green.
+
+## 2026-11-19 — Telling a kinase it has no catalytic triad
+
+`GRAMMAR.md` §6 lists its vague terms verbatim: *"`the binding site`, `the
+pocket`, `the interface`, `the catalytic triad`, `the hinge`, `the HRD motif`,
+`the oxyanion hole`, and every superlative."* Terms **requiring resolvers**.
+
+Five of the seven reached the generic unresolved-reference error:
+
+```
+$ gawp-cli select 1atp.cif "the catalytic triad"
+error: nothing in this structure is called 'the catalytic triad'
+```
+
+**That is false about every kinase ever deposited**, and 1ATP is the canonical
+one. The truth is that GAWP has no detector for a triad. Telling a user their
+structure lacks a feature it plainly has is worse than saying nothing — it is a
+wrong answer about their data rather than a missing feature.
+
+Now:
+
+> `'the catalytic triad'` is a vague term (GRAMMAR.md §6) and GAWP has no
+> resolver for it yet. It is not that this structure lacks one — it is that
+> nothing here can find it. §6 requires such a term to resolve ONCE and freeze
+> its answer into the script, so a guess would be frozen into a published
+> figure.
+
+The last sentence is the reason this is not a small thing. §6's whole argument
+is that a vague term resolves once and its answer is **written into the
+script** — so a guess does not stay a guess, it becomes a frozen claim in a
+figure someone publishes.
+
+#### Two of the seven have real answers and keep them
+
+`the interface` is computed from inter-chain contacts — 463 atoms of 3,070 on
+1ATP, the kinase–inhibitor interface — which is a real answer, not a guess.
+`the pocket` refuses through its own path with its own message. The test
+asserts both, because sweeping them into the vague-term list would have turned
+working behaviour into a refusal.
+
+#### How it was found
+
+By typing ten phrases a structural biologist would actually type and reading
+what came back. Most failures were the controlled language working as designed
+— `near` is not a filter, `within 5 Å of` is. But `the binding site` appears in
+`GRAMMAR.md` **in backticks**, and under R1 the examples win.
+
+977 tests green; `ci.sh` green.
