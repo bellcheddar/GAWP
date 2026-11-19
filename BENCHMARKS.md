@@ -7986,3 +7986,45 @@ run.** Returned with the frame now, where it belongs to the call that produced
 it.
 
 1,007 tests green; `ci.sh` green; 34 acceptance checks.
+
+## 2026-11-19 — `the top 5 residues` selected all 134
+
+```
+$ gawp-cli select 1ubq.cif "the top 5 residues by B-factor"
+  residues       134 of 134
+```
+
+`CountSpec` has carried the superlative and the number since Phase 1, and the
+resolver never read it. **A selection that returns everything when asked for
+five** is the worst shape of the plausible-wrong-answer R2 forbids: the caller
+cannot tell, and a figure built on it highlights the whole protein while the
+script says five residues.
+
+Now **5 of 134** — and the right five. Checked against the mean B of every
+residue computed independently: ARG74, GLY75, HOH110, HOH111, HOH120. Which is
+also chemically right, since Arg74–Gly75 is ubiquitin's flexible C-terminal
+tail, the most mobile part of the molecule.
+
+#### Three decisions
+
+**Ranked on the residue's MEAN, not its maximum.** One loose atom should not
+carry a residue into the top five, and a reader checking the figure against a
+B-factor column would find the maximum indefensible.
+
+**Without a property it refuses.** §6 lists superlatives among the vague terms
+requiring resolvers, so *which* five is not something to guess at.
+
+**A property the structure does not carry refuses too.** §12.3 ranks `the top 5
+predictions by ipTM`; ranking a crystal structure by ipTM would be an invented
+answer, so it is named as a vague term instead.
+
+#### §12.3 parses whole and executes nothing, which is correct
+
+Every line of "Boltz triage — the workflow nothing does well today" parses and
+round-trips. Executing it needs a prediction ensemble with per-seed ipTM and
+PAE, which GAWP has no fixture for — and **fabricating one would put invented
+confidence scores in `fixtures/`**, the same objection that stopped me
+inventing an AlphaFold model. It now fails loudly at the first line that needs
+data rather than quietly selecting everything.
+
+1,013 tests green; `ci.sh` green; 15 Phase 1–3 and 34 Phase 4 checks.

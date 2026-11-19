@@ -134,7 +134,73 @@ public struct SelectionEngine {
             let pass = try apply(f, to: base, granular: granular)
             base = f.negated ? base.subtracting(pass) : base.intersection(pass)
         }
+
+        // `the top 5 residues by B-factor` — THE COUNT WAS DROPPED.
+        //
+        // `CountSpec` has carried the superlative and the number since Phase
+        // 1, and this resolver never read it: the phrase selected **all 134
+        // residues of ubiquitin**, silently. A selection that returns
+        // everything when asked for five is the plausible-wrong-answer R2
+        // forbids, and the worst shape of it — a caller has no way to tell.
+        //
+        // §6 lists superlatives among the VAGUE TERMS requiring resolvers, so
+        // without a ranking property this refuses rather than guessing which
+        // five.
+        if let count = np.count, let n = count.number, n > 0 {
+            guard let property = rankingProperty else {
+                throw SelectionError.needsResolver(
+                    "\(count.superlative ?? "the top") \(n)")
+            }
+            return try ranked(base, take: n, by: property,
+                              granular: granular)
+        }
         return base
+    }
+
+    /// The property a superlative ranks by, from the statement's
+    /// `by PROPERTY` modifier — which the engine does not otherwise see.
+    public var rankingProperty: String?
+
+    /// The top `n` by a property, as whole residues when the phrase is
+    /// residue-granular.
+    ///
+    /// Ranked on the residue's MEAN, not its maximum: one loose atom should
+    /// not carry a residue into the top five, and a reader comparing a
+    /// figure against a B-factor column would find the maximum indefensible.
+    private func ranked(_ base: Selection, take n: Int, by property: String,
+                        granular: Bool) throws -> Selection {
+        let s = structure
+        // Only properties the STRUCTURE carries. ipTM and PAE belong to a
+        // prediction ensemble GAWP has not loaded, and §12.3's `the top 5
+        // predictions by ipTM` must say so rather than rank by something
+        // else.
+        let values: [Float]
+        switch property.lowercased() {
+        case "b-factor", "bfactor", "b factor", "plddt":
+            values = s.atoms.bFactor
+        case "occupancy":
+            values = s.atoms.occupancy
+        default:
+            throw SelectionError.needsResolver(property)
+        }
+        var byResidue: [Int: (sum: Float, count: Int)] = [:]
+        for i in base.atomIndices {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, i < values.count, values[i].isFinite else { continue }
+            byResidue[r, default: (0, 0)].sum += values[i]
+            byResidue[r, default: (0, 0)].count += 1
+        }
+        let top = byResidue
+            .map { (residue: $0.key, mean: $0.value.sum / Float($0.value.count)) }
+            .sorted { $0.mean > $1.mean }
+            .prefix(n)
+            .map(\.residue)
+        let keep = Set(top)
+        _ = granular
+        return s.selection { atom in
+            base.contains(atom)
+                && keep.contains(Int(s.atoms.residueIndex[atom]))
+        }
     }
 
     public func resolve(_ object: ObjectPhrase) throws -> Selection {

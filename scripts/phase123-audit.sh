@@ -99,6 +99,13 @@ check 3.5 "ask/refuse channels stay distinct from answers" \
 check 3.5 "every answer target is canonical GAWP" \
   "every answer target is canonical" $G ambiguity 100 "$T/amb.jsonl"
 
+# GRAMMAR.md §6 — a superlative is a VAGUE TERM. `the top 5 residues by
+# B-factor` selected all 134 residues of ubiquitin.
+check 6    "the top 5 is five, not everything" "residues       5 of" \
+  $G select fixtures/cif/1ubq.cif "the top 5 residues by B-factor"
+check 6    "a superlative with no property refuses" "vague term" \
+  $G select fixtures/cif/1ubq.cif "the top 5 residues"
+
 echo
 echo "  $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

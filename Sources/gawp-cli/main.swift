@@ -404,7 +404,13 @@ do {
         let statement = try Canon.parse(
             phrase.hasPrefix("select ") ? phrase : "select " + phrase)
         guard let object = statement.object else { usage() }
-        let engine = SelectionEngine(structure: structure)
+        // The ranking property, from the statement's own `by …` modifier:
+        // the engine sees only the noun phrase, so a superlative cannot know
+        // what to rank by unless the caller says.
+        var engine = SelectionEngine(structure: structure)
+        engine.rankingProperty = statement.modifiers
+            .first { $0.kind == .byProperty }?
+            .canonical.replacingOccurrences(of: "by ", with: "")
         let sel = try engine.resolve(object)
         let residues = structure.residueIndices(of: sel)
         print("\(statement.render())")
@@ -1258,8 +1264,16 @@ do {
         guard let object = statement.object else {
             print("that statement selects nothing", to: &stdErr); exit(2)
         }
-        let selection = try SelectionEngine(structure: structure)
-            .resolve(object)
+        // THE RANKING PROPERTY, from the statement's own `by …` modifier.
+        //
+        // The engine sees only the noun phrase, so a superlative has no way
+        // to know what to rank by unless the caller says. Without it `the top
+        // 5 residues by B-factor` selected all 134 residues of ubiquitin.
+        var engine = SelectionEngine(structure: structure)
+        engine.rankingProperty = statement.modifiers
+            .first { $0.kind == .byProperty }?
+            .canonical.replacingOccurrences(of: "by ", with: "")
+        let selection = try engine.resolve(object)
         let attrs = structure.renderAttributes(visible: selection)
         // ORIENTED, not merely centred. Without this the view is whatever
         // orientation the coordinates were deposited in — which put the
