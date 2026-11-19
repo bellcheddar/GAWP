@@ -9014,3 +9014,49 @@ just changed. Nine passed, two bogus ones refused, and the two-line fix was to
 read the noun from the end.
 
 1,076 tests green; `ci.sh` green; 57 Phase 4 and 32 Phase 1–3 checks.
+
+## 2026-11-19 — `measure clashes in the protein` was silent
+
+The sixth instance of the same shape, and it came from checking where my own
+refusal message should have pointed. `select residues with clashes` now
+refuses and names the filters that work — so does `measure clashes` work?
+
+```
+measure clashes in the protein     → nothing at all
+measure contacts in the protein    → nothing at all
+```
+
+Silent. And `gawp-cli measure 1ubq.cif clashes "the protein"` had been
+answering all along: **602 vs 602 atoms, 0 clashes**, which is right for a
+1.8 Å structure.
+
+Two causes, both in one function.
+
+**`evaluate` read operands only from `between X and Y`.** The `in X` form is a
+`.forTarget` modifier, so the statement arrived with NO operands and returned
+nil. `in X` is the natural way to ask for clashes *within* one thing.
+
+**And the nil was silent, though the code claimed otherwise.** The `default:`
+branch carries the comment *"A measurement GAWP cannot compute is not silently
+skipped: the line is still written"* — and the caller is an `if let`, so a nil
+result fell through to nothing at all. **A comment asserting the behaviour the
+code does not have is worse than no comment**, because it stops the next
+reader checking.
+
+One selection now measures within itself, but **only for the self-comparable
+kinds**: a distance from a selection to itself is zero and a buried area
+between a thing and itself is meaningless, so those still need two and still
+refuse — with the refusal naming both forms.
+
+#### The check that matters: two paths, one answer
+
+```
+script       69 bonds · donor–acceptor ≤ 3.5 Å … 18 of 69 via antecedent angle
+subcommand   69 bonds · donor–acceptor ≤ 3.5 Å … 18 of 69 via antecedent angle
+```
+
+Identical, criteria and caveat alike. And the first bond listed is
+`MET1/A N ··· VAL17/A O  2.56 Å` — ubiquitin's β1–β2 hairpin, which is real
+biology rather than an internal consistency check agreeing with itself.
+
+1,076 tests green; `ci.sh` green; 61 Phase 4 and 32 Phase 1–3 checks.

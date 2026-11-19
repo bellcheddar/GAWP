@@ -289,6 +289,40 @@ check 4.3  "the cartoon survives a map contour" "cartoon" \
 check 4.3  "a map's sigma basis is stated" "over the whole map" \
   $G map fixtures/maps/1crn_calc.ccp4 2.0
 
+# `measure clashes in the protein` WAS SILENT. `evaluate` read operands only
+# from the `between X and Y` modifier, so the `in X` form arrived with none at
+# all and the `if let` caller fell through to nothing. The subcommand had
+# computed it the whole time: 602 vs 602 atoms, 0 clashes.
+cat > "$T/meas.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+measure clashes in the protein
+measure hydrogen bonds in the protein
+export at 900x700 as png
+S
+check 4.11 "clashes measure within one selection" "0 clashes" \
+  $G run "$T/meas.gawp" --export nature-single --out "$T/meas.png"
+
+# THE SCRIPT AND THE SUBCOMMAND MUST AGREE — two paths, one answer. Both give
+# 69 bonds on 1UBQ with the same frozen criteria.
+check 4.11 "the script agrees with the subcommand" "69 bonds" \
+  $G run "$T/meas.gawp" --export nature-single --out "$T/meas2.png"
+check 4.11 "the subcommand agrees with the script" "69 bonds" \
+  $G measure fixtures/cif/1ubq.cif hbonds "the protein"
+
+# A measurement needing two selections still refuses with one: buried area
+# between a thing and itself is meaningless.
+cat > "$T/meas3.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+measure buried area in the protein
+export at 900x700 as png
+S
+check 4.11 "buried area still needs two selections" "NOT MEASURED" \
+  $G run "$T/meas3.gawp" --export nature-single --out "$T/meas3.png"
+
 # §4 rule ② — a missing feature must be loud. All five refused schemes gave
 # ONE sentence, "needs data a coordinate file does not carry": true of three,
 # misleading about RMSF (GAWP already loads trajectories), and wrong about

@@ -466,6 +466,22 @@ func executeScript(_ script: Script, to outPath: String,
             frozenBindings += 1
             continue
         }
+        // THE COMMENT IN `evaluate` CLAIMED "the line is still written".
+        // It was not: the caller was an `if let` and a nil result fell
+        // through to nothing at all. A measurement a script asks for and
+        // does not get must say so — that is the whole subject of §6.
+        if statement.verb == .measure, let s = loaded,
+           LoadDefaults.evaluate(statement, in: s,
+                                 antecedent: scene.lastSelection) == nil {
+            let noun = statement.object?.text ?? "that"
+            print("measure   \(statement.render()) NOT MEASURED: GAWP could "
+                  + "not resolve two selections for `\(noun)`. "
+                  + "`measure \(noun) between X and Y` names both; "
+                  + "`measure \(noun) in X` measures within one, for "
+                  + "clashes, contacts and hydrogen bonds.", to: &stdErr)
+            scene.apply(statement)
+            continue
+        }
         if statement.verb == .measure, let s = loaded,
            let result = LoadDefaults.evaluate(
                statement, in: s, antecedent: scene.lastSelection) {
@@ -1237,8 +1253,21 @@ enum LoadDefaults {
                          /// script claims it.
                          antecedent: String? = nil) -> MeasureResult? {
         let engine = SelectionEngine(structure: s)
-        let operands = statement.modifiers
+        // `between X and Y` NAMES TWO; `in X` NAMES ONE.
+        //
+        // This read only `.betweenAnd`, so `measure clashes in the protein`
+        // arrived with NO operands at all and the measurement silently did
+        // not happen. The `in X` form is a `.forTarget` modifier, and it is
+        // the natural way to ask for clashes within one thing — which is
+        // exactly what `gawp-cli measure 1ubq.cif clashes "the protein"` has
+        // always computed: 602 vs 602 atoms, 0 clashes.
+        var operands = statement.modifiers
             .first { $0.kind == .betweenAnd }?.operands ?? []
+        if operands.isEmpty,
+           let target = statement.modifiers
+               .first(where: { $0.kind == .forTarget })?.operands.first {
+            operands = [target]
+        }
         func resolve(_ text: String) -> Selection? {
             // A pronoun, or a pronoun with its noun: `them`, `those
             // sidechains`. Matched on the FIRST word so `those sidechains`
@@ -1257,7 +1286,22 @@ enum LoadDefaults {
         }
         let subject = statement.object?.text ?? ""
         let a = operands.count > 0 ? resolve(operands[0]) : nil
-        let b = operands.count > 1 ? resolve(operands[1]) : nil
+        // ONE SELECTION MEANS WITHIN IT.
+        //
+        // `measure clashes in the protein` gives a single operand, `b` was
+        // nil, and the whole statement returned nil — SILENTLY, because the
+        // caller is an `if let`. The subcommand had measured it all along:
+        // `gawp-cli measure 1ubq.cif clashes "the protein"` reports
+        // "602 vs 602 atoms → 0 clashes", which is right for a 1.8 Å
+        // structure.
+        //
+        // Only for the self-comparable kinds. A DISTANCE from a selection to
+        // itself is zero and a BURIED AREA between a thing and itself is
+        // meaningless, so those still need two and still refuse.
+        let selfComparable = ["clash", "contact", "hydrogen"]
+            .contains { subject.contains($0) }
+        let b = operands.count > 1 ? resolve(operands[1])
+            : (selfComparable ? a : nil)
 
         switch subject {
         case let k where k.contains("hydrogen"):
