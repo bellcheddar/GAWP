@@ -496,6 +496,48 @@ public enum SceneRenderer {
         // `lines` draws no spheres at all: it is bonds and nothing else.
         let drawsSpheres = !scene.styles.values.contains("lines")
             || scene.styles.values.contains { $0 != "lines" }
+        // EACH ATOMIC STYLE NAMES ITSELF.
+        //
+        // All four render distinctly — pixel-compared, `spheres`, `dots`,
+        // `lines` and `sticks` differ from each other — and only two of them
+        // said anything. `spheres` and `dots` drew and reported NOTHING,
+        // while `lines` reported itself as "sticks", because it is drawn
+        // through the stick path with a thin radius.
+        //
+        // A log line that names the wrong style is worse than a missing one:
+        // a user checking why their figure looks like sticks reads
+        // "sticks 608 bonds" and concludes the style never took.
+        for (key, name) in scene.inOrder(scene.styles) {
+            guard let st = Style(rawValue: name), st.group == .atomic
+            else { continue }
+            let radius = st.sphereRadiusScale
+            let note: String
+            switch name {
+            case "spheres":
+                note = "full van der Waals radii"
+            case "dots":
+                note = "0.06 of van der Waals"
+            case "ball and stick":
+                note = "0.28 of van der Waals, with bonds"
+            case "lines":
+                note = "bonds only, no spheres"
+            case "sticks":
+                // The radius, not just the word "bonds": `sticks` and
+                // `lines` are both bonds and differ only in how thick, so a
+                // note that says "bonds" for one and "bonds only" for the
+                // other distinguishes them by accident rather than by fact.
+                let r = st.bondRadius.map { "\($0) Å" } ?? "default"
+                note = "bonds at \(r) radius"
+            default:
+                note = radius.map { "\($0) of van der Waals" } ?? "bonds"
+            }
+            // Hoisted: a multi-line call inside an interpolation does not
+            // parse, and the error names the line rather than the cause —
+            // the third time today, after `?? "atom"` and a `String(format:)`.
+            let pad = String(repeating: " ", count: max(1, 10 - name.count))
+            notify("\(name)\(pad)\(key) — \(note)")
+        }
+
         let attrs = structure.renderAttributes(
             radiusScale: drawsSpheres ? sphereScale : 0)
         guard attrs.atomCount > 0,

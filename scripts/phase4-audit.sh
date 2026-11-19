@@ -365,6 +365,27 @@ S
 check 4.11 "buried area still needs two selections" "NOT MEASURED" \
   $G run "$T/meas3.gawp" --export nature-single --out "$T/meas3.png"
 
+# STYLE.md §10's v1 list is "all fourteen styles". Twelve draw, and all four
+# ATOMIC ones render distinctly — pixel-compared, spheres, dots, lines and
+# sticks differ from each other — but only two said anything: spheres and dots
+# drew and reported NOTHING, and `lines` reported itself as "sticks" because it
+# is drawn through the stick path with a thin radius. A log line naming the
+# wrong style is worse than a missing one.
+for sty in spheres dots lines sticks; do
+  cat > "$T/sty.gawp" <<S
+load 1ubq
+hide water
+show the protein as $sty
+export at 900x700 as png
+S
+  out=$($G run "$T/sty.gawp" --export nature-single --out "$T/sty.png" 2>&1 || true)
+  if printf '%s' "$out" | grep -q "^$sty  *the protein — "; then
+    printf '  %-5s ✔ %s\n' 4.1 "$sty names itself"; pass=$((pass+1))
+  else
+    printf '  %-5s ✘ %s\n' 4.1 "$sty does not name itself"; fail=$((fail+1))
+  fi
+done
+
 # §4 rule ② — a missing feature must be loud. All five refused schemes gave
 # ONE sentence, "needs data a coordinate file does not carry": true of three,
 # misleading about RMSF (GAWP already loads trajectories), and wrong about

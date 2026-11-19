@@ -9719,3 +9719,53 @@ file. §12 says exactly what answers this, and the refusal can quote it.
 `when` refuses for a reason the spec itself states.
 
 1,098 tests green; `ci.sh` green; 66 Phase 4 and 51 Phase 1–3 checks.
+
+## 2026-11-19 — Four styles that drew and two that said so
+
+STYLE.md §10's v1 list is *"all fourteen styles"*, so I ran all fourteen.
+Twelve draw; `volume` and `slice` refuse as styles, correctly, for want of a
+map.
+
+The four ATOMIC styles all render distinctly — pixel-compared, `spheres`,
+`dots`, `lines` and `sticks` differ from each other, so the radius scales
+`Style.sphereRadiusScale` has carried since Phase 2 are genuinely read. **Only
+two of the four said anything.**
+
+```
+spheres   →  (nothing)
+dots      →  (nothing)
+lines     →  sticks    the protein → 602 atoms,  608 bonds
+sticks    →  sticks    the protein → 602 atoms,  608 bonds
+```
+
+`lines` is drawn through the stick path with a thin radius, so it reported
+itself as **sticks**. **A log line that names the wrong style is worse than a
+missing one:** a user checking why their figure looks like sticks reads
+"sticks 608 bonds" and concludes the style never took.
+
+```
+spheres        the protein — full van der Waals radii
+dots           the protein — 0.06 of van der Waals
+ball and stick the protein — 0.28 of van der Waals, with bonds
+sticks         the protein — bonds at 0.18 Å radius
+lines          the protein — bonds only, no spheres
+```
+
+`sticks` names its radius rather than just saying "bonds", because `sticks`
+and `lines` are *both* bonds and differ only in thickness — a note that said
+"bonds" for one and "bonds only" for the other would distinguish them by
+accident rather than by fact.
+
+#### Two readings of my own output that were wrong
+
+A shell loop wrapped two iterations onto one visual line and I read `sticks`
+as reporting "ball and stick". Running `sticks` alone showed it correct. **The
+misreading was mine, not the code's** — and it is the second time today a
+measurement artefact (the piped `tail` exit code, a `grep -c` on a stale
+build) looked like a defect.
+
+And a multi-line `String(repeating:count:)` inside an interpolation does not
+parse — the third such hoist today, after `?? "atom"` and a `String(format:)`.
+The error names the line rather than the cause every time.
+
+1,098 tests green; `ci.sh` green; 70 Phase 4 and 51 Phase 1–3 checks.
