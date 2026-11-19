@@ -143,13 +143,19 @@ struct GPUGeometryTests {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let t = try PaletteTexture.make(device: device)
         // 60 palette entries plus index 0 reserved for the style default.
-        #expect(t.width == 61)
+        // 68, not 61: the twelve hues × five steps, index 0's default grey, and
+        // SEVEN GREY SLOTS added 2026-11-19. Without them `in light grey` —
+        // §12.2's own line and the default for a single-chain structure — had
+        // no slot, and the nearest-colour fallback sent a desaturated colour
+        // to the nearest HUE, rendering it GREEN.
+        #expect(t.width == 68, "\(t.width)")
         #expect(t.textureType == .type1D)
         #expect(t.pixelFormat == .rgba8Unorm)
         // Index 0 must be a sensible default, so a zeroed colour buffer draws
         // light grey rather than the first hue.
         #expect(PaletteTexture.indices()[0].C == 0)
-        #expect(PaletteTexture.indices().count == 61)
+        #expect(PaletteTexture.indices().count == 68,
+                "\(PaletteTexture.indices().count)")
     }
 
     @Test("page-aligned storage is a whole number of pages")

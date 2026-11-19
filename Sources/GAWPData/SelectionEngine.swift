@@ -687,6 +687,20 @@ public struct SelectionEngine {
 
         if let n = named[lower] { return n }
 
+        // A BARE STRUCTURE NAME: `colour wild type in light grey`.
+        //
+        // `structureScope` has always handled this for the `of`/`in` FILTER
+        // forms — `residues of the mutant` — and a bare name used as the
+        // OBJECT never reached it. So §12.2's two colour lines resolved to
+        // nothing and both structures took the default grey: the comparison
+        // figure with its entire point removed, because the comparison IS the
+        // colours.
+        //
+        // Naming this structure selects all of it; naming another selects
+        // none OF THIS ONE, which is what lets one shared scene render
+        // correctly for each member in turn.
+        if let scope = structureScope(text) { return scope }
+
         // A model number, when the noun phrase said `model`. Hinted rather
         // than guessed: a bare "1" is a chain id as often as a model number,
         // and resolving it by shape would make `chain 1` mean something

@@ -54,6 +54,17 @@ colour the site in deep red
 export at 1200x900 as png
 S
 
+cat > "$T/sbdd.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+align the mutant to wild type by their CA atoms
+hide water
+show the protein as cartoon
+colour wild type in light grey
+colour the mutant in deep red
+export at 1200x900 as png
+S
+
 echo "Phase 4 acceptance, exercised:"
 
 check 4.1 "surface raymarched" "primary rays" \
@@ -163,6 +174,17 @@ check 4.17 "a reviewer regenerates from the figure" "recovered from the figure" 
 # statements passed in silence and the figure showed none of them.
 check 1.4  "a named selection styles through its name" "the site deep red" \
   $G run "$T/site.gawp" --export nature-single-column --out "$T/site.png"
+
+# GRAMMAR.md §12.2 — "Co-crystal comparison, the daily SBDD job" — is a full
+# worked example that loads TWO structures. The second load replaced the first,
+# so two went in and one came out, and both per-structure colour lines were
+# no-ops. R1: the examples win.
+check 12.2 "two structures compose into one figure" "compose   the mutant" \
+  $G run "$T/sbdd.gawp" --export nature-single-column --out "$T/sbdd.png"
+check 12.2 "align freezes its RMSD into the script" "RMSD 0.09" \
+  $G run "$T/sbdd.gawp" --export nature-single-column --out "$T/sbdd2.png"
+check 12.2 "each structure takes its own colour" "wild type light grey" \
+  $G run "$T/sbdd.gawp" --export nature-single-column --out "$T/sbdd3.png"
 
 check 4.18 "connectors with egress class and licence" "CC0" \
   $G connectors

@@ -282,7 +282,31 @@ public enum PaletteTexture {
     /// Index 0 is reserved for "the style's default colour", so a zeroed
     /// colour buffer draws something sensible rather than the first hue.
     public static func indices() -> [Colour] {
+        // THE GREYS HAVE THEIR OWN SLOTS, at the end.
+        //
+        // The table was index 0 (grey 80%) plus the twelve hues × five steps,
+        // and nothing else. So `in light grey` — §12.2's own line, and the
+        // default for every single-chain structure — had no slot, and the
+        // nearest-colour fallback mapped it to the closest HUE.
+        //
+        // A desaturated colour has no near hue, so it landed on green. The
+        // figure came out green while the script said light grey, which is
+        // worse than the silent no-op it replaced: a wrong answer that looks
+        // deliberate.
         [Palette.grey(percent: 80)] + Palette.all.map(\.colour)
+            + Self.greys.map { Palette.grey(percent: $0) }
+    }
+
+    /// The grey steps `ColourParser` can produce, in the order their slots
+    /// follow the hues. Kept beside the table so the two cannot disagree
+    /// about how many greys there are.
+    public static let greys: [Float] = [0, 20, 30, 50, 80, 90, 100]
+
+    /// The slot for a grey percentage, or nil if it is not one of ours.
+    public static func greySlot(percent: Float) -> UInt8? {
+        guard let i = greys.firstIndex(where: { abs($0 - percent) < 0.5 })
+        else { return nil }
+        return UInt8(1 + Palette.all.count + i)
     }
 
     public static func make(device: MTLDevice) throws -> MTLTexture {

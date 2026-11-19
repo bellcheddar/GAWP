@@ -225,6 +225,27 @@ public enum ColourParser {
             guard let v = Float(n) else { throw ColourError.unknownColour(phrase) }
             return Palette.grey(percent: v)
         }
+        // `light grey` — A STEP ON GREY, which §12.2 writes in its own
+        // worked example (`colour wild type in light grey`) and which the
+        // defaults emit for every single-chain structure.
+        //
+        // It threw. Grey is not a hue, so the step+hue branch below could
+        // never match it, and the only grey the parser accepted was
+        // `grey N%`. The commonest colour in a comparison figure was
+        // unparseable.
+        if words.count == 2, words[1] == "grey" || words[1] == "gray",
+           let step = Palette.Step(rawValue: words[0]) {
+            // Mapped onto the greys the palette already publishes — 0, 20,
+            // 50, 80, 100 — so `light grey` is the same grey everywhere
+            // rather than a second opinion about what light means.
+            switch step {
+            case .pale: return Palette.grey(percent: 90)
+            case .light: return Palette.grey(percent: 80)
+            case .base: return Palette.grey(percent: 50)
+            case .deep: return Palette.grey(percent: 30)
+            case .dark: return Palette.grey(percent: 20)
+            }
+        }
         if words.count == 1, let c = Palette.colour(hue: words[0]) { return c }
         if words.count == 2, let step = Palette.Step(rawValue: words[0]),
            step != .base, let c = Palette.colour(hue: words[1], step: step) {

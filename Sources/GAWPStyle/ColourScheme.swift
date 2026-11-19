@@ -379,7 +379,7 @@ public enum ColourScheme {
 
     /// The palette entry closest to a colour, in OKLab, because nearest in
     /// sRGB is not nearest to the eye.
-    static func nearestPaletteIndex(_ target: Colour) -> UInt8 {
+    public static func nearestPaletteIndex(_ target: Colour) -> UInt8 {
         // PLAIN sRGB DISTANCE, not a mixture.
         //
         // The first version added an OKLab lightness term to squared sRGB

@@ -7717,3 +7717,59 @@ handler. Of those:
   was a false positive in my scan.
 
 995 tests green; `ci.sh` green; 26 acceptance checks.
+
+## 2026-11-19 — §12.2, the daily SBDD job, ran as one structure
+
+`GRAMMAR.md` §12.2 is a full worked example titled **"Co-crystal comparison —
+the daily SBDD job"**. It loads two structures, aligns them, and colours each
+one differently.
+
+The whole script **parses and round-trips exactly**, all nine statements. The
+execution was single-structure: the second `load` replaced the first, so two
+went in and one came out, with nothing said.
+
+Three faults, each hidden behind the one in front of it.
+
+#### 1. Only one structure survived
+
+Every `load` now keeps its structure under the name it was given, and the
+members are rendered separately and **composited by depth** — taking the
+nearer fragment per pixel. That reuses the whole pipeline rather than teaching
+it about multiple structures, and is exactly correct for opaque geometry.
+
+The alignment rides as an **instance transform**, which is what task 1.11's
+non-destructive alignment means in practice: `Aligner` records a transform and
+never moves a coordinate, and the renderer already applies per-instance
+transforms for assemblies. `unalign` stays a deletion rather than an inverse.
+
+`align` also executes now, freezing `RMSD 0.09 Å over 76 atoms, chains A→A`
+into the script the way §12.2 shows.
+
+#### 2. A bare structure name did not resolve
+
+`structureScope` has always handled `residues of the mutant` — the FILTER form
+— and a bare name used as the OBJECT never reached it. So `colour wild type in
+light grey` resolved to nothing and both structures took the default: the
+comparison figure with its entire point removed, **because the comparison is
+the colours.**
+
+#### 3. And then `light grey` rendered green
+
+Two faults behind that one. `ColourParser` had no case for a step on grey —
+grey is not a hue, so `light grey` **threw** — and the scene's colour loop
+matched names against `Palette.all`, which holds the twelve hues × five steps
+and nothing else, so every grey, `white`, `black` and hex silently did nothing.
+
+Invisible, because the fallback colour is already grey: the figure looked right
+while the statement did nothing. A `white` figure would have looked grey too.
+
+Fixing the parser made it worse before it made it better. With no grey slot in
+the palette texture, the nearest-colour fallback sent a desaturated colour to
+the nearest **hue** — and `light grey` came out **green**. A wrong answer that
+looks deliberate is worse than the silent no-op it replaced. The greys now have
+seven slots of their own.
+
+Four palette-size tests failed on the way, each pinning 61 slots. All four were
+right to.
+
+995 tests green; `ci.sh` green; **29 acceptance checks**.

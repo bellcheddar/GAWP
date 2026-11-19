@@ -95,13 +95,48 @@ public enum SceneRenderer {
         case mesh
     }
 
+    /// A palette slot for a parsed colour.
+    ///
+    /// A named hue keeps its exact slot; anything else — a grey, `white`,
+    /// a hex — takes the nearest, because the GPU samples a fixed 1-D palette
+    /// texture and an arbitrary colour has no slot of its own. The nearest is
+    /// honest for greys, which the palette carries at five steps, and
+    /// approximate for an arbitrary hex, which is worth knowing.
+    static func paletteIndex(for colour: Colour, named name: String) -> UInt8 {
+        if let idx = Palette.all.firstIndex(where: { $0.name == name }) {
+            return UInt8(min(idx + 1, 255))
+        }
+        // A GREY GOES TO A GREY SLOT. Falling through to the nearest hue
+        // sent `light grey` to green, because a desaturated colour has no
+        // near hue — the figure came out green while the script said grey.
+        if colour.C < 0.02,
+           let slot = PaletteTexture.greySlot(
+               percent: (colour.L * 100).rounded()) {
+            return slot
+        }
+        return ColourScheme.nearestPaletteIndex(colour)
+    }
+
     public static func build(scene: SceneState,
                              structure: Structure,
                              device: MTLDevice,
                              surfaces: SurfaceMode = .raymarch,
+                             selfName: String? = nil,
                              notify: (String) -> Void = { _ in })
         throws -> SceneGPUState {
-        let engine = SelectionEngine(structure: structure)
+        // WHICH MEMBER THIS IS.
+        //
+        // §12.2 colours structures by name — `colour wild type in light
+        // grey`, `colour the mutant in light pink` — and the engine has
+        // carried `selfName` since Phase 1 for exactly that: naming THIS
+        // structure selects all of it, naming another selects none of it, so
+        // one shared scene renders correctly for each member in turn.
+        //
+        // Without it both statements resolved to nothing and both structures
+        // took the default grey, which is the §12.2 figure with its entire
+        // point removed: the comparison is the colours.
+        var engine = SelectionEngine(structure: structure)
+        if let selfName { engine.selfName = selfName }
         let total = structure.atomCount
 
         func atoms(of objectText: String) -> Selection? {
@@ -187,10 +222,26 @@ public enum SceneRenderer {
                    + "\(painted) atoms\(scale)")
         }
         for (key, name) in scene.colours {
-            guard let sel = atoms(of: key),
-                  let idx = Palette.all.firstIndex(where: { $0.name == name })
-            else { continue }
-            let paletteIndex = UInt8(min(idx + 1, 255))
+            guard let sel = atoms(of: key) else { continue }
+            // THROUGH THE COLOUR PARSER, NOT A NAME LOOKUP.
+            //
+            // This matched `name` against `Palette.all`, which holds the
+            // twelve hues × five steps and NOTHING ELSE — so every grey,
+            // `white`, `black` and every hex colour silently did nothing.
+            // `colour wild type in light grey` is §12.2's own line and is
+            // what the defaults emit for a single-chain structure: the most
+            // common colour statement in the language was a no-op.
+            //
+            // It was invisible because the fallback colour is already grey,
+            // so the figure looked right while the statement did nothing —
+            // and a `white` or `#1a1a1a` figure would have looked grey too.
+            guard let colour = try? ColourParser.parse(name) else {
+                // LOUD: a colour GAWP cannot parse is named, rather than
+                // leaving a figure quietly in the default.
+                notify("colour    \(key): '\(name)' is not a colour I know")
+                continue
+            }
+            let paletteIndex = Self.paletteIndex(for: colour, named: name)
             for i in 0..<total where sel.contains(i) { colours[i] = paletteIndex }
             notify("colour    \(key) \(name) → palette index \(paletteIndex)")
         }

@@ -95,7 +95,12 @@ struct AttributeTests {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let t = try PaletteTexture.make(device: device)
         #expect(t.textureType == .type1D)
-        #expect(t.width == 61)
+        // 68, not 61: the twelve hues × five steps, index 0's default grey, and
+        // SEVEN GREY SLOTS added 2026-11-19. Without them `in light grey` —
+        // §12.2's own line and the default for a single-chain structure — had
+        // no slot, and the nearest-colour fallback sent a desaturated colour
+        // to the nearest HUE, rendering it GREEN.
+        #expect(t.width == 68, "\(t.width)")
         // A zeroed colour buffer must draw something sensible rather than the
         // first hue, so index 0 is reserved for the style's default.
         let zero = PaletteTexture.indices()[0]

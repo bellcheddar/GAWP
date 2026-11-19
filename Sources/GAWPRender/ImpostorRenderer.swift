@@ -161,6 +161,42 @@ public final class ImpostorRenderer {
         /// Normalised device depth in [0, 1]; 1 where nothing was drawn.
         public let depth: [Float]
 
+        /// Merges two independently rendered frames by taking the NEARER
+        /// fragment at each pixel.
+        ///
+        /// Exactly correct for opaque geometry: two opaque layers composited
+        /// by depth give the same image a single pass would produce. It is
+        /// how a multi-structure figure is drawn without teaching the whole
+        /// pipeline about multiple structures.
+        ///
+        /// **Transparency would need more than this** — a transparent layer
+        /// has to blend in depth order rather than replace — and §12.2's
+        /// `70% transparent` is exactly that case. Stated here rather than
+        /// discovered later: this composites opaque layers correctly and
+        /// transparent ones approximately, by letting the nearer one win.
+        public static func composited(_ a: Frame, over b: Frame,
+                                      ground: Float) -> Frame {
+            guard a.width == b.width, a.height == b.height,
+                  a.depth.count == b.depth.count else { return a }
+            var colour = a.colour
+            var ids = a.ids
+            var depth = a.depth
+            for i in 0..<depth.count {
+                // A pixel no geometry touched keeps the far plane, so an
+                // untouched pixel in `a` loses to any real fragment in `b`
+                // without a separate coverage test.
+                if b.depth[i] < a.depth[i] {
+                    depth[i] = b.depth[i]
+                    ids[i] = b.ids[i]
+                    let o = i * 4
+                    for k in 0..<4 { colour[o + k] = b.colour[o + k] }
+                }
+            }
+            _ = ground
+            return Frame(width: a.width, height: a.height, colour: colour,
+                         ids: ids, depth: depth)
+        }
+
         /// The value the ID buffer carries where a bond was drawn. Bonds are
         /// geometry but not pickable atoms, and they must not share the
         /// "nothing here" value — using 0 made every bond pixel read as

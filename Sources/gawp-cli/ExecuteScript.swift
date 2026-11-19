@@ -20,6 +20,21 @@ import Metal
 /// path the app draws. Two front ends with one opinion about what a script
 /// means — the alternative already cost us a surface that was orange in one
 /// and grey in the other.
+/// Looks a member up by the name a script used for it.
+///
+/// Tolerant of the article and of case, because `wild type`, `the mutant` and
+/// `1UBQ` are all how a user refers to the same things in one script — and a
+/// name that works in `load … as X` must work in `align … to X`.
+func member(_ name: String, in members: [String: Structure]) -> Structure? {
+    let n = name.lowercased()
+    if let m = members[n] { return m }
+    if n.hasPrefix("the "), let m = members[String(n.dropFirst(4))] {
+        return m
+    }
+    if let m = members["the " + n] { return m }
+    return nil
+}
+
 @MainActor
 func executeScript(_ script: Script, to outPath: String,
                    plan: ExportPlan, preset: JournalPreset,
@@ -30,6 +45,11 @@ func executeScript(_ script: Script, to outPath: String,
     var frozenBindings = 0
     var annotations: [AssertedAnnotation] = []
     var loadedIdentifier: String?
+    /// Every structure the script loaded, by the name it was given.
+    var members: [String: Structure] = [:]
+    var memberOrder: [String] = []
+    /// Frozen alignments, mobile name → the superposition onto its reference.
+    var alignments: [String: Alignment] = [:]
 
     for statement in script.statements {
         // `load` is the only verb that reaches outside the scene, and it
@@ -41,8 +61,24 @@ func executeScript(_ script: Script, to outPath: String,
                 print("load      \(name) NOT FOUND", to: &stdErr)
                 continue
             }
-            loaded = try MMCIFReader().read(contentsOf: url)
-            print("load      \(name) · \(loaded?.atomCount ?? 0) atoms")
+            let read = try MMCIFReader().read(contentsOf: url)
+            loaded = read
+            // EVERY STRUCTURE THE SCRIPT LOADS, KEYED BY ITS NAME.
+            //
+            // The second `load` used to replace the first, so GRAMMAR.md
+            // §12.2 — "Co-crystal comparison, the daily SBDD job", a full
+            // worked example — loaded two structures and rendered one, with
+            // nothing said. The whole script parses and round-trips exactly;
+            // only the execution was single-structure.
+            //
+            // `as the mutant` names it. Without a name a structure is known
+            // by its accession, which is what `align 1ubi to 1ubq` needs.
+            let asName = statement.modifiers
+                .first { $0.kind == .asName }?.operands.first
+            members[asName ?? name.lowercased()] = read
+            memberOrder.append(asName ?? name.lowercased())
+            print("load      \(name) · \(read.atomCount) atoms"
+                  + (asName.map { " as \($0)" } ?? ""))
             // Kept so an annotation records WHAT it was asserted about. An
             // annotation that does not name its structure is not shareable:
             // the receiver cannot tell which file it belongs to.
@@ -85,6 +121,53 @@ func executeScript(_ script: Script, to outPath: String,
         // in the script is a number a reviewer cannot check — and the
         // criteria are the whole argument, because "4 hydrogen bonds" means
         // nothing without the cut-offs that produced it.
+        // §12.2's `align the mutant to wild type by their CA atoms`.
+        //
+        // NON-DESTRUCTIVE, per task 1.11: the alignment records a transform
+        // and never moves a coordinate. The renderer applies it at draw time,
+        // so `unalign` is a deletion rather than an inverse transform — which
+        // is what makes "align then unalign is bitwise identical" true by
+        // construction rather than by careful arithmetic.
+        if statement.verb == .align,
+           let object = statement.object,
+           let target = statement.modifiers
+               .first(where: { $0.kind == .toTarget })?.operands.first {
+            let mobileName = object.text
+            let refName = target
+            guard let mobile = member(mobileName, in: members),
+                  let reference = member(refName, in: members) else {
+                // LOUD: aligning to something the script never loaded is a
+                // mistake worth stopping for, not a line to skip.
+                print("align     \(mobileName) to \(refName): "
+                      + "\(members[mobileName] == nil ? mobileName : refName)"
+                      + " was never loaded", to: &stdErr)
+                continue
+            }
+            do {
+                let a = try Aligner.align(mobile: mobile, named: mobileName,
+                                          to: reference, named: refName)
+                alignments[mobileName] = a
+                var frozen = statement
+                let chains = a.chainPairs
+                    .map { "\($0.mobile)→\($0.reference)" }
+                    .joined(separator: " ")
+                frozen.bindings.append(FreezeBinding(
+                    subject: nil,
+                    resolution: String(format: "RMSD %.2f Å over %d atoms",
+                                       a.rmsd, a.residuePairs.count)
+                             + (chains.isEmpty ? "" : ", chains \(chains)"),
+                    stamp: AssertedAnnotation.stampToday()))
+                print("align     \(frozen.render())")
+                for b in frozen.bindings { print("align       " + b.render()) }
+                scene.apply(frozen)
+                frozenBindings += 1
+            } catch {
+                print("align     \(mobileName) to \(refName): \(error)",
+                      to: &stdErr)
+            }
+            continue
+        }
+
         // ANNOTATION.md §2 LAYER ④ — the user's own assertion, frozen.
         //
         // Frozen to AUTHOR chain and number, not internal indices: indices
@@ -202,6 +285,7 @@ func executeScript(_ script: Script, to outPath: String,
     let state = try SceneRenderer.build(scene: scene, structure: structure,
                                         device: renderer.device,
                                         surfaces: .mesh,
+                                        selfName: memberOrder.first,
                                         notify: { print($0) })
     var camera = Camera(isOrthographic: true)
     camera.frame(centre: state.centre, radius: state.radius)
@@ -344,12 +428,57 @@ func executeScript(_ script: Script, to outPath: String,
               + "at \(plan.dpi) dpi · spec \(stamp.version) · path traced")
         return
     }
-    let frame = try renderer.render(
+    var frame = try renderer.render(
         geometry: state.geometry, bonds: state.bonds, ribbon: state.ribbon,
         instances: state.instances, camera: camera,
         width: plan.pixelWidth, height: height,
         clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
         samples: samples)
+
+    // EVERY OTHER STRUCTURE THE SCRIPT LOADED, COMPOSITED BY DEPTH.
+    //
+    // GRAMMAR.md §12.2 — "Co-crystal comparison, the daily SBDD job" — is a
+    // full worked example that loads two structures. The whole script parses
+    // and round-trips exactly; the second `load` used to replace the first in
+    // the scene, so two structures went in and one came out, with nothing
+    // said.
+    //
+    // Each member is rendered on its own and the frames are merged by taking
+    // the nearer fragment per pixel. That reuses the entire pipeline rather
+    // than teaching it about multiple structures, and depth compositing is
+    // exactly correct for opaque geometry — two independently rendered opaque
+    // layers merge to the same image a single pass would produce.
+    //
+    // THE ALIGNMENT RIDES AS AN INSTANCE TRANSFORM, which is what task 1.11's
+    // non-destructive alignment means in practice: `Aligner` records a
+    // transform and never moves a coordinate, and the renderer already
+    // applies per-instance transforms for assemblies. Nothing here mutates a
+    // structure, so `unalign` remains a deletion rather than an inverse.
+    for name in memberOrder.dropFirst() {
+        guard let other = members[name] else { continue }
+        let extra = try SceneRenderer.build(
+            scene: scene, structure: other, device: renderer.device,
+            surfaces: .mesh, selfName: name,
+            notify: { print("  \(name): \($0)") })
+        var instances = extra.instances
+        if let a = alignments[name] {
+            instances = try InstanceTransforms(
+                device: renderer.device,
+                instances: [AssemblyInstance(
+                    transform: a.transform, asymIDs: [],
+                    provenance: "alignment onto \(a.referenceID)")])
+        }
+        let layer = try renderer.render(
+            geometry: extra.geometry, bonds: extra.bonds,
+            ribbon: extra.ribbon, instances: instances, camera: camera,
+            width: plan.pixelWidth, height: height,
+            clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+            samples: samples)
+        frame = ImpostorRenderer.Frame.composited(frame, over: layer,
+                                                  ground: Float(g))
+        print("compose   \(name) · \(other.atomCount) atoms"
+              + (alignments[name] != nil ? " (aligned)" : ""))
+    }
     if samples > 1 {
         print(String(format: "settle    %d samples in %.2fs", samples,
                      Date().timeIntervalSince(t0)))
