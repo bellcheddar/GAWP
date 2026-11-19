@@ -98,3 +98,4 @@ struct ConformerTests {
             .appendingPathComponent("fixtures/cif/\(name).cif"))
     }
 }
+

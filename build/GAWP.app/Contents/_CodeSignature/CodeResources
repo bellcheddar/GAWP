@@ -4,6 +4,10 @@
 <dict>
 	<key>files</key>
 	<dict>
+		<key>Resources/fixtures/cif/1atp.cif</key>
+		<data>
+		D/faq1nkzfev0JjlLta5UNR5lag=
+		</data>
 		<key>Resources/fixtures/cif/1bna.cif</key>
 		<data>
 		MRXpSBHnijxkk14bw51slPoQP2I=
@@ -43,6 +47,13 @@
 	</dict>
 	<key>files2</key>
 	<dict>
+		<key>Resources/fixtures/cif/1atp.cif</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			ZqBYfGo7lec6h+Pp12TrMxjsE/hRSyIkKvaCCXurtPI=
+			</data>
+		</dict>
 		<key>Resources/fixtures/cif/1bna.cif</key>
 		<dict>
 			<key>hash2</key>

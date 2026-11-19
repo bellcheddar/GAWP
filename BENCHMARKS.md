@@ -6136,3 +6136,38 @@ with itself.
 they were exhaustive about the inputs they had, and every one of these bugs
 lived in the gap between what the fixtures represented and what the PDB
 contains.
+
+## 2026-11-18 — A negative result, and why it is worth recording
+
+The fifth unrepresented class was the disordered loop. A cartoon drawn through
+one asserts connectivity that was never observed, which is a claim a figure
+should never make silently.
+
+2RH1 has 58 unobserved residues and draws **one segment**. That looked wrong.
+It is not: all 58 are **terminal**, and terminal disorder is not a break in the
+chain. Conflating the two is how you fix something that was never broken.
+
+So I fetched a kinase, 1ATP, and a column scan of its `label_seq_id` showed
+**two internal gaps** in chain A. The cartoon drew two segments for two chains
+— apparently bridging them.
+
+**Both independent measures said otherwise.** Zero sequence jumps among polymer
+residues, and a maximum consecutive Ca separation of **4.0 A**, which is
+ordinary peptide spacing. There is no spatial break anywhere in the structure.
+The numbering gap was real and the chain break was not.
+
+The ribbon guards this two ways on purpose: a jump in sequence numbering, and —
+independently — a Ca-Ca distance beyond 5 A. The second matters precisely
+because the first can be defeated by numbering conventions, and a file can
+renumber its residues but cannot move its atoms.
+
+**Checking with a second, geometric measure is what stopped me from "fixing"
+working code.** That is the whole value of this entry: four fixture classes in
+a row produced real bugs, and the fifth produced a correct implementation. A
+method that only ever confirms suspicions is not a method.
+
+1ATP stays as a fixture — a kinase with ATP bound, which `RELEASE_REVIEW.md`
+already references — and the test now pins the negative result so a future
+change that *does* bridge a chain break will fail.
+
+870 tests green; `ci.sh` green.

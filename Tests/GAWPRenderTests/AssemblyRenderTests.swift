@@ -272,3 +272,71 @@ struct NucleicCartoonTests {
                 "two points produced an orientation")
     }
 }
+
+
+
+@Suite("Chain breaks")
+struct ChainBreakTests {
+
+    /// **A cartoon drawn through a disordered loop asserts connectivity that
+    /// was never observed**, which is the kind of claim a figure should never
+    /// make silently. The ribbon guards it two ways: a jump in sequence
+    /// numbering, and — independently — a Ca-Ca distance beyond 5 A.
+    ///
+    /// The second matters because the first can be defeated by numbering
+    /// conventions. I suspected 1ATP was being bridged, because a column scan
+    /// of its `label_seq_id` showed two internal gaps in chain A. **Both
+    /// measures said otherwise**: zero sequence jumps among polymer residues
+    /// and a maximum consecutive Ca separation of 4.0 A, which is ordinary
+    /// peptide spacing. The structure has no spatial break and the two
+    /// segments are its two chains.
+    ///
+    /// The numbering gap was real and the chain break was not. Checking with
+    /// a second, geometric measure is what stopped me from "fixing" working
+    /// code.
+    @Test("a continuous chain is not broken")
+    func continuousChainStaysWhole() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let s = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1atp.cif"))
+        var cas: [(Int, SIMD3<Float>)] = []
+        for r in s.residues where r.isObserved
+            && Aligner.oneLetter(r.compID) != nil {
+            for a in r.atoms where s.atomName(a) == "CA" {
+                cas.append((r.chainIndex,
+                            SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])))
+                break
+            }
+        }
+        var maxLeap: Float = 0
+        for i in 1..<cas.count where cas[i].0 == cas[i - 1].0 {
+            maxLeap = max(maxLeap, simd_distance(cas[i].1, cas[i - 1].1))
+        }
+        #expect(maxLeap < 5,
+                "a Ca leap of \(maxLeap) A — this structure does have a break")
+        let geo = RibbonBuilder.build(s)
+        #expect(geo.segments.count == 2,
+                "\(geo.segments.count) segments for two unbroken chains")
+    }
+
+    /// The geometric backstop exists and is independent of numbering, which
+    /// is the whole reason it is there: a file can renumber its residues and
+    /// cannot move its atoms.
+    @Test("the Ca leap test is a numbering-independent backstop")
+    func leapTestIsIndependent() throws {
+        let src = try ChainBreakTests.code("Sources/GAWPRender/Ribbon.swift")
+        #expect(src.contains("maximumCALeap"))
+        #expect(src.contains("simd_distance(last.ca, caPos)"),
+                "the break test relies on numbering alone")
+    }
+
+    static func code(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent(path),
+                          encoding: .utf8)
+    }
+}
