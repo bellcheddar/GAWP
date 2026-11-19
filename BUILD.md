@@ -289,6 +289,36 @@ vector/raster split, legible-type check, provenance regenerable. Tier 0
 connectors pass offline against recorded fixtures with the egress ledger
 populated.
 
+> **Correction, 2026-11-19 — that status was wrong, and wrong in the specific
+> way R2 forbids.**
+>
+> Two of the things it claims had no implementation at all when it was written:
+>
+> - **"hybrid vector/raster split"** — `ExportPlan` *printed* a layer split on
+>   every export and there was no PDF writer in the repository. Not a stub, not
+>   a TODO. Every figure was a flat PNG.
+> - **"provenance regenerable"** — nothing was ever written into a figure's
+>   metadata. An exported PNG carried a dpi and no record of how it was made.
+>
+> Three more were partly built and had no path from the language to them:
+> **4.8** (no `annotate` verb existed), **4.10** (the ribbon had no gestures,
+> so §9's bidirectional link ran one way), **4.11** (`measure` in a script
+> parsed, wrote its line and computed nothing).
+>
+> What made the claim possible is worth naming, because it will recur: each
+> task had a MODEL — `ExportContent.layer`, `FigureProvenance`,
+> `AssertedAnnotation`, `RibbonGesture`, `MeasurementFreezing` — written,
+> tested, and reachable by nothing. Tests passed. The types existed. The
+> status was written from the types.
+>
+> **A type is not a feature.** The instrument that caught all five was an
+> inventory of public types in a module cross-referenced against the modules
+> that import it: 21 types no caller ever reached. The fixture sweep caught a
+> sixth (a nucleic-acid structure defaulted to `colour the protein`).
+>
+> Tasks 4.1–4.18 are now done in fact, each with an end-to-end check in
+> `ci.sh` that exercises the FILE or the round trip rather than the type.
+
 ---
 
 # 5. Phase dependency and effort
