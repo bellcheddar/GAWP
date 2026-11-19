@@ -7479,3 +7479,53 @@ first; there was no such test, because the colouring demonstrably worked
 through the path I had been using.
 
 979 tests green; `ci.sh` green.
+
+## 2026-11-19 — A misspelled flag became a silent default
+
+```
+$ gawp-cli raymarch 1crn.cif out.png --materail clay
+raymarch  630000 primary rays · 0 AO rays · 1 samples in 0.01s
+wrote out.png
+```
+
+A **matte** figure. `--sample 999` rendered one sample; `--probe 1.8` used the
+default probe. Every one succeeded, printed a figure, and the figure was not
+the one asked for.
+
+For a tool whose output gets published this is the worst shape of error in the
+project: **the user states a parameter, the tool appears to comply, and the
+difference is invisible** until someone tries to reproduce the figure and
+cannot.
+
+Now:
+
+```
+unknown flag --materail — did you mean --material?
+```
+
+Exit 2, on stderr, nothing written.
+
+#### The allowlist was wrong the first time it ran
+
+I wrote the known-flag set by hand and it omitted `--bounces`, which CI passes
+to the tier C step — so the check meant to catch typos **rejected a real flag
+and broke the build on its first run.**
+
+An allowlist is a second source of truth about what flags exist, which is the
+same failure as the §9 budget having two answers and the CLI help listing 26 of
+42 commands. The list is now derived from the source, and a test asserts it
+still matches — 43 flags, checked every build.
+
+#### And the test's own scan was wrong
+
+It matched `"--- gawp ---"` out of an `echo` line and reported it as a missing
+flag. A check that fails on its own scanning is worse than no check, because
+the next person silences it. It now requires a flag shape.
+
+That is three times today a guard has been wrong in its first form: this one,
+the `grep -c` in the phase audit that printed a count instead of the word, and
+the provenance count that scraped rendered text for a binding that renders
+separately. **Each was caught by running it** — which is the same lesson the
+features taught.
+
+981 tests green; `ci.sh` green.

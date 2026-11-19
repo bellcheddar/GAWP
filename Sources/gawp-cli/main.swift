@@ -21,6 +21,64 @@ func flagValue(_ name: String) -> String? {
     return a[i + 1]
 }
 
+/// Every `--flag` this build understands, anywhere.
+///
+/// **A MISSPELLED FLAG WAS SILENTLY IGNORED.** `--materail clay` rendered
+/// matte; `--sample 999` rendered one sample; `--probe 1.8` used the default
+/// probe. The command succeeded, printed a figure, and the figure was not the
+/// one asked for.
+///
+/// For a tool whose output gets published, that is the worst shape of error in
+/// this project: the user states a parameter, the tool appears to comply, and
+/// the difference is invisible until someone reproduces the figure and cannot.
+///
+/// One flat set rather than a table per command: a flag that means the same
+/// thing everywhere should be spelled the same everywhere, and checking
+/// against the union still catches every typo. A flag passed to the wrong
+/// command is caught by that command ignoring it, which is a smaller error
+/// than a silent default.
+let knownFlags: Set<String> = [
+    "--air-gap", "--all", "--ao", "--backbone", "--bench", "--bounces",
+    "--check", "--comment", "--denoise", "--dpi", "--draft", "--dry-run",
+    "--endpoint", "--export", "--fix", "--force", "--frametest",
+    "--grid", "--ground", "--help", "--json", "--lighting", "--limit",
+    "--material", "--max-findings", "--model", "--offline", "--open",
+    "--out", "--outliers", "--preset", "--print", "--probe", "--quiet",
+    "--resolution", "--sample", "--samples", "--seed", "--sigma",
+    "--trace", "--verbose", "--version", "--width",
+]
+
+/// Refuses an unrecognised `--flag` rather than ignoring it.
+@MainActor
+func checkFlags() {
+    let unknown = CommandLine.arguments.dropFirst().filter {
+        $0.hasPrefix("--") && !knownFlags.contains($0)
+    }
+    guard !unknown.isEmpty else { return }
+    // Nearest known flag by edit distance, because the whole point is that
+    // these are typos and a user wants to be told which one they meant.
+    func distance(_ a: String, _ b: String) -> Int {
+        let x = Array(a), y = Array(b)
+        var row = Array(0...y.count)
+        for i in 1...x.count {
+            var next = [i] + [Int](repeating: 0, count: y.count)
+            for j in 1...y.count {
+                next[j] = x[i-1] == y[j-1] ? row[j-1]
+                    : min(row[j-1], row[j], next[j-1]) + 1
+            }
+            row = next
+        }
+        return row[y.count]
+    }
+    for flag in unknown {
+        let near = knownFlags.map { ($0, distance(flag, $0)) }
+            .filter { $0.1 <= 3 }.sorted { $0.1 < $1.1 }.first?.0
+        print("unknown flag \(flag)"
+              + (near.map { " — did you mean \($0)?" } ?? ""), to: &stdErr)
+    }
+    exit(2)
+}
+
 func usage() -> Never {
     print("""
     gawp-cli — GAWP spec \(GAWPGrammar.specVersion)
@@ -78,6 +136,9 @@ func usage() -> Never {
 
 guard let cmd = args.first else { usage() }
 let rest = Array(args.dropFirst())
+
+// Before anything runs: a misspelled flag must not become a silent default.
+checkFlags()
 
 do {
     switch cmd {
