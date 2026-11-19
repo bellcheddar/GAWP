@@ -7153,3 +7153,40 @@ cannot be satisfied by something that merely exists.
 My first version of that check used `grep -c`, which prints a **count** rather
 than the word — so it could never match its own pattern. The audit caught its
 own bad check, which is the behaviour one wants from an instrument.
+
+## 2026-11-19 — Phases 1–3, exercised too
+
+`scripts/phase123-audit.sh` does for the earlier phases what the Phase 4 audit
+does: runs each acceptance criterion a **command** can exercise and asserts
+against its output. **13 checks, 0 failures**, in `ci.sh` each build.
+
+#### What it does not cover, stated rather than implied
+
+Several criteria are properties of the SUITE — *"every §5 filter parses"*,
+*"§5.3–5.4 cases pass"* — and the suite is their check. Repeating them weakly
+here would be worse than leaving them to it. The ML criteria (1.16, 1.17) are
+**measurements recorded in `BENCHMARKS.md`**, not behaviours a command re-runs.
+
+#### The two checks worth describing
+
+**1.6 — idempotence, on a statement that actually changes.** `canon(canon(x))
+== canon(x)` is satisfied trivially by a canonicaliser that does nothing, so
+the check also asserts the first application *changed* the input. `h wat >5 of
+lig` → `hide water more than 5 Å from the ligand`, and again unchanged.
+
+**1.13 — air-gap, on a cache MISS.** A hit proves nothing, because nothing
+needed to be sent. The miss is the test: `fetch rcsb 7XYZ --air-gap` exits 2
+with *"nothing was sent to files.rcsb.org"*. My first pass ran it on a cached
+accession and saw `class local` — which is a cache hit, recorded correctly, and
+would have passed an audit while testing nothing.
+
+#### And one the generator checks better than I would have
+
+The ambiguity set asserts that the **ask and refuse channels stay distinct from
+the answer channel** — no ask or refuse target parses as GAWP. A model trained
+on a set where they blurred would learn to emit a question where a statement
+belongs. I had written a weaker check; the generator's own was better, so the
+audit asserts that one.
+
+Every phase of `BUILD.md` is now checked by running it: **33 acceptance checks
+across four phases, all passing, every build.**

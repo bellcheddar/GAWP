@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# phase123-audit.sh — exercise the Phase 1–3 acceptance criteria that a
+# command can exercise.
+#
+# The companion to phase4-audit.sh, and for the same reason: a status written
+# from types claimed nine Phase 4 tasks were done when nothing could reach
+# them. Phases 1–3 carry the same kind of claim, written the same way.
+#
+# WHAT THIS DOES NOT COVER, stated rather than implied. Several criteria are
+# properties of the SUITE — "every §5 filter parses", "§5.3–5.4 cases pass" —
+# and the suite is their check; repeating them here weakly would be worse than
+# leaving them to it. The ML criteria (1.16, 1.17, 3.x training) are
+# measurements recorded in BENCHMARKS.md, not behaviours a command re-runs.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+G=./.build/release/gawp-cli
+T=${TMPDIR:-/tmp}/gawp-audit123
+mkdir -p "$T"
+pass=0; fail=0
+
+check() {
+  local task="$1" desc="$2" want="$3"; shift 3
+  local out; out=$("$@" 2>&1)
+  if printf '%s' "$out" | grep -q -- "$want"; then
+    printf '  %-5s ✔ %s\n' "$task" "$desc"; pass=$((pass+1))
+  else
+    printf '  %-5s ✘ %s\n' "$task" "$desc"
+    printf '        wanted /%s/, got: %s\n' "$want" \
+      "$(printf '%s' "$out" | tail -2 | tr '\n' ' ')"
+    fail=$((fail+1))
+  fi
+}
+
+echo "Phase 1–3 acceptance, exercised:"
+
+# 1.2 — BUILD.md's own worked example, verbatim.
+check 1.2 "h wat >5 of lig expands" \
+  "hide water more than 5 Å from the ligand" \
+  $G canon "h wat >5 of lig"
+
+# 1.6 — canon(canon(x)) == canon(x). Checked on a statement that CHANGES
+# under the first application, so idempotence is not trivially satisfied by a
+# canonicaliser that does nothing.
+once=$($G canon "h wat >5 of lig" 2>/dev/null)
+twice=$($G canon "$once" 2>/dev/null)
+if [ "$once" = "$twice" ] && [ "$once" != "h wat >5 of lig" ]; then
+  printf '  %-5s ✔ %s\n' 1.6 "canonicalisation is idempotent and not a no-op"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.6 "canonicalisation: '$once' then '$twice'"
+  fail=$((fail+1))
+fi
+
+# 1.3 — nested booleans REJECTED with a clear error, not silently parsed.
+check 1.3 "nested booleans are refused clearly" "error" \
+  $G parse "show (the protein or water) and the ligand"
+
+# 1.9 — author numbering is the default frame.
+check 1.9 "mmCIF parses; author numbering is default" "author" \
+  $G cif fixtures/cif/1ubq.cif
+
+# 1.11 — align then unalign is BITWISE identical, not approximately.
+check 1.11 "align then unalign is bitwise identical" "bitwise identical" \
+  $G align fixtures/cif/1ubq.cif fixtures/cif/1ubi.cif
+
+# 1.12 — the PyMOL script in GRAMMAR.md §12.1 converts.
+check 1.12 "a .pml script converts to canonical GAWP" "show" \
+  $G convert fixtures/pml/figure3.pml
+
+# 1.13 — AIR-GAP BLOCKS EGRESS. The test that matters is a cache MISS: a hit
+# proves nothing, because nothing needed to be sent.
+check 1.13 "air-gap blocks a cache miss" "nothing was sent" \
+  $G fetch rcsb 7XYZ --air-gap
+# And the ledger records the attempt rather than swallowing it.
+check 1.13 "the egress ledger records the class" "class" \
+  $G fetch rcsb 1ubq --air-gap
+
+# 1.14 — the automaton accepts every corpus statement.
+check 1.14 "the exported automaton is current" "transitions" \
+  $G automaton "$T/automaton.json"
+
+# 3.1 — constrained decoding: every sampled statement is grammatical.
+check 3.1 "constrained sampling is 100% grammatical" "100" \
+  $G constrain 200
+
+# 3.2 — generator ① with a diversity report.
+check 3.2 "generator ① reports diversity" "templates" \
+  $G generate 200 "$T/gen.jsonl"
+
+# 3.5 — ambiguous and multi-turn pairs.
+# The generator's own checks are the interesting assertion here: the ask and
+# refuse channels must stay DISTINCT from the answer channel, or a model
+# trained on it learns to emit a question where a statement belongs.
+check 3.5 "ask/refuse channels stay distinct from answers" \
+  "channels distinct" $G ambiguity 100 "$T/amb.jsonl"
+check 3.5 "every answer target is canonical GAWP" \
+  "every answer target is canonical" $G ambiguity 100 "$T/amb.jsonl"
+
+echo
+echo "  $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

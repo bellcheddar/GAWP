@@ -360,6 +360,14 @@ test -s /tmp/gawp-ci-map.png || { echo "no density figure"; exit 1; }
 # never against the existence of a symbol — because the status that claimed
 # "Phase 4 complete" was written from types, and nine of those tasks had no
 # path from the language to them.
+echo "── phase 1-3 ──"
+./scripts/phase123-audit.sh > /tmp/gawp-ci-audit123.log 2>&1 || {
+  echo "a Phase 1-3 acceptance criterion no longer holds:"
+  grep "✘" /tmp/gawp-ci-audit123.log
+  exit 1
+}
+tail -2 /tmp/gawp-ci-audit123.log
+
 echo "── phase 4 ──"
 ./scripts/phase4-audit.sh > /tmp/gawp-ci-audit.log 2>&1 || {
   echo "a Phase 4 acceptance criterion no longer holds:"
