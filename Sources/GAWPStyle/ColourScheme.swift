@@ -68,6 +68,19 @@ public enum ColourScheme {
         case "charge":      return chargeRamp(structure, count: n)
         case "plddt":       return banded(structure.atoms.bFactor, count: n,
                                           ramp: Ramps.pLDDT)
+        // BOTH OF THESE ARE IN THE COORDINATE FILE.
+        //
+        // They refused with *"needs data a coordinate file does not carry"*,
+        // which is true of PAE and false of these two. Hydrophobicity is a
+        // property of the residue TYPE, which every coordinate file carries;
+        // secondary structure is computed by DSSP from coordinates alone,
+        // which GAWP does and which the `dssp` command has been reporting
+        // correctly all along — haemoglobin all-α with zero strand.
+        //
+        // A refusal that misstates what the data contains is worse than no
+        // feature: it tells a user their file lacks something it has.
+        case "hydrophobicity": return byHydrophobicity(structure)
+        case "secondary structure": return bySecondaryStructure(structure)
         default:            return nil
         }
     }
@@ -75,7 +88,99 @@ public enum ColourScheme {
     /// Properties this version can draw. Anything else is reported rather than
     /// drawn wrong.
     public static let supported = ["chain", "element", "b-factor", "occupancy",
-                                   "charge", "plddt"]
+                                   "charge", "plddt", "hydrophobicity",
+                                   "secondary structure"]
+
+    /// Kyte–Doolittle, the scale every reader of a hydrophobicity figure
+    /// already knows.
+    ///
+    /// Banded rather than continuous: the eye cannot rank twenty hues, and
+    /// the question a hydrophobicity figure answers is "which face is
+    /// greasy", not "is this −3.2 or −3.5".
+    static func byHydrophobicity(_ s: Structure) -> [UInt8] {
+        var out = [UInt8](repeating: 0, count: s.atomCount)
+        for i in 0..<s.atomCount {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, r < s.residues.count else { continue }
+            let kd = Self.kyteDoolittle[s.residues[r].compID]
+            guard let kd else { continue }
+            // Three bands: greasy, neutral, polar. The cut-offs are the ones
+            // the scale itself suggests — above +1.5 is reliably buried,
+            // below −1.5 reliably exposed.
+            let colour: Colour = kd > 1.5 ? Palette.colour(hue: "orange")!
+                : (kd < -1.5 ? Palette.colour(hue: "blue")!
+                             : Palette.grey(percent: 80))
+            out[i] = nearestPaletteIndex(colour)
+        }
+        return out
+    }
+
+    /// DSSP's assignment, reduced to the three classes a cartoon shows.
+    static func bySecondaryStructure(_ s: Structure) -> [UInt8] {
+        let ss = DSSP.assign(s)
+        var out = [UInt8](repeating: 0, count: s.atomCount)
+        for i in 0..<s.atomCount {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, r < s.residues.count else { continue }
+            let kind = ss.kind(r)
+            let hue: String
+            switch kind {
+            case .alphaHelix, .helix310, .piHelix: hue = "red"
+            case .betaStrand, .isolatedBridge:     hue = "yellow"
+            default:                               hue = "teal"
+            }
+            if let c = Palette.colour(hue: hue) {
+                out[i] = nearestPaletteIndex(c)
+            }
+        }
+        return out
+    }
+
+    /// The legend for `colour by secondary structure`.
+    ///
+    /// `Ramps.categorical` is shared by chain and secondary structure, so
+    /// this fell through to the same twelve numbered entries that made a
+    /// two-chain figure claim twelve chains. The fix for `by chain` keyed on
+    /// the property name and did not cover its sibling — the same bug, one
+    /// case along.
+    ///
+    /// Three classes, because that is what a cartoon draws: a reader cannot
+    /// tell a 3-10 helix from an α-helix in a ribbon, and a legend naming
+    /// distinctions the figure does not make is worse than none.
+    public static func secondaryStructureLegend() -> Legend {
+        Legend(title: "secondary structure",
+               entries: [
+                .init(label: "helix", colour: Palette.colour(hue: "red")!),
+                .init(label: "strand", colour: Palette.colour(hue: "yellow")!),
+                .init(label: "loop", colour: Palette.colour(hue: "teal")!),
+               ],
+               note: nil)
+    }
+
+    /// The legend for `colour by hydrophobicity`.
+    ///
+    /// Kyte–Doolittle, banded. The labels name the CUT-OFFS rather than
+    /// saying "high" and "low", because a reader comparing two figures needs
+    /// to know where the line was drawn.
+    public static func hydrophobicityLegend() -> Legend {
+        Legend(title: "hydrophobicity (Kyte–Doolittle)",
+               entries: [
+                .init(label: "greasy, > +1.5",
+                      colour: Palette.colour(hue: "orange")!),
+                .init(label: "neutral", colour: Palette.grey(percent: 80)),
+                .init(label: "polar, < −1.5",
+                      colour: Palette.colour(hue: "blue")!),
+               ],
+               note: nil)
+    }
+
+    /// Kyte–Doolittle hydropathy indices.
+    static let kyteDoolittle: [String: Float] = [
+        "ILE": 4.5, "VAL": 4.2, "LEU": 3.8, "PHE": 2.8, "CYS": 2.5,
+        "MET": 1.9, "ALA": 1.8, "GLY": -0.4, "THR": -0.7, "SER": -0.8,
+        "TRP": -0.9, "TYR": -1.3, "PRO": -1.6, "HIS": -3.2, "GLU": -3.5,
+        "GLN": -3.5, "ASP": -3.5, "ASN": -3.5, "LYS": -3.9, "ARG": -4.5,
+    ]
 
     /// A BANDED ramp — pLDDT's four AlphaFold bins, not a continuous scale.
     ///

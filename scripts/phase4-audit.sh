@@ -269,6 +269,29 @@ export at 1200x900 as png
 S
 # §12.2's `show both as cartoon`. `both` threw as an unbuilt session noun, and
 # §5's defaults then overrode the style the script DID state.
+# `colour by hydrophobicity` and `by secondary structure` refused with "needs
+# data a coordinate file does not carry" — true of PAE, false of these two.
+cat > "$T/ss.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein by secondary structure
+export at 1200x900 as png
+S
+check 4.3  "secondary structure colours from DSSP" \
+  "secondary structure, 3 entries" \
+  $G run "$T/ss.gawp" --export nature-single --out "$T/ss.png"
+
+cat > "$T/hp.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein by hydrophobicity
+export at 1200x900 as png
+S
+check 4.3  "hydrophobicity colours, with its scale named" "Kyte" \
+  $G run "$T/hp.gawp" --export nature-single --out "$T/hp.png"
+
 # §10's v1 list says "all fourteen styles". Three of them — lines, ball and
 # stick, dots — were marked unrenderable and fell back to plain spheres, so
 # three names gave one picture.

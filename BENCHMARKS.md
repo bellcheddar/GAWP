@@ -8274,3 +8274,50 @@ how warnings stop being read."*
 `volume` and `slice` remain undrawn and still say so. They are v1.1.
 
 1,039 tests green; `ci.sh` green; 44 Phase 4 checks.
+
+## 2026-11-19 — "needs data a coordinate file does not carry", about data it carries
+
+```
+colour    by hydrophobicity NOT DRAWN in v1 — needs data a coordinate file
+                                              does not carry
+colour    by secondary structure NOT DRAWN in v1 — needs data a coordinate
+                                                   file does not carry
+```
+
+True of **PAE**. False of both of these.
+
+**Hydrophobicity is a property of the residue TYPE**, which every coordinate
+file carries. **Secondary structure is computed by DSSP from coordinates
+alone** — which GAWP does, and which `gawp-cli dssp` had been reporting
+correctly all along: haemoglobin all-α with zero strand, the spike β-rich,
+ubiquitin's β-grasp.
+
+A refusal that misstates what the data contains is worse than a missing
+feature. It tells a user their file lacks something it has.
+
+#### Both now colour, and name their own scale
+
+Secondary structure gives three classes — helix red, strand yellow, loop teal —
+because that is what a cartoon draws: a reader cannot tell a 3-10 helix from an
+α-helix in a ribbon, and a legend naming distinctions the figure does not make
+is worse than none.
+
+Hydrophobicity is **Kyte–Doolittle**, banded at ±1.5, and the legend says so:
+`greasy, > +1.5` · `neutral` · `polar, < −1.5`. The labels name the CUT-OFFS
+rather than "high" and "low", because a reader comparing two figures needs to
+know where the line was drawn. On ubiquitin the strands alternate orange and
+blue, which is β-sheet amphipathicity — inward residues greasy, outward polar.
+
+#### The twelve-chain legend bug had a sibling
+
+`Ramps.categorical` is shared by chain and secondary structure, so the
+secondary-structure figure carried a legend reading **"chain", 1…12**. My fix
+for `by chain` keyed on the property name and did not cover its sibling — the
+same bug, one case along.
+
+And hydrophobicity needed its legend wired separately again, because it has no
+`Ramp` at all: it is banded by a published scale rather than ramped, so the
+legend block that runs for named ramps never saw it. It coloured a figure and
+carried no key — §4 rule ②'s exact failure.
+
+1,039 tests green; `ci.sh` green; 46 Phase 4 checks.

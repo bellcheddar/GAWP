@@ -247,6 +247,15 @@ public enum SceneRenderer {
             // The legend for the ramp actually used, with the range that
             // was actually applied — a legend showing a different scale from
             // the figure would be worse than none.
+            // A SCHEME WITHOUT A RAMP STILL NEEDS A LEGEND.
+            //
+            // The legend block below runs only for properties `Ramps` names,
+            // and hydrophobicity is not one — it is banded by a published
+            // scale rather than ramped. So it coloured a figure and carried
+            // no key, which is exactly what §4 rule ② exists to stop.
+            if property == "hydrophobicity" {
+                pendingLegend = ColourScheme.hydrophobicityLegend()
+            }
             if let ramp = Ramps.default(for: property) {
                 var shown = ramp
                 // THE RANGE THE FIGURE ACTUALLY USED, frozen or auto-scaled.
@@ -263,9 +272,18 @@ public enum SceneRenderer {
                 // from the ramp's twelve fixed stops. Everything else —
                 // B-factor, pLDDT, charge — is a real ramp whose own legend
                 // describes it correctly.
-                pendingLegend = property == "chain"
-                    ? ColourScheme.chainLegend(structure)
-                    : shown.legend()
+                // Each categorical scheme describes ITS OWN categories.
+                // `Ramps.categorical` is shared, so anything falling through
+                // to it gets twelve numbered entries — which is how a
+                // two-chain figure came to claim twelve chains.
+                switch property {
+                case "chain":
+                    pendingLegend = ColourScheme.chainLegend(structure)
+                case "secondary structure":
+                    pendingLegend = ColourScheme.secondaryStructureLegend()
+                default:
+                    pendingLegend = shown.legend()
+                }
             }
             notify("colour    by \(property) → "
                    + "\(Set(indices.prefix(total)).count) distinct over "
