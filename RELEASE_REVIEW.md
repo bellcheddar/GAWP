@@ -17,7 +17,8 @@ not verify. It is material for a decision, not a decision.
 | SDF brick | one 2 KB page (`RENDERER.md` §3) | exactly 2048 B | storage = bricks × 2 KB |
 | Alignment, identical sequences | — | 0.36–0.95 Å RMSD on four real homolog pairs | textbook |
 | `align` → `unalign` | bitwise identical | holds on 4 proteins, 1–2 chains | |
-| Solvent-excluded surface, 1UBQ | — | **3.85 s**, 27,315 vertices | 12× faster than first working version |
+| Solvent-excluded surface, 1UBQ protein | — | **0.14 s**, 23,471 vertices | release; 12× faster than first working version |
+| Solvent-excluded surface, 2RH1 protein | — | **1.09 s**, 120,980 vertices | release |
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |

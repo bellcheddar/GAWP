@@ -5168,11 +5168,27 @@ to. Both asserted.
 the atoms that can reach it, and the neighbour ring is now provably sufficient
 rather than conservatively padded.
 
-| | vertices (SAS / SES) | time |
+| | vertices (SAS / SES) | time (**debug**) |
 |---|---|---|
 | brute force | 32802 / 27315 | 47.0 s |
 | spatial hash | 32802 / 27315 | 10.2 s |
 | tightened ring | 32802 / 27315 | 3.85 s |
+
+> **Those are DEBUG timings and I published them without saying so.** They came
+> from `swift test`, which builds unoptimised. The ratio is real — the work
+> genuinely fell by about 12× and the vertex counts prove the output is
+> unchanged — but the seconds are not what anyone gets.
+>
+> Release, through `gawp-cli`:
+>
+> | structure | atoms surfaced | vertices | time |
+> |---|---|---|---|
+> | 1UBQ protein | 602 | 23,471 | **0.14 s** |
+> | 2RH1 protein | 3,804 | 120,980 | **1.09 s** |
+>
+> Caught because 2RH1 has 5.7× ubiquitin's atoms and appeared to build its
+> surface 3.5× *faster*. A number that cannot be true is the cheapest kind of
+> bug to find and the easiest to publish anyway.
 
 **The vertex counts are identical at every step.** That is the check that
 separates an optimisation from an approximation, and it is why the ring could
