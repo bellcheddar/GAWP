@@ -85,7 +85,9 @@ public final class ImpostorRenderer {
             // A shader compile error is a programming error, and the compiler's
             // message is the only useful thing to report, so it is carried
             // verbatim rather than summarised.
-            throw RenderError.shaderCompilation(String(describing: error))
+            throw RenderError.shaderCompilation(
+                "ImpostorShaders: "
+                + (error as NSError).localizedDescription)
         }
         guard let vfn = library.makeFunction(name: "impostor_vertex"),
               let ffn = library.makeFunction(name: "impostor_fragment") else {
@@ -107,7 +109,9 @@ public final class ImpostorRenderer {
         do {
             cylLib = try device.makeLibrary(source: CylinderShaders.source, options: nil)
         } catch {
-            throw RenderError.shaderCompilation(String(describing: error))
+            throw RenderError.shaderCompilation(
+                "ImpostorShaders: "
+                + (error as NSError).localizedDescription)
         }
         guard let cvf = cylLib.makeFunction(name: "cylinder_vertex"),
               let cff = cylLib.makeFunction(name: "cylinder_fragment") else {
@@ -125,7 +129,8 @@ public final class ImpostorRenderer {
         do {
             ribLib = try device.makeLibrary(source: RibbonShaders.source, options: nil)
         } catch {
-            throw RenderError.shaderCompilation(String(describing: error))
+            throw RenderError.shaderCompilation(
+                "RibbonShaders: \((error as NSError).localizedDescription)")
         }
         guard let rvf = ribLib.makeFunction(name: "ribbon_vertex"),
               let rff = ribLib.makeFunction(name: "ribbon_fragment") else {
@@ -506,11 +511,16 @@ public final class ImpostorRenderer {
                        ribbon: RibbonMesh?, instances: InstanceTransforms?,
                        camera: Camera, width: Int, height: Int,
                        clear: MTLClearColor = MTLClearColorMake(0, 0, 0, 1),
-                       samples: Int) throws -> Frame {
+                       samples: Int,
+                       /// Forwarded to every accumulated sample, or the
+                       /// material would apply to none of them — this
+                       /// overload is the one every figure export uses.
+                       material: Material = .matte) throws -> Frame {
         guard samples > 1 else {
             return try render(geometry: geometry, bonds: bonds, ribbon: ribbon,
                               instances: instances, camera: camera,
-                              width: width, height: height, clear: clear)
+                              width: width, height: height, clear: clear,
+                              material: material)
         }
         var sum = [Float](repeating: 0, count: width * height * 4)
         var first: Frame?
@@ -520,7 +530,7 @@ public final class ImpostorRenderer {
             let f = try render(geometry: geometry, bonds: bonds,
                                ribbon: ribbon, instances: instances,
                                camera: camera, width: width, height: height,
-                               clear: clear, jitter: j)
+                               clear: clear, jitter: j, material: material)
             for k in 0..<min(sum.count, f.colour.count) {
                 sum[k] += Float(f.colour[k])
             }
@@ -543,8 +553,16 @@ public final class ImpostorRenderer {
                        ribbon: RibbonMesh?, instances: InstanceTransforms?,
                        camera: Camera, width: Int, height: Int,
                        clear: MTLClearColor = MTLClearColorMake(0, 0, 0, 1),
-                       jitter: SIMD2<Float> = .zero)
+                       jitter: SIMD2<Float> = .zero,
+                       /// §6's named material, tier-A approximated.
+                       ///
+                       /// Defaults to `matte`, which is §6's own default and
+                       /// carries 0.05 specular — so a caller that says
+                       /// nothing gets the figure it got before, give or take
+                       /// a highlight too faint to see.
+                       material: Material = .matte)
         throws -> Frame {
+        let appearance = TierAAppearance(approximating: material)
         let colourTex = try texture(Self.colourFormat, width, height,
                                     usage: [.renderTarget, .shaderRead])
         let idTex = try texture(Self.idFormat, width, height,
@@ -583,7 +601,8 @@ public final class ImpostorRenderer {
         var uniforms = CameraUniforms(camera: camera, width: width, height: height,
                                       atomCount: geometry.atomCount,
                                       instanceCount: instanceCount,
-                                      jitter: jitter)
+                                      jitter: jitter,
+                                      material: appearance)
 
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
@@ -777,6 +796,11 @@ public final class ImpostorRenderer {
         if let ribbon, let vb = ribbon.vertices, let ib = ribbon.indices,
            ribbon.indexCount > 0 {
             enc.setRenderPipelineState(ribbonPipeline)
+            // Bound to the FRAGMENT stage as well: the material is read
+            // where the shading happens.
+            enc.setFragmentBytes(&uniforms,
+                                 length: MemoryLayout<CameraUniforms>.stride,
+                                 index: 1)
             enc.setVertexBuffer(vb, offset: 0, index: 0)
             enc.setVertexBytes(&uniforms,
                                length: MemoryLayout<CameraUniforms>.stride, index: 3)
@@ -925,7 +949,14 @@ public enum RenderError: Error, CustomStringConvertible, Equatable {
     public var description: String {
         switch self {
         case .noCommandQueue: "could not create a Metal command queue"
-        case .shaderCompilation(let m): "the impostor shaders did not compile:\n\(m)"
+        // WHICH LIBRARY, AND THE COMPILER'S OWN WORDS.
+        //
+        // This said "the impostor shaders did not compile" for all three
+        // libraries, and `String(describing:)` on the NSError Metal returns
+        // prints almost nothing — so a ribbon-shader typo reported itself as
+        // an impostor failure with no message. I spent two builds looking in
+        // the wrong file.
+        case .shaderCompilation(let m): "a Metal shader did not compile:\n\(m)"
         case .missingShaderFunction:
             "the shader library has no impostor_vertex/impostor_fragment"
         case .noDepthState: "could not create a depth-stencil state"

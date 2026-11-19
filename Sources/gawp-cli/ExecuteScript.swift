@@ -782,8 +782,23 @@ func executeScript(_ script: Script, to outPath: String,
               : "nothing loaded — the script never says `load`", to: &stdErr)
         exit(2)
     }
-    guard let renderer = try? ImpostorRenderer() else {
-        print("no Metal device", to: &stdErr)
+    // THE ERROR, NOT A GUESS AT IT.
+    //
+    // `try?` discarded whatever went wrong and printed "no Metal device",
+    // which sent me looking at the GPU when the fault was a typo in a Metal
+    // shader: `half` is a reserved type (16-bit float), and Metal compiles at
+    // RUNTIME, so a shader that will not build reaches the user as absent
+    // hardware.
+    //
+    // A diagnostic that names the wrong subsystem costs more than a vague
+    // one. This machine has a GPU; being told it did not was the single most
+    // misleading message I have produced today.
+    let renderer: ImpostorRenderer
+    do { renderer = try ImpostorRenderer() } catch {
+        print("renderer unavailable: \(error)", to: &stdErr)
+        print("  (a Metal SHADER that fails to compile arrives here too — "
+              + "Metal builds them at runtime, so this is not necessarily "
+              + "the hardware)", to: &stdErr)
         exit(1)
     }
 
@@ -964,12 +979,38 @@ func executeScript(_ script: Script, to outPath: String,
               + "at \(plan.dpi) dpi · spec \(stamp.version) · path traced")
         return
     }
+    // §6'S MATERIAL, FROM THE SCRIPT THAT ASKED FOR IT.
+    //
+    // All seven rendered byte-identically: the modifier parsed,
+    // `SceneState.materials` recorded it, `TierAAppearance` mapped it, and
+    // the impostor shader used a fixed Lambert. §6's own example is
+    // `show the protein as cartoon in waxy deep blue`.
+    //
+    // ONE material per figure, which is what the shader can carry — a
+    // per-selection material needs a per-draw uniform. Said out loud when a
+    // script asks for two, rather than letting whichever comes first win.
+    let materialsAsked = Set(scene.materials.values)
+    let figureMaterial = scene.inOrder(scene.materials).last
+        .flatMap { Material(rawValue: $0.value) } ?? .matte
+    if materialsAsked.count > 1 {
+        let names = materialsAsked.sorted().joined(separator: ", ")
+        print("material  \(names) — one material per figure in v1, and the "
+              + "LAST wins (\(figureMaterial.rawValue)). A per-selection "
+              + "material needs a per-draw uniform.", to: &stdErr)
+    } else if !materialsAsked.isEmpty {
+        let a = TierAAppearance(approximating: figureMaterial)
+        let spec = String(format: "%.2f", a.specularStrength)
+        print("material  \(figureMaterial.rawValue) — specular \(spec), "
+              + "exponent \(Int(a.specularExponent))"
+              + (a.posterise ? ", posterised" : ""))
+    }
+
     var frame = try renderer.render(
         geometry: state.geometry, bonds: state.bonds, ribbon: state.ribbon,
         instances: state.instances, camera: camera,
         width: plan.pixelWidth, height: height,
         clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
-        samples: samples)
+        samples: samples, material: figureMaterial)
 
     // THE MAP CONTOUR, COMPOSITED OVER THE MODEL.
     //

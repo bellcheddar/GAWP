@@ -34,6 +34,7 @@ public enum ImpostorShaders {
         float4   viewport;      // w, h, 1/w, 1/h
         float4   depthParams;   // near, far, orthographic, unused
         float4   instancing;    // atomCount, instanceCount, unused, unused
+        float4   material;      // specExponent, specStrength, posterise, unused
     };
 
     struct ImpostorOut {
@@ -214,12 +215,39 @@ public enum ImpostorShaders {
 
         float4 base = palette.read(uint(colourIdx[in.atomID]));
 
-        // Tier A lighting: Lambert plus ambient. The material model lands with
-        // tiers B and C (RENDERER.md), and tier A approximates it so the look
-        // stays continuous rather than snapping when the camera settles.
+        // Tier A lighting: Lambert plus ambient, plus the MATERIAL'S OWN
+        // specular. This comment used to claim tier A approximated the
+        // material while the code was a fixed Lambert, so all seven
+        // materials rendered byte-identically.
+        //
+        // `TierAAppearance(approximating:)` maps roughness to a specular
+        // exponent monotonically — rougher is always a broader highlight —
+        // and `matte` carries 0.05 strength, so the DEFAULT figure barely
+        // moves while `glossy` and `metallic` become genuinely different.
         float3 light = normalize(float3(0.3, 0.5, 1.0));
         float diffuse = max(dot(normal, light), 0.0);
         float3 lit = base.rgb * (0.25 + 0.75 * diffuse);
+
+        // Blinn–Phong, on the half-vector, because the view direction is
+        // already to hand in view space: `dir` is the eye ray.
+        float specStrength = cam.material.y;
+        if (specStrength > 0.0) {
+            // `half` IS A RESERVED TYPE IN METAL (16-bit float), so naming
+            // the half-vector `half` is a compile error — and Metal compiles
+            // at RUNTIME, so the symptom was `ImpostorRenderer()` failing
+            // and the CLI reporting "no Metal device". A shader typo looks
+            // like absent hardware.
+            float3 halfway = normalize(light - dir);
+            float spec = pow(max(dot(normal, halfway), 0.0),
+                             max(cam.material.x, 2.0));
+            lit += float3(spec * specStrength);
+        }
+        // `toon` posterises: §6 calls it stylised, and a stylised material
+        // that shaded smoothly would be the one material whose name promised
+        // something the picture did not show.
+        if (cam.material.z > 0.5) {
+            lit = floor(lit * 4.0 + 0.5) / 4.0;
+        }
 
         // ANNOTATION.md §7 — MODEL HONESTY AS TEXTURE, NEVER COLOUR.
         //

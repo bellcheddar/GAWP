@@ -153,6 +153,14 @@ public enum RibbonShaders {
         float4   viewport;
         float4   depthParams;
         float4   instancing;    // must match CameraUniforms exactly
+        // ADDED WHEN THE SWIFT STRUCT GREW. Two Metal files declare their own
+        // copy of this layout and the comment above says they must match —
+        // and I added `material` to the Swift struct and to the impostor's
+        // copy without touching this one. The mismatch was harmless only
+        // because the new field sits LAST, so this shader read a short
+        // struct rather than a misaligned one. A field added anywhere else
+        // would have corrupted every matrix after it.
+        float4   material;      // specExponent, specStrength, posterise, _
     };
 
     struct RibbonVertex {
@@ -224,6 +232,13 @@ public enum RibbonShaders {
 
     fragment RibbonFragmentOut ribbon_fragment(
         RibbonOut in                    [[stage_in]],
+        // THE FRAGMENT STAGE NEEDS THE UNIFORMS TOO.
+        //
+        // Only the vertex stage took them, so `cam` was undeclared here and
+        // the shader failed with "use of undeclared identifier 'cam'". The
+        // material lives in the fragment stage because that is where
+        // shading happens, so the buffer has to be bound to both.
+        constant CameraUniforms& cam    [[buffer(1)]],
         texture1d<float> palette        [[texture(0)]])
     {
         RibbonFragmentOut out;
@@ -234,7 +249,37 @@ public enum RibbonShaders {
         float3 n = in.normalView;
         float3 light = normalize(float3(0.3, 0.5, 1.0));
         float diffuse = abs(dot(n, light));
-        out.colour = float4(base.rgb * (0.25 + 0.75 * diffuse), 1.0);
+        float3 lit = base.rgb * (0.25 + 0.75 * diffuse);
+
+        // §6'S MATERIAL ON THE CARTOON, which is §6's own example:
+        // `show the protein as cartoon in waxy deep blue`. Materials reached
+        // the impostors and the surface raymarch and not this shader — so
+        // the one style the spec demonstrates them on was the one that
+        // ignored them.
+        //
+        // Two-sided, like the diffuse term above: a ribbon's inside face is
+        // visible where the chain turns, and a highlight that appeared on
+        // only one side would read as a hole.
+        float specStrength = cam.material.y;
+        if (specStrength > 0.0) {
+            // `RibbonOut` carries a VIEW-SPACE normal and no position, so
+            // there is no world point to subtract from the eye — my first
+            // version reached for `in.worldPos`, which does not exist, and
+            // the shader failed to compile.
+            //
+            // In view space the eye looks down −z, so the direction TO it is
+            // (0, 0, 1) — exact for an orthographic camera, which is what
+            // every exported figure uses (`Camera(isOrthographic: true)`).
+            float3 toEye = float3(0.0, 0.0, 1.0);
+            float3 halfway = normalize(light + toEye);
+            float spec = pow(abs(dot(n, halfway)),
+                             max(cam.material.x, 2.0));
+            lit += float3(spec * specStrength);
+        }
+        if (cam.material.z > 0.5) {
+            lit = floor(lit * 4.0 + 0.5) / 4.0;
+        }
+        out.colour = float4(lit, 1.0);
         // Not a pickable atom and not a bond: ribbons map back to residues, and
         // residue picking goes through the atom buffer underneath.
         out.atomID = 0u;

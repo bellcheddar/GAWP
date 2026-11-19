@@ -9769,3 +9769,71 @@ parse — the third such hoist today, after `?? "atom"` and a `String(format:)`.
 The error names the line rather than the cause every time.
 
 1,098 tests green; `ci.sh` green; 70 Phase 4 and 51 Phase 1–3 checks.
+
+## 2026-11-19 — Seven materials, one picture
+
+STYLE.md §6 names seven materials and demonstrates them with
+`show the protein as cartoon in waxy deep blue`. All seven parsed, all seven
+round-tripped, and **all seven rendered byte-identically.**
+
+Everything was in place except the last step. `Material` and `Lighting` have
+carried the specular and roughness figures since Phase 2;
+`TierAAppearance(approximating:)` maps them; `MaterialApproximation` even
+measures how far tier A sits from tiers B and C against a stated tolerance;
+`SceneState.materials` records what a script asks for; and `SurfaceRaymarch`
+reads it. **The three shaders every figure uses took a fixed Lambert.**
+
+The impostor fragment shader's own comment said otherwise: *"Tier A lighting:
+Lambert plus ambient. The material model lands with tiers B and C, and tier A
+approximates it so the look stays continuous."* It did not approximate it — the
+same class of error as `evaluate`'s claim that a missing measurement "is not
+silently skipped".
+
+Now: matte 0.05 specular, glossy 0.60, metallic 0.90, clay 0.0 (AO only), toon
+posterised to four levels. The default barely moves and the rest are visibly
+different, on cartoons, sticks and spheres alike.
+
+#### A shader typo arrives as absent hardware
+
+Metal compiles at runtime, so my first attempt — `float3 half`, where `half`
+is a **reserved type** (16-bit float) — reached the user as:
+
+```
+no Metal device
+```
+
+On a machine with a GPU. **That was the most misleading message I produced all
+day**, and it was mine: `try? ImpostorRenderer()` discarded the error and
+printed a guess at it. It now reports what actually failed, names which of the
+three libraries, and gives the Metal compiler's own text.
+
+The next failure took one build instead of several:
+
+```
+a Metal shader did not compile:
+RibbonShaders: program_source:112:26: error: use of undeclared identifier 'cam'
+```
+
+The ribbon's FRAGMENT stage had no uniform binding at all — only its vertex
+stage did.
+
+#### The guard that checked the last thing that broke
+
+Three Metal files declare their own copy of `CameraUniforms`, under a comment
+reading *"must match CameraUniforms exactly"*. A test guards that, and it
+checked **one field**: `instancing`, the field whose addition had broken it
+once in task 2.5.
+
+So when I added `material`, the test passed while `RibbonShaders` declared a
+struct one float4 short. It was harmless **only** because the new field sits
+last — a field added anywhere else would have shifted every matrix after it
+and drawn garbage.
+
+Strengthened to check every field in every source, it found a **third** copy I
+had missed — `CylinderShaders`, which draws every bond — in under a second.
+
+**A guard that checks the last thing that went wrong stops guarding the moment
+something else does.**
+
+1,098 tests green; `ci.sh` green; 72 Phase 4 and 51 Phase 1–3 checks; three
+runs byte-identical.

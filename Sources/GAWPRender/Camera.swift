@@ -12,6 +12,7 @@
 
 import Foundation
 import simd
+import GAWPStyle
 
 public struct Camera: Sendable, Equatable {
     /// The point the camera orbits and looks at.
@@ -281,10 +282,29 @@ public struct CameraUniforms: Sendable, Equatable {
     /// which atom and which symmetry operator it is — so one copy of the
     /// geometry serves every copy of the assembly.
     public var instancing: SIMD4<Float>
+    /// (specularExponent, specularStrength, posterise, unused).
+    ///
+    /// §6'S MATERIALS REACHED THE SHADER THROUGH NOTHING.
+    ///
+    /// `Material`, `TierAAppearance` and `MaterialApproximation` have existed
+    /// since Phase 2 with the specular and roughness figures §6 implies;
+    /// `SceneState.materials` records what a script asks for; and
+    /// `SurfaceRaymarch` reads them. The IMPOSTOR path — every cartoon,
+    /// stick and sphere in every figure — used a fixed Lambert, so all seven
+    /// materials rendered **byte-identically**.
+    ///
+    /// The fragment shader's own comment claimed otherwise: *"Tier A
+    /// lighting: Lambert plus ambient. The material model lands with tiers B
+    /// and C, and tier A approximates it."* It did not approximate it. A
+    /// comment asserting behaviour the code does not have is worse than no
+    /// comment, because it stops the next reader checking.
+    public var material: SIMD4<Float>
 
     public init(camera: Camera, width: Int, height: Int,
                 atomCount: Int = 0, instanceCount: Int = 1,
-                jitter: SIMD2<Float> = .zero) {
+                jitter: SIMD2<Float> = .zero,
+                material: TierAAppearance
+                    = TierAAppearance(approximating: .matte)) {
         let aspect = Float(width) / Float(max(height, 1))
         // The jitter reaches the shaders through BOTH matrices or the impostor
         // quads land on the jittered projection while their depths come from
@@ -301,5 +321,8 @@ public struct CameraUniforms: Sendable, Equatable {
         depthParams = SIMD4(camera.nearPlane, camera.farPlane,
                             camera.isOrthographic ? 1 : 0, 0)
         instancing = SIMD4(Float(atomCount), Float(instanceCount), 0, 0)
+        self.material = SIMD4(material.specularExponent,
+                              material.specularStrength,
+                              material.posterise ? 1 : 0, 0)
     }
 }

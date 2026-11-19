@@ -1083,8 +1083,13 @@ do {
             carvedAround: "the ligand") {
             print("script    \(line)", to: &stdErr)
         }
-        guard let orend = try? ImpostorRenderer() else {
-            print("no Metal device", to: &stdErr); exit(1)
+        // The error, not a guess at it — see the note in ExecuteScript.
+        let orend: ImpostorRenderer
+        do { orend = try ImpostorRenderer() } catch {
+            print("renderer unavailable: \(error)", to: &stdErr)
+            print("  (a Metal shader that fails to compile arrives here too)",
+                  to: &stdErr)
+            exit(1)
         }
         let omarch = try SurfaceRaymarch(device: orend.device)
         guard try omarch.upload(samples: diff.samples,

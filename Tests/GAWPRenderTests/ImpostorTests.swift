@@ -350,18 +350,34 @@ struct CameraTests {
     @Test("the uniform struct matches what the shaders declare")
     func uniformLayout() {
         // viewProjection, view, projection (3 × float4x4 = 192)
-        // + eye, viewport, depthParams, instancing (4 × float4 = 64).
-        let matrices = 3 * 64, vectors = 4 * 16
+        // + eye, viewport, depthParams, instancing, material (5 × float4 = 80).
+        let matrices = 3 * 64, vectors = 5 * 16
         #expect(MemoryLayout<CameraUniforms>.size == matrices + vectors)
-        #expect(MemoryLayout<CameraUniforms>.size == 256)
+        #expect(MemoryLayout<CameraUniforms>.size == 272)
         #expect(MemoryLayout<CameraUniforms>.stride % 16 == 0)
-        // All four shader sources must declare the same layout, or one of them
-        // reads a field at the wrong offset.
-        for source in [ImpostorShaders.source, CylinderShaders.source,
-                       RibbonShaders.source] {
-            #expect(source.contains("float4   instancing")
-                    || source.contains("float4   depthParams;\n        float4   instancing"),
-                    "a shader is missing the instancing field")
+
+        // EVERY FIELD, IN EVERY SOURCE — not just the newest one.
+        //
+        // This checked only `instancing`, the field whose addition broke it
+        // in task 2.5. So when I added `material` for §6's materials, the
+        // test passed while `RibbonShaders` declared a struct one float4
+        // short: the ribbon read a truncated struct, and it was harmless
+        // ONLY because the new field sits last. A field added anywhere else
+        // would have shifted every matrix after it and drawn garbage.
+        //
+        // Checking the whole field list is barely more code and does not
+        // need updating per field — which is the point, since the version
+        // that needed updating was the version that silently stopped
+        // guarding.
+        let fields = ["viewProjection", "view", "projection", "eye",
+                      "viewport", "depthParams", "instancing", "material"]
+        for (name, source) in [("ImpostorShaders", ImpostorShaders.source),
+                               ("CylinderShaders", CylinderShaders.source),
+                               ("RibbonShaders", RibbonShaders.source)] {
+            for f in fields {
+                #expect(source.contains(f),
+                        "\(name) does not declare \(f)")
+            }
         }
     }
 }

@@ -386,6 +386,47 @@ S
   fi
 done
 
+# §6's MATERIALS. All seven rendered byte-identically: the modifier parsed,
+# SceneState.materials recorded it, TierAAppearance mapped it, SurfaceRaymarch
+# read it — and the three shaders every figure uses took a fixed Lambert. §6's
+# own example is `show the protein as cartoon in waxy deep blue`.
+cat > "$T/mat.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon in waxy deep blue
+export at 1200x900 as png
+S
+check 4.14 "a material reaches the figure" "waxy — specular 0.25" \
+  $G run "$T/mat.gawp" --export nature-single --out "$T/mat.png"
+
+# AND THE SEVEN MUST DIFFER. matte carries 0.05 specular and glossy 0.60, so a
+# figure that ignored the material would be byte-identical — which is how this
+# went unnoticed through four phases.
+cat > "$T/mat2.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon in glossy deep blue
+export at 1200x900 as png
+S
+$G run "$T/mat2.gawp" --export nature-single --out "$T/mat2.png" >/dev/null 2>&1
+if python3 - "$T/mat.png" "$T/mat2.png" <<'PX'
+import struct, zlib, sys
+def idat(p):
+    d = open(p, "rb").read(); i = 8; out = b""
+    while i < len(d):
+        n = struct.unpack(">I", d[i:i+4])[0]; t = d[i+4:i+8]
+        if t == b"IDAT": out += d[i+8:i+8+n]
+        i += 12 + n
+        if t == b"IEND": break
+    return zlib.decompress(out)
+sys.exit(1 if idat(sys.argv[1]) == idat(sys.argv[2]) else 0)
+PX
+then
+  printf '  %-5s ✔ %s\n' 4.14 "waxy and glossy render differently"; pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 4.14 "two materials render identically"; fail=$((fail+1))
+fi
+
 # §4 rule ② — a missing feature must be loud. All five refused schemes gave
 # ONE sentence, "needs data a coordinate file does not carry": true of three,
 # misleading about RMSF (GAWP already loads trajectories), and wrong about

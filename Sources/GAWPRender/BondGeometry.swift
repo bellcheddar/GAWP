@@ -120,6 +120,15 @@ public enum CylinderShaders {
         float4   viewport;
         float4   depthParams;   // near, far, orthographic, unused
         float4   instancing;    // must match CameraUniforms exactly
+        // THE THIRD COPY. I added `material` to the Swift struct, to
+        // ImpostorShaders and to RibbonShaders, and missed this one — the
+        // strengthened layout test found it in seconds, which is exactly
+        // what it is for. Before strengthening, it checked only
+        // `instancing`: the one field whose addition had broken it once.
+        //
+        // A guard that checks the last thing that went wrong stops guarding
+        // the moment something else does.
+        float4   material;      // specExponent, specStrength, posterise, _
     };
 
     struct CylinderOut {
@@ -256,7 +265,23 @@ public enum CylinderShaders {
 
         float3 light = normalize(float3(0.3, 0.5, 1.0));
         float diffuse = max(dot(normal, light), 0.0);
-        out.colour = float4(base.rgb * (0.25 + 0.75 * diffuse), 1.0);
+        float3 lit = base.rgb * (0.25 + 0.75 * diffuse);
+
+        // §6's material on the BONDS, so a stick figure shades like the
+        // spheres beside it. The cylinder fragment already takes `cam`, so
+        // this needed no new binding — unlike the ribbon, whose fragment
+        // stage had none.
+        float specStrength = cam.material.y;
+        if (specStrength > 0.0) {
+            float3 halfway = normalize(light + float3(0.0, 0.0, 1.0));
+            float spec = pow(max(dot(normal, halfway), 0.0),
+                             max(cam.material.x, 2.0));
+            lit += float3(spec * specStrength);
+        }
+        if (cam.material.z > 0.5) {
+            lit = floor(lit * 4.0 + 0.5) / 4.0;
+        }
+        out.colour = float4(lit, 1.0);
         // NOT 0 — zero is the "nothing drawn here" sentinel the ID buffer is
         // cleared to, so writing it made every bond pixel read as background.
         // Bonds are not pickable atoms, but they are geometry, so they get
