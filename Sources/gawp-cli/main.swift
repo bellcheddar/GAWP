@@ -685,6 +685,64 @@ do {
         print("may end here: \(Continuations.mayEnd(prefix))")
         print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
 
+    case "pathtrace":
+        // TIER C. Traced through Metal RT custom intersection functions over
+        // the same analytic spheres tier A draws — §1's "one geometry, two
+        // renderers" — and accumulated by the same means tier B settles with.
+        let pargs = rest.filter { !$0.hasPrefix("--") }
+        guard pargs.count >= 2 else {
+            print("usage: gawp-cli pathtrace <structure.cif> <out.png> "
+                  + "[--samples <n>] [--bounces <n>]", to: &stdErr)
+            exit(2)
+        }
+        let pst = try MMCIFReader().read(
+            contentsOf: URL(fileURLWithPath: pargs[0]))
+        let psel = try SelectionEngine(structure: pst)
+            .resolve(Canon.parse("show the protein").object!)
+        let pattrs = pst.renderAttributes(visible: psel)
+        guard let pr = try? ImpostorRenderer() else {
+            print("no Metal device", to: &stdErr); exit(1)
+        }
+        let tracer: RayTracedTierC
+        do { tracer = try RayTracedTierC(device: pr.device) } catch {
+            // REPORTED, not worked around. Falling back to tessellation would
+            // change a sphere's silhouette into something resolution-
+            // dependent and the user would never learn which they got.
+            print("this device cannot ray trace: \(error)", to: &stdErr)
+            exit(1)
+        }
+        var pSpheres: [SIMD4<Float>] = []
+        var pColours: [UInt8] = []
+        for (i, v) in pattrs.positionRadius.enumerated()
+        where psel.contains(i) {
+            pSpheres.append(SIMD4(v.x, v.y, v.z, v.radius))
+            pColours.append(i < pattrs.colourIndex.count
+                            ? pattrs.colourIndex[i] : 0)
+        }
+        try tracer.build(positionRadius: pSpheres, colourIndices: pColours)
+
+        var pcam = Camera(isOrthographic: false)
+        var plo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        var phi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+        for v in pSpheres {
+            plo = simd_min(plo, SIMD3(v.x, v.y, v.z))
+            phi = simd_max(phi, SIMD3(v.x, v.y, v.z))
+        }
+        pcam.frame(centre: (plo + phi) * 0.5,
+                   radius: simd_length(phi - plo) * 0.5 + 2)
+        let pSamples = Int(flagValue("--samples") ?? "") ?? 64
+        let pBounces = Int(flagValue("--bounces") ?? "") ?? 3
+        let pt0 = Date()
+        let pframe = try pr.renderTraced(tracer, camera: pcam,
+                                         width: 900, height: 700,
+                                         samples: pSamples,
+                                         bounces: pBounces)
+        print(String(format: "pathtrace %d atoms, %d samples x %d bounces "
+                     + "in %.2fs", pSpheres.count, pSamples, pBounces,
+                     Date().timeIntervalSince(pt0)))
+        try RasterExport.writePNG(pframe, dpi: 300, to: pargs[1])
+        print("wrote \(pargs[1])")
+
     case "raymarch":
         // Renders a surface through TASK 4.1's raymarcher rather than the
         // mesher, so the interactive path can be looked at rather than only

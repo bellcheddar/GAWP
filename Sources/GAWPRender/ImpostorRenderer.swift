@@ -205,6 +205,56 @@ public final class ImpostorRenderer {
                    instances: nil, camera: camera, width: width, height: height)
     }
 
+    /// Path traces `samples` frames and averages them.
+    ///
+    /// The averaging is the same arithmetic tier B settles with — a mean, so
+    /// every intermediate frame is a valid image at a lower sample count —
+    /// and the tracer contributes one sample per call so it needs no
+    /// convergence policy of its own.
+    public func renderTraced(_ tracer: RayTracedTierC, camera: Camera,
+                             width: Int, height: Int, samples: Int,
+                             bounces: Int) throws -> Frame {
+        let d = MTLTextureDescriptor()
+        d.pixelFormat = RayTracedTierC.outputFormat
+        d.width = width; d.height = height
+        d.usage = [.shaderWrite, .shaderRead]
+        d.storageMode = .shared
+        guard let target = device.makeTexture(descriptor: d) else {
+            throw RenderError.noCommandQueue
+        }
+        var sum = [Float](repeating: 0, count: width * height * 4)
+        for i in 0..<max(samples, 1) {
+            guard let cmd = queue.makeCommandBuffer() else { break }
+            tracer.trace(into: target, camera: camera, sampleIndex: i,
+                         bounces: bounces, in: cmd)
+            cmd.commit()
+            cmd.waitUntilCompleted()
+            var raw = [UInt16](repeating: 0, count: width * height * 4)
+            raw.withUnsafeMutableBytes {
+                target.getBytes($0.baseAddress!, bytesPerRow: width * 8,
+                                from: MTLRegionMake2D(0, 0, width, height),
+                                mipmapLevel: 0)
+            }
+            for k in 0..<sum.count {
+                sum[k] += Float(Float16(bitPattern: raw[k]))
+            }
+        }
+        let n = Float(max(samples, 1))
+        var colour = [UInt8](repeating: 0, count: sum.count)
+        for k in stride(from: 0, to: sum.count, by: 4) {
+            // BGRA on the way out, matching what the PNG writer expects —
+            // the channel order that already cost this project a red ligand
+            // rendered blue.
+            let r = sum[k] / n, g = sum[k + 1] / n, b = sum[k + 2] / n
+            colour[k] = UInt8(max(0, min(255, b * 255)))
+            colour[k + 1] = UInt8(max(0, min(255, g * 255)))
+            colour[k + 2] = UInt8(max(0, min(255, r * 255)))
+            colour[k + 3] = 255
+        }
+        return Frame(width: width, height: height, colour: colour,
+                     ids: [], depth: [])
+    }
+
     /// Renders a raymarched surface offscreen, averaging `samples` frames.
     ///
     /// Exists so task 4.1's interactive path can be LOOKED AT and not only

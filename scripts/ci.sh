@@ -71,4 +71,11 @@ test -s /tmp/gawp-ci.png || { echo "no figure written"; exit 1; }
   --out /tmp/gawp-ci-1.png --samples 1 >/dev/null
 cmp -s /tmp/gawp-ci.png /tmp/gawp-ci-1.png \
   && { echo "tier B changed nothing"; exit 1; } || true
+# TIER C. §2 budgets a publication render under one second; this traces one and
+# says how long it took, so the claim is measured on every build rather than
+# computed by a cost model about a renderer that may not exist.
+echo "── tier C ──"
+./.build/release/gawp-cli pathtrace fixtures/cif/1ubq.cif /tmp/gawp-ci-pt.png \
+  --samples 64 --bounces 3
+test -s /tmp/gawp-ci-pt.png || { echo "no traced figure"; exit 1; }
 echo "── done  ──"

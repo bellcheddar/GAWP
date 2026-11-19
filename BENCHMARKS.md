@@ -5687,3 +5687,59 @@ compiling perfectly.
 | raymarch | **0.01 s** |
 
 823 tests green; `ci.sh` green.
+
+## 2026-11-18 — Task 4.13: tier C, traced
+
+`RENDERER.md` §1: *"Metal RT custom intersection functions over the analytic
+spheres tier A and B already use. One geometry, two renderers."* That phrase
+is the whole design, and it is now what the code does.
+
+The acceleration structure is built from **axis-aligned bounding boxes, one
+per atom**, and a custom intersection function does the ray–sphere algebra
+analytically. The spheres are perfect at any zoom exactly as tier A's impostors
+are, so `IntersectionStrategy.analyticSpheres.sharesSceneData` is true because
+it genuinely shares the data — `build(positionRadius:colourIndices:)` takes the
+same float4 buffer the impostor renderer holds.
+
+| structure | atoms | samples × bounces | time | §2 budget |
+|---|---|---|---|---|
+| 1UBQ | 602 | 64 × 3 | **0.19 s** | < 1 s |
+| 2RH1 | 3,543 | 64 × 3 | **0.24 s** | < 1 s |
+| 2RH1 | 3,543 | 256 × 4 | **0.89 s** | < 1 s |
+
+`figures/g4_tierC_1ubq_pathtraced.png` and `g4_tierC_2rh1_pathtraced.png`.
+The darkening between neighbouring spheres is light actually being blocked by
+them — global illumination, which a ray caster cannot produce and which is the
+reason tier C exists rather than more tier B.
+
+#### Two bugs, both invisible to the compiler
+
+1. **`SphereIntersection` is not a Metal type.** A bounding-box intersection
+   function must return a struct whose fields carry `[[accept_intersection]]`
+   and `[[distance]]`; Metal identifies them by attribute, not by name. The
+   Swift compiled; the shader did not.
+2. **The intersection function reads its buffers from the function TABLE, not
+   the compute encoder.** `[[buffer(0)]]` inside an intersection function
+   resolves against the intersection function table's own bindings. Bound only
+   to the encoder, the sphere buffer was invisible to the intersector and
+   **every ray missed** — with the shader compiling and the acceleration
+   structure building perfectly.
+
+The second is the same shape as the depth bug in the raymarcher an hour
+earlier: correct code, correct build, zero pixels, found by a test that counted
+them.
+
+#### A sixth source scan fooled by its own prose
+
+The test asserting the tracer does not tessellate matched **its own
+documentation** — the file explains at length why it does not tessellate. It
+strips comments before scanning now. Six times today; the instrument needs
+checking as often as the thing it measures.
+
+#### What is still not built
+
+No denoiser. §2 names one, and at 64 samples the image is already clean enough
+that it has not been missed — but that is an observation about these
+structures, not a substitute.
+
+830 tests green; `ci.sh` green and tracing a figure every run.
