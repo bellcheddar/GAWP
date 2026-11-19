@@ -99,6 +99,12 @@ check 3.5 "ask/refuse channels stay distinct from answers" \
 check 3.5 "every answer target is canonical GAWP" \
   "every answer target is canonical" $G ambiguity 100 "$T/amb.jsonl"
 
+# `residues 10 to 20` selected residue 10: the bare number made a 10–10 range
+# and `to 20` was taken as an alignment target. Eleven residues asked for, one
+# returned, and the statement round-tripped perfectly.
+check 5.1  "a residue range is a range" "residues       11 of" \
+  $G select fixtures/cif/1ubq.cif "residues 10 to 20"
+
 # GRAMMAR.md §6 — a superlative is a VAGUE TERM. `the top 5 residues by
 # B-factor` selected all 134 residues of ubiquitin.
 check 6    "the top 5 is five, not everything" "residues       5 of" \

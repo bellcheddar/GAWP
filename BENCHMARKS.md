@@ -8028,3 +8028,38 @@ inventing an AlphaFold model. It now fails loudly at the first line that needs
 data rather than quietly selecting everything.
 
 1,013 tests green; `ci.sh` green; 15 Phase 1–3 and 34 Phase 4 checks.
+
+## 2026-11-19 — `residues 10 to 20` selected residue 10
+
+```
+$ gawp-cli select 1ubq.cif "residues 10 to 20"
+  residues       1 of 134
+```
+
+The bare number built a 10–10 range and stopped, so `to 20` was consumed as the
+**target modifier that `align X to Y` uses**. The statement round-tripped
+perfectly — `render` gave back `residues 10 to 20` — and selected **one residue
+where the user asked for eleven**.
+
+This is the most ordinary selection in structural biology. §6's own worked
+example writes a binding site as `A/45-49`.
+
+It is unambiguous to fix: after `residues <number>`, a following `to <number>`
+can only close a range, because `align` never has `residues N` as its object.
+Both spellings now give 11 residues and canonicalise to one form —
+`residues from 10 to 20` — which is idempotent, per task 1.6.
+
+#### The corpus caught my fix, twice
+
+`annotate residues {residueRange}` lacked the `from` that `show.range` and
+`select.range` both had. Its target was the bare `residues 10 to 20`, which
+canonicalised to itself **only because the parser was dropping the upper
+bound** — so the template was self-consistent and the selection it described
+was wrong. A model trained on it would have learned the broken form.
+
+My first fix put the `from` inside the slot, which doubled it in the two
+templates that already supplied one. The slot carries bare bounds and every
+template writes its own `from`: a slot that sometimes brings its own keyword is
+a trap.
+
+1,018 tests green; `ci.sh` green; 16 Phase 1–3 and 34 Phase 4 checks.

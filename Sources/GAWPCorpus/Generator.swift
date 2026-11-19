@@ -70,6 +70,9 @@ public struct Generator {
         case .selectionName: return pick(pools.selectionNames)
         case .residueNumber: return String(Int.random(in: 1...400, using: &rng))
         case .residueRange:
+            // The BARE bounds. Every template supplies the `from`, because
+            // two of the three already did and a slot that sometimes carries
+            // its own keyword is a trap.
             let lo = Int.random(in: 1...200, using: &rng)
             return "\(lo) to \(lo + Int.random(in: 5...120, using: &rng))"
         case .style: return pick(GrammarVocabulary.styles)

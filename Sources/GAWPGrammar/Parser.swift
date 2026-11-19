@@ -294,9 +294,27 @@ struct Parser {
         if entity == .residues, let n = cur, n.kind == .number {
             let number = n.raw
             i += 1
+            // `residues 10 to 20` — A RANGE, not residue 10.
+            //
+            // The bare number made a 10–10 range and stopped, so `to 20` was
+            // taken as the TARGET modifier that `align X to Y` uses. The
+            // statement round-tripped perfectly and selected **one residue
+            // where the user asked for eleven** — a plausible wrong answer
+            // about the most ordinary selection there is. §6's own worked
+            // example writes a binding site as `A/45-49`.
+            //
+            // Unambiguous here: after `residues <number>`, a following
+            // `to <number>` can only close a range. `align` never has
+            // `residues N` as its object.
+            var upper = number
+            if let here = cur, here.lower == "to",
+               let next = peek(1), next.kind == .number {
+                i += 1
+                upper = try advance().raw
+            }
             bareNumber = Filter(kind: .range, negated: false,
-                                canonical: "from \(number) to \(number)",
-                                operands: [number, number])
+                                canonical: "from \(number) to \(upper)",
+                                operands: [number, upper])
         }
 
         // `+=` after the assignment below would be overwritten, so the bare

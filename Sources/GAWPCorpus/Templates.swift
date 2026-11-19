@@ -381,7 +381,12 @@ public enum Templates {
             // fix is to use the form the language has rather than to invent
             // the one I assumed it had.
             Template(id: "annotate.residues",
-                     pattern: "annotate residues {residueRange} "
+                     // `from`, like the other two range templates. Without
+                     // it the target was the bare `residues 10 to 20`, which
+                     // canonicalised to itself only because the parser was
+                     // dropping the upper bound — so the template was
+                     // self-consistent and the selection was wrong.
+                     pattern: "annotate residues from {residueRange} "
                             + "as {selectionName}",
                      features: ["verb:annotate", "mod:asName", "sel:range"]),
             Template(id: "annotate.chain",
