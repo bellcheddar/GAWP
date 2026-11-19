@@ -1,8 +1,17 @@
 # G4 — v1 release review
 
-**Prepared 2026-11-18 for Marc's decision.** `BUILD.md` §6 names G4 a real stop,
-so this assembles the four things §279 asks for and states plainly what I could
-not verify. It is material for a decision, not a decision.
+**Prepared 2026-11-18, revised 2026-11-19 for Marc's decision.** `BUILD.md` §6
+names G4 a real stop, so this assembles the four things §279 asks for and
+states plainly what I could not verify. It is material for a decision, not a
+decision.
+
+**Read §5's final entry first.** The 2026-11-19 revision records that nine
+Phase 4 tasks had a tested model and no reachable feature when this document
+was first written, including two the previous status named as evidence of
+completion. They are now built and exercised by 33 acceptance checks that run
+commands rather than inspect types. The v1 line is stronger for it — and the
+episode is itself material to the decision, because it shows what a green suite
+does not prove.
 
 ---
 
@@ -298,6 +307,49 @@ atom the two are 3.10 Å and 1.70 Å respectively, and both are asserted.
 rather than taken on trust — which, given the correction above, seems the right
 default for this document.
 
+### Closed, 2026-11-19: nine Phase 4 tasks that had a model and no feature
+
+**This is the largest finding in this document, and it postdates the rest of
+it.** On 2026-11-18 `BUILD.md` recorded *"Phase 4 complete. Tasks 4.1–4.18
+done"*, naming "hybrid vector/raster split" and "provenance regenerable" among
+its evidence.
+
+Neither existed. There was **no PDF writer in the repository at all** — not a
+stub, not a TODO — while `ExportPlan` printed `layers vector: cartoon, label`
+on every export; and **nothing was ever written into a figure's metadata**.
+Seven more were in the same state:
+
+| task | what existed | what did not |
+|---|---|---|
+| 4.2 | the mesher, on the export path | the triangles reached nothing; discarded after upload |
+| 4.4 | `MTZColumnDetector`, 8 tests | no MTZ **reader** — every test built the file by hand |
+| 4.6 | RSCC, criteria, a CCP4 reader | `VolumeMap` could not be **sampled**, so the closures had no source |
+| 4.8 | `AssertedAnnotation`, versioned, Codable | no `annotate` verb; nothing could make one |
+| 4.9 | `ModelHonesty`, a CLI that printed counts | the renderer never read them |
+| 4.10 | `RibbonGesture`, `statement(for:)` | the view had no gestures at all |
+| 4.11 | `MeasurementFreezing` | nothing called it; a scripted `measure` computed nothing |
+| 4.16 | the plan's layer split | the PDF writer |
+| 4.17 | `FigureProvenance`, `keysFit` | nothing ever wrote the entries |
+
+**Every one had a model: a type, written, tested, and reachable by nothing.**
+The suite was green throughout. The status had been written from the types.
+
+All nine are now built and exercised. `scripts/phase4-audit.sh` runs each
+acceptance criterion **as a command** and asserts against its output — 20
+checks — and `scripts/phase123-audit.sh` does the same for the earlier phases,
+13 more. Both run in `ci.sh`, so this class of claim cannot be made again
+without something running it.
+
+**What this should mean for the G4 decision.** The v1 line is materially
+stronger than it was on 2026-11-18: figures carry their own scripts and
+regenerate byte-identically, cartoons and surfaces export as real vectors,
+measurements and assertions freeze into the script, honesty flags reach the
+page as texture, and an MTZ becomes a map. It is also a demonstration that a
+green suite and a confident status are not evidence — which is worth weighing
+when reading the rest of this document, including the parts I wrote.
+
+---
+
 ## 6. Also outstanding
 
 - **No predicted-model fixture.** `alphafold.ebi.ac.uk` returns 403 to this
@@ -318,6 +370,15 @@ default for this document.
 - **`ml/.venv`** — rebuildable, still syncing to iCloud. Deleting it is
   destructive and outside my authorisation. Raised twice and left alone; I will
   not raise it again.
+- **A type is not a feature, and the suite will not tell you.** 962 tests
+  passed while nine Phase 4 tasks had no path from the language to them. The
+  instrument that found them was an inventory of public types cross-referenced
+  against the modules that import them — 21 with no caller — plus a sweep that
+  put every fixture through one path. Both are cheap and neither is automated
+  yet. Automating the inventory is the obvious v1.1 task and I did not do it,
+  because a guard written by the same reasoning that missed the bug is worth
+  less than the finding itself.
+
 - **The schedule is too long.** r6's validation degraded from 0.000 at step 500
   to 0.017 at 900 while train loss sat at zero from 550. The 500-step checkpoint
   is retained. Cutting iterations is the next experiment, and I did not run it
