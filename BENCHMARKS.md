@@ -7340,3 +7340,46 @@ Both pass. The aligner was correct all along; it is now **proven** rather than
 assumed.
 
 972 tests green; `ci.sh` green.
+
+## 2026-11-19 — `residues of the protein` said there was no protein
+
+Running `gawp-cli compare` with a phrase I would naturally type:
+
+```
+$ gawp-cli select 1atp.cif "residues of the protein"
+error: nothing in this structure is called 'the protein'
+```
+
+About a protein that is plainly there, in a file with 2,934 protein atoms.
+
+**`residues IN the protein` worked.** `.inScope` falls back to the general
+resolver when its operand is not a structure name; `.ofStructure` threw. So one
+preposition worked and the other did not, for no reason a user could guess, and
+the error said the opposite of the truth.
+
+Both now resolve, and both give 2,934 atoms on 1ATP.
+
+#### Then the same bug one layer down
+
+`atoms of water` canonicalises its operand to **"the water"**, which the target
+table does not list — while `water` and `waters` are both in it. A user cannot
+be expected to know which spelling a clause will produce.
+
+The article is now optional, **but only after the literal lookup fails**.
+Stripping articles unconditionally is what broke `call that the pocket` once
+before; this is the surgical form of the same idea, and the test asserts both:
+that three spellings of water agree on 103 atoms, and that `the pocket` still
+matches its own entry and refuses loudly rather than resolving to something
+else.
+
+103 is the same number the bond inference reports as oxygens with no bonded
+neighbour, which is a pleasant way to find out two independent paths agree.
+
+#### Neither of these was found by a test
+
+Both came from running commands with phrasing a user would choose, and reading
+what came back. That is the third defect today found that way — after a
+nucleic-acid structure defaulting to `colour the protein`, and the §9 budget
+having two answers.
+
+975 tests green; `ci.sh` green.

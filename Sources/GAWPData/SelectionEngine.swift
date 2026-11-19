@@ -363,10 +363,19 @@ public struct SelectionEngine {
             // `residues of the mutant`. Naming this structure selects all of
             // it; naming another selects none OF THIS ONE, which is the
             // composable answer — the caller runs the engine for that member.
-            guard let scope = structureScope(f.operands[0]) else {
-                throw SelectionError.unresolvedReference(f.operands[0])
-            }
-            return scope
+            if let scope = structureScope(f.operands[0]) { return scope }
+            // `residues of the protein` — AN ENTITY, not a structure.
+            //
+            // This threw, with "nothing in this structure is called 'the
+            // protein'" — about a protein that is plainly there. The
+            // asymmetry was invisible to a user: `residues IN the protein`
+            // worked, because `.inScope` falls back to `reference`, and
+            // `residues OF the protein` did not, because this case did not.
+            //
+            // Both prepositions express the same relation over an entity, and
+            // the grammar parses both, so both resolve. Found by running
+            // `compare` with a phrase I would naturally type.
+            return try reference(f.operands[0], hint: nil)
 
         case .without:
             // `sidechains without hydrogens` (GRAMMAR.md §5.4). Subtractive,
@@ -711,6 +720,23 @@ public struct SelectionEngine {
         // Only the phrases that can name a target are listed; the grammar's full
         // synonym table is its own business and stays behind its module.
         if let e = Self.targetPhrases[lower] {
+            return try baseSet(e)
+        }
+        // THE ARTICLE, ADDED OR OMITTED. `atoms of water` canonicalises the
+        // operand to "the water", which the table does not list — while
+        // `water` and `waters` are both there. A user cannot be expected to
+        // know which spelling a clause will produce.
+        //
+        // Tried only AFTER the literal lookup, so a phrase that is in the
+        // table with its article — "the pocket", "the interface" — still
+        // matches itself. Stripping articles unconditionally is what broke
+        // `call that the pocket` once before; this is the surgical form of
+        // the same idea.
+        if lower.hasPrefix("the "),
+           let e = Self.targetPhrases[String(lower.dropFirst(4))] {
+            return try baseSet(e)
+        }
+        if let e = Self.targetPhrases["the " + lower] {
             return try baseSet(e)
         }
 
