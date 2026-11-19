@@ -8879,3 +8879,43 @@ around it. A user wants to ask what a map contours to without making a
 figure, and that is exactly the call the renderer makes.
 
 1,070 tests green; `ci.sh` green; 56 Phase 4 and 28 Phase 1–3 checks.
+
+## 2026-11-19 — Task 4.4's other half, and the third time that sentence was the finding
+
+Having wired the CCP4 path, the output said:
+
+> `mesh  synthetic.mtz is reflections, not a map: the columns are detected and
+> frozen, but v1 does not run the FFT from a script.`
+
+True, and it need not have been. **Every piece was already in
+`gawp-cli mtz`**: `MTZReader.reflections` reads the rows,
+`StructureFactors.reflections` pairs them with the detected columns, and
+`StructureFactors.transform` returns a `VolumeMap` outright.
+
+It existed in a subcommand and nowhere a script could reach. That is the
+**third time today** that exact sentence has been the finding — the colour
+ramps, the map readers, and now the FFT.
+
+A figure from reflections, end to end:
+
+```
+load      1crn · 327 atoms
+load      synthetic.mtz · FWT/PHWT → 2mFo-DFc, 2.0 Å  ·  DELFWT/PHDELWT → mFo-DFc, 2.0 Å   [frozen]
+transform FWT/PHWT → 2mFo-DFc, 2.0 Å · FFT 24×10×13 from 1286 reflections   [frozen]
+mesh      the map at +2.0σ = 0.410 absolute (σ over the whole map), 918 triangles
+cartoon   361 samples, 1 segments
+mesh      the map composited over the model, 8367 pixels
+wrote     mtzfig.png  1051×788 at 300 dpi · spec 0.1
+```
+
+Three runs are byte-identical.
+
+#### What makes this one safe to ship
+
+`StructureFactors.transform` **refuses** a transform whose term count would
+take minutes, rather than quietly choosing a coarser grid: a map at a grid the
+user did not ask for is §2.1's silent-wrong-map trap in another costume. The
+sampling follows the cell so voxels stay roughly cubic, and 24 along *a* is
+enough to see a contour and cheap enough to run inside a figure script.
+
+1,070 tests green; `ci.sh` green; 57 Phase 4 and 28 Phase 1–3 checks.

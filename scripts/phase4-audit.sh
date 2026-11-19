@@ -265,6 +265,20 @@ S
 check 4.3  "a map contours, in σ AND absolute" "+3.0σ = 10.533 absolute" \
   $G run "$T/iso.gawp" --export nature-single --out "$T/iso.png"
 
+# TASK 4.4'S OTHER HALF — the FFT. The columns reached `load` and then the
+# output said "v1 does not run the FFT from a script", which was true and need
+# not have been: MTZReader.reflections, StructureFactors.reflections and
+# StructureFactors.transform were all already in `gawp-cli mtz`.
+cat > "$T/mtzfig.gawp" <<'S'
+load 1crn
+load fixtures/maps/synthetic.mtz as the map
+show the protein as cartoon
+show the map at 2 sigma
+export at 1200x900 as png
+S
+check 4.4  "an MTZ becomes a figure, FFT and all" "FFT 24×10×13 from 1286" \
+  $G run "$T/mtzfig.gawp" --export nature-single --out "$T/mtzfig.png"
+
 # THE MODEL SURVIVES. My first version injected the map into `surfaceKeys`,
 # which made it non-empty and SUPPRESSED THE CARTOON — the contour replaced
 # the model instead of joining it. A density figure is both.

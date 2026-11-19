@@ -468,16 +468,20 @@ func executeScript(_ script: Script, to outPath: String,
     if let url = mapsLoaded.values.sorted(by: { $0.path < $1.path }).first,
        !["mtz"].contains(url.pathExtension.lowercased()) {
         volume = try? MapReader().read(contentsOf: url)
-    } else if let url = mapsLoaded.values.first,
-              url.pathExtension.lowercased() == "mtz" {
-        // An MTZ holds REFLECTIONS. Turning them into a map needs the FFT,
-        // which is task 4.4's other half — the columns are detected and
-        // frozen, and the transform is not wired to `load` yet. Said here
-        // rather than silently drawing nothing.
-        print("mesh      \(url.lastPathComponent) is reflections, not a map: "
-              + "the columns are detected and frozen (see the `load` line), "
-              + "but v1 does not run the FFT from a script. A .ccp4/.mrc map "
-              + "draws.")
+    } else if let url = mapsLoaded.values.sorted(by: { $0.path < $1.path })
+                  .first(where: { $0.pathExtension.lowercased() == "mtz" }) {
+        // An MTZ holds REFLECTIONS, so a map needs the FFT — task 4.4's
+        // other half, and every piece of it was already in `gawp-cli mtz`.
+        do {
+            let (m, note) = try mapFromMTZ(at: url)
+            volume = m
+            print("transform \(note)")
+        } catch {
+            // LOUD, and about the transform. §2.1's whole subject is that a
+            // map you cannot trust is worse than no map.
+            print("transform \(url.lastPathComponent): \(error)",
+                  to: &stdErr)
+        }
     }
     let state = try SceneRenderer.build(scene: scene, structure: structure,
                                         device: renderer.device,
@@ -1322,4 +1326,43 @@ func describeMap(at url: URL, ext: String) throws -> String {
                        v.minValue, v.maxValue, v.meanValue)
     return "\(v.columns)×\(v.rows)×\(v.sections) grid over \(cell), "
          + "\(stats)   [frozen]"
+}
+
+/// An MTZ as a map: reflections, columns, FFT.
+///
+/// TASK 4.4'S OTHER HALF. The column detection reached `load` and said so,
+/// and then I printed *"v1 does not run the FFT from a script"* — which was
+/// true and need not have been. Every piece was already in
+/// `gawp-cli mtz`: `MTZReader.reflections` reads the rows,
+/// `StructureFactors.reflections` pairs them with the detected columns, and
+/// `StructureFactors.transform` returns a `VolumeMap` outright.
+///
+/// It existed in a subcommand and nowhere a script could reach, which is the
+/// third time today that exact sentence has been the finding.
+///
+/// `grid` is the sampling along *a*; the other two follow the cell so voxels
+/// stay roughly cubic. 24 is enough to see a contour and cheap enough to run
+/// in a figure script — `StructureFactors` refuses a transform whose term
+/// count would take minutes rather than guessing a coarser grid.
+func mapFromMTZ(at url: URL, kind: MapKind = .twoFoFc,
+                grid: Int = 24) throws -> (map: VolumeMap, note: String) {
+    let data = try Data(contentsOf: url)
+    let mtz = try MTZReader().read(data)
+    let pairing = try MTZColumnDetector.detect(in: mtz, wanting: kind)
+    let rows = try MTZReader().reflections(
+        data, columns: mtz.columns.count, count: mtz.reflectionCount)
+    let reflections = StructureFactors.reflections(
+        from: rows, columns: mtz.columns, pairing: pairing)
+    let sampling = (x: grid,
+                    y: max(4, Int(Float(grid) * mtz.cellLengths.b
+                                  / mtz.cellLengths.a)),
+                    z: max(4, Int(Float(grid) * mtz.cellLengths.c
+                                  / mtz.cellLengths.a)))
+    let map = try StructureFactors.transform(
+        reflections: reflections, cell: mtz.cellLengths,
+        sampling: sampling, spaceGroup: mtz.spaceGroupNumber)
+    let note = "\(pairing.describe(resolution: mtz.resolutionRange.high, gridSpacing: nil))"
+        + " · FFT \(sampling.x)×\(sampling.y)×\(sampling.z) from "
+        + "\(reflections.count) reflections   [frozen]"
+    return (map, note)
 }
