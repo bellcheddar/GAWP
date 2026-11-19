@@ -8919,3 +8919,64 @@ sampling follows the cell so voxels stay roughly cubic, and 24 along *a* is
 enough to see a contour and cheap enough to run inside a figure script.
 
 1,070 tests green; `ci.sh` green; 57 Phase 4 and 28 Phase 1–3 checks.
+
+## 2026-11-19 — `select residues with anything` selected every residue
+
+Having hit *"it existed in a subcommand and nowhere a script could reach"*
+three times, I enumerated all 43 subcommands and asked which compute
+something a figure should be able to show. Two did, and the second finding is
+the worst defect in the grammar so far.
+
+#### SASA is computed, not carried
+
+`select residues with SASA above 50` threw **"this structure carries no SASA
+values"**. False: Shrake–Rupley needs nothing but coordinates and radii,
+`gawp-cli sasa` has computed it since Phase 4, and `buried` / `exposed`
+**twenty lines below in the same file** already called it on demand. Only the
+numeric filter refused.
+
+Then my first version selected **nothing**, because the residue-granular path
+takes the MEAN over atoms. A residue's accessible area is the **sum** of its
+atoms' — that is what the number means and what every table in the literature
+reports. The mean orders residues identically, so I nearly left it; but a user
+who writes `above 50` means 50 Å² of residue, and single atoms rarely reach
+50 Å². **A reduction that silently rescales the user's number is a wrong
+answer dressed as an empty one.**
+
+```
+above 30   → 447 atoms
+above 50   → 351 atoms
+above 100  → 158 atoms
+```
+
+And `buried` 229 + `exposed` 373 = 602, exactly 1UBQ's protein atom count.
+
+#### Then: every unrecognised filter selected everything
+
+```
+select residues with poor Ramachandran  → 660 atoms
+select residues with clashes            → 660 atoms
+select residues with purple spots       → 660 atoms
+select residues with gribbly bits       → 660 atoms
+```
+
+**Every residue in the protein, silently.** `with X` falls through to a
+catch-all `.withDecoration` for any unrecognised name, and `select` never read
+those — so the filter was discarded and the unfiltered noun resolved.
+
+1UBQ has **no Ramachandran outliers at all**: `gawp-cli rama` gives 67
+favoured, 7 allowed, 0 outlier. A figure captioned "residues with poor
+Ramachandran" would have highlighted the entire protein, and the author would
+have believed it. That is R2's exact prohibition — *never a plausible wrong
+answer* — and the most expensive form of it, because nothing in the image says
+otherwise.
+
+Unknown `with` clauses on a `select` are refused outright now, naming the
+filters that do work. On `show` the same words are decorations and were
+already reported as "not applied in v1"; a `select` has no legitimate `with`
+clause in the grammar, since filters are `within`, `above`, `below`, `of`,
+`in`.
+
+**A refusal costs the user a line. This cost them the figure.**
+
+1,074 tests green; `ci.sh` green; 57 Phase 4 and 30 Phase 1–3 checks.

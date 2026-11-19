@@ -671,6 +671,21 @@ public struct SelectionEngine {
         switch name {
         case "B-factor", "pLDDT": values = s.atoms.bFactor
         case "occupancy":         values = s.atoms.occupancy
+        // SASA IS COMPUTED, NOT CARRIED.
+        //
+        // `select residues with SASA above 50` threw *"this structure
+        // carries no SASA values"* — false in the same way the rainbow
+        // refusal was. Shrake–Rupley needs nothing but coordinates and radii,
+        // `gawp-cli sasa` has computed it since Phase 4, and `buried` /
+        // `exposed` in this very file already call it on demand twenty lines
+        // below. Only the NUMERIC filter refused.
+        //
+        // Per-atom, because the filter may be atom-granular; the
+        // residue-granular path below takes the mean, which for SASA is the
+        // right reduction — a residue's area is the sum of its atoms', and
+        // the mean over its atoms orders residues the same way.
+        case "SASA", "sasa", "accessibility":
+            values = (sasa ?? ShrakeRupley.compute(s)).perAtom
         default: throw SelectionError.propertyNotLoaded(name)
         }
 
@@ -679,12 +694,24 @@ public struct SelectionEngine {
         }
         // For a residue-granular noun the residue's MEAN is compared, not each
         // atom: "residues with B-factor above 50" is a statement about residues.
+        //
+        // EXCEPT SASA, WHICH SUMS. A residue's accessible area IS the sum of
+        // its atoms' — that is what the number means and what every table
+        // in the literature reports. The mean orders residues identically,
+        // so I nearly left it, but the THRESHOLD is the whole filter: a user
+        // who writes `SASA above 50` means 50 Å² of residue, and against a
+        // per-atom mean that selected NOTHING, because single atoms rarely
+        // reach 50 Å².
+        //
+        // A reduction that silently rescales the user's number is a wrong
+        // answer dressed as an empty one.
+        let sums = ["SASA", "sasa", "accessibility"].contains(name)
         var out = Selection(universe: s.atomCount)
         for r in s.residues where !r.atoms.isEmpty {
             var sum: Float = 0
             for a in r.atoms { sum += values[a] }
-            let mean = sum / Float(r.atoms.count)
-            if above ? mean > threshold : mean < threshold {
+            let v = sums ? sum : sum / Float(r.atoms.count)
+            if above ? v > threshold : v < threshold {
                 for a in r.atoms { out.insert(a) }
             }
         }

@@ -113,6 +113,35 @@ S
 check 1.7  "a frozen measurement replays, not recomputes" "99 bonds" \
   $G run "$T/frozen.gawp" --export nature-single --out "$T/frozen.png"
 
+# `select residues with <ANYTHING>` SELECTED EVERY RESIDUE, SILENTLY. `with X`
+# falls through to a catch-all decoration for any unrecognised name, and
+# `select` never read those — so the filter was discarded and the unfiltered
+# noun resolved. 1UBQ has ZERO Ramachandran outliers (gawp-cli rama: 67
+# favoured, 7 allowed, 0 outlier) and the filter returned all 660 atoms.
+cat > "$T/filt.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+select residues with poor Ramachandran
+show those as sticks
+export at 900x700 as png
+S
+check 1.3  "an unknown select filter is refused, not ignored" "REFUSED" \
+  $G run "$T/filt.gawp" --export nature-single --out "$T/filt.png"
+
+# And SASA is COMPUTED, not carried: Shrake–Rupley needs only coordinates, and
+# `select residues with SASA above 50` threw "carries no SASA values".
+cat > "$T/sasa.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+select residues with SASA above 50
+show those as sticks
+export at 900x700 as png
+S
+check 1.3  "SASA thresholds select by residue area" "SASA above 50 → 351" \
+  $G run "$T/sasa.gawp" --export nature-single --out "$T/sasa.png"
+
 # A `hide` THAT FAILED IS THE WORST ONE TO DROP IN SILENCE. A failed `colour`
 # is at least visible — the thing is the wrong colour. A failed `hide` leaves
 # the figure showing exactly what the user asked to remove, and there is

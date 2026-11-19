@@ -215,6 +215,46 @@ func executeScript(_ script: Script, to outPath: String,
             }
             continue
         }
+        // A `with` CLAUSE ON A `select` IS A FILTER, AND AN UNKNOWN ONE
+        // MUST NOT BE DROPPED.
+        //
+        // `with X` falls through to a catch-all `.withDecoration` for any
+        // unrecognised name, and `select` never read those. So:
+        //
+        //     select residues with poor Ramachandran  → 660 atoms
+        //     select residues with clashes            → 660 atoms
+        //     select residues with purple spots       → 660 atoms
+        //
+        // **Every residue in the protein, silently.** The user asked for a
+        // subset, the filter was discarded, and the unfiltered noun
+        // resolved. A figure captioned "residues with clashes" would show
+        // all of ubiquitin, and 1UBQ has no Ramachandran outliers at all —
+        // `gawp-cli rama` reports 67 favoured, 7 allowed, 0 outlier.
+        //
+        // That is R2's exact prohibition: never a plausible wrong answer. A
+        // refusal costs the user a line; this cost them the figure.
+        //
+        // On `show` these words are decorations and are already reported as
+        // "not applied in v1". On `select` there is no legitimate `with`
+        // clause in the grammar — filters are `within`, `above`, `below`,
+        // `of`, `in` — so an unknown one is refused outright.
+        if statement.verb == .select,
+           let bad = statement.modifiers.first(where: {
+               $0.kind == .withDecoration }) {
+            // Hoisted: a `??` with a string literal inside an
+            // interpolation does not parse, and the error names the line
+            // rather than the cause.
+            let noun = statement.object?.text ?? "atom"
+            let why = "`\(bad.canonical)` is not a filter GAWP knows. It "
+                + "would otherwise have selected EVERY \(noun) — the whole "
+                + "point of the clause discarded. Computed filters that do "
+                + "work: `buried`, `exposed`, `with SASA above N`, `not well "
+                + "supported by density`, `within N Å of X`."
+            print("select    \(statement.render()) REFUSED: \(why)",
+                  to: &stdErr)
+            continue
+        }
+
         // A MEASUREMENT IN A SCRIPT MUST ACTUALLY MEASURE.
         //
         // `measure hydrogen bonds between the ligand and the protein` parsed,
