@@ -78,4 +78,8 @@ echo "── tier C ──"
 ./.build/release/gawp-cli pathtrace fixtures/cif/1ubq.cif /tmp/gawp-ci-pt.png \
   --samples 64 --bounces 3
 test -s /tmp/gawp-ci-pt.png || { echo "no traced figure"; exit 1; }
+# And denoised, which is the configuration a figure would actually use.
+./.build/release/gawp-cli pathtrace fixtures/cif/1ubq.cif \
+  /tmp/gawp-ci-pt-dn.png --samples 8 --bounces 3 --denoise
+test -s /tmp/gawp-ci-pt-dn.png || { echo "no denoised figure"; exit 1; }
 echo "── done  ──"

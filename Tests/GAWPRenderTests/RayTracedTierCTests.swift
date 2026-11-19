@@ -222,3 +222,110 @@ struct TierCBudgetTests {
                 "the shader does not read the shared palette index")
     }
 }
+
+@Suite("The denoiser §2 names")
+struct DenoiserTests {
+
+    /// **It must remove noise AND keep the molecule.** A box blur does the
+    /// first perfectly and the second not at all, so measuring only noise
+    /// reduction would pass the one implementation that is useless.
+    ///
+    /// Traced at four samples, where the speckle is severe: local variance
+    /// across a sphere's interior must fall, while the contrast between the
+    /// molecule and the background must not.
+    @Test("noise falls and edges survive")
+    func denoisesWithoutBlurring() throws {
+        guard let device = MTLCreateSystemDefaultDevice(),
+              device.supportsRaytracing else { return }
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let structure = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1ubq.cif"))
+        let attrs = structure.renderAttributes()
+        var spheres: [SIMD4<Float>] = []
+        for v in attrs.positionRadius {
+            spheres.append(SIMD4(v.x, v.y, v.z, v.radius))
+        }
+        let tracer = try RayTracedTierC(device: device)
+        try tracer.build(positionRadius: spheres,
+                         colourIndices: attrs.colourIndex)
+        let renderer = try ImpostorRenderer(device: device)
+        var camera = Camera(isOrthographic: false)
+        camera.frame(centre: .zero, radius: 20)
+
+        let side = 200
+        let noisy = try renderer.renderTraced(tracer, camera: camera,
+                                              width: side, height: side,
+                                              samples: 4, bounces: 3)
+        let clean = try renderer.renderTraced(tracer, camera: camera,
+                                              width: side, height: side,
+                                              samples: 4, bounces: 3,
+                                              denoise: true)
+
+        // NOISE: mean absolute difference between horizontally adjacent
+        // pixels, counted only where both are on the molecule. Speckle makes
+        // neighbours disagree; smooth shading does not.
+        func roughness(_ f: ImpostorRenderer.Frame) -> Double {
+            var sum = 0.0, n = 0.0
+            for y in 0..<side {
+                for x in 0..<(side - 1) {
+                    let i = (y * side + x) * 4
+                    let a = Double(f.colour[i]), b = Double(f.colour[i + 4])
+                    // On the molecule: darker than the white background.
+                    guard a < 235, b < 235 else { continue }
+                    sum += abs(a - b); n += 1
+                }
+            }
+            return n > 0 ? sum / n : 0
+        }
+        let before = roughness(noisy), after = roughness(clean)
+        #expect(before > 0, "nothing was traced to measure")
+        let why = "roughness \(String(format: "%.2f → %.2f", before, after))"
+        #expect(after < before * 0.8, "noise did not fall: \(why)")
+
+        // EDGES: the molecule must still stand out from the background by as
+        // much as it did. A blur that smeared the silhouette would narrow
+        // this gap, and that is the failure mode worth catching.
+        func contrast(_ f: ImpostorRenderer.Frame) -> Double {
+            var onMolecule = 0.0, mn = 0.0, background = 0.0, bn = 0.0
+            for i in stride(from: 0, to: f.colour.count, by: 4) {
+                let v = Double(f.colour[i])
+                if v < 200 { onMolecule += v; mn += 1 }
+                else { background += v; bn += 1 }
+            }
+            guard mn > 0, bn > 0 else { return 0 }
+            return background / bn - onMolecule / mn
+        }
+        let cBefore = contrast(noisy), cAfter = contrast(clean)
+        let cWhy = "contrast \(String(format: "%.1f → %.1f", cBefore, cAfter))"
+        #expect(cAfter > cBefore * 0.85, "the silhouette was blurred: \(cWhy)")
+    }
+
+    /// Ping-ponged textures: an even number of passes lands back in the
+    /// source, so the method must RETURN the texture holding the result.
+    /// Returning the wrong one is a silent no-op that looks exactly like a
+    /// denoiser that did not help.
+    @Test("the result texture is the one returned")
+    func returnsTheResult() throws {
+        let src = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/GAWPRender/Denoiser.swift"),
+            encoding: .utf8)
+        #expect(src.contains("swap(&source, &destination)"))
+        #expect(src.contains("return source"),
+                "the denoiser returns the scratch texture")
+    }
+
+    /// Guides come from the FIRST hit, which has no random choices before it
+    /// and is therefore noise-free. A guide taken from a later bounce would
+    /// carry the noise it exists to help remove.
+    @Test("guides are written from the first hit only")
+    func guidesAreFromFirstHit() throws {
+        let src = try RayTracedTierCTests.source()
+        #expect(src.contains("depth == 0 && writeGuides"),
+                "guides are written from every bounce")
+    }
+}

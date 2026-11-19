@@ -157,10 +157,18 @@ public final class RayTracedTierC {
     /// One sample per call so tier B's accumulator owns the convergence: a
     /// tracer with its own loop would need its own reset rule, its own budget
     /// and its own idea of when to stop, all of which already exist.
+    /// Guide buffers for the denoiser: first-hit normal and albedo.
+    ///
+    /// A denoiser needs to know where the EDGES are, and a path-traced colour
+    /// buffer cannot tell it — the noise and the detail look alike. The first
+    /// hit's normal and albedo are noise-free by construction (one ray, no
+    /// random choices before it), so they mark every real edge exactly and
+    /// let the filter blur across noise without blurring across geometry.
     public func trace(into target: MTLTexture, camera: Camera,
                       sampleIndex: Int, bounces: Int = 2, aoRays: Int = 1,
                       light: SIMD3<Float> = SIMD3(0.4, 0.8, 0.45),
                       background: SIMD3<Float> = SIMD3(1, 1, 1),
+                      guides: (normal: MTLTexture, albedo: MTLTexture)? = nil,
                       in buffer: MTLCommandBuffer) {
         guard let structure, let spheres, let colours, atomCount > 0 else {
             return
@@ -182,6 +190,15 @@ public final class RayTracedTierC {
         enc.setBuffer(spheres, offset: 0, index: 0)
         enc.setBuffer(colours, offset: 0, index: 1)
         enc.setBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 2)
+        if let guides {
+            enc.setTexture(guides.normal, index: 1)
+            enc.setTexture(guides.albedo, index: 2)
+        } else {
+            enc.setTexture(target, index: 1)
+            enc.setTexture(target, index: 2)
+        }
+        var writeGuides = guides != nil
+        enc.setBytes(&writeGuides, length: MemoryLayout<Bool>.stride, index: 5)
         enc.setAccelerationStructure(structure, bufferIndex: 3)
         enc.setIntersectionFunctionTable(functionTable, bufferIndex: 4)
         // The acceleration structure must be resident for the intersector.
@@ -267,11 +284,14 @@ public final class RayTracedTierC {
 
     kernel void trace(uint2 tid [[thread_position_in_grid]],
                       texture2d<float, access::write> out [[texture(0)]],
+                      texture2d<float, access::write> gNormal [[texture(1)]],
+                      texture2d<float, access::write> gAlbedo [[texture(2)]],
                       device const float4 *spheres [[buffer(0)]],
                       device const uchar *colours [[buffer(1)]],
                       constant Uniforms &u [[buffer(2)]],
                       acceleration_structure<> accel [[buffer(3)]],
-                      intersection_function_table<> table [[buffer(4)]]) {
+                      intersection_function_table<> table [[buffer(4)]],
+                      constant bool &writeGuides [[buffer(5)]]) {
         uint w = out.get_width(), h = out.get_height();
         if (tid.x >= w || tid.y >= h) { return; }
 
@@ -306,6 +326,10 @@ public final class RayTracedTierC {
             auto hit = isect.intersect(r, accel, table);
             if (hit.type == intersection_type::none) {
                 radiance += throughput * u.ground.xyz;
+                if (depth == 0 && writeGuides) {
+                    gNormal.write(float4(0.0), tid);
+                    gAlbedo.write(float4(u.ground.xyz, 1.0), tid);
+                }
                 break;
             }
             float3 p = origin + dir * hit.distance;
@@ -319,6 +343,14 @@ public final class RayTracedTierC {
                 : normalize(float3(0.45 + 0.5 * fract(idx * 0.17),
                                    0.45 + 0.5 * fract(idx * 0.39),
                                    0.45 + 0.5 * fract(idx * 0.71)));
+
+            // Written from the FIRST hit only. Later bounces are where the
+            // randomness lives, so a guide taken from them would carry the
+            // noise it exists to help remove.
+            if (depth == 0 && writeGuides) {
+                gNormal.write(float4(n, 1.0), tid);
+                gAlbedo.write(float4(albedo, 1.0), tid);
+            }
 
             // A soft shadow ray towards the key light. Softness widens the
             // cone, which is what turns a hard contact edge into the gradient

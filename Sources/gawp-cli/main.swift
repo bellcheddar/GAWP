@@ -736,7 +736,8 @@ do {
         let pframe = try pr.renderTraced(tracer, camera: pcam,
                                          width: 900, height: 700,
                                          samples: pSamples,
-                                         bounces: pBounces)
+                                         bounces: pBounces,
+                                         denoise: rest.contains("--denoise"))
         print(String(format: "pathtrace %d atoms, %d samples x %d bounces "
                      + "in %.2fs", pSpheres.count, pSamples, pBounces,
                      Date().timeIntervalSince(pt0)))

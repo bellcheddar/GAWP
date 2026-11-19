@@ -213,7 +213,8 @@ public final class ImpostorRenderer {
     /// convergence policy of its own.
     public func renderTraced(_ tracer: RayTracedTierC, camera: Camera,
                              width: Int, height: Int, samples: Int,
-                             bounces: Int) throws -> Frame {
+                             bounces: Int, denoise: Bool = false)
+        throws -> Frame {
         let d = MTLTextureDescriptor()
         d.pixelFormat = RayTracedTierC.outputFormat
         d.width = width; d.height = height
@@ -222,11 +223,24 @@ public final class ImpostorRenderer {
         guard let target = device.makeTexture(descriptor: d) else {
             throw RenderError.noCommandQueue
         }
+        func aux() throws -> MTLTexture {
+            guard let t = device.makeTexture(descriptor: d) else {
+                throw RenderError.noCommandQueue
+            }
+            return t
+        }
+        let normalTex = try aux(), albedoTex = try aux()
+
         var sum = [Float](repeating: 0, count: width * height * 4)
         for i in 0..<max(samples, 1) {
             guard let cmd = queue.makeCommandBuffer() else { break }
+            // Guides are written on every sample but are identical each time
+            // — they come from the first hit, which has no random choices
+            // before it. Writing them once would need a separate code path
+            // for sample zero, and the cost here is one texture write.
             tracer.trace(into: target, camera: camera, sampleIndex: i,
-                         bounces: bounces, in: cmd)
+                         bounces: bounces,
+                         guides: (normalTex, albedoTex), in: cmd)
             cmd.commit()
             cmd.waitUntilCompleted()
             var raw = [UInt16](repeating: 0, count: width * height * 4)
@@ -240,6 +254,36 @@ public final class ImpostorRenderer {
             }
         }
         let n = Float(max(samples, 1))
+
+        if denoise, let denoiser = try? Denoiser(device: device) {
+            // The ACCUMULATED mean is what gets denoised, not a single noisy
+            // sample: filtering each sample and averaging would blur the
+            // detail n times over while removing the noise only once.
+            var mean = [Float16](repeating: 0, count: sum.count)
+            for k in 0..<sum.count { mean[k] = Float16(sum[k] / n) }
+            mean.withUnsafeBytes { raw in
+                target.replace(region: MTLRegionMake2D(0, 0, width, height),
+                               mipmapLevel: 0, withBytes: raw.baseAddress!,
+                               bytesPerRow: width * 8)
+            }
+            let scratch = try aux()
+            if let cmd = queue.makeCommandBuffer() {
+                let out = denoiser.denoise(target, scratch: scratch,
+                                           normal: normalTex,
+                                           albedo: albedoTex, in: cmd)
+                cmd.commit()
+                cmd.waitUntilCompleted()
+                var raw = [UInt16](repeating: 0, count: sum.count)
+                raw.withUnsafeMutableBytes {
+                    out.getBytes($0.baseAddress!, bytesPerRow: width * 8,
+                                 from: MTLRegionMake2D(0, 0, width, height),
+                                 mipmapLevel: 0)
+                }
+                for k in 0..<sum.count {
+                    sum[k] = Float(Float16(bitPattern: raw[k])) * n
+                }
+            }
+        }
         var colour = [UInt8](repeating: 0, count: sum.count)
         for k in stride(from: 0, to: sum.count, by: 4) {
             // BGRA on the way out, matching what the PNG writer expects —

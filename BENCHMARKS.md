@@ -5743,3 +5743,48 @@ that it has not been missed — but that is an observation about these
 structures, not a substitute.
 
 830 tests green; `ci.sh` green and tracing a figure every run.
+
+## 2026-11-18 — The denoiser, and tier C complete
+
+The last named piece of §2. A path-traced image converges as **1/√samples**, so
+the final factor of two in noise costs four times the samples — a denoiser is
+how a 256-sample image gets 1024-sample smoothness inside the one-second
+budget, which is the difference between tier C being usable for a figure and
+being a slide about ray tracing.
+
+#### Edge-aware à-trous, not a blur
+
+The filter widens its sample spacing each pass (1, 2, 4, 8 px) so four passes
+reach far, and weights every neighbour by how similar its **normal and albedo**
+are to the centre pixel's. Those guides come from the **first hit** and are
+noise-free by construction — one ray, no random choices before it — so the
+filter can tell a real edge from a noisy one, which a colour buffer alone
+cannot because at low sample counts noise and detail look identical.
+
+`figures/g4_tierC_4samples_noisy.png` against
+`figures/g4_tierC_4samples_denoised.png`: heavy speckle at four samples becomes
+smooth, **and every sphere silhouette and inter-atom contact survives.** Four
+samples denoised now reads comparably to sixty-four — 0.14 s against 0.19 s.
+
+#### The test measures both halves, because a blur passes one of them
+
+A box blur removes noise perfectly and the molecule with it, so a test that
+only measured noise reduction would pass the single implementation that is
+useless. It measures **roughness** (mean difference between adjacent pixels on
+the molecule, which speckle inflates) and **contrast** (how far the molecule
+stands out from the background, which a smeared silhouette would narrow).
+Noise must fall by at least a fifth; contrast must keep 85% of its value.
+
+`MPSSVGF` was the alternative and does not apply: it wants motion vectors and a
+temporal history, and this renderer traces a still figure from a stationary
+camera. There is no motion to vector and no history to reproject — the spatial
+half is the whole of what is relevant.
+
+#### A self-inflicted CI failure worth remembering
+
+`ci.sh` reported exit 1 while printing a completely successful run. I had
+edited it **in the same command that ran it**, and bash reads a script
+incrementally rather than all at once — so editing a running shell script
+corrupts its own execution. The next run was clean.
+
+833 tests green; `ci.sh` green, tracing and denoising a figure every run.
