@@ -79,7 +79,12 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
 /// `canonical` carries this filter's rendered form so round-trip is exact, while
 /// `kind` and `operands` give the selection engine (task 1.10) what it needs.
 public struct Filter: Equatable, Sendable {
-    public enum Kind: String, Sendable {
+    /// `CaseIterable` so a test can enumerate the cases instead of listing
+    /// them by hand. My first version of that test typed the list out and
+    /// got two names wrong (`property` for `withProperty`, `moved` for
+    /// `thatMoved`) and missed `without` entirely — the same drift the
+    /// vocabulary tables are shared to avoid.
+    public enum Kind: String, Sendable, CaseIterable {
         case inScope, range, named, within, beyond, touching, withProperty
         case ofStructure, thatMoved, mutatedFrom, presentIn, missingFrom
         case equivalent, atMember, flag, when, byProperty
@@ -148,7 +153,8 @@ public enum ObjectPhrase: Equatable, Sendable {
 
 /// Modifiers and verb arguments. Same pragmatic shape as `Filter`.
 public struct Modifier: Equatable, Sendable {
-    public enum Kind: String, Sendable {
+    /// `CaseIterable` for the same reason as `Filter.Kind`.
+    public enum Kind: String, Sendable, CaseIterable {
         case asStyle, inColour, byProperty, withDecoration, atSize
         case transparency, toTarget, byAtoms, betweenAnd, asName, withFile
         case fromDirection, aboutAxis, forDuration, overFrames, atMember, forTarget

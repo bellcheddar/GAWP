@@ -9932,3 +9932,41 @@ shell construct was wrong and the diagnosis took longer than rewriting it with
 `Write` would have.
 
 1,104 tests green; `ci.sh` green; 77 Phase 4 and 52 Phase 1–3 checks.
+
+## 2026-11-19 — The guard, written after the finding rather than instead of it
+
+`fromDirection` — a `Modifier.Kind` nothing produces — was found by hand,
+sweeping every case for a producer. The release review records why I had
+declined to automate the equivalent sweep for public types:
+
+> *a guard written by the same reasoning that missed the bug is worth less
+> than the finding itself.*
+
+That still holds for the type inventory. This is the other case: **the finding
+came first.** So `EnumCaseReachabilityTests` now asserts that every
+`Modifier.Kind` and `Filter.Kind` case is written somewhere outside its own
+declaration, with comments stripped — because a case named only in the comment
+explaining why it is unimplemented would otherwise count as produced, and this
+test's own doc comment names `fromDirection` three times.
+
+`fromDirection` is the single declared exception, and a second test asserts
+GRAMMAR.md §14 still records why. **If someone implements it, that exception
+fails and tells them to remove it** — so the list cannot outlive its reason.
+
+#### And my first version of the guard was wrong in the way it warns about
+
+I typed the case lists out by hand. Two of `Filter.Kind`'s nineteen names were
+wrong — `property` for `withProperty`, `moved` for `thatMoved` — so it reported
+**two false positives**, and it missed `without` entirely, so it would have
+failed to report a real one.
+
+A guard with its own copy of the thing it guards drifts the moment the thing
+changes. That is why `PublicVocabulary` exists at all, and the reasoning was
+sitting in a comment I had read twice today. Both enums are `CaseIterable`
+now and the test reads `allCases`.
+
+**The smallest version of today's dominant finding.** A `Kind` with no
+producer is a type with no caller at the finest grain the codebase has, and
+the instrument that found nine Phase 4 tasks cannot see it.
+
+1,107 tests green; `ci.sh` green; 77 Phase 4 and 52 Phase 1–3 checks.
