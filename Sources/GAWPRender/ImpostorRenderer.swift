@@ -47,6 +47,14 @@ public final class InstanceTransforms {
 }
 
 public final class ImpostorRenderer {
+    /// Receives each presented frame's GPU duration in seconds.
+    ///
+    /// A global rather than an instance property because the measurement is a
+    /// property of the PROCESS — the app builds its renderer deep inside a
+    /// SwiftUI view and a harness has no handle on it. Nil in normal use, so
+    /// no completion handler is attached and no cost is paid.
+    nonisolated(unsafe) public static var gpuTimeSink: (@Sendable (Double) -> Void)?
+
     public let device: MTLDevice
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
@@ -482,6 +490,18 @@ public final class ImpostorRenderer {
         // Presented on the command buffer, not after waiting for it: waiting
         // would serialise the CPU against the GPU and give up the triple
         // buffering task 2.1 exists for.
+        // GPU TIME, not frame rate.
+        //
+        // A 60 Hz display makes every workload that fits report 60 fps, so
+        // "2M atoms at 60 fps" says only that the frame cost under 16.6 ms —
+        // it cannot confirm or refute §2's 8.3 ms budget. The command
+        // buffer's own GPU timestamps can, and they cost nothing when nobody
+        // is listening.
+        if let sink = Self.gpuTimeSink {
+            cmd.addCompletedHandler { buffer in
+                sink(buffer.gpuEndTime - buffer.gpuStartTime)
+            }
+        }
         cmd.present(drawable)
         cmd.commit()
     }

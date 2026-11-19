@@ -180,10 +180,40 @@ struct NoSilentStubsTests {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         let why = "the app fabricates geometry — R2 forbids a plausible "
                 + "wrong answer, and a fake protein is the most plausible one"
-        #expect(!src.contains("syntheticAssembly"), "\(why)")
-        #expect(!src.contains("syntheticShell"))
+        #expect(!src.contains("syntheticShell"), "\(why)")
         // Geometry is allocated empty; atoms arrive through the command layer.
         #expect(src.contains("atomCount: 0"))
+
+        // SYNTHETIC ATOMS EXIST FOR ONE REASON AND BEHIND ONE FLAG.
+        //
+        // The blanket ban was right when written and became wrong when the
+        // app gained `--stress <atoms>`, which measures the §2 frame budget at
+        // a scale no committed fixture reaches. The distinction R2 actually
+        // cares about is not whether synthetic atoms exist in the source —
+        // it is whether they can appear when the user did not ask for them.
+        //
+        // So: every use must be gated on `stressAtoms`, and `stressAtoms`
+        // must come from an explicit command-line flag.
+        // Stated as the two facts that actually hold, rather than by
+        // scanning backwards for a gate that lives in a different function —
+        // the FIFTH imprecise source scan today, and the same lesson each
+        // time: assert the invariant, not a textual neighbourhood of it.
+        //
+        // 1. Synthetic atoms are built in exactly one function, `stress`.
+        let uses = src.components(separatedBy: "syntheticAssembly").count - 1
+        #expect(uses == 1, "\(uses) places build synthetic geometry")
+        let stressBody = src.components(separatedBy: "func stress(atoms n: Int)")
+        #expect(stressBody.count == 2, "no single stress entry point")
+        #expect(stressBody.last?.prefix(1200).contains("syntheticAssembly")
+                == true, "synthetic geometry is built outside stress()")
+
+        // 2. That function is only ever called behind the explicit flag.
+        for part in src.components(separatedBy: "engine.stress(").dropLast() {
+            #expect(part.hasSuffix("if let n = stressAtoms {\n                    "),
+                    "stress geometry is reachable without --stress")
+        }
+        #expect(src.contains("firstIndex(of: \"--stress\")"),
+                "stress geometry is not behind an explicit flag")
     }
 
     /// The v1.1 workspaces must say what they are rather than appear broken or

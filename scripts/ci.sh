@@ -32,6 +32,12 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # working directory and so loaded nothing unless launched from the project
   # root — while passing every test, all of which ran from the project root.
   # A check that only ever runs in the one condition that works is not a check.
+  # THE BUDGET, IN THE APP. §2's 8.3 ms was measured offscreen; this measures
+  # the shipped application's own command buffers at a scale no committed
+  # fixture reaches. 500k rather than 2M so CI stays quick — the 2M figure is
+  # in BENCHMARKS.md and is reproduced with --stress 2000000.
+  echo "── budget ──"
+  ./build/GAWP.app/Contents/MacOS/GAWP --stress 500000 --frametest 3
   echo "── frames (outside the checkout) ──"
   ( cd / && "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \
       --open 1ubq --frametest 2 )

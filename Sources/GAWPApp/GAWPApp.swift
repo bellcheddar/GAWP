@@ -102,6 +102,26 @@ final class FrameCounter {
         frames += 1
     }
 
+    /// GPU milliseconds per frame, as reported by the command buffer.
+    private(set) var gpuSamples: [Double] = []
+    func recordGPU(_ seconds: Double) {
+        guard seconds > 0 else { return }
+        gpuSamples.append(seconds * 1000)
+    }
+
+    /// Median and 95th percentile, which is how §2 states its budget — a mean
+    /// would hide exactly the stalls the budget exists to forbid.
+    var gpuMedian: Double {
+        guard !gpuSamples.isEmpty else { return 0 }
+        let s = gpuSamples.sorted()
+        return s[s.count / 2]
+    }
+    var gpuP95: Double {
+        guard !gpuSamples.isEmpty else { return 0 }
+        let s = gpuSamples.sorted()
+        return s[min(Int(Double(s.count) * 0.95), s.count - 1)]
+    }
+
     /// Frames per second since the first frame, or 0 if none were drawn.
     var rate: Double {
         guard let started, frames > 1 else { return 0 }
@@ -149,6 +169,22 @@ struct ShellView: View {
     /// `CAMetalLayer`, so the only honest way to show that a frame reaches the
     /// screen is to launch the real app with something in it and photograph
     /// the window. It is also just useful — `open -a GAWP --args --open 1ubq`.
+    /// `--stress <atoms>` fills the viewport with synthetic geometry.
+    ///
+    /// `RENDERER.md` §2's budget is stated for two million atoms and was
+    /// measured OFFSCREEN. The app has never been run at that scale, and the
+    /// largest committed fixture is 3,804 atoms — which renders at the display
+    /// rate and therefore tests nothing. R7 forbids fetching a capsid in a
+    /// test, so the atoms are synthesised: the frame cost of an impostor pass
+    /// depends on atom count and screen coverage, not on whether the
+    /// coordinates came from a crystallographer.
+    private var stressAtoms: Int? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--stress"), i + 1 < args.count
+        else { return nil }
+        return Int(args[i + 1])
+    }
+
     /// `--frametest <seconds>` measures the frame driver and exits.
     private var frametestSeconds: Double? {
         let args = CommandLine.arguments
@@ -158,6 +194,9 @@ struct ShellView: View {
     }
 
     private func runFrameTest(for seconds: Double) {
+        ImpostorRenderer.gpuTimeSink = { t in
+            Task { @MainActor in FrameCounter.shared.recordGPU(t) }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
             let n = FrameCounter.shared.frames
             let rate = FrameCounter.shared.rate
@@ -165,7 +204,16 @@ struct ShellView: View {
             // happily with an empty viewport, which is the exact failure this
             // whole sequence has been about: a measurement that cannot fail
             // the way the bug actually fails is not a measurement.
-            let atoms = structure?.atomCount ?? 0
+            // Stress mode has no `Structure` on purpose — its atoms live only
+            // in GPU buffers — so the count comes from whichever source
+            // actually filled them.
+            let atoms = stressAtoms ?? structure?.atomCount ?? 0
+            let median = FrameCounter.shared.gpuMedian
+            let p95 = FrameCounter.shared.gpuP95
+            if median > 0 {
+                print(String(format: "gpu       %.2f ms median, %.2f ms p95 "
+                             + "(§2 budget 8.3 ms)", median, p95))
+            }
             print(String(format: "frames %d in %.1fs  (%.1f fps), %d atoms",
                          n, seconds, rate, atoms))
             if atoms == 0 {
@@ -617,6 +665,13 @@ struct ChipView: View {
 /// so there is exactly one copy of the draw sequence, and the on-screen one
 /// cannot drift from the one the 156 render tests exercise.
 struct CanvasWorkspace: View {
+    /// `--stress <atoms>`: synthetic geometry for a scale measurement.
+    var stressAtoms: Int? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--stress"), i + 1 < args.count
+        else { return nil }
+        return Int(args[i + 1])
+    }
     let structure: Structure?
     /// What the script currently asserts. **The viewport is a view OF the
     /// script**, which is the project's central claim — and it was not true:
@@ -690,6 +745,32 @@ struct CanvasWorkspace: View {
             self.renderer = r
             self.geometry = g
             self.camera = cam
+        }
+
+        /// Fills the buffers with synthetic atoms for a scale measurement.
+        ///
+        /// Written straight into GPU memory rather than through a fake
+        /// `Structure`: these atoms exist only to occupy buffers and cover
+        /// pixels, and putting invented coordinates somewhere the rest of the
+        /// app treats as real is how a benchmark fixture ends up in a figure.
+        func stress(atoms n: Int) {
+            guard n > 0, let g = try? GPUGeometry(device: renderer.device,
+                                                  atomCount: n) else { return }
+            let cloud = RenderBenchmark.syntheticAssembly(atoms: n)
+            let pr = g.positionRadius.contents()
+                .bindMemory(to: Float.self, capacity: n * 4)
+            var radius: Float = 1
+            for (i, item) in cloud.enumerated() where i < n {
+                pr[i * 4] = item.0.x; pr[i * 4 + 1] = item.0.y
+                pr[i * 4 + 2] = item.0.z; pr[i * 4 + 3] = item.1
+                radius = max(radius, simd_length(item.0))
+            }
+            g.write(colourIndices: [UInt8](repeating: 32, count: n))
+            g.write(visible: [Bool](repeating: true, count: n))
+            geometry = g
+            bonds = nil
+            ribbon = nil
+            camera.frame(centre: .zero, radius: radius)
         }
 
         /// Rebuilds the GPU buffers from a newly loaded structure, and frames
@@ -959,7 +1040,9 @@ struct CanvasWorkspace: View {
                 if let structure { engine.apply(sceneState, to: structure) }
             }
             .onAppear {
-                if let structure {
+                if let n = stressAtoms {
+                    engine.stress(atoms: n)
+                } else if let structure {
                     engine.show(structure)
                     engine.apply(sceneState, to: structure)
                 }

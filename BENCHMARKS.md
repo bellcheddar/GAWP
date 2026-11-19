@@ -5187,3 +5187,53 @@ warning stops firing on a feature that works — a warning that cries wolf stops
 being read.
 
 789 tests green; `ci.sh` green from inside and outside the checkout.
+
+### 2026-11-18 — The frame budget, measured in the application
+
+`RENDERER.md` §2's 8.3 ms budget was measured **offscreen**. The app had never
+been run at scale, and the largest committed fixture is 3,804 atoms — which
+renders at the display rate and therefore tests nothing.
+
+R7 forbids fetching a capsid, so the atoms are synthesised through the same
+`RenderBenchmark.syntheticAssembly` the offscreen figures used. **Frame rate
+alone could not answer the question**: a 60 Hz display reports 60 fps for every
+workload that fits, so "2M atoms at 60 fps" says only that the cost is under
+16.6 ms. The command buffer's own GPU timestamps say the rest.
+
+| atoms | GPU median | p95 | §2 budget |
+|---|---|---|---|
+| 100,000 | 0.29 ms | 0.46 ms | 8.3 ms |
+| 500,000 | 0.81 ms | 1.11 ms | 8.3 ms |
+| **2,000,000** | **2.86 ms** | **3.55 ms** | 8.3 ms |
+
+**2.3× margin at p95 on two million atoms, in the shipped application.**
+Against the offscreen benchmark's 2.36 / 3.08 ms, presenting to a drawable and
+compositing cost about half a millisecond — which is the honest reason to
+measure the app rather than infer from the harness.
+
+Twenty times the atoms costs about ten times the frame, so the impostor pass is
+bound by coverage rather than by count — as §2 predicts, and as an analytic
+impostor renderer should be.
+
+Stress geometry is written **straight into GPU buffers, never through a fake
+`Structure`**. Invented coordinates in a type the rest of the app treats as
+real is how a benchmark fixture ends up in a figure.
+
+`ci.sh` measures 500k every run; the 2M figure reproduces with
+`--stress 2000000`.
+
+**An R2 test caught this change, correctly.** `AppSurfaceTests` banned
+`syntheticAssembly` anywhere in the app, because the Engine once held a fake
+2,000-atom cloud so the viewport looked populated — the most plausible wrong
+answer a protein viewer can give. The blanket ban was right when written and
+became wrong when `--stress` arrived.
+
+What R2 cares about is not whether synthetic atoms exist in the source but
+**whether they can appear when the user did not ask for them**, so the test now
+asserts the two facts that hold: synthetic geometry is built in exactly one
+function, and that function is only reachable behind an explicit flag.
+
+That was the **fifth** imprecise source scan today. The first version of this
+one scanned backwards for a gate that lives in a different function. Each time
+the lesson is the same: assert the invariant, not a textual neighbourhood of
+it.

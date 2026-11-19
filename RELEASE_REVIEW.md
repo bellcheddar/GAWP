@@ -10,7 +10,8 @@ not verify. It is material for a decision, not a decision.
 
 | Measurement | Spec | Measured | |
 |---|---|---|---|
-| Tier A frame, 2M atoms @ 1920×1080 | ≤ 8.3 ms (`RENDERER.md` §2) | **2.36 ms** median, 3.08 ms p95 | 3.5× margin |
+| Tier A frame, 2M atoms @ 1920×1080 (offscreen) | ≤ 8.3 ms (`RENDERER.md` §2) | **2.36 ms** median, 3.08 ms p95 | 3.5× margin |
+| Tier A frame, 2M atoms, **in the running app** | ≤ 8.3 ms (`RENDERER.md` §2) | **2.86 ms** median, 3.55 ms p95 | 2.3× margin at p95 |
 | Throughput | — | 849k atoms/ms | |
 | GPU resident per atom | ≤ 20 B (`BUILD.md` 2.4) | **17.2 B** worst of 110 real structures | 0 over budget |
 | SDF brick | one 2 KB page (`RENDERER.md` §3) | exactly 2048 B | storage = bricks × 2 KB |
