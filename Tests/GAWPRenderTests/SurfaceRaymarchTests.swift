@@ -211,3 +211,119 @@ struct SurfaceRaymarchTests {
         return n
     }
 }
+
+@Suite("Tier C, in part — secondary rays on the surface")
+struct SurfaceOcclusionTests {
+
+    /// **`PathTracer` is a cost model, not a renderer.** It predicts
+    /// milliseconds per sample and whether a budget is met, and traces
+    /// nothing — the same shape as tasks 4.1 and 4.12 before today.
+    ///
+    /// This is NOT the full tier C of `RENDERER.md` §2: no global
+    /// illumination from the atom geometry, no multiple bounces, no denoiser,
+    /// and surfaces only. It is the part that makes a surface figure read as
+    /// three-dimensional, which is what a crevice in a binding site needs in
+    /// order to be legible at all.
+    @Test("occlusion rays darken the image, and only where they should")
+    func occlusionDarkens() throws {
+        guard let device = MTLCreateSystemDefaultDevice(),
+              let queue = device.makeCommandQueue() else { return }
+        let pass = try SurfaceRaymarch(device: device)
+
+        // TWO atoms close enough that the groove between them is occluded,
+        // which a single sphere could not show: a convex surface occludes
+        // nothing, so a test on one atom would pass with the rays disabled.
+        let a = SIMD3<Float>(-1.6, 0, 0), b = SIMD3<Float>(1.6, 0, 0)
+        var sdf = SparseSDF(voxelSize: 0.35, origin: SIMD3(-10, -9, -9))
+        sdf.allocate(forAtoms: [a, b], radii: [1.7, 1.7], probeRadius: 1.4)
+        for k in sdf.bricks.keys {
+            sdf.compute(k, positions: [a, b], radii: [1.7, 1.7],
+                        probeRadius: 1.4)
+        }
+        #expect(try pass.upload(sdf))
+
+        func meanLuminance(rays: Int) throws -> Double {
+            let side = 128
+            var camera = Camera(isOrthographic: true)
+            camera.frame(centre: .zero, radius: 5)
+            let colour = try SurfaceRaymarchTests.target(
+                device: device, format: ImpostorRenderer.colourFormat,
+                side: side)
+            let depth = try SurfaceRaymarchTests.target(
+                device: device, format: ImpostorRenderer.depthFormat,
+                side: side)
+            let desc = MTLRenderPassDescriptor()
+            desc.colorAttachments[0].texture = colour
+            desc.colorAttachments[0].loadAction = .clear
+            desc.colorAttachments[0].storeAction = .store
+            desc.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
+            desc.depthAttachment.texture = depth
+            desc.depthAttachment.loadAction = .clear
+            desc.depthAttachment.storeAction = .dontCare
+            desc.depthAttachment.clearDepth = 1
+            guard let buffer = queue.makeCommandBuffer(),
+                  let enc = buffer.makeRenderCommandEncoder(descriptor: desc)
+            else { return 0 }
+            pass.encode(into: enc, camera: camera, width: side, height: side,
+                        uniforms: .init(occlusionRays: rays, sampleIndex: 3))
+            enc.endEncoding()
+            buffer.commit(); buffer.waitUntilCompleted()
+            var px = [UInt8](repeating: 0, count: side * side * 4)
+            px.withUnsafeMutableBytes { raw in
+                colour.getBytes(raw.baseAddress!, bytesPerRow: side * 4,
+                                from: MTLRegionMake2D(0, 0, side, side),
+                                mipmapLevel: 0)
+            }
+            var sum = 0.0, n = 0.0
+            for i in stride(from: 0, to: px.count, by: 4) where px[i + 3] > 0 {
+                sum += Double(px[i]); n += 1
+            }
+            return n > 0 ? sum / n : 0
+        }
+
+        let plain = try meanLuminance(rays: 0)
+        let occluded = try meanLuminance(rays: 8)
+        #expect(plain > 0, "nothing was drawn to compare")
+        #expect(occluded < plain,
+                "occlusion rays did not darken: \(occluded) vs \(plain)")
+        // But not to black — occlusion that swallows the surface is a bug
+        // that looks like a lighting choice.
+        #expect(occluded > plain * 0.3,
+                "occlusion swallowed the surface: \(occluded) vs \(plain)")
+    }
+
+    /// The rays must be decorrelated per accumulation sample, or tier B
+    /// averages twenty identical patterns and converges on the noise instead
+    /// of removing it — which bands, and banding reads as a modelling
+    /// artefact rather than as sampling.
+    @Test("secondary rays differ between accumulation samples")
+    func raysAreDecorrelated() throws {
+        let src = try SurfaceOcclusionTests.shader()
+        #expect(src.contains("u.secondary.y"),
+                "the sample index never reaches the ray directions")
+        // Seeded from the pixel AND the sample index.
+        #expect(src.contains("in.ndc"), "rays are not decorrelated per pixel")
+    }
+
+    /// Honest about what it is not. A reader of this file should not have to
+    /// infer the limits from the absence of code.
+    @Test("the limits are stated where the feature is")
+    func limitsAreStated() throws {
+        let src = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/GAWPRender/SurfaceRaymarch.swift"),
+            encoding: .utf8)
+        #expect(src.contains("NOT the full tier C"),
+                "the partial implementation does not say so")
+    }
+
+    static func shader() throws -> String {
+        try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPRender/SurfaceRaymarch.swift"),
+            encoding: .utf8)
+    }
+}

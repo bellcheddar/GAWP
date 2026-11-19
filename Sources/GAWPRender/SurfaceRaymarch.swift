@@ -39,13 +39,32 @@ public final class SurfaceRaymarch {
         public var carveDistance: Float = 0
         public var opacity: Float = 1
         public var colourIndex: Float = 0
+        /// Secondary rays per pixel, marched through the same field.
+        ///
+        /// **Tier C's visible half, on the surface.** Zero is tier A's plain
+        /// lambert; one or more adds ambient occlusion and a soft shadow,
+        /// decorrelated per accumulation sample so tier B averages them into
+        /// smooth contact darkening rather than banding.
+        ///
+        /// This is NOT the full tier C of `RENDERER.md` §2 — there is no
+        /// global illumination from the atom geometry, no multiple bounces
+        /// and no denoiser, and it applies to surfaces only. It is the part
+        /// that makes a surface figure read as three-dimensional, which is
+        /// what a crevice in a binding site needs to be legible.
+        public var occlusionRays: Int = 0
+        /// Which accumulation sample this is, so the secondary rays differ
+        /// between frames instead of repeating the same pattern.
+        public var sampleIndex: Int = 0
 
         public init(isoLevel: Float = 0, carveDistance: Float = 0,
-                    opacity: Float = 1, colourIndex: Float = 0) {
+                    opacity: Float = 1, colourIndex: Float = 0,
+                    occlusionRays: Int = 0, sampleIndex: Int = 0) {
             self.isoLevel = isoLevel
             self.carveDistance = carveDistance
             self.opacity = opacity
             self.colourIndex = colourIndex
+            self.occlusionRays = occlusionRays
+            self.sampleIndex = sampleIndex
         }
     }
 
@@ -57,6 +76,7 @@ public final class SurfaceRaymarch {
         var dimensions: SIMD4<Float>  // xyz = voxel counts, w = unused
         var params: SIMD4<Float>      // iso, carve, opacity, colourIndex
         var depthParams: SIMD4<Float> // near, far, isOrthographic, unused
+        var secondary: SIMD4<Float>   // occlusionRays, sampleIndex, 0, 0
     }
 
     private let device: MTLDevice
@@ -173,7 +193,9 @@ public final class SurfaceRaymarch {
             params: SIMD4(u.isoLevel, u.carveDistance, u.opacity,
                           u.colourIndex),
             depthParams: SIMD4(camera.nearPlane, camera.farPlane,
-                               camera.isOrthographic ? 1 : 0, 0))
+                               camera.isOrthographic ? 1 : 0, 0),
+            secondary: SIMD4(Float(u.occlusionRays), Float(u.sampleIndex),
+                             0, 0))
         enc.setRenderPipelineState(pipeline)
         enc.setDepthStencilState(depthState)
         enc.setVertexBytes(&s, length: MemoryLayout<ShaderUniforms>.stride,
@@ -196,6 +218,7 @@ public final class SurfaceRaymarch {
         float4 dimensions;  // xyz voxel counts
         float4 params;      // iso, carve, opacity, colourIndex
         float4 depthParams; // near, far, isOrthographic
+        float4 secondary;   // occlusionRays, sampleIndex
     };
 
     struct VOut { float4 position [[position]]; float2 ndc; };
@@ -311,8 +334,53 @@ public final class SurfaceRaymarch {
 
         float3 toEye = normalize(u.eye.xyz - p);
         float lambert = max(dot(n, toEye), 0.0);
+
+        // SECONDARY RAYS, marched through the same field.
+        //
+        // Ambient occlusion from short rays into the hemisphere, plus one
+        // shadow ray towards the key light. Decorrelated by pixel AND by
+        // accumulation sample, so tier B averages them into smooth contact
+        // darkening; correlated noise would band instead of converge, and
+        // banding looks like a modelling artefact rather than sampling.
+        float visibility = 1.0;
+        int rays = int(u.secondary.x);
+        if (rays > 0) {
+            float seed = fract(sin(dot(in.ndc, float2(12.9898, 78.233))
+                                   + u.secondary.y * 0.7913) * 43758.5453);
+            float occluded = 0.0;
+            // Offset off the surface so a ray does not immediately
+            // re-intersect the voxel it started in.
+            float3 start = p + n * (u.origin.w * 1.5);
+            for (int i = 0; i < rays; ++i) {
+                float a = (float(i) + seed) / float(rays) * 6.2831853;
+                float z = fract(seed * 7.0 + float(i) * 0.37) * 0.9 + 0.1;
+                float r = sqrt(max(0.0, 1.0 - z * z));
+                // A cosine-ish hemisphere around the normal, built from an
+                // arbitrary tangent frame.
+                float3 up = abs(n.z) < 0.9 ? float3(0, 0, 1) : float3(1, 0, 0);
+                float3 t = normalize(cross(up, n));
+                float3 b = cross(n, t);
+                float3 dirAO = normalize(t * (r * cos(a)) + b * (r * sin(a))
+                                         + n * z);
+                // Short march: occlusion is a LOCAL quantity, and a long ray
+                // would darken a surface simply for being part of a large
+                // molecule.
+                float reach = u.origin.w * 12.0;
+                bool blocked = false;
+                for (int k = 1; k <= 8; ++k) {
+                    float3 q = start + dirAO * (reach * float(k) / 8.0);
+                    if (sampleField(fieldTex, u, q) < iso) {
+                        blocked = true; break;
+                    }
+                }
+                if (blocked) { occluded += 1.0; }
+            }
+            visibility = 1.0 - 0.75 * (occluded / float(rays));
+        }
+
         float3 base = float3(0.72, 0.74, 0.78);
-        out.colour = float4(base * (0.25 + 0.75 * lambert), u.params.z);
+        out.colour = float4(base * (0.25 + 0.75 * lambert) * visibility,
+                            u.params.z);
         return out;
     }
     """

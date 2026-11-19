@@ -685,6 +685,51 @@ do {
         print("may end here: \(Continuations.mayEnd(prefix))")
         print("\(words.count) continuation(s): \(words.joined(separator: " · "))")
 
+    case "raymarch":
+        // Renders a surface through TASK 4.1's raymarcher rather than the
+        // mesher, so the interactive path can be looked at rather than only
+        // measured. `--ao <n>` adds tier C's secondary rays.
+        let qargs = rest.filter { !$0.hasPrefix("--") }
+        guard qargs.count >= 2 else {
+            print("usage: gawp-cli raymarch <structure.cif> <out.png> "
+                  + "[--ao <rays>] [--samples <n>]", to: &stdErr)
+            exit(2)
+        }
+        let st = try MMCIFReader().read(
+            contentsOf: URL(fileURLWithPath: qargs[0]))
+        let sel = try SelectionEngine(structure: st)
+            .resolve(Canon.parse("show the protein").object!)
+        let atomList = (0..<st.atomCount).filter(sel.contains)
+        guard let sdf = SurfaceBuilder.field(for: st, atoms: atomList) else {
+            print("no field", to: &stdErr); exit(1)
+        }
+        guard let r = try? ImpostorRenderer() else {
+            print("no Metal device", to: &stdErr); exit(1)
+        }
+        let march = try SurfaceRaymarch(device: r.device)
+        guard try march.upload(sdf) else {
+            print("field too large to upload", to: &stdErr); exit(1)
+        }
+        let rays = Int(flagValue("--ao") ?? "") ?? 0
+        let shots = Int(flagValue("--samples") ?? "") ?? 1
+        var cam = Camera(isOrthographic: true)
+        var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+        for i in atomList {
+            let q = SIMD3(st.atoms.x[i], st.atoms.y[i], st.atoms.z[i])
+            lo = simd_min(lo, q); hi = simd_max(hi, q)
+        }
+        let centre = (lo + hi) * 0.5
+        cam.frame(centre: centre, radius: simd_length(hi - lo) * 0.5 + 3)
+        let t0 = Date()
+        let frame = try r.renderSurface(march, camera: cam,
+                                        width: 900, height: 700,
+                                        occlusionRays: rays, samples: shots)
+        print(String(format: "raymarch  %d rays x %d samples in %.2fs",
+                     rays, shots, Date().timeIntervalSince(t0)))
+        try RasterExport.writePNG(frame, dpi: 300, to: qargs[1])
+        print("wrote \(qargs[1])")
+
     case "render":
         // GAWP producing an actual figure — the half of task 4.16 that was
         // planned but never written. `Exporter.plan` decided the width, dpi,

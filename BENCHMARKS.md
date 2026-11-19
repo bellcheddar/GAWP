@@ -5645,3 +5645,45 @@ without reading it. It now calls through the defaults, which is what it was
 actually asserting.
 
 820 tests green; `ci.sh` green and measuring the raymarched surface each run.
+
+## 2026-11-18 — Task 4.13, in part, and honestly bounded
+
+`PathTracer` is a **cost model, not a renderer**: it predicts milliseconds per
+sample and whether a budget is met, and traces nothing. The same shape as 4.1
+and 4.12 before today.
+
+A full tier C — Metal RT acceleration structures, custom intersection
+functions over the analytic spheres, multi-bounce integration, a denoiser — is
+days of work, not a step. What I built instead is the part that carries most
+of its visible value for the case that needs it most:
+
+**Ray-traced ambient occlusion and contact shadowing on the raymarched
+surface**, marched through the same 3D field, decorrelated per pixel and per
+accumulation sample so tier B averages them into smooth darkening rather than
+banding. 8 rays × 8 samples renders ubiquitin in **0.02 s**.
+
+`figures/g4_raymarch_plain.png` against `figures/g4_raymarch_occlusion.png`:
+crevices darken and the pits read with real depth.
+
+**What this is not**, stated in the source beside the feature rather than left
+to be inferred from absent code: no global illumination from the atom
+geometry, no multiple bounces, no denoiser, surfaces only. §2's tier C remains
+unbuilt as specified.
+
+The test uses **two** atoms, not one. A convex surface occludes nothing, so a
+single-sphere test would pass with the rays disabled — which is the test
+passing for the reason the feature exists to prevent.
+
+#### And the raymarched surface, looked at
+
+A `raymarch` CLI command renders task 4.1's interactive path to a file, because
+measuring it was not the same as seeing it — and every real bug found today was
+found by looking, including the one in this very shader that drew nothing while
+compiling perfectly.
+
+| | 1UBQ surface |
+|---|---|
+| mesh rebuild | 0.44 s |
+| raymarch | **0.01 s** |
+
+823 tests green; `ci.sh` green.

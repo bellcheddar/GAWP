@@ -205,6 +205,58 @@ public final class ImpostorRenderer {
                    instances: nil, camera: camera, width: width, height: height)
     }
 
+    /// Renders a raymarched surface offscreen, averaging `samples` frames.
+    ///
+    /// Exists so task 4.1's interactive path can be LOOKED AT and not only
+    /// measured — every real bug found today was found by looking, including
+    /// the one in this very shader that drew nothing while compiling
+    /// perfectly.
+    public func renderSurface(_ surface: SurfaceRaymarch, camera: Camera,
+                              width: Int, height: Int,
+                              occlusionRays: Int = 0,
+                              samples: Int = 1) throws -> Frame {
+        var sum = [Float](repeating: 0, count: width * height * 4)
+        for i in 0..<max(samples, 1) {
+            let colourTex = try texture(Self.colourFormat, width, height,
+                                        usage: [.renderTarget, .shaderRead])
+            let depthTex = try texture(Self.depthFormat, width, height,
+                                       usage: [.renderTarget])
+            let pass = MTLRenderPassDescriptor()
+            pass.colorAttachments[0].texture = colourTex
+            pass.colorAttachments[0].loadAction = .clear
+            pass.colorAttachments[0].storeAction = .store
+            pass.colorAttachments[0].clearColor = MTLClearColorMake(1, 1, 1, 1)
+            pass.depthAttachment.texture = depthTex
+            pass.depthAttachment.loadAction = .clear
+            pass.depthAttachment.storeAction = .dontCare
+            pass.depthAttachment.clearDepth = 1
+            guard let cmd = queue.makeCommandBuffer(),
+                  let enc = cmd.makeRenderCommandEncoder(descriptor: pass)
+            else { throw RenderError.noCommandQueue }
+            surface.encode(into: enc, camera: camera, width: width,
+                           height: height,
+                           uniforms: .init(occlusionRays: occlusionRays,
+                                           sampleIndex: i))
+            enc.endEncoding()
+            cmd.commit()
+            cmd.waitUntilCompleted()
+            var px = [UInt8](repeating: 0, count: width * height * 4)
+            px.withUnsafeMutableBytes {
+                colourTex.getBytes($0.baseAddress!, bytesPerRow: width * 4,
+                                   from: MTLRegionMake2D(0, 0, width, height),
+                                   mipmapLevel: 0)
+            }
+            for k in 0..<sum.count { sum[k] += Float(px[k]) }
+        }
+        let n = Float(max(samples, 1))
+        var colour = [UInt8](repeating: 0, count: sum.count)
+        for k in 0..<sum.count {
+            colour[k] = UInt8(max(0, min(255, (sum[k] / n).rounded())))
+        }
+        return Frame(width: width, height: height, colour: colour,
+                     ids: [], depth: [])
+    }
+
     /// Renders `samples` jittered frames and averages them.
     ///
     /// Tier B for the EXPORT path. A still figure is the case that benefits
