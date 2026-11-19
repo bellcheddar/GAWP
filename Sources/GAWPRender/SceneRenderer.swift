@@ -281,6 +281,8 @@ public enum SceneRenderer {
                     pendingLegend = ColourScheme.chainLegend(structure)
                 case "secondary structure":
                     pendingLegend = ColourScheme.secondaryStructureLegend()
+                case "rainbow", "spectrum":
+                    pendingLegend = ColourScheme.rainbowLegend()
                 default:
                     pendingLegend = shown.legend()
                 }

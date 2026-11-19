@@ -79,6 +79,16 @@ public enum ColourScheme {
         //
         // A refusal that misstates what the data contains is worse than no
         // feature: it tells a user their file lacks something it has.
+        // RAINBOW NEEDS NOTHING BUT THE CHAIN.
+        //
+        // It refused with "needs data a coordinate file does not carry",
+        // alongside conservation (which needs an MSA) and RMSF (which needs a
+        // trajectory) — but a spectrum from N-terminus to C-terminus is a
+        // position along the chain, and every coordinate file has that.
+        //
+        // §4 rule ① is why it is offered only by name: never the default for
+        // a sequential quantity, *"but reviewers sometimes want it"*.
+        case "rainbow": return byRainbow(structure)
         case "hydrophobicity": return byHydrophobicity(structure)
         case "secondary structure": return bySecondaryStructure(structure)
         default:            return nil
@@ -89,7 +99,7 @@ public enum ColourScheme {
     /// drawn wrong.
     public static let supported = ["chain", "element", "b-factor", "occupancy",
                                    "charge", "plddt", "hydrophobicity",
-                                   "secondary structure"]
+                                   "secondary structure", "rainbow"]
 
     /// Kyte–Doolittle, the scale every reader of a hydrophobicity figure
     /// already knows.
@@ -172,6 +182,59 @@ public enum ColourScheme {
                       colour: Palette.colour(hue: "blue")!),
                ],
                note: nil)
+    }
+
+    /// N-terminus to C-terminus, PER CHAIN.
+    ///
+    /// Restarting at each chain is the point: a spectrum run across a whole
+    /// multimer makes chain B start where chain A left off, so two identical
+    /// protomers come out different colours and the figure implies a
+    /// difference that is not there.
+    static func byRainbow(_ s: Structure) -> [UInt8] {
+        // Residue ordinal within its chain, and the chain's length.
+        var ordinal = [Int](repeating: 0, count: s.residues.count)
+        var lengthOf: [Int: Int] = [:]
+        for (i, r) in s.residues.enumerated() {
+            ordinal[i] = lengthOf[Int(r.chainIndex), default: 0]
+            lengthOf[Int(r.chainIndex), default: 0] += 1
+        }
+        let stops = Ramps.rainbow.stops
+        var out = [UInt8](repeating: 0, count: s.atomCount)
+        guard !stops.isEmpty else { return out }
+        for i in 0..<s.atomCount {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, r < ordinal.count,
+                  let n = lengthOf[Int(s.residues[r].chainIndex)], n > 1
+            else { continue }
+            let t = Float(ordinal[r]) / Float(n - 1)
+            let k = min(Int(t * Float(stops.count - 1) + 0.5),
+                        stops.count - 1)
+            out[i] = nearestPaletteIndex(stops[k].colour)
+        }
+        return out
+    }
+
+    /// The legend for `colour by rainbow`.
+    ///
+    /// It fell through to the sequential-ramp legend and came out as **two
+    /// entries of an auto-scaled numeric range** — meaningless for a
+    /// spectrum, whose axis is position along the chain and has no units.
+    ///
+    /// Names the ENDS, because that is the only thing a reader needs: which
+    /// end is the N-terminus.
+    public static func rainbowLegend() -> Legend {
+        let stops = Ramps.rainbow.stops
+        guard let first = stops.first?.colour,
+              let last = stops.last?.colour else {
+            return Legend(title: "rainbow", entries: [], note: nil)
+        }
+        return Legend(title: "position in chain",
+                      entries: [.init(label: "N-terminus", colour: first),
+                                .init(label: "C-terminus", colour: last)],
+                      // Said because it changes what the figure means: a
+                      // spectrum run across a whole multimer would make two
+                      // identical protomers different colours.
+                      note: "restarts at each chain")
     }
 
     /// Kyte–Doolittle hydropathy indices.

@@ -269,6 +269,18 @@ export at 1200x900 as png
 S
 # §12.2's `show both as cartoon`. `both` threw as an unbuilt session noun, and
 # §5's defaults then overrode the style the script DID state.
+cat > "$T/rb.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein by rainbow
+export at 1200x900 as png
+S
+# `by rainbow` refused alongside conservation and RMSF — but a spectrum from
+# N to C is a position along the chain, which every coordinate file carries.
+check 4.3  "rainbow runs N to C, with the ends named" "position in chain" \
+  $G run "$T/rb.gawp" --export nature-single --out "$T/rb.png"
+
 # `colour by hydrophobicity` and `by secondary structure` refused with "needs
 # data a coordinate file does not carry" — true of PAE, false of these two.
 cat > "$T/ss.gawp" <<'S'

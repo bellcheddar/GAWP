@@ -8321,3 +8321,36 @@ legend block that runs for named ramps never saw it. It coloured a figure and
 carried no key — §4 rule ②'s exact failure.
 
 1,039 tests green; `ci.sh` green; 46 Phase 4 checks.
+
+## 2026-11-19 — Rainbow, and a `Range` that is not an array
+
+`by rainbow` refused with *"needs data a coordinate file does not carry"*,
+alongside conservation (which needs an MSA) and RMSF (which needs a
+trajectory). But a spectrum from N-terminus to C-terminus is a **position
+along the chain**, and every coordinate file has that. §4 rule ① is why it is
+offered only by name: never the default for a sequential quantity, *"but
+reviewers sometimes want it"*.
+
+Blue at the N-terminus through to red at the C-terminus, with a legend that
+names the ends — it fell through to the sequential-ramp legend and came out as
+**two entries of an auto-scaled numeric range**, which is meaningless for a
+spectrum whose axis has no units.
+
+**It restarts at each chain.** A spectrum run across a whole multimer makes
+chain B start where chain A left off, so two identical protomers come out
+different colours and the figure implies a difference that is not there.
+
+#### Two mistakes in the test, and one of them was instructive
+
+`Residue.atoms` is a **`Range<Int>`, not an array**, so `r.atoms[0]` indexes
+the range by position and is out of bounds for any residue not starting at atom
+0. It crashed on haemoglobin's second chain. The production path was fine
+throughout — `gawp-cli` coloured 1HHO correctly while the test was crashing.
+
+Then the corrected test failed for a real reason: *"two chains start on
+different colours: [0, 44]"*. 1HHO has **nine label chains** — two globins plus
+single-residue heme and ion chains — and a one-residue chain has no spectrum to
+run, so it keeps the default colour. That is right, and the test was
+over-specified. Scoped to chains with more than one residue.
+
+1,047 tests green; `ci.sh` green; 47 Phase 4 checks.
