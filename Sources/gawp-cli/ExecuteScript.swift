@@ -57,7 +57,8 @@ func executeScript(_ script: Script, to outPath: String,
             if let s = loaded {
                 for line in Defaults.scriptLines(
                     chainCount: LoadDefaults.polymerChainCount(s),
-                    isPredicted: LoadDefaults.looksPredicted(s)) {
+                    isPredicted: LoadDefaults.looksPredicted(s),
+                    subject: LoadDefaults.polymerSubject(s)) {
                     guard let parsed = try? Canon.parse(line) else { continue }
                     scene.apply(parsed)
                     print("default   \(line)")
@@ -324,6 +325,25 @@ enum LoadDefaults {
             // under it is what says so.
             return nil
         }
+    }
+
+    /// What to call this structure's polymer in a default statement.
+    ///
+    /// A pure nucleic-acid structure must not open with a statement about
+    /// "the protein", which selects nothing in it. A structure with both —
+    /// a protein–DNA complex — takes the protein, because that is what a
+    /// reader opens such a file to look at and the nucleic acid is still
+    /// shown by the `show` line's own default.
+    static func polymerSubject(_ s: Structure) -> String {
+        var protein = false, nucleic = false
+        for r in s.residues where r.isObserved {
+            guard let e = s.entities[r.entityID], e.type == .polymer,
+                  let kind = e.polymerKind else { continue }
+            if kind == .polypeptide { protein = true }
+            if kind.isNucleicAcid { nucleic = true }
+        }
+        if protein { return "the protein" }
+        return nucleic ? "the nucleic acid" : "the protein"
     }
 
     /// Whether this is a predicted model, FROM THE FILE.

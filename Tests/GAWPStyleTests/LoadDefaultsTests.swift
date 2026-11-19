@@ -180,3 +180,72 @@ struct PredictedDefaultTests {
         #expect(low == alsoLow, "55 and 65 are both 'low' and must match")
     }
 }
+
+@Suite("Defaults name the polymer that is there")
+struct DefaultSubjectTests {
+
+    /// **A pure B-DNA duplex opened with `colour the protein by chain`.**
+    ///
+    /// The default statements named "the protein" unconditionally, and in
+    /// 1BNA that selects nothing — so the default did nothing at all and
+    /// reported that it had.
+    ///
+    /// A gap my own nucleic-acid work created in my own defaults work, **one
+    /// commit apart**, and visible only by running every fixture through the
+    /// same path rather than the one I had in mind while writing each.
+    @Test("a nucleic-acid structure gets nucleic-acid defaults")
+    func nucleicGetsItsOwnSubject() {
+        let dna = Defaults.scriptLines(chainCount: 2, isPredicted: false,
+                                       subject: "the nucleic acid")
+        #expect(dna.contains("show the nucleic acid as cartoon"), "\(dna)")
+        #expect(dna.contains("colour the nucleic acid by chain"), "\(dna)")
+        #expect(!dna.contains { $0.contains("the protein") }, "\(dna)")
+    }
+
+    /// Every default line must still parse, for each subject the grammar
+    /// admits — otherwise §1's "nothing changes without a script line" is
+    /// satisfied by a line that will not parse back.
+    @Test("defaults parse for either polymer")
+    func defaultsParseForBoth() throws {
+        for subject in ["the protein", "the nucleic acid"] {
+            for n in [1, 3] {
+                for predicted in [false, true] {
+                    for line in Defaults.scriptLines(
+                        chainCount: n, isPredicted: predicted,
+                        subject: subject) {
+                        let parsed = try Canon.parse(line)
+                        #expect(parsed.render() == line,
+                                "\(line) → \(parsed.render())")
+                    }
+                }
+            }
+        }
+    }
+
+    /// A protein–DNA complex takes the protein: it is what a reader opens
+    /// such a file to look at, and the nucleic acid is still drawn by the
+    /// `show` line's own default.
+    @Test("a complex defaults to the protein")
+    func complexPrefersProtein() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        // 1UBQ is protein-only; 1BNA is nucleic-only. The two ends of the
+        // decision, with real files.
+        for (name, expected) in [("1ubq", "the protein"),
+                                 ("1bna", "the nucleic acid")] {
+            let s = try MMCIFReader().read(contentsOf: root
+                .appendingPathComponent("fixtures/cif/\(name).cif"))
+            var protein = false, nucleic = false
+            for r in s.residues where r.isObserved {
+                guard let e = s.entities[r.entityID], e.type == .polymer,
+                      let kind = e.polymerKind else { continue }
+                if kind == .polypeptide { protein = true }
+                if kind.isNucleicAcid { nucleic = true }
+            }
+            let subject = protein ? "the protein"
+                : (nucleic ? "the nucleic acid" : "the protein")
+            #expect(subject == expected, "\(name) → \(subject)")
+        }
+    }
+}

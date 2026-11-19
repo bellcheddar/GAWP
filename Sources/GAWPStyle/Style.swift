@@ -281,20 +281,32 @@ public enum Defaults {
     /// allow. Written as lines, a default is visible, overridable by a later
     /// line, and part of the record a reviewer gets.
     public static func scriptLines(chainCount: Int,
-                                   isPredicted: Bool) -> [String] {
+                                   isPredicted: Bool,
+                                   subject: String = "the protein")
+        -> [String] {
+        // THE POLYMER THE STRUCTURE ACTUALLY CONTAINS.
+        //
+        // These lines named "the protein" unconditionally, so the
+        // Drew–Dickerson dodecamer — a pure B-DNA duplex — opened with
+        // `colour the protein by chain`, which selects nothing. The default
+        // did nothing at all and said it had.
+        //
+        // A gap my own nucleic-acid work created in my own defaults work, one
+        // commit apart, and visible only by running every fixture through the
+        // same path.
         let look = appearance(chainCount: chainCount, isPredicted: isPredicted)
-        var lines = ["show the protein as \(look.style.rawValue)"]
+        var lines = ["show \(subject) as \(look.style.rawValue)"]
         if isPredicted {
-            lines.append("colour the protein by pLDDT")
+            lines.append("colour \(subject) by pLDDT")
         } else if chainCount > 1 {
-            lines.append("colour the protein by chain")
+            lines.append("colour \(subject) by chain")
         } else if look.colour != nil {
             // §5: "single chain | LIGHT GREY cartoon". Written literally,
             // because `Palette.all` is the twelve chromatic hues and holds no
             // greys at all — a reverse lookup through it matched the spec's
             // grey to a LIGHT GREEN, and emitted that as the default for
             // every monomer.
-            lines.append("colour the protein in light grey")
+            lines.append("colour \(subject) in light grey")
         }
         return lines
     }

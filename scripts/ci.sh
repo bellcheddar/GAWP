@@ -210,6 +210,16 @@ SCRIPT
   --out /tmp/gawp-ci-meas.png > /tmp/gawp-ci-meas.log 2>&1
 grep -q "1 frozen binding(s) after execution" /tmp/gawp-ci-meas.log \
   || { echo "a scripted measurement froze nothing"; exit 1; }
+# EVERY FIXTURE THROUGH ONE PATH. A sweep is how the nucleic-acid default was
+# found: the defaults named 'the protein' unconditionally, which selects
+# nothing in a DNA duplex, and each feature looked right on the file I had in
+# mind while writing it.
+echo "── sweep ──"
+for f in fixtures/cif/*.cif; do
+  ./.build/release/gawp-cli render "$f" /tmp/gawp-ci-sweep.png \
+    "show the protein as cartoon in deep blue" > /tmp/gawp-ci-sweep.log 2>&1 \
+    || { echo "sweep failed on $f"; exit 1; }
+done
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5

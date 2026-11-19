@@ -6683,3 +6683,39 @@ answer to "which chain is this".
 
 919 tests green; `ci.sh` green. The frame check skipped aloud: the display is
 asleep.
+
+## 2026-11-19 — A sweep, and the gap between two of my own commits
+
+After a long run of changes I put every fixture through the same path rather
+than the one I had in mind while writing each feature.
+
+#### The secondary structure is right on all ten
+
+| fixture | helix / strand | known fold |
+|---|---|---|
+| 1HHO haemoglobin | 1608 / **0** | all-α, no sheet |
+| 2RH1 GPCR | 2472 / 96 | 7TM, mostly helix |
+| 6VXX spike | 4728 / **7632** | β-rich |
+| 1UBQ ubiquitin | 120 / 208 | β-grasp |
+| 1ATP kinase | 968 / 384 | two lobes |
+| 1BNA DNA | 0 / 0 | DSSP is protein-only |
+
+Haemoglobin reporting **zero strand** is the one I would have been most
+suspicious of, and it is exactly right: haemoglobin has no β-sheet at all.
+
+#### And the gap the sweep existed to find
+
+1BNA — a pure B-DNA duplex — opened with **`colour the protein by chain`**. The
+default statements named "the protein" unconditionally, and in a nucleic-acid
+structure that selects nothing. **The default did nothing and reported that it
+had.**
+
+That is a gap my own nucleic-acid work created in my own defaults work, **one
+commit apart**. Each looked right on the file I was thinking about. Only running
+all ten through one path showed it, which is why `ci.sh` now does.
+
+A protein–DNA complex takes the protein, because that is what a reader opens
+such a file to look at — and the nucleic acid is still drawn by the `show`
+line's own default.
+
+922 tests green; `ci.sh` green, sweeping every fixture each run.
