@@ -764,7 +764,7 @@ struct StyleReachesRenderTests {
         // `bonds = nil`, a clearing step that no longer needs to exist —
         // asserting the absence of a bug is weaker than asserting the shape
         // that makes it impossible.
-        #expect(src.contains("if scene.styles.values.contains(\"sticks\")"),
+        #expect(src.contains("scene.styles.filter { $0.value == \"sticks\" }"),
                 "bonds are inferred outside a style check")
     }
 

@@ -203,3 +203,60 @@ struct SolventExcludedTests {
                 "an unbounded scratch grid was allocated anyway")
     }
 }
+
+@Suite("Sticks are not spheres")
+struct StickRadiusTests {
+
+    /// **The cylinders were drawn and the atom impostors stayed at full van
+    /// der Waals radius.**
+    ///
+    /// `show the ligand as sticks` rendered a cluster of fat spheres with the
+    /// bonds buried inside them — which reads as a space-filling model, a
+    /// different claim about the molecule entirely. Found by looking at a
+    /// receptor-and-ligand figure, not by any test: the bond count in the log
+    /// said 3,842 and was perfectly correct.
+    @Test("the stick radius is shared between cylinders and caps")
+    func radiusIsShared() throws {
+        // A cap wider than its cylinder shows as a bead on every bond; a
+        // narrower one shows daylight at every elbow. One constant.
+        #expect(BondGeometry.defaultRadius == 0.18)
+        let src = try StickRadiusTests.code(
+            "Sources/GAWPRender/SceneRenderer.swift")
+        #expect(src.contains("BondGeometry.defaultRadius"),
+                "the atom caps use a radius of their own")
+    }
+
+    /// The atoms are SHRUNK, not hidden. They cap the cylinders and round the
+    /// joints, which is what every viewer draws and what stops a bent chain
+    /// showing daylight at its elbows.
+    @Test("stick atoms are kept as caps")
+    func atomsAreKeptAsCaps() throws {
+        let src = try StickRadiusTests.code(
+            "Sources/GAWPRender/SceneRenderer.swift")
+        // Written into the radius channel of positionRadius, not into
+        // `visible` — hiding them would leave gaps at every bend.
+        #expect(src.contains("pr[i * 4 + 3] = BondGeometry.defaultRadius"),
+                "stick atoms are hidden rather than shrunk")
+    }
+
+    /// Only the atoms the script asked for. `show the ligand as sticks` must
+    /// not shrink the protein it sits in — which it would, if the style were
+    /// read as a global rather than per selection.
+    @Test("only the sticked selection shrinks")
+    func onlyTheSelectionShrinks() throws {
+        let src = try StickRadiusTests.code(
+            "Sources/GAWPRender/SceneRenderer.swift")
+        #expect(src.contains("for key in stickKeys.keys"),
+                "the stick radius is applied globally")
+        #expect(src.contains("sel.contains(i)"),
+                "the stick radius ignores the selection")
+    }
+
+    static func code(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent(path),
+                          encoding: .utf8)
+    }
+}

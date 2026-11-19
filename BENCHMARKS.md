@@ -5415,3 +5415,34 @@ is "everything visible unless the script says otherwise". `hide water` is a
 line a script must contain — which is §1 working exactly as specified.
 
 804 tests green; `ci.sh` green including the end-to-end script.
+
+### 2026-11-18 — Sticks were spheres
+
+A receptor-and-ligand figure of 2RH1 — grey solvent-excluded surface, ligand
+picked out — showed the ligand as a cluster of **fat orange spheres**.
+
+The cylinders were drawn. The bond count in the log said 3,842 and was
+perfectly correct. **The atom impostors simply stayed at full van der Waals
+radius**, so the bonds were buried inside them and the result read as a
+space-filling model — a different claim about the molecule entirely.
+
+Found by looking at the figure. No test could have caught it: every number was
+right.
+
+Atoms are now **shrunk, not hidden**, for `as sticks`. They cap the cylinders
+and round the joints, which is what every viewer draws and what stops a bent
+chain showing daylight at its elbows — hiding them would leave a gap at every
+bend. The radius is one shared constant, because a cap wider than its cylinder
+shows as a bead on every bond and a narrower one shows daylight at every elbow.
+
+Only the sticked selection shrinks. `show the ligand as sticks` must not shrink
+the receptor it sits in, which is what a global read of the style would do.
+
+`figures/g4_2rh1_surface_ligand.png` — a publication-quality GPCR figure from a
+five-line script, with the cholesterol's zigzag chain resolved.
+
+**Conjunctions are not supported**: `show X as surface and Y as sticks` fails
+to parse. The grammar has no conjunction and statements are one per line, which
+is a limit rather than a bug — but worth knowing before writing a script.
+
+807 tests green; `ci.sh` green.

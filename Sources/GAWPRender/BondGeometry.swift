@@ -63,7 +63,14 @@ public final class BondGeometry {
     }
 
     /// Fills from an inferred bond table.
-    public func write(structure: Structure, bonds: BondTable, radius: Float = 0.18,
+    /// The stick radius, in Ångström. Shared so the cylinders and the atom
+    /// caps that round their joints cannot disagree — a cap wider than its
+    /// cylinder shows as a bead on every bond, a narrower one shows daylight
+    /// at every elbow.
+    public static let defaultRadius: Float = 0.18
+
+    public func write(structure: Structure, bonds: BondTable,
+                      radius: Float = BondGeometry.defaultRadius,
                       colourIndices: [UInt8]? = nil,
                       transform: Transform = .identity) {
         let n = min(bondCount, bonds.bonds.count)

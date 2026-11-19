@@ -157,7 +157,8 @@ public enum SceneRenderer {
             }
         }
 
-        if scene.styles.values.contains("sticks") {
+        let stickKeys = scene.styles.filter { $0.value == "sticks" }
+        if !stickKeys.isEmpty {
             let table = BondInference.infer(structure)
             if table.bonds.count > 0,
                let b = try? BondGeometry(device: device,
@@ -166,6 +167,24 @@ public enum SceneRenderer {
                         colourIndices: colours)
                 state.bonds = b
                 notify("sticks    \(table.bonds.count) bonds")
+            }
+            // STICKS ARE NOT SPHERES.
+            //
+            // The cylinders were drawn and the atom impostors stayed at full
+            // van der Waals radius, so `show the ligand as sticks` rendered a
+            // cluster of fat spheres with the bonds buried inside them —
+            // which reads as a space-filling model, a different claim about
+            // the molecule entirely.
+            //
+            // The atoms are kept rather than hidden: they cap the cylinders
+            // and round the joints, which is what every viewer draws and what
+            // stops a bent chain showing daylight at its elbows. They are
+            // just shrunk to the bond radius.
+            for key in stickKeys.keys {
+                guard let sel = atoms(of: key) else { continue }
+                for i in 0..<attrs.atomCount where sel.contains(i) {
+                    pr[i * 4 + 3] = BondGeometry.defaultRadius
+                }
             }
         }
 
