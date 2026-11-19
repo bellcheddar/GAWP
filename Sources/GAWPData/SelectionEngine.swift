@@ -193,6 +193,33 @@ public struct SelectionEngine {
             values = s.atoms.bFactor
         case "occupancy":
             values = s.atoms.occupancy
+        // THE SAME PROPERTIES THE `with` FILTER COMPUTES.
+        //
+        // `the top 3 residues by SASA` reported *"'SASA' is a vague term"* —
+        // about a property GAWP computes from coordinates and which
+        // `select residues with SASA above 50` had just started answering.
+        // Two tables listing the same quantities and only one of them
+        // updated: the filter learned SASA this morning and the ranking did
+        // not.
+        //
+        // RMSF too, since an ensemble makes it real: "the five most mobile
+        // residues" is the question an NMR ensemble exists to answer.
+        case "sasa", "accessibility":
+            values = ShrakeRupley.compute(s).perAtom
+        case "rmsf":
+            guard let r = RMSF.perResidue(s) else {
+                throw SelectionError.resultInAnotherStructure(
+                    "by RMSF: this file has \(s.modelNumbers.count) model(s), "
+                    + "and a fluctuation needs at least two")
+            }
+            var perAtom = [Float](repeating: 0, count: s.atomCount)
+            for i in 0..<s.atomCount {
+                let ri = Int(s.atoms.residueIndex[i])
+                if ri >= 0, ri < r.perResidue.count, let v = r.perResidue[ri] {
+                    perAtom[i] = v
+                }
+            }
+            values = perAtom
         default:
             throw SelectionError.needsResolver(property)
         }
@@ -203,16 +230,59 @@ public struct SelectionEngine {
             byResidue[r, default: (0, 0)].sum += values[i]
             byResidue[r, default: (0, 0)].count += 1
         }
-        let top = byResidue
-            .map { (residue: $0.key, mean: $0.value.sum / Float($0.value.count)) }
-            .sorted { $0.mean > $1.mean }
+        // RANKED OVER DISTINCT RESIDUES, NOT OVER RESIDUE ENTRIES.
+        //
+        // The reader gives each model its own entries — 1D3Z has 760 for 76
+        // residues — and every copy of a residue shares its value. So
+        // `the top 5 residues by RMSF` returned **residue 76 five times**:
+        // ubiquitin's C-terminal glycine, correctly identified as the most
+        // mobile, and then counted five times over.
+        //
+        // The count was right and the content was wrong, which is the
+        // plausible wrong answer R2 forbids — a figure would highlight one
+        // residue while its caption claimed five.
+        //
+        // Keyed by (chain, author number, insertion code), the same identity
+        // RMSF groups by. On a single-model file this is one entry per group
+        // and nothing changes, which is why it stayed hidden until an
+        // ensemble could be ranked at all.
+        struct ResidueID: Hashable {
+            let chain: String
+            let seq: Int?
+            let ins: String?
+        }
+        func identity(_ r: Int) -> ResidueID {
+            let res = s.residues[r]
+            let chain = res.chainIndex >= 0 && res.chainIndex < s.chains.count
+                ? s.chains[res.chainIndex].authAsymID : ""
+            return ResidueID(chain: chain, seq: res.authSeqID,
+                             ins: res.insCode)
+        }
+        var byIdentity: [ResidueID: (sum: Float, count: Int)] = [:]
+        for (r, v) in byResidue {
+            guard r >= 0, r < s.residues.count else { continue }
+            let id = identity(r)
+            byIdentity[id, default: (0, 0)].sum += v.sum
+            byIdentity[id, default: (0, 0)].count += v.count
+        }
+        let top = byIdentity
+            .map { (id: $0.key, mean: $0.value.sum / Float($0.value.count)) }
+            // Ties broken by residue number so the choice is STABLE: a
+            // dictionary's order is not, and two runs of one script must not
+            // disagree about which five residues the figure shows.
+            .sorted { a, b in
+                a.mean != b.mean ? a.mean > b.mean
+                    : (a.id.seq ?? 0) < (b.id.seq ?? 0)
+            }
             .prefix(n)
-            .map(\.residue)
+            .map(\.id)
         let keep = Set(top)
         _ = granular
         return s.selection { atom in
-            base.contains(atom)
-                && keep.contains(Int(s.atoms.residueIndex[atom]))
+            let r = Int(s.atoms.residueIndex[atom])
+            guard base.contains(atom), r >= 0, r < s.residues.count
+            else { return false }
+            return keep.contains(identity(r))
         }
     }
 

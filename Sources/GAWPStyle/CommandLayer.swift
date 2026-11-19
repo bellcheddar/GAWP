@@ -92,6 +92,18 @@ public struct SceneState: Sendable {
     /// What `slice the map through X` names, from §2.3's own example.
     public private(set) var mapSliceThrough: String?
 
+    /// The property a superlative ranks by, per subject.
+    ///
+    /// `the top 5 residues by B-factor` resolved to a refusal — *"'the top 5'
+    /// is a vague term"* — while naming the property right there in the
+    /// statement. `SelectionEngine.rankingProperty` exists and
+    /// `gawp-cli select` sets it, so the SUBCOMMAND answered correctly (5
+    /// residues, 18 atoms on 1UBQ) and a script could not.
+    ///
+    /// Recorded per subject because the renderer resolves a key at a time
+    /// and has no statement in hand by then.
+    public private(set) var rankingBy: [String: String] = [:]
+
     public private(set) var assertionOrder: [String: Int] = [:]
     private var assertionClock = 0
 
@@ -293,6 +305,14 @@ public struct SceneState: Sendable {
                !Self.pronouns.contains(object.text.lowercased()) {
                 lastSelection = object.text
             }
+        }
+
+        // Any statement may carry `by <property>`, and the engine consults
+        // it ONLY when the noun phrase has a count — so recording it
+        // unconditionally is safe and `colour X by chain` is unaffected.
+        if let m = s.modifiers.first(where: { $0.kind == .byProperty }),
+           let prop = m.operands.first {
+            rankingBy[key] = prop
         }
 
         switch s.verb {

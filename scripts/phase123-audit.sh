@@ -337,6 +337,45 @@ S
 check 1.3  "a residue not in the file is refused" "nothing in this structure" \
   $G run "$T/rbad.gawp" --export nature-single --out "$T/rbad.png"
 
+# `the top 5 residues by B-factor` refused as a vague term while naming the
+# property in the same statement: SelectionEngine.rankingProperty exists and
+# `gawp-cli select` set it, so the SUBCOMMAND answered and a script could not.
+cat > "$T/top.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+show the top 5 residues by B-factor as sticks
+export at 900x700 as png
+S
+check 1.3  "a superlative ranks from a script" "top 5 residues → 18 atoms" \
+  $G run "$T/top.gawp" --export nature-single --out "$T/top.png"
+
+# AND THE RANKING LISTS THE SAME PROPERTIES THE FILTER COMPUTES: `by SASA`
+# reported "'SASA' is a vague term" about a quantity `with SASA above 50` had
+# just started answering — two tables of the same quantities, one updated.
+cat > "$T/top2.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+show the top 3 residues by SASA as sticks
+export at 900x700 as png
+S
+check 1.3  "the ranking knows SASA" "top 3 residues → 20 atoms" \
+  $G run "$T/top2.gawp" --export nature-single --out "$T/top2.png"
+
+# AND "THE TOP 5" MEANS FIVE DISTINCT RESIDUES. On a ten-model ensemble the
+# reader gives each model its own entries, and every copy shares its value, so
+# ranking over ENTRIES returned residue 76 five times — the count right and the
+# content wrong. 50 of 760 is five residues across ten models.
+if $G select fixtures/cif/1d3z.cif "the top 5 residues by RMSF" 2>&1 \
+     | grep -q "residues       50 of 760"; then
+  printf '  %-5s ✔ %s\n' 1.3 "the top 5 are five distinct residues"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.3 "the top 5 counted one residue repeatedly"
+  fail=$((fail+1))
+fi
+
 # §5.1's `"at" member-ref` threw unsupportedFilter for all five members, and
 # `at model N` needed nothing new: modelReference has selected atoms by model
 # number since Phase 1. 1D3Z has 12,310 atoms over ten models, so one model is

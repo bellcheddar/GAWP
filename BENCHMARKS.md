@@ -9626,3 +9626,51 @@ away: `at model` rather than `at frame`. **Lumping five refusals into one is
 how a working feature stays hidden.**
 
 1,090 tests green; `ci.sh` green; 66 Phase 4 and 46 Phase 1–3 checks.
+
+## 2026-11-19 — The top 5 was one residue, five times
+
+`the top 5 residues by B-factor` refused as a vague term — **while the
+property sat in the same statement**. `SelectionEngine.rankingProperty` has
+existed as long as `ranked(…)` has, and `gawp-cli select` sets it, so the
+subcommand answered correctly (5 residues, 18 atoms on 1UBQ) and a script
+could not. The eighth time today the finding has been a mechanism reachable
+from a subcommand and from no script.
+
+#### Then the ranking did not know what the filter had just learned
+
+```
+the top 3 residues by SASA  →  'SASA' is a vague term (GRAMMAR.md §6)
+```
+
+About a quantity `select residues with SASA above 50` had started answering
+**this morning**. Two tables listing the same properties, one of them updated.
+Both now compute SASA, and RMSF too — *"the five most mobile residues"* is the
+question an NMR ensemble exists to answer.
+
+#### And then the real defect
+
+```
+the top 5 residues by RMSF  →  picked 1 distinct residue number: [76]
+```
+
+Residue 76 is ubiquitin's C-terminal glycine — correctly identified as the most
+mobile residue in the ensemble, and then **counted five times over**. The
+reader gives each model its own residue entries, 760 for 76 residues, and every
+copy shares its RMSF value, so a ranking over ENTRIES returns one residue
+repeatedly.
+
+**The count was right and the content was wrong.** A figure would have
+highlighted a single residue while its caption claimed five, and nothing in
+the image would have said otherwise.
+
+Ranked by residue IDENTITY now — (chain, author number, insertion code), the
+same key RMSF groups by — so 1D3Z gives 50 of 760 entries: five residues
+across ten models. **On a single-model file this is one entry per group and
+nothing changes**, which is exactly why it stayed hidden until an ensemble
+could be ranked at all. 1UBQ still gives 5 of 134.
+
+Ties break on residue number, because a dictionary's order is not stable and
+two runs of one script must not disagree about which five residues the figure
+shows. Four runs agree.
+
+1,095 tests green; `ci.sh` green; 66 Phase 4 and 49 Phase 1–3 checks.

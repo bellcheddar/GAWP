@@ -235,3 +235,32 @@ struct AtMemberTests {
         #expect(m.contains("10 model"), "\(m)")
     }
 }
+
+@Suite("Ranking over an ensemble")
+struct EnsembleRankingTests {
+
+    /// **"The top 5 residues" must be five DISTINCT residues.**
+    ///
+    /// On a ten-model ensemble the reader gives each model its own residue
+    /// entries — 1D3Z has 760 for 76 residues — and every copy of a residue
+    /// shares its RMSF value. So a ranking over ENTRIES returns the same
+    /// residue five times: the count is right, the content is wrong, and
+    /// nothing in the figure says so.
+    @Test("the top 5 by RMSF are five different residues")
+    func topFiveAreDistinct() throws {
+        let s = try ResidueListTests.structure("1d3z")
+        var engine = SelectionEngine(structure: s)
+        engine.rankingProperty = "RMSF"
+        let sel = try engine.resolve(
+            Canon.parse("select the top 5 residues by RMSF").object!)
+        var seen = Set<Int>()
+        for (i, r) in s.residues.enumerated() where
+            r.atoms.contains(where: { sel.contains($0) }) {
+            _ = i
+            seen.insert(r.authSeqID ?? -1)
+        }
+        let why = "picked \(seen.count) distinct residue number(s): "
+            + "\(seen.sorted())"
+        #expect(seen.count == 5, "\(why)")
+    }
+}

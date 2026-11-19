@@ -192,6 +192,15 @@ public enum SceneRenderer {
         /// from wild type in deep red` vanished without a word.
         func failure(of objectText: String) -> String? {
             let text = scene.names[objectText] ?? objectText
+            // THE RANKING PROPERTY THE STATEMENT NAMED.
+            //
+            // `the top 5 residues by B-factor` refused as a vague term while
+            // the property sat in the same statement. `rankingProperty` has
+            // existed as long as `ranked(…)` has, and `gawp-cli select` sets
+            // it — so the subcommand answered and a script did not, for the
+            // eighth time today.
+            engine.rankingProperty = scene.rankingBy[objectText]
+                ?? scene.rankingBy[text]
             guard let st = try? Canon.parse("show \(text)"),
                   let object = st.object else {
                 return "'\(text)' does not parse as a selection"
@@ -207,6 +216,15 @@ public enum SceneRenderer {
             // that happens to collide — `call that the protein` should mean
             // what they said it means, which is the point of naming.
             let text = scene.names[objectText] ?? objectText
+            // THE RANKING PROPERTY THE STATEMENT NAMED.
+            //
+            // `the top 5 residues by B-factor` refused as a vague term while
+            // the property sat in the same statement. `rankingProperty` has
+            // existed as long as `ranked(…)` has, and `gawp-cli select` sets
+            // it — so the subcommand answered and a script did not, for the
+            // eighth time today.
+            engine.rankingProperty = scene.rankingBy[objectText]
+                ?? scene.rankingBy[text]
             guard let st = try? Canon.parse("show \(text)"),
                   let object = st.object,
                   let sel = try? engine.resolve(object) else { return nil }
