@@ -79,7 +79,32 @@ public struct Camera: Sendable, Equatable {
     ///
     /// Checked at both planes: a point at z = −near must give NDC z = 0, and a
     /// point at z = −far must give NDC z = 1.
-    public func projectionMatrix(aspect: Float) -> simd_float4x4 {
+    /// The projection, optionally jittered by a sub-pixel offset in NDC.
+    ///
+    /// Tier B settles by averaging frames taken through slightly different
+    /// sub-pixel offsets, so the jitter has to live in the PROJECTION rather
+    /// than in the camera's position: moving the eye would change parallax and
+    /// average two genuinely different views into an image of neither, which
+    /// is the failure §2's accumulator resets exist to prevent.
+    public func projectionMatrix(aspect: Float,
+                                 jitter: SIMD2<Float> = .zero) -> simd_float4x4 {
+        var m = unjitteredProjection(aspect: aspect)
+        guard jitter != .zero else { return m }
+        if isOrthographic {
+            // Orthographic: the offset is a straight NDC translation.
+            m.columns.3.x += jitter.x
+            m.columns.3.y += jitter.y
+        } else {
+            // Perspective: a translation in column 3 would scale with depth.
+            // The shear terms shift the frustum instead, which is what every
+            // temporal-AA implementation does and why they put it here.
+            m.columns.2.x += jitter.x
+            m.columns.2.y += jitter.y
+        }
+        return m
+    }
+
+    private func unjitteredProjection(aspect: Float) -> simd_float4x4 {
         let a = max(aspect, 0.0001)
         let zr = max(farPlane - nearPlane, 1e-6)
         if isOrthographic {
@@ -188,11 +213,17 @@ public struct CameraUniforms: Sendable, Equatable {
     public var instancing: SIMD4<Float>
 
     public init(camera: Camera, width: Int, height: Int,
-                atomCount: Int = 0, instanceCount: Int = 1) {
+                atomCount: Int = 0, instanceCount: Int = 1,
+                jitter: SIMD2<Float> = .zero) {
         let aspect = Float(width) / Float(max(height, 1))
-        viewProjection = camera.viewProjection(aspect: aspect)
+        // The jitter reaches the shaders through BOTH matrices or the impostor
+        // quads land on the jittered projection while their depths come from
+        // an unjittered one — which reads as z-fighting that appears only when
+        // the image settles, the worst kind to track down.
+        let p = camera.projectionMatrix(aspect: aspect, jitter: jitter)
+        viewProjection = p * camera.viewMatrix
         view = camera.viewMatrix
-        projection = camera.projectionMatrix(aspect: aspect)
+        projection = p
         let e = camera.eye
         eye = SIMD4(e.x, e.y, e.z, 1)
         viewport = SIMD4(Float(width), Float(height),

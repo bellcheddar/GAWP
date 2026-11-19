@@ -59,4 +59,11 @@ SCRIPT
 ./.build/release/gawp-cli run /tmp/gawp-ci.gawp \
   --export nature-single --out /tmp/gawp-ci.png
 test -s /tmp/gawp-ci.png || { echo "no figure written"; exit 1; }
+# TIER B MUST CHANGE THE PIXELS. Twenty samples that produced the same image as
+# one would be twenty times the work for nothing, and the only evidence either
+# way is a comparison.
+./.build/release/gawp-cli run /tmp/gawp-ci.gawp --export nature-single \
+  --out /tmp/gawp-ci-1.png --samples 1 >/dev/null
+cmp -s /tmp/gawp-ci.png /tmp/gawp-ci-1.png \
+  && { echo "tier B changed nothing"; exit 1; } || true
 echo "── done  ──"

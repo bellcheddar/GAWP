@@ -205,10 +205,59 @@ public final class ImpostorRenderer {
                    instances: nil, camera: camera, width: width, height: height)
     }
 
+    /// Renders `samples` jittered frames and averages them.
+    ///
+    /// Tier B for the EXPORT path. A still figure is the case that benefits
+    /// most — it is looked at for longer than any viewport frame, printed at
+    /// 300 dpi, and the aliasing on a ribbon edge survives into the PDF — and
+    /// it is the case where spending twenty frames costs nothing a user
+    /// notices, because they already pressed export.
+    ///
+    /// Averaged on the CPU because this path reads pixels back anyway; the
+    /// on-screen path accumulates on the GPU, where a readback per frame would
+    /// spend the whole 8.3 ms budget moving pixels the GPU already had.
     public func render(geometry: GPUGeometry, bonds: BondGeometry?,
                        ribbon: RibbonMesh?, instances: InstanceTransforms?,
                        camera: Camera, width: Int, height: Int,
-                       clear: MTLClearColor = MTLClearColorMake(0, 0, 0, 1))
+                       clear: MTLClearColor = MTLClearColorMake(0, 0, 0, 1),
+                       samples: Int) throws -> Frame {
+        guard samples > 1 else {
+            return try render(geometry: geometry, bonds: bonds, ribbon: ribbon,
+                              instances: instances, camera: camera,
+                              width: width, height: height, clear: clear)
+        }
+        var sum = [Float](repeating: 0, count: width * height * 4)
+        var first: Frame?
+        for i in 0..<samples {
+            let j = AccumulationPass.jitter(i)
+                * SIMD2(2 / Float(width), 2 / Float(height))
+            let f = try render(geometry: geometry, bonds: bonds,
+                               ribbon: ribbon, instances: instances,
+                               camera: camera, width: width, height: height,
+                               clear: clear, jitter: j)
+            for k in 0..<min(sum.count, f.colour.count) {
+                sum[k] += Float(f.colour[k])
+            }
+            if first == nil { first = f }
+        }
+        let n = Float(samples)
+        var colour = [UInt8](repeating: 0, count: sum.count)
+        for k in 0..<sum.count {
+            colour[k] = UInt8(max(0, min(255, (sum[k] / n).rounded())))
+        }
+        // IDs and depth come from the FIRST sample, not an average. Averaging
+        // an object id gives the id of an object that is not there, and
+        // averaging depth across a silhouette gives a depth in front of
+        // nothing — both are picked against, so both must stay exact.
+        return Frame(width: width, height: height, colour: colour,
+                     ids: first?.ids ?? [], depth: first?.depth ?? [])
+    }
+
+    public func render(geometry: GPUGeometry, bonds: BondGeometry?,
+                       ribbon: RibbonMesh?, instances: InstanceTransforms?,
+                       camera: Camera, width: Int, height: Int,
+                       clear: MTLClearColor = MTLClearColorMake(0, 0, 0, 1),
+                       jitter: SIMD2<Float> = .zero)
         throws -> Frame {
         let colourTex = try texture(Self.colourFormat, width, height,
                                     usage: [.renderTarget, .shaderRead])
@@ -247,7 +296,8 @@ public final class ImpostorRenderer {
         let instanceCount = instances?.count ?? 1
         var uniforms = CameraUniforms(camera: camera, width: width, height: height,
                                       atomCount: geometry.atomCount,
-                                      instanceCount: instanceCount)
+                                      instanceCount: instanceCount,
+                                      jitter: jitter)
 
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
@@ -454,9 +504,23 @@ public final class ImpostorRenderer {
                      geometry: GPUGeometry, bonds: BondGeometry? = nil,
                      ribbon: RibbonMesh? = nil,
                      instances: InstanceTransforms? = nil,
-                     camera: Camera, clear: MTLClearColor) throws {
+                     camera: Camera, clear: MTLClearColor,
+                     accumulation: AccumulationPass? = nil,
+                     sampleIndex: Int = 0) throws {
         let width = drawable.texture.width, height = drawable.texture.height
         let instanceCount = instances?.count ?? 1
+
+        // TIER B. When an accumulation pass is supplied the scene is rendered
+        // into an offscreen float target, mixed into the running mean, and the
+        // mean is blitted to the drawable. §2: "the image visibly settles over
+        // ~20 frames rather than showing a preview-quality placeholder."
+        //
+        // Without one, nothing changes: tier A still draws straight into the
+        // drawable, which is what the 8.3 ms budget is measured against and
+        // what a drag must never pay extra for.
+        let jitter = accumulation == nil ? SIMD2<Float>.zero
+            : AccumulationPass.jitter(sampleIndex) * SIMD2(2 / Float(width),
+                                                           2 / Float(height))
 
         // A fresh depth texture per drawable size. The drawable supplies colour
         // only; depth is ours, and it must match the drawable's dimensions or
@@ -464,8 +528,13 @@ public final class ImpostorRenderer {
         let depthTex = try texture(Self.depthFormat, width, height,
                                    usage: [.renderTarget])
 
+        let sceneTarget: MTLTexture = accumulation == nil
+            ? drawable.texture
+            : try texture(AccumulationPass.format, width, height,
+                          usage: [.renderTarget, .shaderRead])
+
         let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = drawable.texture
+        pass.colorAttachments[0].texture = sceneTarget
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = clear
@@ -477,7 +546,8 @@ public final class ImpostorRenderer {
         var uniforms = CameraUniforms(camera: camera, width: width,
                                       height: height,
                                       atomCount: geometry.atomCount,
-                                      instanceCount: instanceCount)
+                                      instanceCount: instanceCount,
+                                      jitter: jitter)
 
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
@@ -487,6 +557,24 @@ public final class ImpostorRenderer {
                     ribbon: ribbon, instances: instances,
                     uniforms: &uniforms, instanceCount: instanceCount)
         enc.endEncoding()
+
+        if let accumulation {
+            let mean = try accumulation.accumulate(sceneTarget, in: cmd)
+            guard let blit = cmd.makeBlitCommandEncoder() else {
+                throw RenderError.noCommandQueue
+            }
+            // Blitted rather than drawn through another full-screen pass: the
+            // formats differ but the dimensions match, and a blit costs no
+            // pipeline state.
+            blit.copy(from: mean, sourceSlice: 0, sourceLevel: 0,
+                      sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                      sourceSize: MTLSize(width: width, height: height,
+                                          depth: 1),
+                      to: drawable.texture, destinationSlice: 0,
+                      destinationLevel: 0,
+                      destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
+            blit.endEncoding()
+        }
         // Presented on the command buffer, not after waiting for it: waiting
         // would serialise the CPU against the GPU and give up the triple
         // buffering task 2.1 exists for.

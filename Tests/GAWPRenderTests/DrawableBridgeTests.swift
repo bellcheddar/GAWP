@@ -58,9 +58,13 @@ struct DrawableBridgeTests {
         // Referencing the method is the assertion: if it were not public this
         // file would not compile, and GAWPRenderTests imports the module
         // normally as well as @testable.
+        // The trailing accumulation parameters are tier B's, added when the
+        // GPU accumulation pass landed; they default, so every existing
+        // caller is unchanged, but a function TYPE spells out every parameter
+        // and so has to name them.
         let fn: (CAMetalDrawable, GPUGeometry, BondGeometry?, RibbonMesh?,
-                 InstanceTransforms?, Camera, MTLClearColor) throws -> Void =
-            r.draw
+                 InstanceTransforms?, Camera, MTLClearColor,
+                 AccumulationPass?, Int) throws -> Void = r.draw
         _ = fn
         #expect(Bool(true))
     }

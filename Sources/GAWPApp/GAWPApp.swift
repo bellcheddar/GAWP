@@ -102,6 +102,9 @@ final class FrameCounter {
         frames += 1
     }
 
+    /// Accumulated samples at the moment the measurement ended.
+    var settledSamples = 0
+
     /// GPU milliseconds per frame, as reported by the command buffer.
     private(set) var gpuSamples: [Double] = []
     func recordGPU(_ seconds: Double) {
@@ -208,6 +211,13 @@ struct ShellView: View {
             // in GPU buffers — so the count comes from whichever source
             // actually filled them.
             let atoms = stressAtoms ?? structure?.atomCount ?? 0
+            // Tier B's own number: §2 budgets ~250 ms to settle over ~20
+            // frames, so whether it HAS settled by then is the claim, not how
+            // many frames were drawn.
+            let settled = FrameCounter.shared.settledSamples
+            if settled > 0 {
+                print("tier B    settled over \(settled) samples")
+            }
             let median = FrameCounter.shared.gpuMedian
             let p95 = FrameCounter.shared.gpuP95
             if median > 0 {
@@ -711,11 +721,19 @@ struct CanvasWorkspace: View {
         /// session without looking first.
         var scheduler = TierScheduler(width: 1, height: 1)
         var tier: RenderTier { scheduler.tier }
+        /// Tier B's GPU pass. Nil when the device could not build it, in which
+        /// case the app simply never settles — tier A is still correct, just
+        /// not as clean, which is the right way for an optional improvement to
+        /// fail.
+        var accumulation: AccumulationPass?
 
         /// The user is interacting: tier A at 0.7×.
         func beginInteraction() {
             guard scheduler.tier != .interactive else { return }
             scheduler.beginInteraction()
+            // Discarded, not paused: averaging across a camera move blends two
+            // different views into an image of neither.
+            accumulation?.reset()
             host.resolutionScale = CGFloat(RenderTier.interactive.resolutionScale)
         }
 
@@ -727,6 +745,7 @@ struct CanvasWorkspace: View {
         func settle() {
             guard scheduler.tier != .settled else { return }
             scheduler.settle()
+            accumulation?.reset()
             host.resolutionScale = CGFloat(RenderTier.settled.resolutionScale)
         }
 
@@ -757,6 +776,14 @@ struct CanvasWorkspace: View {
             self.renderer = r
             self.geometry = g
             self.camera = cam
+            self.accumulation = try? AccumulationPass(device: r.device)
+            // SETTLED AT REST. `TierScheduler` starts `.interactive`, which is
+            // right for a scheduler that expects `settle()` to follow a drag
+            // — and wrong for an app at launch, where nothing is being
+            // dragged and the very first thing the user sees should be the
+            // settled image. Left as it was, the app stayed in tier A forever
+            // and never accumulated a single sample.
+            self.scheduler.settle()
         }
 
         /// Fills the buffers with synthetic atoms for a scale measurement.
@@ -860,12 +887,23 @@ struct CanvasWorkspace: View {
                 // callback nobody called. A source-level test cannot tell
                 // those apart; a frame count can.
                 FrameCounter.shared.tick()
+                // TIER B, only while settled and only until it has.
+                //
+                // Carrying on past the sample target spends GPU time on an
+                // image that has stopped changing — §2 budgets ~250 ms for
+                // this, not the rest of the session.
+                let settling = engine.tier == .settled
+                    && engine.accumulation?.hasSettled() == false
+                FrameCounter.shared.settledSamples =
+                    engine.accumulation?.samples ?? 0
                 try? engine.renderer.draw(
                     into: drawable, geometry: engine.geometry,
                     bonds: engine.bonds, ribbon: engine.ribbon,
                     camera: engine.camera,
                     clear: MTLClearColorMake(Double(g.r), Double(g.g),
-                                             Double(g.b), 1))
+                                             Double(g.b), 1),
+                    accumulation: settling ? engine.accumulation : nil,
+                    sampleIndex: engine.accumulation?.samples ?? 0)
             }
             .ignoresSafeArea()
             // ORBIT, PAN, ZOOM. `Camera` has had all three since task 2.x and
@@ -935,6 +973,9 @@ struct CanvasWorkspace: View {
                 if let structure {
                     engine.show(structure)
                     engine.apply(sceneState, to: structure)
+                    // The scene changed, so what was accumulated is of a
+                    // different molecule.
+                    engine.accumulation?.reset()
                 }
             }
             // Every script line redraws. §1: nothing changes state without a
@@ -942,7 +983,10 @@ struct CanvasWorkspace: View {
             // that changed nothing visible would make the script a log rather
             // than the live state.
             .onChange(of: sceneState.script.count) { _, _ in
-                if let structure { engine.apply(sceneState, to: structure) }
+                if let structure {
+                    engine.apply(sceneState, to: structure)
+                    engine.accumulation?.reset()
+                }
             }
             .onAppear {
                 if let n = stressAtoms {

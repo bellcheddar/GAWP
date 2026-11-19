@@ -5535,3 +5535,57 @@ C's "publication render under 1 s" are **model and state machine only** — the
 passes that would make them happen do not exist.
 
 807 tests green; `ci.sh` green.
+
+## 2026-11-18 — Task 4.12: tier B, built
+
+The inventory said `ProgressiveAccumulator` modelled the arithmetic,
+`TierScheduler` the state machine, both tested, and **nothing on the GPU ever
+accumulated anything.** §2's "the image visibly settles over ~20 frames rather
+than showing a preview-quality placeholder" was a CPU mean with no frames to
+average. So I built the pass.
+
+#### On screen
+
+```
+tier B    settled over 20 samples
+gpu       0.06 ms median, 0.33 ms p95 (§2 budget 8.3 ms)
+```
+
+Each settled frame renders through a **sub-pixel jittered projection** and
+mixes into a running mean in a `rgba16Float` target. The jitter is in the
+projection, not the camera: moving the eye would change parallax and average
+two genuinely different views into an image of neither.
+
+Halton (2,3) rather than random offsets — random offsets clump, and a clumped
+set of sixteen leaves visible structure in the averaged edge.
+
+Every intermediate frame is a **mean, never a partial sum**, so frame N is a
+correct image at a lower sample count rather than a placeholder. That is §2's
+actual distinction and the reason a settling image can be looked at while it
+settles. A half-float sum would also have saturated long before twenty frames.
+
+#### A bug the counter found
+
+`TierScheduler` starts `.interactive` — correct for a scheduler that expects
+`settle()` to follow a drag, **wrong for an app at launch**, where nothing is
+being dragged. The app sat in tier A forever and never accumulated a sample.
+
+#### And on export, where it matters most
+
+A still figure is looked at for longer than any viewport frame, printed at 300
+dpi, and its aliasing survives into the PDF. Twenty samples cost **0.08 s** and
+the user already pressed export.
+
+`figures/g4_tierB_one_sample.png` against `figures/g4_tierB_settled.png`: hard
+stair-stepped silhouettes become smooth edges. **I looked at it** rather than
+trusting the sample counter — which has caught four bugs today that every
+number reported as correct.
+
+IDs and depth come from the first sample, never an average: averaging an object
+id gives the id of an object that is not there, and averaging depth across a
+silhouette gives a depth in front of nothing. Both are picked against.
+
+`ci.sh` now renders the same script at 1 and 20 samples and **fails if they
+match** — twenty times the work for an identical image would be worth catching.
+
+815 tests green; `ci.sh` green.

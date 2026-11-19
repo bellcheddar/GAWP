@@ -62,11 +62,22 @@ func executeScript(_ script: Script, to outPath: String,
     // the app's dark chrome would carry a background the journal never asked
     // for and the author never chose.
     let g = figure.background == "white" ? Float(1) : Float(0.05)
+    // TIER B ON EXPORT. A still figure is the case that benefits most: it is
+    // looked at for longer than any viewport frame, printed at 300 dpi, and
+    // the aliasing on a ribbon edge survives into the PDF. Twenty samples cost
+    // nothing a user notices, because they already pressed export.
+    let samples = Int(flagValue("--samples") ?? "") ?? 20
+    let t0 = Date()
     let frame = try renderer.render(
         geometry: state.geometry, bonds: state.bonds, ribbon: state.ribbon,
         instances: nil, camera: camera,
         width: plan.pixelWidth, height: height,
-        clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1))
+        clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+        samples: samples)
+    if samples > 1 {
+        print(String(format: "settle    %d samples in %.2fs", samples,
+                     Date().timeIntervalSince(t0)))
+    }
 
     // Through the same overload the `render` command uses, which knows the
     // frame's byte order. Spelling the order out again here is how the red
