@@ -350,6 +350,42 @@ when reading the rest of this document, including the parts I wrote.
 
 ---
 
+## 5b. The v1.1 scope question, narrowed
+
+One of the three decisions this review hands to Marc is "what goes in v1.1".
+The specs already answer most of it, and today's work moved three items across
+the line — so the question is smaller than it was.
+
+**`STYLE.md` §10 names five v1.1 items.** Three are now built, because
+`BUILD.md`'s Phase 4 asked for them by task number:
+
+| `STYLE.md` v1.1 item | state |
+|---|---|
+| materials | **built** (4.14) — seven presets, shading parameters reach the shader |
+| lighting presets | **built** (4.14) — five rigs, view-space, `--lighting` |
+| hybrid vector export | **built** (4.16) — PDF, cartoons and surfaces as paths |
+| CVD simulation | **not built** — `BUILD.md` puts it out of scope for v1 |
+| style sheets | **not built** — likewise |
+
+**`BUILD.md`'s own out-of-scope list is the wider one** and I have held to it:
+Timeline and Sheet workspaces, UniProt/InterPro and annotation layer ③, family
+packs, style sheets, CVD simulation, interactive rebuilding.
+
+**My recommendation, for what it is worth as material rather than a decision.**
+CVD simulation is the one item on either list that fixes a *correctness*
+problem rather than an appearance one. §9's argument is short and I think
+right: *"~8% of men have red–green CVD, and the standard red/green apo-holo
+figure is illegible to them."* It is also cheap — one shader pass over an
+already-correct OKLab pipeline, and the Okabe–Ito-derived palette means the
+defaults should already survive it. Everything else on the v1.1 list makes a
+figure nicer; this one makes it readable by people who currently cannot read
+it.
+
+I did **not** build it, because `BUILD.md` §4 names it out of scope and scope
+is Marc's to set, not mine to widen by finding it worthwhile.
+
+---
+
 ## 6. Also outstanding
 
 - **No predicted-model fixture.** `alphafold.ebi.ac.uk` returns 403 to this
