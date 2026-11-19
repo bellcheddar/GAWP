@@ -188,6 +188,18 @@ public struct SceneState: Sendable {
                               atomsAffected: Int? = nil) -> SceneEffect {
         let line = s.render(locale: locale)
         script.append(line)
+        // THE FROZEN BINDINGS TRAVEL WITH THE STATEMENT.
+        //
+        // `script` held rendered statement lines and dropped their bindings,
+        // so the script embedded in an exported figure carried
+        // `measure hydrogen bonds …` with no `-> 22 bonds …` under it. A
+        // figure regenerated from its own provenance therefore RECOMPUTED
+        // the measurement — breaking §6's guarantee for exactly the case it
+        // exists for: the figure somebody published.
+        //
+        // Indented, which is the form §3 specifies and the form
+        // `Script.parse` reads back.
+        for b in s.bindings { script.append("  " + b.render()) }
 
         // A PRONOUN RESOLVES TO THE LAST SELECTION.
         //

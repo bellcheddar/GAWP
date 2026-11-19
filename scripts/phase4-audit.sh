@@ -230,6 +230,13 @@ check 4.15 "figure owns its background" "ground    white" \
 check 4.16 "hybrid export: cartoons are vectors" "entirely vector" \
   $G run "$T/surf.gawp" --export nature-single --out "$T/4_16.pdf"
 
+# §6's frozen binding must TRAVEL with the figure. `scene.script` held
+# rendered statement lines and dropped their bindings, so a figure regenerated
+# from its own provenance RECOMPUTED the measurement — breaking the guarantee
+# for the one case it exists for: the figure somebody published.
+check 4.17 "a frozen record travels in the figure" "frozen; \`re-resolve\`" \
+  $G regenerate "$T/4_8.png" "$T/4_17b.png"
+
 check 4.17 "a reviewer regenerates from the figure" "recovered from the figure" \
   $G regenerate "$T/4_8.png" "$T/4_17.png"
 

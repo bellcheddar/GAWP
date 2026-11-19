@@ -8451,3 +8451,39 @@ one — **two answers to the same question**, which is the state this whole
 mechanism exists to prevent. §6 says *update*, and update means replace.
 
 1,054 tests green; `ci.sh` green; 19 Phase 1–3 checks.
+
+## 2026-11-19 — The frozen record did not travel with the figure
+
+Having made replay honour a frozen binding, the obvious next question is
+whether a figure's own embedded script carries one. It did not:
+
+```
+load 1atp
+hide water
+show the protein as cartoon
+measure hydrogen bonds between the ligand and the protein
+export at 1200x900 as png
+```
+
+The statement, and no `-> 22 bonds · donor–acceptor ≤ 3.5 Å …` under it.
+
+`scene.script` held rendered statement lines and dropped their bindings — the
+same gap that made my provenance counter scrape for `->` and find nothing
+hours earlier. I fixed the counter then and did not ask what else was missing
+the bindings.
+
+**So a figure regenerated from its own provenance RECOMPUTED the
+measurement**, which breaks §6's guarantee for precisely the case it exists
+for: the figure somebody published. Two readers regenerating the same figure a
+year apart, against a re-refined structure, would have got different numbers
+and no indication why.
+
+Now the record travels, indented as §3 specifies and as `Script.parse` reads
+back, and a regeneration replays it — the output says `(frozen;
+\`re-resolve\` to update)` and the pixels are identical.
+
+The save/load/save round trip still holds with bindings in the script, which is
+the interaction worth checking: an indented binding line has to survive
+re-parsing as a binding rather than becoming a comment or a statement.
+
+1,054 tests green; `ci.sh` green; 48 Phase 4 checks.
