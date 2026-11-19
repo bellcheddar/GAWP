@@ -618,7 +618,46 @@ public struct SelectionEngine {
                 + "renders one structure. Name them in a statement of their "
                 + "own: `show residue N of \(other) as sticks`.")
 
-        case .atMember, .when, .byProperty:
+        // §5.1's `"at" member-ref`, where member-ref is
+        // `("frame"|"model"|"seed"|"class"|"state") (int | "first" | "last")`.
+        //
+        // `at model N` NEEDS NOTHING NEW. `modelReference` has selected atoms
+        // by model number since Phase 1 — it is how `hint == .models`
+        // resolves — and a multi-model file carries them: 1D3Z has ten.
+        // Only the filter case was never written, so the whole family threw
+        // `unsupportedFilter` and the one member that works went with it.
+        //
+        // The other four are refused SEPARATELY and for their own reasons, so
+        // a user is told which of the five they asked for and why it is not
+        // available, rather than that "at" is unsupported.
+        case .atMember:
+            let kind = (f.operands.first ?? "").lowercased()
+            let index = f.operands.count > 1 ? f.operands[1] : ""
+            switch kind {
+            case "model":
+                guard let sel = modelReference(index) else {
+                    let have = structure.modelNumbers
+                        .map(String.init).joined(separator: ", ")
+                    throw SelectionError.resultInAnotherStructure(
+                        "at model \(index): this file has "
+                        + "\(structure.modelNumbers.count) model(s) — "
+                        + "\(have.isEmpty ? "none" : have)")
+                }
+                return sel
+            case "frame":
+                throw SelectionError.resultInAnotherStructure(
+                    "at frame \(index): a frame is a trajectory step, and v1 "
+                    + "has no trajectory reader. A multi-model FILE works: "
+                    + "`at model \(index)`, and an NMR ensemble is read as "
+                    + "models")
+            default:
+                throw SelectionError.resultInAnotherStructure(
+                    "at \(kind) \(index): \(kind)s come from a prediction "
+                    + "ensemble, which v1 does not read. `at model N` works "
+                    + "for any multi-model file")
+            }
+
+        case .when, .byProperty:
             throw SelectionError.unsupportedFilter(f.canonical)
         }
     }

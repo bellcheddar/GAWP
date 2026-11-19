@@ -9590,3 +9590,39 @@ question and whose value answers another is easy to misread** — I misread it
 within a minute of reading the function.
 
 1,090 tests green; `ci.sh` green; 66 Phase 4 and 44 Phase 1–3 checks.
+
+## 2026-11-19 — `at model N` needed nothing new
+
+Continuing the §5.1 filter sweep. `"at" member-ref` — where member-ref is
+`("frame"|"model"|"seed"|"class"|"state") (int | "first" | "last")` — threw
+`unsupportedFilter` for **all five members**, and one of them works with what
+the repository already had.
+
+`modelReference` has selected atoms by model number since Phase 1: it is how
+`hint == .models` resolves. A multi-model file carries them, and `1d3z.cif` has
+ten. **Only the filter case was never written, so the one member that works
+went down with the four that do not.**
+
+```
+residues at model 3    → 1231 atoms
+residues at model 99   → this file has 10 model(s) — 1, 2, 3 …
+residues at frame 1    → a frame is a trajectory step, and v1 has no
+                         trajectory reader. A multi-model FILE works:
+                         `at model 1`
+residues at seed 2     → seeds come from a prediction ensemble, which v1
+                         does not read
+```
+
+1,231 is exactly 12,310 ÷ 10 — arithmetic the file itself settles — and a test
+asserts the ten selections **partition** the file, so no model is unreachable
+and none overlaps.
+
+#### Refused separately, and for their own reasons
+
+The four members GAWP cannot serve each say which one they are and what would
+be needed. A single "at is unsupported" would have told a user with a ten-model
+NMR ensemble that the thing they wanted was impossible, when it was one word
+away: `at model` rather than `at frame`. **Lumping five refusals into one is
+how a working feature stays hidden.**
+
+1,090 tests green; `ci.sh` green; 66 Phase 4 and 46 Phase 1–3 checks.

@@ -166,3 +166,72 @@ struct EquivalentFilterTests {
         #expect(!message.contains("vague term"), "\(message)")
     }
 }
+
+@Suite("§5.1's `at member-ref`, one member at a time")
+struct AtMemberTests {
+
+    /// **`at model N` needed nothing new.** `modelReference` has selected
+    /// atoms by model number since Phase 1 — it is how `hint == .models`
+    /// resolves — and a multi-model file carries them. Only the filter case
+    /// was never written, so the whole family threw `unsupportedFilter` and
+    /// the one member that works went with it.
+    @Test("at model selects exactly one model")
+    func atModelSelectsOne() throws {
+        let s = try ResidueListTests.structure("1d3z")
+        let engine = SelectionEngine(structure: s)
+        let sel = try engine.resolve(
+            Canon.parse("select residues at model 3").object!)
+        // 1D3Z is 12,310 atoms over ten models, so one model is exactly
+        // 1,231 — arithmetic the file itself settles.
+        #expect(s.atomCount == 12310, "\(s.atomCount)")
+        #expect(sel.count == s.atomCount / 10, "\(sel.count)")
+    }
+
+    /// Every model must be reachable, and none may overlap: the ten
+    /// selections partition the file.
+    @Test("the models partition the file")
+    func modelsPartition() throws {
+        let s = try ResidueListTests.structure("1d3z")
+        let engine = SelectionEngine(structure: s)
+        var total = 0
+        for m in 1...10 {
+            let sel = try engine.resolve(
+                Canon.parse("select residues at model \(m)").object!)
+            total += sel.count
+        }
+        #expect(total == s.atomCount, "\(total) vs \(s.atomCount)")
+    }
+
+    /// **A frame is not a model, and the refusal says which.** The four
+    /// members GAWP cannot serve are refused separately and for their own
+    /// reasons, so a user is told which of the five they asked for rather
+    /// than that `at` is unsupported.
+    @Test("a frame is distinguished from a model")
+    func frameIsNotAModel() throws {
+        let s = try ResidueListTests.structure("1d3z")
+        let engine = SelectionEngine(structure: s)
+        var thrown: Error?
+        do {
+            _ = try engine.resolve(
+                Canon.parse("select residues at frame 1").object!)
+        } catch { thrown = error }
+        let m = "\(thrown.map { "\($0)" } ?? "no error")"
+        #expect(m.contains("trajectory"), "\(m)")
+        #expect(m.contains("at model"), "it does not name what does work: \(m)")
+    }
+
+    /// A model number not in the file names the ones that are, rather than
+    /// selecting nothing and looking like an answer.
+    @Test("a missing model names the models that exist")
+    func missingModelNamesThem() throws {
+        let s = try ResidueListTests.structure("1d3z")
+        let engine = SelectionEngine(structure: s)
+        var thrown: Error?
+        do {
+            _ = try engine.resolve(
+                Canon.parse("select residues at model 99").object!)
+        } catch { thrown = error }
+        let m = "\(thrown.map { "\($0)" } ?? "no error")"
+        #expect(m.contains("10 model"), "\(m)")
+    }
+}

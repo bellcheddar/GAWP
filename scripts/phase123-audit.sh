@@ -337,6 +337,30 @@ S
 check 1.3  "a residue not in the file is refused" "nothing in this structure" \
   $G run "$T/rbad.gawp" --export nature-single --out "$T/rbad.png"
 
+# §5.1's `"at" member-ref` threw unsupportedFilter for all five members, and
+# `at model N` needed nothing new: modelReference has selected atoms by model
+# number since Phase 1. 1D3Z has 12,310 atoms over ten models, so one model is
+# exactly 1,231.
+cat > "$T/atm.gawp" <<'S'
+load fixtures/cif/1d3z.cif
+show the protein as cartoon
+show residues at model 3 as sticks
+export at 900x700 as png
+S
+check 1.3  "at model selects one model" "at model 3 → 1231 atoms" \
+  $G run "$T/atm.gawp" --export nature-single --out "$T/atm.png"
+
+# AND THE OTHER FOUR MEMBERS REFUSE FOR THEIR OWN REASONS, so a user is told
+# which of the five they asked for rather than that "at" is unsupported.
+cat > "$T/atf.gawp" <<'S'
+load fixtures/cif/1d3z.cif
+show the protein as cartoon
+show residues at frame 1 as sticks
+export at 900x700 as png
+S
+check 1.3  "a frame is distinguished from a model" "no trajectory reader" \
+  $G run "$T/atf.gawp" --export nature-single --out "$T/atf.png"
+
 # §5.1 lists `"the equivalent" entity "of" structure-ref` among its filters and
 # NOTHING implemented it: Filter.Kind.equivalent has been in the AST since Phase
 # 1 and the keyword in the table just as long, with no clause reading either.
