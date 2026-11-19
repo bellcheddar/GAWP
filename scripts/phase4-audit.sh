@@ -15,6 +15,9 @@ cd "$(dirname "$0")/.."
 G=./.build/release/gawp-cli
 T=${TMPDIR:-/tmp}/gawp-audit
 mkdir -p "$T"
+# The egress ledger is a runtime record and is committed; an audit run must not
+# append to it, or every CI run dirties the working tree.
+export GAWP_EGRESS_LEDGER="$T/egress.jsonl"
 pass=0; fail=0
 
 check() {   # check <task> <description> <grep-pattern> <command...>

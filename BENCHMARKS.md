@@ -7254,3 +7254,24 @@ non-default rig is not fully described by its script. The default is therefore
 should.
 
 968 tests green; `ci.sh` green, 35 acceptance checks across four phases.
+
+## 2026-11-19 — The ledger was a fixture, and CI kept writing to it
+
+`fixtures/pdb/egress.jsonl` is committed, and every `gawp-cli fetch` appended
+to it — so the phase audits dirtied the working tree on **every CI run**.
+
+Both halves of that are correct on their own. Task 1.13 requires that the
+ledger record *every* attempt, and the committed file is evidence of the
+attempts made during the build, which is what `DATASOURCES.md` wants a ledger
+for. The fault is only that a runtime record and a committed artifact were the
+same file.
+
+**That is how a real record turns into noise someone eventually commits or
+forces past** — and an egress ledger is exactly the file where that must not
+happen, because its value is that nobody edited it.
+
+`GAWP_EGRESS_LEDGER` now redirects it; the audits set it to a temporary path.
+The default is unchanged, so an ordinary `fetch` still records where it always
+did. CI leaves the tree clean.
+
+968 tests green.

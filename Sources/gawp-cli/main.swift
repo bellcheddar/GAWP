@@ -1425,7 +1425,21 @@ do {
             return manifest.endpoints.first?.id ?? ""
         }()
 
-        let ledgerURL = URL(fileURLWithPath: "fixtures/pdb/egress.jsonl")
+        // THE LEDGER IS A RUNTIME RECORD, NOT A FIXTURE.
+        //
+        // It was written into `fixtures/pdb/egress.jsonl`, which is committed
+        // — so every `fetch` dirtied the working tree, and the phase audits
+        // dirtied it on every CI run. That is how a real record turns into
+        // noise someone eventually commits or forces past.
+        //
+        // The committed file stays: it is evidence of the attempts made
+        // during the build, which is what `DATASOURCES.md` wants a ledger
+        // for. New entries go beside it unless `GAWP_EGRESS_LEDGER` says
+        // otherwise, so a CI run can point it at a temporary path and leave
+        // the record alone.
+        let ledgerPath = ProcessInfo.processInfo
+            .environment["GAWP_EGRESS_LEDGER"] ?? "fixtures/pdb/egress.jsonl"
+        let ledgerURL = URL(fileURLWithPath: ledgerPath)
         let ledger = EgressLedger(fileURL: ledgerURL)
         // Accession-only standing consent. Anything richer must be asked for
         // per action, which is `NetworkPolicy`'s own rule rather than this
