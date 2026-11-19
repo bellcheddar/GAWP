@@ -312,7 +312,10 @@ public final class ImpostorRenderer {
                               isDensity: Bool = false,
                               isoLevel: Float = 0,
                               signed: DifferenceContours? = nil,
-                              sigma: Float = 1) throws -> Frame {
+                              sigma: Float = 1,
+                              material: Material = .matte,
+                              tint: SIMD3<Float> = SIMD3(0.72, 0.74, 0.78))
+        throws -> Frame {
         var sum = [Float](repeating: 0, count: width * height * 4)
         for i in 0..<max(samples, 1) {
             let colourTex = try texture(Self.colourFormat, width, height,
@@ -361,7 +364,9 @@ public final class ImpostorRenderer {
                                uniforms: .init(isoLevel: isoLevel,
                                                occlusionRays: occlusionRays,
                                                sampleIndex: i,
-                                               isDensity: isDensity))
+                                               isDensity: isDensity,
+                                               colour: tint,
+                                               material: material))
             }
             enc.endEncoding()
             cmd.commit()

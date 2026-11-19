@@ -52,6 +52,15 @@ public struct SceneState: Sendable {
     /// Styles currently asserted, keyed by the canonical object text.
     public private(set) var styles: [String: String] = [:]
     public private(set) var colours: [String: String] = [:]
+    /// Named materials, keyed the same way: `in waxy deep blue`.
+    ///
+    /// §6 gives seven — matte, glossy, metallic, glass, waxy, clay, toon —
+    /// *"named, not sliders"*, and the grammar gained the prefix form in §14
+    /// on 2026-11-17 because `STYLE.md` was written after the grammar. The
+    /// scene recorded the colour and **dropped the material**, so every
+    /// figure rendered matte whatever it asked for.
+    public private(set) var materials: [String: String] = [:]
+
     /// An explicit, frozen ramp range: `by B-factor from 10 to 40`.
     ///
     /// **`STYLE.md` §4 rule ③.** The default is per-structure min/max, and
@@ -81,6 +90,27 @@ public struct SceneState: Sendable {
 
     public init() {}
 
+    /// Separates a named material from the colour it prefixes.
+    ///
+    /// `Material` is a closed set of seven, so a leading word that names one
+    /// is a material and anything else is part of the colour. That ordering
+    /// is what makes the prefix form unambiguous: no colour in the palette
+    /// begins with "waxy".
+    static func splitMaterial(_ operands: [String])
+        -> (material: String?, colour: String?) {
+        guard var words = operands.first?
+            .split(separator: " ").map(String.init), !words.isEmpty else {
+            return (nil, operands.first)
+        }
+        var material: String?
+        if let first = words.first, Material(rawValue: first) != nil {
+            material = first
+            words.removeFirst()
+        }
+        let colour = words.isEmpty ? nil : words.joined(separator: " ")
+        return (material, colour)
+    }
+
     /// THE ONLY WAY IN. Takes a parsed statement, appends its canonical line,
     /// and applies its effect. There is deliberately no `setStyle(_:for:)` or
     /// similar — a direct setter is precisely the hole the invariant forbids.
@@ -99,16 +129,22 @@ public struct SceneState: Sendable {
                 .operands.first {
                 styles[key] = style
             }
-            if let colour = s.modifiers.first(where: { $0.kind == .inColour })?
-                .operands.first {
-                colours[key] = colour
+            if let m = s.modifiers.first(where: { $0.kind == .inColour }) {
+                // The material prefixes the colour: "waxy deep blue" is the
+                // waxy material and the colour "deep blue". Split rather than
+                // stored whole, so a renderer asking for either gets one
+                // answer and not a string to re-parse.
+                let (material, colour) = Self.splitMaterial(m.operands)
+                if let colour { colours[key] = colour }
+                if let material { materials[key] = material }
             }
         case .hide:
             hidden.insert(key)
         case .colour:
-            if let colour = s.modifiers.first(where: { $0.kind == .inColour })?
-                .operands.first {
-                colours[key] = colour
+            if let m = s.modifiers.first(where: { $0.kind == .inColour }) {
+                let (material, colour) = Self.splitMaterial(m.operands)
+                if let colour { colours[key] = colour }
+                if let material { materials[key] = material }
                 // The two forms are mutually exclusive: colouring a selection
                 // flat replaces whatever scheme was on it, or the renderer
                 // would have to choose and the script would not say which.

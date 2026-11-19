@@ -22,6 +22,7 @@
 // capsid, and `maximumVoxels` refuses rather than attempting one.
 
 import Foundation
+import GAWPStyle
 import Metal
 import simd
 
@@ -69,6 +70,14 @@ public final class SurfaceRaymarch {
         /// Negate the field before contouring, so one pass can draw the
         /// NEGATIVE lobe of a signed map without a second upload.
         public var negate: Bool = false
+        /// §6's named material, approximated for tier A.
+        ///
+        /// `TierAAppearance(approximating:)` has mapped the seven materials
+        /// to shading parameters since Phase 2 and nothing read it, so every
+        /// figure rendered matte however it was asked for — including the
+        /// `in waxy deep blue` form the grammar gained specifically to say
+        /// otherwise.
+        public var material: Material = .matte
         /// Which accumulation sample this is, so the secondary rays differ
         /// between frames instead of repeating the same pattern.
         public var sampleIndex: Int = 0
@@ -78,7 +87,8 @@ public final class SurfaceRaymarch {
                     occlusionRays: Int = 0, sampleIndex: Int = 0,
                     isDensity: Bool = false,
                     colour: SIMD3<Float> = SIMD3(0.72, 0.74, 0.78),
-                    negate: Bool = false) {
+                    negate: Bool = false,
+                    material: Material = .matte) {
             self.isoLevel = isoLevel
             self.carveDistance = carveDistance
             self.opacity = opacity
@@ -88,6 +98,7 @@ public final class SurfaceRaymarch {
             self.isDensity = isDensity
             self.colour = colour
             self.negate = negate
+            self.material = material
         }
     }
 
@@ -101,6 +112,7 @@ public final class SurfaceRaymarch {
         var depthParams: SIMD4<Float> // near, far, isOrthographic, unused
         var secondary: SIMD4<Float>   // occlusionRays, sampleIndex, density, negate
         var tint: SIMD4<Float>        // rgb, unused
+        var surface: SIMD4<Float>     // specExponent, specStrength, ssao, posterise
     }
 
     private let device: MTLDevice
@@ -259,7 +271,12 @@ public final class SurfaceRaymarch {
                                camera.isOrthographic ? 1 : 0, 0),
             secondary: SIMD4(Float(u.occlusionRays), Float(u.sampleIndex),
                              u.isDensity ? 1 : 0, u.negate ? 1 : 0),
-            tint: SIMD4(u.colour.x, u.colour.y, u.colour.z, 1))
+            tint: SIMD4(u.colour.x, u.colour.y, u.colour.z, 1),
+            surface: {
+                let a = TierAAppearance(approximating: u.material)
+                return SIMD4(a.specularExponent, a.specularStrength,
+                             a.ssaoWeight, a.posterise ? 1 : 0)
+            }())
         enc.setRenderPipelineState(pipeline)
         enc.setDepthStencilState(depthState)
         enc.setVertexBytes(&s, length: MemoryLayout<ShaderUniforms>.stride,
@@ -284,6 +301,7 @@ public final class SurfaceRaymarch {
         float4 depthParams; // near, far, isOrthographic
         float4 secondary;   // occlusionRays, sampleIndex, density, negate
         float4 tint;        // rgb
+        float4 surface;     // specExponent, specStrength, ssao, posterise
     };
 
     struct VOut { float4 position [[position]]; float2 ndc; };
@@ -457,9 +475,36 @@ public final class SurfaceRaymarch {
             visibility = 1.0 - 0.75 * (occluded / float(rays));
         }
 
+        // §6'S MATERIALS, approximated for tier A.
+        //
+        // A Blinn-Phong highlight with the material's own exponent and
+        // strength: matte has almost none, glossy a broad one, metallic a
+        // tight bright one. Toon posterises instead, which is what makes it
+        // read as a diagram rather than a photograph.
         float3 base = u.tint.rgb;
-        out.colour = float4(base * (0.25 + 0.75 * lambert) * visibility,
-                            u.params.z);
+        // A KEY LIGHT OFFSET FROM THE EYE. A pure headlight puts the
+        // highlight dead centre on every curved surface, which reads as a
+        // flat disc rather than a sphere — the specular has to come from
+        // somewhere other than the camera to say anything about shape.
+        //
+        // Offset up and to the left, which is where a reader's visual system
+        // expects light to come from and where every molecular viewer puts
+        // it.
+        float3 key = normalize(toEye + float3(-0.45, 0.55, 0.0));
+        // Not `h` (the voxel step, above) and not `half` (a Metal type).
+        float3 halfway = normalize(toEye + key);
+        float spec = pow(max(dot(n, halfway), 0.0), max(u.surface.x, 1.0))
+                   * u.surface.y;
+        float diffuse = 0.25 + 0.75 * lambert;
+        if (u.surface.w > 0.5) {
+            // Four bands, which is what a toon shader is: the quantisation
+            // IS the style, so it happens before the specular is added and
+            // the highlight stays a flat patch rather than a gradient.
+            diffuse = floor(diffuse * 4.0) / 4.0 + 0.125;
+            spec = spec > 0.5 ? u.surface.y : 0.0;
+        }
+        float ao = mix(1.0, visibility, u.surface.z);
+        out.colour = float4(base * diffuse * ao + float3(spec), u.params.z);
         return out;
     }
     """

@@ -903,9 +903,14 @@ do {
         let centre = (lo + hi) * 0.5
         cam.frame(centre: centre, radius: simd_length(hi - lo) * 0.5 + 3)
         let t0 = Date()
+        // §6's material, named on the command line so the difference can be
+        // seen rather than argued about.
+        let materialName = flagValue("--material") ?? "matte"
+        let material = Material(rawValue: materialName) ?? .matte
         let frame = try r.renderSurface(march, camera: cam,
                                         width: 900, height: 700,
-                                        occlusionRays: rays, samples: shots)
+                                        occlusionRays: rays, samples: shots,
+                                        material: material)
         print(String(format: "raymarch  %d rays x %d samples in %.2fs",
                      rays, shots, Date().timeIntervalSince(t0)))
         try RasterExport.writePNG(frame, dpi: 300, to: qargs[1])

@@ -6563,3 +6563,41 @@ script    carve the difference map to 2 Å around the ligand
 ```
 
 905 tests green; `ci.sh` green, rendering an omit map every run.
+
+## 2026-11-19 — Task 4.14: materials, named and now visible
+
+§6 gives seven materials — matte, glossy, metallic, glass, waxy, clay, toon —
+*"named, not sliders"*. `TierAAppearance(approximating:)` has mapped each to
+shading parameters since Phase 2, and **nothing read it**.
+
+Worse, the scene dropped the material before it could. The grammar gained
+`in waxy deep blue` in §14 on 2026-11-17, specifically because `STYLE.md` was
+written after the grammar and added *syntax* rather than vocabulary — and the
+scene took `operands.first` as a colour. So "waxy deep blue" became a colour
+named "waxy deep blue", matched nothing, and **every figure rendered matte
+however it asked**.
+
+`Material` is a closed set of seven, which is what makes the prefix
+unambiguous: no colour in the palette begins with "waxy", so a leading word
+naming a material is a material.
+
+`figures/g4_material_metallic.png` and `g4_material_toon.png` are the same
+surface: tight bright highlights on the raised lobes against posterised flat
+bands with hard edges.
+
+#### A key light, because a headlight says nothing about shape
+
+The surface shader had no light direction at all — lambert against the eye. A
+pure headlight puts the highlight dead centre on every curved surface, which
+reads as a flat disc rather than a sphere: **the specular has to come from
+somewhere other than the camera to say anything about form.** Offset up and to
+the left, where a reader's visual system expects light and where every
+molecular viewer puts it.
+
+#### Three naming collisions in one shader
+
+`h` was already the voxel step used for the gradient. `half` is a Metal type.
+`halfway` finally stuck. Each failure was a shader compile at runtime, found by
+running it — the Swift compiled perfectly every time.
+
+910 tests green; `ci.sh` green.
