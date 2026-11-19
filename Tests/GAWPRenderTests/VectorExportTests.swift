@@ -131,3 +131,67 @@ struct VectorExportTests {
                           encoding: .utf8)
     }
 }
+
+@Suite("Task 4.2 — marching cubes on export only")
+struct SurfaceVectorTests {
+
+    /// **Task 4.2: "geometry emitted for vector figures."**
+    ///
+    /// The architecture already split 4.1 from 4.2 correctly — the
+    /// interactive path raymarches and the export path meshes, both through
+    /// `SurfaceBuilder.field` so they cannot disagree about what the surface
+    /// IS. What was missing is that the mesh was uploaded to the GPU and
+    /// **the triangles were thrown away**, so a vector figure had nothing to
+    /// emit and fell back to raster.
+    @Test("an interleaved mesh becomes facets")
+    func meshBecomesFacets() {
+        // Two triangles of a quad facing the camera, in the ribbon's own
+        // eight-float layout: position, colour, normal, pad.
+        var mesh = InterleavedMesh()
+        let normal: [Float] = [0, 0, 1]
+        for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+            mesh.vertices += [Float(x), Float(y), 0, 0,
+                              normal[0], normal[1], normal[2], 0]
+        }
+        mesh.indices = [0, 1, 2, 0, 2, 3]
+        let facets = VectorExport.facets(
+            interleaved: mesh, viewProjection: matrix_identity_float4x4,
+            view: matrix_identity_float4x4, colour: SIMD3(0.5, 0.6, 0.7))
+        #expect(facets.count == 2, "\(facets.count)")
+    }
+
+    /// **The stored normal, not the screen-space winding.**
+    ///
+    /// Winding works for the ribbon, whose cross-sections are emitted in a
+    /// known order. Marching cubes winding is *not reliably consistent*, so
+    /// culling by it kept back faces and dropped front ones — dark cracks
+    /// through every concave region of the surface, which is exactly where a
+    /// reader looks at a binding site. The mesh's normals come from the SDF
+    /// gradient and point outward by construction.
+    @Test("a face turned away is culled by its normal")
+    func backFacesCulledByNormal() {
+        var mesh = InterleavedMesh()
+        // Same quad, normal pointing AWAY from the camera.
+        for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0)] {
+            mesh.vertices += [Float(x), Float(y), 0, 0, 0, 0, -1, 0]
+        }
+        mesh.indices = [0, 1, 2]
+        let facets = VectorExport.facets(
+            interleaved: mesh, viewProjection: matrix_identity_float4x4,
+            view: matrix_identity_float4x4, colour: .one)
+        #expect(facets.isEmpty, "a back-facing triangle survived: \(facets.count)")
+    }
+
+    /// The exporter reads the ribbon's eight-float layout rather than asking
+    /// for a second one — `RibbonMesh.upload` already takes both, because
+    /// *"a second triangle pipeline that differed only in where its vertices
+    /// came from would be two things to keep in step for no gain."*
+    @Test("one vertex layout serves both")
+    func oneLayout() throws {
+        let src = try VectorExportTests.code(
+            "Sources/GAWPRender/VectorExport.swift")
+        #expect(src.contains("v * 8"), "the interleaved stride is not 8")
+        #expect(src.contains("v * 8 + 4"),
+                "the normal is not read from offset 4")
+    }
+}

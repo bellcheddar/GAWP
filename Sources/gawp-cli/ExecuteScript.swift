@@ -364,6 +364,33 @@ func executeScript(_ script: Script, to outPath: String,
                                          Double(c.b))
                 })
         }
+        // TASK 4.2 — MARCHING CUBES, ON EXPORT ONLY.
+        //
+        // The interactive renderer raymarches the surface and never builds a
+        // mesh, because it does not need one. A vector figure does: a
+        // raymarched surface has no path to emit. So the mesh is built HERE,
+        // at export, from the same `SparseSDF` the raymarcher used — which is
+        // what stops the printed surface and the one on screen from being
+        // two different surfaces.
+        // The mesh the scene ALREADY built, not a second one.
+        //
+        // My first version called `MarchingCubes.mesh` again here. The scene
+        // meshes the surface on the export path already — that IS task 4.2's
+        // "on export only" — and it then threw the triangles away after
+        // uploading them. Meshing twice would have been the seventh
+        // duplication of this session, and the two could have disagreed.
+        var surfaceFacets: [VectorExport.Facet] = []
+        if let mesh = state.surfaceMesh, !mesh.indices.isEmpty {
+            let palette = PaletteTexture.indices()
+            let c = palette[min(Int(state.surfacePaletteIndex),
+                                palette.count - 1)]
+            surfaceFacets = VectorExport.facets(
+                interleaved: mesh,
+                viewProjection: camera.viewProjection(aspect: aspect),
+                view: camera.viewMatrix,
+                colour: SIMD3<Double>(Double(c.r), Double(c.g), Double(c.b)))
+        }
+
         // THE RASTER LAYER CARRIES ONLY WHAT HAS NO PATH TO EMIT.
         //
         // The first version embedded the FULL rendered frame underneath the
@@ -376,7 +403,10 @@ func executeScript(_ script: Script, to outPath: String,
         // else is visible, there is no raster layer at all and the figure is
         // pure vector.
         let visibleAtoms = state.geometry.visibleCount
-        let needsRaster = state.surfaceField != nil || visibleAtoms > 0
+        // A SURFACE IS NO LONGER A REASON TO RASTERISE. It was, until
+        // marching cubes ran at export — which is the whole of task 4.2.
+        let needsRaster = visibleAtoms > 0
+            || (state.surfaceField != nil && state.surfaceMesh == nil)
         var rasterPixels: [UInt8] = []
         if needsRaster {
             let bare = try renderer.render(
@@ -391,12 +421,14 @@ func executeScript(_ script: Script, to outPath: String,
             raster: needsRaster ? rasterPixels : nil,
             rasterWidth: needsRaster ? plan.pixelWidth : 0,
             rasterHeight: needsRaster ? height : 0,
-            facets: facets, legend: state.legend,
+            facets: surfaceFacets + facets, legend: state.legend,
             widthMillimetres: Double(preset.widthMillimetres),
             heightMillimetres: Double(preset.widthMillimetres)
                 * Double(height) / Double(plan.pixelWidth),
             provenance: record, to: outPath)
         print("layers    vector: \(facets.count) cartoon facets"
+              + (surfaceFacets.isEmpty ? ""
+                 : ", \(surfaceFacets.count) surface facets")
               + (state.legend != nil ? ", legend text" : "")
               + (needsRaster
                  ? " · raster: \(visibleAtoms) atoms"

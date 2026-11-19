@@ -287,6 +287,24 @@ for s in re.findall(rb'stream\r?\n(.*?)endstream', d, re.S):
 if fills < 500:
     print(f'only {fills} vector fills — the cartoon is not vector'); sys.exit(1)
 PYEOF
+# TASK 4.2 — a SURFACE as vector geometry. The mesh was built on the export
+# path already and the triangles were thrown away after upload, so a vector
+# figure of a surface fell back to raster.
+echo "── surface vector ──"
+cat > /tmp/gawp-ci-surf.gawp <<'SCRIPT'
+load 1crn
+hide water
+show the protein as surface
+colour the protein in pale blue
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-surf.gawp --export nature-single \
+  --out /tmp/gawp-ci-surf.pdf > /tmp/gawp-ci-surf.log 2>&1 \
+  || { echo "surface PDF export failed"; exit 1; }
+grep -q "surface facets" /tmp/gawp-ci-surf.log \
+  || { echo "a surface produced no vector geometry"; exit 1; }
+grep -q "entirely vector" /tmp/gawp-ci-surf.log \
+  || { echo "a surface figure still fell back to raster"; exit 1; }
 echo "── regenerate ──"
 cat > /tmp/gawp-ci-prov.gawp <<'SCRIPT'
 load 1ubq

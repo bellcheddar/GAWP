@@ -41,6 +41,17 @@ public struct SceneGPUState {
     /// than meshed. §3: "'Regenerates during drag' is only achievable by never
     /// building a display mesh."
     public var surfaceField: SparseSDF?
+    /// The palette index the surface is drawn in.
+    public var surfacePaletteIndex: UInt8 = 0
+    /// The surface's triangle mesh, kept beside its uploaded form.
+    ///
+    /// Task 4.2 runs marching cubes **on export only**, and the architecture
+    /// already did that: the interactive path raymarches (4.1) and the export
+    /// path meshes (4.2), both through `SurfaceBuilder.field` so they cannot
+    /// disagree about what the surface IS. What was missing is that the mesh
+    /// was uploaded to the GPU and **the triangles were thrown away** — so a
+    /// vector figure had nothing to emit and fell back to raster.
+    public var surfaceMesh: InterleavedMesh?
     /// The legend §4 rule ② requires, when the scene colours by a property.
     ///
     /// *"A property-coloured figure without a scale is uninterpretable."*
@@ -226,6 +237,11 @@ public enum SceneRenderer {
                 if let sdf = SurfaceBuilder.field(for: structure,
                                                   atoms: surfaced) {
                     state.surfaceField = sdf
+                    // Kept so the VECTOR exporter can colour the mesh it
+                    // builds at export time. Task 4.2 runs marching cubes
+                    // "on export only", which means the colour has to
+                    // outlive the raymarch that does not need it.
+                    state.surfacePaletteIndex = surfaceColour
                     for i in surfaced where i < total { visible[i] = false }
                     notify("surface   \(sdf.brickCount) bricks, "
                            + "\(sdf.storedBytes / 1024) KB — raymarched")
@@ -237,6 +253,8 @@ public enum SceneRenderer {
                    let m = try? RibbonMesh(device: device),
                    m.upload(vertices: mesh.vertices, indices: mesh.indices) {
                     state.ribbon = m
+                    state.surfaceMesh = mesh
+                    state.surfacePaletteIndex = surfaceColour
                     for i in surfaced where i < total { visible[i] = false }
                     notify("surface   \(mesh.vertexCount) vertices, "
                            + "\(mesh.triangleCount) triangles")

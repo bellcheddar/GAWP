@@ -6990,3 +6990,45 @@ as *"every residue is well supported"*, the most reassuring possible wrong
 answer about the one thing a reviewer is checking.
 
 947 tests green; `ci.sh` green.
+
+## 2026-11-19 — Task 4.2: a surface as vector geometry
+
+Task 4.2 asks for marching cubes **on export only**, with *"geometry emitted
+for vector figures"*.
+
+The architecture already split 4.1 from 4.2 correctly: the interactive path
+raymarches and the export path meshes, **both through `SurfaceBuilder.field`**
+so they cannot disagree about what the surface IS — only about how it reaches
+the screen. What was missing is that the mesh was uploaded to the GPU and
+**the triangles were thrown away**, so a vector figure of a surface had nothing
+to emit and fell back to raster.
+
+Crambin's solvent-excluded surface now exports as **13,587 vector facets, zero
+image XObjects**.
+
+#### My first version meshed it a second time
+
+I called `MarchingCubes.mesh` again at export. The scene meshes on the export
+path already — that *is* "on export only" — so a second call would have been
+the seventh duplication of this session, and the two could have disagreed about
+the surface in the same figure.
+
+#### The stored normal, not the screen-space winding
+
+Winding works for the ribbon, whose cross-sections are emitted in a known
+order. **Marching cubes winding is not reliably consistent**, so culling by it
+kept back faces and dropped front ones: dark cracks through every concave
+region — which is exactly where a reader looks at a binding site.
+
+The mesh's normals come from the SDF gradient and point outward by
+construction, so they are the thing to trust. 17,096 facets → 13,587, and the
+cracks are gone.
+
+#### One vertex layout, not two
+
+The exporter reads the ribbon's eight-float interleaved layout, because
+`RibbonMesh.upload` already takes both: *"a second triangle pipeline that
+differed only in where its vertices came from would be two things to keep in
+step for no gain."* The same reasoning applies to a second reader of them.
+
+950 tests green; `ci.sh` green, exporting a surface as vectors every build.

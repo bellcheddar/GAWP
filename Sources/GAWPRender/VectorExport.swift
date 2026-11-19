@@ -92,9 +92,10 @@ public enum VectorExport {
     private static func add(_ out: inout [Facet],
                             _ p0: SIMD3<Float>, _ p1: SIMD3<Float>,
                             _ p2: SIMD3<Float>,
-                            _ s0: RibbonSample, _ s1: RibbonSample,
+                            _ s0: RibbonSample?, _ s1: RibbonSample?,
                             _ colour: SIMD3<Double>,
-                            _ vp: simd_float4x4, _ view: simd_float4x4) {
+                            _ vp: simd_float4x4, _ view: simd_float4x4,
+                            cullByWinding: Bool = true) {
         func project(_ p: SIMD3<Float>) -> (SIMD2<Double>, Double)? {
             let clip = vp * SIMD4<Float>(p, 1)
             guard clip.w > 0 else { return nil }
@@ -116,8 +117,10 @@ public enum VectorExport {
         // Culled by SCREEN-SPACE WINDING rather than by a world normal,
         // because the winding is what the projection actually produced and
         // needs no assumption about which way `cross(e1, e2)` points.
-        let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
-        guard area > 0 else { return }
+        if cullByWinding {
+            let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
+            guard area > 0 else { return }
+        }
 
         // The facet's own geometric normal, in view space, so the shading
         // follows the surface rather than the sample's stored normal — a flat
@@ -137,6 +140,90 @@ public enum VectorExport {
         out.append(Facet(a: a, b: b, c: c, depth: (da + db + dc) / 3,
                          shade: ambient + diffuseWeight * diffuse,
                          colour: colour))
+    }
+
+    /// Facets from a triangle mesh — task 4.2's "geometry emitted for vector
+    /// figures".
+    ///
+    /// §4.2 runs marching cubes **on export only**, and this is the reason
+    /// why: a raymarched surface has no path to emit, so a vector figure
+    /// needs a mesh that the interactive renderer never builds. Both go
+    /// through `SurfaceBuilder.field`, so the mesher and the raymarcher
+    /// cannot disagree about what the surface IS — only about how it reaches
+    /// the page.
+    /// Facets from the INTERLEAVED mesh the surface builder produces.
+    ///
+    /// Its layout is the ribbon's — eight floats per vertex, position then
+    /// colour then normal — because `RibbonMesh.upload` takes both: *"a
+    /// second triangle pipeline that differed only in where its vertices came
+    /// from would be two things to keep in step for no gain."* The same
+    /// reasoning applies here, so the exporter reads that one layout rather
+    /// than asking for a second.
+    public static func facets(interleaved mesh: InterleavedMesh,
+                              viewProjection: simd_float4x4,
+                              view: simd_float4x4,
+                              colour: SIMD3<Double>) -> [Facet] {
+        var out: [Facet] = []
+        func position(_ v: Int) -> SIMD3<Float>? {
+            let o = v * 8
+            guard o + 2 < mesh.vertices.count else { return nil }
+            return SIMD3(mesh.vertices[o], mesh.vertices[o + 1],
+                         mesh.vertices[o + 2])
+        }
+        // THE STORED NORMAL, not the screen-space winding.
+        //
+        // Winding works for the ribbon, whose cross-sections are emitted in a
+        // known order. **Marching cubes winding is not reliably consistent**,
+        // so culling by it kept back faces and dropped front ones — dark
+        // cracks through every concave region of the surface, which is
+        // exactly where a reader looks at a binding site.
+        //
+        // The mesh's normals come from the SDF gradient and point outward by
+        // construction, so they are the thing to trust.
+        func normal(_ v: Int) -> SIMD3<Float>? {
+            let o = v * 8 + 4
+            guard o + 2 < mesh.vertices.count else { return nil }
+            return SIMD3(mesh.vertices[o], mesh.vertices[o + 1],
+                         mesh.vertices[o + 2])
+        }
+        var i = 0
+        while i + 2 < mesh.indices.count {
+            let a = Int(mesh.indices[i]), b = Int(mesh.indices[i + 1])
+            let c = Int(mesh.indices[i + 2])
+            i += 3
+            guard let pa = position(a), let pb = position(b),
+                  let pc = position(c) else { continue }
+            if let na = normal(a), let nb = normal(b), let nc = normal(c) {
+                let n = na + nb + nc
+                let viewSpace = view * SIMD4<Float>(n, 0)
+                // Metal's view space looks down −z, so a face turned toward
+                // the camera has a normal with positive z.
+                guard viewSpace.z > 0 else { continue }
+            }
+            add(&out, pa, pb, pc, nil, nil, colour, viewProjection, view,
+                cullByWinding: false)
+        }
+        out.sort { $0.depth > $1.depth }
+        return out
+    }
+
+    public static func facets(mesh: SurfaceMesh,
+                              viewProjection: simd_float4x4,
+                              view: simd_float4x4,
+                              colour: SIMD3<Double>) -> [Facet] {
+        var out: [Facet] = []
+        var i = 0
+        while i + 2 < mesh.indices.count {
+            let a = Int(mesh.indices[i]), b = Int(mesh.indices[i + 1])
+            let c = Int(mesh.indices[i + 2])
+            i += 3
+            guard a < mesh.positions.count, b < mesh.positions.count,
+                  c < mesh.positions.count else { continue }
+            add(&out, mesh.positions[a], mesh.positions[b], mesh.positions[c],
+                nil, nil, colour, viewProjection, view)
+        }
+        out.sort { $0.depth > $1.depth }
+        return out
     }
 
     /// Writes a hybrid PDF: a raster image for what cannot be a path, vector
