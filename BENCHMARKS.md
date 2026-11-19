@@ -7032,3 +7032,26 @@ differed only in where its vertices came from would be two things to keep in
 step for no gain."* The same reasoning applies to a second reader of them.
 
 950 tests green; `ci.sh` green, exporting a surface as vectors every build.
+
+## 2026-11-19 — The help listed 26 of 42 commands
+
+Fourteen commands existed and were not in `gawp-cli`'s usage text, among them
+`density`, `honesty`, `omit`, `rama`, `render`, `raymarch` and `pathtrace` —
+**the entry points to most of Phase 4**.
+
+This is the same class of failure as a status line written from types: the
+program and its description disagreed, and the description is the only thing a
+user can see. Someone looking for the model-honesty flags would have concluded
+they were not built.
+
+That is precisely what I concluded about several features today, from the same
+kind of evidence — and in those cases I was right, which is what makes the
+failure mode hard to notice. The remedy is the same either way: **check the
+thing, not the description of it.**
+
+A test now scans the dispatch arms in `main.swift` against the usage block and
+fails with the names of any command that is not documented. It reads the
+source rather than running the binary, so it works in a checkout that has not
+been built.
+
+951 tests green; `ci.sh` green.

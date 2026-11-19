@@ -51,6 +51,24 @@ func usage() -> Never {
       ramps                    print every ramp with its legend (STYLE.md §4)
       bench [atoms]            measure the RENDERER.md §9 raster line
       bonds <file>             infer connectivity and report valences
+
+      -- figures (Phase 4) --
+      render <cif> <out.png> <statement…>   one-shot raster figure
+      raymarch <cif> <out.png> surface by raymarching (task 4.1)
+      pathtrace <cif> <out.png>  tier C path trace (task 4.13)
+      density <cif> <out.png>  Gaussian density map and contour (task 4.3)
+      omit <cif> <out.png>     omit-map difference contours (task 4.5)
+      honesty <cif>            model-honesty flags from the file (task 4.9)
+      rama <cif>               Ramachandran outliers (task 4.7)
+
+      -- model and corpus (Phase 3) --
+      corpus <n> [out]         generator ② from real structures
+      grounded <n> [out]       generator ③, grounded in a structure
+      ambiguity <n> [out]      ambiguous and multi-turn pairs (task 3.5)
+      pymol-corpus <dir>       mine .pml scripts into training pairs
+      mask-server [port]       constrained-decoding mask service (task 3.1)
+      eval <predictions.jsonl> score predictions against the grammar
+      viability               the G3 viability line, measured
       --version
     """)
     exit(args.isEmpty ? 1 : 0)
