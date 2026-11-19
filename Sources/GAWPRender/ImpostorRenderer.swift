@@ -176,7 +176,18 @@ public final class ImpostorRenderer {
         }
         public func depth(x: Int, y: Int) -> Float { depth[y * width + x] }
         public func isCovered(x: Int, y: Int) -> Bool { ids[y * width + x] != 0 }
-        public var coveredCount: Int { ids.lazy.filter { $0 != 0 }.count }
+        /// Pixels carrying an ATOM id — impostor spheres and sticks only.
+        ///
+        /// **Zero does not mean nothing was drawn.** A cartoon suppresses
+        /// atom impostors and is drawn by the ribbon pipeline, which writes
+        /// no atom ids — so a correct, full cartoon reports zero here. The
+        /// name says `atom` now because "0 pixels covered" beside a figure
+        /// that is plainly covered is the same false reading as "0 rays"
+        /// beside a surface marched from 630,000 of them.
+        public var atomPixelCount: Int { ids.lazy.filter { $0 != 0 }.count }
+
+        @available(*, deprecated, renamed: "atomPixelCount")
+        public var coveredCount: Int { atomPixelCount }
         public var bondPixelCount: Int {
             ids.lazy.filter { $0 == Self.bondSentinel }.count
         }

@@ -1123,6 +1123,34 @@ do {
         let outPath = rargs[1]
         let phrase = rargs.count > 2 ? rargs[2] : "show the protein as spheres"
 
+        // EXTRA STATEMENTS ARE REFUSED, NOT IGNORED.
+        //
+        // `render` takes ONE statement. Given two, it rendered the first and
+        // dropped the second without a word — so
+        //
+        //   render x.cif out.png "show the protein as cartoon" \
+        //                        "colour the protein by B-factor"
+        //
+        // produced an uncoloured figure, byte-identical to the same command
+        // without the colour line. Every `colour … by …` scheme appeared to
+        // do nothing, when in fact none of them was ever read.
+        //
+        // A silently dropped statement is the exact shape R2 forbids: the
+        // command succeeded, printed a figure, and the script said something
+        // the image did not.
+        let extra = rargs.dropFirst(3).filter { !$0.hasPrefix("--") }
+        if !extra.isEmpty {
+            print("""
+                render takes ONE statement and was given \(extra.count + 1).
+                It rendered the first and would have dropped: \
+                \(extra.joined(separator: " · "))
+
+                A figure built from several statements is a script, so use:
+                  gawp-cli run <file.gawp> --export <preset> --out <file>
+                """, to: &stdErr)
+            exit(2)
+        }
+
         // The selection comes from the grammar, so what is rendered is what a
         // script says — not a separate code path that happens to agree.
         let statement = try Canon.parse(phrase)
@@ -1386,8 +1414,13 @@ do {
         try RasterExport.writePNG(frame, dpi: plan.dpi, to: outPath)
         print("wrote \(outPath)  \(plan.pixelWidth)×\(height) at "
               + "\(plan.dpi) dpi · \(preset.rawValue)")
+        // Says WHICH pixels, and says so when a style draws none of them.
+        let atomPixels = frame.atomPixelCount
+        let coverage = atomPixels > 0
+            ? "\(atomPixels) pixels carry an atom"
+            : "no atom impostors — this style is drawn by the mesh pipeline"
         print("selected  \(selection.count) of \(structure.atomCount) atoms · "
-              + "\(frame.coveredCount) pixels covered", to: &stdErr)
+              + coverage, to: &stdErr)
 
     case "fetch":
         // A REAL fetch through the audited path: manifest → policy → cache →

@@ -7431,3 +7431,51 @@ what came back. Most failures were the controlled language working as designed
 `GRAMMAR.md` **in backticks**, and under R1 the examples win.
 
 977 tests green; `ci.sh` green.
+
+## 2026-11-19 — Five colour schemes that did nothing, and none of them was read
+
+Rendering each `colour … by …` scheme and **comparing the files**:
+
+| scheme | vs no colour statement |
+|---|---|
+| hydrophobicity | **byte-identical** |
+| secondary structure | **byte-identical** |
+| charge | **byte-identical** |
+| B-factor | **byte-identical** |
+| chain | **byte-identical** |
+
+All five appeared to do nothing. In fact **none of them was ever read**:
+`render` takes ONE statement and dropped the rest without a word.
+
+```
+render x.cif out.png "show the protein as cartoon" \
+                     "colour the protein by B-factor"
+```
+
+The statement parsed. The command exited 0. The figure looked fine. And the
+script said something the image did not, which is the exact shape R2 forbids.
+
+The same statements through `run` colour correctly — so the capability was
+there all along and one of its two entry points silently discarded half its
+input. `render` now refuses, names what it would have dropped, and points at
+`run`, which is the command that takes several statements.
+
+#### And "0 pixels covered" beside a figure that is plainly covered
+
+`coveredCount` counts pixels carrying an **atom id**. A cartoon suppresses atom
+impostors and is drawn by the mesh pipeline, which writes none — so a correct,
+full cartoon reported **zero**, next to an image with 227,000 non-background
+bytes.
+
+That is the second statistic today that was literally true and read as the
+opposite, after `raymarch`'s "0 rays" from 630,000 primary rays. Renamed
+`atomPixelCount`, and a zero now says *"no atom impostors — this style is drawn
+by the mesh pipeline"* rather than leaving the reader to conclude nothing
+happened.
+
+**Both were found by comparing output, not by reading code.** A test asserting
+that `colour by B-factor` produces a coloured figure would have caught the
+first; there was no such test, because the colouring demonstrably worked
+through the path I had been using.
+
+979 tests green; `ci.sh` green.
