@@ -113,6 +113,28 @@ S
 check 1.7  "a frozen measurement replays, not recomputes" "99 bonds" \
   $G run "$T/frozen.gawp" --export nature-single --out "$T/frozen.png"
 
+# R1 — THE EXAMPLES WIN. Every committed script must parse, and three of the
+# four cannot RUN: `comparison`, `triage` and `petase_md` load the spec's
+# placeholder names (`7xyz`, `1abc`, `boltz_run_7/*.cif`, `petase.pdb`), which
+# are illustrative and have no committed data. Nothing asserted even that they
+# parse, which is the one thing R1 does demand of them — and they exit 2 with
+# a NOT FOUND line rather than pretending, which is the other thing.
+for f in fixtures/*.gawp; do
+  n=$(basename "$f" .gawp)
+  if $G run "$f" --dry-run 2>&1 | head -1 | grep -q "^ok —"; then
+    printf '  %-5s ✔ %s\n' 1.5 "$n parses"; pass=$((pass+1))
+  else
+    printf '  %-5s ✘ %s\n' 1.5 "$n does not parse"; fail=$((fail+1))
+  fi
+done
+# And the one with committed data must actually produce a figure.
+if $G run fixtures/figure3.gawp --export nature-single \
+     --out "$T/fig3.png" >/dev/null 2>&1 && [ -s "$T/fig3.png" ]; then
+  printf '  %-5s ✔ %s\n' 1.5 "figure3 writes a figure"; pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.5 "figure3 wrote nothing"; fail=$((fail+1))
+fi
+
 # THE SAME SCRIPT MUST GIVE THE SAME FIGURE. The render loops walked their
 # dictionaries in hash order, and Swift seeds its hasher per process, so with
 # two overlapping colour subjects the winner changed between runs: three runs

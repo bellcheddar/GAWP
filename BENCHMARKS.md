@@ -8633,3 +8633,34 @@ The measurement is what made this reportable instead of alarming: *3 bytes of
 3,313,540* is a different fact from "the figure changed".
 
 1,060 tests green; `ci.sh` green; 49 Phase 4 and 21 Phase 1–3 checks.
+
+## 2026-11-19 — Three of the four committed scripts cannot run
+
+A determinism sweep over every committed `.gawp` found something else:
+`figure3.gawp` is reproducible, and the other three produce **no figure at
+all**.
+
+```
+comparison   exit=2  file=NO
+triage       exit=2  file=NO
+petase_md    exit=2  file=NO
+figure3      exit=0  file=yes
+```
+
+They load the spec's placeholder names — `7xyz`, `1abc`,
+`boltz_run_7/*.cif`, `petase.pdb` — which are illustrative and have no
+committed data, and R7 forbids fetching any.
+
+**The behaviour is right.** Each prints `load … NOT FOUND`, then *"nothing
+loaded — every `load` in this script failed"*, and exits 2. Automation can
+tell. I briefly thought the exit code was 0 and was about to call it a silent
+failure; it was `tail`'s status, not the tool's, because I had piped the
+output. Measuring the wrong process is an easy way to invent a bug that is not
+there.
+
+What was missing is that **nothing asserted they parse**, which is the one
+thing R1 does demand of a spec example. All four now parse-check in CI, each
+carries a header saying it is illustrative and why, and `figure3` is asserted
+to write a real file — so "the examples win" is checked rather than assumed.
+
+1,060 tests green; `ci.sh` green; 26 Phase 1–3 checks.

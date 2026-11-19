@@ -1,3 +1,7 @@
+# ILLUSTRATIVE — this script PARSES but cannot run: `petase.pdb` and `petase_md.xtc` are the spec's placeholder names,
+# and no data for them is committed (R7 forbids fetching any).
+# It exits 2 with a NOT FOUND line rather than pretending.
+# `fixtures/figure3.gawp` is the runnable one.
 # gawp 0.1 · locale en-GB
 # GRAMMAR.md §12.4 — PETase MD
 load petase.pdb with petase_md.xtc as the simulation

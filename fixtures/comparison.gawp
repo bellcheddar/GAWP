@@ -1,3 +1,7 @@
+# ILLUSTRATIVE — this script PARSES but cannot run: `7xyz` and `1abc` are the spec's placeholder accessions,
+# and no data for them is committed (R7 forbids fetching any).
+# It exits 2 with a NOT FOUND line rather than pretending.
+# `fixtures/figure3.gawp` is the runnable one.
 # gawp 0.1 · locale en-GB
 # GRAMMAR.md §12.2 — co-crystal comparison
 load 7xyz as the mutant

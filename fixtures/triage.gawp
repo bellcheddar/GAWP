@@ -1,3 +1,7 @@
+# ILLUSTRATIVE — this script PARSES but cannot run: `boltz_run_7/*.cif` is the spec's placeholder path,
+# and no data for them is committed (R7 forbids fetching any).
+# It exits 2 with a NOT FOUND line rather than pretending.
+# `fixtures/figure3.gawp` is the runnable one.
 # gawp 0.1 · locale en-GB
 # GRAMMAR.md §12.3 — Boltz triage
 load boltz_run_7/*.cif as the predictions
