@@ -182,6 +182,18 @@ public final class GPUGeometry {
         let p = positionStore.bind(as: Float.self, count: atomCount * 4)
         return SIMD4(p[i * 4], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3])
     }
+    /// How many atoms are actually drawn.
+    ///
+    /// Counted through `isVisible` rather than from the raw buffer, because
+    /// VISIBILITY IS BIT-PACKED — reading it as bytes once had me tracing 76
+    /// atoms of 602 and believing it, since 76 happened to be ubiquitin's
+    /// residue count.
+    public var visibleCount: Int {
+        (0..<atomCount).reduce(into: 0) { n, i in
+            if isVisible(i) { n += 1 }
+        }
+    }
+
     public func isVisible(_ i: Int) -> Bool {
         let v = visibilityStore.bind(as: UInt8.self, count: (atomCount + 7) / 8)
         return v[i >> 3] & UInt8(1 << (i & 7)) != 0

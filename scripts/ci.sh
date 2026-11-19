@@ -217,6 +217,37 @@ grep -q "1 frozen binding(s) after execution" /tmp/gawp-ci-meas.log \
 # TASK 4.17 — "a reviewer can regenerate from the figure." Metadata being
 # present is not the claim; the claim is that someone holding ONLY the PNG can
 # reproduce it. So the round trip runs, and the pixels are compared.
+# §8's HYBRID EXPORT — "cartoons are vectors". The plan reported a layer split
+# on every export since Phase 2 and there was no PDF writer at all, so this
+# checks the FILE: a real PDF, with vector paths and no image XObject.
+echo "── vector ──"
+cat > /tmp/gawp-ci-vec.gawp <<'SCRIPT'
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein by B-factor
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-vec.gawp --export nature-single \
+  --out /tmp/gawp-ci-vec.pdf > /tmp/gawp-ci-vec.log 2>&1 \
+  || { echo "PDF export failed"; exit 1; }
+grep -q "entirely vector" /tmp/gawp-ci-vec.log \
+  || { echo "a cartoon-only figure still carried a raster layer"; exit 1; }
+python3 - <<'PYEOF' || exit 1
+import re, sys, zlib
+d = open('/tmp/gawp-ci-vec.pdf','rb').read()
+if not d.startswith(b'%PDF-'):
+    print('not a PDF'); sys.exit(1)
+if re.search(rb'/Subtype\s*/Image', d):
+    print('a cartoon-only PDF embedded a raster image'); sys.exit(1)
+fills = 0
+for s in re.findall(rb'stream\r?\n(.*?)endstream', d, re.S):
+    try: s = zlib.decompress(s)
+    except Exception: pass
+    fills += len(re.findall(rb'\bB\b', s))
+if fills < 500:
+    print(f'only {fills} vector fills — the cartoon is not vector'); sys.exit(1)
+PYEOF
 echo "── regenerate ──"
 cat > /tmp/gawp-ci-prov.gawp <<'SCRIPT'
 load 1ubq

@@ -254,6 +254,84 @@ func executeScript(_ script: Script, to outPath: String,
     // what the renderer produces and what the `Frame` overload assumes
     // internally. Saying it here rather than rebuilding a `Frame` keeps the
     // legend composite out of the renderer's own type.
+    // §8's HYBRID EXPORT, when the script asks for a PDF.
+    //
+    // `ExportPlan` has reported `vector: cartoon, label · raster: surface` on
+    // every export since Phase 2, and THERE WAS NO PDF WRITER AT ALL — a
+    // layer split announced and never honoured, which is the
+    // plausible-wrong-answer R2 forbids.
+    if outPath.lowercased().hasSuffix(".pdf") {
+        let record = FigureProvenance(
+            script: scene.script.joined(separator: "\n"),
+            stamp: stamp, application: "GAWP", created: Date())
+        let aspect = Float(plan.pixelWidth) / Float(height)
+        var facets: [VectorExport.Facet] = []
+        if let geo = state.ribbonGeometry, !geo.isEmpty {
+            // THE SAME TABLE THE GPU SAMPLES, not a reconstruction of it.
+            // `PaletteTexture.indices()` is what the shader reads through its
+            // 1D texture, index 0 reserved for "the style's default colour" —
+            // so the PDF's colours are the raster's colours by construction
+            // rather than by coincidence.
+            let palette = PaletteTexture.indices()
+            let indices = state.ribbonResidueColours
+            facets = VectorExport.facets(
+                geo, viewProjection: camera.viewProjection(aspect: aspect),
+                view: camera.viewMatrix,
+                colourFor: { residue in
+                    let r = Int(residue)
+                    let slot = r >= 0 && r < indices.count ? indices[r] : 0
+                    let c = palette[min(Int(slot), palette.count - 1)]
+                    return SIMD3<Double>(Double(c.r), Double(c.g),
+                                         Double(c.b))
+                })
+        }
+        // THE RASTER LAYER CARRIES ONLY WHAT HAS NO PATH TO EMIT.
+        //
+        // The first version embedded the FULL rendered frame underneath the
+        // vector cartoon — so the cartoon was in the file twice, once as
+        // paths and once as pixels of itself. A PDF that claims a vector
+        // cartoon while carrying a raster of the same cartoon is the claim
+        // R2 forbids, just better hidden than the missing writer was.
+        //
+        // So the raster layer is re-rendered WITHOUT the ribbon. If nothing
+        // else is visible, there is no raster layer at all and the figure is
+        // pure vector.
+        let visibleAtoms = state.geometry.visibleCount
+        let needsRaster = state.surfaceField != nil || visibleAtoms > 0
+        var rasterPixels: [UInt8] = []
+        if needsRaster {
+            let bare = try renderer.render(
+                geometry: state.geometry, bonds: state.bonds, ribbon: nil,
+                instances: state.instances, camera: camera,
+                width: plan.pixelWidth, height: height,
+                clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+                samples: samples)
+            rasterPixels = bare.colour
+        }
+        try VectorExport.writePDF(
+            raster: needsRaster ? rasterPixels : nil,
+            rasterWidth: needsRaster ? plan.pixelWidth : 0,
+            rasterHeight: needsRaster ? height : 0,
+            facets: facets, legend: state.legend,
+            widthMillimetres: Double(preset.widthMillimetres),
+            heightMillimetres: Double(preset.widthMillimetres)
+                * Double(height) / Double(plan.pixelWidth),
+            provenance: record, to: outPath)
+        print("layers    vector: \(facets.count) cartoon facets"
+              + (state.legend != nil ? ", legend text" : "")
+              + (needsRaster
+                 ? " · raster: \(visibleAtoms) atoms"
+                   + (state.surfaceField != nil ? " + surface" : "")
+                 : " · raster: none — this figure is entirely vector"))
+        print("wrote     \(outPath)  "
+              + String(format: "%.1f×%.1f mm",
+                       Double(preset.widthMillimetres),
+                       Double(preset.widthMillimetres) * Double(height)
+                           / Double(plan.pixelWidth))
+              + " · spec \(stamp.version) · hybrid PDF")
+        return
+    }
+
     // THE SCRIPT TRAVELS WITH THE FIGURE. A PNG and its script can be
     // separated by one drag into a folder; embedded, they cannot.
     let record = FigureProvenance(

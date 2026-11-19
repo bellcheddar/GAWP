@@ -151,12 +151,30 @@ do {
                   + "\(plan.pixelWidth) px")
             print("ground    \(figure.background) "
                   + "(app chrome \(FigureAppearance.appChrome), not exported)")
-            print("layers    vector: "
-                  + plan.vectorContents.map(\.rawValue).sorted()
-                      .joined(separator: ", ")
-                  + " · raster: "
-                  + plan.rasterContents.map(\.rawValue).sorted()
-                      .joined(separator: ", "))
+            // WHAT THE CONTAINER CAN CARRY, not what this figure contains.
+            //
+            // This line read `vector: cartoon, label` on every export,
+            // including PNG exports, which have no vector layers at all —
+            // a PNG is pixels. The split is a property of the CONTAINER, so
+            // the line now says which container is being written, and the
+            // executor reports the figure's actual layers after it has built
+            // them.
+            let wantsPDF = (flagValue("--out") ?? "")
+                .lowercased().hasSuffix(".pdf")
+            if wantsPDF {
+                print("layers    vector: "
+                      + plan.vectorContents.map(\.rawValue).sorted()
+                          .joined(separator: ", ")
+                      + " · raster: "
+                      + plan.rasterContents.map(\.rawValue).sorted()
+                          .joined(separator: ", ")
+                      + "  (PDF)")
+            } else {
+                print("layers    raster only — a PNG has no vector layer; "
+                      + "export to .pdf for "
+                      + plan.vectorContents.map(\.rawValue).sorted()
+                          .joined(separator: ", "))
+            }
             print("type      minimum legible "
                   + "\(Int(TypeLegibility.minimumPoints)) pt · "
                   + (plan.warnings.isEmpty ? "all labels legible"

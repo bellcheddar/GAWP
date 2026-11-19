@@ -37,8 +37,13 @@ public final class RibbonMesh {
 
     /// Four corners of the cross-section at one sample, in order so that
     /// consecutive samples can be stitched without a twist.
-    private static func crossSection(_ s: RibbonSample, style: Style,
-                                     arrows: Bool) -> [SIMD3<Float>] {
+    /// Internal rather than private so the VECTOR exporter uses this exact
+    /// function. A PDF cartoon built from a second copy of this geometry
+    /// would drift from the raster one the first time either was touched, and
+    /// a figure whose vector and raster forms disagree is worse than one that
+    /// only rasterises.
+    static func crossSection(_ s: RibbonSample, style: Style,
+                             arrows: Bool) -> [SIMD3<Float>] {
         var (halfWidth, halfThickness) = RibbonProfile.dimensions(style: style,
                                                                   kind: s.kind)
         halfWidth *= RibbonProfile.widthScale(kind: s.kind,

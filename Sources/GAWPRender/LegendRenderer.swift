@@ -101,7 +101,27 @@ public enum LegendRenderer {
                     bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
                         | CGBitmapInfo.byteOrder32Little.rawValue)
             else { return }
+            paint(legend, in: ctx, x: x, y: y, chipWidth: chipWidth,
+                  chipHeight: chipHeight, gap: gap, rowHeight: rowHeight,
+                  swatch: swatch, font: font, titleFont: titleFont,
+                  ink: ink, dark: dark)
+        }
+    }
 
+    /// Draws the legend into ANY CGContext, at an already-computed layout.
+    ///
+    /// Split out so the vector exporter draws the same legend rather than a
+    /// second one of its own. The first PDF legend invented its own spacing
+    /// and **put the labels on top of their own swatches** — the raster
+    /// legend had measured its text since the day it was written, and I had
+    /// not looked.
+    static func paint(_ legend: Legend, in ctx: CGContext,
+                      x: CGFloat, y: CGFloat,
+                      chipWidth: CGFloat, chipHeight: CGFloat,
+                      gap: CGFloat, rowHeight: CGFloat, swatch: CGFloat,
+                      font: CTFont, titleFont: CTFont,
+                      ink: CGFloat, dark: Bool) {
+        do {
             // A backing panel, so the legend is readable over the molecule as
             // well as over the ground. Semi-opaque rather than solid: §7 gives
             // the figure its background and a solid block would punch a hole
@@ -129,7 +149,49 @@ public enum LegendRenderer {
         }
     }
 
-    private static func measure(_ s: String, font: CTFont) -> CGFloat {
+    /// Computes the legend's layout and hands it to a caller's context.
+    ///
+    /// The PDF path needs the SAME measured layout in points rather than
+    /// pixels, so the geometry is computed once here and used by both.
+    public static func layout(_ legend: Legend, width: Int, height: Int,
+                              placement: Placement = .bottomLeft,
+                              points: Double = 7, dpi: Int = 300)
+        -> (x: CGFloat, y: CGFloat, chipWidth: CGFloat, chipHeight: CGFloat,
+            gap: CGFloat, rowHeight: CGFloat, swatch: CGFloat,
+            font: CTFont, titleFont: CTFont)? {
+        guard !legend.entries.isEmpty else { return nil }
+        let pxPerPoint = CGFloat(dpi) / 72
+        let size = CGFloat(points) * pxPerPoint
+        let swatch = size * 1.25
+        let gap = size * 0.55
+        let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
+        let titleFont = CTFontCreateWithName("Helvetica-Bold" as CFString,
+                                             size, nil)
+        var textWidth: CGFloat = 0
+        for entry in legend.entries {
+            textWidth = max(textWidth, measure(entry.label, font: font))
+        }
+        textWidth = max(textWidth, measure(legend.title, font: titleFont))
+        let rowHeight = max(swatch, size * 1.2) + gap * 0.5
+        let chipWidth = gap * 2 + swatch + gap + textWidth
+        let chipHeight = gap * 2 + rowHeight * CGFloat(legend.entries.count + 1)
+        guard chipWidth < CGFloat(width) * 0.5,
+              chipHeight < CGFloat(height) * 0.8 else { return nil }
+        let margin = size * 1.1
+        let x: CGFloat, y: CGFloat
+        switch placement {
+        case .bottomLeft:  x = margin; y = margin
+        case .bottomRight: x = CGFloat(width) - chipWidth - margin; y = margin
+        case .topLeft:     x = margin; y = CGFloat(height) - chipHeight - margin
+        case .topRight:
+            x = CGFloat(width) - chipWidth - margin
+            y = CGFloat(height) - chipHeight - margin
+        }
+        return (x, y, chipWidth, chipHeight, gap, rowHeight, swatch,
+                font, titleFont)
+    }
+
+    static func measure(_ s: String, font: CTFont) -> CGFloat {
         let line = CTLineCreateWithAttributedString(NSAttributedString(
             string: s, attributes: [kCTFontAttributeName as NSAttributedString.Key: font]))
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))

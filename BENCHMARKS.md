@@ -6768,3 +6768,60 @@ original.
 A figure with no script says so and exits non-zero, per R2.
 
 927 tests green; `ci.sh` green.
+
+## 2026-11-19 — Task 4.16: cartoons are actually vectors now
+
+`STYLE.md` §8 asks for a hybrid export: **"cartoons are vectors."**
+
+`ExportPlan` has printed `layers vector: cartoon, label · raster: surface` on
+every export since Phase 2. **There was no PDF writer in the repository at
+all** — not a stub, not a TODO. A layer split announced on every run and
+honoured on none, which is exactly the plausible-wrong-answer R2 forbids: the
+claim was printed whether or not it was true, so no reader could tell.
+
+#### What is genuinely vector
+
+A Nature single-column figure of ubiquitin now exports as **2,312 vector
+facets, vector legend text, zero image XObjects** — 89.0 × 66.7 mm, sized in
+points from millimetres, because a PDF has no dpi and a figure laid out in
+pixels is the thing journals reject.
+
+#### Three mistakes worth recording
+
+**The raster layer contained the cartoon.** The first version embedded the full
+rendered frame *underneath* the vector paths, so the cartoon was in the file
+twice — once as paths, once as pixels of itself. A PDF claiming a vector
+cartoon while carrying a raster of that same cartoon is the same false claim,
+better hidden. The raster layer is now re-rendered **without** the ribbon, and a
+figure with nothing else visible reports `raster: none — this figure is
+entirely vector`. The file dropped 314 KB → 201 KB.
+
+**The legend invented its own spacing and put the labels on top of their own
+swatches.** `LegendRenderer` had measured its text since the day it was
+written; I had not looked. Its layout is now computed once and painted by both
+paths, at 72 dpi for the PDF so the "pixels" are points.
+
+**Back faces are not cosmetic.** The ribbon is a closed opaque box section, but
+a painter's sort does not know that and drew the inside faces over the top ones
+wherever a centroid happened to be nearer — a dark stipple running the length
+of every helix. Culling by **screen-space winding** (what the projection
+actually produced, needing no assumption about which way `cross(e1, e2)` points)
+removed it and halved the facets, 4,640 → 2,312.
+
+#### The limitation, stated rather than discovered later
+
+PDF has no depth buffer. The painter's sort **is** the visibility solution, so
+two interpenetrating triangles cannot both be right. A ribbon rarely
+self-intersects at one sample, so the artefact is small — but it is there.
+
+Surfaces, volumes and impostor spheres stay raster: a raymarched surface has no
+path to emit, and `ExportContent.layer` already said so.
+
+#### And the line that was lying on every PNG
+
+`layers vector: cartoon, label` printed on **PNG** exports too. A PNG is pixels;
+it has no vector layer. It now reads `raster only — a PNG has no vector layer;
+export to .pdf for cartoon, label`.
+
+932 tests green; `ci.sh` green, checking the PDF's own bytes for vector fills
+and the absence of an image XObject.

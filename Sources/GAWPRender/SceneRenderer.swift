@@ -22,6 +22,15 @@ public struct SceneGPUState {
     public var geometry: GPUGeometry
     public var bonds: BondGeometry?
     public var ribbon: RibbonMesh?
+    /// The ribbon's geometry, kept beside its uploaded mesh.
+    ///
+    /// The VECTOR exporter needs the samples, not the GPU buffers — a PDF
+    /// cartoon is paths, and `RibbonMesh` has already thrown the positions
+    /// away into a `MTLBuffer` by the time anyone asks. Kept here rather than
+    /// rebuilt, because a second build could disagree with the one on screen.
+    public var ribbonGeometry: RibbonGeometry?
+    /// Residue index → colour, for the same reason.
+    public var ribbonResidueColours: [UInt8] = []
     /// Centre and radius of what is actually visible, for framing.
     public var centre: SIMD3<Float> = .zero
     public var radius: Float = 1
@@ -269,6 +278,8 @@ public enum SceneRenderer {
                        ? residueColour[r] : 0
                })) == true {
                 state.ribbon = m
+                state.ribbonGeometry = geo
+                state.ribbonResidueColours = residueColour
                 for (key, style) in scene.styles
                 where Style(rawValue: style)?.group == .polymer {
                     guard let sel = atoms(of: key) else { continue }

@@ -1,0 +1,273 @@
+// VectorExport.swift — the cartoon as real vector paths, in a real PDF.
+//
+// `STYLE.md` §8 asks for a hybrid export: "cartoons are vectors". `ExportPlan`
+// has reported `vector: cartoon, label · raster: surface` on every export
+// since Phase 2 — and **there was no PDF writer at all**. The plan announced
+// a layer split that nothing honoured, which is precisely the plausible-wrong
+// answer R2 forbids: a reader had no way to tell the claim from the fact.
+//
+// WHAT IS GENUINELY VECTOR HERE: the cartoon's triangles, the legend's text
+// and its swatches. Surfaces, volumes and impostor spheres stay raster,
+// because they are not polygons — a raymarched surface has no path to emit —
+// and `ExportContent.layer` already says so.
+//
+// DEPTH IS A PAINTER'S SORT, and that is a real limitation, stated rather
+// than hidden: PDF has no depth buffer, so triangles are drawn back to front
+// by centroid. Two triangles that interpenetrate cannot both be right. A
+// ribbon rarely self-intersects at a single sample, so the artefact is small,
+// but it is there and `RenderBudget` is not the place to pretend otherwise.
+import Foundation
+import CoreGraphics
+import CoreText
+import AppKit
+import simd
+import GAWPStyle
+
+public enum VectorExport {
+
+    public enum Failure: Error, CustomStringConvertible {
+        case contextFailed(String)
+        public var description: String {
+            switch self {
+            case .contextFailed(let p): "cannot open a PDF context at \(p)"
+            }
+        }
+    }
+
+    /// One flat-shaded triangle, already in clip space.
+    public struct Facet {
+        public var a: SIMD2<Double>, b: SIMD2<Double>, c: SIMD2<Double>
+        public var depth: Double
+        public var shade: Double
+        public var colour: SIMD3<Double>
+    }
+
+    /// The ribbon shader's own light, repeated here because the vector and
+    /// raster forms of one figure must not be lit differently.
+    ///
+    ///     float3 light = normalize(float3(0.3, 0.5, 1.0));
+    ///     float diffuse = abs(dot(n, light));         // two-sided
+    ///     out.colour = base.rgb * (0.25 + 0.75 * diffuse);
+    static let light = simd_normalize(SIMD3<Double>(0.3, 0.5, 1.0))
+    static let ambient = 0.25
+    static let diffuseWeight = 0.75
+
+    /// Builds the cartoon's facets from the SAME cross-section the GPU mesh
+    /// uses, projected with the SAME view-projection matrix.
+    public static func facets(_ ribbon: RibbonGeometry,
+                       viewProjection: simd_float4x4,
+                       view: simd_float4x4,
+                       style: GAWPStyle.Style = .cartoon,
+                       arrows: Bool = true,
+                       colourFor: (Int32) -> SIMD3<Double>) -> [Facet] {
+        var out: [Facet] = []
+        for segment in ribbon.segments where segment.count >= 2 {
+            var previous: [SIMD3<Float>]?
+            var previousSample: RibbonSample?
+            for i in segment {
+                let sample = ribbon.samples[i]
+                let ring = RibbonMesh.crossSection(sample, style: style,
+                                                          arrows: arrows)
+                defer { previous = ring; previousSample = sample }
+                guard let a = previous, let aS = previousSample else { continue }
+                let colour = colourFor(sample.residueIndex)
+                // Four quads per pair of rings, two triangles each — the same
+                // stitching order as the index buffer.
+                for k in 0..<4 {
+                    let k1 = k, k2 = (k + 1) % 4
+                    add(&out, a[k1], ring[k1], ring[k2], aS, sample,
+                        colour, viewProjection, view)
+                    add(&out, a[k1], ring[k2], a[k2], aS, sample,
+                        colour, viewProjection, view)
+                }
+            }
+        }
+        // BACK TO FRONT. PDF has no depth buffer; this is the whole of the
+        // visibility solution, and it is why interpenetrating geometry is a
+        // stated limitation rather than a bug to be found later.
+        out.sort { $0.depth > $1.depth }
+        return out
+    }
+
+    private static func add(_ out: inout [Facet],
+                            _ p0: SIMD3<Float>, _ p1: SIMD3<Float>,
+                            _ p2: SIMD3<Float>,
+                            _ s0: RibbonSample, _ s1: RibbonSample,
+                            _ colour: SIMD3<Double>,
+                            _ vp: simd_float4x4, _ view: simd_float4x4) {
+        func project(_ p: SIMD3<Float>) -> (SIMD2<Double>, Double)? {
+            let clip = vp * SIMD4<Float>(p, 1)
+            guard clip.w > 0 else { return nil }
+            let ndc = SIMD3<Float>(clip.x, clip.y, clip.z) / clip.w
+            return (SIMD2<Double>(Double(ndc.x), Double(ndc.y)),
+                    Double(clip.w))
+        }
+        guard let (a, da) = project(p0), let (b, db) = project(p1),
+              let (c, dc) = project(p2) else { return }
+
+        // BACK FACES ARE CULLED, and this is not cosmetic.
+        //
+        // The ribbon is a closed, opaque box section, so its inside faces are
+        // never visible — but a painter's sort does not know that, and it was
+        // drawing them over the top faces wherever a centroid happened to be
+        // nearer. The result was a dark stipple running the length of every
+        // helix and strand: the inside of the tube, showing through.
+        //
+        // Culled by SCREEN-SPACE WINDING rather than by a world normal,
+        // because the winding is what the projection actually produced and
+        // needs no assumption about which way `cross(e1, e2)` points.
+        let area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)
+        guard area > 0 else { return }
+
+        // The facet's own geometric normal, in view space, so the shading
+        // follows the surface rather than the sample's stored normal — a flat
+        // triangle lit by a smooth normal shows its edges.
+        let e1 = SIMD3<Double>(Double(p1.x - p0.x), Double(p1.y - p0.y),
+                               Double(p1.z - p0.z))
+        let e2 = SIMD3<Double>(Double(p2.x - p0.x), Double(p2.y - p0.y),
+                               Double(p2.z - p0.z))
+        let world = simd_cross(e1, e2)
+        guard simd_length(world) > 0 else { return }
+        let n4 = view * SIMD4<Float>(Float(world.x), Float(world.y),
+                                     Float(world.z), 0)
+        let n = simd_normalize(SIMD3<Double>(Double(n4.x), Double(n4.y),
+                                             Double(n4.z)))
+        let diffuse = abs(simd_dot(n, light))
+        _ = (s0, s1)
+        out.append(Facet(a: a, b: b, c: c, depth: (da + db + dc) / 3,
+                         shade: ambient + diffuseWeight * diffuse,
+                         colour: colour))
+    }
+
+    /// Writes a hybrid PDF: a raster image for what cannot be a path, vector
+    /// paths for the cartoon, and vector text for the legend.
+    ///
+    /// Sized in POINTS, from the preset's millimetres — a PDF has no dpi, and
+    /// a figure laid out in pixels is the thing journals reject.
+    public static func writePDF(raster: [UInt8]?, rasterWidth: Int,
+                                rasterHeight: Int,
+                                facets: [Facet],
+                                legend: Legend?,
+                                widthMillimetres: Double,
+                                heightMillimetres: Double,
+                                provenance: FigureProvenance?,
+                                to path: String) throws {
+        let pointsPerMillimetre = 72.0 / 25.4
+        let w = widthMillimetres * pointsPerMillimetre
+        let h = heightMillimetres * pointsPerMillimetre
+        var box = CGRect(x: 0, y: 0, width: w, height: h)
+
+        // The script, in the PDF's own metadata. A PDF keyword tolerates 127
+        // characters where a PNG tolerates 79, which is why
+        // `FigureContainer.maximumKeyLength` distinguishes them.
+        var info: [CFString: Any] = [:]
+        if let provenance {
+            for (key, value) in provenance.entries()
+            where key == FigureProvenance.Key.summary.rawValue {
+                info[kCGPDFContextSubject] = value
+            }
+            info[kCGPDFContextKeywords] = provenance.script
+            info[kCGPDFContextCreator] = provenance.application
+        }
+        guard let ctx = CGContext(URL(fileURLWithPath: path) as CFURL,
+                                  mediaBox: &box,
+                                  info as CFDictionary) else {
+            throw Failure.contextFailed(path)
+        }
+        ctx.beginPDFPage(nil)
+
+        // Journals want white, and §7 makes the ground the FIGURE's property.
+        ctx.setFillColor(gray: 1, alpha: 1)
+        ctx.fill(box)
+
+        // RASTER FIRST, because it is the backdrop the vectors sit on: a
+        // surface drawn over its own cartoon would hide it.
+        if let raster, rasterWidth > 0, rasterHeight > 0 {
+            if let image = cgImage(raster, rasterWidth, rasterHeight) {
+                ctx.draw(image, in: box)
+            }
+        }
+
+        for f in facets {
+            ctx.beginPath()
+            ctx.move(to: point(f.a, box))
+            ctx.addLine(to: point(f.b, box))
+            ctx.addLine(to: point(f.c, box))
+            ctx.closePath()
+            let c = f.colour * f.shade
+            ctx.setFillColor(red: c.x, green: c.y, blue: c.z, alpha: 1)
+            // Stroked with the fill colour as well as filled: adjacent
+            // triangles otherwise leave hairline seams where the rasteriser
+            // rounds their shared edge to different pixels, and a cartoon
+            // stippled with white threads is the most obvious way for a
+            // vector export to look worse than the raster it replaced.
+            ctx.setStrokeColor(red: c.x, green: c.y, blue: c.z, alpha: 1)
+            ctx.setLineWidth(0.15)
+            ctx.drawPath(using: .fillStroke)
+        }
+
+        if let legend { drawLegend(legend, in: ctx, box: box) }
+
+        ctx.endPDFPage()
+        ctx.closePDF()
+    }
+
+    static func point(_ ndc: SIMD2<Double>, _ box: CGRect) -> CGPoint {
+        CGPoint(x: (ndc.x * 0.5 + 0.5) * box.width,
+                y: (ndc.y * 0.5 + 0.5) * box.height)
+    }
+
+    static func cgImage(_ rgba: [UInt8], _ w: Int, _ h: Int) -> CGImage? {
+        guard rgba.count >= w * h * 4 else { return nil }
+        let space = CGColorSpaceCreateDeviceRGB()
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData) else {
+            return nil
+        }
+        return CGImage(width: w, height: h, bitsPerComponent: 8,
+                       bitsPerPixel: 32, bytesPerRow: w * 4,
+                       space: space,
+                       bitmapInfo: CGBitmapInfo(
+                           rawValue: CGImageAlphaInfo.premultipliedLast
+                               .rawValue),
+                       provider: provider, decode: nil,
+                       shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    /// The legend as VECTOR text and vector swatches.
+    ///
+    /// Text is what suffers most from rasterisation in print — a 7 pt label
+    /// at 300 dpi is 29 pixels tall, and §8's minimum legible type exists
+    /// because that is already marginal. In a PDF it is resolution-
+    /// independent.
+    ///
+    /// **The first version invented its own spacing and put the labels on top
+    /// of their own swatches.** The raster legend had measured its text since
+    /// the day it was written; I had not looked. It now uses the same layout
+    /// and the same painting code, at 72 dpi so the "pixels" are points.
+    static func drawLegend(_ legend: Legend, in ctx: CGContext, box: CGRect) {
+        guard let l = LegendRenderer.layout(
+            legend, width: Int(box.width), height: Int(box.height),
+            points: 7, dpi: 72) else { return }
+        LegendRenderer.paint(legend, in: ctx, x: l.x, y: l.y,
+                             chipWidth: l.chipWidth, chipHeight: l.chipHeight,
+                             gap: l.gap, rowHeight: l.rowHeight,
+                             swatch: l.swatch, font: l.font,
+                             titleFont: l.titleFont,
+                             ink: 0.12, dark: false)
+    }
+
+    static func draw(_ text: String, at p: CGPoint, size: Double,
+                     in ctx: CGContext) {
+        // CoreText, so the glyphs are real outlines in the PDF rather than a
+        // bitmap of them. `CGContext.show` with a bitmap font would defeat the
+        // entire point of a vector layer.
+        let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
+        let attributed = NSAttributedString(
+            string: text,
+            attributes: [.font: font,
+                         .foregroundColor: CGColor(gray: 0, alpha: 1)])
+        let line = CTLineCreateWithAttributedString(attributed)
+        ctx.textPosition = p
+        CTLineDraw(line, ctx)
+    }
+}
