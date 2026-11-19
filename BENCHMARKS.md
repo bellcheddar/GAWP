@@ -5253,3 +5253,24 @@ That was the **fifth** imprecise source scan today. The first version of this
 one scanned backwards for a gate that lives in a different function. Each time
 the lesson is the same: assert the invariant, not a textual neighbourhood of
 it.
+
+### 2026-11-18 — `in orange` rendered grey
+
+Surfacing 2RH1's ligand to check that selections are honoured turned up a
+different bug: **`show the ligand as surface in orange` rendered grey.**
+
+The colour came from `colours.first` — the palette index of the **first atom in
+the structure**, which for any selection that is not the whole molecule is an
+atom that was never surfaced and so never coloured. Asked for one colour, given
+another, with nothing to say so.
+
+In a figure this is the wrong answer nobody checks, because the shape is right
+and only the colour is wrong — **and the colour is what the caption refers to.**
+
+The app already had the careful form and the CLI the naive one, so the same
+script produced different figures depending on which drew it, and the CLI is
+the one that writes the file that goes into the paper. Both are asserted now,
+together, for that reason.
+
+Selections themselves were fine: 167 of 3,804 atoms surfaced in 0.08 s, as five
+separate het groups — which is what 2RH1 has.

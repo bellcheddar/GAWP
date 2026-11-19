@@ -828,9 +828,20 @@ do {
         if Style(rawValue: styleWord) == .surface
             || Style(rawValue: styleWord) == .mesh {
             let t0 = Date()
+            // THE COLOUR OF A SURFACED ATOM, not of atom zero.
+            //
+            // `colours.first` is the palette index of the first atom in the
+            // structure, which is usually NOT in the selection — so
+            // `show the ligand as surface in orange` rendered grey, silently.
+            // Asked for one colour, given another, with nothing to say so: a
+            // plausible wrong answer, and in a figure the one nobody checks
+            // because the shape is right.
+            let surfaced = (0..<attrs.atomCount).filter(selection.contains)
+            let surfaceColour = surfaced.first { colours[$0] != 0 }
+                .map { colours[$0] } ?? 0
             let mesh = SurfaceBuilder.mesh(
-                for: structure, atoms: (0..<attrs.atomCount).filter(selection.contains),
-                colourFor: { _ in colours.first ?? 0 })
+                for: structure, atoms: surfaced,
+                colourFor: { _ in surfaceColour })
             if mesh.vertexCount > 0,
                let m = try? RibbonMesh(device: renderer.device),
                m.upload(vertices: mesh.vertices, indices: mesh.indices) {
