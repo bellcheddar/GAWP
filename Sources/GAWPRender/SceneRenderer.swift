@@ -354,10 +354,29 @@ public enum SceneRenderer {
         }
 
         // POLYMER styles — all five, not just cartoon.
-        let polymerStyle: Style? = scene.styles.values.compactMap {
-            guard let st = Style(rawValue: $0) else { return nil }
-            return st.group == .polymer ? st : nil
-        }.first
+        // THE LAST POLYMER STYLE THE SCRIPT ASKED FOR.
+        //
+        // This read `scene.styles.values.first` — **dictionary iteration
+        // order**, which Swift does not guarantee between processes because
+        // it seeds its hasher per run. Which style a two-style script got was
+        // therefore not guaranteed to be the same twice, in a tool whose
+        // entire premise is that a script reproduces a figure.
+        //
+        // I could not make it vary in five runs. The dependency is still
+        // wrong, and script order is also the CORRECT semantics: a script is
+        // read top to bottom, so a later statement beats an earlier one —
+        // which is what makes `show both as spheres` override the default
+        // `show the protein as cartoon` that the loader emitted before it.
+        var polymerStyle: Style?
+        for line in scene.script.reversed() {
+            guard let st = try? Canon.parse(line), st.verb == .show,
+                  let name = st.modifiers
+                      .first(where: { $0.kind == .asStyle })?.operands.first,
+                  let style = Style(rawValue: name),
+                  style.group == .polymer else { continue }
+            polymerStyle = style
+            break
+        }
         if let polymerStyle, surfaceKeys.isEmpty {
             let geo = RibbonBuilder.build(structure)
             // A RESIDUE INDEX, NOT AN ATOM INDEX.

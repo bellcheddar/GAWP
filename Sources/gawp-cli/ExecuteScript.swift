@@ -108,11 +108,35 @@ func executeScript(_ script: Script, to outPath: String,
             // absolute that nothing changes without one, and a later line in
             // the user's own script simply overrides them, which is exactly
             // how a default should behave.
+            // §5's DEFAULTS ARE FOR A SCRIPT THAT SAYS NOTHING.
+            //
+            // They were emitted on every load, so a script saying `show both
+            // as spheres` also carried `show the protein as cartoon` from the
+            // loader — and the cartoon won, suppressing the atoms. The script
+            // asked for spheres and got a cartoon, with both lines present
+            // and no indication which had taken effect.
+            //
+            // ONLY THE STYLE YIELDS, not the whole default block.
+            //
+            // Skipping every default when a script stated a style also
+            // skipped the default COLOUR — so a two-chain structure lost its
+            // `colour the protein by chain` and the figure lost its chain
+            // legend. The audit caught it immediately, which is what an
+            // acceptance check that runs a command is for.
+            //
+            // Checked across the WHOLE script rather than the statements seen
+            // so far, because `load` comes first and the style comes after.
+            let scriptStatesAStyle = script.statements.contains { st in
+                st.verb == .show
+                    && st.modifiers.contains { $0.kind == .asStyle }
+            }
             if let s = loaded {
                 for line in Defaults.scriptLines(
                     chainCount: LoadDefaults.polymerChainCount(s),
                     isPredicted: LoadDefaults.looksPredicted(s),
                     subject: LoadDefaults.polymerSubject(s)) {
+                    // The default STYLE is what an explicit style replaces.
+                    if scriptStatesAStyle, line.hasPrefix("show ") { continue }
                     guard let parsed = try? Canon.parse(line) else { continue }
                     scene.apply(parsed)
                     print("default   \(line)")

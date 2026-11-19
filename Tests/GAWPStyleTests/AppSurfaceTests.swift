@@ -817,7 +817,12 @@ struct CartoonTests {
         // passed `.cartoon` regardless.
         #expect(src.contains("style: polymerStyle"),
                 "the ribbon is always built as a cartoon")
-        #expect(src.contains("st.group == .polymer"),
+        // The scan now walks the script in reverse to find the LAST polymer
+        // style — dictionary order is not guaranteed between processes, and a
+        // script is read top to bottom — so the group check reads `style`
+        // rather than `st`. What this asserts is unchanged: the ribbon path
+        // is chosen by a style's GROUP, not by matching `cartoon`.
+        #expect(src.contains("style.group == .polymer"),
                 "only cartoon reaches the ribbon path")
     }
 

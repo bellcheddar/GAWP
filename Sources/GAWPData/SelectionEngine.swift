@@ -285,8 +285,25 @@ public struct SelectionEngine {
             // case here.
             return s.selection { _ in true }
 
+        // `both` — §12.2's `show both as cartoon`.
+        //
+        // A session-level noun, but one with an answer HERE: each member is
+        // rendered in turn, so `both` means "this one as well" during every
+        // member's build. Resolving it to all of this structure gives exactly
+        // the figure the line describes, without the renderer needing to know
+        // what "both" means.
+        //
+        // It stays an error with fewer than two members, because `show both`
+        // in a one-structure script is a mistake the user wants to hear
+        // about — they loaded one thing and asked for two.
+        case .both:
+            guard let peers, peers.names.count >= 2 else {
+                throw SelectionError.unsupportedEntity(entity.canonical)
+            }
+            return Selection.all(universe: s.atomCount)
+
         // Session-level nouns: these name structures, not parts of one.
-        case .structures, .predictions, .frames, .seeds, .classes, .both:
+        case .structures, .predictions, .frames, .seeds, .classes:
             throw SelectionError.unsupportedEntity(entity.canonical)
         }
     }

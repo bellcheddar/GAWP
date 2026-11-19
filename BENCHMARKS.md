@@ -7820,3 +7820,42 @@ Proved by compositing two structures that genuinely differ — ubiquitin grey an
 crambin red, sitting apart at their own coordinates, both in one figure.
 
 999 tests green; `ci.sh` green; 29 acceptance checks.
+
+## 2026-11-19 — `show both as spheres` drew a cartoon
+
+Three faults in one line of §12.2.
+
+**`both` threw.** It was grouped with the session-level nouns GAWP cannot
+resolve — `structures`, `predictions`, `frames` — and that is right for a
+one-structure script. In a two-structure session it has an answer: each member
+is rendered in turn, so `both` means *"this one as well"* during every build.
+It stays an error with fewer than two members, because `show both` in a
+one-structure script is a mistake the user wants to hear about.
+
+**The polymer style came from dictionary order.** `scene.styles.values.first`
+— and Swift seeds its hasher per process, so which style a two-style script got
+was not guaranteed to be the same twice, in a tool whose entire premise is that
+a script reproduces a figure. **I could not make it vary in five runs.** The
+dependency is wrong regardless, and script order is also the correct
+semantics: a script is read top to bottom, so a later statement beats an
+earlier one.
+
+**And §5's defaults overrode the style the script stated.** They were emitted
+on every load, so a script saying `show both as spheres` also carried
+`show the protein as cartoon` from the loader — and the cartoon won,
+suppressing the atoms. The script asked for spheres and got a cartoon, with
+both lines present and nothing to say which had taken effect.
+
+#### The audit caught my fix being too broad
+
+Skipping the whole default block also skipped the default **colour**, so a
+two-chain structure lost `colour the protein by chain` and the figure lost its
+chain legend. `phase4-audit.sh` went from 29 passing to 28 the moment I
+rebuilt — which is what an acceptance check that runs a command is for, as
+against one that inspects a type.
+
+Only the default *style* yields now. Both figures are right: `show both as
+spheres` draws spheres, and a script that states no style still gets its
+legend.
+
+999 tests green; `ci.sh` green; 29 acceptance checks.
