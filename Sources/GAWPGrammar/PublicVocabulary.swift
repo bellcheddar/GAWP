@@ -22,6 +22,9 @@ public enum GrammarVocabulary {
     /// selection.
     public static var decorations: Set<String> { Vocab.decorations }
 
+    /// STYLE.md §8's journal presets, for `export as a <preset>`.
+    public static var journalPresets: [String] { Vocab.journalPresets }
+
     /// Whether a word is a pronoun (GRAMMAR.md §5.3). Needed outside the
     /// grammar module because the Script workspace has to know which lines
     /// depend on their predecessor and so cannot be freely reordered.

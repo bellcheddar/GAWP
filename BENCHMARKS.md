@@ -9399,3 +9399,74 @@ directions — a note on every load would be noise, and noise is how a reader
 learns to skip the line that matters.
 
 1,082 tests green; `ci.sh` green; 66 Phase 4 and 40 Phase 1–3 checks.
+
+## 2026-11-19 — Four export examples, none of which parsed
+
+The systematic R1 check I had not done: extract every backticked statement
+from all eleven spec files and parse it. 391 candidates, 25 real failures once
+grammar productions, PyMOL comparisons and deliberate error examples
+(`show the protein as banana`) were set aside.
+
+**STYLE.md §8 writes four export forms in one fenced block, and none of them
+parsed:**
+
+```
+export as a Nature single column      # 89 mm, 300 dpi min, 600 for line art
+export as a Cell double column
+export as a slide                     # 16:9
+export as a poster
+```
+
+`error: Expected a format, found "a"`.
+
+All twelve presets existed, with raw values spelled **exactly** as §8 spells
+them, and `gawp-cli --export nature-single-column` has used them since Phase
+4. Reachable from a command-line flag and from no script — the seventh time
+today that has been the finding, and the first where it cost four spec
+examples at once.
+
+#### Then four parsed and eight did not
+
+`matchPhrase` compares `token.lower` against the phrase AS GIVEN, so
+"Nature single column" could never match, while `slide` and `poster` — lower
+case already — worked. **A single hand-checked example would have missed
+that**; I only saw it because I ran all twelve.
+
+#### And `as a eLife` is not English
+
+The canonical form is the artefact §1 calls the record, so it has to read
+correctly. The vowel rule happens to be right for all twelve: an eLife, an
+ACS, an IUCr; a Nature, a Cell, a PNAS, a Science, a slide, a poster, a
+thesis.
+
+#### The refusal that went false as soon as it worked
+
+`--out` without `--export` refuses, deliberately, because the preset decides
+the physical size of a figure someone will submit. The moment the script could
+state its own preset, that refusal was false in exactly the case it mattered —
+the script HAD given one. §1 makes the script the state, so the script wins
+and the flag is the override, which announces itself when it overrides.
+
+```
+Nature single column   89 mm · 300 dpi · 1051 px
+Cell double column    174 mm · 300 dpi · 2055 px
+slide                 254 mm · 150 dpi · 1500 px
+poster                841 mm · 150 dpi · 4967 px
+```
+
+89 mm matches §8's own comment; 841 mm is A0 width.
+
+#### A check that depended on who won a race
+
+Adding that script pre-parse made all four fixture scripts "stop parsing".
+They parsed perfectly: `$G … | head -1 | grep -q` was returning **141** —
+SIGPIPE, because `head` closes the pipe while the tool is still writing, and
+`set -o pipefail` reports it. A little extra work before the first line
+changed who won the race.
+
+**A check that depends on a race is worse than no check**: it fails for
+reasons unrelated to what it tests, and the next person to see it red goes
+looking in the wrong place. Captured to a variable now, and the other audit
+pipelines swept for the same shape.
+
+1,082 tests green; `ci.sh` green; 66 Phase 4 and 40 Phase 1–3 checks.

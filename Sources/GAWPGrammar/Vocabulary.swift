@@ -235,6 +235,20 @@ enum Vocab {
     /// exists so an UNrecognised word can be refused instead of becoming a
     /// silent no-op, and it lives here rather than in the executor because
     /// it is a fact about the language.
+    /// STYLE.md §8's shipping set, spelled as §8 spells it.
+    ///
+    /// Held here rather than read from `ExportPreset`, because GAWPGrammar
+    /// must not depend on GAWPStyle — and asserted equal to that enum by a
+    /// test, so the two cannot drift. A preset the grammar can say but the
+    /// exporter cannot honour would be worse than one it cannot say.
+    static let journalPresets: [String] = [
+        "Nature single column", "Nature double column",
+        "Science single column", "Cell single column",
+        "Cell double column", "PNAS single column",
+        "eLife single column", "ACS single column",
+        "IUCr single column", "slide", "poster", "thesis",
+    ]
+
     static let decorations: Set<String> = [
         "outlines", "hydrogens", "labels", "arrows", "sidechains",
         "shadows", "carve", "carbons", "probe",

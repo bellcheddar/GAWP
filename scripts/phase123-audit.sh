@@ -341,7 +341,19 @@ check 1.4  "hide reports how many atoms it hid" "water → 0 atoms" \
 # a NOT FOUND line rather than pretending, which is the other thing.
 for f in fixtures/*.gawp; do
   n=$(basename "$f" .gawp)
-  if $G run "$f" --dry-run 2>&1 | head -1 | grep -q "^ok —"; then
+  # CAPTURED, THEN MATCHED — never piped through `head`.
+  #
+  # `$G … | head -1 | grep -q` returned 141 under `set -o pipefail`: SIGPIPE,
+  # because `head` closes the pipe while the tool is still writing. It is a
+  # RACE, and it began failing when an unrelated change added a little work
+  # before the first line was printed. All four fixtures "stopped parsing"
+  # while parsing perfectly.
+  #
+  # A check that depends on who wins a race is worse than no check: it fails
+  # for reasons that have nothing to do with what it tests, and the next
+  # person to see it red will go looking in the wrong place.
+  out=$($G run "$f" --dry-run 2>&1 || true)
+  if printf '%s' "$out" | head -1 | grep -q "^ok —"; then
     printf '  %-5s ✔ %s\n' 1.5 "$n parses"; pass=$((pass+1))
   else
     printf '  %-5s ✘ %s\n' 1.5 "$n does not parse"; fail=$((fail+1))

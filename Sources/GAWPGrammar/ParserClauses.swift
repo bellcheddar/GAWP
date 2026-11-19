@@ -377,6 +377,31 @@ extension Parser {
                     let name = try consumeName()
                     out.append(Modifier(kind: .asName, canonical: "as \(name)",
                                         operands: [name]))
+                } else if verb == .export, let preset = matchJournalPreset() {
+                    // `export as a Nature single column` — STYLE.md §8 writes
+                    // FOUR of these in a fenced block and NONE of them
+                    // parsed: "Expected a format, found a".
+                    //
+                    // The presets existed the whole time. All twelve are in
+                    // `ExportPreset`, with raw values spelled exactly as §8
+                    // spells them, and `gawp-cli --export nature-single-column`
+                    // has used them since Phase 4. Reachable from a command
+                    // line FLAG and from no script — the seventh time today
+                    // that has been the finding, and the first where it cost
+                    // four spec examples at once.
+                    // `a` OR `an`, BY THE PRESET'S OWN FIRST SOUND.
+                    //
+                    // `export as an eLife single column` canonicalised to
+                    // "as a eLife single column", which is wrong English in
+                    // the one artefact §1 calls the record. The vowel rule
+                    // happens to be right for all twelve: an eLife, an ACS,
+                    // an IUCr; a Nature, a Cell, a PNAS, a Science, a slide,
+                    // a poster, a thesis.
+                    let vowel = "aeiouAEIOU".contains(preset.first ?? "x")
+                    out.append(Modifier(
+                        kind: .asName,
+                        canonical: "as \(vowel ? "an" : "a") \(preset)",
+                        operands: [preset]))
                 } else if verb == .export, let f = matchFormat() {
                     // §4: `export [at WxH] [as FORMAT]`. The clause was
                     // specified and unparsed — `as` always meant a style, so
@@ -576,6 +601,35 @@ extension Parser {
         return Modifier(kind: .withDecoration,
                         canonical: "with \(colour) \(dec)",
                         operands: [colour, dec])
+    }
+
+    /// A journal preset after `as a`, per STYLE.md §8.
+    ///
+    /// Longest-first, because "Nature single column" must be tried before
+    /// "Nature" would match anything — and because `slide` and `poster` are
+    /// single words that must not shadow the two-word forms.
+    mutating func matchJournalPreset() -> String? {
+        let save = i
+        guard isWord("a") || isWord("an") else { return nil }
+        i += 1
+        // MATCHED IN LOWER CASE, RETURNED IN THE SPEC'S CASE.
+        //
+        // `matchPhrase` compares `token.lower` against the phrase AS GIVEN,
+        // so "Nature single column" could never match — while `slide` and
+        // `poster`, being lower case already, worked. Four presets parsed
+        // and eight did not, which is exactly the kind of half-working that
+        // a single hand-checked example would have missed.
+        let canonical = GrammarVocabulary.journalPresets
+        var lowerToCanonical: [String: String] = [:]
+        for n in canonical { lowerToCanonical[n.lowercased()] = n }
+        if let hit = matchPhrase(Array(lowerToCanonical.keys)) {
+            // The §8 spelling, not the user's: a canonical form that echoed
+            // the input's capitals would make two scripts differ over
+            // nothing.
+            return lowerToCanonical[hit] ?? hit
+        }
+        i = save
+        return nil
     }
 
     /// Figure formats for `export [at WxH] [as FORMAT]`.

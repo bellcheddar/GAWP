@@ -193,7 +193,27 @@ do {
         // the physical size and dpi of a figure someone will submit — picking
         // one for them is exactly the kind of invisible decision §8 exists to
         // stop.
-        if rest.contains("--out"), !rest.contains("--export") {
+        // THE SCRIPT MAY NAME THE PRESET ITSELF.
+        //
+        // STYLE.md §8 writes `export as a Nature single column`, and once
+        // that parsed, this refusal became false in exactly the case it
+        // mattered: the script HAD given a preset and the message said none
+        // was given. §1 makes the script the state, so the script's own
+        // statement wins and `--export` is the override.
+        var scriptPreset: String?
+        if let text = try? String(contentsOfFile: path, encoding: .utf8),
+           let parsed = try? Script.parse(text) {
+            for st in parsed.statements where st.verb == .export {
+                if let m = st.modifiers.first(where: {
+                    $0.kind == .asName
+                        && GrammarVocabulary.journalPresets.contains(
+                            $0.operands.first ?? "") }) {
+                    scriptPreset = m.operands.first
+                }
+            }
+        }
+        if rest.contains("--out"), !rest.contains("--export"),
+           scriptPreset == nil {
             print("""
                 --out names a file but no --export preset was given, so there \
                 is nothing to write it from.
@@ -207,12 +227,39 @@ do {
             exit(2)
         }
 
-        if let i = rest.firstIndex(of: "--export") {
-            guard i + 1 < rest.count,
+        // The flag overrides the script, and says so when it does — a
+        // figure exported at a size its own script does not state would be
+        // the §8 invisible decision in reverse.
+        // `rest` is a `let`, so the preset is spliced into a local copy
+        // rather than mutated in place.
+        var args = rest
+        if let p = scriptPreset {
+            if rest.contains("--export") {
+                print("export    the script says `as a \(p)` and --export "
+                      + "overrides it; the flag wins", to: &stdErr)
+            } else {
+                args.append("--export")
+                args.append(p)
+            }
+        }
+
+        if let i = args.firstIndex(of: "--export") {
+            // `args` THROUGHOUT, not `rest`. I appended the script's preset
+            // to a local copy and then matched against the original, so the
+            // preset was found by index and read from the wrong array —
+            // which is how the end-to-end test produced nothing at all while
+            // every parse test passed.
+            //
+            // The preset from a script is spelled as §8 spells it ("Nature
+            // single column") and the flag form is hyphenated
+            // ("nature-single-column"), so both spellings are accepted here.
+            let wanted = args[i + 1].lowercased()
+                .replacingOccurrences(of: " ", with: "-")
+            guard i + 1 < args.count,
                   let preset = JournalPreset.allCases.first(where: {
                       $0.rawValue.lowercased()
                           .replacingOccurrences(of: " ", with: "-")
-                          .hasPrefix(rest[i + 1].lowercased())
+                          .hasPrefix(wanted)
                   })
             else {
                 let names = JournalPreset.allCases.map {
