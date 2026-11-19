@@ -163,11 +163,46 @@ public enum RibbonShaders {
 
     vertex RibbonOut ribbon_vertex(
         uint vid                            [[vertex_id]],
+        uint iid                            [[instance_id]],
         const device RibbonVertex *verts    [[buffer(0)]],
-        constant CameraUniforms &cam        [[buffer(3)]])
+        constant CameraUniforms &cam        [[buffer(3)]],
+        const device float *instances       [[buffer(4)]])
     {
         RibbonOut out;
         RibbonVertex v = verts[vid];
+
+        // THE BIOLOGICAL ASSEMBLY APPLIES TO THE CARTOON TOO.
+        //
+        // The impostor pass was instanced and this was not, so haemoglobin's
+        // tetramer rendered as the αβ dimer: the assembly was detected, the
+        // transforms reached the GPU, and the ribbon ignored them. A figure
+        // showing half a molecule is the worst kind of wrong, because nothing
+        // about it looks broken.
+        //
+        // Row-major 3x4 per instance, as `InstanceTransforms` packs it.
+        uint base = iid * 12;
+        float3 p = v.positionColour.xyz;
+        float3 n = v.normal.xyz;
+        float3 tp = float3(
+            instances[base + 0] * p.x + instances[base + 1] * p.y
+          + instances[base + 2] * p.z + instances[base + 3],
+            instances[base + 4] * p.x + instances[base + 5] * p.y
+          + instances[base + 6] * p.z + instances[base + 7],
+            instances[base + 8] * p.x + instances[base + 9] * p.y
+          + instances[base + 10] * p.z + instances[base + 11]);
+        // The normal takes the ROTATION only. Including the translation would
+        // send every normal off towards the origin of the operator, and the
+        // copy would shade as though lit from somewhere else entirely.
+        float3 tn = float3(
+            instances[base + 0] * n.x + instances[base + 1] * n.y
+          + instances[base + 2] * n.z,
+            instances[base + 4] * n.x + instances[base + 5] * n.y
+          + instances[base + 6] * n.z,
+            instances[base + 8] * n.x + instances[base + 9] * n.y
+          + instances[base + 10] * n.z);
+
+        v.positionColour.xyz = tp;
+        v.normal.xyz = tn;
         out.position = cam.viewProjection * float4(v.positionColour.xyz, 1.0);
         // Normals transform by the view matrix's rotation. The view matrix here
         // is a rigid transform, so its upper 3x3 is orthonormal and the inverse

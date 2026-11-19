@@ -5929,3 +5929,44 @@ the other — which this project has already paid for once, when a surface was
 orange in the app and grey in the exported file.
 
 846 tests green; `ci.sh` green.
+
+## 2026-11-18 — Haemoglobin rendered as a dimer
+
+Committing a multimeric fixture immediately found what no monomer could.
+
+1HHO's assembly 1 generates the **α₂β₂ tetramer** from the αβ dimer by a
+two-fold. The assembly was detected — `assembly 2 copies (2 distinct
+operations)` — the transforms reached the GPU, and **the cartoon rendered the
+dimer.**
+
+The impostor pass was instanced. The ribbon pass was not, and the bond pass
+multiplied by `bonds.bondCount` alone rather than by the copies. So a cartoon
+of any multimeric assembly showed the asymmetric unit, and a sticks view showed
+one copy's bonds.
+
+**A figure showing half a molecule is the worst kind of wrong, because nothing
+about it looks broken.** It is a perfectly good picture of the wrong thing, and
+for haemoglobin specifically it is a picture that misses the entire point: the
+tetramer is where cooperativity lives.
+
+`figures/g4_1hho_asymmetric_unit.png` against
+`figures/g4_1hho_assembly_tetramer.png` — two globin folds and two haems
+become four and four.
+
+The instanced normal takes the **rotation only**. Including the translation
+would send every normal off towards the operator's origin and the second dimer
+would shade as though lit from somewhere else — which reads as a lighting bug
+and is a transform bug. A monomer takes the same path with an identity uniform,
+so the common case is not a separate branch that can rot.
+
+#### The fixture gap was the finding
+
+Every other committed structure is a monomer whose assembly is the identity.
+That is why `AssemblyExpander` sat uncalled since Phase 1 **and** why the
+half-instanced renderer went unnoticed: **the one class of file that would
+expose either is the one class that was not in the fixture set.**
+
+1HHO is 304 KB, fetched through the audited path with its ledger entry, and
+`ci.sh` now renders it every run and fails if the assembly is not built.
+
+850 tests green; `ci.sh` green.

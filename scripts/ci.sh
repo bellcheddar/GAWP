@@ -83,6 +83,20 @@ test -s /tmp/gawp-ci-pt.png || { echo "no traced figure"; exit 1; }
   /tmp/gawp-ci-pt-dn.png --samples 8 --bounces 3 --denoise
 test -s /tmp/gawp-ci-pt-dn.png || { echo "no denoised figure"; exit 1; }
 # TASK 4.3 — a raymarched density isosurface, contour as a uniform.
+# A REAL MULTIMERIC ASSEMBLY. Every other fixture is a monomer whose assembly
+# is the identity, so until 1HHO was committed nothing could catch a pass that
+# ignored the assembly transforms — and the cartoon pass did.
+echo "── assembly ──"
+cat > /tmp/gawp-ci-hb.gawp <<'SCRIPT'
+load 1hho
+hide water
+show the protein as cartoon
+colour the protein by chain
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-hb.gawp --export nature-single \
+  --out /tmp/gawp-ci-hb.png | grep -q "assembly  2 copies" \
+  || { echo "the biological assembly was not built"; exit 1; }
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5

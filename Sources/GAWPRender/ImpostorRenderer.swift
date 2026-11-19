@@ -622,8 +622,11 @@ public final class ImpostorRenderer {
             enc.setFragmentBytes(&uniforms,
                                  length: MemoryLayout<CameraUniforms>.stride, index: 3)
             enc.setFragmentTexture(palette, index: 0)
+            // Bonds × assembly copies, for the same reason the ribbon needs
+            // it: a sticks view of a tetramer was showing one copy's bonds.
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0,
-                               vertexCount: 4, instanceCount: bonds.bondCount)
+                               vertexCount: 4,
+                               instanceCount: bonds.bondCount * instanceCount)
         }
         if let ribbon, let vb = ribbon.vertices, let ib = ribbon.indices,
            ribbon.indexCount > 0 {
@@ -631,10 +634,19 @@ public final class ImpostorRenderer {
             enc.setVertexBuffer(vb, offset: 0, index: 0)
             enc.setVertexBytes(&uniforms,
                                length: MemoryLayout<CameraUniforms>.stride, index: 3)
+            if let instances {
+                enc.setVertexBuffer(instances.buffer, offset: 0, index: 4)
+            } else {
+                // The identity, so the shader needs no branch and a
+                // single-copy structure takes the same path as an assembly.
+                var identity: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
+                enc.setVertexBytes(&identity, length: 48, index: 4)
+            }
             enc.setFragmentTexture(palette, index: 0)
             enc.drawIndexedPrimitives(type: .triangle, indexCount: ribbon.indexCount,
                                       indexType: .uint32, indexBuffer: ib,
-                                      indexBufferOffset: 0)
+                                      indexBufferOffset: 0,
+                                      instanceCount: instanceCount)
         }
     }
 

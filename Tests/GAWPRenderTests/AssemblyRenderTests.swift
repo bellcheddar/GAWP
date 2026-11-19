@@ -101,3 +101,95 @@ struct AssemblyRenderTests {
                           encoding: .utf8)
     }
 }
+
+@Suite("Every pass honours the assembly")
+struct AssemblyInstancingTests {
+
+    /// **The impostor pass was instanced and the ribbon was not.**
+    ///
+    /// Haemoglobin's tetramer rendered as the αβ dimer: the assembly was
+    /// detected, the transforms reached the GPU, and the cartoon ignored
+    /// them. A figure showing half a molecule is the worst kind of wrong,
+    /// because nothing about it looks broken — it is a perfectly good picture
+    /// of the wrong thing.
+    @Test("the ribbon and the bonds are instanced too")
+    func allPassesInstanced() throws {
+        let renderer = try AssemblyInstancingTests.code(
+            "Sources/GAWPRender/ImpostorRenderer.swift")
+        // Ribbon: drawIndexedPrimitives must carry an instanceCount.
+        #expect(renderer.contains("indexBufferOffset: 0,\n"
+                                  + "                                      "
+                                  + "instanceCount: instanceCount)"),
+                "the cartoon draws one copy of an assembly")
+        // Bonds: bondCount × copies, not bondCount alone.
+        #expect(renderer.contains("instanceCount: bonds.bondCount * instanceCount"),
+                "sticks draw one copy of an assembly")
+
+        let mesh = try AssemblyInstancingTests.code(
+            "Sources/GAWPRender/RibbonMesh.swift")
+        #expect(mesh.contains("[[instance_id]]"),
+                "the ribbon shader cannot tell its copies apart")
+    }
+
+    /// **The normal takes the ROTATION only.** Including the translation
+    /// would send every normal off towards the operator's origin, and the
+    /// copy would shade as though lit from somewhere else entirely — which
+    /// reads as a lighting bug and is a transform bug.
+    @Test("instanced normals are rotated, not translated")
+    func normalsRotateOnly() throws {
+        let mesh = try AssemblyInstancingTests.code(
+            "Sources/GAWPRender/RibbonMesh.swift")
+        // The position picks up the translation terms (3, 7, 11); the normal
+        // must not.
+        let normalBlock = mesh.components(separatedBy: "float3 tn = float3(")
+        #expect(normalBlock.count == 2, "the normal transform is missing")
+        let body = normalBlock[1].prefix(400)
+        #expect(!body.contains("instances[base + 3]"),
+                "the normal picks up a translation")
+        #expect(!body.contains("instances[base + 7]"))
+        #expect(!body.contains("instances[base + 11]"))
+    }
+
+    /// A structure with no assembly must take the SAME path, so the common
+    /// case is not a separate branch that can rot. The identity is supplied
+    /// as a uniform instead.
+    @Test("a monomer takes the instanced path with the identity")
+    func monomerUsesIdentity() throws {
+        let renderer = try AssemblyInstancingTests.code(
+            "Sources/GAWPRender/ImpostorRenderer.swift")
+        #expect(renderer.contains("var identity: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]"),
+                "a structure with no assembly has no transform to use")
+    }
+
+    static func code(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent(path),
+                          encoding: .utf8)
+    }
+}
+
+@Suite("Haemoglobin, a real multimeric assembly")
+struct HaemoglobinAssemblyTests {
+
+    /// **No committed fixture was multimeric**, so assemblies could only be
+    /// tested synthetically and the gap that hid them could not be caught.
+    /// 1HHO's assembly 1 generates the α₂β₂ tetramer from the αβ dimer by a
+    /// two-fold — the smallest real file that exercises a non-identity
+    /// operator.
+    @Test("1HHO declares a two-operator assembly")
+    func haemoglobinHasAnAssembly() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let structure = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1hho.cif"))
+        let instances = try AssemblyExpander.instances(of: structure)
+        #expect(instances.count == 2,
+                "\(instances.count) instances, expected 2")
+        let why = "every operator is the identity — this fixture cannot "
+                + "exercise an assembly"
+        #expect(instances.contains { !$0.isIdentity }, "\(why)")
+    }
+}
