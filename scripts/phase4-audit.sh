@@ -279,6 +279,27 @@ S
 check 4.4  "an MTZ becomes a figure, FFT and all" "FFT 24×10×13 from 1286" \
   $G run "$T/mtzfig.gawp" --export nature-single --out "$T/mtzfig.png"
 
+# §2.3's `sharpen the map by −50 Å²` did nothing: the verb parsed and the
+# statement was discarded. The refusal I wrote in its place explained the maths,
+# exp(−B·s²/4), which made it obvious the maths was one factor inside a loop
+# that already ran.
+cat > "$T/sharp.gawp" <<'S'
+load 1crn
+load fixtures/maps/synthetic.mtz as the map
+sharpen the map by -50 Å²
+show the protein as cartoon
+show the map at 2 sigma
+export at 1200x900 as png
+S
+check 4.4  "sharpening reaches the amplitudes" "sharpened -50.0 Å²" \
+  $G run "$T/sharp.gawp" --export nature-single --out "$T/sharp.png"
+
+# AND THE SIGN IS RIGHT. Negative B up-weights the high-resolution terms, so
+# contrast RISES: 2σ is 0.762 sharpened against 0.410 plain. An inverted sign
+# would give a perfectly plausible map — just the wrong one.
+check 4.4  "negative B raises contrast" "+2.0σ = 0.762" \
+  $G run "$T/sharp.gawp" --export nature-single --out "$T/sharp2.png"
+
 # THE MODEL SURVIVES. My first version injected the map into `surfaceKeys`,
 # which made it non-empty and SUPPRESSED THE CARTOON — the contour replaced
 # the model instead of joining it. A density figure is both.

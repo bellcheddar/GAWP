@@ -133,3 +133,56 @@ struct DecorationVocabularyTests {
                 "the noun is not in the recognised set")
     }
 }
+
+@Suite("§2.3 — sharpen the map by −50 Å²")
+struct SharpeningTests {
+
+    /// Four reflections on an orthogonal cell, enough to see the weighting
+    /// act: the high-resolution term is the one sharpening moves.
+    static func reflections()
+        -> [(h: Int, k: Int, l: Int, amplitude: Float, phase: Float)] {
+        [(1, 0, 0, 100, 0), (0, 1, 0, 80, 0),
+         (2, 0, 0, 60, 0), (4, 0, 0, 40, 0)]
+    }
+
+    /// **`sharpen the map by −50 Å²` is §2.3's own example and it did
+    /// nothing** — the verb parsed and the statement was discarded, so the
+    /// figure was the unsharpened map with nothing said.
+    ///
+    /// The refusal I wrote in its place explained the maths, exp(−B·s²/4),
+    /// which made it obvious the maths was one factor inside a loop that
+    /// already ran.
+    @Test("negative B sharpens, positive B blurs")
+    func signConvention() throws {
+        let cell = (a: Float(30), b: Float(30), c: Float(30))
+        let n = (x: 12, y: 12, z: 12)
+        var sigmas: [Float] = []
+        for b in [Float(-50), 0, 50] {
+            let m = try StructureFactors.transform(
+                reflections: Self.reflections(), cell: cell,
+                sampling: n, sharpenB: b)
+            sigmas.append(m.sigma)
+        }
+        // SHARPENING RAISES CONTRAST. A negative B up-weights the
+        // high-resolution terms, so the peaks get taller and σ grows. This
+        // is the check that catches an INVERTED SIGN, which would otherwise
+        // produce a perfectly plausible map — just the wrong one.
+        let why = "σ went \(sigmas) for B = −50, 0, +50"
+        #expect(sigmas[0] > sigmas[1], "\(why)")
+        #expect(sigmas[1] > sigmas[2], "\(why)")
+    }
+
+    /// Zero must leave the amplitudes exactly as they are, not multiply them
+    /// by one — so the unsharpened path is provably unchanged.
+    @Test("zero sharpening is the unsharpened map")
+    func zeroIsIdentity() throws {
+        let cell = (a: Float(30), b: Float(30), c: Float(30))
+        let n = (x: 10, y: 10, z: 10)
+        let plain = try StructureFactors.transform(
+            reflections: Self.reflections(), cell: cell, sampling: n)
+        let zero = try StructureFactors.transform(
+            reflections: Self.reflections(), cell: cell, sampling: n,
+            sharpenB: 0)
+        #expect(plain.samples == zero.samples, "zero changed the map")
+    }
+}

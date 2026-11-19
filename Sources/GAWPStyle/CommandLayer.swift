@@ -82,6 +82,13 @@ public struct SceneState: Sendable {
     /// is what a script says; the absolute value it resolves to is reported.
     public private(set) var mapShown = false
     public private(set) var mapSigma: Float = 1.5
+    /// B-factor sharpening in Å², from `sharpen the map by −50 Å²`.
+    ///
+    /// SYMMETRY_MAPS.md §2.3's own example. The verb parsed and the
+    /// statement was discarded, so the figure was the unsharpened map with
+    /// nothing said. NEGATIVE sharpens, which is the convention every
+    /// crystallographer uses and the one the spec's example assumes.
+    public private(set) var mapSharpenB: Float = 0
 
     public private(set) var assertionOrder: [String: Int] = [:]
     private var assertionClock = 0
@@ -287,6 +294,17 @@ public struct SceneState: Sendable {
         }
 
         switch s.verb {
+        case .sharpen:
+            if key.lowercased().contains("map"),
+               let m = s.modifiers.first(where: { $0.kind == .byProperty }) {
+                let digits = (m.operands.first ?? m.canonical)
+                    .replacingOccurrences(of: "by ", with: "")
+                    .replacingOccurrences(of: " Å²", with: "")
+                    .replacingOccurrences(of: "Å²", with: "")
+                    .trimmingCharacters(in: .whitespaces)
+                if let v = Float(digits) { mapSharpenB = v }
+            }
+
         // §1.4's reference register. `select` remembers the phrase; `call
         // that X` binds it to a name; later statements use the name.
         case .select:

@@ -541,11 +541,28 @@ func executeScript(_ script: Script, to outPath: String,
                   + "residues`, `measure clashes in X`). There is nothing "
                   + "for a bare `compute` to produce.", to: &stdErr)
         case .sharpen:
-            print("sharpen   \(statement.render()) NOT APPLIED — B-factor "
-                  + "sharpening multiplies each reflection by "
-                  + "exp(−B·s²/4) and v1's `load` runs the FFT with no "
-                  + "sharpening term. The map drawn is the one the columns "
-                  + "give.", to: &stdErr)
+            // APPLIED NOW, for an MTZ. The refusal that used to live here
+            // explained the maths — exp(−B·s²/4) — which made it obvious
+            // that the maths was one factor inside a loop that already ran.
+            //
+            // A CCP4 map is already a map: there are no amplitudes left to
+            // scale, so sharpening one would mean transforming back, and
+            // that is a different operation with its own losses.
+            if mapsLoaded.values.contains(where: {
+                $0.pathExtension.lowercased() == "mtz" }) {
+                print("sharpen   the map by \(scene.mapSharpenB) Å² — applied "
+                      + "to the amplitudes before the FFT "
+                      + "(exp(−B·s²/4); negative sharpens)")
+            } else if !mapsLoaded.isEmpty {
+                print("sharpen   \(statement.render()) NOT APPLIED — a "
+                      + ".ccp4/.mrc file is already a map, with no "
+                      + "amplitudes left to scale. Sharpening needs the "
+                      + "reflections: load the .mtz instead.", to: &stdErr)
+            } else {
+                print("sharpen   \(statement.render()) NOT APPLIED — no map "
+                      + "is loaded. `load refine.mtz as the map` first "
+                      + "(SYMMETRY_MAPS.md §2.1).", to: &stdErr)
+            }
         case .slice:
             print("slice     \(statement.render()) NOT DRAWN — a slice is a "
                   + "single plane through the volume, which is a different "
@@ -664,7 +681,8 @@ func executeScript(_ script: Script, to outPath: String,
         // An MTZ holds REFLECTIONS, so a map needs the FFT — task 4.4's
         // other half, and every piece of it was already in `gawp-cli mtz`.
         do {
-            let (m, note) = try mapFromMTZ(at: url)
+            let (m, note) = try mapFromMTZ(at: url,
+                                           sharpenB: scene.mapSharpenB)
             volume = m
             print("transform \(note)")
         } catch {
@@ -1564,7 +1582,8 @@ func describeMap(at url: URL, ext: String) throws -> String {
 /// in a figure script — `StructureFactors` refuses a transform whose term
 /// count would take minutes rather than guessing a coarser grid.
 func mapFromMTZ(at url: URL, kind: MapKind = .twoFoFc,
-                grid: Int = 24) throws -> (map: VolumeMap, note: String) {
+                grid: Int = 24,
+                sharpenB: Float = 0) throws -> (map: VolumeMap, note: String) {
     let data = try Data(contentsOf: url)
     let mtz = try MTZReader().read(data)
     let pairing = try MTZColumnDetector.detect(in: mtz, wanting: kind)
@@ -1579,9 +1598,12 @@ func mapFromMTZ(at url: URL, kind: MapKind = .twoFoFc,
                                   / mtz.cellLengths.a)))
     let map = try StructureFactors.transform(
         reflections: reflections, cell: mtz.cellLengths,
-        sampling: sampling, spaceGroup: mtz.spaceGroupNumber)
+        sampling: sampling, spaceGroup: mtz.spaceGroupNumber,
+        sharpenB: sharpenB)
     let note = "\(pairing.describe(resolution: mtz.resolutionRange.high, gridSpacing: nil))"
         + " · FFT \(sampling.x)×\(sampling.y)×\(sampling.z) from "
-        + "\(reflections.count) reflections   [frozen]"
+        + "\(reflections.count) reflections"
+        + (sharpenB != 0 ? " · sharpened \(sharpenB) Å²" : "")
+        + "   [frozen]"
     return (map, note)
 }

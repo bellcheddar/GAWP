@@ -60,7 +60,19 @@ public enum StructureFactors {
         reflections: [(h: Int, k: Int, l: Int, amplitude: Float, phase: Float)],
         cell: (a: Float, b: Float, c: Float),
         sampling: (x: Int, y: Int, z: Int),
-        spaceGroup: Int = 1
+        spaceGroup: Int = 1,
+        /// B-FACTOR SHARPENING, in Å².
+        ///
+        /// `sharpen the map by −50 Å²` is SYMMETRY_MAPS.md §2.3's own
+        /// example and it did nothing — the verb parsed and the statement
+        /// was discarded. Each amplitude is scaled by exp(−B·s²/4), where
+        /// s = 1/d, so a NEGATIVE B up-weights the high-resolution terms
+        /// and sharpens. That is the sign convention every crystallographer
+        /// uses and the one the spec's own example assumes.
+        ///
+        /// Zero leaves the amplitudes exactly as they are, so the
+        /// unsharpened path is unchanged rather than multiplied by one.
+        sharpenB: Float = 0
     ) throws -> VolumeMap {
         guard !reflections.isEmpty else { throw Failure.noReflections }
         let voxels = sampling.x * sampling.y * sampling.z
@@ -75,9 +87,21 @@ public enum StructureFactors {
         let toRadians = Float.pi / 180
 
         // Precomputed so the inner loop is arithmetic rather than conversion.
-        let prepared = reflections.map {
-            (h: Float($0.h), k: Float($0.k), l: Float($0.l),
-             f: $0.amplitude, p: $0.phase * toRadians)
+        let prepared = reflections.map { r -> (h: Float, k: Float,
+                                               l: Float, f: Float, p: Float) in
+            var f = r.amplitude
+            if sharpenB != 0 {
+                // s² = 1/d² for an orthogonal cell. The reader refuses a
+                // triclinic one rather than deorthogonalising wrongly, so
+                // this is the same restriction `VolumeMap.value(at:)` states.
+                let sx = Float(r.h) / cell.a
+                let sy = Float(r.k) / cell.b
+                let sz = Float(r.l) / cell.c
+                let s2 = sx * sx + sy * sy + sz * sz
+                f *= exp(-sharpenB * s2 / 4)
+            }
+            return (h: Float(r.h), k: Float(r.k), l: Float(r.l),
+                    f: f, p: r.phase * toRadians)
         }
 
         for kz in 0..<sampling.z {

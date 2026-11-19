@@ -9119,3 +9119,46 @@ The check decompresses the IDAT stream now. **The image is the pixels; the
 file is the pixels plus the provenance.**
 
 1,076 tests green; `ci.sh` green; 61 Phase 4 and 35 Phase 1–3 checks.
+
+## 2026-11-19 — The refusal explained the maths, which was the whole implementation
+
+An hour after writing it, I read my own refusal back:
+
+> `sharpen the map by −50 Å² NOT APPLIED — B-factor sharpening multiplies each
+> reflection by exp(−B·s²/4) and v1's load runs the FFT with no sharpening
+> term.`
+
+**The sentence that explains why it cannot be done states exactly how to do
+it.** One factor, inside a loop that already ran over every reflection. §2.3
+writes the example in backticks, which makes it R1's business.
+
+```
+B = −50   +2.0σ = 0.762 absolute
+B =   0   +2.0σ = 0.410 absolute
+B = +50   +2.0σ = 0.267 absolute
+```
+
+**The sign is the part worth checking.** A negative B up-weights the
+high-resolution terms, so peaks get taller and σ grows — sharpening raises
+contrast. An inverted sign would have produced a perfectly plausible map, just
+the wrong one, and nothing in the figure would have said so. Monotonic across
+three values, verified on a real transform rather than argued from the
+formula.
+
+`exp(−B·s²/4)` with s² = 1/d², computed from the orthogonal cell — the same
+restriction `VolumeMap.value(at:)` already states, because a triclinic cell
+needs the full deorthogonalisation and a plausible number for one would be
+worse than refusing.
+
+#### A CCP4 map refuses, and says why
+
+A `.ccp4` file is already a map: there are no amplitudes left to scale, so
+sharpening one would mean transforming back, which is a different operation
+with its own losses. That refusal names the remedy — load the `.mtz` — and
+unlike this morning's, I ran it first.
+
+Zero leaves the amplitudes untouched rather than multiplying by one, and a
+test asserts the unsharpened path is byte-identical, so the common case is
+provably unchanged.
+
+1,078 tests green; `ci.sh` green; 63 Phase 4 and 35 Phase 1–3 checks.
