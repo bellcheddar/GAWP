@@ -604,8 +604,30 @@ extension Parser {
                 out.append(Modifier(kind: .aboutAxis, canonical: "about \(axis)", operands: [axis]))
             case "for":
                 i += 1
+                // STOPS AT ANOTHER CLAUSE, like `when` now does.
+                //
+                // `while !done { … }` consumed everything to the end, so
+                // `spin for 2 seconds ABOUT Y` put "about y" inside the
+                // duration and the axis was silently lost. §4's form is
+                // `spin [about AXIS] [for N seconds]`, so the canonical
+                // ORDER happens to work and the other order does not — a
+                // user who writes the clauses the natural way round loses
+                // one of them.
+                //
+                // I fixed exactly this in the `when` clause an hour ago and
+                // did not look for the same shape elsewhere. Two greedy
+                // consumers, one search away from each other.
+                let durationStops: Set<String> = ["about", "as", "in", "with",
+                                                  "at", "by", "to", "from"]
                 var words: [String] = []
-                while !done { words.append(try advance().raw) }
+                while !done, let c = cur,
+                      !durationStops.contains(c.lower) {
+                    words.append(try advance().raw)
+                }
+                guard !words.isEmpty else {
+                    throw GrammarError.expected("a duration after \"for\"",
+                                                got: cur?.raw ?? "end")
+                }
                 let d = words.joined(separator: " ")
                 out.append(Modifier(kind: .forDuration, canonical: "for \(d)", operands: [d]))
             case "at":

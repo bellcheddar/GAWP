@@ -337,6 +337,13 @@ S
 check 1.3  "a residue not in the file is refused" "nothing in this structure" \
   $G run "$T/rbad.gawp" --export nature-single --out "$T/rbad.png"
 
+# THE SAME GREEDY SHAPE, IN A SECOND PLACE. `spin for 2 seconds about y` put
+# "about y" inside the duration, so the axis was silently lost — §4's form is
+# `spin [about AXIS] [for N seconds]`, and only the canonical ORDER worked. I
+# fixed `when` an hour earlier and did not search for the pattern.
+check 1.2  "a duration does not swallow the axis" "spin for 2 seconds about y" \
+  $G canon "spin for 2 seconds about y"
+
 # `when` ATE THE REST OF THE STATEMENT: 'show residues when the pocket is open
 # AS STICKS' put `as sticks` inside the condition, so the statement had no
 # style, drew nothing, and said nothing.

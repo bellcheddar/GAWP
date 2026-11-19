@@ -9890,3 +9890,45 @@ moment they are not.** I read the filename and drew the conclusion its name
 invited — which is what a name is for, and why this one needed a note.
 
 1,100 tests green; `ci.sh` green; 77 Phase 4 and 51 Phase 1–3 checks.
+
+## 2026-11-19 — The same greedy clause, one search away
+
+Sweeping every `Modifier.Kind` for a producer — the last enumerable surface I
+could find — turned up two things.
+
+**`spin for 2 seconds about y` lost its axis.** The duration clause was
+`while !done { words.append(try advance().raw) }`, so "about y" went inside
+it. §4's form is `spin [about AXIS] [for N seconds]`, which means the
+canonical ORDER happened to work and the natural one did not.
+
+**I fixed exactly this shape in the `when` clause an hour earlier**, wrote
+that the condition "can only be delimited", and did not grep for the other
+greedy consumer. Two of them, one search apart, character for character the
+same loop.
+
+Both orders now parse to the same modifier set, which is what a canonical form
+is for, and a bare `for` is refused as incomplete rather than becoming a
+duration of zero words.
+
+#### And one Kind nothing produces
+
+`Modifier.Kind.fromDirection` has existed since Phase 1 and **no clause
+creates it**: §4's table gives `look at NOUN [from DIRECTION]` and §5 defines
+no `direction` production at all. The non-terminal is undefined, so building
+it means inventing a closed vocabulary — axes, named views, `down the
+two-fold`? — and that is a language decision rather than a repair. Recorded in
+§14 for the author, on the same grounds as §9's missing conjunction.
+
+Worth noting what found it: **the reachability test covers public TYPES, not
+enum cases.** A `Kind` with no producer is the same defect as a type with no
+caller, at the smallest scale the codebase has, and the instrument that found
+nine Phase 4 tasks does not see it.
+
+#### Three self-inflicted detours, for the record
+
+A `cat >> A 2>/dev/null || cat >> B <<'HEREDOC'` created an empty file, lost
+the test content, and left a `swift test` spinning in the background. The
+shell construct was wrong and the diagnosis took longer than rewriting it with
+`Write` would have.
+
+1,104 tests green; `ci.sh` green; 77 Phase 4 and 52 Phase 1–3 checks.
