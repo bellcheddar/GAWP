@@ -26,6 +26,7 @@ func executeScript(_ script: Script, to outPath: String,
                    stamp: ScriptStamp) throws {
     var scene = SceneState()
     var loaded: Structure?
+    var frozenBindings = 0
 
     for statement in script.statements {
         // `load` is the only verb that reaches outside the scene, and it
@@ -64,7 +65,45 @@ func executeScript(_ script: Script, to outPath: String,
             }
             continue
         }
+        // A MEASUREMENT IN A SCRIPT MUST ACTUALLY MEASURE.
+        //
+        // `measure hydrogen bonds between the ligand and the protein` parsed,
+        // wrote its line, and computed **nothing** — the run reported "0
+        // frozen binding(s)". `MeasurementFreezing` has existed since Phase 2
+        // to attach a result to its own statement, and nothing called it.
+        //
+        // §3: a frozen binding is "visible, indented under their own line…
+        // Provenance is never hidden." A measurement whose criteria are not
+        // in the script is a number a reviewer cannot check — and the
+        // criteria are the whole argument, because "4 hydrogen bonds" means
+        // nothing without the cut-offs that produced it.
+        if statement.verb == .measure, let s = loaded,
+           let result = LoadDefaults.evaluate(statement, in: s) {
+            let frozen = MeasurementFreezing.freeze(statement, with: result)
+            scene.apply(frozen)
+            frozenBindings += frozen.bindings.count
+            for line in MeasurementFreezing.scriptLines(statement,
+                                                        with: result) {
+                print("measure   \(line)")
+            }
+            continue
+        }
         scene.apply(statement)
+    }
+
+    // THE PROVENANCE COUNT, AFTER EXECUTION.
+    //
+    // The export block reports it from the parsed script, before anything
+    // runs — so a script that measures printed "0 frozen binding(s)" and then
+    // froze one a line later. The count a reviewer needs is the one that
+    // describes the figure they are holding.
+    // Counted as they are made, not scraped from the rendered script: a
+    // binding attaches to the STATEMENT and renders on its own indented
+    // line, so the script text does not contain it. My first version
+    // searched that text for "->" and found nothing, which looked exactly
+    // like the bug it was meant to fix.
+    if frozenBindings > 0 {
+        print("provenance \(frozenBindings) frozen binding(s) after execution")
     }
 
     guard let structure = loaded else {
@@ -237,6 +276,54 @@ enum LoadDefaults {
             ids.insert(s.chains[c].authAsymID)
         }
         return max(ids.count, 1)
+    }
+
+    /// Runs a `measure` statement against a structure.
+    ///
+    /// The kind comes from the statement's object — "hydrogen bonds",
+    /// "clashes" — and the two subjects from its `between … and …` modifier,
+    /// so the script says what is measured and nothing is passed in beside
+    /// it.
+    @MainActor
+    static func evaluate(_ statement: Statement,
+                         in s: Structure) -> MeasureResult? {
+        let engine = SelectionEngine(structure: s)
+        let operands = statement.modifiers
+            .first { $0.kind == .betweenAnd }?.operands ?? []
+        func resolve(_ text: String) -> Selection? {
+            guard let parsed = try? Canon.parse("show \(text)"),
+                  let object = parsed.object else { return nil }
+            return try? engine.resolve(object)
+        }
+        let subject = statement.object?.text ?? ""
+        let a = operands.count > 0 ? resolve(operands[0]) : nil
+        let b = operands.count > 1 ? resolve(operands[1]) : nil
+
+        switch subject {
+        case let k where k.contains("hydrogen"):
+            guard let a, let b else { return nil }
+            return Measure.hydrogenBonds(s, between: a, and: b)
+        case let k where k.contains("clash"):
+            guard let a, let b else { return nil }
+            return Measure.clashes(s, between: a, and: b)
+        case let k where k.contains("contact"):
+            guard let a, let b else { return nil }
+            return Measure.contacts(s, between: a, and: b)
+        case let k where k.contains("buried"):
+            guard let a, let b else { return nil }
+            return Measure.buriedArea(s, between: a, and: b)
+        case let k where k.contains("distance"):
+            guard let a, let b else { return nil }
+            return Measure.distance(s, from: a, to: b)
+        case let k where k.contains("radius of gyration"):
+            guard let a else { return nil }
+            return Measure.radiusOfGyration(s, of: a)
+        default:
+            // A measurement GAWP cannot compute is not silently skipped: the
+            // line is still written, and the absence of a frozen binding
+            // under it is what says so.
+            return nil
+        }
     }
 
     /// Whether this is a predicted model, FROM THE FILE.

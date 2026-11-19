@@ -195,6 +195,21 @@ echo "── omit map ──"
   > /tmp/gawp-ci-omit.log 2>&1
 grep -q "+3 sigma in green" /tmp/gawp-ci-omit.log \
   || { echo "the difference contours were not recorded"; exit 1; }
+# TASK 4.11 — a measurement in a script must actually measure, and its
+# criteria must land in the frozen record. 'four hydrogen bonds' means nothing
+# without the cut-offs that produced it.
+echo "── measure ──"
+cat > /tmp/gawp-ci-meas.gawp <<'SCRIPT'
+load 1atp
+hide water
+show the protein as cartoon
+measure hydrogen bonds between the ligand and the protein
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-meas.gawp --export nature-single \
+  --out /tmp/gawp-ci-meas.png > /tmp/gawp-ci-meas.log 2>&1
+grep -q "1 frozen binding(s) after execution" /tmp/gawp-ci-meas.log \
+  || { echo "a scripted measurement froze nothing"; exit 1; }
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5

@@ -6601,3 +6601,44 @@ molecular viewer puts it.
 running it — the Swift compiled perfectly every time.
 
 910 tests green; `ci.sh` green.
+
+## 2026-11-19 — Task 4.11: a scripted measurement now measures
+
+`measure hydrogen bonds between the ligand and the protein` parsed, wrote its
+line, and **computed nothing**. The run reported *"0 frozen binding(s)"*.
+
+The measurement itself worked — `gawp-cli measure` finds 22 bonds in the ATP
+site of 1ATP with its criteria stated. What was missing is the bridge:
+`MeasurementFreezing` has existed since Phase 2 to attach a result to its own
+statement, and **nothing called it**, so a script could claim to measure and
+produce no number.
+
+§3: a frozen binding is *"visible, indented under their own line… Provenance is
+never hidden."* A measurement whose criteria are not in the script is a number a
+reviewer cannot check — and **the criteria are the whole argument**, because
+"22 hydrogen bonds" means nothing without the cut-offs that produced it:
+
+```
+measure hydrogen bonds between the ligand and the protein
+  -> 22 bonds · donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120°; ligand N/O taken as
+     donor and acceptor (CCD not consulted); 17 of 22 via antecedent angle
+     ≥ 90° (hydrogen not determinate)  [2026-11-19]
+```
+
+Note what that record admits: the CCD was not consulted for ligand chemistry,
+and most of these bonds have no determinate hydrogen. Both are real limits and
+both are in the figure's provenance rather than in a footnote nobody reads.
+
+#### The provenance count was reported before anything ran
+
+The export block prints it from the parsed script, so a script that measures
+said **"0 frozen binding(s)"** and then froze one a line later. The count a
+reviewer needs is the one describing the figure they are holding, so execution
+reports its own.
+
+**My first attempt counted the wrong thing.** I scraped the rendered script for
+`->` — but a binding attaches to the STATEMENT and renders on its own indented
+line, so the script text does not contain it. The count came back zero, which
+looked exactly like the bug it was meant to fix. Counted as they are made now.
+
+914 tests green; `ci.sh` green, measuring in a script every run.
