@@ -320,6 +320,43 @@ public enum SceneRenderer {
             }
         }
 
+        // `with yellow carbons` — CPK, but with carbon recoloured.
+        //
+        // The idiom §12.1 uses twice, and the one PyMOL spells `and elem C`.
+        // It colours ONLY the carbons of that selection: nitrogen stays blue,
+        // oxygen red, sulfur yellow. Recolouring everything would throw away
+        // the element information the convention exists to carry, and two
+        // ligands distinguished by their carbons is the whole point.
+        for (key, hue) in scene.carbonColour.sorted(by: { $0.key < $1.key }) {
+            guard let sel = atoms(of: key) else {
+                notify("carbons   \(key): "
+                       + (failure(of: key) ?? "selects nothing"))
+                continue
+            }
+            guard let colour = try? ColourParser.parse(hue) else {
+                notify("carbons   '\(hue)' is not a colour I know")
+                continue
+            }
+            let slot = Self.paletteIndex(for: colour, named: hue)
+            var carbons = 0
+            for i in sel.atomIndices where structure.atoms.elementZ[i] == 6 {
+                colours[i] = slot
+                carbons += 1
+            }
+            // The rest of the selection takes CPK, so the element convention
+            // survives: a figure with yellow carbons still has red oxygens.
+            let cpk = ColourScheme.indices(for: "element", in: structure,
+                                           range: nil)
+            if let cpk {
+                for i in sel.atomIndices
+                where structure.atoms.elementZ[i] != 6 {
+                    colours[i] = cpk[i]
+                }
+            }
+            notify("carbons   \(key) \(hue) → \(carbons) carbons, "
+                   + "the rest CPK")
+        }
+
         let attrs = structure.renderAttributes()
         guard attrs.atomCount > 0,
               let geometry = try? GPUGeometry(device: device,

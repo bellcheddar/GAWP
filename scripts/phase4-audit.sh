@@ -186,6 +186,12 @@ check 4.15 "a chain legend lists the real chains" "chain, 2 entries" \
 # `show ATP as sticks` drew every bond in the file, and the cartoon then
 # suppressed the sidechains that asked for sticks: §7's demo drew the whole
 # protein in sticks and none of its binding site.
+# `with yellow carbons` — §10's v1 item and §12.1's idiom for PyMOL's
+# `and elem C`. It parsed, round-tripped, and did nothing.
+check 4.15 "with carbons colours only the carbons" \
+  "carbons   ATP yellow → 10 carbons" \
+  $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15e.png"
+
 check 4.15 "sticks are drawn only for what asked" "sticks    113 bonds" \
   $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15c.png"
 check 4.15 "a cartoon does not suppress a stick selection" \

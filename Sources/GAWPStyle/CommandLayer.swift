@@ -78,6 +78,18 @@ public struct SceneState: Sendable {
     /// the one §12.2 statement still doing nothing after the pronoun
     /// register landed.
     public private(set) var labelled: [String] = []
+    /// `with yellow carbons` — the hue a selection's CARBONS take.
+    ///
+    /// `STYLE.md` §10 lists `with carbons` in **v1**, and §12.1 uses it twice
+    /// as the idiom that replaces PyMOL's `and elem C`. The decoration
+    /// parsed, round-tripped, and the scene never recorded it: the figure was
+    /// pixel-identical with and without.
+    ///
+    /// I had reported it working earlier today, from a comparison of whole
+    /// FILES — which differ because the embedded provenance carries the
+    /// script. Comparing pixels showed it did nothing.
+    public private(set) var carbonColour: [String: String] = [:]
+
     /// Transparency per selection, 0 (opaque) to 1 (invisible).
     ///
     /// `STYLE.md` §10 lists transparency in **v1** and §12.1 opens with
@@ -221,6 +233,13 @@ public struct SceneState: Sendable {
                 names[object.text] = phrase
             }
         case .show:
+            if let m = s.modifiers.first(where: { $0.kind == .withDecoration }),
+               m.canonical.hasSuffix(" carbons") {
+                let words = m.canonical
+                    .replacingOccurrences(of: "with ", with: "")
+                    .replacingOccurrences(of: " carbons", with: "")
+                if !words.isEmpty { carbonColour[key] = words }
+            }
             if let m = s.modifiers.first(where: { $0.kind == .transparency }),
                let pc = m.operands.first?
                    .replacingOccurrences(of: "%", with: ""),

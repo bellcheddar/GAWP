@@ -8112,3 +8112,44 @@ transparent cartoon, the ligand in sticks, its contact residues in sticks,
 framed on the ligand.
 
 1,018 tests green; `ci.sh` green; 37 Phase 4 checks.
+
+## 2026-11-19 — `with yellow carbons` did nothing, and I said it worked
+
+§10 lists `with carbons` in **v1**. §12.1 uses it twice, as the idiom that
+replaces PyMOL's `and elem C`. It parsed, round-tripped, and the scene never
+recorded it.
+
+**I had checked it earlier the same day and reported it working.** The check
+compared whole FILES — which differ because the embedded provenance carries the
+script, and the script differs by the decoration. Comparing **pixels** showed
+the figure was identical with and without it.
+
+The method was the error. The same comparison had already caught three real
+bugs that morning; it failed here because I ran the older, weaker form of it
+without noticing I had replaced it.
+
+#### What it does now
+
+```
+carbons   ATP yellow → 10 carbons, the rest CPK
+carbons   sidechains within 4.5 Å of ATP cyan → 77 carbons, the rest CPK
+```
+
+Ten is right for ATP: adenine's five ring carbons and ribose's five.
+
+**Only the carbons.** Recolouring the whole selection would throw away the
+element information CPK exists to carry — a figure with yellow carbons still
+has red oxygens and blue nitrogens, and two ligands distinguished by their
+carbons is the entire reason the idiom exists.
+
+#### `fixtures/figure3.gawp` is now the figure §12.1 describes
+
+ATP in yellow-carbon sticks at the centre, its contact residues in cyan-carbon
+sticks around it, over a 60%-transparent grey cartoon, framed on the ligand.
+
+That one file needed: the demo to load a structure that exists, `look at` to
+frame, transparency to apply, sticks to be scoped to what asked for them, the
+cartoon to stop suppressing them, the measurement's pronoun to resolve, and
+the carbons to colour. **Every one of those was a silent no-op this morning.**
+
+1,021 tests green; `ci.sh` green; 38 Phase 4 checks.
