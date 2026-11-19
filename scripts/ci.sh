@@ -25,9 +25,32 @@ echo "── bundle ──"; ./scripts/bundle.sh "$@"
 #
 # It needs a window server, so it is skipped rather than failed in a headless
 # session — a check that cannot run must say so instead of passing quietly.
+# A GUI check runs only where it CAN. `launchctl managername` says Aqua
+# whenever a session exists, which is not the same question as "can a frame be
+# drawn" — a sleeping display has no vsync, so CADisplayLink never fires and a
+# perfectly correct renderer produces nothing.
+#
+# The app answers that question itself and exits 3 for "did not run", distinct
+# from 1 for "ran and drew nothing". Skipping aloud is the point: a CI failure
+# that is nothing to do with the code teaches everyone to ignore the next real
+# one, and this one cost an hour of hunting a regression that did not exist.
+frame_check() {
+  local label="$1"; shift
+  set +e
+  "$@"
+  local rc=$?
+  set -e
+  case "$rc" in
+    0) : ;;
+    3) echo "── $label ── skipped: the frame check could not run" ;;
+    *) echo "$label failed"; exit "$rc" ;;
+  esac
+}
+
 if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   echo "── frames ──"
-  ./build/GAWP.app/Contents/MacOS/GAWP --open 1ubq --frametest 3
+  frame_check frames ./build/GAWP.app/Contents/MacOS/GAWP \
+    --open 1ubq --frametest 3
   # FROM A DIFFERENT DIRECTORY, because the app resolved fixtures against the
   # working directory and so loaded nothing unless launched from the project
   # root — while passing every test, all of which ran from the project root.
@@ -37,15 +60,18 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # fixture reaches. 500k rather than 2M so CI stays quick — the 2M figure is
   # in BENCHMARKS.md and is reproduced with --stress 2000000.
   echo "── budget ──"
-  ./build/GAWP.app/Contents/MacOS/GAWP --stress 500000 --frametest 3
+  frame_check budget ./build/GAWP.app/Contents/MacOS/GAWP \
+    --stress 500000 --frametest 3
   # TASK 4.1's acceptance: "surface visible during drag". A raymarched surface
   # must hold the frame budget where a meshed one cannot — rebuilding the mesh
   # for ubiquitin takes 0.44 s, which is two frames per second.
   echo "── surface ──"
-  ./build/GAWP.app/Contents/MacOS/GAWP --open 1ubq --surface --frametest 3
+  frame_check surface ./build/GAWP.app/Contents/MacOS/GAWP \
+    --open 1ubq --surface --frametest 3
   echo "── frames (outside the checkout) ──"
-  ( cd / && "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \
-      --open 1ubq --frametest 2 )
+  ( cd / && frame_check outside \
+      "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" --open 1ubq \
+      --frametest 2 )
 else
   echo "── frames ── skipped: no window server (needs an Aqua session)"
 fi
@@ -109,6 +135,13 @@ echo "── nucleic ──"
   "show the nucleic acid as cartoon in deep blue" > /tmp/gawp-ci-dna.log 2>&1
 grep -q "2 segments" /tmp/gawp-ci-dna.log \
   || { echo "the DNA duplex did not build two backbone ribbons"; exit 1; }
+# MULTI-MODEL. Every other fixture has one model, which is why modelNumber sat
+# unused since Phase 1 and DSSP happily formed hydrogen bonds between models.
+echo "── ensemble ──"
+./.build/release/gawp-cli render fixtures/cif/1d3z.cif /tmp/gawp-ci-nmr.png \
+  "show the protein as cartoon in deep blue" > /tmp/gawp-ci-nmr.log 2>&1
+grep -q "10 segments" /tmp/gawp-ci-nmr.log \
+  || { echo "the ensemble did not build ten models"; exit 1; }
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5

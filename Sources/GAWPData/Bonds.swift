@@ -109,6 +109,13 @@ public enum BondInference {
             for j in grid.neighbours(ofX: s.atoms.x[i], s.atoms.y[i], s.atoms.z[i],
                                      radius: cutoff) where j > i {
                 if isSolvent(j) || isLoneIon(j) { continue }
+                // Not across models, for the same reason DSSP must not: a
+                // superimposed NMR ensemble puts ten copies of every atom
+                // within bonding distance of one another, and bonds between
+                // them are an artefact of the display, not chemistry.
+                if s.atoms.modelNumber[i] != s.atoms.modelNumber[Int(j)] {
+                    continue
+                }
                 guard s.atoms.altLoc[j] == 0
                         || s.atoms.altLoc[j] == UInt8(ascii: "A") else { continue }
 

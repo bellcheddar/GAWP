@@ -151,8 +151,19 @@ public struct MetalCanvas: NSViewRepresentable {
         public var draw: ((FrameToken, CAMetalDrawable) -> Void)?
         private var link: CADisplayLink?
 
+        /// Whether any Metal view has ever been placed in a window.
+        ///
+        /// A GUI session can exist while a process still cannot obtain a
+        /// window — a locked screen, a detached session, a remote shell. The
+        /// difference matters to a frame check: "no window" means the check
+        /// did not run, "no frames" means it ran and the renderer failed, and
+        /// a CI failure that is not about the code is how a real one gets
+        /// ignored.
+        nonisolated(unsafe) public static var everHadWindow = false
+
         public override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            if window != nil { Self.everHadWindow = true }
             link?.invalidate()
             guard window != nil else { link = nil; return }
             let l = displayLink(target: self, selector: #selector(tick))

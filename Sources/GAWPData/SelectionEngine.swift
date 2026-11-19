@@ -234,10 +234,38 @@ public struct SelectionEngine {
         case .pocket:
             throw SelectionError.unsupportedEntity(entity.canonical)
 
+        // MODELS ARE PART OF ONE FILE, not a session-level noun.
+        //
+        // An NMR ensemble is many models in one structure, and `modelNumber`
+        // has been read into the atom table since Phase 1 and **used by
+        // nothing**. `show model 1` parsed and then failed with "needs data
+        // GAWP has not computed yet", while every geometric computation ran
+        // across all ten models at once.
+        case .models:
+            // The whole ensemble. A specific one comes through the noun
+            // phrase's identifier list, which `reference` resolves — the same
+            // route `chains A and B` takes, so `model 1` needs no special
+            // case here.
+            return s.selection { _ in true }
+
         // Session-level nouns: these name structures, not parts of one.
-        case .structures, .predictions, .models, .frames, .seeds, .classes, .both:
+        case .structures, .predictions, .frames, .seeds, .classes, .both:
             throw SelectionError.unsupportedEntity(entity.canonical)
         }
+    }
+
+    /// An identifier naming one model of an ensemble.
+    ///
+    /// `modelNumber` has been in the atom table since Phase 1 and **used by
+    /// nothing**: `show model 1` parsed and failed with "needs data GAWP has
+    /// not computed yet", while every geometric computation ran across all
+    /// ten models of an NMR structure at once.
+    private func modelReference(_ name: String) -> Selection? {
+        guard let n = Int32(name.trimmingCharacters(in: .whitespaces))
+        else { return nil }
+        let s = structure
+        guard s.atoms.modelNumber.contains(n) else { return nil }
+        return s.selection { s.atoms.modelNumber[$0] == n }
     }
 
     /// A POLYPEPTIDE, not merely a polymer.
@@ -573,6 +601,12 @@ public struct SelectionEngine {
         let lower = text.lowercased()
 
         if let n = named[lower] { return n }
+
+        // A model number, when the noun phrase said `model`. Hinted rather
+        // than guessed: a bare "1" is a chain id as often as a model number,
+        // and resolving it by shape would make `chain 1` mean something
+        // different in a file that happens to have a model 1.
+        if hint == .models, let m = modelReference(text) { return m }
 
         // "chain A", "chains A and B"
         if lower.hasPrefix("chain ") || lower.hasPrefix("chains ") {

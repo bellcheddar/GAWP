@@ -176,6 +176,21 @@ public enum DSSP {
                 // A residue cannot bond to itself or to its immediate
                 // neighbours: those contacts are the peptide bond geometry.
                 if abs(acceptor - donor) < 2 { continue }
+                // NOR TO AN ATOM IN ANOTHER MODEL.
+                //
+                // An NMR ensemble superimposes ten copies, so every residue
+                // has nine spatial neighbours it has no physical relationship
+                // with whatsoever. Unguarded, DSSP found those contacts and
+                // called them hydrogen bonds: 1D3Z came out **81% β-strand**
+                // where ubiquitin is about 35%, because the sheets it found
+                // ran BETWEEN models.
+                //
+                // `modelNumber` has been in the atom table since Phase 1 and
+                // was used by nothing, so every geometric computation on a
+                // multi-model structure had this same flaw.
+                if s.atoms.modelNumber[db.ca] != s.atoms.modelNumber[ab.ca] {
+                    continue
+                }
                 let o = pos(ab.o), c = pos(ab.c)
                 func dist(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float {
                     let d = a - b

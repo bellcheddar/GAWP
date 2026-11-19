@@ -29,6 +29,7 @@ import GAWPRender
 import Metal
 import simd
 import QuartzCore
+import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -234,6 +235,40 @@ struct ShellView: View {
             // so it exits non-zero and says so rather than printing a zero
             // that a passing script would ignore.
             if n == 0 {
+                // NO WINDOW IS NOT THE SAME AS NO FRAMES.
+                //
+                // `launchctl managername` reports Aqua whenever a GUI session
+                // exists, which is NOT the same question as "can this process
+                // obtain a window" — a locked screen, a detached session or a
+                // remote shell all answer Aqua and still give no window. The
+                // frame check then failed for a reason that has nothing to do
+                // with the renderer, and a CI failure that is not about the
+                // code is how a real one gets ignored.
+                //
+                // Exit 3 for "could not run", distinct from 1 for "ran and
+                // drew nothing", so `ci.sh` can skip aloud rather than fail.
+                // A SLEEPING DISPLAY HAS NO VSYNC, so `CADisplayLink` never
+                // fires and no amount of correct rendering code will produce
+                // a frame. The window exists; there is simply nothing driving
+                // it.
+                //
+                // This cost an hour of looking for a regression that was not
+                // there: `launchctl managername` still said Aqua, the window
+                // was created, the renderer built, and the frame count was
+                // zero. A check that cannot run must say so rather than fail,
+                // or a CI failure that is nothing to do with the code teaches
+                // everyone to ignore the next real one.
+                if CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+                    print("DISPLAY ASLEEP — no vsync, so the display link "
+                          + "cannot fire; the frame check did not run")
+                    exit(3)
+                }
+                if !MetalCanvas.LayerBackedView.everHadWindow {
+                    print("NO WINDOW — this process cannot obtain one "
+                          + "(locked screen or detached session); "
+                          + "the frame check did not run")
+                    exit(3)
+                }
                 print("NO FRAMES DRAWN — the display link never fired")
                 exit(1)
             }

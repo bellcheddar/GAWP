@@ -6036,3 +6036,57 @@ dies of SIGPIPE, and the pipeline reports failure **having matched perfectly
 well**. Captured to a file instead.
 
 860 tests green; `ci.sh` green, rendering a DNA duplex every run.
+
+## 2026-11-18 — Multi-model structures, and an hour spent on a bug that was not there
+
+Every committed fixture had **one model**. Adding an NMR ensemble (1D3Z,
+ubiquitin, ten models) found that `modelNumber` had been in the atom table
+since Phase 1 and was **used by nothing**.
+
+#### DSSP found hydrogen bonds between models
+
+A superimposed ensemble gives every residue nine spatial neighbours it has no
+physical relationship with. Unguarded, DSSP called those contacts hydrogen
+bonds and 1D3Z came out **81% beta-strand**, where ubiquitin is about a third.
+The sheets it found ran BETWEEN models.
+
+Guarded, it is 32%. The check in the tests is against the **crystal structure
+of the same protein**: an NMR ensemble of ubiquitin and a crystal of ubiquitin
+must agree about what ubiquitin's fold is.
+
+Bond inference had the same flaw — ten superimposed copies put every atom
+within bonding distance of nine others — and `show model 1` parsed and then
+failed with *"needs data GAWP has not computed yet"*.
+
+**My test was wrong about one thing.** I asserted that crystal and NMR agree
+within ten points; they differ by thirteen. They do not have to agree closely:
+an NMR ensemble is refined with idealised geometry against different restraints,
+and DSSP is sensitive to exactly the hydrogen-bond distances that differ. The
+test now asserts the artefact is gone, which is what I actually know.
+
+`show model 99` throws rather than selecting nothing, which I expected to be
+wrong and is right: *"nothing in this structure is called '99'"* is R2's loud
+failure, where an empty result would leave a user wondering whether model 99 is
+genuinely empty.
+
+#### And then an hour on a regression that did not exist
+
+`ci.sh` started reporting **frames 0** and I went looking for what I had broken.
+I stashed changes, reverted to the last commit that had passed, rebuilt, re-signed
+the bundle — and it still drew nothing. The renderer built, the window was
+created, the structure loaded, the frame count was zero.
+
+**The display was asleep.** `CADisplayLink` follows vsync, and a sleeping
+display has none. No amount of correct rendering code produces a frame.
+
+`launchctl managername` still said `Aqua`, because a GUI session existing is
+**not the same question** as whether a frame can be drawn. The gate was asking
+the wrong thing, and the honest fix is the one R2 keeps pointing at: the app now
+answers the question itself and exits **3 for "did not run"**, distinct from 1
+for "ran and drew nothing". `ci.sh` skips aloud.
+
+A CI failure that is nothing to do with the code teaches everyone to ignore the
+next real one. That is the cost, and it is why this is worth the paragraphs.
+
+864 tests green; `ci.sh` green, skipping the frame checks aloud while the
+display sleeps.
