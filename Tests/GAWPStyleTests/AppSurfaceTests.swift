@@ -708,8 +708,15 @@ struct ScriptDrivesRenderTests {
         let src = try AppSurfaceTests.code(
             at: "Sources/GAWPRender/SceneRenderer.swift")
         #expect(src.contains("SelectionEngine(structure: structure)"))
-        #expect(src.contains("Canon.parse(\"show \\(objectText)\")"),
+        // The object text may first be mapped through `scene.names`, because
+        // `call that the site` binds a NAME to a selection phrase (§1.4) and
+        // the name must resolve to what it was bound to. What matters for
+        // this test is unchanged: the phrase goes through `Canon.parse` and
+        // then the engine, never through a second interpretation of its own.
+        #expect(src.contains("Canon.parse(\"show \\(text)\")"),
                 "the view parses selections some other way")
+        #expect(src.contains("scene.names[objectText] ?? objectText"),
+                "a name bound by `call that …` no longer resolves")
     }
 
     /// The model half of the claim, asserted directly: a statement really does

@@ -43,6 +43,17 @@ look at the ligand
 export at 1200x900 as png
 S
 
+cat > "$T/site.gawp" <<'S'
+load 1atp
+hide water
+show the protein as cartoon
+select residues within 5 Å of the ligand
+call that the site
+show the site as sticks
+colour the site in deep red
+export at 1200x900 as png
+S
+
 echo "Phase 4 acceptance, exercised:"
 
 check 4.1 "surface raymarched" "primary rays" \
@@ -147,6 +158,11 @@ check 4.16 "hybrid export: cartoons are vectors" "entirely vector" \
 
 check 4.17 "a reviewer regenerates from the figure" "recovered from the figure" \
   $G regenerate "$T/4_8.png" "$T/4_17.png"
+
+# §1.4's reference register: `call that the site`, then style the name. Four
+# statements passed in silence and the figure showed none of them.
+check 1.4  "a named selection styles through its name" "the site deep red" \
+  $G run "$T/site.gawp" --export nature-single-column --out "$T/site.png"
 
 check 4.18 "connectors with egress class and licence" "CC0" \
   $G connectors

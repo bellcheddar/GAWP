@@ -52,6 +52,23 @@ public struct SceneState: Sendable {
     /// Styles currently asserted, keyed by the canonical object text.
     public private(set) var styles: [String: String] = [:]
     public private(set) var colours: [String: String] = [:]
+    /// `call that the site` — GRAMMAR.md §1.4's reference register.
+    ///
+    /// **The name was never recorded, so every later reference to it did
+    /// nothing.** A script could `select residues within 5 Å of the ligand`,
+    /// `call that the site`, then `show the site as sticks` and `colour the
+    /// site in deep red`, and all four statements would pass in silence — the
+    /// figure showing none of it.
+    ///
+    /// Stored as the SELECTION PHRASE rather than a resolved atom set,
+    /// because the scene is a description and the engine is what resolves
+    /// one. A frozen atom set here would also be wrong the moment the script
+    /// is replayed against a renumbered file, which is the whole reason §6
+    /// freezes vague terms explicitly rather than everything implicitly.
+    public private(set) var names: [String: String] = [:]
+    /// The most recent selection phrase, which `call that …` names.
+    public private(set) var lastSelection: String?
+
     /// Named materials, keyed the same way: `in waxy deep blue`.
     ///
     /// §6 gives seven — matte, glossy, metallic, glass, waxy, clay, toon —
@@ -123,6 +140,17 @@ public struct SceneState: Sendable {
 
         let key = s.object?.text ?? "the scene"
         switch s.verb {
+        // §1.4's reference register. `select` remembers the phrase; `call
+        // that X` binds it to a name; later statements use the name.
+        case .select:
+            if let object = s.object { lastSelection = object.text }
+        case .call:
+            if let object = s.object, let phrase = lastSelection {
+                // The name as written, so `show the site` finds what `call
+                // that the site` bound — the scene keys everything by the
+                // object's canonical text and this must match.
+                names[object.text] = phrase
+            }
         case .show:
             hidden.remove(key)
             if let style = s.modifiers.first(where: { $0.kind == .asStyle })?

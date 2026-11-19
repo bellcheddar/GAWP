@@ -105,7 +105,13 @@ public enum SceneRenderer {
         let total = structure.atomCount
 
         func atoms(of objectText: String) -> Selection? {
-            guard let st = try? Canon.parse("show \(objectText)"),
+            // A NAME BOUND BY `call that …` RESOLVES TO ITS PHRASE.
+            //
+            // Looked up first, so a user's name wins over an entity phrase
+            // that happens to collide — `call that the protein` should mean
+            // what they said it means, which is the point of naming.
+            let text = scene.names[objectText] ?? objectText
+            guard let st = try? Canon.parse("show \(text)"),
                   let object = st.object,
                   let sel = try? engine.resolve(object) else { return nil }
             return sel

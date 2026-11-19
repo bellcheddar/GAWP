@@ -7667,3 +7667,53 @@ morning), labelled `ATP355` (which drew nothing), under a legend reading **E**
 and **I** (which claimed twelve numbered chains).
 
 991 tests green; `ci.sh` green; 25 Phase 4 acceptance checks.
+
+## 2026-11-19 — `call that the site` named nothing
+
+The commonest figure in structure-based drug design, written the way a
+structural biologist would write it:
+
+```
+select residues within 5 Å of the ligand
+call that the site
+show the site as sticks
+colour the site in deep red
+```
+
+**All four statements passed in silence.** No sticks, nothing red, and nothing
+said why. `GRAMMAR.md` §1.4's reference register — the thing that lets a script
+name a selection once and refer to it afterwards — was never populated.
+
+The machinery existed: `SelectionEngine` has carried a `named` dictionary since
+Phase 1. The script path never wrote to it.
+
+Now the ATP site comes out deep red, picked out of a pale kinase with its
+peptide inhibitor in teal.
+
+#### The phrase is stored, not the atoms
+
+The scene is a *description*; the engine is what resolves one. A frozen atom
+set here would also be wrong the moment the script is replayed against a
+renumbered file — which is exactly why §6 freezes **vague terms** explicitly
+rather than freezing everything implicitly.
+
+And `call` with nothing selected binds nothing, rather than binding the name to
+whatever was selected earlier: **a name quietly pointing at a stale selection
+is worse than a name that does not resolve.**
+
+#### The verb sweep that found it
+
+Nineteen verbs, checked for whether anything handles them. Seven had no
+handler. Of those:
+
+- `call` and `select` were this bug.
+- `spin` is an ANIMATION verb — `spin [about AXIS] [for N seconds]` — and the
+  Timeline workspace is post-v1. Doing nothing is correct; **saying nothing
+  was not**, so a still export now states that it could not apply it and that
+  everything else in the script was applied.
+- `align`, `unalign`, `compare` need a second structure, which a
+  single-structure script does not have.
+- `export` is handled by the export machinery, so its absence from the switch
+  was a false positive in my scan.
+
+995 tests green; `ci.sh` green; 26 acceptance checks.

@@ -355,6 +355,27 @@ func executeScript(_ script: Script, to outPath: String,
                      Date().timeIntervalSince(t0)))
     }
 
+    // `spin` IN A STILL EXPORT. Correct to do nothing; wrong to say nothing.
+    //
+    // GRAMMAR.md §4 gives `spin [about AXIS] [for N seconds]` — an ANIMATION
+    // verb, and `BUILD.md` §4 puts the Timeline workspace out of scope for
+    // v1. So a still export genuinely cannot honour it.
+    //
+    // But a script saying `spin the protein for 5 seconds` and getting a
+    // static PNG with no mention is the same silent agreement as the dropped
+    // statements: the command accepted an instruction it did not carry out.
+    // Stated, not refused — the rest of the figure is still exactly what the
+    // script asks for, so failing the export would help nobody.
+    for line in scene.script {
+        guard let st = try? Canon.parse(line), st.verb == .spin else {
+            continue
+        }
+        print("spin      not applied — a still figure cannot spin. The "
+              + "Timeline workspace is post-v1 (BUILD.md §4); everything "
+              + "else in this script was applied.", to: &stdErr)
+        break
+    }
+
     // `label the ligand` — WHICH DREW NOTHING.
     //
     // The verb has parsed since Phase 1, `ExportContent.label` declares
