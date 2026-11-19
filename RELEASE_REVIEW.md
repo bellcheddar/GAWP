@@ -416,6 +416,70 @@ whole protein, and nothing in the image says otherwise. The same clause on
 `show` styled all 660 while reporting *"not applied in v1"* — true, and read
 by a user as a skipped flourish rather than an ignored selection.
 
+### Closed, 2026-11-19 (later still): three more sweeps, and the guard that followed
+
+**Every §10 style (14).** Twelve draw. All four ATOMIC styles render
+distinctly — pixel-compared — so the radius scales have been read since Phase
+2; only two of the four said so, and `lines` reported itself as **sticks**,
+because it is drawn through the stick path. A log line naming the wrong style
+is worse than a missing one.
+
+**Every §6 material (7).** All seven parsed, round-tripped, and rendered
+**byte-identically.** `Material`, `TierAAppearance` and
+`MaterialApproximation` had carried the figures since Phase 2;
+`SceneState.materials` recorded the request; `SurfaceRaymarch` read it; and
+the three shaders every figure uses took a fixed Lambert — under a comment
+claiming tier A "approximates it". Wired through all three now: matte 0.05
+specular, glossy 0.60, metallic 0.90, clay AO-only, toon posterised.
+
+**Every `Modifier.Kind` and `Filter.Kind` case (37).** One, `fromDirection`,
+has no producer: §4's table gives `look at NOUN [from DIRECTION]` and §5
+defines no `direction` production at all, so building it means inventing a
+vocabulary. Recorded in GRAMMAR.md §14 for you rather than guessed.
+
+#### `--offline` promised no network and permitted it
+
+`gawp-cli fetch afdb P00000 --offline` made a real HTTP request. The flag was
+in the known-flag list — so it did not even error as unknown — and the fetch
+path never read it. **A flag that promises no egress and permits it is worse
+than no flag**, because a user who typed it believed something about what
+their machine had just done.
+
+The cause is worth stating for its own sake: `RecordedTransport` lived in the
+TEST file, so the offline path 4.18's acceptance rests on could not be reached
+from the tool. **A fixture path only tests can reach is one nobody can
+trust.** All five tier 0 connectors now resolve offline from the CLI.
+
+#### The AlphaFold stand-in is a crystal structure
+
+`fixtures/recorded/afdb.prediction.P00000.cif` is **1CRN — crambin**, with ten
+`_exptl` rows. It is a sound stand-in for proving the connector resolves and
+parses, and it is **not a prediction**; a file with an `exptl` block takes the
+measured path by definition, so verifying §5's predicted default against it
+would pass for the wrong reason. I read the filename and briefly believed it
+was the predicted-model fixture this build has never had. The README now says
+what it is not, and two tests assert the opposing facts about it and
+`synth-pred.cif`.
+
+#### One guard added, and why only one
+
+I had written here that automating the type inventory was the obvious v1.1
+task and that I had not done it, because *"a guard written by the same
+reasoning that missed the bug is worth less than the finding itself"*. That
+still stands for the inventory.
+
+The enum-case sweep is the other case — **the finding came first, by hand** —
+so `EnumCaseReachabilityTests` now asserts every `Kind` case is produced
+somewhere, with `fromDirection` as the single declared exception and a second
+test pinning its §14 entry so the exception cannot outlive its reason.
+
+My first version of that guard typed the case lists out by hand, got two of
+nineteen names wrong, and missed a third entirely — reporting two false
+positives and hiding one real gap. Both enums are `CaseIterable` now and the
+test reads `allCases`. **A guard with its own copy of what it guards drifts
+the moment that changes**, which is the reason `PublicVocabulary` exists and
+the reasoning was in a comment I had read twice the same day.
+
 ## 5b. The v1.1 scope question, narrowed
 
 One of the three decisions this review hands to Marc is "what goes in v1.1".
