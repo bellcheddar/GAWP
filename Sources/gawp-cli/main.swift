@@ -14,6 +14,13 @@ import GAWPEval
 
 let args = Array(CommandLine.arguments.dropFirst())
 
+/// Value of a `--flag value` pair on the command line.
+func flagValue(_ name: String) -> String? {
+    let a = CommandLine.arguments
+    guard let i = a.firstIndex(of: name), i + 1 < a.count else { return nil }
+    return a[i + 1]
+}
+
 func usage() -> Never {
     print("""
     gawp-cli — GAWP spec \(GAWPGrammar.specVersion)
@@ -156,6 +163,21 @@ do {
                   + "binding(s), script "
                   + (provenance.scriptIsRunnable ? "regenerable"
                                                  : "NOT runnable"))
+
+            // AND THEN WRITE THE FIGURE.
+            //
+            // Everything above planned one and produced no file. `run`
+            // reported "ok — 4 statements" and wrote nothing, `render` took a
+            // single statement, and so **the workflow the whole tool exists
+            // for — a .gawp script in, a figure out — did not exist.** §3
+            // calls the script "the artifact handed to a reviewer"; a
+            // reviewer cannot hand it back through anything.
+            if let out = flagValue("--out") {
+                try executeScript(script, to: out, plan: plan,
+                                  figure: figure, stamp: stamp)
+            } else {
+                print("      (no --out given; nothing written)", to: &stdErr)
+            }
         }
 
     case "validate":

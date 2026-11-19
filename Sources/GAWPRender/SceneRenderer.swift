@@ -1,0 +1,203 @@
+// ONE place that turns a scene into GPU state.
+//
+// This logic existed three times: in the app's `Engine.apply`, in the CLI's
+// `render` command, and in nothing at all for `gawp-cli run`, which validated
+// scripts and produced no figure. Three copies is how
+// `show the ligand as surface in orange` came out orange in the app and GREY
+// from the CLI — the same script, two front ends, two figures, and the CLI is
+// the one that writes the file that goes into a paper.
+//
+// A viewer whose claim is that the figure matches the script cannot have two
+// opinions about what a script means.
+
+import Foundation
+import GAWPData
+import GAWPGrammar
+import GAWPStyle
+import Metal
+import simd
+
+/// GPU state derived from a scene: what to draw and how.
+public struct SceneGPUState {
+    public var geometry: GPUGeometry
+    public var bonds: BondGeometry?
+    public var ribbon: RibbonMesh?
+    /// Centre and radius of what is actually visible, for framing.
+    public var centre: SIMD3<Float> = .zero
+    public var radius: Float = 1
+    /// Styles the scene asked for that this build cannot draw. Reported, never
+    /// substituted — R2's "a missing feature must be LOUD".
+    public var undrawable: [String] = []
+}
+
+public enum SceneRenderer {
+
+    /// Builds GPU state for `scene` over `structure`.
+    ///
+    /// `notify` receives one human-readable line per decision, which is what
+    /// the CLI prints and the app ignores. Giving both the same narration
+    /// means a disagreement between them shows up as different text rather
+    /// than as a different picture noticed months later.
+    public static func build(scene: SceneState,
+                             structure: Structure,
+                             device: MTLDevice,
+                             notify: (String) -> Void = { _ in })
+        throws -> SceneGPUState {
+        let engine = SelectionEngine(structure: structure)
+        let total = structure.atomCount
+
+        func atoms(of objectText: String) -> Selection? {
+            guard let st = try? Canon.parse("show \(objectText)"),
+                  let object = st.object,
+                  let sel = try? engine.resolve(object) else { return nil }
+            return sel
+        }
+
+        // Everything visible unless the script hid it. Starting from "all
+        // visible" rather than "all hidden" matches the grammar: `hide` is a
+        // verb a user must say, and a viewer that showed nothing until told
+        // would make `load` useless on its own.
+        var visible = [Bool](repeating: true, count: total)
+        for key in scene.hidden {
+            guard let sel = atoms(of: key) else { continue }
+            for i in 0..<total where sel.contains(i) { visible[i] = false }
+            notify("hide      \(key)")
+        }
+
+        var colours = [UInt8](repeating: 0, count: total)
+        for (key, property) in scene.colourSchemes {
+            guard let sel = atoms(of: key) else { continue }
+            guard let indices = ColourScheme.indices(for: property,
+                                                     in: structure) else {
+                notify("colour    by \(property) NOT DRAWN in v1 — needs data "
+                       + "a coordinate file does not carry")
+                continue
+            }
+            var painted = 0
+            for i in 0..<total where sel.contains(i) && i < indices.count {
+                colours[i] = indices[i]
+                painted += 1
+            }
+            notify("colour    by \(property) → "
+                   + "\(Set(indices.prefix(total)).count) distinct over "
+                   + "\(painted) atoms")
+        }
+        for (key, name) in scene.colours {
+            guard let sel = atoms(of: key),
+                  let idx = Palette.all.firstIndex(where: { $0.name == name })
+            else { continue }
+            let paletteIndex = UInt8(min(idx + 1, 255))
+            for i in 0..<total where sel.contains(i) { colours[i] = paletteIndex }
+            notify("colour    \(key) \(name) → palette index \(paletteIndex)")
+        }
+
+        let attrs = structure.renderAttributes()
+        guard attrs.atomCount > 0,
+              let geometry = try? GPUGeometry(device: device,
+                                              atomCount: attrs.atomCount)
+        else { throw SceneRenderError.noGeometry }
+
+        let pr = geometry.positionRadius.contents()
+            .bindMemory(to: Float.self, capacity: attrs.atomCount * 4)
+        for (i, v) in attrs.positionRadius.enumerated() {
+            pr[i * 4] = v.x; pr[i * 4 + 1] = v.y
+            pr[i * 4 + 2] = v.z; pr[i * 4 + 3] = v.radius
+        }
+
+        var state = SceneGPUState(geometry: geometry)
+
+        // SURFACE suppresses its atoms, as a cartoon does, and shares the mesh
+        // slot — so the two cannot both be live.
+        let surfaceKeys = scene.styles.filter {
+            Style(rawValue: $0.value)?.group == .surface
+        }
+        if !surfaceKeys.isEmpty {
+            var surfaced: [Int] = []
+            for key in surfaceKeys.keys {
+                guard let sel = atoms(of: key) else { continue }
+                surfaced.append(contentsOf: (0..<total).filter(sel.contains))
+            }
+            // The colour of a SURFACED atom, never of atom zero: a selection
+            // that is not the whole molecule does not contain atom zero, and
+            // `in orange` then rendered grey.
+            let surfaceColour = surfaced.first { colours[$0] != 0 }
+                .map { colours[$0] } ?? 0
+            let mesh = SurfaceBuilder.mesh(for: structure, atoms: surfaced,
+                                           colourFor: { _ in surfaceColour })
+            if mesh.vertexCount > 0,
+               let m = try? RibbonMesh(device: device),
+               m.upload(vertices: mesh.vertices, indices: mesh.indices) {
+                state.ribbon = m
+                for i in surfaced where i < total { visible[i] = false }
+                notify("surface   \(mesh.vertexCount) vertices, "
+                       + "\(mesh.triangleCount) triangles")
+            }
+        }
+
+        // POLYMER styles — all five, not just cartoon.
+        let polymerStyle: Style? = scene.styles.values.compactMap {
+            guard let st = Style(rawValue: $0) else { return nil }
+            return st.group == .polymer ? st : nil
+        }.first
+        if let polymerStyle, surfaceKeys.isEmpty {
+            let geo = RibbonBuilder.build(structure)
+            if let m = try? RibbonMesh(device: device),
+               (try? m.build(geo, style: polymerStyle, colourFor: { atom in
+                   let i = Int(atom)
+                   return i >= 0 && i < colours.count ? colours[i] : 0
+               })) == true {
+                state.ribbon = m
+                for (key, style) in scene.styles
+                where Style(rawValue: style)?.group == .polymer {
+                    guard let sel = atoms(of: key) else { continue }
+                    for i in 0..<total where sel.contains(i) { visible[i] = false }
+                }
+                notify("\(polymerStyle.rawValue)   \(geo.samples.count) samples, "
+                       + "\(geo.segments.count) segments")
+            }
+        }
+
+        if scene.styles.values.contains("sticks") {
+            let table = BondInference.infer(structure)
+            if table.bonds.count > 0,
+               let b = try? BondGeometry(device: device,
+                                         bondCount: table.bonds.count) {
+                b.write(structure: structure, bonds: table,
+                        colourIndices: colours)
+                state.bonds = b
+                notify("sticks    \(table.bonds.count) bonds")
+            }
+        }
+
+        for (key, style) in scene.styles {
+            guard let st = Style(rawValue: style), !st.isRenderable else {
+                continue
+            }
+            state.undrawable.append(style)
+            notify("style     \(style) on \(key) NOT DRAWN in v1")
+        }
+
+        geometry.write(visible: visible)
+        geometry.write(colourIndices: colours)
+
+        // Framed on the atoms' bounding sphere — half a box diagonal over-pads
+        // a protein, which is not a cube.
+        var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+        for (i, v) in attrs.positionRadius.enumerated() where i < total {
+            let p = SIMD3(v.x, v.y, v.z)
+            lo = simd_min(lo, p); hi = simd_max(hi, p)
+        }
+        state.centre = (lo + hi) * 0.5
+        var r2: Float = 0
+        for (i, v) in attrs.positionRadius.enumerated() where i < total {
+            r2 = max(r2, simd_length_squared(SIMD3(v.x, v.y, v.z) - state.centre))
+        }
+        state.radius = max(r2.squareRoot(), 1)
+        return state
+    }
+}
+
+public enum SceneRenderError: Error {
+    case noGeometry
+}

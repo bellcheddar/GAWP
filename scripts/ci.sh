@@ -44,4 +44,19 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
 else
   echo "── frames ── skipped: no window server (needs an Aqua session)"
 fi
+# THE WHOLE WORKFLOW, end to end: a .gawp script in, a figure out. This is what
+# the tool is FOR, and until today it did not exist — `run` validated and wrote
+# nothing, `render` took one statement. A CI that never runs a script has never
+# checked the thing the user actually does.
+echo "── script ──"
+cat > /tmp/gawp-ci.gawp <<'SCRIPT'
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein by chain
+export at 1200x900 as png
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci.gawp \
+  --export nature-single --out /tmp/gawp-ci.png
+test -s /tmp/gawp-ci.png || { echo "no figure written"; exit 1; }
 echo "── done  ──"

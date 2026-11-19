@@ -679,14 +679,24 @@ struct ScriptDrivesRenderTests {
     /// script a record of intentions rather than the live state.
     @Test("the viewport reads what the script asserts")
     func scriptReachesTheRender() throws {
-        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("func apply(_ state: SceneState"),
+        // Asserted at the SHARED renderer, which is where this logic lives
+        // now. The app had a second copy and the two drifted — a surface was
+        // orange on screen and grey in the exported file — so the invariant
+        // worth testing is no longer "the app contains this" but "exactly one
+        // place does, and the app calls it".
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/SceneRenderer.swift")
+        #expect(app.contains("func apply(_ state: SceneState"),
                 "nothing applies the scene state to the geometry")
-        #expect(src.contains("state.hidden"), "hiding does not reach the render")
-        #expect(src.contains("state.colours"),
+        #expect(app.contains("SceneRenderer.build("),
+                "the app does not use the shared renderer")
+        #expect(src.contains("scene.hidden"), "hiding does not reach the render")
+        #expect(src.contains("scene.colours"),
                 "colour does not reach the render")
         // Redrawn when the script grows, not only when a structure loads.
-        #expect(src.contains(".onChange(of: sceneState.script.count)"),
+        // An APP concern: the shared renderer knows nothing about SwiftUI.
+        #expect(app.contains(".onChange(of: sceneState.script.count)"),
                 "a new statement does not redraw")
     }
 
@@ -695,8 +705,9 @@ struct ScriptDrivesRenderTests {
     /// is on screen", and the one the user cannot see would win.
     @Test("selections are resolved by the engine, not re-derived")
     func oneInterpretation() throws {
-        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("SelectionEngine(structure: s)"))
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/SceneRenderer.swift")
+        #expect(src.contains("SelectionEngine(structure: structure)"))
         #expect(src.contains("Canon.parse(\"show \\(objectText)\")"),
                 "the view parses selections some other way")
     }
@@ -728,11 +739,13 @@ struct StyleReachesRenderTests {
     /// spheres — the same shape as the gap before it, one field short.
     @Test("as sticks draws cylinders")
     func sticksAreDrawn() throws {
-        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("state.styles"), "style never reaches the render")
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/SceneRenderer.swift")
+        #expect(src.contains("scene.styles"), "style never reaches the render")
         #expect(src.contains("BondInference.infer"),
                 "sticks have no bonds to draw")
-        #expect(src.contains("bonds: engine.bonds"),
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("bonds: engine.bonds"),
                 "bonds are built and never handed to the renderer")
     }
 
@@ -741,11 +754,18 @@ struct StyleReachesRenderTests {
     /// no figure behind it.
     @Test("bonds are built on demand, not eagerly")
     func bondsAreLazy() throws {
-        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("wantsSticks"),
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/SceneRenderer.swift")
+        #expect(src.contains("\"sticks\""),
                 "bonds are inferred regardless of style")
-        #expect(src.contains("bonds = nil"),
-                "bonds survive a style change that no longer needs them")
+        // The shared renderer builds fresh state on every call, so laziness
+        // is STRUCTURAL rather than something to undo: bonds exist only if
+        // the branch that makes them ran. The old assertion looked for
+        // `bonds = nil`, a clearing step that no longer needs to exist —
+        // asserting the absence of a bug is weaker than asserting the shape
+        // that makes it impossible.
+        #expect(src.contains("if scene.styles.values.contains(\"sticks\")"),
+                "bonds are inferred outside a style check")
     }
 
     /// R2 ONE MORE TIME. A style the renderer cannot draw must not silently
@@ -775,12 +795,14 @@ struct CartoonTests {
     /// absence is the first thing a crystallographer would notice.
     @Test("as cartoon builds a ribbon mesh")
     func cartoonIsDrawn() throws {
-        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/SceneRenderer.swift")
         #expect(src.contains("RibbonBuilder.build"),
                 "no ribbon geometry is built")
         #expect(src.contains("RibbonMesh(device:"),
                 "no ribbon mesh")
-        #expect(src.contains("ribbon: engine.ribbon"),
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("ribbon: engine.ribbon"),
                 "the ribbon is built and never handed to the renderer")
         // EVERY polymer style, not just cartoon. `RibbonMesh.build` takes a
         // style and `RibbonProfile` has dimensions for all five, so tube,
@@ -796,10 +818,13 @@ struct CartoonTests {
     /// real work, and most statements do not ask for them.
     @Test("the cartoon is built on demand and dropped when unused")
     func cartoonIsLazy() throws {
-        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/SceneRenderer.swift")
         #expect(src.contains("polymerStyle"))
-        #expect(src.contains("ribbon = nil"),
-                "the cartoon survives a style change that no longer needs it")
+        // Structural, as with the bonds: the ribbon exists only if the
+        // branch that builds it ran.
+        #expect(src.contains("if let polymerStyle"),
+                "the ribbon is built outside a style check")
     }
 
     /// The cartoon carries the script's colours, not a default. A cartoon that
@@ -808,7 +833,8 @@ struct CartoonTests {
     /// chain of fixes exists to prevent.
     @Test("the cartoon takes its colour from the script")
     func cartoonIsColoured() throws {
-        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/SceneRenderer.swift")
         #expect(src.contains("colourFor:"),
                 "the ribbon is built with no colour mapping")
         #expect(src.contains("colours[i]"),

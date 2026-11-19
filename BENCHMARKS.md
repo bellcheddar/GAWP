@@ -5355,3 +5355,63 @@ colour), which is a documented decision rather than a gap: an unmodelled effect
 is a missing feature, an unwritten line would be a broken invariant.
 
 801 tests green; `ci.sh` green.
+
+## 2026-11-18 — The workflow the tool exists for
+
+`gawp-cli run` parsed a script, printed **"ok — 4 statements"**, and wrote
+nothing. `render` took a single statement. So a `.gawp` file — which
+`INTERFACE.md` §3 calls *"the artifact handed to a reviewer"* — could be
+validated and never executed. **A reviewer had no way to hand it back.**
+
+Five lines in, a figure out:
+
+```
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein by chain
+export at 1200x900 as png
+```
+
+```
+load      1ubq · 660 atoms
+hide      water
+colour    by chain → 2 distinct over 602 atoms
+cartoon   601 samples, 1 segments
+wrote     fig.png  1051×788 at 300 dpi · spec 0.1
+```
+
+`figures/g4_script_to_figure.png`. `ci.sh` runs that script every time now — a
+CI that never ran one had never checked the thing a user actually does.
+
+#### Three implementations became one
+
+Turning a scene into GPU state existed **three times**: the app's
+`Engine.apply`, the CLI's `render`, and nowhere at all for `run`.
+
+Three copies is how `show the ligand as surface in orange` came out orange in
+the app and **grey from the CLI** — the same script, two front ends, two
+figures, and the CLI is the one that writes the file that goes into a paper.
+
+`SceneRenderer.build` is now the only implementation, and both front ends are
+asserted not to build surfaces, ribbons or bonds themselves. **A viewer whose
+whole claim is that the figure matches the script cannot hold two opinions
+about what a script means.**
+
+#### The tests that broke were testing the wrong thing
+
+Twelve assertions failed on the migration, every one of them checking that the
+*app* contained logic that had correctly moved. They had real value — they
+caught the original gaps — but they asserted **location, not behaviour**.
+
+Retargeted at the shared renderer, plus the invariant that actually matters
+now: exactly one implementation exists. Two of them had asserted `bonds = nil`
+— a clearing step that no longer needs to exist, because the shared renderer
+builds fresh state and laziness became structural. **Asserting the absence of a
+bug is weaker than asserting the shape that makes it impossible.**
+
+The waters in the first figure were not a bug: nothing hid them, and the model
+is "everything visible unless the script says otherwise". `hide water` is a
+line a script must contain — which is §1 working exactly as specified.
+
+804 tests green; `ci.sh` green including the end-to-end script.

@@ -810,142 +810,24 @@ struct CanvasWorkspace: View {
             camera.frame(centre: centre, radius: max(r2.squareRoot(), 1))
         }
 
-        /// Applies what the script asserts: what is hidden, and what colour
-        /// each selection carries.
+        /// Applies what the script asserts, through the SAME path the CLI
+        /// uses.
         ///
-        /// Resolved through `SelectionEngine` from the statement's own object
-        /// text, so the viewport shows what the SCRIPT says rather than what a
-        /// parallel piece of view state remembers. A second interpretation of
-        /// the script would be a second answer to "what is on screen", and the
-        /// one the user cannot see would win.
+        /// This was a second implementation of `SceneRenderer.build`, and the
+        /// two drifted exactly as two implementations do: the app coloured a
+        /// surface from a surfaced atom and the CLI from atom zero, so
+        /// `show the ligand as surface in orange` was orange on screen and
+        /// GREY in the exported file. A viewer whose whole claim is that the
+        /// figure matches the script cannot hold two opinions about what a
+        /// script means.
         func apply(_ state: SceneState, to s: Structure) {
-            let engine = SelectionEngine(structure: s)
-            let total = s.atomCount
-            guard total > 0 else { return }
-
-            var visible = [Bool](repeating: true, count: total)
-            var colours = [UInt8](repeating: 0, count: total)
-
-            func atoms(of objectText: String) -> Selection? {
-                guard let st = try? Canon.parse("show \(objectText)"),
-                      let object = st.object,
-                      let sel = try? engine.resolve(object) else { return nil }
-                return sel
-            }
-
-            for key in state.hidden {
-                guard let sel = atoms(of: key) else { continue }
-                for i in 0..<total where sel.contains(i) { visible[i] = false }
-            }
-            // `colour NOUN by PROPERTY`, through the same ColourScheme the
-            // CLI uses — the two front ends must not disagree about what a
-            // script means, and the CLI writes the file that goes in a paper.
-            for (key, property) in state.colourSchemes {
-                guard let sel = atoms(of: key),
-                      let scheme = ColourScheme.indices(for: property, in: s)
-                else { continue }
-                for i in 0..<total where sel.contains(i) && i < scheme.count {
-                    colours[i] = scheme[i]
-                }
-            }
-            for (key, name) in state.colours {
-                guard let sel = atoms(of: key),
-                      let idx = Palette.all.firstIndex(where: { $0.name == name })
-                else { continue }
-                let paletteIndex = UInt8(min(idx + 1, 255))
-                for i in 0..<total where sel.contains(i) {
-                    colours[i] = paletteIndex
-                }
-            }
-            geometry.write(visible: visible)
-            geometry.write(colourIndices: colours)
-
-            // STYLE. `as sticks` draws cylinders; anything else is impostor
-            // spheres, which is what the renderer has. A style the renderer
-            // cannot draw must not silently fall back to looking identical to
-            // one it can — that is R2's plausible wrong answer — so the
-            // unsupported case leaves the spheres and the script still says
-            // what was asked for.
-            let wantsSticks = state.styles.values.contains("sticks")
-            if wantsSticks, bonds == nil {
-                let table = BondInference.infer(s)
-                if table.bonds.count > 0,
-                   let b = try? BondGeometry(device: renderer.device,
-                                             bondCount: table.bonds.count) {
-                    b.write(structure: s, bonds: table, colourIndices: colours)
-                    bonds = b
-                }
-            } else if !wantsSticks {
-                bonds = nil
-            }
-
-            // CARTOON — the representation structural biology actually uses.
-            // Everything else in this method was wired before it, which would
-            // have been a strange thing to ship: a protein viewer whose script
-            // can say `as cartoon` and whose viewport cannot draw one.
-            // EVERY POLYMER STYLE, not just cartoon. `RibbonMesh.build` takes
-            // a style and `RibbonProfile` has dimensions for all five — tube,
-            // worm and trace were already implemented and the app passed
-            // `.cartoon` regardless, so three working representations were
-            // unreachable for the cost of one argument.
-            // SURFACE first: it suppresses the atoms like a cartoon does and
-            // shares the same mesh slot, so the two cannot both be live.
-            let surfaceKeys = state.styles.filter {
-                Style(rawValue: $0.value)?.group == .surface
-            }
-            if !surfaceKeys.isEmpty, ribbon == nil {
-                var surfaced: [Int] = []
-                for key in surfaceKeys.keys {
-                    guard let sel = atoms(of: key) else { continue }
-                    surfaced.append(contentsOf: (0..<total).filter(sel.contains))
-                }
-                let mesh = SurfaceBuilder.mesh(
-                    for: s, atoms: surfaced,
-                    colourFor: { _ in
-                        colours.first { $0 != 0 } ?? 0
-                    })
-                if mesh.vertexCount > 0,
-                   let m = try? RibbonMesh(device: renderer.device),
-                   m.upload(vertices: mesh.vertices, indices: mesh.indices) {
-                    ribbon = m
-                    for i in surfaced where i < total { visible[i] = false }
-                    geometry.write(visible: visible)
-                }
-            }
-
-            let polymerStyle: Style? = state.styles.values.compactMap {
-                guard let st = Style(rawValue: $0) else { return nil }
-                return st.group == .polymer ? st : nil
-            }.first
-            if let polymerStyle, ribbon == nil, surfaceKeys.isEmpty {
-                let geo = RibbonBuilder.build(s)
-                if let m = try? RibbonMesh(device: renderer.device),
-                   (try? m.build(geo, style: polymerStyle,
-                                 colourFor: { atom in
-                       let i = Int(atom)
-                       return i >= 0 && i < colours.count ? colours[i] : 0
-                   })) == true {
-                    ribbon = m
-                    // A cartoon REPLACES the spheres. The impostor pass draws
-                    // every visible atom whatever style was asked for, so a
-                    // cartoon left them on and the viewport showed a ball of
-                    // spheres with a ribbon hidden inside it.
-                    //
-                    // Only the atoms the cartoon covers are suppressed: a
-                    // script saying `show the protein as cartoon` and
-                    // `show ATP as sticks` must still draw the ligand.
-                    for (key, style) in state.styles
-                    where Style(rawValue: style)?.group == .polymer {
-                        guard let sel = atoms(of: key) else { continue }
-                        for i in 0..<total where sel.contains(i) {
-                            visible[i] = false
-                        }
-                    }
-                    geometry.write(visible: visible)
-                }
-            } else if polymerStyle == nil, surfaceKeys.isEmpty {
-                ribbon = nil
-            }
+            guard let built = try? SceneRenderer.build(
+                scene: state, structure: s, device: renderer.device)
+            else { return }
+            geometry = built.geometry
+            bonds = built.bonds
+            ribbon = built.ribbon
+            camera.frame(centre: built.centre, radius: built.radius)
         }
     }
 
