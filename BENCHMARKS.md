@@ -6492,3 +6492,28 @@ came out blue.
 
 897 tests green; `ci.sh` green, and failing if a property-coloured figure
 carries no legend.
+
+## 2026-11-19 — The legend was legible by accident
+
+§8 sets a 5 pt minimum and the exporter already refuses a label below it. My
+legend sized itself in **pixels**, scaled by `dpi / 150`, which at 300 dpi
+landed at **5.28 pt** — above the floor by a quarter of a point, and by
+coincidence rather than design. At a preset that scaled differently it would
+have fallen through.
+
+§8's whole argument is that a 4 pt label is wasted work discovered too late.
+The exporter's own legend must not be the single thing that bypasses the check
+it enforces on everything else.
+
+It is sized in points now — 7 pt, the size a journal's own captions sit at —
+converted once through the dpi, and the export reports it:
+
+```
+legend    B-factor, 5 entries, 7.0 pt
+```
+
+Tested against **every** preset, requiring a point of margin rather than bare
+compliance: a value that passes at one preset and fails at another is not a
+policy.
+
+900 tests green; `ci.sh` green.

@@ -174,7 +174,8 @@ do {
             // reviewer cannot hand it back through anything.
             if let out = flagValue("--out") {
                 try executeScript(script, to: out, plan: plan,
-                                  figure: figure, stamp: stamp)
+                                  preset: preset, figure: figure,
+                                  stamp: stamp)
             } else {
                 print("      (no --out given; nothing written)", to: &stdErr)
             }

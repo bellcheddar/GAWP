@@ -32,20 +32,34 @@ public enum LegendRenderer {
     /// byte order and DPI metadata survive untouched — the PNG writer already
     /// knows both, and a second opinion about either is how a red ligand once
     /// came out blue.
+    /// Sized in POINTS, not pixels.
+    ///
+    /// The first version took a pixel size scaled by `dpi / 150`, which at
+    /// 300 dpi happened to land at **5.28 pt** against §8's 5 pt minimum —
+    /// legible by accident, and illegible at any preset that scaled
+    /// differently. §8's whole argument is that a 4 pt label is wasted work
+    /// discovered too late, so the legend states its size in the unit the
+    /// policy is written in and converts once.
+    ///
+    /// 7 pt is the default: comfortably above the floor, and the size a
+    /// journal's own figure captions sit at.
     public static func draw(_ legend: Legend, into pixels: inout [UInt8],
                             width: Int, height: Int,
                             placement: Placement = .bottomLeft,
-                            scale: CGFloat = 1,
+                            points: Double = 7,
+                            dpi: Int = 300,
                             dark: Bool = false) {
         guard !legend.entries.isEmpty,
               pixels.count >= width * height * 4 else { return }
 
-        let swatch = 14 * scale
-        let gap = 6 * scale
-        let font = CTFontCreateWithName("Helvetica" as CFString,
-                                        11 * scale, nil)
+        // One point is 1/72 inch; a pixel is 1/dpi inch.
+        let pxPerPoint = CGFloat(dpi) / 72
+        let size = CGFloat(points) * pxPerPoint
+        let swatch = size * 1.25
+        let gap = size * 0.55
+        let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
         let titleFont = CTFontCreateWithName("Helvetica-Bold" as CFString,
-                                             11 * scale, nil)
+                                             size, nil)
         let ink = dark ? CGFloat(0.92) : CGFloat(0.12)
 
         // Measure first: a chip that overruns the figure is worse than none,
@@ -55,13 +69,13 @@ public enum LegendRenderer {
             textWidth = max(textWidth, measure(entry.label, font: font))
         }
         textWidth = max(textWidth, measure(legend.title, font: titleFont))
-        let rowHeight = max(swatch, 13 * scale) + gap * 0.5
+        let rowHeight = max(swatch, size * 1.2) + gap * 0.5
         let chipWidth = gap * 2 + swatch + gap + textWidth
         let chipHeight = gap * 2 + rowHeight * CGFloat(legend.entries.count + 1)
         guard chipWidth < CGFloat(width) * 0.5,
               chipHeight < CGFloat(height) * 0.8 else { return }
 
-        let margin = 12 * scale
+        let margin = size * 1.1
         let x: CGFloat
         let y: CGFloat
         switch placement {

@@ -21,7 +21,8 @@ import Metal
 /// and grey in the other.
 @MainActor
 func executeScript(_ script: Script, to outPath: String,
-                   plan: ExportPlan, figure: FigureAppearance,
+                   plan: ExportPlan, preset: JournalPreset,
+                   figure: FigureAppearance,
                    stamp: ScriptStamp) throws {
     var scene = SceneState()
     var loaded: Structure?
@@ -194,11 +195,20 @@ func executeScript(_ script: Script, to outPath: String,
     // without one.
     var pixels = frame.colour
     if let legend = state.legend {
+        // 7 pt, checked against §8 rather than assumed. The exporter already
+        // refuses a label below the minimum; its own legend must not be the
+        // one thing that bypasses the check.
+        let legendPoints = 7.0
         LegendRenderer.draw(legend, into: &pixels,
                             width: plan.pixelWidth, height: height,
-                            scale: CGFloat(plan.dpi) / 150,
+                            points: legendPoints, dpi: plan.dpi,
                             dark: figure.background != "white")
-        print("legend    \(legend.title), \(legend.entries.count) entries")
+        let legibility = TypeLegibility(
+            labelPoints: legendPoints, preset: preset,
+            composedWidthMillimetres: preset.widthMillimetres)
+        print("legend    \(legend.title), \(legend.entries.count) entries, "
+              + String(format: "%.1f pt", legibility.finalPoints)
+              + (legibility.isLegible ? "" : " — BELOW THE MINIMUM"))
     }
     // The pixel overload, with the order stated: the frame is BGRA, which is
     // what the renderer produces and what the `Frame` overload assumes

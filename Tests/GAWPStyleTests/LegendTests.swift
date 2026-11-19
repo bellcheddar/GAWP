@@ -88,3 +88,58 @@ struct LegendTests {
                 "\(legend.entries.map(\.label))")
     }
 }
+
+@Suite("STYLE.md §8 — the legend's own type")
+struct LegendLegibilityTests {
+
+    /// **The first legend was legible by accident.** It took a pixel size
+    /// scaled by `dpi / 150`, which at 300 dpi landed at **5.28 pt** against
+    /// §8's 5 pt minimum — and would have fallen below it at any preset that
+    /// scaled differently.
+    ///
+    /// §8's argument is that a 4 pt label is wasted work discovered too late,
+    /// and the exporter already refuses one. Its own legend must not be the
+    /// single thing that bypasses the check.
+    @Test("the legend is sized in points and clears the minimum")
+    func legendIsLegible() {
+        for preset in JournalPreset.allCases {
+            let t = TypeLegibility(labelPoints: 7, preset: preset,
+                                   composedWidthMillimetres:
+                                    preset.widthMillimetres)
+            #expect(t.isLegible,
+                    "7 pt is \(t.finalPoints) pt in \(preset.rawValue)")
+            #expect(t.finalPoints >= TypeLegibility.minimumPoints + 1,
+                    "\(preset.rawValue) leaves no margin: \(t.finalPoints) pt")
+        }
+    }
+
+    /// And the old pixel-derived size did NOT clear it with margin, which is
+    /// the point: a value that passes at one preset and fails at another is
+    /// not a policy.
+    @Test("the previous pixel-derived size had no margin")
+    func oldSizeWasMarginal() {
+        // 11 px at dpi/150 scale, expressed in points at 300 dpi.
+        let oldPoints = 11.0 * (300.0 / 150.0) / (300.0 / 72.0)
+        #expect(oldPoints < TypeLegibility.minimumPoints + 0.5,
+                "\(oldPoints) pt had more margin than recorded")
+        #expect(oldPoints >= TypeLegibility.minimumPoints,
+                "\(oldPoints) pt — it was already failing, not marginal")
+    }
+
+    /// The renderer must take points and a dpi, not a bare scale factor, or
+    /// the unit the policy is written in never reaches the drawing code.
+    @Test("the renderer's interface is in points")
+    func interfaceIsInPoints() throws {
+        let src = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent(
+                    "Sources/GAWPRender/LegendRenderer.swift"),
+            encoding: .utf8)
+        #expect(src.contains("points: Double = 7"),
+                "the legend still takes a pixel scale")
+        #expect(src.contains("CGFloat(dpi) / 72"),
+                "points are not converted through the dpi")
+    }
+}
