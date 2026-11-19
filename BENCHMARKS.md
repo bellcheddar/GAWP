@@ -8419,3 +8419,35 @@ the structure actually has. That looks wrong and is exactly right: the figure
 is a record of what was measured when it was made.
 
 1,051 tests green; `ci.sh` green; 18 Phase 1–3 checks.
+
+## 2026-11-19 — The remedy I had just named was itself a no-op
+
+Having made a frozen binding replay rather than recompute, the refusal line
+told users what to do about it:
+
+> `(frozen; \`re-resolve\` to update)`
+
+`re-resolve the pocket` **did nothing.** §6 calls it *"the only way to update
+it"*, so a frozen script could not be updated at all — and I had just pointed
+every user at it.
+
+Checking the remedy I had named took one command. Not checking it would have
+left a worse state than before the fix: a refusal with a false instruction.
+
+#### Collected in a pre-pass, because a script is read whole
+
+The `re-resolve` line comes AFTER the statement it refers to. Recomputing only
+from that point would leave the earlier line's stale binding in the figure, so
+the names are gathered before execution begins.
+
+And it matches on what a statement is ABOUT: `annotate the ligand as the
+pocket` is re-resolved by `re-resolve the pocket`, not by `re-resolve the
+ligand`.
+
+#### Then it appended instead of replacing
+
+The first working version left the 2020 record in the script beside the new
+one — **two answers to the same question**, which is the state this whole
+mechanism exists to prevent. §6 says *update*, and update means replace.
+
+1,054 tests green; `ci.sh` green; 19 Phase 1–3 checks.

@@ -45,6 +45,20 @@ func peerSet(_ members: [String: Structure],
     return set
 }
 
+/// What a frozen statement is "about", for matching a `re-resolve`.
+///
+/// An annotation is about the NAME it gave — `annotate the ligand as the
+/// pocket` is re-resolved by `re-resolve the pocket`, not by `re-resolve the
+/// ligand`. A measurement is about its own subject.
+func frozenSubject(_ s: Statement) -> String {
+    if s.verb == .annotate,
+       let name = s.modifiers.first(where: { $0.kind == .asName })?
+           .operands.first {
+        return name.lowercased()
+    }
+    return (s.object?.text ?? "").lowercased()
+}
+
 /// Looks a member up by the name a script used for it.
 ///
 /// Tolerant of the article and of case, because `wild type`, `the mutant` and
@@ -70,6 +84,21 @@ func executeScript(_ script: Script, to outPath: String,
     var frozenBindings = 0
     var annotations: [AssertedAnnotation] = []
     var loadedIdentifier: String?
+
+    /// Names a `re-resolve` statement asks to recompute.
+    ///
+    /// §6 makes `re-resolve` the ONLY way to update a frozen binding, and it
+    /// did nothing — so the remedy the refusal names was itself a no-op, and
+    /// a frozen script could never be updated at all.
+    ///
+    /// Collected in a PRE-PASS, because a script is read as a whole: the
+    /// `re-resolve` line comes after the statement it refers to, and
+    /// recomputing only from that point would leave the earlier line's
+    /// stale binding in the figure.
+    let reResolved: Set<String> = Set(
+        script.statements
+            .filter { $0.verb == .reResolve }
+            .compactMap { $0.object?.text.lowercased() })
     /// Every structure the script loaded, by the name it was given.
     var members: [String: Structure] = [:]
     var memberOrder: [String] = []
@@ -237,7 +266,8 @@ func executeScript(_ script: Script, to outPath: String,
         // `re-resolve` is the verb §6 gives for updating one, and it is the
         // only way.
         if !statement.bindings.isEmpty,
-           statement.verb == .annotate || statement.verb == .measure {
+           statement.verb == .annotate || statement.verb == .measure,
+           !reResolved.contains(frozenSubject(statement)) {
             print("\(statement.verb.canonical)  \(statement.render())")
             for b in statement.bindings {
                 print("\(statement.verb.canonical)    " + b.render()
@@ -307,9 +337,14 @@ func executeScript(_ script: Script, to outPath: String,
                        + "were not recorded"
                      : "")
             var frozen = statement
-            frozen.bindings.append(FreezeBinding(
+            // REPLACED, not appended. §6 calls `re-resolve` the way to
+            // UPDATE a binding, and appending left the stale 2020 record in
+            // the script beside the new one — two answers to the same
+            // question, which is the state this whole mechanism exists to
+            // prevent.
+            frozen.bindings = [FreezeBinding(
                 subject: nil, resolution: record,
-                stamp: AssertedAnnotation.stampToday()))
+                stamp: AssertedAnnotation.stampToday())]
             print("annotate  \(frozen.render())")
             for b in frozen.bindings { print("annotate    " + b.render()) }
             scene.apply(frozen)
@@ -319,6 +354,9 @@ func executeScript(_ script: Script, to outPath: String,
         if statement.verb == .measure, let s = loaded,
            let result = LoadDefaults.evaluate(
                statement, in: s, antecedent: scene.lastSelection) {
+            var statement = statement
+            // Likewise for a measurement: `re-resolve` replaces its record.
+            statement.bindings = []
             let frozen = MeasurementFreezing.freeze(statement, with: result)
             scene.apply(frozen)
             frozenBindings += frozen.bindings.count

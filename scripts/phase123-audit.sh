@@ -113,6 +113,26 @@ S
 check 1.7  "a frozen measurement replays, not recomputes" "99 bonds" \
   $G run "$T/frozen.gawp" --export nature-single --out "$T/frozen.png"
 
+# §6 makes `re-resolve` the ONLY way to update a frozen binding, and it did
+# nothing — so the remedy the refusal names was itself a no-op and a frozen
+# script could never be updated at all.
+cat > "$T/rr.gawp" <<'S'
+load 1atp
+hide water
+show the protein as cartoon
+annotate the ligand as the pocket
+  -> v1 · 1 residue(s): ATP355/E [2020-01-01]
+re-resolve the pocket
+export at 1200x900 as png
+S
+out=$($G run "$T/rr.gawp" --export nature-single --out "$T/rr.png" 2>&1)
+if printf '%s' "$out" | grep -q "2020-01-01"; then
+  printf '  %-5s ✘ %s\n' 1.7 "re-resolve left the stale binding"; fail=$((fail+1))
+else
+  printf '  %-5s ✔ %s\n' 1.7 "re-resolve replaces the frozen binding"
+  pass=$((pass+1))
+fi
+
 # 1.8's acceptance is "byte-identical save/load/save". Every cycle added one
 # newline: the file's terminator was parsed as a blank line and re-emitted with
 # a terminator of its own, so ten saves gave ten blank lines.
