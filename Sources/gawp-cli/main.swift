@@ -745,6 +745,35 @@ do {
             print("colour    \(name) → palette index \(paletteIndex)",
                   to: &stdErr)
         }
+
+        // `colour NOUN by PROPERTY` — the half of the colour verb that drew
+        // nothing. Every one of the eighteen properties parsed, applied, and
+        // rendered a UNIFORM GREY, because nothing read `byProperty` back out.
+        for m in statement.modifiers where m.kind == .byProperty {
+            let word = m.canonical.hasPrefix("by ")
+                ? String(m.canonical.dropFirst(3)) : m.canonical
+            // `by <property> from N to M` carries its range in the same
+            // modifier; the property is the first word of it.
+            let property = word.components(separatedBy: " from ")[0]
+            if let scheme = ColourScheme.indices(for: property,
+                                                 in: structure) {
+                var painted = 0
+                for i in 0..<colours.count
+                where attrs.visible.contains(i) && i < scheme.count {
+                    colours[i] = scheme[i]
+                    painted += 1
+                }
+                let distinct = Set(scheme.prefix(colours.count)).count
+                print("colour    by \(property) → \(distinct) distinct "
+                      + "over \(painted) atoms", to: &stdErr)
+            } else {
+                // LOUD, per R2. A property this version cannot compute must
+                // not silently leave the figure one colour — that is exactly
+                // how `colour by chain` went unnoticed.
+                print("colour    by \(property) NOT DRAWN in v1 — needs data "
+                      + "a coordinate file does not carry", to: &stdErr)
+            }
+        }
         geometry.write(colourIndices: colours)
         geometry.write(visible: (0..<attrs.atomCount).map {
             attrs.visible.contains($0)

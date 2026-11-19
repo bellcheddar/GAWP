@@ -837,6 +837,17 @@ struct CanvasWorkspace: View {
                 guard let sel = atoms(of: key) else { continue }
                 for i in 0..<total where sel.contains(i) { visible[i] = false }
             }
+            // `colour NOUN by PROPERTY`, through the same ColourScheme the
+            // CLI uses — the two front ends must not disagree about what a
+            // script means, and the CLI writes the file that goes in a paper.
+            for (key, property) in state.colourSchemes {
+                guard let sel = atoms(of: key),
+                      let scheme = ColourScheme.indices(for: property, in: s)
+                else { continue }
+                for i in 0..<total where sel.contains(i) && i < scheme.count {
+                    colours[i] = scheme[i]
+                }
+            }
             for (key, name) in state.colours {
                 guard let sel = atoms(of: key),
                       let idx = Palette.all.firstIndex(where: { $0.name == name })

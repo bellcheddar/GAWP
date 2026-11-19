@@ -52,6 +52,17 @@ public struct SceneState: Sendable {
     /// Styles currently asserted, keyed by the canonical object text.
     public private(set) var styles: [String: String] = [:]
     public private(set) var colours: [String: String] = [:]
+    /// `colour NOUN by PROPERTY`, keyed the same way.
+    ///
+    /// The scene tracked only `in COLOUR`, so `colour the protein by chain`
+    /// wrote its line, reported an effect, and left **nothing for a renderer
+    /// to read**. The figure came out one flat colour while the script said
+    /// otherwise — and the script is the thing anyone checks.
+    ///
+    /// Kept separate from `colours` rather than overloaded into it: a flat
+    /// colour and a scheme are different claims, and a renderer that had to
+    /// guess which a string meant would eventually guess wrong.
+    public private(set) var colourSchemes: [String: String] = [:]
     public private(set) var hidden: Set<String> = []
 
     public init() {}
@@ -84,6 +95,18 @@ public struct SceneState: Sendable {
             if let colour = s.modifiers.first(where: { $0.kind == .inColour })?
                 .operands.first {
                 colours[key] = colour
+                // The two forms are mutually exclusive: colouring a selection
+                // flat replaces whatever scheme was on it, or the renderer
+                // would have to choose and the script would not say which.
+                colourSchemes.removeValue(forKey: key)
+            }
+            if let m = s.modifiers.first(where: { $0.kind == .byProperty }) {
+                let word = m.canonical.hasPrefix("by ")
+                    ? String(m.canonical.dropFirst(3)) : m.canonical
+                // `by <property> from N to M` carries its range in the same
+                // modifier; the property is what precedes the range.
+                colourSchemes[key] = word.components(separatedBy: " from ")[0]
+                colours.removeValue(forKey: key)
             }
         default:
             // Every other verb still writes its line; the scene model here

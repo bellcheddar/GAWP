@@ -5274,3 +5274,46 @@ together, for that reason.
 
 Selections themselves were fine: 167 of 3,804 atoms surfaced in 0.08 s, as five
 separate het groups — which is what 2RH1 has.
+
+### 2026-11-18 — `colour by` drew nothing at all
+
+`colour the protein by chain` parsed, applied, wrote its line, reported an
+effect — and rendered a **uniform grey**. So did all eighteen properties the
+grammar accepts for `colour by`.
+
+The gap started in the model: **`SceneState` tracked only `in COLOUR`**, so
+there was nothing for a renderer to read. The figure came out flat while the
+script said otherwise, and the script is the thing anyone checks.
+
+Four schemes are computable from coordinates alone and are implemented —
+`chain`, `element`, `b-factor`, `occupancy`. The rest need data a coordinate
+file does not carry (a conservation alignment, a PAE matrix, an electrostatics
+solve) and **say so**:
+
+```
+colour    by chain → 12 distinct over 3543 atoms
+colour    by element → 4 distinct over 3543 atoms
+colour    by B-factor → 12 distinct over 3543 atoms
+colour    by conservation NOT DRAWN in v1 — needs data a coordinate file does
+          not carry
+```
+
+Flat colour and scheme are mutually exclusive and clear one another. Two live
+claims on the same selection would make the renderer choose, and the script
+would not say which won.
+
+#### Looking at it caught the bug the counts had already reported
+
+The first CPK table wrote oxygen as `1 + 0` — which is **1, carbon's index**.
+Oxygen and carbon rendered identically and the whole protein came out red.
+
+The output said `4 distinct` where five elements were present, and I read past
+it. The figure is what caught it. Chains by appearance order, not
+alphabetically: a reader comparing two panels cares that chain 1 is chain 1,
+not that H sorts before L.
+
+A ramp over a constant or absent column returns nil rather than painting
+everything one colour — which is indistinguishable from the bug this whole
+entry is about.
+
+797 tests green; `ci.sh` green.
