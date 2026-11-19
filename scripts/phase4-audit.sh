@@ -37,6 +37,8 @@ cat > "$T/look.gawp" <<'S'
 load 1atp
 hide water
 show the protein as cartoon
+show the ligand as sticks
+label the ligand
 look at the ligand
 export at 1200x900 as png
 S
@@ -125,6 +127,15 @@ check 4.14 "an unknown preset is refused, not defaulted" "§6 names" \
 # §4 rule ② — a legend that is WRONG is worse than none. The chain legend
 # enumerated the ramp's twelve fixed stops, so 1ATP's two chains were reported
 # as twelve numbered ones.
+# `label the ligand` drew NOTHING: the verb parsed, §8's 5 pt check ran on it,
+# and no text reached the figure.
+check 4.16 "a label is drawn, named for its residue" "label     ATP355" \
+  $G run "$T/look.gawp" --export nature-single-column --out "$T/4_16c.png"
+
+# `look at ATP` is GRAMMAR.md §12.1's worked example and framed nothing.
+check 4.15 "look at reframes the camera" "look at   the ligand" \
+  $G run "$T/look.gawp" --export nature-single-column --out "$T/4_15c.png"
+
 check 4.15 "a chain legend lists the real chains" "chain, 2 entries" \
   $G run "$T/look.gawp" --export nature-single-column --out "$T/4_15b.png"
 

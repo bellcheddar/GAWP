@@ -7623,3 +7623,47 @@ change even when the image is identical, and my first attempt at that check
 reported all three as working.
 
 987 tests green; `ci.sh` green.
+
+## 2026-11-19 — `label the ligand` drew nothing
+
+The verb has parsed since Phase 1. `ExportContent.label` declares labels a
+**vector** layer. §8's minimum-legible-type check exists *for labels* and runs
+on every export, reporting `all labels legible`.
+
+And nothing ever drew one. A script could say `label the ligand`, pass the 5 pt
+check, and produce a figure with no text on it.
+
+Now: **ATP355**, in black with a white halo, placed at the ligand's projected
+centroid.
+
+#### Three decisions worth stating
+
+**The text is the residue, not the phrase.** `ATP355` tells a reader more than
+`the ligand`, and it is what the caption will say. A multi-residue selection
+keeps the phrase, because there is no single residue to name.
+
+**A halo, not a box.** A filled background hides the atoms the label points at,
+and over a cartoon that is the part a reader is looking at.
+
+**Off-screen labels are dropped, not clamped.** A label pinned to the border
+points at nothing, and a reader cannot tell it from one that belongs there. The
+script says so on stderr rather than leaving a figure silently short of a label
+it asked for.
+
+#### And the bug that made it invisible
+
+CoreText reads a **positive** `kCTStrokeWidth` as *"stroke only, no fill"*. The
+first version used +6 and drew the white halo with nothing inside it — a
+white-on-white label, effectively invisible, from code whose ink colour was
+correctly near-black.
+
+It passed every assertion I had written. Visible only by looking at the figure,
+which is the fourth time today that was the only check that worked.
+
+#### One figure, three of the day's fixes
+
+The 1ATP active site, framed by `look at the ligand` (which did nothing this
+morning), labelled `ATP355` (which drew nothing), under a legend reading **E**
+and **I** (which claimed twelve numbered chains).
+
+991 tests green; `ci.sh` green; 25 Phase 4 acceptance checks.

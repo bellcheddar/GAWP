@@ -355,6 +355,57 @@ func executeScript(_ script: Script, to outPath: String,
                      Date().timeIntervalSince(t0)))
     }
 
+    // `label the ligand` — WHICH DREW NOTHING.
+    //
+    // The verb has parsed since Phase 1, `ExportContent.label` declares
+    // labels a vector layer, and §8's minimum-legible-type check runs on
+    // every export *for labels*. A script could say `label the ligand`, pass
+    // the 5 pt check, and produce a figure with no text on it.
+    var placedLabels: [LabelRenderer.Placed] = []
+    if let s = loaded {
+        let engine = SelectionEngine(structure: s)
+        let aspect = Float(plan.pixelWidth) / Float(height)
+        let vp = camera.viewProjection(aspect: aspect)
+        for line in scene.script {
+            guard let st = try? Canon.parse(line), st.verb == .label,
+                  let object = st.object,
+                  let sel = try? engine.resolve(object), sel.count > 0
+            else { continue }
+            var sum = SIMD3<Float>(repeating: 0)
+            for i in sel.atomIndices {
+                sum += SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
+            }
+            let centroid = sum / Float(sel.count)
+            // The label's TEXT is the residue it names where that is one
+            // residue, and the phrase otherwise. "ATP355" tells a reader
+            // more than "the ligand", and it is what the caption will say.
+            let residues = Set(sel.atomIndices.map {
+                Int(s.atoms.residueIndex[$0])
+            })
+            let text: String
+            if residues.count == 1, let r = residues.first,
+               r >= 0, r < s.residues.count {
+                let res = s.residues[r]
+                text = "\(res.compID)\(res.authSeqID.map(String.init) ?? "")"
+            } else {
+                text = object.text
+            }
+            if let placed = LabelRenderer.place(
+                text, at: centroid, viewProjection: vp,
+                width: plan.pixelWidth, height: height) {
+                placedLabels.append(placed)
+                print("label     \(text) at "
+                      + String(format: "%.0f,%.0f", placed.at.x, placed.at.y))
+            } else {
+                // LOUD: a label whose anchor is off-screen is dropped, and a
+                // script that says `label X` while the figure shows no label
+                // must say why.
+                print("label     \(text) is outside the frame — not drawn",
+                      to: &stdErr)
+            }
+        }
+    }
+
     // §4 RULE ②: the legend. A property-coloured figure without a scale is
     // uninterpretable, and every one this project has produced went out
     // without one.
@@ -368,6 +419,14 @@ func executeScript(_ script: Script, to outPath: String,
                             width: plan.pixelWidth, height: height,
                             points: legendPoints, dpi: plan.dpi,
                             dark: figure.background != "white")
+        // Labels AFTER the legend, so a label never lands under the chip —
+        // the legend is placed in a corner by rule and a label lands wherever
+        // its atoms are, so whichever is drawn second wins, and the label is
+        // the one carrying information about the structure.
+        LabelRenderer.draw(placedLabels, into: &pixels,
+                           width: plan.pixelWidth, height: height,
+                           points: 7, dpi: plan.dpi,
+                           dark: figure.background != "white")
         let legibility = TypeLegibility(
             labelPoints: legendPoints, preset: preset,
             composedWidthMillimetres: preset.widthMillimetres)
@@ -487,6 +546,16 @@ func executeScript(_ script: Script, to outPath: String,
                            / Double(plan.pixelWidth))
               + " · spec \(stamp.version) · hybrid PDF")
         return
+    }
+
+    // A figure with labels and no legend still gets its labels: the draw
+    // above sits inside the legend branch, which is where the pixel buffer
+    // is already open.
+    if state.legend == nil, !placedLabels.isEmpty {
+        LabelRenderer.draw(placedLabels, into: &pixels,
+                           width: plan.pixelWidth, height: height,
+                           points: 7, dpi: plan.dpi,
+                           dark: figure.background != "white")
     }
 
     // THE SCRIPT TRAVELS WITH THE FIGURE. A PNG and its script can be
