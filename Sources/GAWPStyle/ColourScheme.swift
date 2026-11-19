@@ -571,6 +571,19 @@ public enum ColourScheme {
     }
 
     static var sequentialStops: [UInt8] { stops(of: Ramps.bFactor) }
+
+    /// A palette index on GAWP's sequential scale, for a normalised value.
+    ///
+    /// Exposed so a density slice reads on the SAME scale as every other
+    /// continuous quantity in a figure. A slice that invented its own ramp
+    /// would be a second scale in one image with nothing to say which is
+    /// which — §4 rule ③'s subject exactly.
+    public static func sequentialIndex(_ t: Float) -> UInt8 {
+        let list = sequentialStops
+        guard !list.isEmpty else { return 0 }
+        let i = Int(max(0, min(t, 1)) * Float(list.count - 1) + 0.5)
+        return list[max(0, min(i, list.count - 1))]
+    }
     static var divergingStops: [UInt8] { stops(of: Ramps.charge(), count: 8) }
 }
 

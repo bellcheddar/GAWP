@@ -89,6 +89,8 @@ public struct SceneState: Sendable {
     /// nothing said. NEGATIVE sharpens, which is the convention every
     /// crystallographer uses and the one the spec's example assumes.
     public private(set) var mapSharpenB: Float = 0
+    /// What `slice the map through X` names, from §2.3's own example.
+    public private(set) var mapSliceThrough: String?
 
     public private(set) var assertionOrder: [String: Int] = [:]
     private var assertionClock = 0
@@ -294,6 +296,14 @@ public struct SceneState: Sendable {
         }
 
         switch s.verb {
+        case .slice:
+            if key.lowercased().contains("map"),
+               let m = s.modifiers.first(where: { $0.kind == .throughPoint }) {
+                mapSliceThrough = m.operands.first
+                    ?? m.canonical.replacingOccurrences(of: "through ",
+                                                        with: "")
+            }
+
         case .sharpen:
             if key.lowercased().contains("map"),
                let m = s.modifiers.first(where: { $0.kind == .byProperty }) {

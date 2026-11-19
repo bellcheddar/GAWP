@@ -58,6 +58,8 @@ public struct SceneGPUState {
     public var mapMesh: InterleavedMesh?
     /// What the contour resolved to, for the provenance line.
     public var mapContour: String?
+    /// A density slice, drawn as its own layer like the contour.
+    public var sliceMesh: InterleavedMesh?
     /// The legend §4 rule ② requires, when the scene colours by a property.
     ///
     /// *"A property-coloured figure without a scale is uninterpretable."*
@@ -528,6 +530,55 @@ public enum SceneRenderer {
         // "carve by default" assumes exactly that — so the two cannot share
         // the single ribbon slot. The map mesh is built here and composited
         // as its own layer, the way the transparency layers already are.
+        // §2.3's `slice the map through ATP`.
+        //
+        // The plane passes through the CENTROID of what the user named,
+        // which is the only reading of "through ATP" that does not need a
+        // normal they did not give. Face-on to the camera's z, because a
+        // slice edge-on is a line.
+        if let through = scene.mapSliceThrough, let map {
+            if let sel = atoms(of: through) {
+                var centre = SIMD3<Float>(repeating: 0)
+                var count = 0
+                for i in 0..<total where sel.contains(i) {
+                    centre += SIMD3<Float>(structure.atoms.x[i],
+                                           structure.atoms.y[i],
+                                           structure.atoms.z[i])
+                    count += 1
+                }
+                if count > 0 {
+                    centre /= Float(count)
+                    if let (m, note) = MapIsosurface.slice(
+                        of: map, through: centre,
+                        // The B-factor ramp's stops are GAWP's sequential
+                        // scale (viridis), and `sequentialStops` is the list
+                        // the numeric ramps already use — so a slice reads
+                        // on the same scale as every other continuous
+                        // quantity in the figure rather than inventing one.
+                        //
+                        // 0…4σ, because that is the range a crystallographer
+                        // reads: below zero is noise and above four is a
+                        // heavy atom.
+                        colourFor: { sigma in
+                            ColourScheme.sequentialIndex(
+                                min(1, max(0, sigma / 4)))
+                        }) {
+                        state.sliceMesh = m
+                        notify("slice     through \(through) at "
+                               + "(\(Int(centre.x)), \(Int(centre.y)), "
+                               + "\(Int(centre.z))) — \(note)")
+                    } else {
+                        notify("slice     through \(through): the plane lies "
+                               + "outside the map, so there is nothing to "
+                               + "draw — not a region of zero density")
+                    }
+                }
+            } else {
+                notify("slice     through \(through): "
+                       + (failure(of: through) ?? "selects nothing"))
+            }
+        }
+
         if scene.mapShown, let map {
             if let (m, contour) = MapIsosurface.mesh(from: map,
                                                      sigmaLevel: mapSigma) {

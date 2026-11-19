@@ -9162,3 +9162,56 @@ test asserts the unsharpened path is byte-identical, so the common case is
 provably unchanged.
 
 1,078 tests green; `ci.sh` green; 63 Phase 4 and 35 Phase 1–3 checks.
+
+## 2026-11-19 — The slice, and a refusal printing beside the thing it refused
+
+Same question as `sharpen`, same answer. My refusal read *"a slice is a single
+plane through the volume, which is a different render path from the
+isosurface"* — true, and not the same as unreachable.
+
+`InterleavedMesh` already carries a **per-vertex colour index**. So a fine grid
+of quads, each vertex coloured by the density at its position, IS a slice —
+drawn by the mesh path that already works and composites.
+
+```
+slice   through ATP at (10, 9, 1) — 64×64 plane, 30.0 Å across,
+        46% inside the map (σ over the whole map)
+slice   composited, 72344 pixels — 85%, because a slice is the data
+        rather than a decoration over it
+```
+
+The plane passes through the **centroid** of whatever the user named, which is
+the only reading of "through ATP" that does not require a normal they did not
+give.
+
+#### Three decisions worth stating
+
+**It reports how much of the plane is inside the map.** 46% here. A plane that
+leaves the cell is mostly background, and a reader must not take that for a
+region of zero density — the same distinction the reader's own `nil` exists to
+preserve, so a point outside the map gets the background index rather than the
+colour of zero.
+
+**It uses GAWP's own sequential scale**, exposed as
+`ColourScheme.sequentialIndex`. A slice that invented its own ramp would put
+two scales in one figure with nothing to say which is which — §4 rule ③'s
+subject exactly.
+
+**It composites at 85%, not 45% like the contour.** A slice IS the data being
+shown; blending it into the model would make both unreadable.
+
+#### And the refusal printed beside the working slice
+
+For one build the output carried both:
+
+```
+slice  slice the map through ATP NOT DRAWN — a slice is a single plane …
+slice  through ATP at (10, 9, 1) — 64×64 plane …
+```
+
+Implementing a verb and retiring its refusal are **two edits**, and I made
+only the first. Now only the no-map case refuses, and it names the remedy.
+
+3.2% of the figure changes; three runs are byte-identical.
+
+1,078 tests green; `ci.sh` green; 65 Phase 4 and 35 Phase 1–3 checks.

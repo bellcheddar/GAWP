@@ -564,11 +564,21 @@ func executeScript(_ script: Script, to outPath: String,
                       + "(SYMMETRY_MAPS.md §2.1).", to: &stdErr)
             }
         case .slice:
-            print("slice     \(statement.render()) NOT DRAWN — a slice is a "
-                  + "single plane through the volume, which is a different "
-                  + "render path from the isosurface `show the map` draws. "
-                  + "Task 4.3 lists it beside the isosurface; only the "
-                  + "isosurface is in v1.", to: &stdErr)
+            // DRAWN NOW, so only the no-map case refuses. The refusal that
+            // stood here said a slice "is a different render path from the
+            // isosurface", which was true and was not the same as
+            // unreachable: `InterleavedMesh` already carries a PER-VERTEX
+            // colour index, so a grid of quads coloured by the density at
+            // each vertex is a slice, drawn by the mesh path that works.
+            //
+            // The refusal also printed BESIDE the working slice for one
+            // build, because implementing a verb and retiring its refusal
+            // are two edits and I made only the first.
+            if mapsLoaded.isEmpty {
+                print("slice     \(statement.render()) NOT DRAWN — no map is "
+                      + "loaded. `load refine.mtz as the map` first "
+                      + "(SYMMETRY_MAPS.md §2.1).", to: &stdErr)
+            }
         case .unalign:
             // IT ACTUALLY UNDOES IT NOW.
             //
@@ -872,6 +882,29 @@ func executeScript(_ script: Script, to outPath: String,
         print("mesh      the map composited over the model, "
               + "\(blend.pixels) pixels — 45% so the contour does not hide "
               + "the model it justifies")
+    }
+
+    // THE DENSITY SLICE, as its own layer.
+    //
+    // Opaque, unlike the contour: a slice IS the data being shown, so
+    // blending it into the model would make both unreadable. The model is
+    // drawn first and the slice sits in front of it where it overlaps,
+    // which is how a slice is read.
+    if let sliceMesh = state.sliceMesh, sliceMesh.vertexCount > 0,
+       let sliceRibbon = try? RibbonMesh(device: renderer.device),
+       sliceRibbon.upload(vertices: sliceMesh.vertices,
+                          indices: sliceMesh.indices) {
+        let over = try renderer.render(
+            geometry: state.geometry, bonds: state.bonds,
+            ribbon: sliceRibbon, instances: state.instances,
+            camera: camera, width: plan.pixelWidth, height: height,
+            clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+            samples: samples)
+        let blend = ImpostorRenderer.Frame.blended(frame, with: over,
+                                                   alpha: 0.85)
+        frame = blend.frame
+        print("slice     composited, \(blend.pixels) pixels — 85%, because a "
+              + "slice is the data rather than a decoration over it")
     }
 
     // EVERY OTHER STRUCTURE THE SCRIPT LOADED, COMPOSITED BY DEPTH.

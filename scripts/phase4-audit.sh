@@ -300,6 +300,27 @@ check 4.4  "sharpening reaches the amplitudes" "sharpened -50.0 Å²" \
 check 4.4  "negative B raises contrast" "+2.0σ = 0.762" \
   $G run "$T/sharp.gawp" --export nature-single --out "$T/sharp2.png"
 
+# §2.3's `slice the map through ATP`. The refusal said a slice "is a different
+# render path from the isosurface", which was true and was not the same as
+# unreachable: InterleavedMesh already carries a PER-VERTEX colour index, so a
+# grid of quads coloured by density at each vertex is a slice.
+cat > "$T/slice.gawp" <<'S'
+load 1atp
+load fixtures/maps/synthetic.mtz as the map
+hide water
+show the protein as cartoon
+slice the map through ATP
+export at 1200x900 as png
+S
+check 4.3  "a slice draws through a named selection" "through ATP at" \
+  $G run "$T/slice.gawp" --export nature-single --out "$T/slice.png"
+
+# AND IT STATES HOW MUCH OF THE PLANE IS INSIDE THE MAP, because a plane that
+# leaves the cell is mostly background and a reader must not take that for a
+# region of zero density.
+check 4.3  "a slice says how much is inside the map" "inside the map" \
+  $G run "$T/slice.gawp" --export nature-single --out "$T/slice2.png"
+
 # THE MODEL SURVIVES. My first version injected the map into `surfaceKeys`,
 # which made it non-empty and SUPPRESSED THE CARTOON — the contour replaced
 # the model instead of joining it. A density figure is both.
