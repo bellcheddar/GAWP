@@ -78,3 +78,91 @@ struct ResidueListTests {
         #expect(sel.count == 10, "\(sel.count)")
     }
 }
+
+@Suite("§5.1's equivalent filter — the one nothing implemented")
+struct EquivalentFilterTests {
+
+    /// **`Filter.Kind.equivalent` has been in the AST since Phase 1** and
+    /// `"the equivalent"` has been in the filter keyword table just as long.
+    /// No clause read either, so §5.1's own filter list had one entry
+    /// nothing could parse — and it was the entry §9 builds its
+    /// cross-structure example on.
+    @Test("the filter parses and keeps its operands")
+    func filterParses() throws {
+        let st = try Canon.parse(
+            "show residues 10 the equivalent residue of wild type")
+        // `ObjectPhrase` is an enum; the filters live on its noun phrase.
+        let np = try #require(st.object?.nounPhrase)
+        let f = try #require(np.filters.first { $0.kind == .equivalent })
+        #expect(f.operands == ["residue", "wild type"], "\(f.operands)")
+        let why = "\(f.canonical)"
+        #expect(f.canonical == "the equivalent residue of wild type", "\(why)")
+    }
+
+    /// Two tables had to change for the clause to be REACHED: the keyword
+    /// gate and the clause switch. The clause alone was dead code behind
+    /// `filterHead`'s `default: return nil` — which is what the comment forty
+    /// lines above it in that same function already records happening to
+    /// `not well supported by density`.
+    @Test("the filter head is recognised without breaking the article")
+    func articleStillWorks() throws {
+        // `the` is a filter head ONLY before `equivalent`; everywhere else it
+        // is an article, and claiming it unconditionally would break every
+        // statement in the language.
+        #expect(try Canon.parse("show the protein as cartoon").render()
+                == "show the protein as cartoon")
+        #expect(try Canon.parse("show the ligand").render()
+                == "show the ligand")
+        #expect(try Canon.parse("colour the protein by chain").render()
+                == "colour the protein by chain")
+    }
+
+    /// **§9: "Cross-structure equivalence only ever goes through a frozen
+    /// alignment."** Without one, this must refuse and name the alignment to
+    /// run — not guess an equivalence from residue numbers two structures
+    /// need not share.
+    @Test("without an alignment it refuses and names the remedy")
+    func needsAlignment() throws {
+        let wt = try ResidueListTests.structure("1ubq")
+        let mut = try ResidueListTests.structure("1ubi")
+        var set = StructureSet()
+        set.add(mut, as: "the mutant")
+        set.add(wt, as: "wild type")
+        let engine = SelectionEngine(structure: mut, peers: set,
+                                     selfName: "the mutant")
+        var thrown: Error?
+        do {
+            _ = try engine.resolve(Canon.parse(
+                "select residues 10 the equivalent residue of wild type")
+                .object!)
+        } catch { thrown = error }
+        let message = "\(thrown.map { "\($0)" } ?? "no error")"
+        #expect(message.contains("not been aligned"), "\(message)")
+        #expect(message.contains("align"), "it does not name the remedy")
+    }
+
+    /// A structure is not its own equivalent. The renderer applies a
+    /// statement to every loaded structure, so this filter reaches the
+    /// reference as well as the mobile one — and asked to align wild type to
+    /// wild type, the comparator produced advice no one can follow.
+    @Test("a structure is not its own equivalent")
+    func notItsOwnEquivalent() throws {
+        let wt = try ResidueListTests.structure("1ubq")
+        var set = StructureSet()
+        set.add(wt, as: "wild type")
+        let engine = SelectionEngine(structure: wt, peers: set,
+                                     selfName: "wild type")
+        var thrown: Error?
+        do {
+            _ = try engine.resolve(Canon.parse(
+                "select residues 10 the equivalent residue of wild type")
+                .object!)
+        } catch { thrown = error }
+        let message = "\(thrown.map { "\($0)" } ?? "no error")"
+        #expect(message.contains("not its own equivalent"), "\(message)")
+        // And NOT the vague-term boilerplate: §5.1 specifies this filter
+        // exactly, so borrowing `needsResolver` wrapped a precise message in
+        // a false one.
+        #expect(!message.contains("vague term"), "\(message)")
+    }
+}

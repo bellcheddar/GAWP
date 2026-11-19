@@ -16,6 +16,14 @@ import GAWPGrammar
 public enum SelectionError: Error, CustomStringConvertible, Equatable {
     case unsupportedEntity(String)
     case unsupportedFilter(String)
+    /// `the equivalent residue of X` resolved, and its atoms belong to X.
+    ///
+    /// Its own case rather than `needsResolver`, because that one appends
+    /// "is a vague term (GRAMMAR.md §6) and GAWP has no resolver for it" —
+    /// and this is the opposite of a vague term: §5.1 specifies it exactly,
+    /// GAWP computed it, and the obstacle is where the answer LIVES.
+    /// Borrowing the nearest error wrapped a precise message in a false one.
+    case resultInAnotherStructure(String)
     /// The filter is understood but no map is loaded.
     ///
     /// Distinct from `unsupportedFilter` because the two need different
@@ -47,6 +55,11 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
             "'\(e)' needs data GAWP has not computed yet"
         case .unsupportedFilter(let f):
             "the filter '\(f)' needs data GAWP has not computed yet"
+        case .resultInAnotherStructure(let m):
+            // Passed through verbatim: the message is built where the facts
+            // are, and wrapping it in a sentence of its own is how a precise
+            // message becomes a vague one.
+            m
         case .needsResolver(let t):
             "'\(t)' is a vague term (GRAMMAR.md §6) and GAWP has no resolver "
             + "for it yet. It is not that this structure lacks one — it is "
@@ -553,7 +566,59 @@ public struct SelectionEngine {
         // `by property` is a ranking rather than a mask. Each needs machinery
         // that is not yet built, and an empty selection would draw nothing
         // while looking like an answer.
-        case .equivalent, .atMember, .when, .byProperty:
+        // §5.1's `"the equivalent" entity "of" structure-ref`, which was
+        // the one filter in §5.1 that nothing implemented.
+        //
+        // IT DOES THE WORK AND THEN REFUSES, which is a strictly better
+        // refusal than the generic one that stood here: the pairing is
+        // computed through the frozen alignment, so the message can say
+        // whether §9's requirement is even met — *"cross-structure
+        // equivalence only ever goes through a frozen alignment"* — and how
+        // many residues paired.
+        //
+        // What it cannot do is DELIVER them. The result lives in the peer's
+        // atom indices, and a `Selection` belongs to one structure; a
+        // statement that renders another structure's atoms needs the
+        // noun-phrase conjunction §5 does not define (recorded in §14). An
+        // empty selection here would draw nothing while looking like an
+        // answer, and self's atoms would be a plausible wrong one.
+        case .equivalent:
+            let other = f.operands.count > 1 ? f.operands[1] : ""
+            let what = f.operands.first ?? "residue"
+            // THE STRUCTURE CANNOT BE ITS OWN EQUIVALENT.
+            //
+            // The renderer applies a statement to every loaded structure, so
+            // this filter reached wild type as well as the mutant and asked
+            // the comparator to align wild type to wild type — producing
+            // *"wild type and wild type have not been aligned … run `align
+            // wild type to wild type`"*, which is advice no one can follow.
+            // `structureScope` IS NOT A TEST FOR SELF.
+            //
+            // It returns non-nil in two cases: the whole structure when the
+            // name IS self, and an EMPTY selection when the name is another
+            // member — "none of THIS structure is of it". Both are non-nil,
+            // so `!= nil` could not tell them apart and the mutant's own
+            // render claimed "this IS wild type".
+            //
+            // A predicate whose nil-ness answers one question and whose
+            // value answers another is easy to misread, and I misread it
+            // within a minute of reading the function.
+            if isSelf(other) {
+                throw SelectionError.resultInAnotherStructure(
+                    "\(f.canonical): this IS \(other), and a structure is "
+                    + "not its own equivalent. The filter belongs on the "
+                    + "other structure's statement.")
+            }
+            let c = try comparator(other, f)
+            let r = try c.equivalent(of: base, in: other)
+            throw SelectionError.resultInAnotherStructure(
+                "\(f.canonical) — the frozen alignment pairs \(r.paired) "
+                + "\(what)(s) into \(r.peer), and GAWP computed them; but "
+                + "those atoms belong to \(r.peer), and one statement "
+                + "renders one structure. Name them in a statement of their "
+                + "own: `show residue N of \(other) as sticks`.")
+
+        case .atMember, .when, .byProperty:
             throw SelectionError.unsupportedFilter(f.canonical)
         }
     }
@@ -572,6 +637,17 @@ public struct SelectionEngine {
             return Selection(universe: structure.atomCount)
         }
         return nil
+    }
+
+    /// Whether a structure-ref names THIS structure.
+    ///
+    /// Spelled out separately from `structureScope`, whose return value
+    /// distinguishes self from peer but whose nil-ness does not.
+    private func isSelf(_ name: String) -> Bool {
+        let n = name.lowercased()
+        let me = selfName.lowercased()
+        return n == me || n == "the " + me || "the " + n == me
+            || n == structure.id.lowercased()
     }
 
     private func stripArticle(_ s: String) -> String {

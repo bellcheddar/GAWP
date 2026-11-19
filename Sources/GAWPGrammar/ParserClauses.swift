@@ -75,6 +75,21 @@ extension Parser {
             guard let n = peek(1) else { return nil }
             return Vocab.entityPhrases.contains(where: { $0.0 == n.lower })
                 || Vocab.entitySynonyms[n.lower] != nil ? "without" : nil
+        case "the":
+            // §5.1's `"the equivalent" entity "of" structure-ref`, and ONLY
+            // that: `the` is otherwise an article, and claiming it here
+            // unconditionally would make `show the protein` a filter head
+            // and break every statement in the language.
+            //
+            // Two tables had to change for this filter to be reachable —
+            // this one and the clause switch — and the clause alone was dead
+            // code behind this `default: return nil`. The comment forty
+            // lines above records the identical thing happening to
+            // `not well supported by density`, in this same function.
+            return peek(1)?.lower == "equivalent" ? "the" : nil
+        case "equivalent":
+            // Without the article, for a user who drops it.
+            return "equivalent"
         case "of", "within", "touching", "named", "when", "from", "that", "mutated",
              "present", "missing", "more":
             return isFilterKeyword(c.lower) ? c.lower : nil
@@ -84,9 +99,19 @@ extension Parser {
     }
 
     private func isFilterKeyword(_ w: String) -> Bool {
+        // `the`/`equivalent` ARE FILTER HEADS. §5.1 lists
+        // `"the equivalent" entity "of" structure-ref` among the filters,
+        // and this gate decides whether a filter is even attempted — so the
+        // clause I had just written was dead code behind it, exactly as the
+        // comment eighty lines above records happening to `not well
+        // supported by density`.
+        //
+        // The same file, the same shape of mistake, and the note explaining
+        // it was already there. A keyword table and a clause table have to
+        // be changed together, and nothing makes that true but remembering.
         ["in", "of", "within", "touching", "named", "when", "from", "that",
          "mutated", "present", "missing", "more", "with", "at",
-         "without", "through"].contains(w)
+         "without", "through", "the", "equivalent"].contains(w)
     }
 
     func modifierHead() -> String? {
@@ -301,6 +326,41 @@ extension Parser {
             let s = try consumeName()
             return Filter(kind: .mutatedFrom, negated: negated,
                           canonical: "mutated from \(s)", operands: [s])
+
+        // §5.1: `"the equivalent" entity "of" structure-ref`.
+        //
+        // `Filter.Kind.equivalent` has been in the AST since Phase 1 and
+        // `"the equivalent"` has been in the filter keyword table just as
+        // long. **No clause ever read either**, so the one filter §5.1 lists
+        // that nothing implements was also the one §9 builds its
+        // cross-structure example on — "Cross-structure equivalence only ever
+        // goes through a frozen alignment", and the only phrase for saying so
+        // did not parse.
+        //
+        // The entity is kept as written rather than canonicalised to the
+        // plural: `the equivalent residue` reads as one residue because it IS
+        // one, and §9's example says exactly that.
+        case "the":
+            guard peek(1)?.lower == "equivalent" else {
+                throw GrammarError.expected("a filter", got: cur?.raw ?? "end")
+            }
+            i += 2
+            let what = try consumeName()
+            try expect("of")
+            let ref = try consumeName()
+            return Filter(kind: .equivalent, negated: negated,
+                          canonical: "the equivalent \(what) of \(ref)",
+                          operands: [what, ref])
+
+        case "equivalent":
+            // Without the article, for a user who drops it. Same filter.
+            i += 1
+            let what = try consumeName()
+            try expect("of")
+            let ref = try consumeName()
+            return Filter(kind: .equivalent, negated: negated,
+                          canonical: "the equivalent \(what) of \(ref)",
+                          operands: [what, ref])
 
         case "present":
             try expect("present"); try expect("in")

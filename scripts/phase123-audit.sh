@@ -337,6 +337,34 @@ S
 check 1.3  "a residue not in the file is refused" "nothing in this structure" \
   $G run "$T/rbad.gawp" --export nature-single --out "$T/rbad.png"
 
+# §5.1 lists `"the equivalent" entity "of" structure-ref` among its filters and
+# NOTHING implemented it: Filter.Kind.equivalent has been in the AST since Phase
+# 1 and the keyword in the table just as long, with no clause reading either.
+cat > "$T/eqv.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+align the mutant to wild type by their CA atoms
+hide water
+show the protein as cartoon
+show residues 10 the equivalent residue of wild type as sticks
+export at 900x700 as png
+S
+check 1.3  "the equivalent filter pairs through the alignment" "pairs 1 residue" \
+  $G run "$T/eqv.gawp" --export nature-single --out "$T/eqv.png"
+
+# §9: "Cross-structure equivalence only ever goes through a frozen alignment."
+# Without one it must refuse and name the alignment to run.
+cat > "$T/eqv2.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+hide water
+show the protein as cartoon
+show residues 10 the equivalent residue of wild type as sticks
+export at 900x700 as png
+S
+check 1.3  "no alignment, no equivalence" "have not been aligned" \
+  $G run "$T/eqv2.gawp" --export nature-single --out "$T/eqv2.png"
+
 # A `hide` THAT FAILED IS THE WORST ONE TO DROP IN SILENCE. A failed `colour`
 # is at least visible — the thing is the wrong colour. A failed `hide` leaves
 # the figure showing exactly what the user asked to remove, and there is

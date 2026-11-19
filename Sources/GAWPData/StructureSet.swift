@@ -194,6 +194,37 @@ struct Comparator {
     }
 
     /// Residues of self that have (or lack) an equivalent in `other`.
+    /// §5.1's `"the equivalent" entity "of" structure-ref`.
+    ///
+    /// **The one filter §5.1 lists that nothing implemented.** `Filter.Kind`
+    /// has carried `.equivalent` since Phase 1 and `"the equivalent"` has
+    /// been in the keyword table just as long; no clause read either, so §9's
+    /// cross-structure example — *"Cross-structure equivalence only ever goes
+    /// through a frozen alignment"* — had no phrase that worked.
+    ///
+    /// It returns the peer's residues, in the PEER's own atom indices, which
+    /// is why the caller has to know it is changing structures. §9's rule is
+    /// the whole point: this goes through `correspondence`, which throws
+    /// `notAligned` when there is no frozen alignment rather than guessing an
+    /// equivalence from residue numbers that two structures need not share.
+    func equivalent(of mine: Selection, in other: String) throws
+        -> (selection: Selection, peer: String, paired: Int) {
+        let (peer, _, map) = try correspondence(to: other)
+        var out = Selection(universe: peer.atomCount)
+        var paired = 0
+        for (i, r) in selfStructure.residues.enumerated() {
+            // Any atom of the residue being in the input is enough: a
+            // selection of CA atoms still names its residues.
+            guard r.atoms.contains(where: { mine.contains($0) }) else {
+                continue
+            }
+            guard let j = map[i], j < peer.residues.count else { continue }
+            for at in peer.residues[j].atoms { out.insert(at) }
+            paired += 1
+        }
+        return (out, set.displayName(other), paired)
+    }
+
     func shared(with other: String, present: Bool) throws -> Selection {
         let (peer, t, map) = try correspondence(to: other)
         var out = Selection(universe: selfStructure.atomCount)

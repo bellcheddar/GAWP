@@ -9530,3 +9530,63 @@ author would never learn which one.
 never `label_seq_id`"* — so the resolver reads `authSeqID` and nothing else.
 
 1,086 tests green; `ci.sh` green; 66 Phase 4 and 42 Phase 1–3 checks.
+
+## 2026-11-19 — The one filter §5.1 lists that nothing implemented
+
+I had recorded §9's cross-structure example as an author decision, on the
+grounds that `the equivalent residue` was not in §5. **That was wrong, and I
+had looked at the wrong production:** §5.1 lists
+`"the equivalent" entity "of" structure-ref` among its filters. Correcting a
+§14 entry I wrote an hour earlier.
+
+Sweeping all nineteen §5.1 filter forms, eighteen parsed. That one did not —
+and `Filter.Kind.equivalent` has been in the AST since Phase 1 with
+`"the equivalent"` in the keyword table just as long. **The type and the
+keyword existed; no clause read either.**
+
+```
+show residues 10 the equivalent residue of wild type
+  → the frozen alignment pairs 1 residue(s) into wild type, and GAWP computed
+    them; but those atoms belong to wild type, and one statement renders one
+    structure
+```
+
+#### It does the work and then refuses
+
+A strictly better refusal than the generic one it replaced: the pairing is
+computed, so the message can report how many residues paired and, crucially,
+whether §9's requirement is met at all. Without an alignment:
+
+```
+the mutant and wild type have not been aligned, so GAWP will not compare them.
+Run `align the mutant to wild type by their CA atoms` first.
+```
+
+That is §9's rule — *"cross-structure equivalence only ever goes through a
+frozen alignment"* — enforced rather than described, and the remedy is a form
+verified working earlier today.
+
+What it cannot do is DELIVER the atoms: they live in the peer's indices, and a
+`Selection` belongs to one structure.
+
+#### Three mistakes getting there, each instructive
+
+**The clause was dead code behind a keyword gate.** `filterHead` has an
+explicit case list and `default: return nil`, so the clause I had just written
+was never reached. The comment forty lines above it in that same function
+records the identical thing happening to `not well supported by density`. **Two
+tables have to change together and nothing enforces it but remembering.**
+
+**I borrowed the nearest error.** `needsResolver` appends *"is a vague term
+(GRAMMAR.md §6) and GAWP has no resolver for it"* — so a precise message came
+out wrapped in a false one, about a filter §5.1 specifies exactly. It has its
+own case now.
+
+**`structureScope` is not a test for self.** It returns non-nil in two cases:
+the whole structure when the name IS self, and an EMPTY selection when the name
+is another member. `!= nil` cannot tell them apart, so the mutant's own render
+announced *"this IS wild type"*. **A predicate whose nil-ness answers one
+question and whose value answers another is easy to misread** — I misread it
+within a minute of reading the function.
+
+1,090 tests green; `ci.sh` green; 66 Phase 4 and 44 Phase 1–3 checks.
