@@ -8388,3 +8388,34 @@ Four successive saves of `figure3.gawp` are now identical, and `ci.sh` runs
 three of them every build.
 
 1,051 tests green; `ci.sh` green; 17 Phase 1–3 checks.
+
+## 2026-11-19 — Replay re-resolved, and appended
+
+Task 1.7's acceptance: **"replay uses frozen binding, never re-resolves"**.
+§6 puts it more plainly: *"replay uses the frozen binding — identical figure,
+forever"*.
+
+A script carrying a 2020 record came back with two:
+
+```
+annotate       -> v1 · 1 residue(s): ATP355/E [2020-01-01]
+annotate       -> v1 · 1 residue(s): ATP355/E [2026-11-19]
+```
+
+Here the two agree. **If the structure had been renumbered they would not**,
+and the script would assert both — which is worse than either, because a reader
+cannot tell which one the figure was made from. That is precisely the failure
+§6 exists to prevent: *"Replaying a script against an updated structure or a
+better detector could resolve it differently, silently breaking a published
+figure. That would be worse than PyMOL, not better."*
+
+A statement that arrives frozen is now replayed, not recomputed — and the line
+says `(frozen; \`re-resolve\` to update)`, because refusing without naming
+the remedy is how a user concludes the tool is broken. `re-resolve` is the verb
+§6 gives for it, and it remains the only way.
+
+A frozen measurement claiming 99 hydrogen bonds replays as 99, not as the 22
+the structure actually has. That looks wrong and is exactly right: the figure
+is a record of what was measured when it was made.
+
+1,051 tests green; `ci.sh` green; 18 Phase 1–3 checks.

@@ -222,6 +222,32 @@ func executeScript(_ script: Script, to outPath: String,
         // Frozen to AUTHOR chain and number, not internal indices: indices
         // would make the freeze worthless the moment the file is re-read,
         // which is the one thing an assertion has to survive.
+        // A STATEMENT THAT ARRIVES FROZEN IS NOT RE-RESOLVED.
+        //
+        // §6: *"replay uses the frozen binding — identical figure,
+        // forever"*, and task 1.7's acceptance is "replay uses frozen
+        // binding, never re-resolves".
+        //
+        // It re-resolved and APPENDED: a script frozen in 2020 came back
+        // carrying both its own record and today's. If the structure had
+        // been renumbered the two would disagree, and the script would
+        // assert both — which is worse than either, because a reader cannot
+        // tell which the figure used.
+        //
+        // `re-resolve` is the verb §6 gives for updating one, and it is the
+        // only way.
+        if !statement.bindings.isEmpty,
+           statement.verb == .annotate || statement.verb == .measure {
+            print("\(statement.verb.canonical)  \(statement.render())")
+            for b in statement.bindings {
+                print("\(statement.verb.canonical)    " + b.render()
+                      + "  (frozen; `re-resolve` to update)")
+            }
+            scene.apply(statement)
+            frozenBindings += statement.bindings.count
+            continue
+        }
+
         if statement.verb == .annotate, let s = loaded,
            let object = statement.object,
            let name = statement.modifiers

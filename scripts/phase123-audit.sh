@@ -99,6 +99,20 @@ check 3.5 "ask/refuse channels stay distinct from answers" \
 check 3.5 "every answer target is canonical GAWP" \
   "every answer target is canonical" $G ambiguity 100 "$T/amb.jsonl"
 
+# 1.7: "replay uses frozen binding, never re-resolves". It re-resolved and
+# APPENDED, so a script frozen in 2020 came back carrying both its own record
+# and today's.
+cat > "$T/frozen.gawp" <<'S'
+load 1atp
+hide water
+show the protein as cartoon
+measure hydrogen bonds between the ligand and the protein
+  -> 99 bonds · frozen long ago [2019-05-05]
+export at 1200x900 as png
+S
+check 1.7  "a frozen measurement replays, not recomputes" "99 bonds" \
+  $G run "$T/frozen.gawp" --export nature-single --out "$T/frozen.png"
+
 # 1.8's acceptance is "byte-identical save/load/save". Every cycle added one
 # newline: the file's terminator was parsed as a blank line and re-emitted with
 # a terminator of its own, so ten saves gave ten blank lines.
