@@ -387,8 +387,20 @@ show the protein as cartoon
 colour the protein by RMSF
 export at 900x700 as png
 S
-check 4.4  "RMSF names the trajectory syntax GAWP has" "with run.xtc" \
+check 4.4  "RMSF names what it needs: two models" "two models" \
   $G run "$T/rmsf.gawp" --export nature-single --out "$T/rmsf.png"
+
+# AND IT DRAWS ON AN ENSEMBLE. 1D3Z is the ten-model solution-NMR ubiquitin and
+# has been committed since Phase 1; `Structure.modelNumbers` is documented as
+# "many for NMR ensembles and for a trajectory read as models".
+cat > "$T/ens.gawp" <<'S'
+load fixtures/cif/1d3z.cif
+show the protein as cartoon
+colour the protein by RMSF
+export at 1200x900 as png
+S
+check 4.4  "RMSF draws over an NMR ensemble" "by RMSF → " \
+  $G run "$T/ens.gawp" --export nature-single --out "$T/ens.png"
 
 # Coincident geometry is ambiguous by construction and is the one place the
 # renderer is not bit-reproducible: at a coplanar tie the rasteriser's winner

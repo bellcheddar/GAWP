@@ -9300,3 +9300,62 @@ refusals I wrote for them described the implementations well enough to be
 treated as specifications.
 
 1,078 tests green; `ci.sh` green; 65 Phase 4 and 38 Phase 1–3 checks.
+
+## 2026-11-19 — The ensemble was in the fixtures all along
+
+`colour by RMSF` refused for needing a trajectory. The refusal was careful: it
+named the syntax GAWP has for loading one, `load model.pdb with run.xtc`.
+
+It missed what was already in the repository. **`Structure.modelNumbers` is
+documented, in the source, as "many for NMR ensembles and for a trajectory
+read as models"** — and `fixtures/cif/1d3z.cif`, the ten-model solution-NMR
+ubiquitin, has been committed since Phase 1. **An ensemble IS a sampled
+conformational distribution**, and RMSF over its models is the same quantity a
+trajectory gives, from a file that needed no reader at all.
+
+```
+RMSF  core 1.07 Å vs tail 2.79 Å
+```
+
+#### The biology check, and then the check on the check
+
+Ubiquitin's C-terminal tail (72–76) extends away from the β-grasp core and
+reaches into the E1/E2 machinery; every NMR and MD study shows it as the mobile
+region. A computation that got core and tail the wrong way round would still
+produce a tidy per-residue array, so the ratio is the test — 2.6×, and the test
+demands at least 1.5×.
+
+Then: **1.07 Å is high for a well-defined NMR core**, which is usually
+0.3–0.5 Å. Either ubiquitin's core really is that mobile, or the deposited
+models carry a residual rigid-body offset and the fluctuation is measuring that
+too. So I asked the file instead of assuming:
+
+```
+centroid spread 0.13268018 Å over 10 models
+```
+
+1D3Z is deposited superposed. The spread is genuine conformational spread, and
+the decision NOT to superpose — which would silently change every number — is
+now measured rather than asserted.
+
+#### The reader gives each model its own residues
+
+1D3Z reports **760 residues and ten chains all labelled A**: 76 residues in ten
+models. My first version keyed fluctuation by residue INDEX, found one position
+per residue, and returned nil for the whole ensemble. Grouped by (chain, auth
+sequence number, insertion code) now — and deliberately *not* by compID, so an
+ensemble with a modelled mutation at one position does not split into two
+half-populated groups and silently drop both.
+
+#### A refusal is a claim about the tool, and it ages the same way
+
+The moment RMSF worked, its own refusal still read *"v1 computes no per-residue
+fluctuation from it"* — true when written, false an hour later. It now names
+what is actually missing (two models) and a file that works. Three of my own
+guards caught the staleness: a unit test on the message, a `canDraw` test, and
+a Phase 4 audit check.
+
+That is also the first place `canDraw` and `indices` part company: one answers
+*is this a property GAWP knows*, the other *can it be drawn for THIS file*.
+
+1,082 tests green; `ci.sh` green; 66 Phase 4 and 38 Phase 1–3 checks.

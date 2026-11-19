@@ -104,11 +104,21 @@ struct ColourSchemeTests {
     @Test("unsupported properties are refused")
     func unsupportedAreRefused() throws {
         let s = try ColourSchemeTests.structure("1ubq")
-        for p in ["conservation", "pae", "electrostatics", "rmsf"] {
+        for p in ["conservation", "pae", "electrostatics"] {
             #expect(ColourScheme.indices(for: p, in: s) == nil,
                     "\(p) claimed to be drawable")
             #expect(!ColourScheme.canDraw(p))
         }
+        // RMSF IS SUPPORTED NOW, AND STILL REFUSES ON THIS FILE.
+        //
+        // `canDraw` answers "is this a property GAWP knows", and `indices`
+        // answers "can it be drawn for THIS structure" — the two part
+        // company for the first time here. 1UBQ has one model, and a
+        // fluctuation needs two, so the property is known and the answer is
+        // still nil.
+        #expect(ColourScheme.canDraw("rmsf"), "rmsf is no longer unknown")
+        #expect(ColourScheme.indices(for: "rmsf", in: s) == nil,
+                "a single model cannot fluctuate")
         for p in ["chain", "element", "b-factor", "bfactor"] {
             #expect(ColourScheme.canDraw(p), "\(p) should be drawable")
         }

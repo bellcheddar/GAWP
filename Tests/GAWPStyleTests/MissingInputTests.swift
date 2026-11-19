@@ -36,13 +36,20 @@ struct MissingInputTests {
         #expect(r.contains("charge"), "it does not name the thing that works")
     }
 
-    /// **`RMSF` needs a trajectory, and GAWP's grammar already loads one.**
-    /// The generic message hid a capability the tool has, which is the
-    /// opposite of the failure §4 rule ② is guarding against.
-    @Test("RMSF names the trajectory syntax GAWP already has")
-    func rmsfNamesTheSyntax() {
+    /// **THE RMSF MESSAGE WENT STALE THE MOMENT RMSF WORKED.**
+    ///
+    /// It said "v1 computes no per-residue fluctuation from it" — true when
+    /// written and false an hour later, once RMSF over a file's own models
+    /// was implemented. **A refusal is as much a claim about the tool as a
+    /// result is, and it ages the same way**; this test exists so the next
+    /// such claim cannot rot unnoticed.
+    @Test("RMSF names what it actually needs: two models")
+    func rmsfNamesTwoModels() {
         let r = MissingInput.reason(for: "RMSF")
-        #expect(r.contains("with run.xtc"), "\(r)")
+        #expect(r.contains("two models"), "\(r)")
+        #expect(r.contains("1d3z"), "it does not name a file that works: \(r)")
+        #expect(!r.contains("computes no per-residue fluctuation"),
+                "the stale claim is back: \(r)")
     }
 
     /// A scheme that WORKS must not acquire a refusal, and one nobody has

@@ -66,6 +66,28 @@ public enum ColourScheme {
         case "occupancy":
             return ramp(structure.atoms.occupancy, count: n, range: range)
         case "charge":      return chargeRamp(structure, count: n)
+        // RMSF OVER THE MODELS A FILE ALREADY HAS.
+        //
+        // This refused for needing a trajectory, and missed the case sitting
+        // in the fixtures: `Structure.modelNumbers` is documented as "many
+        // for NMR ensembles and for a trajectory read as models", and
+        // `1d3z.cif` — the ten-model solution-NMR ubiquitin — has been
+        // committed since Phase 1. An ensemble IS a sampled conformational
+        // distribution.
+        //
+        // `nil` for a single model, so the refusal still fires where it is
+        // true rather than colouring a crystal structure at RMSF 0 and
+        // asserting a rigid protein.
+        case "rmsf":
+            guard let r = RMSF.perResidue(structure) else { return nil }
+            var perAtom = [Float](repeating: 0, count: n)
+            for i in 0..<n {
+                let ri = Int(structure.atoms.residueIndex[i])
+                guard ri >= 0, ri < r.perResidue.count,
+                      let v = r.perResidue[ri] else { continue }
+                perAtom[i] = v
+            }
+            return ramp(perAtom, count: n, range: range)
         case "plddt":       return banded(structure.atoms.bFactor, count: n,
                                           ramp: Ramps.pLDDT)
         // BOTH OF THESE ARE IN THE COORDINATE FILE.
@@ -97,7 +119,7 @@ public enum ColourScheme {
 
     /// Properties this version can draw. Anything else is reported rather than
     /// drawn wrong.
-    public static let supported = ["chain", "element", "b-factor", "occupancy",
+    public static let supported = ["chain", "element", "b-factor", "occupancy", "rmsf",
                                    "charge", "plddt", "hydrophobicity",
                                    "secondary structure", "rainbow"]
 
@@ -615,9 +637,14 @@ public enum MissingInput {
             return "needs a multiple sequence alignment; a single structure "
                  + "cannot say what is conserved across a family"
         case "rmsf":
-            return "needs a trajectory — GAWP can load one "
-                 + "(`load model.pdb with run.xtc`), but v1 computes no "
-                 + "per-residue fluctuation from it"
+            // THE MESSAGE WENT STALE THE MOMENT RMSF WORKED. It still said
+            // "v1 computes no per-residue fluctuation", which was true when
+            // written and false an hour later. A refusal is as much a claim
+            // about the tool as a result is, and it ages the same way.
+            return "needs at least two models to fluctuate between, and "
+                 + "this file has one. An NMR ensemble or a multi-model file "
+                 + "works — `fixtures/cif/1d3z.cif` has ten. A trajectory "
+                 + "read as models counts; v1 has no .xtc reader"
         case "electrostatics":
             return "needs a Poisson–Boltzmann solve, which v1 does not do; "
                  + "this is missing COMPUTATION, not a missing file. "
