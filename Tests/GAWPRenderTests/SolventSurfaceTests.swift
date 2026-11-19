@@ -252,3 +252,4 @@ struct StickRadiusTests {
                           encoding: .utf8)
     }
 }
+

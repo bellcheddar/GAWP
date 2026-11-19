@@ -225,11 +225,34 @@ struct Parser {
         }
 
         // Entity, longest match. "ball and stick" is a style, never an entity here.
-        let entityNames = Vocab.entityPhrases.map(\.0).filter { $0 != "ball and stick" }
+        //
+        // ARTICLE-STRIPPED FORMS TOO. `skipArticles()` has already consumed
+        // "the", so a phrase listed as "the nucleic acid" can never match the
+        // remaining tokens. Single-word entities survived this because
+        // `entitySynonyms` maps the bare word, but that lookup reads ONE
+        // token — so a multi-word entity after an article was unreachable,
+        // and "the nucleic acid" failed with *Expected end of statement,
+        // found "acid"*.
+        var entityNames = Vocab.entityPhrases.map(\.0)
+            .filter { $0 != "ball and stick" }
+        // MULTI-WORD ONLY. Stripping the article from single-word entities
+        // too made `pocket` match here directly, and that broke
+        // `call that the pocket` — a user-defined name that shadows an entity
+        // word stopped being a name and became the built-in entity, so a
+        // forward reference the planner must reject started passing.
+        //
+        // Single-word entities already reach this through `entitySynonyms`,
+        // which reads one token. The gap was only ever phrases longer than
+        // that lookup can see.
+        for name in entityNames
+        where name.hasPrefix("the ") && name.dropFirst(4).contains(" ") {
+            entityNames.append(String(name.dropFirst(4)))
+        }
         var entity: Entity?
         var wrotePlural = true
         if let name = matchPhrase(entityNames) {
             entity = Vocab.entityPhrases.first { $0.0 == name }?.1
+                ?? Vocab.entityPhrases.first { $0.0 == "the \(name)" }?.1
             if let e = entity { wrotePlural = (name == e.canonical) }
         } else if let c = cur, let syn = Vocab.entitySynonyms[c.lower] {
             i += 1

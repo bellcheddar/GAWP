@@ -94,9 +94,21 @@ show the protein as cartoon
 colour the protein by chain
 export at 1200x900 as png
 SCRIPT
+# Captured to a file rather than piped into `grep -q`: with `set -o pipefail`,
+# grep exits on its first match, the producer dies of SIGPIPE, and the pipeline
+# reports failure having matched perfectly well.
 ./.build/release/gawp-cli run /tmp/gawp-ci-hb.gawp --export nature-single \
-  --out /tmp/gawp-ci-hb.png | grep -q "assembly  2 copies" \
+  --out /tmp/gawp-ci-hb.png > /tmp/gawp-ci-hb.log 2>&1
+grep -q "assembly  2 copies" /tmp/gawp-ci-hb.log \
   || { echo "the biological assembly was not built"; exit 1; }
+# NUCLEIC ACID. Every other fixture is a protein, which is why `the protein`
+# matched any polymer and the ribbon's break threshold was wrong for a
+# backbone it had never seen.
+echo "── nucleic ──"
+./.build/release/gawp-cli render fixtures/cif/1bna.cif /tmp/gawp-ci-dna.png \
+  "show the nucleic acid as cartoon in deep blue" > /tmp/gawp-ci-dna.log 2>&1
+grep -q "2 segments" /tmp/gawp-ci-dna.log \
+  || { echo "the DNA duplex did not build two backbone ribbons"; exit 1; }
 echo "── density ──"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5

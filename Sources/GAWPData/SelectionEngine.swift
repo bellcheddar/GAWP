@@ -140,6 +140,9 @@ public struct SelectionEngine {
         case .protein:
             return s.selection { isPolymerAminoAcid(s.residue(ofAtom: $0)) }
 
+        case .nucleicAcid:
+            return s.selection { isPolymerNucleicAcid(s.residue(ofAtom: $0)) }
+
         case .water:
             return s.selection { ["HOH", "DOD", "WAT"].contains(s.residue(ofAtom: $0).compID) }
 
@@ -237,15 +240,40 @@ public struct SelectionEngine {
         }
     }
 
+    /// A POLYPEPTIDE, not merely a polymer.
+    ///
+    /// This returned `e.type == .polymer` — true for DNA, RNA and sugars as
+    /// well — while being named for amino acids. On the Drew–Dickerson
+    /// dodecamer, a pure B-DNA duplex, `the protein` selected 486 of 566
+    /// atoms. In a protein–DNA complex it would have selected both, and a
+    /// figure captioned "the protein" would have shown the DNA too.
+    ///
+    /// The file says which, in `entity_poly.type`. When it does not, the
+    /// residue names decide: the twenty amino acids are a closed set and the
+    /// nucleotides are a different closed set.
     private func isPolymerAminoAcid(_ r: Residue) -> Bool {
-        if let e = structure.entities[r.entityID] { return e.type == .polymer }
-        return ComponentRef.standard.contains(r.compID)
+        if let e = structure.entities[r.entityID] {
+            guard e.type == .polymer else { return false }
+            if let kind = e.polymerKind { return kind == .polypeptide }
+        }
+        return ComponentRef.aminoAcids.contains(r.compID)
+    }
+
+    /// A nucleic-acid polymer: DNA, RNA or a hybrid strand.
+    private func isPolymerNucleicAcid(_ r: Residue) -> Bool {
+        if let e = structure.entities[r.entityID] {
+            guard e.type == .polymer else { return false }
+            if let kind = e.polymerKind { return kind.isNucleicAcid }
+        }
+        return ComponentRef.nucleotides.contains(r.compID)
     }
 
     /// Entity phrases that may appear as the target of a distance filter.
     static let targetPhrases: [String: Entity] = [
         "the ligand": .ligand, "ligand": .ligand,
         "the protein": .protein, "protein": .protein,
+        "the nucleic acid": .nucleicAcid, "the dna": .nucleicAcid,
+        "the rna": .nucleicAcid,
         "water": .water, "waters": .water,
         "hydrogens": .hydrogens, "metals": .metals,
         "sidechains": .sidechains, "backbone": .backbone,

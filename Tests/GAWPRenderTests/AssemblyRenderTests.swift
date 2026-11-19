@@ -193,3 +193,82 @@ struct HaemoglobinAssemblyTests {
         #expect(instances.contains { !$0.isIdentity }, "\(why)")
     }
 }
+
+@Suite("Nucleic acid cartoons, and which way the camera looks")
+struct NucleicCartoonTests {
+
+    /// **Consecutive phosphorus atoms in B-DNA are about 7 Å apart**, against
+    /// 3.8 Å for Cα–Cα. Judged by the peptide threshold every nucleotide step
+    /// looked like a chain break, every run came out one residue long, the
+    /// `count >= 3` filter dropped them all, and `as cartoon` on DNA built an
+    /// empty mesh that fell back to spheres without a word.
+    ///
+    /// A geometric constant right for one polymer and silently wrong for
+    /// another is the kind of thing only a second polymer in the fixture set
+    /// can expose.
+    @Test("a DNA duplex builds two backbone ribbons")
+    func dnaBuildsRibbons() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let dna = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1bna.cif"))
+        let geo = RibbonBuilder.build(dna)
+        #expect(geo.samples.count > 100,
+                "\(geo.samples.count) samples — the backbone was not traced")
+        // Two strands, so two segments: one continuous ribbon would mean the
+        // duplex was joined into a single chain.
+        #expect(geo.segments.count == 2,
+                "\(geo.segments.count) segments, expected 2 strands")
+    }
+
+    /// The thresholds must stay apart, or the fix is one edit from being
+    /// undone by someone tidying two constants into one.
+    @Test("the two break thresholds differ")
+    func thresholdsDiffer() {
+        #expect(RibbonBuilder.maximumCALeap == 5.0)
+        #expect(RibbonBuilder.maximumPLeap > RibbonBuilder.maximumCALeap,
+                "a nucleic backbone cannot use the peptide threshold")
+    }
+
+    /// **`frame` centres and scales and never rotates**, so the view was
+    /// whatever orientation the coordinates were deposited in. For the
+    /// Drew–Dickerson dodecamer that put the camera straight down the helix
+    /// axis, and a B-DNA duplex rendered as two concentric circles: the
+    /// geometry was right and the figure was unreadable.
+    @Test("orienting changes the view, framing alone does not")
+    func orientRotates() {
+        // A deliberately anisotropic cloud: long in z, thin in x.
+        var points: [SIMD3<Float>] = []
+        for i in 0..<60 {
+            let t = Float(i) * 0.5
+            points.append(SIMD3(0.1 * sin(t), 2 * cos(t), t))
+        }
+        var plain = Camera(isOrthographic: true)
+        plain.frame(centre: .zero, radius: 15)
+        var oriented = plain
+        oriented.orient(points)
+        #expect(oriented.orientation != plain.orientation,
+                "orient did not rotate the camera")
+        // And the basis stays orthonormal: a drifting Jacobi sweep would
+        // shear the whole scene rather than turn it.
+        let m = simd_float3x3(oriented.orientation)
+        for column in [m.columns.0, m.columns.1, m.columns.2] {
+            #expect(abs(simd_length(column) - 1) < 1e-3,
+                    "the orientation basis is not unit length")
+        }
+        #expect(abs(simd_dot(m.columns.0, m.columns.1)) < 1e-3,
+                "the orientation basis is not orthogonal")
+    }
+
+    /// Too few points to have principal axes must leave the camera alone
+    /// rather than produce a degenerate rotation.
+    @Test("orienting a degenerate cloud is a no-op")
+    func degenerateOrientIsSafe() {
+        var camera = Camera(isOrthographic: true)
+        let before = camera.orientation
+        camera.orient([SIMD3(0, 0, 0), SIMD3(1, 0, 0)])
+        #expect(camera.orientation == before,
+                "two points produced an orientation")
+    }
+}

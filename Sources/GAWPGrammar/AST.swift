@@ -19,6 +19,13 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
 public enum Entity: String, Sendable, Equatable, CaseIterable {
     case atoms, residues, chains, sidechains, backbone
     case protein, ligand, water, hydrogens, metals
+    /// DNA or RNA. `GRAMMAR.md` §5 listed no nucleic-acid entity at all, so
+    /// the grammar could not say "the DNA" — and `the protein` matched any
+    /// polymer, which meant it matched the DNA instead. A viewer that cannot
+    /// name nucleic acid cannot make a figure of a protein–DNA complex, which
+    /// is a large share of structural biology. Added to §5 and recorded in
+    /// §14, the way `FORMAT` was.
+    case nucleicAcid = "the nucleic acid"
     case helices, sheets, loops, interface, pocket
     case structures, predictions, models, frames, seeds, classes, both
     /// A volume. SYMMETRY_MAPS.md §2.3 writes `show the map within 2 Å of ATP`

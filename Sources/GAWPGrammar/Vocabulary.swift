@@ -32,6 +32,12 @@ enum Vocab {
 
     static let entityPhrases: [(String, Entity)] = [
         ("the protein", .protein), ("the ligand", .ligand),
+        // Longest-first matching matters here: "the nucleic acid" must be
+        // tried before "the nucleic", and "the DNA" is a synonym rather than
+        // a separate entity because a figure's caption says DNA while the
+        // grammar keeps one canonical form.
+        ("the nucleic acid", .nucleicAcid), ("the nucleic acids", .nucleicAcid),
+        ("the dna", .nucleicAcid), ("the rna", .nucleicAcid),
         ("the interface", .interface), ("the pocket", .pocket),
         ("ball and stick", .atoms),  // guarded: only after `as`
         ("sidechains", .sidechains), ("side chains", .sidechains),
@@ -68,6 +74,8 @@ enum Vocab {
         "hydro": "hydrogens", "hydrogen": "hydrogens", "h": "hydrogens",
         "lig": "the ligand", "ligand": "the ligand",
         "prot": "the protein", "protein": "the protein", "polymer": "the protein",
+        "dna": "the nucleic acid", "rna": "the nucleic acid",
+        "nucleic": "the nucleic acid", "nucleic acid": "the nucleic acid",
         "sc": "sidechains", "bb": "backbone",
         "res": "residues", "resi": "residues", "resn": "residues",
     ]

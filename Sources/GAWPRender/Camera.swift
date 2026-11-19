@@ -168,6 +168,76 @@ public struct Camera: Sendable, Equatable {
         farPlane = distance + r * 4
     }
 
+    /// Orients the camera along the molecule's principal axes.
+    ///
+    /// **`frame` centres and scales and never rotates**, so the view was
+    /// whatever orientation the coordinates happened to be deposited in. For
+    /// a globular protein that is merely arbitrary; for the Drew–Dickerson
+    /// dodecamer it put the camera **down the helix axis**, and a B-DNA
+    /// duplex rendered as two concentric circles. The geometry was right and
+    /// the figure was unreadable.
+    ///
+    /// This is what PyMOL's `orient` does, and nearly every published figure
+    /// uses it: the largest principal axis across the screen, the second
+    /// vertical, the smallest towards the viewer — so the molecule shows its
+    /// broadest face and a duplex looks like a duplex.
+    ///
+    /// Computed from the covariance matrix by Jacobi rotation. Twelve sweeps
+    /// is far more than a symmetric 3×3 needs and still costs nothing against
+    /// a single frame.
+    public mutating func orient(_ points: [SIMD3<Float>]) {
+        guard points.count >= 3 else { return }
+        var centre = SIMD3<Float>.zero
+        for p in points { centre += p }
+        centre /= Float(points.count)
+
+        var c = simd_float3x3(0)
+        for p in points {
+            let d = p - centre
+            c.columns.0 += d * d.x
+            c.columns.1 += d * d.y
+            c.columns.2 += d * d.z
+        }
+        let n = Float(points.count)
+        c.columns.0 /= n; c.columns.1 /= n; c.columns.2 /= n
+
+        var a = c
+        var v = matrix_identity_float3x3
+        for _ in 0..<12 {
+            // The largest off-diagonal element decides which plane to rotate.
+            var p = 0, q = 1
+            var best = abs(a[1][0])
+            if abs(a[2][0]) > best { best = abs(a[2][0]); p = 0; q = 2 }
+            if abs(a[2][1]) > best { best = abs(a[2][1]); p = 1; q = 2 }
+            guard best > 1e-7 else { break }
+            let app = a[p][p], aqq = a[q][q], apq = a[q][p]
+            let theta = 0.5 * atan2(2 * apq, aqq - app)
+            let cs = cos(theta), sn = sin(theta)
+            var r = matrix_identity_float3x3
+            r[p][p] = cs; r[q][q] = cs
+            r[q][p] = -sn; r[p][q] = sn
+            a = r.transpose * a * r
+            v = v * r
+        }
+
+        // Sorted by eigenvalue: the widest extent first.
+        var axes = [(value: a[0][0], axis: SIMD3(v[0][0], v[0][1], v[0][2])),
+                    (value: a[1][1], axis: SIMD3(v[1][0], v[1][1], v[1][2])),
+                    (value: a[2][2], axis: SIMD3(v[2][0], v[2][1], v[2][2]))]
+        axes.sort { $0.value > $1.value }
+
+        let right = simd_normalize(axes[0].axis)
+        var up = simd_normalize(axes[1].axis)
+        // The view direction is the SMALLEST axis, so the molecule presents
+        // its broadest face rather than its thinnest.
+        var forward = simd_normalize(simd_cross(right, up))
+        // Re-orthogonalise: twelve Jacobi sweeps leave a little drift, and a
+        // non-orthonormal basis shears the whole scene.
+        up = simd_normalize(simd_cross(forward, right))
+        if simd_length(forward) < 1e-6 { forward = SIMD3(0, 0, 1) }
+        orientation = simd_quatf(simd_float3x3(columns: (right, up, forward)))
+    }
+
     /// The bounding sphere of a set of points, for `frame`.
     public static func boundingSphere(_ points: [SIMD4<Float>])
         -> (centre: SIMD3<Float>, radius: Float) {

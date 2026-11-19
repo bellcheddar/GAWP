@@ -30,12 +30,50 @@ public enum EntityType: String, Sendable {
     }
 }
 
+/// What kind of polymer an entity is, from `entity_poly.type`.
+///
+/// `EntityType` only says *polymer*, and that is not enough to tell a protein
+/// from a strand of DNA. The file states which — `polypeptide(L)` against
+/// `polydeoxyribonucleotide` — and it was **read for the sequence and thrown
+/// away**, so `the protein` selected the DNA in a protein–DNA complex. A
+/// silent wrong answer in precisely the structures where it matters most.
+public enum PolymerKind: String, Sendable, Equatable {
+    case polypeptide, dna, rna, hybrid, saccharide, other
+
+    public init(cif: String?) {
+        let t = (cif ?? "").lowercased()
+        if t.contains("polypeptide") { self = .polypeptide }
+        else if t.contains("polydeoxyribonucleotide")
+                 && t.contains("polyribonucleotide") { self = .hybrid }
+        else if t.contains("polydeoxyribonucleotide") { self = .dna }
+        else if t.contains("polyribonucleotide") { self = .rna }
+        else if t.contains("saccharide") { self = .saccharide }
+        else { self = .other }
+    }
+
+    /// DNA, RNA, or a hybrid strand.
+    public var isNucleicAcid: Bool {
+        self == .dna || self == .rna || self == .hybrid
+    }
+}
+
 public struct StructureEntity: Sendable {
     public let id: String
     public let type: EntityType
     public let description: String?
     /// One-letter sequence for polymers, when the file states one.
     public let sequence: String?
+    /// For polymers, which kind. Nil when the file does not say.
+    public let polymerKind: PolymerKind?
+
+    public init(id: String, type: EntityType, description: String?,
+                sequence: String?, polymerKind: PolymerKind? = nil) {
+        self.id = id
+        self.type = type
+        self.description = description
+        self.sequence = sequence
+        self.polymerKind = polymerKind
+    }
 }
 
 /// A chemical component reference. The definition itself lives in the CCD; this
@@ -47,10 +85,22 @@ public struct ComponentRef: Sendable {
     public let formula: String?
     /// True for the 20 standard amino acids and the 5 standard nucleotides.
     public var isStandardResidue: Bool { ComponentRef.standard.contains(id) }
-    static let standard: Set<String> = [
+    static let standard: Set<String> = aminoAcids.union(nucleotides)
+
+    /// The twenty standard amino acids. A CLOSED SET, which is what lets a
+    /// residue name decide protein-or-not when a file states no entity type.
+    static let aminoAcids: Set<String> = [
         "ALA","ARG","ASN","ASP","CYS","GLN","GLU","GLY","HIS","ILE","LEU","LYS",
         "MET","PHE","PRO","SER","THR","TRP","TYR","VAL",
-        "A","C","G","U","DA","DC","DG","DT","DU",
+    ]
+
+    /// The standard nucleotides, ribo and deoxy.
+    ///
+    /// Kept separate from the amino acids because they were in one set and
+    /// `the protein` therefore matched a nucleotide — the set was named
+    /// `standard` and used as though it meant `aminoAcids`.
+    static let nucleotides: Set<String> = [
+        "A","C","G","U","I","DA","DC","DG","DT","DU","DI",
     ]
 }
 

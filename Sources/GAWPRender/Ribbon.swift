@@ -60,6 +60,19 @@ public enum RibbonBuilder {
     /// numbering says, and the ribbon must stop.
     public static let maximumCALeap: Float = 5.0
 
+    /// The same test for a nucleic-acid backbone.
+    ///
+    /// **Consecutive phosphorus atoms in B-DNA are about 7 Å apart**, against
+    /// 3.8 Å for Cα–Cα. Judged by the peptide threshold every nucleotide step
+    /// looked like a chain break, every run came out one residue long, the
+    /// `count >= 3` filter dropped them all, and `as cartoon` on DNA produced
+    /// an empty mesh — which fell back to spheres without a word.
+    ///
+    /// A geometric constant that is right for one polymer and silently wrong
+    /// for another is the kind of thing only a second polymer in the fixture
+    /// set can expose.
+    public static let maximumPLeap: Float = 9.0
+
     public static func build(_ s: Structure,
                              secondary: SecondaryStructure? = nil) -> RibbonGeometry {
         let ss = secondary ?? DSSP.assign(s)
@@ -80,6 +93,14 @@ public enum RibbonBuilder {
         for (i, r) in s.residues.enumerated() {
             guard r.isObserved, Aligner.oneLetter(r.compID) != nil else { continue }
             var ca: Int? = nil, c: Int? = nil, o: Int? = nil
+            // NUCLEIC ACID BACKBONE, traced through P and C4'.
+            //
+            // The scan looked only for CA/C/O, so a DNA or RNA residue
+            // produced no control point and `as cartoon` on a nucleic acid
+            // fell silently back to spheres. Phosphorus is the backbone atom
+            // a reader follows in a duplex, exactly as Cα is in a chain, and
+            // C4' stands in when a terminal residue has no phosphate.
+            var p: Int? = nil, c4: Int? = nil, c1: Int? = nil
             for a in r.atoms {
                 guard s.atoms.altLoc[a] == 0
                         || s.atoms.altLoc[a] == UInt8(ascii: "A") else { continue }
@@ -87,8 +108,21 @@ public enum RibbonBuilder {
                 case "CA": ca = a
                 case "C": c = a
                 case "O": o = a
+                case "P": p = a
+                case "C4'", "C4*": c4 = a
+                case "C1'", "C1*": c1 = a
                 default: break
                 }
+            }
+            // A nucleotide traces its backbone; the glycosidic direction to
+            // C1' orients the ribbon the way the carbonyl does for a peptide,
+            // so the flat face points at the bases rather than spinning.
+            var isNucleic = false
+            if ca == nil, let backbone = p ?? c4 {
+                ca = backbone
+                c = c1 ?? c4
+                o = nil
+                isNucleic = true
             }
             guard let caIdx = ca else { continue }
             let caPos = SIMD3(s.atoms.x[caIdx], s.atoms.y[caIdx], s.atoms.z[caIdx])
@@ -99,7 +133,10 @@ public enum RibbonBuilder {
                 // A break is any of: new chain, a sequence gap, or a Cα leap.
                 if p.chain != r.chainIndex || seq != p.seq + 1 { broken = true }
                 else if let last = current.last,
-                        simd_distance(last.ca, caPos) > maximumCALeap { broken = true }
+                        simd_distance(last.ca, caPos)
+                            > (isNucleic ? maximumPLeap : maximumCALeap) {
+                    broken = true
+                }
             }
             if broken, current.count > 0 {
                 runs.append(current)

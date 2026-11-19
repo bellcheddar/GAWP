@@ -5970,3 +5970,69 @@ expose either is the one class that was not in the fixture set.**
 `ci.sh` now renders it every run and fails if the assembly is not built.
 
 850 tests green; `ci.sh` green.
+
+## 2026-11-18 — The first non-protein fixture
+
+Every committed structure was a protein. Adding one B-DNA duplex found **five**
+bugs in an hour, four of them silent.
+
+#### 1. `the protein` selected the DNA
+
+`isPolymerAminoAcid` returned `e.type == .polymer` — true for DNA, RNA and
+sugars — while being named for amino acids. On the Drew-Dickerson dodecamer it
+selected **486 of 566 atoms of a pure B-DNA duplex**. In a protein-DNA complex
+it would have selected both, and a figure captioned "the protein" would have
+shown the DNA too.
+
+**The file says which.** `entity_poly.type` distinguishes `polypeptide(L)` from
+`polydeoxyribonucleotide`, and the reader was parsing that very row for its
+sequence and **discarding the type**.
+
+#### 2. The grammar could not say "the DNA"
+
+`GRAMMAR.md` §5 listed no nucleic-acid entity at all. A viewer that cannot name
+nucleic acid cannot make a figure of a protein-DNA complex, which is a large
+share of structural biology. Added to §5 and recorded in §14, as `FORMAT` was.
+
+#### 3. Multi-word entities were unreachable after an article
+
+`skipArticles()` consumes "the" before the entity is matched, so a phrase listed
+as `"the nucleic acid"` could never match. Single-word entities survived because
+`entitySynonyms` maps the bare word — but that lookup reads **one token**.
+
+**My first fix over-reached** and stripped the article from single-word entities
+too, which made `pocket` match directly and broke `call that the pocket`: a
+user-defined name shadowing an entity word stopped being a name. A planner test
+caught it. Restricted to multi-word phrases, which is the only gap there was.
+
+#### 4. A DNA cartoon was an empty mesh
+
+The ribbon traced CA/C/O only, so a nucleotide produced no control point. Then,
+with phosphorus wired in: **consecutive P atoms in B-DNA are about 7 A apart
+against 3.8 A for Ca-Ca.** Judged by the peptide threshold every step looked
+like a chain break, every run came out one residue long, the `count >= 3` filter
+dropped them all, and `as cartoon` fell back to spheres without a word.
+
+**A geometric constant right for one polymer and silently wrong for another is
+the kind of thing only a second polymer in the fixture set can expose.**
+
+#### 5. The camera never rotated
+
+`frame` centres and scales and **never orients**, so the view was whatever the
+depositors happened to choose. For this duplex that put the camera straight down
+the helix axis: `figures/g4_1bna_unoriented.png` is two concentric circles. The
+geometry was right and the figure was unreadable.
+
+`Camera.orient` now does what PyMOL's `orient` does — largest principal axis
+across the screen, smallest towards the viewer — by Jacobi rotation of the
+covariance matrix. `figures/g4_1bna_duplex.png` is a B-DNA double helix.
+`figures/g4_1ubq_oriented.png` shows the same change helps a protein.
+
+#### And two shell mistakes in the CI check
+
+The diagnostics go to **stderr** and I grepped stdout. Then, with that fixed,
+`set -o pipefail` plus `grep -q`: grep exits on its first match, the producer
+dies of SIGPIPE, and the pipeline reports failure **having matched perfectly
+well**. Captured to a file instead.
+
+860 tests green; `ci.sh` green, rendering a DNA duplex every run.

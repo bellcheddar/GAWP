@@ -193,6 +193,7 @@ public struct MMCIFReader {
 
     private func readEntities(_ b: CIFDataBlock) -> [String: StructureEntity] {
         var seqs: [String: String] = [:]
+        var kinds: [String: PolymerKind] = [:]
         if let p = b["entity_poly"] {
             for r in 0..<p.rowCount {
                 guard let e = p.string("entity_id", r) else { continue }
@@ -200,6 +201,9 @@ public struct MMCIFReader {
                     ?? p.string("pdbx_seq_one_letter_code", r) {
                     seqs[e] = s.filter { !$0.isWhitespace }
                 }
+                // The same row already being read for its sequence states
+                // the polymer kind, and it was being discarded.
+                kinds[e] = PolymerKind(cif: p.string("type", r))
             }
         }
         var out: [String: StructureEntity] = [:]
@@ -209,7 +213,8 @@ public struct MMCIFReader {
             out[id] = StructureEntity(id: id,
                              type: EntityType(cif: e.string("type", r)),
                              description: e.string("pdbx_description", r),
-                             sequence: seqs[id])
+                             sequence: seqs[id],
+                             polymerKind: kinds[id])
         }
         return out
     }

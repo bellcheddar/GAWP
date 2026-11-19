@@ -120,6 +120,22 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the nucleic acid",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the nucleic acids",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the dna",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the rna",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the interface",
           "to" : "afterEntity"
         },
@@ -447,6 +463,22 @@
         },
         {
           "symbol" : "the ligand",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the nucleic acid",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the nucleic acids",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the dna",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the rna",
           "to" : "afterEntity"
         },
         {
@@ -1675,6 +1707,10 @@
     "entities" : [
       "the protein",
       "the ligand",
+      "the nucleic acid",
+      "the nucleic acids",
+      "the dna",
+      "the rna",
       "the interface",
       "the pocket",
       "ball and stick",

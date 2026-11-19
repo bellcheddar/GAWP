@@ -871,6 +871,15 @@ do {
         let selection = try SelectionEngine(structure: structure)
             .resolve(object)
         let attrs = structure.renderAttributes(visible: selection)
+        // ORIENTED, not merely centred. Without this the view is whatever
+        // orientation the coordinates were deposited in — which put the
+        // camera straight down a B-DNA helix axis and rendered the duplex as
+        // two concentric circles.
+        var oriented: [SIMD3<Float>] = []
+        for (i, v) in attrs.positionRadius.enumerated()
+        where selection.contains(i) {
+            oriented.append(SIMD3(v.x, v.y, v.z))
+        }
 
         // The preset decides the pixel width and the dpi, through the same
         // `Exporter.plan` the export command uses — one place deciding what a
@@ -988,6 +997,10 @@ do {
             r2 = max(r2, simd_length_squared(d) )
         }
         let radius = max(r2.squareRoot(), 1)
+        // Orient BEFORE framing: the extent a camera must cover does not
+        // depend on the direction it looks from, but reading it the other way
+        // round would be a trap to leave for later.
+        camera.orient(oriented)
         camera.frame(centre: centre, radius: radius)
 
         // THE FIGURE OWNS ITS BACKGROUND (`STYLE.md` §7). `FigureAppearance`
