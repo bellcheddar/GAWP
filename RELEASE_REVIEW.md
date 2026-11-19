@@ -406,6 +406,27 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 - **`ml/.venv`** — rebuildable, still syncing to iCloud. Deleting it is
   destructive and outside my authorisation. Raised twice and left alone; I will
   not raise it again.
+- **Transparency parses and does nothing — a v1 item.** `STYLE.md` §10 lists
+  transparency in the **v1** column, and §12.1's worked example opens with
+  `show the protein as cartoon in light grey, 60% transparent`. The modifier
+  parses, round-trips, and the figure is **byte-identical with and without
+  it**.
+
+  `TransparencyPass` is a complete weighted-blended OIT implementation —
+  accumulation and revealage targets, `weight(alpha:viewDepth:)`, a resolve
+  pass, and a `Layer` primitive whose tests assert that submitting layers in
+  **any order** gives the same pixels. What is missing is the integration: the
+  impostor and ribbon pipelines carry no alpha and are not configured for
+  accumulation blending.
+
+  I did not attempt it. It is a real renderer change rather than a wiring job,
+  against a pipeline that 32 acceptance checks now depend on, at the end of a
+  long session — and a subtle break in the opaque path would cost more than
+  this feature is worth today. **The statement is now reported as unapplied on
+  every export**, because a figure that quietly ignores a line of its own
+  script is precisely the failure this project exists to prevent. This is the
+  one place I have chosen to leave a v1 item unbuilt and say so.
+
 - **A type is not a feature, and the suite will not tell you.** 962 tests
   passed while nine Phase 4 tasks had no path from the language to them. The
   instrument that found them was an inventory of public types cross-referenced

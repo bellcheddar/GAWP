@@ -82,8 +82,8 @@ public struct SceneState: Sendable {
     public private(set) var labelEachResidue: Set<String> = []
 
     /// §5.3's pronouns, matching the grammar's own set.
-    static let pronouns: Set<String> = ["it", "that", "them", "those",
-                                        "these"]
+    public static let pronouns: Set<String> = ["it", "that", "them", "those",
+                                               "these"]
 
     /// Named materials, keyed the same way: `in waxy deep blue`.
     ///

@@ -291,7 +291,8 @@ func executeScript(_ script: Script, to outPath: String,
             continue
         }
         if statement.verb == .measure, let s = loaded,
-           let result = LoadDefaults.evaluate(statement, in: s) {
+           let result = LoadDefaults.evaluate(
+               statement, in: s, antecedent: scene.lastSelection) {
             let frozen = MeasurementFreezing.freeze(statement, with: result)
             scene.apply(frozen)
             frozenBindings += frozen.bindings.count
@@ -544,6 +545,37 @@ func executeScript(_ script: Script, to outPath: String,
     if samples > 1 {
         print(String(format: "settle    %d samples in %.2fs", samples,
                      Date().timeIntervalSince(t0)))
+    }
+
+    // `60% transparent` IS NOT APPLIED, and the figure must say so.
+    //
+    // `STYLE.md` §10 lists transparency in **v1**, and §12.1's worked example
+    // opens with `show the protein as cartoon in light grey, 60%
+    // transparent`. The modifier parses, round-trips, and changes nothing:
+    // the figure is byte-identical with and without it.
+    //
+    // `TransparencyPass` is a complete weighted-blended OIT implementation —
+    // accumulation and revealage targets, `weight(alpha:viewDepth:)`, a
+    // resolve pass, and a `Layer` primitive whose tests assert that
+    // submitting layers in ANY order gives the same pixels. What does not
+    // exist is the integration: the impostor and ribbon pipelines carry no
+    // alpha and are not configured for accumulation blending.
+    //
+    // That is a real renderer change, not a wiring job, and it is recorded in
+    // RELEASE_REVIEW.md as a v1 gap rather than attempted at the end of a
+    // long session against a pipeline 32 acceptance checks now depend on.
+    // Until then the statement is reported, because a figure that quietly
+    // ignores a line of its own script is the failure this project exists to
+    // prevent.
+    for line in scene.script {
+        guard let st = try? Canon.parse(line),
+              let pc = st.modifiers.first(where: { $0.kind == .transparency })
+        else { continue }
+        print("transparent \(pc.canonical) not applied — the OIT core is "
+              + "built and tested, its integration with the impostor and "
+              + "ribbon pipelines is not (RELEASE_REVIEW.md §6). The figure "
+              + "is opaque.", to: &stdErr)
+        break
     }
 
     // `spin` IN A STILL EXPORT. Correct to do nothing; wrong to say nothing.
@@ -860,12 +892,33 @@ enum LoadDefaults {
     /// it.
     @MainActor
     static func evaluate(_ statement: Statement,
-                         in s: Structure) -> MeasureResult? {
+                         in s: Structure,
+                         /// What a pronoun in an operand refers to.
+                         ///
+                         /// §12.1 measures `between ATP and those
+                         /// sidechains`, where "those sidechains" is the
+                         /// selection shown on the line above. Without it the
+                         /// operand went to the engine as a pronoun, failed,
+                         /// and the measurement silently did not happen —
+                         /// the §3 frozen record missing from a figure whose
+                         /// script claims it.
+                         antecedent: String? = nil) -> MeasureResult? {
         let engine = SelectionEngine(structure: s)
         let operands = statement.modifiers
             .first { $0.kind == .betweenAnd }?.operands ?? []
         func resolve(_ text: String) -> Selection? {
-            guard let parsed = try? Canon.parse("show \(text)"),
+            // A pronoun, or a pronoun with its noun: `them`, `those
+            // sidechains`. Matched on the FIRST word so `those sidechains`
+            // resolves to what was just shown rather than to every sidechain
+            // in the structure — which would be a plausible wrong answer,
+            // and a much larger one.
+            var phrase = text
+            let first = text.split(separator: " ").first.map(String.init) ?? ""
+            if SceneState.pronouns.contains(first.lowercased()),
+               let antecedent {
+                phrase = antecedent
+            }
+            guard let parsed = try? Canon.parse("show \(phrase)"),
                   let object = parsed.object else { return nil }
             return try? engine.resolve(object)
         }

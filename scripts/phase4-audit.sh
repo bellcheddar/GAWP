@@ -74,6 +74,16 @@ colour them in deep red
 export at 1200x900 as png
 S
 
+cat > "$T/s121.gawp" <<'S'
+load 1atp
+show the protein as cartoon in light grey, 60% transparent
+show ATP as sticks with yellow carbons
+show sidechains within 4.5 Å of ATP as sticks with cyan carbons
+measure hydrogen bonds between ATP and those sidechains
+look at ATP
+export at 1200x900 as png
+S
+
 echo "Phase 4 acceptance, exercised:"
 
 check 4.1 "surface raymarched" "primary rays" \
@@ -215,6 +225,15 @@ export at 1200x900 as png
 S
 # §12.2's `show both as cartoon`. `both` threw as an unbuilt session noun, and
 # §5's defaults then overrode the style the script DID state.
+# §12.1 AS THE SPEC WRITES IT. The measurement's second operand is a PRONOUN
+# — `between ATP and those sidechains` — which failed, so the §3 frozen record
+# was missing from a figure whose script claimed it.
+check 12.1 "the measurement resolves a pronoun operand" "15 bonds" \
+  $G run "$T/s121.gawp" --export nature-single-column --out "$T/s121.png"
+# And the one v1 item left unbuilt says so, every export.
+check 12.1 "unapplied transparency is reported" "not applied" \
+  $G run "$T/s121.gawp" --export nature-single-column --out "$T/s121b.png"
+
 # §12.2 AS THE SPEC WRITES IT, end to end. R1: the examples win.
 check 12.2 "the whole worked example runs" "residues named" \
   $G run "$T/spec122.gawp" --export nature-single-column --out "$T/s122.png"
