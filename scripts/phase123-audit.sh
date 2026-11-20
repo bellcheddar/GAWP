@@ -243,8 +243,16 @@ check 1.14 "the exported automaton is current" "transitions" \
 # 3.1 — constrained decoding: every sampled statement is grammatical.
 # `100` matched any number containing it — a count, a timing, a percentage of
 # something else. The real line is "valid 146/146 = 100.00%".
+# 200 SAMPLES WAS 63% OF THIS WHOLE AUDIT — 26 s of 47 s, measured. The walk
+# costs ~130 ms per statement and the cost is LINEAR, so nothing amortises:
+# a uniform random walk over this grammar explores new prefixes every time.
+#
+# 50 samples produce 38 statements, which is ample for the claim being made.
+# The check asserts that EVERY produced statement is grammatical, so a
+# systematic break shows in the first few; it is not an estimate whose
+# confidence interval needs 200. GAWP_CONSTRAIN_N raises it for a full run.
 check 3.1 "constrained sampling is 100% grammatical" "= 100.00%" \
-  $G constrain 200
+  $G constrain "${GAWP_CONSTRAIN_N:-50}"
 
 # 3.2 — generator ① with a diversity report.
 check 3.2 "generator ① reports diversity" "templates" \

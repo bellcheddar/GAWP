@@ -34,9 +34,50 @@ public enum Continuations {
     }
 
     /// Classifies a word sequence.
+    /// MEMOISED, because the random walk asks the same questions constantly.
+    ///
+    /// `allowed(after:)` calls this once per VOCABULARY WORD per position, so
+    /// a 200-statement sample is hundreds of thousands of parses — and the
+    /// prefixes recur: every walk that starts `show` asks about `show the`,
+    /// `show the protein`, and so on. `gawp-cli constrain 200` took **29.7 s**,
+    /// which was 63% of the entire Phase 1–3 audit.
+    ///
+    /// Safe to cache because this is a pure function of its input: the
+    /// grammar is static and `Canon.parse` keeps no state across calls. The
+    /// cache is therefore a memo, not a mutable model.
+    ///
+    /// LOCKED, because swift-testing runs tests in PARALLEL. A static
+    /// mutable dictionary without a lock is the same defect as the static
+    /// counter that raced in the blend tests earlier in this build — and a
+    /// data race here would corrupt the grammar's own answers.
+    private final class ViabilityCache: @unchecked Sendable {
+        private var store: [String: Viability] = [:]
+        private let lock = NSLock()
+        func value(for key: String, compute: () -> Viability) -> Viability {
+            lock.lock()
+            if let hit = store[key] { lock.unlock(); return hit }
+            lock.unlock()
+            // Computed OUTSIDE the lock: `Canon.parse` is the expensive part
+            // and holding a global lock across it would serialise every
+            // parallel test in the suite.
+            let v = compute()
+            lock.lock()
+            store[key] = v
+            lock.unlock()
+            return v
+        }
+    }
+    private static let viabilityCache = ViabilityCache()
+
     public static func viability(of words: [String]) -> Viability {
         guard !words.isEmpty else { return .viablePrefix }
         let text = words.joined(separator: " ")
+        return viabilityCache.value(for: text) {
+            uncachedViability(text)
+        }
+    }
+
+    private static func uncachedViability(_ text: String) -> Viability {
         do {
             _ = try Canon.parse(text)
             return .complete
@@ -66,8 +107,11 @@ public enum Continuations {
                 // while a false `dead` permanently removes part of the
                 // language from what the decoder can reach. So doubt resolves
                 // to viable.
-                if let last = words.last?.lowercased(),
-                   Self.clauseOpeners.contains(last) {
+                // The extracted function takes the joined TEXT, so the last
+                // word comes from splitting it rather than from the array the
+                // caller used to hold.
+                if let last = text.split(separator: " ").last?.lowercased(),
+                   Self.clauseOpeners.contains(String(last)) {
                     return .viablePrefix
                 }
                 // A clause opener the parser could not consume means that
@@ -96,6 +140,7 @@ public enum Continuations {
                 // Found by replaying the evaluation's invalid predictions
                 // through the mask token by token and noticing it claimed it
                 // would have blocked a LEGAL word.
+                let words = text.split(separator: " ").map(String.init)
                 return beginsMultiWordTerminal(words) ? .viablePrefix : .dead
             case .unknownWord, .unknownVerb, .nestedBoolean,
                  .danglingReference, .malformedBinding:
@@ -173,9 +218,18 @@ public enum Continuations {
     /// Returned as the full set per step rather than tested per candidate, so a
     /// decoder makes one call per token position instead of one per vocabulary
     /// entry.
+    /// The trace flag is read ONCE, not per call.
+    ///
+    /// `ProcessInfo.processInfo.environment` builds a dictionary of the whole
+    /// environment, and this read sat inside a function the random walk calls
+    /// thousands of times per run. Free to fix and it was never the point of
+    /// the function.
+    private static let traceContinuations =
+        ProcessInfo.processInfo.environment["GAWP_TRACE_CONTINUATIONS"] != nil
+
     public static func allowed(after prefix: [String]) -> Set<String> {
         var out = Set<String>()
-        let trace = ProcessInfo.processInfo.environment["GAWP_TRACE_CONTINUATIONS"] != nil
+        let trace = traceContinuations
         for word in vocabulary {
             if trace {
                 FileHandle.standardError.write(

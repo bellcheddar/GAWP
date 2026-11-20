@@ -360,20 +360,37 @@ test -s /tmp/gawp-ci-map.png || { echo "no density figure"; exit 1; }
 # never against the existence of a symbol — because the status that claimed
 # "Phase 4 complete" was written from types, and nine of those tasks had no
 # path from the language to them.
-echo "── phase 1-3 ──"
-./scripts/phase123-audit.sh > /tmp/gawp-ci-audit123.log 2>&1 || {
+# BOTH AUDITS AT ONCE. They share nothing: each writes to its own $TMPDIR
+# directory and its own log, and both only read the committed fixtures. Run
+# sequentially they cost the sum of their times; run together they cost the
+# longer of the two.
+#
+# Both still have to pass, and a failure in EITHER still prints its own ✘
+# lines and fails the build — the `wait` collects both exit codes rather than
+# stopping at the first.
+# CI SAMPLES IN FULL. The audit defaults to 50 constrained-decoding samples
+# so the local loop is quick; a release gate should not be the quick version
+# of itself, so CI asks for the original 200.
+export GAWP_CONSTRAIN_N=200
+
+echo "── phase 1-3 and phase 4, together ──"
+./scripts/phase123-audit.sh > /tmp/gawp-ci-audit123.log 2>&1 &
+pid123=$!
+./scripts/phase4-audit.sh > /tmp/gawp-ci-audit.log 2>&1 &
+pid4=$!
+wait $pid123; rc123=$?
+wait $pid4;   rc4=$?
+
+if [ "$rc123" -ne 0 ]; then
   echo "a Phase 1-3 acceptance criterion no longer holds:"
   grep "✘" /tmp/gawp-ci-audit123.log
-  exit 1
-}
-tail -2 /tmp/gawp-ci-audit123.log
-
-echo "── phase 4 ──"
-./scripts/phase4-audit.sh > /tmp/gawp-ci-audit.log 2>&1 || {
+fi
+if [ "$rc4" -ne 0 ]; then
   echo "a Phase 4 acceptance criterion no longer holds:"
   grep "✘" /tmp/gawp-ci-audit.log
-  exit 1
-}
+fi
+tail -2 /tmp/gawp-ci-audit123.log
 tail -2 /tmp/gawp-ci-audit.log
+[ "$rc123" -eq 0 ] && [ "$rc4" -eq 0 ] || exit 1
 
 echo "── done  ──"

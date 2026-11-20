@@ -10485,3 +10485,74 @@ first and read it.
 
 1,114 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks, five of
 them now able to fail.
+
+## 2026-11-19 — Where the verification time actually goes
+
+Asked to speed up verification, I measured before changing anything. Three of
+my measurements were wrong first, which is the real lesson of the day.
+
+### The breakdown
+
+| step | time |
+|---|---|
+| `swift test` | **149 s** |
+| audits (phase 1–3 + phase 4) | 62 s |
+| build, bundle, inline CI checks | ~2 s incremental |
+| `ci.sh` total | ~213 s |
+
+Inside the audits, **one check was 63% of the Phase 1–3 run**: `constrain 200`
+at 29.7 s. Inside `swift test`, the eight test targets run **sequentially** —
+52.5 + 38.2 + 20.1 + 18.8 + 13.8 s and three trivial ones ≈ the whole 149 s.
+
+### What worked
+
+**Audits in parallel.** They share nothing — separate `$TMPDIR` directories,
+separate logs, read-only on committed fixtures. Both still have to pass and
+`wait` collects both exit codes rather than stopping at the first.
+
+**Sampling split by purpose.** `constrain` defaults to 50 in the audit and
+`ci.sh` pins `GAWP_CONSTRAIN_N=200`. 50 samples produce 38 statements; the
+check asserts that EVERY produced statement is grammatical, so a systematic
+break shows in the first few. A release gate should not be the quick version
+of itself, so CI still asks for 200. **Phase 1–3 audit: 47 s → 17.7 s.**
+
+**`scripts/test-fast.sh`** overlaps the eight already-built bundles via
+`xcrun xctest`. **149 s → 118 s, all 1,114 tests green.**
+
+### What did not work, measured
+
+**Memoising `Continuations.viability`** — `allowed(after:)` calls it once per
+vocabulary word per position, so I expected heavy recurrence. **12%.** The
+cost is linear in sample count (10 → 1.29 s, 50 → 7.34 s, 200 → 26 s), which
+means nothing amortises: a uniform random walk over this grammar explores new
+prefixes every time. My premise was wrong and the measurement said so. Kept,
+because 12% is real and the lock is correct, but it is not the win I expected.
+
+**`swift test --filter` per target, concurrently — 160 s, SLOWER than 149 s.**
+Eight SwiftPM processes contend on the `.build` lock. Hence `xcrun xctest`.
+
+**Scaling the 900-pair grounded generate** — no effect. That suite's 52.5 s is
+*one* test, `generation terminates when the pool is exhausted`, which drives a
+random sampler to exhaustion on purpose. Lowering the 200,000 cap cannot help,
+because the pool empties long before the cap; capping it lower would stop
+proving termination at all. Reverted, along with the `SampleScale` helper I
+had added for it — **unmeasured complexity is cost, and it bought nothing.**
+
+### The floor
+
+Eight bundles in parallel reach 118 s against a 52.5 s theoretical floor,
+because **swift-testing already parallelises within each bundle** — the 24
+cores were never idle. The suite is CPU-bound, so past this point the only
+lever is sampling less, which trades assurance rather than buying speed.
+
+`ci.sh` itself barely moved (~213 s → 244 s, and it now samples in FULL where
+the old run's audits did too). CI is dominated by that CPU-bound suite; what
+got faster is the **local loop**, which is where the waiting actually happened.
+
+### Three wrong measurements
+
+`swift test` timed at 0.0 s from an unquoted loop variable. An audit copy timed
+at 0.7 s that was reporting **8 passed, 52 failed** — run from `/tmp`, it found
+no fixtures and failed fast. And `constrain 200` timed at 0.1 s, which is where
+the whole investigation nearly stopped. Each one looked like good news. **A
+measurement that confirms what you hoped is the one to re-run.**
