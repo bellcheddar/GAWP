@@ -55,11 +55,24 @@ else
 fi
 
 # 1.3 — nested booleans REJECTED with a clear error, not silently parsed.
-check 1.3 "nested booleans are refused clearly" "error" \
+# `error` MATCHED ANY FAILURE, including an unrelated one. §5.2's refusal has
+# its own wording and the check now asserts it.
+check 1.3 "nested booleans are refused clearly" \
+  "Nested boolean logic is not part of the grammar" \
   $G parse "show (the protein or water) and the ligand"
 
 # 1.9 — author numbering is the default frame.
-check 1.9 "mmCIF parses; author numbering is default" "author" \
+# `author` matched the word anywhere in a long report. §9.1 calls the rule
+# load-bearing, so the check asserts the RANGE line, which names the first and
+# last author identifiers and so cannot pass unless the frame is author
+# numbering with the file's own labels.
+#
+# My first replacement here was a pattern I GUESSED — "numbering  author
+# (default)" — which does not exist in the output. The same mistake as
+# grepping `usage` for a banner that says "gawp-cli — GAWP spec": writing an
+# assertion from what the output ought to say rather than from what it does.
+check 1.9 "mmCIF parses; author numbering is default" \
+  "author range   MET1 .. HOH134" \
   $G cif fixtures/cif/1ubq.cif
 
 # §4's table gives `compare STRUCT to STRUCT [by PROPERTY]` as a v1 verb form,
@@ -208,7 +221,11 @@ check 1.11 "align then unalign is bitwise identical" "bitwise identical" \
   $G align fixtures/cif/1ubq.cif fixtures/cif/1ubi.cif
 
 # 1.12 — the PyMOL script in GRAMMAR.md §12.1 converts.
-check 1.12 "a .pml script converts to canonical GAWP" "show" \
+# `show` APPEARED IN ALMOST ANY OUTPUT. §12.1's canonical form is a specific
+# line, and asserting it means the converter's hardest clause — a within-of
+# selection with a coloured carbon — is what passes, not the word "show".
+check 1.12 "a .pml script converts to canonical GAWP" \
+  "show sidechains within 4.5 Å of ATP as sticks with cyan carbons" \
   $G convert fixtures/pml/figure3.pml
 
 # 1.13 — AIR-GAP BLOCKS EGRESS. The test that matters is a cache MISS: a hit
@@ -224,7 +241,9 @@ check 1.14 "the exported automaton is current" "transitions" \
   $G automaton "$T/automaton.json"
 
 # 3.1 — constrained decoding: every sampled statement is grammatical.
-check 3.1 "constrained sampling is 100% grammatical" "100" \
+# `100` matched any number containing it — a count, a timing, a percentage of
+# something else. The real line is "valid 146/146 = 100.00%".
+check 3.1 "constrained sampling is 100% grammatical" "= 100.00%" \
   $G constrain 200
 
 # 3.2 — generator ① with a diversity report.

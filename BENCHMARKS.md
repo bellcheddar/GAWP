@@ -10436,3 +10436,52 @@ shipped a third guard without running that test, having just written an entry
 about the second.
 
 1,114 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.
+
+## 2026-11-19 — Auditing the audits: a check that could not fail
+
+I wrote four bad audit checks today, so the audits themselves are a surface
+worth sweeping. Scanning every `check` for a pattern short or generic enough
+to pass spuriously found thirteen, of which **five were genuinely unable to
+fail for the reason they existed.**
+
+The worst is the most instructive:
+
+```
+check 4.14 "materials reach the shader" "wrote"
+```
+
+The script asks for `metallic deep blue`; the assertion greps `wrote` — **a
+word every successful export prints.** So this check passed for four phases
+while all seven materials rendered byte-identically. **It is the check that
+should have caught that, and structurally could not.**
+
+A pattern that any success prints is not an assertion. It is a smoke test
+wearing an assertion's name.
+
+Tightened, with what each now proves stated:
+
+| task | was | now |
+|---|---|---|
+| 4.14 | `wrote` | `metallic — specular 0.90` |
+| 1.3 | `error` | `Nested boolean logic is not part of the grammar` |
+| 3.1 | `100` | `= 100.00%` |
+| 1.12 | `show` | §12.1's hardest line, the within-of clause with coloured carbons |
+| 1.9 | `author` | `author range   MET1 .. HOH134` |
+
+4.14's new pattern proves the material is parsed, recorded and reported with
+its own specular figure. It does **not** prove the figure changed — the pixel
+check further down does that, rendering `waxy` against `glossy` and comparing
+IDAT streams. Two checks, two claims, neither pretending to be the other.
+
+#### And I guessed a pattern again
+
+My first replacement for 1.9 was `"numbering       author (default)"`, which
+does not exist. The real line is `author range   MET1 .. HOH134`. **The same
+mistake as grepping `usage` for a banner that says "gawp-cli — GAWP spec"**:
+writing an assertion from what the output ought to say rather than from what
+it does. Both times the audit failed immediately and told me, which is the
+cheapest possible correction — and both times the fix was to run the command
+first and read it.
+
+1,114 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks, five of
+them now able to fail.

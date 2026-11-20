@@ -180,7 +180,22 @@ load 1ubq
 show the protein as spheres in metallic deep blue
 export at 1200x900 as png
 S
-check 4.14 "materials reach the shader" "wrote" \
+# THE PATTERN WAS `wrote`, WHICH EVERY SUCCESSFUL EXPORT PRINTS.
+#
+# So this check could not fail for the reason it existed: materials rendered
+# BYTE-IDENTICALLY for four phases and it passed throughout. It is the check
+# that should have caught that and structurally could not — the script asked
+# for `metallic deep blue` and the assertion only confirmed a file appeared.
+#
+# A pattern that any success prints is not an assertion, it is a smoke test
+# wearing an assertion's name.
+#
+# WHAT THIS CHECK NOW PROVES, precisely: that the material was parsed,
+# recorded and REPORTED with its own specular figure. It does not by itself
+# prove the figure changed — the shader half is proved by the pixel check
+# further down, which renders `waxy` and `glossy` and compares their IDAT
+# streams. Two checks, two claims, neither pretending to be the other.
+check 4.14 "materials reach the shader" "metallic — specular 0.90" \
   $G run "$T/mat.gawp" --export nature-single --out "$T/4_14.png"
 # 4.14 is "materials AND lighting presets". The lighting half was missed until
 # an automated reachability inventory named the type.
