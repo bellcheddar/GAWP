@@ -10735,3 +10735,51 @@ saying exactly that.** Knowing the rule and applying it are different skills.
 
 1,114 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-19 — Sweeping the last of the silent skips
+
+Finishing the pass over the test suite's own preconditions. Three more, and
+then the surface is clean.
+
+**Two more `fileExists … else { return }`** in `HelpAndErrorTests` that the
+first replacement missed because their comments differed. Same defect as the
+one that let 112 tests pass with the binary deleted; same fix.
+
+**One `guard case` in 1,114 tests that skipped without recording anything:**
+
+```swift
+guard case .noun(let np) = try #require(s.object) else { return }
+```
+
+`#require` proves the object is non-nil. It says **nothing about the case** — so
+if the parser ever returned anything but a noun phrase for `select residue 10`,
+this passed in silence. Found by checking each of the suite's fourteen
+`guard case`s for whether its `else` records an issue: **thirteen do.** This
+was the one that did not, and the thirteen are why the shape is worth trusting
+everywhere else.
+
+**Two that look like the defect and are not,** worth writing down so nobody
+"fixes" them:
+
+- `guard (try? p.run()) != nil else { return ("", -1) }` — a helper returning a
+  sentinel status. Callers assert `r.status == 0`, so a launch failure fails
+  loudly. Correct.
+- `#expect(src.contains("guard gesture.mutatesState …"))` — the phrase is
+  inside a string being searched for in the SOURCE. Not a guard at all.
+
+### Tally for the day's instrument
+
+| surface swept | silent passes found |
+|---|---|
+| audit patterns (2 scripts, 145 checks) | 13 |
+| enum cases | 1 (`fromDirection`) |
+| acceptance covers | 1 (the guard read its own source) |
+| test preconditions | 30 |
+
+**Forty-five guards that could not fail.** Every one found by the same
+question — *delete the thing and see whether anything complains* — and not one
+found by reading the code and thinking about it, which I tried first every
+time.
+
+1,114 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.

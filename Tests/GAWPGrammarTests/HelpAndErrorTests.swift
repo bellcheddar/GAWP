@@ -84,7 +84,8 @@ struct HelpAndErrorTests {
     /// machine.
     @Test("a missing file is one readable sentence, with no absolute path")
     func missingFileReadsAsASentence() throws {
-        guard FileManager.default.fileExists(atPath: Self.binary) else { return }
+        try #require(FileManager.default.isExecutableFile(atPath: Self.binary),
+                     "\(Self.binary) not executable — the assertions below would pass unrun")
         let r = Self.run(["cif", "/tmp/gawp-does-not-exist-9a7f.cif"])
         #expect(!r.out.contains("NSCocoaErrorDomain"), "\(r.out.prefix(120))")
         #expect(!r.out.contains("UserInfo"), "\(r.out.prefix(120))")
@@ -101,7 +102,8 @@ struct HelpAndErrorTests {
     /// Cocoa branch.
     @Test("a grammar error is unchanged")
     func grammarErrorUnchanged() throws {
-        guard FileManager.default.fileExists(atPath: Self.binary) else { return }
+        try #require(FileManager.default.isExecutableFile(atPath: Self.binary),
+                     "\(Self.binary) not executable — the assertions below would pass unrun")
         let r = Self.run(["canon", "show the protein as banana"])
         #expect(r.out.contains("Expected a style"), "\(r.out.prefix(90))")
     }

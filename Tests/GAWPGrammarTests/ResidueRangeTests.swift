@@ -45,7 +45,16 @@ struct ResidueRangeTests {
     @Test("a lone residue stays alone")
     func loneResidueIsUnchanged() throws {
         let s = try Canon.parse("select residue 10")
-        guard case .noun(let np) = try #require(s.object) else { return }
+        // `#require` proves the object is non-nil; it says NOTHING about the
+        // case, so `else { return }` passed silently whenever the parser
+        // returned anything other than a noun phrase. The other thirteen
+        // `guard case`s in the suite all record an issue — this was the one
+        // that did not.
+        let object = try #require(s.object)
+        guard case .noun(let np) = object else {
+            Issue.record("object is \(object), not a noun phrase")
+            return
+        }
         let range = try #require(np.filters.first { $0.kind == .range })
         #expect(range.operands == ["10", "10"], "\(range.operands)")
     }
