@@ -11291,3 +11291,44 @@ agreement between two numbers that never claimed to agree.
 
 1,129 tests green, 67 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-20 — "The exported automaton is current" examined a file it had just written
+
+A check whose name claims more than its pattern asserts, found by reading the
+names rather than the patterns.
+
+```
+check 1.14 "the exported automaton is current" "transitions" \
+  $G automaton "$T/automaton.json"
+```
+
+The command **exports a fresh file**, then the pattern matches the word in
+`wrote … — 8 states, 409 transitions`, which every successful export prints. So
+the check confirmed that an export it had just performed had happened. It could
+not detect staleness, because the thing it examined was brand new.
+
+**What matters is the committed file.** `ml/eval/constrained.py` masks logits
+with `ml/eval/automaton.json`. If the grammar changes and nobody re-exports,
+the decoder is constrained by a stale machine, and §6's grammar-validity gate
+is measured against a grammar GAWP no longer has. §6 calls that gate *"100% —
+less means the decoder is broken, not the model"*, so a stale automaton would
+be invisible in precisely the wrong place.
+
+Checked: the committed file **is** byte-identical to a fresh export, so there
+was no bug — only nothing watching. 1.14 now asserts the real figures
+(`8 states, 409 transitions`, which a shrunken automaton cannot print) and
+diffs the committed file against a fresh export.
+
+**Watched to fail** by dropping one state from the committed JSON:
+
+```
+1.14  ✘ ml/eval/automaton.json is STALE
+      the decoder would mask against a grammar GAWP no longer has.
+      re-export:  gawp-cli automaton ml/eval/automaton.json
+```
+
+The remedy is in the failure, because a staleness error that does not say how
+to refresh the file invites someone to edit the test instead.
+
+1,129 tests green, **68** + 82 acceptance checks green, `ci.sh` green in debug
+and release, zero warnings.

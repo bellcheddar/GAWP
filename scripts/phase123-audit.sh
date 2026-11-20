@@ -240,8 +240,34 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
   $G fetch rcsb 1ubq --air-gap
 
 # 1.14 — the automaton accepts every corpus statement.
-check 1.14 "the exported automaton is current" "transitions" \
+#
+# `transitions` matched the word in `wrote … — 8 states, 409 transitions`,
+# which every successful export prints. So the check named "the exported
+# automaton is current" exported a FRESH file and then confirmed the export
+# had happened — it could not detect staleness at all, because the thing it
+# examined was brand new.
+#
+# What matters is the COMMITTED automaton. `ml/eval/constrained.py` masks
+# logits with `ml/eval/automaton.json`, so if the grammar changes and nobody
+# re-exports, the decoder is constrained by a stale machine — and the G3
+# grammar-validity gate is then measured against a grammar GAWP no longer
+# has. That is the one gate §6 calls a decoder property rather than a model
+# property, so a stale file would be invisible in exactly the wrong place.
+check 1.14 "the automaton exports with states and transitions" \
+  "8 states, 409 transitions" \
   $G automaton "$T/automaton.json"
+
+# AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.
+$G automaton "$T/fresh-automaton.json" > /dev/null 2>&1
+if diff -q ml/eval/automaton.json "$T/fresh-automaton.json" > /dev/null 2>&1; then
+  printf '  %-5s ✔ %s\n' 1.14 "the committed automaton is current"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.14 "ml/eval/automaton.json is STALE"
+  echo "      the decoder would mask against a grammar GAWP no longer has."
+  echo "      re-export:  gawp-cli automaton ml/eval/automaton.json"
+  fail=$((fail+1))
+fi
 
 # 3.1 — constrained decoding: every sampled statement is grammatical.
 # `100` matched any number containing it — a count, a timing, a percentage of
