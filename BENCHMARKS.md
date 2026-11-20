@@ -11210,3 +11210,45 @@ are committed`.
 
 1,129 tests green, 67 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-20 — A tolerance set well above the real error
+
+The loose-floor shape generalises: **a tolerance well above the real error is
+the same defect**, and 143 `abs(…) < tol` assertions were worth sweeping.
+
+### First, my sweep was wrong
+
+My regex was `< [0-9.]+`, which matched the mantissa and stopped at the `e`.
+So `1e-4` read as **1**, and the sweep reported a 1 Å tolerance on a parsed
+coordinate and 5 Å between two encodings of the same file. Both are correctly
+tight — `1e-4` and `5e-4`, the precision mmCIF writes.
+
+I found that out by reading the context before changing anything, which is the
+only reason I did not "fix" four correct assertions into looser ones. **The
+extractor is part of the measurement**, and this is the third broken one today
+(the fenced-block regex, the whole-file row search, and now this).
+
+### Four that were genuinely loose
+
+Re-swept correctly, 27 tolerances were ≥ 0.5. Probing each by setting the
+tolerance to zero and reading the real value out of the failure message:
+
+| assertion | tolerance | real value |
+|---|---|---|
+| half of white over black | **±12** per channel | exactly 128/128/128 |
+| 25% white over black | **±4** per channel | exactly 64/128/191 |
+| zero at the diverging midpoint | **±12** on an index | 9 vs 9, exact |
+
+The blend tests carried the comment *"within 8-bit rounding"* — which is ±1.
+At ±12 they would have passed a mid-grey anywhere from 117 to 139.
+
+The colour one is worse, and it is the familiar shape: **`mid` is an index into
+the stop list.** A tolerance of 12 accepts indices −3 through 21 — the whole
+palette and then some. The claim *"zero sits at the midpoint of the diverging
+ramp"* could not fail however the ramp was built.
+
+Tightened to ±2 on the GPU blends (a half-ULP difference on another GPU can
+move 8-bit rounding by one) and ±1 on the index. Both are now assertions.
+
+1,129 tests green, 67 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.

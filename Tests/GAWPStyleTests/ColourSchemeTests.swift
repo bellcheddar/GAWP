@@ -193,8 +193,18 @@ struct PerceptualRampTests {
         // charges are equally far from it.
         let stops = ColourScheme.divergingStops
         let mid = stops[stops.count / 2]
-        #expect(abs(Int(out[zeroIndex]) - Int(mid)) <= 12,
-                "zero is not near the midpoint: \(out[zeroIndex]) vs \(mid)")
+        // `<= 12` ON A PALETTE INDEX IS NOT AN ASSERTION.
+        //
+        // `mid` is an index into the stop list, and MEASURED both sides are
+        // 9 — exact. A tolerance of 12 accepts indices -3 through 21, which
+        // is the whole palette and then some: the claim "zero sits at the
+        // midpoint" could not fail however the ramp was built.
+        //
+        // ±1 so an even/odd change in the stop count cannot fail the suite
+        // for a legitimate reason, while a ramp that puts zero anywhere else
+        // does.
+        #expect(abs(Int(out[zeroIndex]) - Int(mid)) <= 1,
+                "zero is not at the midpoint: \(out[zeroIndex]) vs \(mid)")
         #expect(out[plusTwo] != out[minusTwo],
                 "+2 and -2 got the same colour")
     }

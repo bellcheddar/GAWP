@@ -98,9 +98,9 @@ struct TransparencyTests {
                           revealage: targets.revealage, into: out)
         let p = readPixel(out, size)
         // BGRA: blue 0.75, green 0.5, red 0.25.
-        #expect(abs(Int(p.b) - 191) < 4, "blue \(p.b)")
-        #expect(abs(Int(p.g) - 128) < 4, "green \(p.g)")
-        #expect(abs(Int(p.r) - 64) < 4, "red \(p.r)")
+        #expect(abs(Int(p.b) - 191) <= 2, "blue \(p.b)")
+        #expect(abs(Int(p.g) - 128) <= 2, "green \(p.g)")
+        #expect(abs(Int(p.r) - 64) <= 2, "red \(p.r)")
     }
 
     /// A 50% layer over an opaque background must land halfway between them,
@@ -128,10 +128,17 @@ struct TransparencyTests {
         _ = try t.resolve(accumulation: targets.accumulation,
                           revealage: targets.revealage, into: out)
         let p = readPixel(out, size)
-        // Half of white over black is mid-grey, within 8-bit rounding.
-        #expect(abs(Int(p.r) - 128) < 12, "red \(p.r)")
-        #expect(abs(Int(p.g) - 128) < 12, "green \(p.g)")
-        #expect(abs(Int(p.b) - 128) < 12, "blue \(p.b)")
+        // Half of white over black is mid-grey, within 8-bit rounding —
+        // which is ±1, not the ±12 this asserted. MEASURED: the blend comes
+        // out exactly 128/128/128, so the tolerance was twelve times looser
+        // than its own stated reason and would have passed a blend anywhere
+        // from 117 to 139.
+        //
+        // ±2 rather than exact equality because this is a Metal render and a
+        // half-ULP difference on another GPU could move the rounding by one.
+        #expect(abs(Int(p.r) - 128) <= 2, "red \(p.r)")
+        #expect(abs(Int(p.g) - 128) <= 2, "green \(p.g)")
+        #expect(abs(Int(p.b) - 128) <= 2, "blue \(p.b)")
     }
 
     @Test("more opaque layers reveal less of the background")
