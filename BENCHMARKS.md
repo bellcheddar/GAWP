@@ -11252,3 +11252,42 @@ move 8-bit rounding by one) and ±1 on the index. Both are now assertions.
 
 1,129 tests green, 67 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-20 — `!isEmpty` is a floor of one
+
+81 `#expect(!x.isEmpty)` assertions. Most are right — a licence string must
+simply be non-empty. The shape that matters is narrower: **`!isEmpty` as the
+only size guard before a `for` loop over that same collection.** One element
+satisfies both, so the loop checks one thing and the test passes. 20 matched.
+
+Probing them found my fourth broken extractor of the day: `RibbonGeometry` has
+an `isEmpty` property but no `count`, so the probe did not compile. The
+detector had over-matched custom types, where `isEmpty` is a domain predicate
+rather than a size. I narrowed to the two I was confident were collections with
+knowable counts.
+
+| guard | floor was | real | could have passed with |
+|---|---|---|---|
+| `ss.hbonds` (1UBQ, DSSP) | `!isEmpty` | **54** | 1 bond |
+| `Connectors.all` | `!isEmpty` | **8** | 1 connector |
+
+The connector one is the sharper of the two: the loop checks a licence, a
+version and endpoints **per connector**, so seven could have lost their
+manifests entirely while the test inspected the eighth and passed.
+
+### Two numbers I had wrong
+
+I expected **5** connectors from my own notes. There are 8 — rcsb,
+rcsb-models, sifts, uniprot, afdb, ccd, emdb, local. `gawp-cli connectors`
+prints *eleven* rows because uniprot and emdb each declare two endpoints, which
+is probably where "5" came from in the first place. **The measurement wins over
+the note**, and I checked the discrepancy before writing a number into a test
+rather than after.
+
+And DSSP gives 1UBQ **54** backbone H-bonds, not the **69** recorded elsewhere
+in this file. Those are different measures — DSSP's energy criterion against a
+geometric donor–acceptor count — and asserting 69 here would have invented
+agreement between two numbers that never claimed to agree.
+
+1,129 tests green, 67 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.

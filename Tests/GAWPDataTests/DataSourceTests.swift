@@ -300,7 +300,16 @@ struct FetchGateTests {
 
     @Test("every shipped connector declares an egress class and a licence")
     func manifestsAreComplete() {
-        #expect(!Connectors.all.isEmpty)
+        // EIGHT, MEASURED: rcsb, rcsb-models, sifts, uniprot, afdb, ccd,
+        // emdb, local. `!isEmpty` is a floor of one guarding the loop below,
+        // which checks a licence, a version and endpoints per connector — so
+        // seven connectors could have lost their manifests entirely while
+        // this test checked the eighth and passed.
+        //
+        // `gawp-cli connectors` prints ELEVEN rows because uniprot and emdb
+        // each declare two endpoints; the distinct connector count is eight.
+        #expect(Connectors.all.count >= 8,
+                "only \(Connectors.all.count) connectors declared")
         for c in Connectors.all {
             #expect(!c.licence.isEmpty, "\(c.id) has no licence")
             #expect(!c.version.isEmpty, "\(c.id) has no version")

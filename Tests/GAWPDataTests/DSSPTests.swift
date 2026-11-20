@@ -102,7 +102,16 @@ struct DSSPTests {
     func hbondEnergies() throws {
         let s = try str("1ubq.cif")
         let ss = DSSP.assign(s)
-        #expect(!ss.hbonds.isEmpty)
+        // `!isEmpty` IS A FLOOR OF ONE, GUARDING A LOOP.
+        //
+        // The loop below asserts an energy bound on every bond, so with a
+        // single bond it would check one and pass — and `!isEmpty` is exactly
+        // what lets that happen. MEASURED: 1UBQ gives 54 backbone H-bonds by
+        // DSSP's energy criterion. (Not the 69 recorded elsewhere in
+        // BENCHMARKS for 1UBQ — that is a geometric donor–acceptor count with
+        // a different definition, and conflating the two would be inventing
+        // agreement between two measures that never claimed to agree.)
+        #expect(ss.hbonds.count >= 54, "only \(ss.hbonds.count) H-bonds")
         // Every recorded bond must be below the paper's cutoff, and none may be
         // absurdly strong — an unguarded singularity would show up here.
         for b in ss.hbonds {
