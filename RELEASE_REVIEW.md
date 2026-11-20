@@ -557,6 +557,89 @@ budget, or a G3 gate. The four I called a gap were the clearest case of the
 error this whole document exists to catch: I read what a criterion seemed to
 need, instead of looking for what already checked it.
 
+### Closed, 2026-11-19 (the verification itself): 47 guards that could not fail
+
+Everything above asks *does the feature work?* This asks the prior question:
+**can the green be trusted?** It could not, in 47 places.
+
+The sweep began because I wrote four bad audit checks in one day. Scanning
+both audit scripts for patterns too generic to fail found thirteen, of which
+the clearest was:
+
+```
+check 4.14 "materials reach the shader" "wrote"
+```
+
+The script asks for `metallic deep blue`; the assertion greps `wrote`, **a
+word every successful export prints.** It passed for four phases while all
+seven materials rendered byte-identically — it is the check that should have
+caught that gap and structurally could not.
+
+Reading the patterns did not settle which others were real, so the question
+became an experiment: **grep every flagged pattern against the output of an
+unrelated plain cartoon export.** Two of eighteen appeared there. The other
+sixteen were specific to their features after all, which squinting had not
+established. All thirteen are now load-bearing and seven have been *watched to
+fail* under a one-character perturbation.
+
+Then the same question, turned on the 1,114 tests:
+
+- **No trivially-true assertions** — no `#expect(true)`, no `x == x`.
+- **27 silent skips in the render tests.** `guard let device =
+  MTLCreateSystemDefaultDevice() else { return }` — returning from a test body
+  without recording an issue is a **pass**. In a project whose own notes say
+  *"Metal compiles at runtime, so a shader typo surfaces as no Metal device."*
+- **One that swallowed the error it existed to catch:** `guard let r = try?
+  ImpostorRenderer() else { return }`. That initialiser throws when its Metal
+  source fails to compile. `try?` ate exactly that.
+- **And the one that matters most.** `HelpAndErrorTests` resolved the CLI as
+  `.build/`**`release`**`/gawp-cli` while `swift test` builds `.build/debug/`.
+  I moved the release binary aside and ran the target:
+
+  ```
+  ✔ Test run with 112 tests in 25 suites passed after 30.256 seconds.
+  ```
+
+  **No failure, no visible skip.** On any machine that had not happened to make
+  a release build, every subcommand's `--help` contract was unasserted and
+  green. With both binaries gone it now reports *failed … with 25 issues*.
+
+Two rules also had decision logs but no enforcement, which is this project's
+own distinction — *a decision log records what was decided; it is not evidence
+of what was built*:
+
+- **R1 — the examples win.** Now enforced across all ten spec documents: of 96
+  backticked phrases opening with a verb, 36 are genuine examples (grammar
+  productions and prose fragments excluded); 29 parse and 7 are declared
+  exceptions, each naming where it is recorded. A second test asserts every
+  exception **still fails**, so a lifted limitation cannot leave a stale entry
+  excusing a later regression. On its first run the guard found one my hand
+  sweep had missed.
+- **R7 — no network.** Enforcement was a grep of one file for `URLSession`,
+  but script execution is not confined to that file. **My first behavioural
+  replacement could not fail** — it asserted an egress ledger stayed empty,
+  and `load` resolves only against committed fixtures, so no script can ever
+  write one. The control proved the ledger works for the `fetch` *subcommand*,
+  a path the test never exercised. It now asserts the falsifiable direction and
+  has been watched to fail.
+
+Four more guards kept their own hand-written copy of an enum they covered. All
+four were complete and passing; each would silently have missed the next
+addition. The one that matters: `airGapBlocksEverything` listed four of five
+`EgressClass` cases, so a sixth would have landed in neither the allowed nor
+the blocked list. It now derives from `allCases`, making the safe default
+automatic.
+
+**What this changes for a sign-off.** The seven G3 gates and the 145 acceptance
+checks were green before this sweep and are green after it, so no feature
+claim in this document moved. What moved is how much the green is worth: 47
+guards that would have reported success with their feature removed now cannot.
+Every one was found by the same cheap question — *delete the thing and see
+whether anything complains* — and **not one** was found by reading the code and
+reasoning about it, which I tried first every time. The instrument is still
+available and it has not yet returned nothing, so I do not claim the surface is
+exhausted.
+
 ## 5b. The v1.1 scope question, narrowed
 
 One of the three decisions this review hands to Marc is "what goes in v1.1".
