@@ -12017,3 +12017,71 @@ this change added. Exactly what it is for.
 
 1,137 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
 release. `figures/v11_1ubq_rainbow_smooth.png` committed.
+
+## 2026-11-20 — The ribbons: three real causes found, one fixed, and a thrash
+
+Marc: *"The ribbons still look terrible — they look like sausages, not a nice
+ribbon."* With a PyMOL reference to compare against, and the ability to look at
+renders directly, I found three distinct causes. **I fixed one and failed to
+land the other two in this session.**
+
+### What looking at it actually showed
+
+Reading images rather than inferring from logs changed the diagnosis three
+times:
+
+1. **Cross-section** — fixed and shipped earlier today. Four of seven profiles
+   have equal width and thickness, so loops, tubes, traces and worms were drawn
+   as **square prisms**. Now superellipses.
+2. **The guide path follows the Cα exactly.** A β-strand's Cα alternate ~1 Å
+   either side of the axis — the pleat — so the ribbon WAVES; the close-up
+   showed it plainly. A helix's Cα spiral, so the ribbon corkscrews. Every
+   other viewer smooths first; PyMOL ships `cartoon_flat_sheets` **on**.
+3. **The frame is piecewise-constant per residue.** All eight subdivisions
+   between two residues share one orientation and then snap to the next, which
+   reads as a **step once per residue** on a flat ribbon.
+
+Smoothing the path and interpolating the frame, together, transformed it —
+flat strands, a helix that finally read as a wound ribbon. That render is the
+best this has looked.
+
+### And then it would not stay fixed
+
+The frame work kept producing a flip, and `the frame never flips along a
+segment` caught every variant. The probe was decisive each time:
+
+```
+1ubq i=463  kindA=helix310 kindB=helix310  d=-0.90  tanDot=0.92
+```
+
+**Consecutive carbonyls in a 3-10 helix are genuinely 120° apart**, and the
+existing rule — negate the reference when the dot product goes negative —
+mistakes any turn over 90° for a reversal, inverting a real +120° into −60°.
+An α-helix turns ~100° and has the same latent bug. The premise of
+sign-correcting a per-residue reference is false.
+
+Four attempts followed: parallel transport (no flips, but strands lost their
+flat face and became bars), transport plus an unwrapped roll (43 flips),
+slerp without sign correction (1 flip), damping (6 flips). **The last one was
+my own error** — a scripted replacement matched the first `let c = cos(angle)`
+in the file, which is inside the TRANSPORT's Rodrigues rotation, and shadowed
+the rotation axis with a scalar. Second blind-replacement bug today.
+
+### Reverted, and why
+
+The guide smoothing cannot ship alone: it changes the tangents, so the existing
+sign rule mis-fires more often and the flips appear without any frame change at
+all. The two are coupled.
+
+So `Ribbon.swift` is back at its committed state, everything green, and the
+ribbon work is **unfinished and honestly marked so**. What survives from today
+is the rounded cross-section, the smooth rainbow, the halo, the App Store
+groundwork, and §6's three-point rig reaching the ribbon shader.
+
+**For whoever picks this up:** the diagnosis is sound and the evidence is
+above. The frame needs a rotation-minimising transport with a DAMPED roll
+toward the peptide plane — bounded per step so it cannot reverse — and it must
+be written carefully rather than patched in by string replacement. The
+guide-path smoothing lands with it, not before it.
+
+1,140 tests green, 68 + 82 acceptance checks green, `ci.sh` green.

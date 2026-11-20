@@ -285,8 +285,33 @@ public enum RibbonShaders {
         // wherever the chain turns back on itself, so a one-sided term leaves
         // black patches inside every helix.
         float3 n = in.normalView;
-        float3 light = normalize(float3(0.3, 0.5, 1.0));
-        float diffuse = abs(dot(n, light));
+        // §6'S THREE-POINT RIG, not one light.
+        //
+        // `cam.lighting` has carried (key, fill, rim, ambient) since task
+        // 4.14, and this shader used **key and ambient only** — so a cartoon
+        // was lit by a single lamp and read flat beside PyMOL's, which was on
+        // Marc's list of things worse than PyMOL at the G4 review.
+        //
+        // The INTENSITIES come from the preset, which is what `--lighting`
+        // changes. The DIRECTIONS are the standard placement and live here:
+        // putting them in the uniform would mean editing the three Metal
+        // files that each declare their own CameraUniforms and must match
+        // exactly, for no gain — a rig's geometry is not per-preset, only its
+        // levels are.
+        //
+        // Fill opposes the key and lifts the shadow side instead of letting it
+        // crush to ambient. Rim comes from behind and separates the subject
+        // from the ground, which is the half that makes a cartoon read as a
+        // solid object rather than a coloured shape.
+        float3 kDir = normalize(float3( 0.3,  0.5,  1.0));
+        float3 fDir = normalize(float3(-0.6, -0.2,  0.8));
+        float3 rDir = normalize(float3( 0.0,  0.35, -1.0));
+        // Two-sided on all three: a ribbon is thin and its inside face is
+        // visible, which is why these are abs() rather than max(…, 0).
+        float dKey  = abs(dot(n, kDir));
+        float dFill = abs(dot(n, fDir));
+        float dRim  = abs(dot(n, rDir));
+        float diffuse = dKey;
         // §6'S LIGHT RIG, not a hard-coded 0.25/0.75.
         //
         // `Lighting.intensities` and `.ambient` have carried these numbers
@@ -297,7 +322,9 @@ public enum RibbonShaders {
         // figure.
         float amb = cam.lighting.w;
         float key = cam.lighting.x;
-        float3 lit = base.rgb * (amb + key * diffuse);
+        float fill = cam.lighting.y;
+        float rim  = cam.lighting.z;
+        float3 lit = base.rgb * (amb + key * dKey + fill * dFill + rim * dRim);
 
         // §6'S MATERIAL ON THE CARTOON, which is §6's own example:
         // `show the protein as cartoon in waxy deep blue`. Materials reached
@@ -319,7 +346,9 @@ public enum RibbonShaders {
             // (0, 0, 1) — exact for an orthographic camera, which is what
             // every exported figure uses (`Camera(isOrthographic: true)`).
             float3 toEye = float3(0.0, 0.0, 1.0);
-            float3 halfway = normalize(light + toEye);
+            // Specular from the KEY light, which is where a highlight comes
+            // from on a three-point rig; fill and rim contribute diffuse only.
+            float3 halfway = normalize(kDir + toEye);
             float spec = pow(abs(dot(n, halfway)),
                              max(cam.material.x, 2.0));
             lit += float3(spec * specStrength);
