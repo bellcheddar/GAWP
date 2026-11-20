@@ -11506,3 +11506,48 @@ type, and now an optional `s`. Four of them reported *better* news than the
 truth. The sweeps keep finding real defects and my instruments keep needing to
 be checked against a known value first; writing the check into `ci.sh` is the
 first time one of them has been made to check itself.
+
+## 2026-11-20 — A status that said it could not drift had drifted by 62
+
+Having built the mechanism for checking documented numbers, I turned it on the
+other counts the documents cite. Two were wrong.
+
+**README** said *"82 Phase 4 and 63 Phase 1–3 acceptance checks."* Phase 1–3 is
+68 — I added four at 3.8 and one at 1.14 today and did not update the prose.
+
+**BUILD.md's Phase 4 status** said `phase4-audit.sh` runs **"20 checks, 0
+failures"**. It runs **82**. And the sentence continues:
+
+> *"…and `ci.sh` runs it each build, so this status cannot drift from the code
+> the way the last one did."*
+
+**It drifted by 62 checks.** `ci.sh` did run the script every build and did
+verify it passed — nothing ever compared the number in the prose against the
+number the script reported. *"CI runs it"* guards the script, not the prose
+about the script, and the sentence claiming otherwise is the one that went
+stale. Both counts are now checked in `ci.sh` against the audits' own output,
+and both were watched to fail.
+
+### And 73 files of build output were tracked
+
+`.gitignore` covered `.build/` (SwiftPM) but not `build/` (bundle.sh's output).
+Tracked: a **4.4 MB Mach-O binary**, a full second copy of every fixture inside
+the bundle's `Resources`, and a stray **`GAWP 2.app`** — macOS's duplicate-copy
+naming, so an accidental Finder duplicate had been committed and kept.
+
+**68 commits since 2026-11-19 carried a rebuilt binary as a diff**, essentially
+all of today's. The pack is 86.73 MiB.
+
+Verified redundant before untracking: `ci.sh` uses
+`build/GAWP.app/Contents/MacOS/GAWP` for its frame checks, but runs `bundle.sh`
+first. So I moved `build/` aside entirely and ran CI from nothing — green, and
+the bundle regenerated at the same 4,439,520 bytes. `git rm -r --cached` only,
+so nothing was deleted from disk.
+
+**What I have not done, because it is not mine to do:** the existing blobs are
+still in history, and removing them means rewriting it. That is destructive and
+affects anything already pushed, so it is Marc's call. Untracking stops the
+bleeding; it does not undo it.
+
+1,133 tests green, 68 + 82 acceptance checks green, `ci.sh` green from a clean
+`build/`.

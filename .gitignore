@@ -1,4 +1,15 @@
 .build/
+# BUNDLE OUTPUT, not source.
+#
+# `.build/` (SwiftPM) was ignored; `build/` (bundle.sh's output) was
+# NOT, so 73 files were tracked — a 4.4 MB Mach-O binary, a full copy
+# of the fixtures inside the bundle's Resources, and a stray
+# `GAWP 2.app` from a Finder duplicate. 68 commits since 2026-11-19
+# carried a rebuilt binary as a diff.
+#
+# Nothing needs the committed copy: `ci.sh` runs `bundle.sh` before the
+# frame checks that use it, so the bundle is regenerated every build.
+build/
 .swiftpm/
 *.xcodeproj
 .DS_Store

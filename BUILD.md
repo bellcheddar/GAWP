@@ -321,9 +321,17 @@ populated.
 
 **Status 2026-11-19 — Phase 4 complete, exercised.** `scripts/phase4-audit.sh`
 runs every acceptance criterion as a command and asserts against its **output**,
-never against the existence of a symbol. **20 checks, 0 failures**, and `ci.sh`
+never against the existence of a symbol. **82 checks, 0 failures**, and `ci.sh`
 runs it each build, so this status cannot drift from the code the way the last
 one did.
+
+> It drifted anyway. This read **20 checks** until 2026-11-20, while the script
+> had grown to 82 — the sentence asserting it could not drift was itself the
+> thing out of date. `ci.sh` ran the script every build and checked that it
+> PASSED; nothing compared the number written here against the number it
+> reported. A status is a claim like any other, and "CI runs it" guards the
+> script, not the prose about the script. Both counts are now checked in
+> `ci.sh` against the audits' own output.
 
 Three of those twenty check task 4.10 separately, because its acceptance is
 *"hover highlights; click selects; drag selects"* — three **gestures**, which

@@ -427,6 +427,39 @@ if [ "$rc4" -ne 0 ]; then
 fi
 tail -2 /tmp/gawp-ci-audit123.log
 tail -2 /tmp/gawp-ci-audit.log
+
+# THE CITED CHECK COUNTS ARE CHECKED TOO.
+#
+# BUILD.md's Phase 4 status read "20 checks, 0 failures" while the script had
+# grown to 82, in a sentence that went on to say the status "cannot drift from
+# the code the way the last one did." It drifted by 62. `ci.sh` ran the script
+# every build and verified it PASSED; nothing compared the number in the prose
+# against the number the script reported.
+#
+# "CI runs it" guards the script, not the prose about the script.
+a123=$(grep -oE "[0-9]+ passed, [0-9]+ failed" /tmp/gawp-ci-audit123.log \
+       | tail -1 | awk '{print $1}')
+a4=$(grep -oE "[0-9]+ passed, [0-9]+ failed" /tmp/gawp-ci-audit.log \
+     | tail -1 | awk '{print $1}')
+
+rmP4=$(grep -oE "[0-9]+ Phase 4 and [0-9]+ Phase 1–3" README.md \
+       | grep -oE "^[0-9]+")
+rmP13=$(grep -oE "[0-9]+ Phase 4 and [0-9]+ Phase 1–3" README.md \
+        | grep -oE "and [0-9]+" | grep -oE "[0-9]+")
+if [ -n "$rmP4" ] && { [ "$rmP4" -ne "$a4" ] || [ "$rmP13" -ne "$a123" ]; }; then
+  echo "error: README cites $rmP4 Phase 4 and $rmP13 Phase 1-3 checks;" >&2
+  echo "       the audits reported $a4 and $a123" >&2
+  exit 1
+fi
+
+bd=$(grep -oE "\*\*[0-9]+ checks, 0 failures\*\*" BUILD.md \
+     | grep -oE "[0-9]+" | head -1)
+if [ -n "$bd" ] && [ "$bd" -ne "$a4" ]; then
+  echo "error: BUILD.md's Phase 4 status cites $bd checks; the script ran $a4" >&2
+  echo "       a status is a claim like any other." >&2
+  exit 1
+fi
+echo "      cited counts agree: README $rmP4/$rmP13, BUILD $bd, actual $a4/$a123"
 [ "$rc123" -eq 0 ] && [ "$rc4" -eq 0 ] || exit 1
 
 echo "── done  ──"
