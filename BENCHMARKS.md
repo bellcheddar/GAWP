@@ -10132,3 +10132,62 @@ passed, because it allowed either string.** Two assertions of the same fact,
 one too literal — and the loose one was right.
 
 1,110 tests green; `ci.sh` green; 82 Phase 4 and 57 Phase 1–3 checks.
+
+## 2026-11-19 — 2.13: the surface and the cartoon could not coexist
+
+Working through the 26 acceptance criteria no audit script named. Most turned
+out to be **met and recorded elsewhere** rather than unverified — 2.4
+(17.125 B/atom against ≤20), 2.5 (the capsid's 60× instancing), 2.9 (palette
+lightness spread ≤5e-5) and 2.16 (every §9 line) are all in BENCHMARKS.md
+*with their budgets*, and 3.12 is covered by `StampTests`. "No audit check" and
+"unverified" are not the same claim, and I had conflated them.
+
+Three of the 26 added as audit checks in a minute each. **One was genuinely
+unmet.**
+
+**2.13 — "50% surface over cartoon correct, not approximate."**
+
+```
+show the protein as cartoon
+show the protein as surface, 50% transparent
+  → surface   23425 vertices, 48142 triangles
+  → transparent the protein at 50% · 0 pixels blended
+```
+
+No `cartoon` line at all. The surface and the cartoon both claimed
+`state.ribbon`, so the surface **evicted** the cartoon — and the 50%
+transparency then blended it over nothing. The figure showed a solid surface
+whether 50% was written or not.
+
+The remedy is the one the map contour already uses: its own slot, composited
+as a layer. `surfaceMesh` was already being stored for the vector exporter, so
+the mesh was there all along.
+
+```
+surface   23425 vertices, 48142 triangles — composited OVER the polymer style
+cartoon   601 samples, 1 segments
+surface   composited over the model at 50% transparent, 157349 pixels
+```
+
+157,349 pixels where there were none, and the result differs from both the
+cartoon alone and the surface alone. A surface-only script still takes the
+single slot, which the audit checks in both directions.
+
+#### Three attempts, and the third was the one that worked
+
+The first read `state.ribbon == nil` to decide whether to layer — and that
+block runs BEFORE the ribbon is built, so it was always nil and **the change
+silently did nothing.** The output was byte-identical and I only noticed
+because I checked it.
+
+The second read `polymerStyle`, which is declared two hundred lines further
+down: it would not compile.
+
+The third moved the resolution with a text edit computed from string indices,
+and **corrupted the file** — `// A SURFACE NO LONGER SUPPRESSES` became
+`FACE NO LONGER SUPPRESSES`. I reverted that file to `HEAD` and redid it with
+explicit edits and a small flag instead of moving a block. Index arithmetic
+over source text is a bad tool for a 200-line move, and I had already used it
+successfully forty times today, which is exactly why I reached for it again.
+
+1,110 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.

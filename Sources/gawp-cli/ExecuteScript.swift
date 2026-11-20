@@ -1060,6 +1060,39 @@ func executeScript(_ script: Script, to outPath: String,
               + "the model it justifies")
     }
 
+    // A SURFACE OVER THE MODEL, at the transparency the script asked for.
+    //
+    // Task 2.13: "50% surface over cartoon correct, not approximate". Before
+    // this the surface EVICTED the cartoon — they shared one mesh slot — so a
+    // 50% transparent surface blended over nothing and reported `0 pixels
+    // blended`.
+    //
+    // The alpha comes from the script's own `N% transparent` on the surface's
+    // selection, defaulting to opaque. A surface asked for at 50% that
+    // rendered solid would be the §1 failure in miniature: the script says
+    // one thing and the figure shows another.
+    if let over = state.surfaceOverModel, over.vertexCount > 0,
+       let surfRibbon = try? RibbonMesh(device: renderer.device),
+       surfRibbon.upload(vertices: over.vertices, indices: over.indices) {
+        let asked = scene.inOrder(scene.transparency)
+            .first { Style(rawValue: scene.styles[$0.key] ?? "")?.group
+                        == .surface }?.value
+        let alpha = 1 - (asked ?? 0)
+        let layer = try renderer.render(
+            geometry: state.geometry, bonds: state.bonds,
+            ribbon: surfRibbon, instances: state.instances,
+            camera: camera, width: plan.pixelWidth, height: height,
+            clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+            samples: samples, material: figureMaterial,
+            lighting: figureLighting)
+        let blend = ImpostorRenderer.Frame.blended(frame, with: layer,
+                                                   alpha: alpha)
+        frame = blend.frame
+        let pct = Int(((asked ?? 0) * 100).rounded())
+        print("surface   composited over the model at \(pct)% transparent, "
+              + "\(blend.pixels) pixels — task 2.13")
+    }
+
     // THE DENSITY SLICE, as its own layer.
     //
     // Opaque, unlike the contour: a slice IS the data being shown, so

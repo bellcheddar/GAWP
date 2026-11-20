@@ -60,6 +60,9 @@ public struct SceneGPUState {
     public var mapContour: String?
     /// A density slice, drawn as its own layer like the contour.
     public var sliceMesh: InterleavedMesh?
+    /// A surface to composite OVER a polymer style rather than instead of it.
+    /// Task 2.13: "50% surface over cartoon correct, not approximate".
+    public var surfaceOverModel: InterleavedMesh?
     /// The legend §4 rule ② requires, when the scene colours by a property.
     ///
     /// *"A property-coloured figure without a scale is uninterpretable."*
@@ -569,8 +572,31 @@ public enum SceneRenderer {
                    + "operations)")
         }
 
-        // SURFACE suppresses its atoms, as a cartoon does, and shares the mesh
-        // slot — so the two cannot both be live.
+        // DOES THE SCRIPT ASK FOR A POLYMER STYLE?
+        //
+        // Needed HERE, before the surface block, and `polymerStyle` is
+        // resolved two hundred lines below — so the surface could not tell
+        // whether a cartoon was coming. Two earlier attempts read
+        // `state.ribbon == nil` (always true at that point, so the change
+        // silently did nothing) and then `polymerStyle` itself (before its
+        // declaration, so it would not compile).
+        //
+        // A flag rather than moving the resolution: the loop below does more
+        // than answer this question, and moving it put a 200-line block
+        // through a text edit that corrupted the file.
+        let wantsPolymerStyle = scene.script.contains { line in
+            guard let st = try? Canon.parse(line), st.verb == .show,
+                  let name = st.modifiers
+                      .first(where: { $0.kind == .asStyle })?.operands.first
+            else { return false }
+            return Style(rawValue: name)?.group == .polymer
+        }
+
+        // A SURFACE AND A POLYMER STYLE CAN NOW BOTH BE LIVE.
+        //
+        // This comment used to end "so the two cannot both be live", and
+        // task 2.13's acceptance is "50% surface over cartoon correct, not
+        // approximate" — a sentence that needs both.
         var surfaceKeys = scene.styles.filter {
             Style(rawValue: $0.value)?.group == .surface
         }
@@ -771,12 +797,34 @@ public enum SceneRenderer {
                 if mesh.vertexCount > 0,
                    let m = try? RibbonMesh(device: device),
                    m.upload(vertices: mesh.vertices, indices: mesh.indices) {
-                    state.ribbon = m
+                    // A SURFACE NO LONGER EVICTS THE CARTOON.
+                    //
+                    // Both claimed `state.ribbon`, so `show X as cartoon`
+                    // followed by `show X as surface` left only the surface —
+                    // and a 50% transparent surface then blended over
+                    // nothing, reporting `0 pixels blended` while the figure
+                    // showed a solid surface either way.
+                    //
+                    // The remedy is the one the map contour already uses: its
+                    // own slot, composited as a layer. `surfaceMesh` was
+                    // already stored for the vector exporter, so the mesh was
+                    // here all along; only the eviction had to go.
                     state.surfaceMesh = mesh
                     state.surfacePaletteIndex = surfaceColour
                     for i in surfaced where i < total { visible[i] = false }
-                    notify("surface   \(mesh.vertexCount) vertices, "
-                           + "\(mesh.triangleCount) triangles")
+                    if wantsPolymerStyle {
+                        state.surfaceOverModel = mesh
+                        notify("surface   \(mesh.vertexCount) vertices, "
+                               + "\(mesh.triangleCount) triangles — "
+                               + "composited OVER the polymer style rather "
+                               + "than replacing it (task 2.13)")
+                    } else {
+                        // The surface IS the figure, and the single slot is
+                        // the cheapest way to draw it.
+                        state.ribbon = m
+                        notify("surface   \(mesh.vertexCount) vertices, "
+                               + "\(mesh.triangleCount) triangles")
+                    }
                 }
             }
         }
@@ -805,7 +853,12 @@ public enum SceneRenderer {
             polymerStyle = style
             break
         }
-        if let polymerStyle, surfaceKeys.isEmpty {
+        // `surfaceKeys.isEmpty` NO LONGER GATES THIS.
+        //
+        // It did, so asking for a surface stopped the cartoon being BUILT —
+        // which is why giving the surface its own mesh slot changed nothing
+        // on its own: there was never a ribbon for it to composite over.
+        if let polymerStyle {
             // Only the residues this layer is drawing. A chain break is
             // still a break, so a restricted ribbon stops where the selection
             // does rather than bridging across it.

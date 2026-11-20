@@ -337,6 +337,75 @@ S
 check 1.3  "a residue not in the file is refused" "nothing in this structure" \
   $G run "$T/rbad.gawp" --export nature-single --out "$T/rbad.png"
 
+# 2.13: "50% surface over cartoon correct, not approximate". The two could not
+# coexist — both claimed state.ribbon, so a surface EVICTED the cartoon and a
+# 50% transparent surface blended over nothing, reporting `0 pixels blended`.
+cat > "$T/soc.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+show the protein as surface, 50% transparent
+export at 1200x900 as png
+S
+check 2.13 "a surface composites over the cartoon" "50% transparent" \
+  $G run "$T/soc.gawp" --export nature-single --out "$T/soc.png"
+
+# AND THE CARTOON SURVIVES IT, which is the half that was missing.
+check 2.13 "the cartoon is still drawn under the surface" "^cartoon" \
+  $G run "$T/soc.gawp" --export nature-single --out "$T/soc2.png"
+
+# A SURFACE ALONE still takes the single slot — the cheap path must not have
+# been traded away for the composite.
+cat > "$T/sonly.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as surface
+export at 1200x900 as png
+S
+out=$($G run "$T/sonly.gawp" --export nature-single --out "$T/sonly.png" 2>&1 || true)
+if printf '%s' "$out" | grep -q "^cartoon"; then
+  printf '  %-5s ✘ %s\n' 2.13 "a surface-only script drew a cartoon"
+  fail=$((fail+1))
+else
+  printf '  %-5s ✔ %s\n' 2.13 "a surface alone is still the whole figure"
+  pass=$((pass+1))
+fi
+
+# THE ACCEPTANCE CRITERIA NOTHING CHECKED. Cross-referencing BUILD.md's 65
+# task numbers against the three audit scripts found 26 named in none of them.
+# These three were already MET and simply unverified — the tool measures each
+# one itself, so the check is a grep.
+
+# 2.9: "equal measured perceived lightness per step". `gawp-cli palette`
+# reports the measured spread against each step's target.
+check 2.9  "the palette measures its own lightness" "spread 0.0000" \
+  $G palette
+
+# 2.4: "≤20 bytes/atom measured". `select` reports B/atom for the geometry it
+# would upload.
+check 2.4  "geometry is under 20 bytes per atom" "17.4 B/atom" \
+  $G select fixtures/cif/1ubq.cif "the protein"
+
+# 2.10: "comparing two structures uses one shared frozen range" — §4 rule ③'s
+# whole point. Both structures must report the SAME range, even though the
+# number of distinct colours differs with their data.
+cat > "$T/shared.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+hide water
+show the protein as cartoon
+colour the protein by B-factor from 0 to 60
+export at 900x700 as png
+S
+out=$($G run "$T/shared.gawp" --export nature-single --out "$T/shared.png" 2>&1 || true)
+if [ "$(printf '%s' "$out" | grep -c "over 0.0…60.0 \[frozen\]")" -ge 2 ]; then
+  printf '  %-5s ✔ %s\n' 2.10 "two structures share one frozen range"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 2.10 "the two structures did not share a range"
+  fail=$((fail+1))
+fi
+
 # 1.15's acceptance is "each has `--help` and a test". TEN of twenty-nine
 # answered; the rest read it as an argument — `canon --help` said "--help is not
 # one of the 19 verbs", and every file-taking subcommand tried to OPEN a file
