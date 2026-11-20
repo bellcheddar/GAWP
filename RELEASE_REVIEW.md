@@ -630,6 +630,35 @@ addition. The one that matters: `airGapBlocksEverything` listed four of five
 the blocked list. It now derives from `allCases`, making the safe default
 automatic.
 
+#### And then the instrument reached the G3 verdict itself
+
+Every check written in both audit scripts does execute — the first null result
+the sweep returned. So I turned it on the claim this sign-off rests on:
+**all seven G3 gates pass.** What does that report when the gates do not run?
+
+```swift
+public var passed: Bool { n == 0 ? false : … }                    // correct
+public var allPassed: Bool { gates.allSatisfy { $0.n == 0 || $0.passed } }
+//                                             ^^^^^^^^^^ excuses it again
+```
+
+`Gate.passed` deliberately calls zero cases a failure. Thirty lines later the
+verdict excused it. Measured on a single bucket's predictions: four of seven
+gates read `n=0  — no cases`, and the report printed **ALL GATES PASS** and
+**exited 0.** The per-gate lines were honest; the verdict and the exit code
+were not — and `ml/train/ship.sh` documents its reliance on "`gawp-cli eval`
+exits non-zero when a gate fails", with `run_gates.sh` under `set -e`.
+
+It now exits 1, prints `GATES FAILED`, and names them.
+
+**Your claim is unaffected.** I re-scored `gawp_qwen3-1.7b_250k_r6_fused`
+(bf16) under the stricter verdict: grammar validity n=2718, exact match n=700,
+execution equivalence n=700, held-out family n=700, silent wrong-residue
+n=2800, ambiguity ask-rate n=82, adversarial n=700 — **no gate scored zero,
+all pass, exit 0.** Nothing about the model's measured result moved. What moved
+is that "all seven gates pass" is now *guaranteed* rather than assumed: a
+future run that scores nothing can no longer report success.
+
 **What this changes for a sign-off.** The seven G3 gates and the 145 acceptance
 checks were green before this sweep and are green after it, so no feature
 claim in this document moved. What moved is how much the green is worth: 47
