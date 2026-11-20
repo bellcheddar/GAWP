@@ -10383,3 +10383,56 @@ carefully**, because each individual change looked too small to check.
 
 1,112 tests green in both debug and release; `ci.sh` green; 82 Phase 4 and 63
 Phase 1–3 checks; zero compiler warnings.
+
+## 2026-11-19 — The coverage map, and a guard that read itself
+
+I had asserted in prose that the 20 acceptances absent from the audit scripts
+are covered by tests, recorded measurements or G3 gates. **Nothing checked
+that.** A reader running the audits saw 20 unnamed tasks and had to take my
+word for the rest.
+
+`AcceptanceCoverageTests` now holds the mapping explicitly — task number to a
+test name, a `BENCHMARKS.md` phrase, or a stated prose cover — and asserts two
+things: every task has either an audit check or a declared cover, and **every
+declared cover resolves**.
+
+#### It caught two of my own claims immediately
+
+```
+covers that no longer resolve: ["2.16: RENDERER.md §9",
+                                "3.8: execution-equivalence"]
+```
+
+Both were phrases I had written into the release review as "recorded in
+BENCHMARKS.md". 2.16 **is** recorded — as "Phase 2 task 2.16: the §9 raster
+line, measured" — and my phrase simply did not match the file. 3.8's
+"execution-equivalence" appears nowhere; it is recorded as "Phase 3 task 3.8:
+the first gate reading". Both covers now quote the file rather than my memory
+of it.
+
+#### And then the guard passed a cover that did not exist
+
+I tested the guard by replacing one with `"a test name that does not exist
+anywhere"`. **It passed.**
+
+The search walks all of `Tests/` — including the file holding the map, so
+every cover name is found in its own source and the test passes regardless of
+what the rest of the suite contains. **A guard that reads itself always
+passes.**
+
+I had found and fixed this exact shape **two hours earlier**, in
+`EnumCaseReachabilityTests`, where the fix was to strip comments so its own
+doc comment could not match. Same session, same mistake, and I wrote the
+second one without recalling the first.
+
+Excluding the file makes it fail correctly, naming the task:
+
+```
+covers that no longer resolve: ["2.7: a test name that does not exist anywhere"]
+```
+
+**The test for a guard is whether it fails when it should** — and I nearly
+shipped a third guard without running that test, having just written an entry
+about the second.
+
+1,114 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.
