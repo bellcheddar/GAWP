@@ -306,12 +306,27 @@ public enum Defaults {
         } else if chainCount > 1 {
             lines.append("colour \(subject) by chain")
         } else if look.colour != nil {
-            // §5: "single chain | LIGHT GREY cartoon". Written literally,
-            // because `Palette.all` is the twelve chromatic hues and holds no
-            // greys at all — a reverse lookup through it matched the spec's
-            // grey to a LIGHT GREEN, and emitted that as the default for
-            // every monomer.
-            lines.append("colour \(subject) in light grey")
+            // RAINBOW N→C, by Marc's decision of 2026-11-20.
+            //
+            // This was `in light grey`, per STYLE.md §5 as originally written.
+            // It is why 1UBQ and 1ATP came out monochrome in the G4 figure
+            // comparison, and he ruled against it: a single chain now gets a
+            // position-in-chain ramp like every other viewer gives you.
+            //
+            // THE DESIGN PRINCIPLE SURVIVES. Grey was justified as "never
+            // silently pick" applied to colour, and nothing here picks
+            // silently: this line is EMITTED INTO THE SCRIPT and printed as
+            // `default   colour the protein by rainbow`, so it is declared,
+            // regenerable, and replaced by any explicit `colour` the author
+            // writes. Only the value changed.
+            //
+            // The grey that used to be here had its own hazard, now guarded
+            // elsewhere: `Palette.all` is twelve chromatic hues with no greys,
+            // so a reverse lookup matched the spec's grey to a LIGHT GREEN and
+            // emitted that for every monomer. `GreyColourTests` covers that
+            // for explicit `colour … in light grey` statements, which is where
+            // it can still happen.
+            lines.append("colour \(subject) by rainbow")
         }
         return lines
     }

@@ -764,6 +764,36 @@ narrowed it to:
    depth, lighting, surface probe behaviour or sheer colour drove the judgement,
    because "not acceptable" cannot be tested and the four candidates below can.
 
+   **Answered 2026-11-20: all of them, and the cartoon ribbon worst.** Marc's
+   words: *jagged, and doesn't look like a traditional cartoon ribbon made by
+   PyMOL, ChimeraX or Mol\*.* Root-caused rather than left as a verdict —
+   `RibbonMesh.crossSection` returns **four corners**:
+
+   ```swift
+   return [s.position - w - t, s.position + w - t,
+           s.position + w + t, s.position - w + t]
+   ```
+
+   The ribbon is a **rectangular box extruded along the spline**: hard 90°
+   edges down its entire length, flat faces, no rounding, and normals that
+   step at each edge instead of sweeping across the ribbon's width. Every
+   viewer he named uses a rounded, many-sided profile with smooth normals.
+
+   The file's own comment reasons correctly that a zero-thickness strip
+   *"disappears edge-on and lights wrongly from behind, which is why PyMOL's
+   `ribbon` reads as thin and its `cartoon` does not"* — and then stops one
+   step short, because the answer to "not a flat strip" is a rounded profile,
+   not a box.
+
+   Spline sampling is **not** the cause: 1UBQ renders `601 samples` over 76
+   residues, about 7.9 per residue, which is ample. The jaggedness is across
+   the ribbon, not along it.
+
+   **One place to fix it.** `crossSection` is deliberately shared with the
+   vector exporter — *"a figure whose vector and raster forms disagree is worse
+   than one that only rasterises"* — so a rounded profile lands in the PDF and
+   the PNG together.
+
 7. **Monochrome must stop being the default — added 2026-11-20.** Measured
    first, because it is narrower than it sounds:
 
@@ -786,9 +816,37 @@ narrowed it to:
    `LoadDefaultsTests.defaultsAreGrammatical`, which parses every default and
    asserts it round-trips.
 
-   **The open question is which colouring**, and it is a judgement rather than
-   a build: secondary structure, rainbow N→C, or B-factor each read very
-   differently on a 76-residue protein. One sentence from Marc settles it.
+   **Decided and done, 2026-11-20: rainbow N→C.** Changed in three places at
+   once, because changing one would have been the drift this build spent a day
+   guarding against — `Defaults.scriptLines`' single-chain branch, STYLE.md
+   §5's row, and `LoadDefaultsTests`. The doc-vs-code guard caught the first
+   attempt, which had moved the code and the spec but not the test's verbatim
+   expectation. Multi-chain (`by chain`) and predicted (`by pLDDT`) are
+   unchanged; they were never monochrome.
+
+   **But the rainbow is BANDED, and that is a v1.1 defect in its own right.**
+   `colour by rainbow → 5 distinct over 602 atoms` on 1UBQ. The ramp is right —
+   `Ramps.rainbow` holds five stops, `#0000FF #00FFFF #00FF00 #FFFF00 #FF0000`,
+   which is PyMOL's spectrum exactly. The sampling is not:
+
+   ```swift
+   let k = min(Int(t * Float(stops.count - 1) + 0.5), stops.count - 1)
+   out[i] = nearestPaletteIndex(stops[k].colour)
+   ```
+
+   It **snaps each residue to the nearest stop instead of interpolating between
+   them**, so a 76-residue chain gets five bands of ~15 residues where PyMOL
+   gives a continuous spectrum. `nearestPaletteIndex` then quantises again into
+   the twelve named hues.
+
+   **Not architectural.** Colour is one byte of palette index per atom and the
+   GPU-side palette is padded to **256** entries, so the byte is not the
+   constraint — `PaletteTexture.indices()` building the shader's 1-D texture
+   from the twelve *named* `Palette.all` hues is. Filling slots past the named
+   ones with interpolated ramp colours is contained work, but it touches the
+   texture build, the legend's `Palette.all[n - 1]` convention, and every
+   `nearestPaletteIndex` caller — which is why it is v1.1 and was not slipped
+   in alongside a one-line default change.
 
 Everything below is the analysis that preceded the decision, kept because it
 records why items 1 and 2 were cheap and why materials, lighting and

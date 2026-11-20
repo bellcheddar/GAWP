@@ -17,7 +17,13 @@ struct LoadDefaultsTests {
         // Single chain: light grey cartoon.
         let single = Defaults.scriptLines(chainCount: 1, isPredicted: false)
         #expect(single.contains("show the protein as cartoon"), "\(single)")
-        #expect(single.contains("colour the protein in light grey"),
+        // §5's single-chain row said "light grey cartoon" until 2026-11-20,
+        // when Marc ruled against a monochrome default after the G4 figure
+        // comparison. Both the row and this expectation moved together — this
+        // test is the doc-vs-code guard for the defaults, so a change that
+        // updated only one of them is exactly what it exists to catch, and it
+        // did catch the first attempt at this one.
+        #expect(single.contains("colour the protein by rainbow"),
                 "\(single)")
 
         // Multiple chains: categorical.
@@ -81,12 +87,25 @@ struct LoadDefaultsTests {
     /// chromatic hues and no greys at all, so a reverse lookup matched §5's
     /// grey to a LIGHT GREEN and emitted that as the default for every
     /// monomer. The spec names the colour; the code says it.
-    @Test("the single-chain default is grey, not the nearest hue")
-    func greyIsNotApproximated() {
+    /// The single-chain default is RAINBOW N→C, by Marc's decision of
+    /// 2026-11-20 after the G4 figure comparison came out monochrome.
+    ///
+    /// This test used to be named "the single-chain default is grey, not the
+    /// nearest hue", and guarded a real bug: `Palette.all` is twelve chromatic
+    /// hues with no greys, so a reverse lookup matched §5's grey to a LIGHT
+    /// GREEN. That hazard has not gone away — it is just no longer reachable
+    /// through the default, which names no literal colour at all now. The
+    /// palette assertion is kept here because it is cheap and still true, and
+    /// `GreyColourTests` covers the explicit `colour … in light grey` path
+    /// where the bug can still bite.
+    @Test("the single-chain default is a rainbow ramp, not a flat colour")
+    func singleChainDefaultIsRainbow() {
         let lines = Defaults.scriptLines(chainCount: 1, isPredicted: false)
-        #expect(lines.contains { $0.contains("grey") }, "\(lines)")
+        #expect(lines.contains { $0.contains("by rainbow") }, "\(lines)")
+        // No flat colour, and in particular not the light green a palette
+        // lookup would once have produced.
+        #expect(!lines.contains { $0.contains("light grey") }, "\(lines)")
         #expect(!lines.contains { $0.contains("green") }, "\(lines)")
-        // And the palette genuinely has no grey to have found.
         #expect(!Palette.all.contains { $0.name.contains("grey") })
     }
 

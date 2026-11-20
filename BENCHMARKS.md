@@ -11723,3 +11723,88 @@ that fixes the wrong one of them will pass a gate and still look wrong.
 
 v1 is now past its last §6 gate. 1,133 tests green, 68 + 82 acceptance checks
 green, `ci.sh` green in debug and release.
+
+## 2026-11-20 — rainbow N→C by default, and two root causes for v1.1
+
+### The default, changed in three places at once
+
+Marc chose rainbow N→C for the single-chain default. The change is one line of
+behaviour and **three files**, because moving one without the others is exactly
+the drift this build spent a day guarding against: `Defaults.scriptLines`'
+single-chain branch, STYLE.md §5's row, and `LoadDefaultsTests`.
+
+**The guard earned its place immediately.** My first attempt moved the code and
+the spec and left the test's verbatim expectation at `colour the protein in
+light grey` — and `defaultsMatchTheSpec`, which exists for precisely that,
+failed with `single.contains("colour the protein in light grey") → false`. One
+place out of three, caught before it was committed.
+
+Multi-chain (`by chain`) and predicted (`by pLDDT`) are untouched; neither was
+ever monochrome. Grey was only ever the single-chain default, which is why
+1UBQ and 1ATP — the two structures in the G4 figures — came out grey and
+nothing else did.
+
+**The design principle survives intact.** Grey was justified as "never silently
+pick" applied to colour, and nothing picks silently now either: the default is
+emitted into the script and printed as `default   colour the protein by
+rainbow`, declared and regenerable, replaced by any explicit `colour` the
+author writes. Only the value changed.
+
+### Root cause 1 — the rainbow is banded
+
+`colour by rainbow → 5 distinct over 602 atoms`. The ramp is right:
+`Ramps.rainbow` holds `#0000FF #00FFFF #00FF00 #FFFF00 #FF0000`, PyMOL's
+spectrum exactly. **The sampling snaps to the nearest stop instead of
+interpolating:**
+
+```swift
+let k = min(Int(t * Float(stops.count - 1) + 0.5), stops.count - 1)
+out[i] = nearestPaletteIndex(stops[k].colour)
+```
+
+Five stops, so five bands of ~15 residues where PyMOL gives a continuous
+gradient — then `nearestPaletteIndex` quantises again into twelve named hues.
+
+**I nearly mis-sized this twice.** First by reading `gawp-cli ramps`, which
+prints two lines for the rainbow and *deliberately names only the ends* — the
+ramp has five stops, not two, and taking a display for the data is the mistake
+I have made all day. Then by assuming the `UInt8` palette index was the
+ceiling: the GPU palette is padded to **256** entries, so the byte is not the
+constraint. `PaletteTexture.indices()` building the shader texture from the
+twelve *named* hues is.
+
+So: contained, not architectural — but it touches the texture build, the
+legend's `Palette.all[n - 1]` convention and every `nearestPaletteIndex`
+caller, which is why it stayed in v1.1 rather than riding along with a default
+change.
+
+### Root cause 2 — the ribbon is a box
+
+Marc's words: *jagged, and doesn't look like a traditional cartoon ribbon made
+by PyMOL, ChimeraX or Mol\*.* `RibbonMesh.crossSection` returns **four
+corners**:
+
+```swift
+return [s.position - w - t, s.position + w - t,
+        s.position + w + t, s.position - w + t]
+```
+
+A rectangular box extruded along the spline: hard 90° edges down its whole
+length, flat faces, no rounding, normals that step at each edge instead of
+sweeping across the width. Every viewer he named uses a rounded many-sided
+profile with smooth normals.
+
+**The file's own comment gets halfway there** — a zero-thickness strip
+*"disappears edge-on and lights wrongly from behind, which is why PyMOL's
+`ribbon` reads as thin and its `cartoon` does not"* — and then stops, because
+the answer to "not a flat strip" is a rounded profile, not a box.
+
+**Spline sampling is not the cause**, which is worth stating because it is the
+obvious first guess: 1UBQ renders `601 samples` over 76 residues, ~7.9 per
+residue. The jaggedness is across the ribbon, not along it.
+
+And it fixes in **one place**: `crossSection` is deliberately shared with the
+vector exporter, so a rounded profile reaches the PDF and the PNG together.
+
+1,133 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
+release.

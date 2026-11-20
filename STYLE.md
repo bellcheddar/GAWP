@@ -132,7 +132,7 @@ costs nothing because the freeze machinery already exists.
 
 | Loaded | Default appearance |
 |--------|-------------------|
-| single chain | light grey cartoon; ligand element-coloured with a distinct carbon |
+| single chain | rainbow N→C cartoon; ligand element-coloured with a distinct carbon |
 | multiple chains | categorical palette, colourblind-safe, perceptually even |
 | **predicted model** | **coloured by pLDDT** |
 | group of predictions | coloured by confidence, sorted |
