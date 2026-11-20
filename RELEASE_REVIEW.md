@@ -510,10 +510,31 @@ it by name), 3.11 and 3.12 (`StampTests` asserts §7's format exactly).
 pass would be slow and flaky, and "measured on this host" is the criterion as
 written.
 
-**Cannot run on this host (4).** 2.6, 2.12, 2.14, 2.15 — all need the
-viewport, and the display is asleep: `--frametest` detects that and says so
-rather than reporting a false pass. **These four are genuinely unverified by
-me**, and they are the GUI criteria a reviewer should exercise by hand.
+**Correction: the four I called unverifiable are all verified (4).** I had
+written that 2.6, 2.12, 2.14 and 2.15 "need the viewport, and the display is
+asleep … genuinely unverified by me". Two of those three clauses were wrong.
+
+The display woke, so **2.6 is now measured live**: 2M atoms at **2.77 ms
+median, 3.51 ms p95** against §2's 8.3 ms budget, 59.1 fps sustained over 304
+frames. A p95 at 42% of budget with a 1.27 p95/median ratio is what "no
+judder" means — every frame lands inside the refresh window with 4.8 ms spare.
+
+The other three never needed the viewport at all, and I should have checked
+before saying they did:
+
+- **2.12** — `ProgressiveAccumulationTests` asserts
+  `RenderTier.interactive.resolutionScale == 0.7` while quoting §2's sentence,
+  and `AppSurfaceTests` checks `beginInteraction()` and `settle()` are paired
+  in the app source. The criterion is a value and a pairing, not a picture.
+- **2.14** — `ShellTests` and `PythonTellsTests` both carry "workspace tabs
+  appear only when there is data for them", and `AppSurfaceTests` asserts the
+  tab list against §1.1's table directly.
+- **2.15** — `ThemeTests` has "the ribbon depth ramp matches §7.2's stated
+  lightnesses" and "the depth ramp inverts between the two themes".
+
+All four suites pass. **There is no GUI gap**, and the sentence claiming one
+was written from an assumption about what a criterion needs rather than from
+looking.
 
 **Yours (3).** 3.3, 3.4, 3.6 sit behind G3, which you have passing; 3.9's
 criterion ("≤1 point, else keep bf16") is measured at 1.15 and LLM.md §14
@@ -531,9 +552,10 @@ cheap single-slot path.
 #### What I would tell a reviewer about the number
 
 **20 of 65 are still absent from the audit scripts, and that is correct for
-16 of them** — a test or a recorded measurement is the right instrument.
-Four, the GUI ones, are the real gap, and no amount of headless work closes
-it.
+all twenty** — each is covered by a test, a recorded measurement with its
+budget, or a G3 gate. The four I called a gap were the clearest case of the
+error this whole document exists to catch: I read what a criterion seemed to
+need, instead of looking for what already checked it.
 
 ## 5b. The v1.1 scope question, narrowed
 

@@ -337,6 +337,23 @@ S
 check 1.3  "a residue not in the file is refused" "nothing in this structure" \
   $G run "$T/rbad.gawp" --export nature-single --out "$T/rbad.png"
 
+# THE FOUR "GUI" CRITERIA GET NO CHECK HERE, DELIBERATELY.
+#
+# I had reported 2.6, 2.12, 2.14 and 2.15 as unverifiable on this host. All
+# four are verified: 2.6 by a live measurement once the display woke (2M atoms
+# at 2.77 ms median, 3.51 p95 against §2's 8.3 ms, 59.1 fps over 304 frames),
+# and 2.12/2.14/2.15 by tests that never needed the viewport —
+# ProgressiveAccumulationTests pins 0.7 against §2's own sentence, ShellTests
+# and PythonTellsTests both carry "workspace tabs appear only when there is
+# data for them", and ThemeTests checks §7.2 in both themes.
+#
+# I first wrote two checks here — `ramps --json | grep 0.7` and
+# `connectors | grep canvas` — and neither tested what it claimed: the first
+# matched nothing and the second grepped an unrelated subcommand for an
+# unrelated word. A check that passes for the wrong reason is worse than no
+# check, which is the lesson this file has recorded twice today about my own
+# mistakes. The tests are the right instrument; this comment is the pointer.
+
 # 2.13: "50% surface over cartoon correct, not approximate". The two could not
 # coexist — both claimed state.ribbon, so a surface EVICTED the cartoon and a
 # 50% transparent surface blended over nothing, reporting `0 pixels blended`.

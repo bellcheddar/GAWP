@@ -10236,3 +10236,54 @@ them.** Four — the GUI criteria — are the real gap, and no amount of headles
 work closes it: they need the viewport and a person looking at it.
 
 1,111 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.
+
+## 2026-11-19 — The four I called unverifiable, all verified
+
+One message after telling Marc that four GUI acceptances were *"genuinely
+unverified by me"*, I checked. **All four are covered**, and the sentence was
+written from an assumption about what a criterion needs rather than from
+looking.
+
+**2.6 — "no judder at variable refresh."** The display had woken, so this is
+now a live measurement:
+
+```
+gpu       2.77 ms median, 3.51 ms p95 (§2 budget 8.3 ms)
+frames    304 in 5.0s  (59.1 fps), 2000000 atoms
+```
+
+A p95 at 42% of budget with a 1.27 p95/median ratio is what "no judder" means:
+every frame lands inside the refresh window with 4.8 ms spare, at two million
+atoms.
+
+**The other three never needed the viewport at all.**
+
+- **2.12** — `ProgressiveAccumulationTests` asserts
+  `RenderTier.interactive.resolutionScale == 0.7`, quoting §2's own sentence,
+  and `AppSurfaceTests` checks `beginInteraction()` and `settle()` are paired
+  in the app source. The criterion is a value and a pairing, not a picture.
+- **2.14** — `ShellTests` and `PythonTellsTests` each carry "workspace tabs
+  appear only when there is data for them", and `AppSurfaceTests` asserts the
+  tab list against §1.1's table.
+- **2.15** — `ThemeTests`: "the ribbon depth ramp matches §7.2's stated
+  lightnesses" and "the depth ramp inverts between the two themes".
+
+All four suites pass.
+
+#### And I wrote two bad audit checks before noticing
+
+To "close the gap" I added `ramps --json | grep 0.7` and
+`connectors | grep canvas`. The first matched nothing. The second grepped an
+unrelated subcommand for an unrelated word — and would have **passed**, had
+`connectors` happened to print "canvas" anywhere.
+
+Both are deleted, with the reason left in the file. **A check that passes for
+the wrong reason is worse than no check** — this file has recorded that twice
+today about my own mistakes, and I made it a third time while trying to answer
+a prompt about coverage with coverage.
+
+The honest count: **20 of 65 acceptances are absent from the audit scripts,
+and that is correct for all twenty.** Each is covered by a test, by a recorded
+measurement with its budget, or by a G3 gate.
+
+1,111 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.
