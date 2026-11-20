@@ -41,6 +41,30 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <!-- §7.2: two palettes, designed independently, so the app follows the
        system appearance rather than forcing one. -->
   <key>NSRequiresAquaSystemAppearance</key><false/>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
+  <key>NSHumanReadableCopyright</key><string>GAWP. Figures you can regenerate.</string>
+  <!-- DOCUMENT TYPES, so a structure or a script opens in GAWP.
+       The structures are VIEWER role, not Editor: GAWP never writes a
+       coordinate file, which is §1's "nothing changes state without a script
+       line" at the filesystem level. The script is the editable artefact and
+       the only thing GAWP claims to own. -->
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Macromolecular structure</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>CFBundleTypeExtensions</key>
+      <array><string>cif</string><string>bcif</string><string>pdb</string></array>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key><string>GAWP script</string>
+      <key>CFBundleTypeRole</key><string>Editor</string>
+      <key>LSHandlerRank</key><string>Owner</string>
+      <key>CFBundleTypeExtensions</key><array><string>gawp</string></array>
+    </dict>
+  </array>
 </dict>
 </plist>
 PLIST
@@ -66,15 +90,45 @@ PLIST
 mkdir -p "$APP/Contents/Resources/fixtures"
 cp -R fixtures/cif "$APP/Contents/Resources/fixtures/" 2>/dev/null || true
 
+# THE PRIVACY MANIFEST IS REQUIRED FOR THE APP STORE, and in GAWP's case it is
+# also just true: nothing collected, nothing tracked, no network entitlement.
+cp resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/" 2>/dev/null || true
+cp resources/AppIcon.icns "$APP/Contents/Resources/" 2>/dev/null || true
+
 xattr -cr "$APP" 2>/dev/null || true
 
-# Ad-hoc signature. Enough for the window server and for running locally; a
-# distribution build needs a real identity, which is the user's decision.
-if codesign --force --sign - "$APP" 2>/dev/null; then
-  codesign --verify --strict "$APP" 2>/dev/null \
-    && echo "signed (ad-hoc) and verified"
+# SIGNED WITH THE SANDBOX ENTITLEMENTS AND THE HARDENED RUNTIME.
+#
+# The Mac App Store requires both, and requiring them locally too means the
+# sandbox is exercised on every build rather than discovered at submission —
+# an app that works unsandboxed and breaks sandboxed is the classic way to
+# find out too late.
+#
+# The entitlements are deliberately short. App Sandbox, and read-write access
+# to files THE USER PICKS, because GAWP opens structures and writes figures.
+# No network entitlement at all: `DATASOURCES.md` requires the app to open and
+# work fully with the network off, the app has no URLSession and no Fetcher,
+# and anything remote belongs to the CLI's audited path with its egress
+# ledger. Asking for an entitlement the code cannot use is both bad practice
+# and something App Review notices.
+#
+# GAWP_SIGN_IDENTITY picks a real identity for a distribution build; without
+# one this is ad-hoc, which the window server accepts and which is all a local
+# build needs. A Developer ID or App Store identity requires an Apple
+# Developer account, which is Marc's to set up — see BUILD.md §6 condition 5.
+IDENTITY="${GAWP_SIGN_IDENTITY:--}"
+ENT="resources/GAWP.entitlements"
+if codesign --force --options runtime --entitlements "$ENT" \
+            --sign "$IDENTITY" "$APP" 2>/dev/null; then
+  if codesign --verify --strict "$APP" 2>/dev/null; then
+    if [ "$IDENTITY" = "-" ]; then
+      echo "signed (ad-hoc, sandboxed, hardened runtime) and verified"
+    else
+      echo "signed ($IDENTITY, sandboxed, hardened runtime) and verified"
+    fi
+  fi
 else
-  echo "note: ad-hoc signing failed; the app will still run locally" >&2
+  echo "note: signing failed; the app will still run locally" >&2
 fi
 
 echo "built $APP"

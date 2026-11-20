@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- NOTHING IS COLLECTED AND NOTHING IS TRACKED.
+       This is not a minimal declaration made to pass review; it is what the
+       app is. DATASOURCES.md requires GAWP to "open and work fully with the
+       network off", and the app has no URLSession, no Fetcher and no network
+       entitlement — anything remote belongs to the CLI's audited Fetcher path
+       with its egress ledger. A viewer that provably cannot phone home is
+       worth something to anyone holding an unpublished structure. -->
+  <key>NSPrivacyTracking</key>               <false/>
+  <key>NSPrivacyTrackingDomains</key>        <array/>
+  <key>NSPrivacyCollectedDataTypes</key>     <array/>
+  <!-- Required-reason APIs: the app reads file timestamps when it opens a
+       structure the user chose, which is reason C617.1 — "to display to the
+       person who granted access". -->
+  <key>NSPrivacyAccessedAPITypes</key>
+  <array>
+    <dict>
+      <key>NSPrivacyAccessedAPIType</key>
+      <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+      <key>NSPrivacyAccessedAPITypeReasons</key>
+      <array><string>C617.1</string></array>
+    </dict>
+  </array>
+</dict>
+</plist>
