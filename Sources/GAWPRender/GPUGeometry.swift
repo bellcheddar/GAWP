@@ -293,14 +293,33 @@ public enum PaletteTexture {
         // figure came out green while the script said light grey, which is
         // worse than the silent no-op it replaced: a wrong answer that looks
         // deliberate.
-        [Palette.grey(percent: 80)] + Palette.all.map(\.colour)
+        //
+        // AND THE RAINBOW BLOCK, sampled across the ramp's own domain so its
+        // ends land on its first and last stop rather than on an assumed 0–1.
+        var out = [Palette.grey(percent: 80)] + Palette.all.map(\.colour)
             + Self.greys.map { Palette.grey(percent: $0) }
+        let r = Ramps.rainbow
+        let d = r.domain ?? (min: 0, max: 1)
+        for i in 0..<PaletteSlots.rampSteps {
+            let t = Float(i) / Float(PaletteSlots.rampSteps - 1)
+            out.append(r.colour(for: d.min + (d.max - d.min) * t))
+        }
+        return out
     }
 
-    /// The grey steps `ColourParser` can produce, in the order their slots
-    /// follow the hues. Kept beside the table so the two cannot disagree
-    /// about how many greys there are.
-    public static let greys: [Float] = [0, 20, 30, 50, 80, 90, 100]
+    /// The grey steps, and the rainbow block, both FORWARD to
+    /// `GAWPStyle.PaletteSlots`, which owns the palette layout.
+    ///
+    /// They are still named here because callers and tests use these names,
+    /// and `ColourScheme` in GAWPStyle needs the same arithmetic to emit
+    /// indices. Two copies of a layout is precisely the drift this build has
+    /// spent its time removing, so there is one copy and it lives beside
+    /// `Palette`.
+    public static var greys: [Float] { PaletteSlots.greys }
+    public static var rampSteps: Int { PaletteSlots.rampSteps }
+    public static func rainbowSlot(_ t: Float) -> UInt8? {
+        PaletteSlots.rainbowSlot(t)
+    }
 
     /// The slot for a grey percentage, or nil if it is not one of ours.
     public static func greySlot(percent: Float) -> UInt8? {

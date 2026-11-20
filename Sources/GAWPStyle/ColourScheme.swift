@@ -229,9 +229,18 @@ public enum ColourScheme {
                   let n = lengthOf[Int(s.residues[r].chainIndex)], n > 1
             else { continue }
             let t = Float(ordinal[r]) / Float(n - 1)
-            let k = min(Int(t * Float(stops.count - 1) + 0.5),
-                        stops.count - 1)
-            out[i] = nearestPaletteIndex(stops[k].colour)
+            // SMOOTH, not snapped to the nearest stop.
+            //
+            // This read `Int(t * (stops.count - 1) + 0.5)` and then
+            // `nearestPaletteIndex`, so five stops gave **five bands of ~15
+            // residues** on a 76-residue chain, quantised again into the
+            // twelve named hues. PyMOL gives a continuous spectrum and so does
+            // this now: the palette texture carries a 64-step rainbow block,
+            // and `rainbowSlot` indexes straight into it.
+            //
+            // `stops` is still read above so the ramp remains the single
+            // source of the spectrum; it is sampled rather than chosen from.
+            out[i] = PaletteSlots.rainbowSlot(t) ?? out[i]
         }
         return out
     }

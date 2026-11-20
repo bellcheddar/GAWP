@@ -15,13 +15,14 @@ struct PaletteIndexTests {
     func layoutIsAsDocumented() {
         let colours = PaletteTexture.indices()
         // Documented: "Index 0 is reserved for the style's default colour".
-        // 68, not 61: the twelve hues × five steps, index 0's default grey, and
+        // Index 0's default grey, the twelve hues × five steps, the grey
+        // slots, and the 64-step rainbow block — see PaletteSlots. Formerly
         // SEVEN GREY SLOTS added 2026-11-19. Without them `in light grey` —
         // §12.2's own line and the default for a single-chain structure — had
         // no slot, and the nearest-colour fallback sent a desaturated colour
         // to the nearest HUE, rendering it GREEN.
         #expect(colours.count == 1 + Palette.all.count
-                + PaletteTexture.greys.count,
+                + PaletteSlots.greys.count + PaletteSlots.rampSteps,
                 "\(colours.count)")
 
         // 12 hues × 5 steps.

@@ -148,13 +148,22 @@ struct GPUGeometryTests {
         // §12.2's own line and the default for a single-chain structure — had
         // no slot, and the nearest-colour fallback sent a desaturated colour
         // to the nearest HUE, rendering it GREEN.
-        #expect(t.width == 68, "\(t.width)")
+        // DERIVED FROM THE LAYOUT, not a literal.
+        //
+        // This read `== 68` in four places: index 0's default grey, the twelve
+        // hues × five steps, and the seven grey slots. Adding the 64-step
+        // rainbow block made all four wrong at once — which is the same defect
+        // as a count floor set below the real number, and the fix is the same:
+        // state the layout and let it add up.
+        let expected = 1 + Palette.all.count
+                     + PaletteSlots.greys.count + PaletteSlots.rampSteps
+        #expect(t.width == expected, "\(t.width) vs \(expected)")
         #expect(t.textureType == .type1D)
         #expect(t.pixelFormat == .rgba8Unorm)
         // Index 0 must be a sensible default, so a zeroed colour buffer draws
         // light grey rather than the first hue.
         #expect(PaletteTexture.indices()[0].C == 0)
-        #expect(PaletteTexture.indices().count == 68,
+        #expect(PaletteTexture.indices().count == expected,
                 "\(PaletteTexture.indices().count)")
     }
 

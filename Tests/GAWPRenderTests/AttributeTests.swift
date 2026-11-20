@@ -100,7 +100,16 @@ struct AttributeTests {
         // §12.2's own line and the default for a single-chain structure — had
         // no slot, and the nearest-colour fallback sent a desaturated colour
         // to the nearest HUE, rendering it GREEN.
-        #expect(t.width == 68, "\(t.width)")
+        // DERIVED FROM THE LAYOUT, not a literal.
+        //
+        // This read `== 68` in four places: index 0's default grey, the twelve
+        // hues × five steps, and the seven grey slots. Adding the 64-step
+        // rainbow block made all four wrong at once — which is the same defect
+        // as a count floor set below the real number, and the fix is the same:
+        // state the layout and let it add up.
+        let expected = 1 + Palette.all.count
+                     + PaletteSlots.greys.count + PaletteSlots.rampSteps
+        #expect(t.width == expected, "\(t.width) vs \(expected)")
         // A zeroed colour buffer must draw something sensible rather than the
         // first hue, so index 0 is reserved for the style's default.
         let zero = PaletteTexture.indices()[0]

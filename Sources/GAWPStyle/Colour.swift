@@ -279,3 +279,55 @@ public enum ColourParser {
                       gamutMapped: false)
     }
 }
+
+
+/// WHERE THINGS SIT IN THE 1-D PALETTE TEXTURE.
+///
+/// The layout is a property of the palette, not of the texture that uploads
+/// it, so it lives here beside `Palette`. `GAWPRender.PaletteTexture` reads
+/// these to build the texture and `ColourScheme` reads them to emit indices —
+/// if either kept its own copy they would drift the first time the layout
+/// changed, which is the defect this build has removed from a dozen guards.
+///
+/// ```
+/// 0                    the style's default colour (grey 80%)
+/// 1 … Palette.all      the named hues
+/// then greys.count     the grey steps ColourParser can produce
+/// then rampSteps       a smooth rainbow
+/// ```
+public enum PaletteSlots {
+
+    /// The grey steps, in the order their slots follow the hues.
+    public static let greys: [Float] = [0, 20, 30, 50, 80, 90, 100]
+
+    /// A BLOCK OF SMOOTH RAINBOW SAMPLES.
+    ///
+    /// `colour by rainbow` came out as **five bands over 76 residues**:
+    /// `byRainbow` snapped each residue to the nearest of the ramp's five
+    /// stops and then snapped again into the twelve named hues. PyMOL gives a
+    /// continuous spectrum.
+    ///
+    /// The byte-per-atom index was never the constraint. The texture is 1-D,
+    /// the GPU buffer is padded to 256, and **20 slots were used** — so the
+    /// ramp gets its own contiguous run, in exactly the pattern the greys
+    /// already follow.
+    ///
+    /// ONLY A CONTINUOUS RAMP BELONGS HERE. `pLDDT` is **banded on purpose**:
+    /// its bands mean 89 and 91 say different things about whether to believe
+    /// a loop, and interpolating hides exactly that. `chain` is categorical
+    /// because it is identity, and `conservation` is ConSurf's nine bins.
+    /// Smoothing any of those would be a bug dressed as an improvement.
+    public static let rampSteps = 64
+
+    /// First slot of the rainbow block.
+    public static var rainbowBase: Int { 1 + Palette.all.count + greys.count }
+
+    /// The slot for a normalised position along the rainbow.
+    public static func rainbowSlot(_ t: Float) -> UInt8? {
+        guard t.isFinite else { return nil }
+        let step = Int((max(0, min(1, t)) * Float(rampSteps - 1)).rounded())
+        let slot = rainbowBase + step
+        guard slot < 256 else { return nil }
+        return UInt8(slot)
+    }
+}

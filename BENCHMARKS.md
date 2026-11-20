@@ -11962,3 +11962,58 @@ the before and after sit side by side.
 **Still to judge by eye:** whether this is enough to answer *"doesn't look like
 a traditional cartoon ribbon"*, or whether the profile needs more sides, a
 different exponent per style, or work on the spline as well.
+
+## 2026-11-20 — v1.1 item 2: the rainbow is a spectrum, not five bands
+
+Making rainbow the single-chain default exposed that `byRainbow` snapped each
+residue to the **nearest of the ramp's five stops** and then snapped again
+through `nearestPaletteIndex` into the twelve named hues. 1UBQ came out as
+`5 distinct over 602 atoms` — five bands of about fifteen residues, where
+PyMOL gives a continuous spectrum. As the default colouring, it is the first
+thing anyone sees.
+
+**Now `64 distinct over 602 atoms`**, and 63 over 2RH1's 3,543.
+
+### The byte was never the constraint
+
+Colour is one byte of palette index per atom, which looks like a 256-colour
+ceiling and is actually nothing like one: the texture is 1-D, the GPU buffer is
+padded to 256, and **20 slots were in use** — index 0's default grey, twelve
+hues × five steps, seven greys. So the ramp got its own contiguous 64-step
+block, in exactly the pattern the greys already followed.
+
+### Only a continuous ramp belongs in it
+
+Of the five ramps, only `rainbow` is sequential-and-continuous. The others must
+stay discrete and a test now says so:
+
+- **`pLDDT` is banded on purpose.** Its bands mean 89 and 91 say different
+  things about whether to believe a loop; interpolating hides exactly that.
+- **`chain` is categorical** — it is identity.
+- **`conservation` is ConSurf's nine bins.**
+
+Smoothing any of those would be a bug dressed as an improvement, so
+`RainbowSmoothnessTests` asserts pLDDT is still banded with four bands. A
+future "smooth the other ramps too" cannot quietly take them along.
+
+### The layout had four copies of itself
+
+`PaletteSlots` now owns the layout in GAWPStyle, beside `Palette`, because
+`ColourScheme` needs the same arithmetic to emit indices and `PaletteTexture`
+needs it to build the texture — and GAWPStyle cannot see GAWPRender. The
+render-side names forward to it rather than keeping a second copy.
+
+**Four tests asserted `== 68`** — index 0, sixty hue steps, seven greys — and
+the rainbow block made all four wrong at once. They now read
+`1 + Palette.all.count + PaletteSlots.greys.count + PaletteSlots.rampSteps`.
+That is the same defect as a count floor set below the real number, and the
+same fix: state the layout and let it add up.
+
+### And my own guard caught the test count
+
+`ci.sh` failed with *"RELEASE_REVIEW §1 states 1133 tests; the run reported
+1137"* — the documented-count check written yesterday, firing on the four tests
+this change added. Exactly what it is for.
+
+1,137 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
+release. `figures/v11_1ubq_rainbow_smooth.png` committed.
