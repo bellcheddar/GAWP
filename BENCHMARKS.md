@@ -12156,3 +12156,67 @@ error today. The fix was to stop patching and rewrite the block once.
 arrowheads less pronounced. PyMOL's actual default widths live in its settings
 table, which I could not fetch — that is the next thing to get right, and it is
 a number to look up rather than a judgement to make.
+
+## 2026-11-20 — The helix face was 90° wrong
+
+Marc, a third time: *"still looks terrible, more like sausages or worms"*. He
+was right a third time, and the thing I had wrong was one cross product.
+
+### What the close-up showed
+
+Zooming into 2RH1's transmembrane helices — which I should have done hours
+earlier — the helices were a **thin flat ribbon twisted like a drill bit**,
+edge-on half the time. Not sausages exactly, but the same impression: a
+twisted strip rather than a ribbon.
+
+### The fix is one line
+
+A cartoon helix is a **stripe painted on a cylinder**. The ribbon LIES ON the
+helix surface, so its flat face points straight out from the axis and you see
+that face broadside from the side. Its width runs along the surface.
+
+I had set the face normal to `cross(radial, tangent)`, which is **axial** —
+that stands the ribbon on its edge and twists it. It should simply be the
+radial direction:
+
+```swift
+faceTarget = simd_normalize(curve)   // dT/ds points at the axis
+```
+
+Two renders settle it: 2RH1's seven transmembrane helices are now broad flat
+helical ribbons, and 1UBQ's α-helix reads as one for the first time.
+
+### PyMOL's actual numbers, since they were a lookup
+
+From `layer1/SettingInfo.h`, verbatim:
+
+| | PyMOL | GAWP before | GAWP now |
+|---|---|---|---|
+| sheet half-width × half-thickness | 1.40 × **0.40** | 1.50 × **0.18** | 1.40 × 0.40 |
+| helix | 1.35 × 0.25 | 1.45 × 0.20 | 1.35 × 0.25 |
+| loop radius | 0.20 | 0.25 | 0.20 |
+
+PyMOL's *length* is the half-WIDTH and its *width* is the half-THICKNESS,
+which is the opposite of what the names suggest. The thickness is what GAWP
+had most wrong — strands at **less than half** PyMOL's, which is why they read
+as flimsy tape rather than solid ribbon.
+
+The arrowhead too: `ExtrudeCGOSurfaceStrand` scales by
+`1.5 * ((N-1) - a) / sampling`, so **1.5× at the base tapering to a point**
+over about the last residue. GAWP had 1.6× over the last fifth of the run.
+
+### What this cost, and the lesson
+
+Three "that's not the fix" replies and most of a day. Marc's question —
+*"pymol, chimerax and mol\* are open source, so why don't you see how they
+render helices, sheets and loops?"* — was the turning point, and the honest
+answer is that I should have started there. **Every single thing I eventually
+got right is stated plainly in PyMOL's source**: helices not smoothed and
+never inverted, the helix normal from the curve rather than the carbonyl,
+sheets flattened over `cartoon_flat_cycles`, and the exact proportions.
+
+Reading the reference implementation is not a last resort when guessing fails.
+It is the first step.
+
+1,140 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
+release.

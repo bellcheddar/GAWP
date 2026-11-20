@@ -342,9 +342,27 @@ public enum RibbonBuilder {
                         var curve = tangent - prevT
                         curve -= tangent * simd_dot(curve, tangent)
                         if simd_length(curve) > 1e-5 {
-                            // `curve` is radial; the face normal is across it.
-                            faceTarget = simd_cross(simd_normalize(curve),
-                                                    tangent)
+                            // THE FACE NORMAL IS RADIAL, not across it.
+                            //
+                            // Think of the ribbon as a stripe painted on a
+                            // cylinder: it LIES ON the helix surface, so its
+                            // flat face points straight out from the axis and
+                            // you see that face broadside from the side. Its
+                            // width then runs along the surface.
+                            //
+                            // I had this 90° wrong — `cross(radial, tangent)`
+                            // is axial, which stands the ribbon on its edge
+                            // and twists it like a drill bit. At a close zoom
+                            // on 2RH1's transmembrane helices that is exactly
+                            // what it looked like: thin tape, edge-on half the
+                            // time, which is the "sausages or worms" Marc kept
+                            // seeing.
+                            //
+                            // `curve` = dT/ds points at the helix axis, so the
+                            // outward normal is its negative — but a ribbon
+                            // has no front, so either sign gives the same
+                            // face and the damped roll takes the nearer one.
+                            faceTarget = simd_normalize(curve)
                         }
                     }
                     if var face = faceTarget {
@@ -437,10 +455,27 @@ public enum RibbonProfile {
             // A cartoon distinguishes the three by SHAPE, which is the whole
             // reason it is the default: helix as a broad flat coil, strand as
             // a broad flat arrow, loop as a thin tube.
+            // PYMOL'S OWN NUMBERS, from `layer1/SettingInfo.h`.
+            //
+            // Taken rather than guessed, because Marc asked the question I
+            // should have asked myself — PyMOL, ChimeraX and Mol* are open
+            // source, so the proportions are a lookup, not a judgement.
+            //
+            //   cartoon_rect_length 1.40  cartoon_rect_width 0.4   (sheet)
+            //   cartoon_oval_length 1.35  cartoon_oval_width 0.25  (helix)
+            //   cartoon_loop_radius 0.2                            (loop)
+            //
+            // PyMOL's "length" is the half-WIDTH across the ribbon and its
+            // "width" is the half-THICKNESS, which is the opposite of what
+            // the names suggest and worth stating so nobody swaps them back.
+            //
+            // The thickness is what GAWP had most wrong: strands were 0.18
+            // against PyMOL's 0.4, less than half, which is why they read as
+            // flimsy tape rather than a solid ribbon.
             switch kind {
-            case .alphaHelix, .helix310, .piHelix: (1.45, 0.20)
-            case .betaStrand, .isolatedBridge: (1.5, 0.18)
-            default: (0.25, 0.25)
+            case .alphaHelix, .helix310, .piHelix: (1.35, 0.25)
+            case .betaStrand, .isolatedBridge: (1.40, 0.40)
+            default: (0.20, 0.20)
             }
         case .ribbon: (0.9, 0.08)
         case .tube: (0.4, 0.4)
@@ -490,9 +525,14 @@ public enum RibbonProfile {
     public static func widthScale(kind: SecondaryStructureKind,
                                   runFraction f: Float,
                                   arrows: Bool = true) -> Float {
-        guard arrows, kind == .betaStrand, f > 0.8 else { return 1 }
+        guard arrows, kind == .betaStrand, f > 0.85 else { return 1 }
         // 1.6x at the base of the head tapering to a point at the tip.
-        let u = (f - 0.8) / 0.2
-        return 1.6 * (1 - u)
+        // 1.5× at the base, tapering to a point — PyMOL's
+        // `ExtrudeCGOSurfaceStrand` scales by `1.5 * ((N-1) - a) / sampling`,
+        // which is 1.5 at the arrow's base and 0 at the tip. Its arrow spans
+        // the last `sampling` samples, about one residue, so this tapers over
+        // the last 15% of the run rather than the 20% it used.
+        let u = (f - 0.85) / 0.15
+        return 1.5 * (1 - u)
     }
 }

@@ -212,9 +212,15 @@ struct RibbonTests {
     func arrowhead() {
         // Along the body, no change.
         #expect(RibbonProfile.widthScale(kind: .betaStrand, runFraction: 0.5) == 1)
-        // At the base of the head it is widest.
-        let base = RibbonProfile.widthScale(kind: .betaStrand, runFraction: 0.81)
-        #expect(base > 1.4)
+        // At the base of the head it is widest. The head now begins at 0.85
+        // rather than 0.8: PyMOL's `ExtrudeCGOSurfaceStrand` gives the arrow
+        // the last `sampling` samples — about one residue — and scales it by
+        // `1.5 * ((N-1) - a) / sampling`, so 1.5 at the base and 0 at the tip.
+        // A sample at 0.81 is now strand body, which is why this moved.
+        #expect(RibbonProfile.widthScale(kind: .betaStrand,
+                                         runFraction: 0.81) == 1)
+        let base = RibbonProfile.widthScale(kind: .betaStrand, runFraction: 0.86)
+        #expect(base > 1.3, "\(base)")
         // And it tapers to nothing at the tip.
         let tip = RibbonProfile.widthScale(kind: .betaStrand, runFraction: 1.0)
         #expect(tip < 0.05)
