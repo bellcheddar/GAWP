@@ -757,6 +757,77 @@ struct ShellView: View {
         run()
     }
 
+    /// Verbs the app can act on.
+    ///
+    /// `show`, `hide`, `colour`, `select`, `label`, `call`, `sharpen` and
+    /// `slice` come from `CommandLayer`; `load`, `measure`, `use` and
+    /// `lookAt` are handled here.
+    static let runnableVerbs: Set<Verb> = [
+        .show, .hide, .colour, .select, .label, .call, .sharpen, .slice,
+        .load, .measure, .use, .lookAt,
+    ]
+
+    /// SAYS WHEN A STATEMENT PARSED AND CHANGED NOTHING.
+    ///
+    /// `SceneState.apply` records every line and then switches on the verb,
+    /// so a verb it does not handle is recorded and does nothing — in
+    /// silence. `INTERFACE.md` §0 lists that as PyMOL tell 7, and the CLI
+    /// already refuses to do it: *"not applied — a still figure cannot
+    /// spin"*, *"NOT RUN — v1 computes SASA…"*. The app said nothing at all.
+    ///
+    /// Found `use` and `lookAt` this way, one at a time, and then stopped
+    /// patching instances: **this reports the class.** A verb added later
+    /// that the app cannot run will announce itself the first time anyone
+    /// types it, rather than waiting to be noticed.
+    private func reportUnrunVerbs(_ echo: CommandLayer.Echo) {
+        for line in echo.lines {
+            guard let st = try? Canon.parse(line),
+                  !Self.runnableVerbs.contains(st.verb) else { continue }
+            structureName = "\(st.verb.rawValue) is not applied in the "
+                + "viewport — it runs in a script"
+            return
+        }
+    }
+
+    /// Applies a `use the X style` statement.
+    ///
+    /// **THE APP DID NOT HANDLE `use` AT ALL.** The verb shipped an hour
+    /// before this, works in the CLI, and in the app parsed and did nothing —
+    /// silently, which `INTERFACE.md` §0 lists as PyMOL tell 7 and which this
+    /// session has spent the day finding elsewhere. Found in my own new
+    /// feature by asking whether `styles/` reaches the shipped bundle.
+    ///
+    /// Through `StyleSheetStore` and `StyleSheet.validate`, the same pieces
+    /// the CLI uses, so a sheet cannot mean one thing in the app and another
+    /// in an export.
+    private func applyStyleSheets(_ echo: CommandLayer.Echo) {
+        for line in echo.lines {
+            guard let st = try? Canon.parse(line), st.verb == .use,
+                  let raw = st.object?.text else { continue }
+            let wanted = StyleSheetStore.nameOf(raw)
+            // The BUNDLE is searched as well as the working directory,
+            // because a shipped app's working directory is `/`. LocateTests
+            // records the same failure for fixtures: "it loaded nothing
+            // unless launched from the project root".
+            let found: StyleSheet? = StyleSheetStore.find(
+                wanted, bundle: Bundle.main.resourceURL)
+            guard let sheet = found,
+                  (try? sheet.validate(verbOf: { l in
+                      (try? Canon.parse(l))?.verb.rawValue
+                  })) != nil
+            else {
+                structureName = "no style sheet called \(wanted)"
+                continue
+            }
+            for statement in sheet.statements {
+                guard let parsed = try? Canon.parse(statement) else { continue }
+                _ = scene.apply(parsed)
+                _ = script.append(parsed)
+            }
+            contents.scriptStatementCount = scene.scene.statementCount
+        }
+    }
+
     /// Runs a `measure` statement and keeps its result.
     ///
     /// THROUGH `LoadDefaults.evaluate`, which is the CLI's own dispatch and
@@ -813,6 +884,8 @@ struct ShellView: View {
             loadStructure(named: accession)
         }
 
+        applyStyleSheets(echo)
+        reportUnrunVerbs(echo)
         recordMeasurements(echo)
         guard let card = try? CommandLayer.run(echo, on: &scene) else { return }
         cards.append(card)
@@ -1291,6 +1364,37 @@ struct CanvasWorkspace: View {
         onStatement("select residue \(n) of chain \(chain)")
     }
 
+    /// A `look at X` STATEMENT MOVES THE CAMERA.
+    ///
+    /// **The app did not handle `lookAt` at all.** It worked in a script and
+    /// did nothing in the viewport — silently — which in an interactive
+    /// viewer is worse than in a batch tool, because `look at the ligand` is
+    /// one of the most natural things a user types.
+    ///
+    /// Through `Camera.frame(on:in:)`, extracted from the CLI rather than
+    /// reimplemented: a script and the viewport disagreeing about where
+    /// `look at the ligand` points would be a figure that cannot be
+    /// reproduced from its own script.
+    ///
+    /// Here rather than in the shell because this is where the camera is —
+    /// reaching into the engine from the shell would be the second route into
+    /// the viewport that `SceneRenderer` exists to prevent.
+    private func applyLookAt() {
+        guard let engine, let s = structure else { return }
+        // The LAST one in the script wins, as it does in the CLI: a later
+        // `look at` is the user changing their mind, not adding a second
+        // camera.
+        for line in sceneState.script.reversed() {
+            guard let st = try? Canon.parse(line), st.verb == .lookAt,
+                  let object = st.object else { continue }
+            guard let sel = try? SelectionEngine(structure: s)
+                    .resolve(object) else { return }
+            let atoms = (0..<s.atomCount).filter(sel.contains)
+            _ = engine.camera.frame(on: atoms, in: s)
+            return
+        }
+    }
+
     /// A `select` STATEMENT LIGHTS THE HALO.
     ///
     /// The track ribbon already turns a click or a drag into a `select` line —
@@ -1559,6 +1663,7 @@ struct CanvasWorkspace: View {
             .onChange(of: sceneState.script.count) { _, _ in
                 labelled = Self.labelledResidues(sceneState, structure)
                 applySelection()
+                applyLookAt()
             }
             .onAppear {
                 labelled = Self.labelledResidues(sceneState, structure)

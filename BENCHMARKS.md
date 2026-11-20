@@ -13260,3 +13260,69 @@ family — things that change what the picture means and would otherwise go
 unsaid.
 
 1UBQ with the pass compiled in: **59.4 fps**, GPU 0.10 ms median.
+
+## 2026-11-20 — The verb I shipped an hour ago did nothing in the app
+
+Found by asking a question about the bundle, not about the feature: *does
+`styles/` reach the shipped app?*
+
+It did not. And pulling that thread found the larger half: **neither the app
+nor `CommandLayer` handled `use` at all.** `use the Elora style` parsed, and in
+the app did nothing — silently, which `INTERFACE.md` §0 lists as PyMOL tell 7
+and which this session has spent the entire day finding in other people's
+code. Shipped an hour earlier, by me, with five guards green over it.
+
+None of those guards could have caught it. They checked that the verb exists,
+that its vocabulary is covered, that the automaton knows it, that a sheet is
+validated, that a sheet cannot hide content. **Not one asked whether the app
+could run it** — because the CLI could, and the CLI is where I tested.
+
+### Two halves, both the same shape
+
+1. **The app did not handle the verb.** Now it does, through `StyleSheetStore`
+   and `StyleSheet.validate` — the same pieces the CLI uses, so a sheet cannot
+   mean one thing in the app and another in an export.
+2. **The bundle did not carry the sheets.** A shipped app's working directory
+   is `/`, so searching it alone finds sheets only a developer has.
+   `LocateTests` records the identical failure for fixtures: *"it loaded
+   nothing unless launched from the project root"* — the same lesson, learned
+   again, in a feature written after reading that sentence.
+
+A guard now asserts all three: the app resolves sheets, it searches the bundle,
+and the bundle carries them.
+
+### And the ninth `+` in an `#expect`
+
+Nine string concatenations inside `#expect` in one session, every one caught by
+the compiler, every one a build cycle. Reading my own memory file did not stop
+it, because the habit fires while writing the message rather than while
+deciding the assertion. The note now records what actually works — build the
+sentence on its own line, then interpolate it whole, so the `+` never appears
+and cannot be reached for.
+
+### Then I stopped patching instances and covered the class
+
+`use` was found by asking about the bundle. `lookAt` was found by asking the
+same question of the next verb: **can the app run what the CLI runs?**
+`CommandLayer` handles eight of twenty.
+
+`look at the ligand` worked in a script and did nothing in the viewport, which
+in an interactive viewer is worse than in a batch tool — it is among the most
+natural things a user types, and a camera that does not move reads as a broken
+program. The framing is now `Camera.frame(on:in:)`, **extracted from the CLI
+rather than reimplemented**: both paths report centre 10.6 9.3 1.5, radius
+12.5 Å for 1ATP's ligand, and a script and the viewport disagreeing about where
+`look at` points would be a figure that cannot be reproduced from its own
+script.
+
+Two instances found one at a time was the signal to stop. `SceneState.apply`
+records every line and then switches on the verb, so **any** verb it does not
+handle is recorded and does nothing, silently. The CLI has always refused to do
+that — *"not applied — a still figure cannot spin"*, *"NOT RUN — v1 computes
+SASA…"* — and the app said nothing at all.
+
+The app now carries a `Set<Verb>` of what it can run and reports anything
+outside it. A verb added later announces itself the first time someone types
+it, instead of waiting to be noticed by someone asking the right question about
+a bundle. The set is typed against the enum, so **silence has to be chosen, not
+inherited**.

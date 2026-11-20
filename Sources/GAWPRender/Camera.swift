@@ -340,3 +340,41 @@ public struct CameraUniforms: Sendable, Equatable {
         self.lighting = SIMD4(i.key, i.fill, i.rim, lighting.ambient)
     }
 }
+
+import GAWPData
+
+extension Camera {
+    /// Frames the camera on a selection, as `look at X` means.
+    ///
+    /// EXTRACTED RATHER THAN COPIED. The CLI had this inline, and the app had
+    /// nothing — so `look at the ligand` worked in a script and **did nothing
+    /// in the viewport**, silently, which is the failure `INTERFACE.md` §0
+    /// lists as PyMOL tell 7. In an interactive viewer it is also one of the
+    /// most natural things a user types.
+    ///
+    /// A second copy in the app would have been the other failure this
+    /// codebase already records: *"This was a second implementation of
+    /// `SceneRenderer.build`, and the two drifted exactly as two
+    /// implementations do."* A script and the viewport disagreeing about
+    /// where `look at the ligand` points is a figure that cannot be
+    /// reproduced from its own script.
+    ///
+    /// The 4 Å padding is the CLI's, kept verbatim: it is what stops a
+    /// tightly-framed ligand touching the edge of the figure.
+    public mutating func frame(on atoms: [Int], in s: Structure) -> (
+        centre: SIMD3<Float>, radius: Float)? {
+        var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+        var any = false
+        for i in atoms where i >= 0 && i < s.atomCount {
+            let p = SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
+            lo = simd_min(lo, p); hi = simd_max(hi, p)
+            any = true
+        }
+        guard any else { return nil }
+        let centre = (lo + hi) * 0.5
+        let radius = simd_length(hi - lo) * 0.5 + 4
+        frame(centre: centre, radius: radius)
+        return (centre, radius)
+    }
+}

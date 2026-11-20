@@ -129,6 +129,16 @@ fi
 #
 # App Review rejects an app with no icon, and a tester sees an unfinished
 # program, so the quiet version of this failure is the expensive one.
+# STYLE SHEETS SHIP WITH THE APP, or `use the Elora style` cannot work from
+# it: a shipped app's working directory is `/`, and `StyleSheetStore` searches
+# the working directory first and the bundle second. LocateTests records the
+# same failure for fixtures — "it loaded nothing unless launched from the
+# project root".
+if [ -d styles ]; then
+  mkdir -p "$APP/Contents/Resources/styles"
+  cp styles/*.json "$APP/Contents/Resources/styles/" 2>/dev/null || true
+fi
+
 for required in resources/PrivacyInfo.xcprivacy resources/AppIcon.icns; do
   if [ ! -f "$required" ]; then
     echo "error: $required is missing; Info.plist declares it" >&2

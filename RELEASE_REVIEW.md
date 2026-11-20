@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,194 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,197 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an
@@ -889,6 +889,36 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 ---
 
 ## 6. Also outstanding
+
+### v1.1 scope — six of seven built, 2026-11-20
+
+| # | item | state |
+|---|---|---|
+| 1 | Colour-blind simulation | **built** — `--simulate` for a file check, and `STYLE.md` §9's live toggle, agreeing to 3/255 |
+| 2 | Style sheets | **built** — `use the Elora style`, the twentieth verb |
+| 3 | Timeline / Sheet | **built** — both were complete behind gates nothing opened |
+| 4 | Quality rendering and raytracing | rendering **built**; raytracing **needs a decision** |
+| 5 | molart styles | **needs a decision** |
+| 6 | Render quality | **built** — cartoons rebuilt from ButtFold's algorithm |
+| 7 | Monochrome not the default | **built** — rainbow N→C, plus two palette bugs |
+
+The app runs every committed structure class at ~60 fps, from 660 atoms to
+6VXX's 23,694, GPU 0.10–0.22 ms against §2's 8.3 ms budget.
+
+**What the two open items actually need, stated once:**
+
+- **Raytracing.** Tier C is real and measured — 0.89 s for 3,543 atoms at 256
+  samples × 4 bounces — but reachable only through a `--trace` CLI flag, not
+  from `export` in a script. Wiring it to the live viewport would make the
+  preview look *better than the figure the script exports*, which is a lie
+  about the figure. Fixing that properly means deciding how ray tracing is
+  requested in the grammar, and none of the twenty verbs covers it. Unlike
+  `use`, no spec names a syntax for it, so it is not a build task.
+- **molart.** This review already states the question: an artist style that
+  **moves atoms** must declare itself in the script and the stamp, or be
+  refused. The fifteen presets are "roughly fifteen new presets on existing
+  machinery", but deciding that first is what "avoids a style that is
+  beautiful and quietly dishonest".
 
 ### App Store readiness — what the build now does, and what needs Marc
 

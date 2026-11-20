@@ -902,19 +902,12 @@ func executeScript(_ script: Script, to outPath: String,
     }).last, let object = target.object, let s = loaded {
         let engine = SelectionEngine(structure: s)
         if let sel = try? engine.resolve(object), sel.count > 0 {
-            var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
-            var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
-            for i in sel.atomIndices {
-                let p = SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
-                lo = simd_min(lo, p); hi = simd_max(hi, p)
-            }
-            let centre = (lo + hi) * 0.5
-            // A margin, because a ligand framed to its own bounding box
-            // touches the edge of the figure and reads as cropped. 4 Å is
-            // about one water shell, which is also what a reader needs to see
-            // to judge contacts.
-            let radius = simd_length(hi - lo) * 0.5 + 4
-            camera.frame(centre: centre, radius: radius)
+            // THROUGH THE SHARED FRAMING, so a script and the viewport
+            // cannot disagree about where `look at the ligand` points. The
+            // app had no `lookAt` handling at all until this was extracted —
+            // the statement worked in a script and did nothing on screen.
+            guard let (centre, radius) = camera.frame(
+                on: Array(sel.atomIndices), in: s) else { return }
             print("look at   \(object.text) · "
                   + String(format: "centre %.1f %.1f %.1f, radius %.1f Å",
                            centre.x, centre.y, centre.z, radius))

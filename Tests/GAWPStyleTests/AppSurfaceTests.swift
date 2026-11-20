@@ -641,6 +641,89 @@ struct StructureLoadingTests {
                 "\(direct) direct loader calls bypass the command layer")
     }
 
+    /// A STATEMENT THAT CHANGES NOTHING SAYS SO.
+    ///
+    /// `SceneState.apply` records every line and then switches on the verb,
+    /// so a verb it does not handle is recorded and does nothing — in
+    /// silence. `INTERFACE.md` §0 lists that as PyMOL tell 7, and the CLI
+    /// already refuses to do it: *"not applied — a still figure cannot
+    /// spin"*, *"NOT RUN — v1 computes SASA…"*. The app said nothing at all.
+    ///
+    /// `use` and `lookAt` were found that way, one at a time. This asserts
+    /// the **class** is covered rather than those two instances: a verb added
+    /// later that the app cannot run announces itself the first time anyone
+    /// types it, instead of waiting to be noticed by someone asking the right
+    /// question about a bundle.
+    @Test("the app says when a statement changes nothing")
+    func unrunVerbsAreReported() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("runnableVerbs"),
+                "the app has no list of what it can run")
+        #expect(src.contains("is not applied in the "),
+                "the app does not report a statement it cannot run")
+        // The list is a set of Verb cases, so a new verb is absent from it by
+        // default — silence has to be chosen, not inherited.
+        #expect(src.contains("Set<Verb>"),
+                "the runnable list is not typed against the verb enum")
+    }
+
+    /// `look at X` MOVES THE CAMERA IN THE APP, not only in a script.
+    ///
+    /// It worked in the CLI and did nothing in the viewport — silently.
+    /// In an interactive viewer that is worse than in a batch tool, because
+    /// `look at the ligand` is among the most natural things a user types,
+    /// and a camera that does not move reads as a broken program.
+    ///
+    /// Found by asking of every verb the question that caught `use`: can the
+    /// app run what the CLI runs? `CommandLayer` handles eight of twenty.
+    ///
+    /// The framing is `Camera.frame(on:in:)`, extracted from the CLI rather
+    /// than reimplemented — a script and the viewport disagreeing about where
+    /// `look at the ligand` points is a figure that cannot be reproduced from
+    /// its own script. Both paths report centre 10.6 9.3 1.5, radius 12.5 Å
+    /// for 1ATP's ligand.
+    @Test("the app runs look-at, through the shared framing")
+    func lookAtReachesTheApp() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("st.verb == .lookAt"),
+                "the app ignores `look at`; the camera will not move")
+        #expect(src.contains("camera.frame(on:"),
+                "the app frames by its own arithmetic, not the shared one")
+        // And the CLI uses the same one, so they cannot drift.
+        let cli = try AppSurfaceTests.code(
+            at: "Sources/gawp-cli/ExecuteScript.swift")
+        #expect(cli.contains("camera.frame(\n                on:")
+                || cli.contains("camera.frame(on:"),
+                "the CLI kept its own framing; the two will drift")
+    }
+
+    /// A VERB THE APP CANNOT RUN IS A SILENT NO-OP.
+    ///
+    /// `use the Elora style` shipped, worked in the CLI, and in the app
+    /// **parsed and did nothing** — silently, which `INTERFACE.md` §0 lists
+    /// as PyMOL tell 7 and which this session spent a day finding elsewhere.
+    /// Found in my own new feature, an hour after shipping it, by asking
+    /// whether `styles/` reaches the bundle.
+    ///
+    /// And the bundle matters: a shipped app's working directory is `/`, so
+    /// a sheet found by searching the working directory alone is a sheet only
+    /// a developer can use. `LocateTests` records the identical failure for
+    /// fixtures — *"it loaded nothing unless launched from the project
+    /// root"*.
+    @Test("the app runs the style-sheet verb, and finds sheets in the bundle")
+    func styleSheetsReachTheApp() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("StyleSheetStore"),
+                "the app cannot resolve a style sheet; `use` is a no-op")
+        let why = "the app searches only the working directory, which is "
+            + "/ for a shipped app"
+        #expect(src.contains("bundle: Bundle.main.resourceURL"), "\(why)")
+        // And the bundle actually carries them.
+        let script = try AppSurfaceTests.code(at: "scripts/bundle.sh")
+        #expect(script.contains("Resources/styles"),
+                "style sheets are not shipped; `use` cannot work from the app")
+    }
+
     /// THE COLOUR-BLINDNESS SIMULATION IS A LENS, NEVER A FIGURE.
     ///
     /// `STYLE.md` §9 asks for a toggle, and a toggle that leaked into an
