@@ -249,7 +249,17 @@ check 4.15 "a cartoon does not suppress a stick selection" \
   "sidechains within 4.5 Å of ATP → 101 atoms" \
   $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15d.png"
 
-check 4.15 "the §7 demo script produces a figure" "wrote" \
+# `wrote` AGAIN — the same pattern as 4.14, in a second check. Every
+# successful export prints it, so this asserted only that the command did not
+# crash. "Produces a figure" means a raster at the preset's size carrying the
+# spec stamp, and the `wrote` line states all three.
+#
+# Found by a sharper instrument than reading: each flagged pattern was grepped
+# against the output of an UNRELATED plain cartoon export. Of eighteen, only
+# two appeared there — this one and 4.3's `cartoon`. The other sixteen are
+# specific to their features after all, which reading by eye had not settled.
+check 4.15 "the §7 demo script produces a figure" \
+  "1051×788 at 300 dpi · png · spec 0.1" \
   $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15.png"
 check 4.15 "figure owns its background" "ground    white" \
   $G run fixtures/figure3.gawp --export nature-single --out "$T/4_15b.png"
@@ -351,7 +361,13 @@ check 4.3  "a slice says how much is inside the map" "inside the map" \
 # THE MODEL SURVIVES. My first version injected the map into `surfaceKeys`,
 # which made it non-empty and SUPPRESSED THE CARTOON — the contour replaced
 # the model instead of joining it. A density figure is both.
-check 4.3  "the cartoon survives a map contour" "cartoon" \
+# `cartoon` is printed by ANY cartoon render, so it could not prove the
+# cartoon survived the CONTOUR — which is the entire bug recorded above, where
+# the contour replaced the model instead of joining it. The renderer reports
+# the composite directly, so the check now asserts that: a figure where the
+# mesh replaced the model cannot print this line.
+check 4.3  "the cartoon survives a map contour" \
+  "the map composited over the model" \
   $G run "$T/iso.gawp" --export nature-single --out "$T/iso2.png"
 
 # And `gawp-cli map` answers what a contour resolves to without a figure.

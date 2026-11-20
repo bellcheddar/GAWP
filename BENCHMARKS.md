@@ -10610,3 +10610,47 @@ samples, `class local`→`class remote`) and the audits re-run:
 All five fail when the expected value moves. **Ten of the thirteen flagged
 checks are now load-bearing, and five of those have been watched to fail.**
 63 + 82 checks green, `ci.sh` green.
+
+## 2026-11-19 — A sharper instrument than reading the patterns
+
+Having tightened ten checks, I re-scanned and got **eighteen** flagged as
+short-or-bare patterns. Reading them by eye did not settle which were real:
+`REFUSED`, `FWT/PHWT`, `COMPUTATION` and `Kyte` look specific; `favoured`,
+`unobserved`, `bounces`, `templates` and `transitions` look generic but might
+each be printed only by their own feature.
+
+So I stopped reading and built the discriminator the question actually asks
+for: **does the pattern appear in output that LACKS the feature?** One plain
+cartoon export, no maps, no annotations, no connectors — then grep all
+eighteen patterns against it.
+
+```
+WEAK  'wrote'   — present without the feature
+WEAK  'cartoon' — present without the feature
+```
+
+**Two of eighteen.** The other sixteen are specific to their features after
+all, which no amount of squinting would have established. The two:
+
+- **4.15 `wrote` — the same pattern as 4.14, in a second check.** Every
+  successful export prints it, so the check asserted only that the command did
+  not crash. "Produces a figure" means a raster at the preset's size carrying
+  the spec stamp, and the `wrote` line states all three:
+  `1051×788 at 300 dpi · png · spec 0.1`.
+- **4.3 `cartoon`** — printed by any cartoon render, so it could not prove the
+  cartoon survived the *contour*. That is the entire bug its own comment
+  records: the contour replaced the model instead of joining it. The renderer
+  reports `the map composited over the model, 127933 pixels — 45% so the
+  contour does not hide it`, so the check now asserts the composite. A figure
+  where the mesh replaced the model cannot print that line.
+
+Both perturbed and watched to fail (`788`→`789`, `over the model`→`over the
+cartoon`): 80 passed, 2 failed. **All thirteen originally flagged checks are
+now load-bearing, seven of them watched to fail.** 63 + 82 green, `ci.sh`
+green, 1,114 tests.
+
+The lesson is not about audit patterns. Twice today I judged a check by reading
+it and was wrong in both directions — I called `3.1`'s `100` weak and it was,
+but I would have cleared `favoured` and `bounces` as weak too, and they are
+fine. **The question "could this pass without the feature?" has an experiment,
+and the experiment is cheaper than the argument.**
