@@ -515,12 +515,13 @@ public final class ImpostorRenderer {
                        /// Forwarded to every accumulated sample, or the
                        /// material would apply to none of them — this
                        /// overload is the one every figure export uses.
-                       material: Material = .matte) throws -> Frame {
+                       material: Material = .matte,
+                       lighting: Lighting = .threePoint) throws -> Frame {
         guard samples > 1 else {
             return try render(geometry: geometry, bonds: bonds, ribbon: ribbon,
                               instances: instances, camera: camera,
                               width: width, height: height, clear: clear,
-                              material: material)
+                              material: material, lighting: lighting)
         }
         var sum = [Float](repeating: 0, count: width * height * 4)
         var first: Frame?
@@ -530,7 +531,8 @@ public final class ImpostorRenderer {
             let f = try render(geometry: geometry, bonds: bonds,
                                ribbon: ribbon, instances: instances,
                                camera: camera, width: width, height: height,
-                               clear: clear, jitter: j, material: material)
+                               clear: clear, jitter: j, material: material,
+                               lighting: lighting)
             for k in 0..<min(sum.count, f.colour.count) {
                 sum[k] += Float(f.colour[k])
             }
@@ -560,7 +562,11 @@ public final class ImpostorRenderer {
                        /// carries 0.05 specular — so a caller that says
                        /// nothing gets the figure it got before, give or take
                        /// a highlight too faint to see.
-                       material: Material = .matte)
+                       material: Material = .matte,
+                       /// §6's named light rig. `three point` is §6's own
+                       /// default, so a caller that says nothing gets what
+                       /// the spec says it should.
+                       lighting: Lighting = .threePoint)
         throws -> Frame {
         let appearance = TierAAppearance(approximating: material)
         let colourTex = try texture(Self.colourFormat, width, height,
@@ -602,7 +608,8 @@ public final class ImpostorRenderer {
                                       atomCount: geometry.atomCount,
                                       instanceCount: instanceCount,
                                       jitter: jitter,
-                                      material: appearance)
+                                      material: appearance,
+                                      lighting: lighting)
 
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {

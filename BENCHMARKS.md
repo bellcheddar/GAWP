@@ -9970,3 +9970,58 @@ producer is a type with no caller at the finest grain the codebase has, and
 the instrument that found nine Phase 4 tasks cannot see it.
 
 1,107 tests green; `ci.sh` green; 77 Phase 4 and 52 Phase 1–3 checks.
+
+## 2026-11-19 — A decision log is not evidence
+
+Running every fixture through the default path found nothing — eleven figures,
+no complaints. So I read STYLE.md's own decision log instead, and found this:
+
+> *Lighting presets are built and reachable … implemented as a view-space
+> light rig and reached through `--lighting`.*
+
+I had told Marc, an hour earlier, that lighting was out of scope with style
+sheets. **The log said otherwise, so I tested the log.**
+
+```
+run --lighting flat     → identical pixels
+run --lighting rim      → identical pixels
+run --lighting dramatic → identical pixels
+```
+
+True of `gawp-cli raymarch`, which honours all five. False of the figure path
+every user takes. `Lighting.intensities` and `.ambient` have carried the
+numbers since task 4.14 and the three shaders every figure uses had one
+hard-coded `0.25 + 0.75 * diffuse`.
+
+**A decision log records what was decided. It is not evidence of what was
+built** — and this one had been read by me, today, as though it were.
+
+Wired through now, with the rig in the camera uniform and the intensities on
+the export line: `flat` is key 0.6 / fill 0.6 / rim 0.0, and `ambient only`
+is key 0.0 — no directional light at all, which is what the name says.
+
+#### And `--lighting flat --out x.png` wrote a file called `flat`
+
+Six subcommands extracted their positionals with
+`rest.filter { !$0.hasPrefix("--") }` — **which strips the flags and keeps
+their values.** So the raymarch output path was "flat", `--out` was ignored,
+and three junk files named after lighting presets appeared in the repository
+root. Nothing errored.
+
+That bug was also *masking* the working feature: the reason I first measured
+raymarch as unaffected by lighting was that all three runs had written to
+different files than the ones I compared.
+
+One `positionals(_:)` function now serves all six call sites, with a
+`valueFlags` set beside the existing `knownFlags`. Fixing one site and leaving
+five is how this would have come back.
+
+#### The uniform guard earned its keep twice in one afternoon
+
+Adding `material` broke it; adding `lighting` broke it again — both times
+immediately and with the exact size. Its field list is no longer hand-typed:
+it parses `CameraUniforms`'s own `public var` declarations, so **the Swift
+struct is the single source** and a field added there is checked in all three
+Metal copies without anyone remembering to add it.
+
+1,107 tests green; `ci.sh` green; 80 Phase 4 and 52 Phase 1–3 checks.

@@ -1005,12 +1005,34 @@ func executeScript(_ script: Script, to outPath: String,
               + (a.posterise ? ", posterised" : ""))
     }
 
+    // §6'S LIGHT RIG ON THE FIGURE PATH.
+    //
+    // STYLE.md's decision log says the five presets are "reached through
+    // `--lighting`" — true of `gawp-cli raymarch` and false here, where every
+    // figure is made. §14 also records that the SENTENCE form is
+    // unspecified, so the flag is the only way to say it and the default is
+    // §6's own `three point`.
+    let lightingName = flagValue("--lighting") ?? "three point"
+    guard let figureLighting = Lighting(rawValue: lightingName) else {
+        let names = Lighting.allCases.map(\.rawValue).joined(separator: ", ")
+        print("unknown lighting '\(lightingName)'; §6 names: \(names)",
+              to: &stdErr)
+        exit(2)
+    }
+    if figureLighting != .threePoint {
+        let i = figureLighting.intensities
+        print("lighting  \(figureLighting.rawValue) — key \(i.key), "
+              + "fill \(i.fill), rim \(i.rim), ambient "
+              + "\(figureLighting.ambient)")
+    }
+
     var frame = try renderer.render(
         geometry: state.geometry, bonds: state.bonds, ribbon: state.ribbon,
         instances: state.instances, camera: camera,
         width: plan.pixelWidth, height: height,
         clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
-        samples: samples, material: figureMaterial)
+        samples: samples, material: figureMaterial,
+        lighting: figureLighting)
 
     // THE MAP CONTOUR, COMPOSITED OVER THE MODEL.
     //

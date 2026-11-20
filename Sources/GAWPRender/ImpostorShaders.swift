@@ -34,7 +34,8 @@ public enum ImpostorShaders {
         float4   viewport;      // w, h, 1/w, 1/h
         float4   depthParams;   // near, far, orthographic, unused
         float4   instancing;    // atomCount, instanceCount, unused, unused
-        float4   material;      // specExponent, specStrength, posterise, unused
+        float4   material;      // specExponent, specStrength, posterise, _
+        float4   lighting;      // key, fill, rim, ambient
     };
 
     struct ImpostorOut {
@@ -226,7 +227,17 @@ public enum ImpostorShaders {
         // moves while `glossy` and `metallic` become genuinely different.
         float3 light = normalize(float3(0.3, 0.5, 1.0));
         float diffuse = max(dot(normal, light), 0.0);
-        float3 lit = base.rgb * (0.25 + 0.75 * diffuse);
+        // §6'S LIGHT RIG, not a hard-coded 0.25/0.75.
+        //
+        // `Lighting.intensities` and `.ambient` have carried these numbers
+        // since task 4.14 and nothing read them, so all five presets
+        // rendered byte-identically — while STYLE.md's decision log said
+        // they were "implemented as a view-space light rig and reached
+        // through --lighting". True of `gawp-cli raymarch`, false of every
+        // figure.
+        float amb = cam.lighting.w;
+        float key = cam.lighting.x;
+        float3 lit = base.rgb * (amb + key * diffuse);
 
         // Blinn–Phong, on the half-vector, because the view direction is
         // already to hand in view space: `dir` is the eye ray.

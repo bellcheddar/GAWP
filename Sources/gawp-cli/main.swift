@@ -48,6 +48,43 @@ let knownFlags: Set<String> = [
     "--trace", "--verbose", "--version", "--width",
 ]
 
+/// Flags that take a VALUE, as opposed to the boolean ones.
+///
+/// Needed because six subcommands extracted their positional arguments with
+/// `rest.filter { !$0.hasPrefix("--") }` — which strips the flags and keeps
+/// their values. So `gawp-cli raymarch in.cif --lighting flat --out x.png`
+/// took "flat" as the output path and wrote a file called `flat` into the
+/// repository root, while `--out` was ignored entirely.
+///
+/// The symptom was a figure that did not appear where it was asked for and
+/// three junk files named after lighting presets. Nothing errored.
+let valueFlags: Set<String> = [
+    "--ao", "--bounces", "--comment", "--dpi", "--endpoint", "--export",
+    "--frametest", "--grid", "--ground", "--lighting", "--limit",
+    "--material", "--max-findings", "--model", "--out", "--preset",
+    "--probe", "--resolution", "--sample", "--samples", "--seed",
+    "--sigma", "--width",
+]
+
+/// The positional arguments, with flags AND their values removed.
+///
+/// One function, used by every subcommand that needs positionals, so the six
+/// copies of the flawed filter cannot drift apart — or be fixed one at a
+/// time, which is how five of them would have stayed broken.
+func positionals(_ args: [String]) -> [String] {
+    var out: [String] = []
+    var skip = false
+    for a in args {
+        if skip { skip = false; continue }
+        if a.hasPrefix("--") {
+            skip = valueFlags.contains(a)
+            continue
+        }
+        out.append(a)
+    }
+    return out
+}
+
 /// Refuses an unrecognised `--flag` rather than ignoring it.
 @MainActor
 func checkFlags() {
@@ -1049,7 +1086,7 @@ do {
         // TASK 4.5 — an omit difference map with automatic signed contours.
         // The canonical reason to look at one: leave the ligand out of the
         // calculation and positive density appears exactly where it sits.
-        let oargs = rest.filter { !$0.hasPrefix("--") }
+        let oargs = positionals(rest)
         guard oargs.count >= 2 else {
             print("usage: gawp-cli omit <structure.cif> <out.png> "
                   + "[--sigma <n>]", to: &stdErr)
@@ -1120,7 +1157,7 @@ do {
         // TASK 4.3. A raymarched isosurface over a density volume, with the
         // contour as a UNIFORM — so a slider costs one shader parameter and
         // not a rebuild, which is the task's whole acceptance criterion.
-        let dargs = rest.filter { !$0.hasPrefix("--") }
+        let dargs = positionals(rest)
         guard dargs.count >= 2 else {
             print("usage: gawp-cli density <structure.cif> <out.png> "
                   + "[--sigma <n>] [--resolution <A>]", to: &stdErr)
@@ -1175,7 +1212,7 @@ do {
         // TIER C. Traced through Metal RT custom intersection functions over
         // the same analytic spheres tier A draws — §1's "one geometry, two
         // renderers" — and accumulated by the same means tier B settles with.
-        let pargs = rest.filter { !$0.hasPrefix("--") }
+        let pargs = positionals(rest)
         guard pargs.count >= 2 else {
             print("usage: gawp-cli pathtrace <structure.cif> <out.png> "
                   + "[--samples <n>] [--bounces <n>]", to: &stdErr)
@@ -1234,7 +1271,7 @@ do {
         // Renders a surface through TASK 4.1's raymarcher rather than the
         // mesher, so the interactive path can be looked at rather than only
         // measured. `--ao <n>` adds tier C's secondary rays.
-        let qargs = rest.filter { !$0.hasPrefix("--") }
+        let qargs = positionals(rest)
         guard qargs.count >= 2 else {
             print("usage: gawp-cli raymarch <structure.cif> <out.png> "
                   + "[--ao <rays>] [--samples <n>]", to: &stdErr)
@@ -1313,7 +1350,7 @@ do {
         // was a correctly-reasoned intention. G4's side-by-side comparison
         // against PyMOL is what made that visible: GAWP could describe the
         // figure it would make and could not make one.
-        let rargs = rest.filter { !$0.hasPrefix("--") }
+        let rargs = positionals(rest)
         guard rargs.count >= 2 else {
             print("usage: gawp-cli render <structure.cif> <out.png> "
                   + "[\"<statement>\"] [--preset <name>]", to: &stdErr)
@@ -1339,7 +1376,7 @@ do {
         // A silently dropped statement is the exact shape R2 forbids: the
         // command succeeded, printed a figure, and the script said something
         // the image did not.
-        let extra = rargs.dropFirst(3).filter { !$0.hasPrefix("--") }
+        let extra = positionals(Array(rargs.dropFirst(3)))
         if !extra.isEmpty {
             print("""
                 render takes ONE statement and was given \(extra.count + 1).

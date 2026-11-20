@@ -161,6 +161,7 @@ public enum RibbonShaders {
         // struct rather than a misaligned one. A field added anywhere else
         // would have corrupted every matrix after it.
         float4   material;      // specExponent, specStrength, posterise, _
+        float4   lighting;      // key, fill, rim, ambient
     };
 
     struct RibbonVertex {
@@ -249,7 +250,17 @@ public enum RibbonShaders {
         float3 n = in.normalView;
         float3 light = normalize(float3(0.3, 0.5, 1.0));
         float diffuse = abs(dot(n, light));
-        float3 lit = base.rgb * (0.25 + 0.75 * diffuse);
+        // §6'S LIGHT RIG, not a hard-coded 0.25/0.75.
+        //
+        // `Lighting.intensities` and `.ambient` have carried these numbers
+        // since task 4.14 and nothing read them, so all five presets
+        // rendered byte-identically — while STYLE.md's decision log said
+        // they were "implemented as a view-space light rig and reached
+        // through --lighting". True of `gawp-cli raymarch`, false of every
+        // figure.
+        float amb = cam.lighting.w;
+        float key = cam.lighting.x;
+        float3 lit = base.rgb * (amb + key * diffuse);
 
         // §6'S MATERIAL ON THE CARTOON, which is §6's own example:
         // `show the protein as cartoon in waxy deep blue`. Materials reached

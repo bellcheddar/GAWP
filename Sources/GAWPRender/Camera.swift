@@ -299,12 +299,24 @@ public struct CameraUniforms: Sendable, Equatable {
     /// comment asserting behaviour the code does not have is worse than no
     /// comment, because it stops the next reader checking.
     public var material: SIMD4<Float>
+    /// (key, fill, rim, ambient) — §6's named light rig.
+    ///
+    /// STYLE.md's own decision log says the five presets are "implemented as
+    /// a view-space light rig and reached through `--lighting`". That was
+    /// true of `gawp-cli raymarch` and false of the figure path every user
+    /// takes: `run --lighting flat` rendered byte-identically to the default,
+    /// because the three shaders every figure uses had one hard-coded light.
+    ///
+    /// `Lighting.intensities` and `Lighting.ambient` have carried the numbers
+    /// since the materials work in task 4.14. Nothing read them here.
+    public var lighting: SIMD4<Float>
 
     public init(camera: Camera, width: Int, height: Int,
                 atomCount: Int = 0, instanceCount: Int = 1,
                 jitter: SIMD2<Float> = .zero,
                 material: TierAAppearance
-                    = TierAAppearance(approximating: .matte)) {
+                    = TierAAppearance(approximating: .matte),
+                lighting: Lighting = .threePoint) {
         let aspect = Float(width) / Float(max(height, 1))
         // The jitter reaches the shaders through BOTH matrices or the impostor
         // quads land on the jittered projection while their depths come from
@@ -324,5 +336,7 @@ public struct CameraUniforms: Sendable, Equatable {
         self.material = SIMD4(material.specularExponent,
                               material.specularStrength,
                               material.posterise ? 1 : 0, 0)
+        let i = lighting.intensities
+        self.lighting = SIMD4(i.key, i.fill, i.rim, lighting.ambient)
     }
 }

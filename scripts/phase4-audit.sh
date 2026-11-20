@@ -407,6 +407,32 @@ for pair in "rcsb 1ubq" "ccd GOL" "sifts 2rh1" "afdb P00000"; do
   fi
 done
 
+# §6's LIGHT RIG. STYLE.md's own decision log says the five presets are
+# "implemented as a view-space light rig and reached through --lighting" — true
+# of `gawp-cli raymarch` and false of the figure path every user takes, where
+# all five rendered byte-identically. Lighting.intensities had carried the
+# numbers since task 4.14 and no shader read them.
+cat > "$T/lit.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+export at 1200x900 as png
+S
+check 4.14 "a lighting preset reaches the figure" "key 0.6, fill 0.6" \
+  $G run "$T/lit.gawp" --export nature-single --lighting flat --out "$T/lit.png"
+
+# AND `ambient only` MEANS WHAT IT SAYS: no directional light at all.
+check 4.14 "ambient only has no key light" "key 0.0" \
+  $G run "$T/lit.gawp" --export nature-single --lighting "ambient only" \
+  --out "$T/lit2.png"
+
+# A FLAG'S VALUE IS NOT A POSITIONAL. Six subcommands extracted positionals
+# with `filter { !hasPrefix("--") }`, which strips flags and KEEPS their
+# values — so `raymarch in.cif --lighting flat --out x.png` took "flat" as the
+# output path and wrote a file called `flat` into the repository root.
+check 4.1  "a flag value is not taken as the output path" "$T/rm.png" \
+  $G raymarch fixtures/cif/1crn.cif "$T/rm.png" --lighting flat
+
 # §6's MATERIALS. All seven rendered byte-identically: the modifier parsed,
 # SceneState.materials recorded it, TierAAppearance mapped it, SurfaceRaymarch
 # read it — and the three shaders every figure uses took a fixed Lambert. §6's

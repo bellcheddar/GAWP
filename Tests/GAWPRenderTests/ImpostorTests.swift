@@ -348,12 +348,13 @@ struct CameraTests {
     /// field being added on one side only, and it has already done so once:
     /// adding `instancing` for task 2.5 broke it immediately.
     @Test("the uniform struct matches what the shaders declare")
-    func uniformLayout() {
+    func uniformLayout() throws {
         // viewProjection, view, projection (3 × float4x4 = 192)
-        // + eye, viewport, depthParams, instancing, material (5 × float4 = 80).
-        let matrices = 3 * 64, vectors = 5 * 16
+        // + eye, viewport, depthParams, instancing, material, lighting
+        // (6 × float4 = 96).
+        let matrices = 3 * 64, vectors = 6 * 16
         #expect(MemoryLayout<CameraUniforms>.size == matrices + vectors)
-        #expect(MemoryLayout<CameraUniforms>.size == 272)
+        #expect(MemoryLayout<CameraUniforms>.size == 288)
         #expect(MemoryLayout<CameraUniforms>.stride % 16 == 0)
 
         // EVERY FIELD, IN EVERY SOURCE — not just the newest one.
@@ -369,8 +370,34 @@ struct CameraTests {
         // need updating per field — which is the point, since the version
         // that needed updating was the version that silently stopped
         // guarding.
-        let fields = ["viewProjection", "view", "projection", "eye",
-                      "viewport", "depthParams", "instancing", "material"]
+        // READ FROM THE SWIFT STRUCT, not typed out.
+        //
+        // The list was hand-maintained, so adding `lighting` meant editing
+        // it — and the version before that, which checked only
+        // `instancing`, had silently stopped guarding. Deriving it from
+        // `Camera.swift`'s own `public var` declarations makes the Swift
+        // struct the single source: a field added there is checked in all
+        // three Metal copies without anybody remembering to add it here.
+        let cameraSource = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/GAWPRender/Camera.swift"),
+            encoding: .utf8)
+        var fields: [String] = []
+        var inUniforms = false
+        for line in cameraSource.split(separator: "\n") {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            if t.hasPrefix("public struct CameraUniforms") { inUniforms = true }
+            else if inUniforms, t.hasPrefix("public init") { break }
+            else if inUniforms, t.hasPrefix("public var "),
+                    let name = t.dropFirst("public var ".count)
+                        .split(separator: ":").first {
+                fields.append(String(name))
+            }
+        }
+        #expect(fields.count == 6 + 3,
+                "parsed \(fields.count) fields from CameraUniforms: \(fields)")
         for (name, source) in [("ImpostorShaders", ImpostorShaders.source),
                                ("CylinderShaders", CylinderShaders.source),
                                ("RibbonShaders", RibbonShaders.source)] {
