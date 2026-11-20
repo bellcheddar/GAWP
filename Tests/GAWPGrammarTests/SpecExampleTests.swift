@@ -110,7 +110,11 @@ struct SpecExampleTests {
     @Test("the extractor finds the spec's examples")
     func extractorWorks() throws {
         let found = Self.examples()
-        #expect(found.count >= 30,
+        // THIRTY-NINE, MEASURED — and I wrote `>= 30` yesterday, which is
+        // the same defect I had just finished diagnosing elsewhere: a floor
+        // set well below the real number passes while most of what it guards
+        // is gone. Nine examples could have stopped being extracted.
+        #expect(found.count >= 39,
                 "found only \(found.count) backticked examples across the spec")
     }
 

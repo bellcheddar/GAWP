@@ -104,7 +104,7 @@ struct ExportTests {
         #expect(JournalPreset.natureSingle.pixelWidth() == 1051,
                 "\(JournalPreset.natureSingle.pixelWidth())")
         // §8's shipping set is ten names; every one has a real width.
-        #expect(JournalPreset.allCases.count >= 10)
+        #expect(JournalPreset.allCases.count >= 12)
         for p in JournalPreset.allCases {
             #expect(p.widthMillimetres > 0, "\(p.rawValue) has no width")
             #expect(p.minimumDPI >= 150, "\(p.rawValue)")

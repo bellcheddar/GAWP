@@ -78,7 +78,11 @@ struct NamedMaterialTests {
             seen.insert("\(a.specularExponent)/\(a.specularStrength)"
                         + "/\(a.posterise)/\(a.transparency)")
         }
-        #expect(seen.count >= 6,
+        // SEVEN, MEASURED. The floor was `>= 6` in a test whose own message
+        // says "7 materials" — so two materials could have collapsed to the
+        // same tier-A appearance and this would still have passed. All seven
+        // are distinct, so the floor is seven.
+        #expect(seen.count >= 7,
                 "\(seen.count) distinct appearances for 7 materials")
         // Toon is the one that posterises; nothing else may.
         let posterising = Material.allCases.filter {

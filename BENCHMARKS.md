@@ -11167,3 +11167,46 @@ had been correct when written, against four fixtures.
 
 1,129 tests green, 67 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-20 — A floor set well below the real number
+
+Raising the fixture floor from `>= 4` to the committed eleven named a shape I
+had not been looking for, so I swept every count floor in the suite. **Six
+were loose**, each measured by probing the assertion itself — raise the floor
+until it fails and read the number out of its own message.
+
+| guard | floor was | real value | could have vanished |
+|---|---|---|---|
+| `GroundedTests` fixtures | `>= 4` | **11** | 7 fixtures |
+| `MaterialTests` distinct appearances | `>= 6` | **7** | 1 material's identity |
+| `AutomatonTests` states | `>= 6` | **8** | 2 states |
+| `AutomatonTests` transitions | `> 100` | **409** | three quarters of them |
+| `ExportTests` journal presets | `>= 10` | **12** | 2 presets |
+| `AcceptanceCoverageTests` BUILD tasks | `>= 60` | **65** | 5 tasks |
+| `SpecExampleTests` spec examples | `>= 30` | **39** | 9 examples |
+
+Two are worth naming.
+
+**`MaterialTests`** asserted `seen.count >= 6` with the message *"\(seen.count)
+distinct appearances for 7 materials"*. The test knew there were seven and
+accepted six — so two materials collapsing to the same tier-A appearance would
+have passed, which is **precisely the bug this project spent a day on**: all
+seven materials rendering identically, found because an audit pattern grepped
+a word every export prints. The guard that should have caught the recurrence
+had a one-material hole in it.
+
+**`AcceptanceCoverageTests`** asserted `tasks.count >= 60` against BUILD.md's
+65. Its entire job is that no task goes unwatched, and five tasks could have
+been dropped from the table while it reported success.
+
+And `SpecExampleTests`' `>= 30` against 39 is mine, written yesterday — **the
+same defect I had just finished diagnosing elsewhere in the same session.**
+Diagnosing a shape and then not applying it to my own next commit is a
+distinct failure from not knowing the shape.
+
+All now floors at the measured value, so growth is fine and loss fails.
+Watched to fail earlier by hiding `1bna.cif`: `only 10 fixtures described; 11
+are committed`.
+
+1,129 tests green, 67 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.

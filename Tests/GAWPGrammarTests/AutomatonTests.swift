@@ -10,8 +10,13 @@ struct AutomatonTests {
     @Test("the automaton builds with states and transitions")
     func builds() {
         let a = Automaton.build()
-        #expect(a.states.count >= 6)
-        #expect(a.states.reduce(0) { $0 + $1.transitions.count } > 100)
+        // MEASURED: `gawp-cli automaton` prints `8 states, 409 transitions`.
+        // The floors were `>= 6` and `> 100`, so two states and three
+        // quarters of the transitions could have vanished unnoticed. Floors
+        // rather than equalities, so a grammar addition grows them.
+        let transitions = a.states.reduce(0) { $0 + $1.transitions.count }
+        #expect(a.states.count >= 8, "states=\(a.states.count)")
+        #expect(transitions >= 409, "transitions=\(transitions)")
         #expect(a.version == GAWPGrammar.specVersion)
     }
 

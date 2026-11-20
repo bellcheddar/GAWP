@@ -101,7 +101,10 @@ struct AcceptanceCoverageTests {
     @Test("no task is left with nothing watching it")
     func everyTaskHasACover() throws {
         let tasks = try Self.allTaskNumbers()
-        #expect(tasks.count >= 60, "parsed only \(tasks.count) tasks")
+        // BUILD.md states 65. The floor was `>= 60`, so five tasks could
+        // have been dropped from the table and this guard — the one whose
+        // whole job is that no task goes unwatched — would have passed.
+        #expect(tasks.count >= 65, "parsed only \(tasks.count) tasks")
         let audits = try Self.auditText()
         var orphans: [String] = []
         for t in tasks where !audits.contains(t) {
