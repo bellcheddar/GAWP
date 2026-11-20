@@ -11670,3 +11670,56 @@ Comparison is cheap when it comes: molart ships 1UBQ and 1BNA as samples, and
 both are already committed fixtures here.
 
 Nothing was built. This is a scope item for v1.1 and v1 is still waiting on G4.
+
+## 2026-11-20 — G4 passed, with the renders judged not acceptable
+
+Marc reviewed the four §6 items and **passed G4 having judged the renders not
+acceptable**, deferring the fixes to v1.1, and ruled that monochrome should not
+be the default.
+
+Both halves of that matter, so both are recorded at the gate itself in
+`BUILD.md`: the benchmarks, eval report and §7.3 tells were accepted; the figure
+comparison was looked at and **found wanting**; and v1 ships anyway because the
+gap is quality rather than correctness. **"G4 passed" must not later be read as
+"the figures were approved."** That is a decision to ship and then improve, and
+the record says so in those words.
+
+### The monochrome default is narrower than it sounds
+
+Measured before writing it down:
+
+| structure | current default |
+|---|---|
+| single chain | `colour the protein in light grey` |
+| multi-chain | `colour the protein by chain` — 12 distinct on 6VXX |
+| predicted | `colour by pLDDT` |
+
+**Monochrome is the default only for a single chain** — which is exactly why
+1UBQ and 1ATP, the two structures in the G4 figures he was looking at, came out
+grey. Multi-chain and predicted models have been coloured the whole time. The
+complaint is real; its scope is one branch.
+
+**And fixing it costs nothing in design terms.** Grey was justified as "never
+silently pick" applied to colour, and that rationale survives: GAWP does not
+pick silently, because the default is *emitted as a script line* and printed as
+`default   colour the protein in light grey` — declared, in the script,
+regenerable. Only the **value** changes, in `Defaults.scriptLines`' single-chain
+branch. One line, and `LoadDefaultsTests.defaultsAreGrammatical` already parses
+every default and asserts it round-trips, so the guard is in place before the
+change.
+
+What remains is a judgement rather than a build: secondary structure, rainbow
+N→C and B-factor each read very differently on a 76-residue protein.
+
+### The one thing worth pushing back on
+
+**"Not acceptable" cannot be tested, and the fix needs to be.** The render item
+now carries the best acceptance test available in v1.1 — *the same three pairs,
+re-run, until the GAWP column stands next to PyMOL's without apology* — but it
+is still worth capturing which of silhouette quality, depth at overlapping
+atoms, lighting, surface probe behaviour, or sheer colour actually drove the
+judgement. Those four are testable and the summary verdict is not; and a v1.1
+that fixes the wrong one of them will pass a gate and still look wrong.
+
+v1 is now past its last §6 gate. 1,133 tests green, 68 + 82 acceptance checks
+green, `ci.sh` green in debug and release.

@@ -108,9 +108,25 @@ Both describe the same scene: protein as cartoon at 60% transparency, ATP as
 sticks with yellow carbons, sidechains within 4.5 Å with cyan carbons, hydrogen
 bonds measured, camera on ATP, 1200×900 export.
 
-**What I could NOT do: render either and compare the images.** That needs a
-running app, and there is none (§4). The *scene* equivalence is established; the
-*visual* comparison §279 asks for is outstanding and is a real part of this gate.
+> **Correction, 2026-11-20: this paragraph said the opposite of the truth.**
+> It read *"What I could NOT do: render either and compare the images. That
+> needs a running app, and there is none (§4) … the visual comparison §279 asks
+> for is outstanding and is a real part of this gate."* It was written before
+> the figures existed and never revised, so **the one section a signer reads to
+> judge this gate item declared it incomplete after it had been completed.**
+>
+> The visual comparison is done. Three matched pairs are committed at
+> 1051×788, 300 dpi: `g4_gawp_1atp_spheres` / `g4_pymol_1atp_spheres`,
+> `g4_gawp_1ubq_cartoon` / `g4_pymol_1ubq_cartoon`, and
+> `g4_gawp_1ubq_surface` / `g4_pymol_1ubq_surface`. Provenance checked rather
+> than assumed — the PyMOL images carry `Software | PyMOL` in their PNG `tEXt`
+> chunk, so they came from PyMOL and not from GAWP twice.
+>
+> §4's app does exist and builds, which is the other half of what this
+> paragraph got wrong.
+>
+> **What remains is the judgement, not the work:** three pairs to look at, which
+> is a person's call and not something a test can make.
 
 ## 4. The `INTERFACE.md` §7.3 Python tells
 
@@ -738,6 +754,41 @@ narrowed it to:
 
    Cheap to compare against: molart ships 1UBQ and 1BNA as samples, and both
    are already committed fixtures here.
+
+6. **Render quality — added 2026-11-20, from the G4 review itself.** Marc looked
+   at the three GAWP/PyMOL pairs and judged the renders **not acceptable**, then
+   passed G4 with the fixes deferred here. This is the item with the clearest
+   acceptance test available anywhere in v1.1: **the same three pairs, re-run,
+   until the GAWP column stands next to PyMOL's without apology.** The specific
+   complaint is not yet itemised — worth capturing which of silhouette quality,
+   depth, lighting, surface probe behaviour or sheer colour drove the judgement,
+   because "not acceptable" cannot be tested and the four candidates below can.
+
+7. **Monochrome must stop being the default — added 2026-11-20.** Measured
+   first, because it is narrower than it sounds:
+
+   | structure | current default |
+   |---|---|
+   | single chain | `colour the protein in light grey` |
+   | multi-chain | `colour the protein by chain` — 12 distinct on 6VXX |
+   | predicted | `colour by pLDDT` |
+
+   **Monochrome is the default only for a single chain** — which is precisely
+   why 1UBQ and 1ATP, the two structures in the G4 figures, came out grey.
+   Multi-chain and predicted models have been coloured all along.
+
+   **And this does not cost the design principle.** The rationale for grey was
+   "never silently pick" applied to colour, but GAWP never picks silently: the
+   default is *emitted as a script line* and printed as
+   `default   colour the protein in light grey`, so it is declared, in the
+   script, and regenerable. Only the **value** needs to change, in
+   `Defaults.scriptLines`' single-chain branch — one line, already guarded by
+   `LoadDefaultsTests.defaultsAreGrammatical`, which parses every default and
+   asserts it round-trips.
+
+   **The open question is which colouring**, and it is a judgement rather than
+   a build: secondary structure, rainbow N→C, or B-factor each read very
+   differently on a 76-residue protein. One sentence from Marc settles it.
 
 Everything below is the analysis that preceded the decision, kept because it
 records why items 1 and 2 were cheap and why materials, lighting and

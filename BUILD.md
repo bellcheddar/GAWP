@@ -280,6 +280,18 @@ rebuilding (`SYMMETRY_MAPS.md` §2.5).
 figure comparison against PyMOL for the same scene, and the `INTERFACE.md` §7.3
 Python-tells checklist re-run by eye.
 
+> **G4 PASSED by Marc, 2026-11-20 — qualified, and the qualification is the
+> point.** He reviewed the four items and passed the gate having judged the
+> **renders not acceptable**, with the fixes deferred to v1.1. He also ruled
+> that monochrome should not be the default.
+>
+> So this is a decision to **ship and then improve**, not a sign-off on the
+> output. Anyone reading "G4 passed" later should read it as: the benchmarks,
+> the eval report and the §7.3 tells were accepted, the figure comparison was
+> looked at and found wanting, and v1 ships anyway because the gap is quality
+> rather than correctness. The two deferred items are recorded in
+> `RELEASE_REVIEW.md` §5b as v1.1 scope.
+
 ---
 
 **Status 2026-11-18 — Phase 4 complete.** Tasks 4.1–4.18 done. §7's demo command
