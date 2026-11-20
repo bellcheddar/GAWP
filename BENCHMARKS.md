@@ -10332,3 +10332,54 @@ annoys gets deleted. 637 against 1,112 is a different story about the project;
 1,111 against 1,112 is not.
 
 1,112 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.
+
+## 2026-11-19 — The perf gates had never run, and 128 warnings hid 7
+
+Two things I had skipped all session, both found by asking what I had not
+done rather than what I had.
+
+#### The timing gates never fired
+
+Every suite run today used `GAWP_SKIP_PERF=1`. Removing it changes nothing:
+`PerfGate.enabled` **also** returns false in a debug build, and `swift test`
+is debug by default. The reason is sound and recorded in the file — *"a
+wall-clock assertion in a debug build measures the compiler"*, with the tier C
+tracer at 5.47 s under test against 0.19 s released — but it means the gates
+only run as `swift test -c release`, which nothing had done.
+
+They pass. 1,112 tests in release with the gates live, one of them a 23.8-second
+timing run.
+
+#### 128 warnings, of which 110 were one name
+
+```
+110  'coveredCount' is deprecated: renamed to 'atomPixelCount'
+  2  will never be executed
+  2  variable 'surfaceKeys' was never mutated
+  ...
+```
+
+**The noise was hiding the signal.** Two of the eighteen real warnings were
+mine from today: `surfaceKeys` made `var` to inject a map key, left mutable
+after I gave the map its own slot; and an `exit(0)` after `usage()`, which is
+`-> Never`. One was older — `PNGExport`'s `properties` dictionary was `var`
+from when the provenance keys went in there, before CoreGraphics was found to
+drop non-standard PNG keywords and `PNGTextChunks` took over.
+
+26 call sites migrated, all seven real warnings cleared, **zero warnings** in
+a release test build.
+
+#### Three mistakes in the cleanup itself
+
+I removed a `#require` on `mesh.indices` believing it non-optional — it is
+`(any MTLBuffer)?` and the warning was about a *different* call in a *different
+file* that the log line had truncated. I stripped `try` from
+`CommandLayer.run`, which throws, when the warning named only `compile`. And
+removing a `#require(` opener left its closing paren behind.
+
+All three failed the build immediately, which is the cheapest way to be wrong.
+But the pattern is worth naming: **low-value cleanup is where I stopped reading
+carefully**, because each individual change looked too small to check.
+
+1,112 tests green in both debug and release; `ci.sh` green; 82 Phase 4 and 63
+Phase 1–3 checks; zero compiler warnings.

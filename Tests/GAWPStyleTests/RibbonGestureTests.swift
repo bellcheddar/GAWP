@@ -60,8 +60,11 @@ struct RibbonGestureTests {
                                  secondary: nil, isObserved: true,
                                  authorNumber: i + 1))
         }
-        let ribbon = try #require(AnnotationRibbon.build(
-            ChainSequence(chain: "A", residues: entries)))
+        // `AnnotationRibbon.build` returns a non-optional, so `#require`
+        // had nothing to unwrap — it reads as a guard that is doing
+        // something and the compiler flagged it as redundant.
+        let ribbon = AnnotationRibbon.build(
+            ChainSequence(chain: "A", residues: entries))
         let line = try #require(ribbon.statement(
             for: RibbonSpan(from: 3, to: 7), chain: "A"))
         let parsed = try Canon.parse(line)

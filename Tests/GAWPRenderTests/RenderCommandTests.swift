@@ -35,7 +35,7 @@ struct RenderCommandTests {
 
     /// **"0 pixels covered" beside a figure that is plainly covered.**
     ///
-    /// `coveredCount` counts pixels carrying an ATOM id. A cartoon suppresses
+    /// `atomPixelCount` counts pixels carrying an ATOM id. A cartoon suppresses
     /// atom impostors and is drawn by the mesh pipeline, which writes none —
     /// so a correct, full cartoon reported zero.
     ///

@@ -196,8 +196,12 @@ checkFlags()
 // Handled here rather than in twenty-nine places, because nineteen of them
 // would have stayed missing.
 if rest.contains("--help") {
+    // `usage()` is `-> Never` and ends `exit(args.isEmpty ? 1 : 0)`, so it
+    // exits 0 here — a help request is not an error, and an empty command
+    // line still exits 1. My `exit(0)` after this call was unreachable and
+    // the compiler said so; removing it leaves the exit code decided in one
+    // place rather than two that could disagree.
     usage()
-    exit(0)
 }
 
 do {

@@ -225,6 +225,6 @@ struct RibbonMeshTests {
         let empty = try GPUGeometry(device: r.device, atomCount: 0)
         let f = try r.render(geometry: empty, bonds: nil, ribbon: mesh,
                              camera: Camera(), width: 32, height: 32)
-        #expect(f.coveredCount == 0)
+        #expect(f.atomPixelCount == 0)
     }
 }

@@ -45,8 +45,8 @@ struct DrawableBridgeTests {
         #expect(frame.width == 128 && frame.height == 128)
         // Atoms actually covered pixels — a silently empty render would pass a
         // dimensions-only check.
-        #expect(frame.coveredCount > 0,
-                "nothing was drawn: \(frame.coveredCount) covered pixels")
+        #expect(frame.atomPixelCount > 0,
+                "nothing was drawn: \(frame.atomPixelCount) covered pixels")
     }
 
     /// `draw(into:)` must be reachable from another module, because the app is

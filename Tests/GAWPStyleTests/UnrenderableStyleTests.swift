@@ -18,7 +18,7 @@ struct UnrenderableStyleTests {
     @Test("an undrawable style says so on the card")
     func undrawableStyleIsLoud() throws {
         var scene = JournalledScene()
-        let echo = try CommandLayer.compile("show the protein as volume")
+        let echo = CommandLayer.compile("show the protein as volume")
         let card = try CommandLayer.run(echo, on: &scene)
         let title = card.title
         #expect(title.contains("not drawn in v1"),
@@ -34,7 +34,7 @@ struct UnrenderableStyleTests {
     @Test("the statement still applies and stays in the script")
     func statementStillApplies() throws {
         var scene = JournalledScene()
-        let echo = try CommandLayer.compile("show the protein as volume")
+        let echo = CommandLayer.compile("show the protein as volume")
         _ = try CommandLayer.run(echo, on: &scene)
         #expect(scene.scene.styles["the protein"] == "volume",
                 "the request was dropped: \(scene.scene.styles)")
@@ -49,7 +49,7 @@ struct UnrenderableStyleTests {
         for style in ["cartoon", "sticks", "spheres", "tube", "trace",
                       "surface"] {
             var scene = JournalledScene()
-            let echo = try CommandLayer.compile("show the protein as \(style)")
+            let echo = CommandLayer.compile("show the protein as \(style)")
             let card = try CommandLayer.run(echo, on: &scene)
             let title = card.title
             #expect(!title.contains("not drawn"),

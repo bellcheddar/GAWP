@@ -214,7 +214,7 @@ struct PickingTests {
         cam.frame(centre: bounds.centre, radius: bounds.radius)
         let size = 512
         let f = try r.render(geometry: g, camera: cam, width: size, height: size)
-        #expect(f.coveredCount > size * size / 4, "the assembly barely drew")
+        #expect(f.atomPixelCount > size * size / 4, "the assembly barely drew")
 
         // Every id is a real atom index, and a pick agrees with the buffer.
         for y in stride(from: 8, to: size, by: 53) {

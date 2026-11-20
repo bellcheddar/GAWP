@@ -597,7 +597,11 @@ public enum SceneRenderer {
         // This comment used to end "so the two cannot both be live", and
         // task 2.13's acceptance is "50% surface over cartoon correct, not
         // approximate" — a sentence that needs both.
-        var surfaceKeys = scene.styles.filter {
+        // `let` AGAIN. I made this `var` to inject `the map` as a surface
+        // key, then replaced that approach with a slot of the map's own —
+        // and left the mutability behind. The compiler noticed; a `var` that
+        // is never mutated is a false signal about what the code does.
+        let surfaceKeys = scene.styles.filter {
             Style(rawValue: $0.value)?.group == .surface
         }
         // THE MAP GETS ITS OWN SLOT, NOT `surfaceKeys`.

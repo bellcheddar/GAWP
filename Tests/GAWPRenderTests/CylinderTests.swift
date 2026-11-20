@@ -38,7 +38,7 @@ struct CylinderTests {
         let size = 256
         let f = try r.render(geometry: atoms, bonds: bonds, camera: cam,
                              width: size, height: size)
-        #expect(f.coveredCount > 100, "nothing drawn")
+        #expect(f.atomPixelCount > 100, "nothing drawn")
 
         let halfExtent = cam.distance * tan(cam.fieldOfView * .pi / 360)
         let pxPerUnit = Float(size / 2) / halfExtent
@@ -183,11 +183,11 @@ struct CylinderTests {
         let bondsOnly = try r.render(geometry: try GPUGeometry(
             device: r.device, atomCount: 0), bonds: bonds, camera: cam,
             width: 400, height: 400)
-        #expect(bondsOnly.coveredCount > 2000, "bonds drew \(bondsOnly.coveredCount) px")
+        #expect(bondsOnly.atomPixelCount > 2000, "bonds drew \(bondsOnly.atomPixelCount) px")
 
         let both = try r.render(geometry: atoms, bonds: bonds, camera: cam,
                                 width: 400, height: 400)
-        #expect(both.coveredCount >= bondsOnly.coveredCount)
+        #expect(both.atomPixelCount >= bondsOnly.atomPixelCount)
     }
 
     @Test("bond geometry footprint is small and zero-copy")
@@ -213,6 +213,6 @@ struct CylinderTests {
         cam.frame(centre: .zero, radius: 2, padding: 0.1)
         let f = try r.render(geometry: atoms, bonds: bonds, camera: cam,
                              width: 64, height: 64)
-        #expect(f.coveredCount == 0)
+        #expect(f.atomPixelCount == 0)
     }
 }

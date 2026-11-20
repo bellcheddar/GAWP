@@ -84,9 +84,9 @@ struct InstancingTests {
                                width: size, height: size)
 
         // Sixty copies cover far more than one.
-        #expect(one.coveredCount > 0)
-        #expect(all.coveredCount > one.coveredCount * 20,
-                "one \(one.coveredCount) vs sixty \(all.coveredCount)")
+        #expect(one.atomPixelCount > 0)
+        #expect(all.atomPixelCount > one.atomPixelCount * 20,
+                "one \(one.atomPixelCount) vs sixty \(all.atomPixelCount)")
 
         // Count distinct blobs along a horizontal sweep to confirm the copies
         // are spatially separated rather than stacked.
@@ -162,9 +162,9 @@ struct InstancingTests {
         for i in 0..<(size * size) where (a.ids[i] != 0) != (b.ids[i] != 0) {
             differing += 1
         }
-        #expect(a.coveredCount > 500)
-        #expect(differing < a.coveredCount / 50,
-                "\(differing) pixels differ out of \(a.coveredCount) covered")
+        #expect(a.atomPixelCount > 500)
+        #expect(differing < a.atomPixelCount / 50,
+                "\(differing) pixels differ out of \(a.atomPixelCount) covered")
     }
 
     @Test("a hidden atom stays hidden in every instance")

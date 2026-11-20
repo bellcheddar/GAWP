@@ -121,7 +121,12 @@ public enum RasterExport {
 
         // The dpi in the file, not just in the plan. §8's journal presets are
         // meaningless if the submission system reads 72.
-        var properties: [CFString: Any] = [
+        // `let`, because nothing adds to it any more. It was `var` when the
+        // provenance keys went in here — and they could not: CoreGraphics
+        // silently drops non-standard PNG keywords, which is why
+        // `PNGTextChunks` writes the `iTXt` chunks itself. The mutability
+        // outlived the reason for it.
+        let properties: [CFString: Any] = [
             kCGImagePropertyDPIWidth: dpi,
             kCGImagePropertyDPIHeight: dpi,
         ]

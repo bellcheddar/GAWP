@@ -63,7 +63,7 @@ struct SSAOTests {
         let size = 256
         let frame = try r.render(geometry: g, camera: cam,
                                  width: size, height: size)
-        #expect(frame.coveredCount > 1000)
+        #expect(frame.atomPixelCount > 1000)
         let depth = try #require(r.lastDepthTexture)
 
         ao.radius = 6

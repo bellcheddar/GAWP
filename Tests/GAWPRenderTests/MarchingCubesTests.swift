@@ -125,4 +125,6 @@ struct MarchingCubesTests {
     }
 }
 
-extension MeshRequest.Reason: Equatable {}
+// `MeshRequest.Reason` is already Equatable in GAWPRender — this
+// extension restated it and the compiler flagged the duplicate. A
+// conformance declared twice is a question about which one applies.

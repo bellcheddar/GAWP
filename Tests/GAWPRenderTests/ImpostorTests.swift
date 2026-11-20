@@ -40,7 +40,7 @@ struct ImpostorTests {
         let halfExtent = cam.distance * tan(cam.fieldOfView * .pi / 360)
         let pixelRadius = 2.0 / halfExtent * Float(size / 2)
         let expectedArea = Float.pi * pixelRadius * pixelRadius
-        let area = Float(f.coveredCount)
+        let area = Float(f.atomPixelCount)
         #expect(abs(area - expectedArea) / expectedArea < 0.01,
                 "area \(area) vs πR² \(expectedArea)")
 
@@ -90,8 +90,8 @@ struct ImpostorTests {
 
         let f = try r.render(geometry: g, camera: cam, width: size, height: size)
         // At this zoom the surface covers everything.
-        #expect(f.coveredCount == size * size,
-                "covered \(f.coveredCount) of \(size * size) at 1000x")
+        #expect(f.atomPixelCount == size * size,
+                "covered \(f.atomPixelCount) of \(size * size) at 1000x")
         // Every row is a full, unbroken span — a facet edge would appear as a
         // straight chord or a gap.
         for y in stride(from: 0, to: size, by: 16) {
@@ -179,13 +179,13 @@ struct ImpostorTests {
         cam.frame(centre: .zero, radius: 6, padding: 0.1)
 
         let both = try r.render(geometry: g, camera: cam, width: 128, height: 128)
-        #expect(both.coveredCount > 100)
+        #expect(both.atomPixelCount > 100)
         let ids = Set(both.ids.filter { $0 != 0 })
         #expect(ids == [1, 2])
 
         g.write(visible: [true, false])
         let one = try r.render(geometry: g, camera: cam, width: 128, height: 128)
-        #expect(one.coveredCount < both.coveredCount)
+        #expect(one.atomPixelCount < both.atomPixelCount)
         #expect(Set(one.ids.filter { $0 != 0 }) == [1])
     }
 
@@ -227,8 +227,8 @@ struct ImpostorTests {
 
         let o = try r.render(geometry: g, camera: ortho, width: 160, height: 160)
         let p = try r.render(geometry: g, camera: persp, width: 160, height: 160)
-        #expect(o.coveredCount > 100)
-        #expect(p.coveredCount > 100)
+        #expect(o.atomPixelCount > 100)
+        #expect(p.atomPixelCount > 100)
         // Under perspective the near sphere is larger; under orthographic the
         // two are the same size. That difference is the test.
         func area(_ f: ImpostorRenderer.Frame, id: UInt32) -> Int {
@@ -267,7 +267,7 @@ struct ImpostorTests {
         let g = try GPUGeometry(device: r.device, atomCount: 0)
         let cam = Camera()
         let f = try r.render(geometry: g, camera: cam, width: 32, height: 32)
-        #expect(f.coveredCount == 0)
+        #expect(f.atomPixelCount == 0)
         #expect(f.ids.allSatisfy { $0 == 0 })
     }
 }

@@ -96,7 +96,7 @@ struct SuperpositionTests {
         let ca = (0..<s.atomCount).filter { s.atomName($0) == "CA" }
         let reference = ca.map { (x: s.atoms.x[$0], y: s.atoms.y[$0], z: s.atoms.z[$0]) }
         // A deliberately imperfect target: jitter each point so RMSD is nonzero.
-        var rng = SystemRandomNumberGenerator()
+        let rng = SystemRandomNumberGenerator()
         _ = rng
         let mobile = reference.enumerated().map { (i, p) -> (x: Float, y: Float, z: Float) in
             let d = Float(i % 7) * 0.1 - 0.3
