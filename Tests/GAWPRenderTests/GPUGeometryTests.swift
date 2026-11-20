@@ -25,8 +25,13 @@ struct GPUGeometryTests {
         g.write(structure: s)
 
         #expect(g.bytesPerAtom <= 20.0, "measured \(g.bytesPerAtom) B/atom")
-        // 16 position+radius · 1 colour index · 1/8 visibility bit ·
-        // 1/4 honesty texture = 17.375.
+        // WRITTEN AS THE SUM, so a new channel cannot land without saying
+        // what it cost. This was the literal 17.375 and the selection bit made
+        // it wrong — which is the right behaviour for this test, and the
+        // reason the figure is now composed rather than quoted.
+        //
+        // 16 position+radius · 1 colour index · 1/8 visibility · 1/8 selection
+        // · 1/4 honesty texture.
         //
         // THE QUARTER BYTE IS `ANNOTATION.md` §7's model-honesty channel, and
         // this test firing is why it is a quarter byte rather than a whole
@@ -37,7 +42,8 @@ struct GPUGeometryTests {
         // §7 requires honesty "encoded as texture, never colour" because the
         // colour channel is already carrying data — so the cost is real and
         // had to be paid somewhere. 34.75 MB at 2M atoms, inside §9's 40.
-        #expect(abs(g.bytesPerAtom - 17.375) < 0.01,
+        let expected = 16.0 + 1.0 + 1.0 / 8 + 1.0 / 8 + 1.0 / 4
+        #expect(abs(g.bytesPerAtom - expected) < 0.01,
                 "measured \(g.bytesPerAtom) B/atom")
 
         // The §9 line, projected rather than allocated.

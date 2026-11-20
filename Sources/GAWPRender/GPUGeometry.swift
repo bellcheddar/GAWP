@@ -88,6 +88,21 @@ public final class GPUGeometry {
     public let colourIndex: MTLBuffer
     /// One bit per atom.
     public let visibility: MTLBuffer
+    /// ONE BIT PER ATOM — what is selected.
+    ///
+    /// The same shape as `visibility` above and for the same reason: selection
+    /// is the most frequently toggled attribute in an interactive session, so
+    /// it should cost the least. A bit per atom is **0.125 bytes/atom** —
+    /// 0.25 MB on a 2M-atom capsid against §9's 40 MB budget, which currently
+    /// measures 17.2 of 20 bytes per atom.
+    ///
+    /// It is deliberately NOT part of the colour index. Colour is already
+    /// carrying data — B-factor, pLDDT, chain, charge — and a selection that
+    /// spent the colour channel would have to stop showing the property the
+    /// figure was made to show. That is the same argument §7 makes for the
+    /// honesty texture, and it applies identically here.
+    public let selection: MTLBuffer
+
     /// TWO BITS PER ATOM — `ANNOTATION.md` §7's model-honesty texture.
     ///
     /// §7's acceptance is exact: the flags are *"encoded as texture, never
@@ -107,13 +122,15 @@ public final class GPUGeometry {
     private let positionStore: PageAlignedStorage
     private let colourStore: PageAlignedStorage
     private let visibilityStore: PageAlignedStorage
+    private let selectionStore: PageAlignedStorage
     private let honestyStore: PageAlignedStorage
 
     /// Bytes actually resident on the GPU for this geometry, which is the
     /// number `RENDERER.md` §9 budgets.
     public var residentBytes: Int {
         positionStore.byteCount + colourStore.byteCount
-            + visibilityStore.byteCount + honestyStore.byteCount
+            + visibilityStore.byteCount + selectionStore.byteCount
+            + honestyStore.byteCount
     }
     public var bytesPerAtom: Double {
         atomCount > 0 ? Double(residentBytes) / Double(atomCount) : 0
@@ -129,10 +146,12 @@ public final class GPUGeometry {
         let positionBytes = atomCount * 16
         let colourBytes = atomCount
         let visibilityBytes = (atomCount + 7) / 8
+        // One bit each, same as visibility.
+        let selectionBytes = (atomCount + 7) / 8
         // Two bits each, so four atoms to the byte.
         let honestyBytes = (atomCount + 3) / 4
         let total = positionBytes + colourBytes + visibilityBytes
-            + honestyBytes
+            + selectionBytes + honestyBytes
         guard positionBytes <= device.maxBufferLength else {
             throw GPUError.bufferTooLarge(bytes: positionBytes,
                                           limit: device.maxBufferLength)
@@ -142,6 +161,8 @@ public final class GPUGeometry {
         positionStore = try PageAlignedStorage(byteCount: max(positionBytes, 1))
         colourStore = try PageAlignedStorage(byteCount: max(colourBytes, 1))
         visibilityStore = try PageAlignedStorage(byteCount: max(visibilityBytes, 1))
+        selectionStore = try PageAlignedStorage(
+            byteCount: max(selectionBytes, 1))
         honestyStore = try PageAlignedStorage(byteCount: max(honestyBytes, 1))
 
         // bytesNoCopy: the GPU reads the same pages the CPU wrote. No upload,
@@ -159,6 +180,7 @@ public final class GPUGeometry {
         positionRadius = try wrap(positionStore)
         colourIndex = try wrap(colourStore)
         visibility = try wrap(visibilityStore)
+        selection = try wrap(selectionStore)
         honesty = try wrap(honestyStore)
     }
 
@@ -200,6 +222,27 @@ public final class GPUGeometry {
     }
 
     /// Reads back a position, for tests and for picking.
+    /// Writes the selection bitmask. Nothing selected clears it, which is
+    /// what an empty selection must mean: no halo rather than every halo.
+    public func write(selected: [Bool]) {
+        let bytes = (atomCount + 7) / 8
+        let out = selectionStore.bind(as: UInt8.self, count: bytes)
+        for i in 0..<bytes { out[i] = 0 }
+        for i in 0..<min(atomCount, selected.count) where selected[i] {
+            out[i >> 3] |= UInt8(1 << (i & 7))
+        }
+    }
+
+    /// Writes the selection from atom indices, which is what picking produces.
+    public func write(selectedIndices: some Sequence<Int>) {
+        let bytes = (atomCount + 7) / 8
+        let out = selectionStore.bind(as: UInt8.self, count: bytes)
+        for i in 0..<bytes { out[i] = 0 }
+        for i in selectedIndices where i >= 0 && i < atomCount {
+            out[i >> 3] |= UInt8(1 << (i & 7))
+        }
+    }
+
     public func position(_ i: Int) -> SIMD4<Float> {
         let p = positionStore.bind(as: Float.self, count: atomCount * 4)
         return SIMD4(p[i * 4], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3])
