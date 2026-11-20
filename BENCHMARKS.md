@@ -10082,3 +10082,53 @@ had come to repair, reproduced inside the repair. The export line now names
 the container it actually wrote.
 
 1,107 tests green; `ci.sh` green; 82 Phase 4 and 52 Phase 1–3 checks.
+
+## 2026-11-19 — The acceptance criteria nothing checks
+
+Taking the instrument one level up: BUILD.md states an acceptance criterion
+for each of its 65 tasks. Cross-referencing those task numbers against the
+three audit scripts, **26 are named in none of them.**
+
+Most are Phase 2 GUI and performance criteria, measured by tests rather than
+audits, or Phase 3's ML gates which G3 covers. Two were testable in a minute,
+and both failed.
+
+**2.11 — "`worm`/`putty`/`sausage` synonyms canonicalise."** True: both map to
+`worm`. Now checked.
+
+**1.15 — "each has `--help` and a test."** Ten of twenty-nine answered. The
+other nineteen read `--help` as an ARGUMENT:
+
+```
+$ gawp-cli canon --help
+error: "--help" is not one of the 19 verbs (GRAMMAR.md §4).
+
+$ gawp-cli cif --help
+error: Error Domain=NSCocoaErrorDomain Code=260 "The file “--help” couldn’t
+be opened because there is no such file." UserInfo={NSFilePath=/Users/…/GAWP/--help, …}
+```
+
+The second is wrong twice over. It buries the one sentence a user needs in
+sixty characters of framework detail, and it prints an **absolute path** — in
+answer to the one flag somebody types when they are already lost, from a tool
+whose entire design is careful about what leaves the machine. A pasted error
+report should not carry someone's home directory layout.
+
+`--help` is handled once now, before the dispatch, because nineteen separate
+additions is how most of them would have stayed missing. And Cocoa errors are
+reduced to their own `localizedFailureReason` plus the file's NAME:
+
+```
+error: The file doesn’t exist. (nonexistent.cif)
+```
+
+GAWP's own errors are untouched — they already describe themselves.
+
+#### And my audit check for it was wrong
+
+`check 1.15 … "usage"` failed, because `usage()` prints its command list under
+a `gawp-cli — GAWP spec 0.1` heading and never says the word. **The unit test
+passed, because it allowed either string.** Two assertions of the same fact,
+one too literal — and the loose one was right.
+
+1,110 tests green; `ci.sh` green; 82 Phase 4 and 57 Phase 1–3 checks.

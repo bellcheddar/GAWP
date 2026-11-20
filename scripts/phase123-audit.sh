@@ -337,6 +337,38 @@ S
 check 1.3  "a residue not in the file is refused" "nothing in this structure" \
   $G run "$T/rbad.gawp" --export nature-single --out "$T/rbad.png"
 
+# 1.15's acceptance is "each has `--help` and a test". TEN of twenty-nine
+# answered; the rest read it as an argument — `canon --help` said "--help is not
+# one of the 19 verbs", and every file-taking subcommand tried to OPEN a file
+# called `--help`, printing a raw NSError with the absolute path.
+# The banner, not the word "usage" — `usage()` prints the command list under
+# a "gawp-cli — GAWP spec" heading, and my first pattern here grepped for a
+# word it does not contain. The CHECK was wrong, not the code: the unit test
+# allowed either string and passed.
+check 1.15 "canon answers --help" "gawp-cli — GAWP spec" $G canon --help
+check 1.15 "cif answers --help" "gawp-cli — GAWP spec" $G cif --help
+
+# AND A MISSING FILE IS ONE SENTENCE, with no absolute path: a pasted error
+# report should not carry someone's home directory layout, least of all from a
+# tool this careful about what leaves the machine.
+out=$($G cif /tmp/gawp-audit-missing-7c2f.cif 2>&1 || true)
+if printf '%s' "$out" | grep -q "NSCocoaErrorDomain"; then
+  printf '  %-5s ✘ %s\n' 1.15 "a missing file prints an NSError dump"
+  fail=$((fail+1))
+elif printf '%s' "$out" | grep -q "/Users/"; then
+  printf '  %-5s ✘ %s\n' 1.15 "a missing file leaks an absolute path"
+  fail=$((fail+1))
+else
+  printf '  %-5s ✔ %s\n' 1.15 "a missing file reads as one sentence"
+  pass=$((pass+1))
+fi
+
+# 2.11's acceptance names the style synonyms explicitly.
+check 2.11 "putty canonicalises to worm" "as worm" \
+  $G canon "show the protein as putty"
+check 2.11 "sausage canonicalises to worm" "as worm" \
+  $G canon "show the protein as sausage"
+
 # THE SAME GREEDY SHAPE, IN A SECOND PLACE. `spin for 2 seconds about y` put
 # "about y" inside the duration, so the axis was silently lost — §4's form is
 # `spin [about AXIS] [for N seconds]`, and only the canonical ORDER worked. I

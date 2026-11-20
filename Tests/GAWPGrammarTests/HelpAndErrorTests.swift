@@ -1,0 +1,83 @@
+import Testing
+import Foundation
+
+@Suite("BUILD.md 1.15 — each subcommand has --help")
+struct HelpAndErrorTests {
+
+    static var binary: String {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent(".build/release/gawp-cli").path
+    }
+
+    static func run(_ args: [String]) -> (out: String, status: Int32) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: binary)
+        p.arguments = args
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        guard (try? p.run()) != nil else { return ("", -1) }
+        let d = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return (String(data: d, encoding: .utf8) ?? "", p.terminationStatus)
+    }
+
+    /// **Ten of twenty-nine subcommands answered `--help`.** The rest read it
+    /// as an ARGUMENT: `canon --help` reported *"--help is not one of the 19
+    /// verbs"*, and every file-taking subcommand tried to OPEN a file called
+    /// `--help`.
+    ///
+    /// 1.15's acceptance is "each has `--help` and a test". This is the test,
+    /// and it covers all of them rather than the one I happened to try.
+    @Test("every subcommand answers --help", arguments: [
+        "canon", "parse", "run", "diff", "validate", "convert", "automaton",
+        "cif", "mtz", "map", "select", "measure", "compare", "align",
+        "dssp", "sasa", "rama", "honesty", "bonds", "fetch", "connectors",
+        "palette", "ramps", "regenerate", "resolve",
+    ])
+    func everySubcommandAnswersHelp(_ cmd: String) throws {
+        // The binary may not be built in a test-only run; skip rather than
+        // fail, because a missing binary is not the thing under test.
+        guard FileManager.default.fileExists(atPath: Self.binary) else { return }
+        let r = Self.run([cmd, "--help"])
+        let why = "\(cmd) --help → \(r.out.prefix(90))"
+        #expect(r.out.contains("usage") || r.out.contains("gawp-cli"),
+                "\(why)")
+        #expect(r.status == 0, "\(cmd) --help exited \(r.status)")
+    }
+
+    /// **A missing file printed an `NSError` dump with the absolute path.**
+    ///
+    ///     error: Error Domain=NSCocoaErrorDomain Code=260 "The file “x.cif”
+    ///     couldn’t be opened …" UserInfo={NSFilePath=/Users/…/GAWP/x.cif, …}
+    ///
+    /// Two faults at once: the sentence a user needs is buried in framework
+    /// detail, and a pasted error report carries someone's home directory
+    /// layout — from a tool whose design is careful about what leaves the
+    /// machine.
+    @Test("a missing file is one readable sentence, with no absolute path")
+    func missingFileReadsAsASentence() throws {
+        guard FileManager.default.fileExists(atPath: Self.binary) else { return }
+        let r = Self.run(["cif", "/tmp/gawp-does-not-exist-9a7f.cif"])
+        #expect(!r.out.contains("NSCocoaErrorDomain"), "\(r.out.prefix(120))")
+        #expect(!r.out.contains("UserInfo"), "\(r.out.prefix(120))")
+        // Hoisted: `#expect` takes a `Comment?`, so a `+` concatenation
+        // does not compile. Fourth time today I have written one.
+        let leaked = "an absolute path leaked: \(r.out.prefix(120))"
+        #expect(!r.out.contains("/Users/"), "\(leaked)")
+        // And it still says WHICH file, by name.
+        #expect(r.out.contains("gawp-does-not-exist-9a7f.cif"),
+                "\(r.out.prefix(120))")
+    }
+
+    /// GAWP's own errors describe themselves and must not be reworded by the
+    /// Cocoa branch.
+    @Test("a grammar error is unchanged")
+    func grammarErrorUnchanged() throws {
+        guard FileManager.default.fileExists(atPath: Self.binary) else { return }
+        let r = Self.run(["canon", "show the protein as banana"])
+        #expect(r.out.contains("Expected a style"), "\(r.out.prefix(90))")
+    }
+}

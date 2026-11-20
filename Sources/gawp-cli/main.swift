@@ -178,6 +178,28 @@ let rest = Array(args.dropFirst())
 // Before anything runs: a misspelled flag must not become a silent default.
 checkFlags()
 
+// `--help` ON ANY SUBCOMMAND, HANDLED ONCE.
+//
+// BUILD.md 1.15's acceptance is "each has `--help` and a test". Ten of
+// twenty-nine responded. The other nineteen read `--help` as an ARGUMENT:
+//
+//   gawp-cli canon --help  → error: "--help" is not one of the 19 verbs
+//   gawp-cli cif --help    → error: Error Domain=NSCocoaErrorDomain Code=260
+//                            "The file “--help” couldn’t be opened …"
+//                            UserInfo={NSFilePath=/Users/…/GAWP/--help, …}
+//
+// The second is the worse of the two twice over: a raw `NSError` with an
+// absolute path, from a tool whose design is careful about what leaves the
+// machine, in answer to the one flag a user types when they are already
+// lost.
+//
+// Handled here rather than in twenty-nine places, because nineteen of them
+// would have stayed missing.
+if rest.contains("--help") {
+    usage()
+    exit(0)
+}
+
 do {
     switch cmd {
     case "--version":
@@ -2308,7 +2330,36 @@ do {
         usage()
     }
 } catch {
-    FileHandle.standardError.write("error: \(error)\n".data(using: .utf8)!)
+    // A READABLE MESSAGE, NOT AN NSError DUMP.
+    //
+    // `\(error)` on a Cocoa error prints its domain, code, every UserInfo
+    // key and the ABSOLUTE path:
+    //
+    //   error: Error Domain=NSCocoaErrorDomain Code=260 "The file “x.cif”
+    //   couldn’t be opened because there is no such file."
+    //   UserInfo={NSFilePath=/Users/…/GAWP/x.cif, NSURL=…, …}
+    //
+    // Two things wrong with that. It buries the one sentence a user needs in
+    // sixty characters of framework detail — and it prints an absolute path,
+    // from a tool whose whole design is careful about what leaves the
+    // machine. A pasted error report should not carry someone's home
+    // directory layout.
+    //
+    // `localizedDescription` is the sentence Cocoa wrote for exactly this
+    // purpose, and GAWP's own errors already describe themselves.
+    let ns = error as NSError
+    let text: String
+    if ns.domain == NSCocoaErrorDomain || ns.domain == NSPOSIXErrorDomain {
+        // The FILE's name, not its path: the user typed it and knows where
+        // they are.
+        let named = (ns.userInfo[NSFilePathErrorKey] as? String)
+            .map { ($0 as NSString).lastPathComponent }
+        text = named.map { "\(ns.localizedFailureReason ?? ns.localizedDescription) (\($0))" }
+            ?? ns.localizedDescription
+    } else {
+        text = "\(error)"
+    }
+    FileHandle.standardError.write("error: \(text)\n".data(using: .utf8)!)
     exit(2)
 }
 
