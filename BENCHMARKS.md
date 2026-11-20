@@ -11621,3 +11621,52 @@ the review rather than pick from options.
 
 1,133 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
 release after both moves.
+
+## 2026-11-20 — molart, defined
+
+Marc supplied the reference for the one v1.1 item I had flagged as unspecifiable:
+[martin-steinegger/molart](https://github.com/martin-steinegger/molart). I read
+it rather than guessing, and my guess had been **wrong in the useful direction**
+— I had leaned toward Goodsell-style illustrative rendering, and it is broader
+than that.
+
+It is a browser app — TypeScript, Three.js, custom GLSL, **no neural network
+and no weights**, MIT-licensed — that loads a PDB or mmCIF file and redraws it
+in 21 named styles, exporting white-background PNG up to 4K. Fifteen are artist
+tributes (Schiele, Picasso, Klimt, van Gogh, Dali, Monet, Hokusai, O'Keeffe,
+Warhol, Pollock, Kandinsky, Matisse, Mondrian, da Vinci, sumi-e); the rest are
+`glass`, `frosted`, `toon`, `surface`, `asciifold` and `normal`. It separates
+**Science mode** from **Art mode**, where a style may reshape the ribbon, and
+never reshapes nucleic acids.
+
+### Five of the twenty-one already exist here
+
+`glass` and `toon` are two of GAWP's seven materials. `surface` and `normal`
+are an existing style and the default. `frosted` sits between `waxy` and
+`matte`. And the machinery the artist styles need is built and already under
+test: `toon` appears in 34 source files, `outline` in 15, `posterise` in 7,
+`hatch` in 2, and §3's `with outlines` is asserted on real edge pixels by the
+Phase 4 audit.
+
+So this is **about fifteen new presets on existing machinery**, not a new
+renderer — which makes it a far smaller v1.1 item than its name suggests, and
+worth knowing before anyone sizes it.
+
+### The design question that belongs at scope time
+
+molart's art mode **reshapes the ribbon away from the coordinates.** Every rule
+in this project points the other way: R2 forbids a plausible wrong answer, §1
+forbids a state change without a script line, and §7 stamps provenance into the
+figure so a reader knows what they are looking at.
+
+GAWP already has an answer to the same tension in a narrower form — unobserved
+residues take an honesty texture, crystallisation additives render dotted — so
+the shape of the answer is available: **an artist style that moves an atom must
+declare itself in the script and in the stamp, or be refused.** Settling that
+before the build avoids producing a figure that is beautiful and quietly
+dishonest, which is the single failure mode this project exists to prevent.
+
+Comparison is cheap when it comes: molart ships 1UBQ and 1BNA as samples, and
+both are already committed fixtures here.
+
+Nothing was built. This is a scope item for v1.1 and v1 is still waiting on G4.

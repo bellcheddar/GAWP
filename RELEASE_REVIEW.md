@@ -703,12 +703,41 @@ narrowed it to:
    timeline for trajectory frames, a spreadsheet view of measurements.
 4. **Improved quality rendering and raytracing** — his words. Tier C exists and
    meets §2's budget; this is about going further than "good enough for print".
-5. **"Molart styles"** — his words, and **I do not know precisely what he
-   means.** It most likely points at illustrative/artistic molecular rendering
-   of the Goodsell kind rather than the MolArt sequence-annotation library, but
-   guessing a spec from a two-word scope item is how a feature gets built wrong.
-   **This one needs a sentence from him before it can be specced.** The other
-   four are clear enough to plan from.
+5. **molart styles** — defined, 2026-11-20. Marc gave the reference:
+   [martin-steinegger/molart](https://github.com/martin-steinegger/molart).
+   It is a browser app (TypeScript, Three.js, custom GLSL — **no neural
+   network, no weights**) that loads a PDB or mmCIF file and redraws it in 21
+   named styles, MIT-licensed, exporting white-background PNG up to 4K.
+
+   The styles are **fifteen artist tributes** — Schiele, Picasso, Klimt, van
+   Gogh, Dali, Monet, Hokusai, O'Keeffe, Warhol, Pollock, Kandinsky, Matisse,
+   Mondrian, da Vinci, sumi-e — plus `glass`, `frosted`, `toon`, `surface`,
+   `asciifold` and `normal`. It separates **Science mode** from **Art mode**,
+   where art mode may reshape the ribbon; nucleic acids are never reshaped.
+
+   **Five of the twenty-one are already in GAWP.** `glass` and `toon` are two
+   of its seven materials; `surface` and `normal` are an existing style and the
+   default; `frosted` sits between `waxy` and `matte`. And the stylisation
+   machinery the artist styles need is already built and tested here — the
+   source carries `toon` in 34 files, `outline` in 15, `posterise` in 7 and
+   `hatch` in 2, with §3's `with outlines` already asserting cel-shaded edge
+   pixels in the Phase 4 audit. So the work is **roughly fifteen new presets on
+   existing machinery**, not a new renderer.
+
+   **One design question belongs at scope time, not at build time.** molart's
+   art mode reshapes the ribbon away from the coordinates. GAWP's rules point
+   the other way: R2 forbids a plausible wrong answer, §1 forbids a state
+   change without a script line, and §7 stamps provenance into the figure
+   precisely so a reader knows what they are looking at. This project already
+   has its own answer to the same tension — unobserved residues get an honesty
+   texture, crystallisation additives render dotted — so an artist style that
+   **moves atoms** would need to declare itself in the script and in the stamp,
+   or be refused. Deciding that before building avoids a style that is
+   beautiful and quietly dishonest, which is the one failure mode GAWP exists
+   to prevent.
+
+   Cheap to compare against: molart ships 1UBQ and 1BNA as samples, and both
+   are already committed fixtures here.
 
 Everything below is the analysis that preceded the decision, kept because it
 records why items 1 and 2 were cheap and why materials, lighting and
