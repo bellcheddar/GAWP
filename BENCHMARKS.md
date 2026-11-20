@@ -13181,3 +13181,82 @@ would make the Timeline a slider over nothing, and it would look like it was
 working.
 
 1D3Z in the app: **60.3 fps**, 12,310 atoms, GPU 0.18 ms median.
+
+## 2026-11-20 — The live colour-blindness toggle, and two guards that bit
+
+`STYLE.md` §9 asked for *"a `simulate deuteranopia` toggle (and
+protanopia/tritanopia) — **one shader pass**, and it would be used constantly
+once it exists."* The CLI check shipped earlier today; this is the half I
+explicitly recorded as **not done**, now done.
+
+### Why the live half matters more than the file one
+
+The CLI's `--simulate` catches a bad figure before submission. The toggle
+catches it **while the figure is still being made**, which is when it is cheap
+to fix: an author who watches their red/green figure collapse as they build it
+chooses different colours. One who finds out at submission redoes the figure.
+
+### A lens, never a figure
+
+The pass runs on the **drawable path only**. It writes no script line, for the
+same reason orbiting the camera writes none — it changes how this viewer is
+looking at the figure, not what the figure contains, and §1 governs the latter.
+
+**An export that had been quietly simulated would be the worst thing in this
+codebase**: a file carrying colours nobody chose, indistinguishable from one
+designed that way, sent to a journal. The CLI's `--simulate` writes a simulated
+file *deliberately* and says so in its export line; that is a check someone
+asked for. The live half must never produce a file at all.
+
+A guard asserts the export writer never names the simulation, proved failable
+by making it do so.
+
+### Two guards bit, and both were right
+
+**`every public type is reachable from outside its module`** objected to
+`ColourVisionPass` being public. It was right in a way I had not considered:
+nothing outside `GAWPRender` needs to name it, because the app chooses
+*whether* to simulate by passing a `ColourVision` to `draw` and never needs the
+pass that implements it. The fix was `internal`, not an artificial reference.
+
+**And the first proof that the export guard worked was wrong.** I inserted
+`colourVision` before `startAccessingSecurityScopedResource()` — which appears
+**twice**, and `replace(…, 1)` took the first, in `loadStructure`. The guard
+passed because the export writer was untouched. Fourth blind string replacement
+to land in the wrong place today, caught this time because a guard that does
+not fail when broken is the thing I have been hunting since morning.
+
+### One matrix, two consumers
+
+`ColourVision.projection` is now public so the shader uses the same
+Viénot–Brettel–Mollon constants the CLI does. Two copies would drift, and the
+viewport and the exported check would then disagree about what a deuteranope
+sees — which is the one thing a colour-blindness tool must never do.
+
+### The shader and the CLI check agree, measured
+
+Not assumed from a shared constant. The shader does its own sRGB conversion
+and its own matrix multiply, and either could be wrong while the matrix is
+right — so a test runs a saturated green through both paths and compares:
+agreement to within **3/255** for all three dichromacies, which is 8-bit
+quantisation rather than disagreement.
+
+Green because deuteranopia acts on it most; a transform that did nothing would
+pass a grey test. And a second test asserts the pass is **not** the identity,
+stated separately so that a change breaking both the shader and the CPU
+transform at once still fails.
+
+If the two disagreed, an author would tune their colours against the viewport
+and have the submission check tell them something else, with neither obviously
+wrong — the worst way for a tool to fail.
+
+### And a lens that is on says so
+
+Leave deuteranopia running, forget, and every colour judgement afterwards is
+made against a picture that is not the figure: **the author tunes a figure
+they cannot see.** The viewport marks it in the same corner as the
+unobserved-residue and predicted-model caveats, because it belongs to the same
+family — things that change what the picture means and would otherwise go
+unsaid.
+
+1UBQ with the pass compiled in: **59.4 fps**, GPU 0.10 ms median.

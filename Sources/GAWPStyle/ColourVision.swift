@@ -68,7 +68,12 @@ public enum ColourVision: String, Sendable, CaseIterable {
     /// Each row expresses one cone's response in terms of the other two, on
     /// the plane spanned by the two anchor stimuli a dichromat confuses with
     /// white — Viénot–Brettel–Mollon's constants.
-    var projection: simd_float3x3 {
+    /// Public because the live viewport pass needs the same matrix the CLI
+    /// check uses. Two copies of Viénot-Brettel-Mollon's constants would
+    /// drift, and the viewport and the exported check would then disagree
+    /// about what a deuteranope sees — which is the one thing this tool must
+    /// never do.
+    public var projection: simd_float3x3 {
         switch self {
         case .protanopia:
             simd_float3x3(rows: [

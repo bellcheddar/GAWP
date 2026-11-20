@@ -641,6 +641,59 @@ struct StructureLoadingTests {
                 "\(direct) direct loader calls bypass the command layer")
     }
 
+    /// THE COLOUR-BLINDNESS SIMULATION IS A LENS, NEVER A FIGURE.
+    ///
+    /// `STYLE.md` §9 asks for a toggle, and a toggle that leaked into an
+    /// export would be the worst thing in this codebase: a file carrying
+    /// colours **nobody chose**, indistinguishable from one that was designed
+    /// that way, sent to a journal.
+    ///
+    /// So the pass runs on the drawable path only. It writes no script line
+    /// for the same reason orbiting the camera writes none — it changes how
+    /// this viewer is looking at the figure, not what the figure contains —
+    /// and §1 governs the latter.
+    ///
+    /// The CLI's `--simulate` writes a simulated file deliberately and says
+    /// so in its export line; that is a check someone asked for. This is the
+    /// live half, and it must never produce a file at all.
+    @Test("the colour-vision simulation never reaches an export")
+    func simulationIsViewportOnly() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("colourVision"),
+                "the app has no colour-vision toggle")
+        // The export path must not consult it. `Self.write` is the one place
+        // the app writes a figure.
+        guard let w = src.range(of: "static func write(_ frame:") else {
+            Issue.record("the export writer has moved or been renamed")
+            return
+        }
+        let rest = src[w.upperBound...]
+        guard let close = rest.range(of: "\n    }\n") else {
+            Issue.record("could not find the end of the export writer")
+            return
+        }
+        let why = "the export writer consults the simulation — a file would "
+            + "carry colours nobody chose"
+        #expect(!rest[..<close.lowerBound].contains("colourVision"), "\(why)")
+        // AND A LENS THAT IS ON SAYS SO.
+        //
+        // Leave deuteranopia running, forget, and every colour judgement
+        // afterwards is made against a picture that is not the figure — the
+        // author tunes a figure they cannot see. It is marked in the same
+        // corner as the unobserved-residue and predicted-model caveats
+        // because it belongs to the same family: things that change what the
+        // picture means and would otherwise go unsaid.
+        #expect(src.contains("simulating \\(colourVision.rawValue)"),
+                "an active simulation is not marked on screen")
+
+        // And the renderer applies it on the drawable path, not the offscreen
+        // one the export uses.
+        let r = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/ImpostorRenderer.swift")
+        let onDrawable = r.components(separatedBy: "colourVision").count - 1
+        #expect(onDrawable > 0, "the renderer never applies the simulation")
+    }
+
     /// THE APP MEASURES THROUGH THE CLI'S OWN DISPATCH, not its own.
     ///
     /// `LoadDefaults.evaluate` lived inside `gawp-cli`, an executable no other

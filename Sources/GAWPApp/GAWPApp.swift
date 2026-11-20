@@ -54,6 +54,9 @@ final class FileRequests: ObservableObject {
     /// and the save panel must not be raised until there is something to put
     /// in the file.
     @Published var exportRequested = false
+    /// Which dichromacy the viewport simulates, if any. Lives here with the
+    /// other menu-driven state; it is a lens, not part of the figure.
+    @Published var colourVision: ColourVision?
 }
 
 /// Receives files opened from the Finder, the Dock and `open(1)`.
@@ -153,6 +156,24 @@ struct GAWPApp: App {
                 }
                 .keyboardShortcut("e")
             }
+            // `STYLE.md` §9's toggle. In a VIEW menu, not a figure one,
+            // because it is a lens: it changes how you are looking at the
+            // figure and not what the figure is. That is also why it writes
+            // no script line — the same category as orbiting the camera.
+            //
+            // ~8% of men have red–green CVD, and the author cannot tell by
+            // looking, because the colours look fine to them.
+            CommandGroup(after: .toolbar) {
+                Divider()
+                Button("Normal Colour Vision") {
+                    FileRequests.shared.colourVision = nil
+                }
+                ForEach(ColourVision.allCases, id: \.rawValue) { kind in
+                    Button("Simulate \(kind.displayLabel)") {
+                        FileRequests.shared.colourVision = kind
+                    }
+                }
+            }
         }
     }
 
@@ -240,6 +261,13 @@ struct ShellView: View {
     @State private var measurements: [MeasureResult] = []
     /// Which model the Timeline is showing, 1-based as the file numbers them.
     @State private var currentModel = 1
+    /// Which dichromacy the VIEWPORT is simulating, if any.
+    ///
+    /// `STYLE.md` §9's toggle. A lens over the viewport, not a change to the
+    /// figure: it writes no script line and never reaches an export, for the
+    /// same reason orbiting the camera writes none. An exported file that had
+    /// been quietly simulated would carry colours nobody chose.
+
     @State private var scene = JournalledScene()
     /// Named `script`, not `workspace`: `workspace` is already the selected
     /// `Workspace` enum above, and two different meanings for one name in one
@@ -416,7 +444,8 @@ struct ShellView: View {
                     case .canvas:
                         CanvasWorkspace(structure: structure,
                                         sceneState: scene.scene, theme: theme,
-                                        onStatement: submit)
+                                        onStatement: submit,
+                                        colourVision: requests.colourVision)
                     case .script:
                         ScriptWorkspaceView(workspace: $script, theme: theme,
                                             onChange: rebuildFromScript)
@@ -1038,6 +1067,9 @@ struct CanvasWorkspace: View {
     /// "do nothing" keeps every other call site working and makes a canvas
     /// that cannot write statements say so by construction.
     var onStatement: (String) -> Void = { _ in }
+    /// Which dichromacy the VIEWPORT is simulating, if any — `STYLE.md` §9's
+    /// toggle. A lens over the viewport, never a change to the figure.
+    var colourVision: ColourVision?
     @ObservedObject private var requests = FileRequests.shared
     /// Residues the script asked to be labelled, resolved once per script
     /// change rather than once per frame.
@@ -1395,7 +1427,8 @@ struct CanvasWorkspace: View {
                     sampleIndex: engine.accumulation?.samples ?? 0,
                     surface: engine.surface?.field == nil ? nil
                                                           : engine.surface,
-                    surfaceUniforms: engine.surfaceUniforms)
+                    surfaceUniforms: engine.surfaceUniforms,
+                    colourVision: colourVision)
             }, onClick: { px, py in
                 // PICK BY RENDERING ONE OFFSCREEN FRAME.
                 //
@@ -1534,7 +1567,8 @@ struct CanvasWorkspace: View {
             // Its own view, because inlining it defeated the type checker.
             .overlay(alignment: .topTrailing) {
                 if let structure {
-                    ProvenanceOverlay(structure: structure, theme: theme)
+                    ProvenanceOverlay(structure: structure, theme: theme,
+                                      colourVision: requests.colourVision)
                 }
             }
             // WHAT IS SELECTED, SAID IN THE GRAMMAR'S OWN TERMS.
@@ -2164,6 +2198,16 @@ func swiftUIColour(_ c: Colour) -> Color {
 struct ProvenanceOverlay: View {
     let structure: Structure
     let theme: Theme
+    /// The simulation currently over the viewport, if any.
+    ///
+    /// A LENS YOU CANNOT SEE IS ON IS ITS OWN DISHONESTY. Leave
+    /// deuteranopia running, forget, and every colour judgement afterwards is
+    /// made against a picture that is not the figure — the author would be
+    /// tuning a figure they cannot see. It is marked in the same corner as
+    /// the unobserved-residue and predicted-model caveats because it belongs
+    /// to the same family: things that change what the picture means and
+    /// would otherwise go unsaid.
+    var colourVision: ColourVision?
 
     /// Built OUTSIDE the body. Written inline, four concatenated terms mixing
     /// interpolation with a ternary defeated the Swift type checker outright —
@@ -2210,6 +2254,10 @@ struct ProvenanceOverlay: View {
             }
             if structure.method.isPredicted {
                 Text("predicted — no experimental data")
+                    .foregroundStyle(swiftUIColour(theme.warning))
+            }
+            if let colourVision {
+                Text("simulating \(colourVision.rawValue) — not the figure")
                     .foregroundStyle(swiftUIColour(theme.warning))
             }
         }

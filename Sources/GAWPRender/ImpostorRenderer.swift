@@ -849,6 +849,13 @@ public final class ImpostorRenderer {
     /// than in a view: a view reaching into the render graph would become a
     /// second place deciding what gets drawn, and the first thing it would get
     /// wrong is the depth state that keeps early-Z alive.
+    /// Built once on first use.
+    ///
+    /// `nonisolated(unsafe)` for the same reason `gpuTimeSink` is: the
+    /// drawable path runs on the display link's thread and there is exactly
+    /// one of it. A lock here would serialise a frame against nothing.
+    nonisolated(unsafe) static var colourVisionPass: ColourVisionPass?
+
     public func draw(into drawable: CAMetalDrawable,
                      geometry: GPUGeometry, bonds: BondGeometry? = nil,
                      ribbon: RibbonMesh? = nil,
@@ -857,7 +864,10 @@ public final class ImpostorRenderer {
                      accumulation: AccumulationPass? = nil,
                      sampleIndex: Int = 0,
                      surface: SurfaceRaymarch? = nil,
-                     surfaceUniforms: SurfaceRaymarch.Uniforms = .init())
+                     surfaceUniforms: SurfaceRaymarch.Uniforms = .init(),
+                     /// Shows the viewport as a colour-blind reader sees it.
+                     /// A LENS, not a change to the figure — see the pass.
+                     colourVision: ColourVision? = nil)
         throws {
         let width = drawable.texture.width, height = drawable.texture.height
         let instanceCount = instances?.count ?? 1
@@ -944,6 +954,19 @@ public final class ImpostorRenderer {
         // it cannot confirm or refute §2's 8.3 ms budget. The command
         // buffer's own GPU timestamps can, and they cost nothing when nobody
         // is listening.
+        // THE COLOUR-BLINDNESS CHECK, ON THE DRAWABLE ONLY.
+        //
+        // `STYLE.md` §9's toggle: one shader pass, applied after everything
+        // else so it sees exactly what the viewer sees. It is deliberately
+        // on this path and no other — an exported file that had been quietly
+        // simulated would carry colours nobody chose, which is far worse
+        // than having no check at all.
+        if let kind = colourVision {
+            if Self.colourVisionPass == nil {
+                Self.colourVisionPass = try? ColourVisionPass(device: device)
+            }
+            Self.colourVisionPass?.apply(kind, to: drawable.texture, in: cmd)
+        }
         if let sink = Self.gpuTimeSink {
             cmd.addCompletedHandler { buffer in
                 sink(buffer.gpuEndTime - buffer.gpuStartTime)
