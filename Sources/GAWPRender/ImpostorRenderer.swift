@@ -697,6 +697,11 @@ public final class ImpostorRenderer {
         enc.setVertexBuffer(geometry.positionRadius, offset: 0, index: 0)
         enc.setVertexBuffer(geometry.colourIndex, offset: 0, index: 1)
         enc.setVertexBuffer(geometry.visibility, offset: 0, index: 2)
+        // BUFFER 6 — the selection bitmask. The vertex stage grows a selected
+        // atom's radius and the fragment stage paints the difference as a rim,
+        // so this must be bound on every path that draws impostors or the
+        // shader reads past the end of nothing.
+        enc.setVertexBuffer(geometry.selection, offset: 0, index: 6)
         enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                            index: 3)
         enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
@@ -758,6 +763,11 @@ public final class ImpostorRenderer {
         enc.setVertexBuffer(geometry.positionRadius, offset: 0, index: 0)
         enc.setVertexBuffer(geometry.colourIndex, offset: 0, index: 1)
         enc.setVertexBuffer(geometry.visibility, offset: 0, index: 2)
+        // BUFFER 6 — the selection bitmask. The vertex stage grows a selected
+        // atom's radius and the fragment stage paints the difference as a rim,
+        // so this must be bound on every path that draws impostors or the
+        // shader reads past the end of nothing.
+        enc.setVertexBuffer(geometry.selection, offset: 0, index: 6)
         enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                            index: 3)
         enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
