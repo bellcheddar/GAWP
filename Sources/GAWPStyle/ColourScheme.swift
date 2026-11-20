@@ -473,7 +473,20 @@ public enum ColourScheme {
             // Metals and anything unlisted fall to magenta rather than to
             // carbon's grey: an unrecognised element should look unusual,
             // not blend into the backbone.
-            out[i] = cpk[s.atoms.elementZ[i]] ?? 11
+            // THE base STEP, for the same reason `chainHue` needed it.
+            //
+            // `cpk` holds slots 1…12, which are the PALE step — twelve hues
+            // at L 0.93, C 0.045. So `colour by element` drew ATP almost
+            // entirely WHITE on a white page: pale-pink oxygen, pale-blue
+            // nitrogen, pale-yellow sulfur. CPK is a convention whose whole
+            // value is that a reader recognises the colours instantly, and at
+            // that lightness there is nothing to recognise.
+            //
+            // Slot 0 is the style's grey default and stays as it is: carbon
+            // and hydrogen are meant to recede.
+            let slot = cpk[s.atoms.elementZ[i]] ?? 11
+            out[i] = slot == 0 ? 0 : PaletteSlots.hue(Int(slot) - 1,
+                                                      step: .base)
         }
         return out
     }

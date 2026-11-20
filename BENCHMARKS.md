@@ -12802,3 +12802,52 @@ a DNA figure is for.
 
 Recorded rather than fixed, because it is a representation to design rather
 than a defect to correct, and today's work was about the protein cartoon.
+
+## 2026-11-20 — The palette bug had a second victim, and the legend was lying
+
+Found by doing to the other colour schemes what found the chain bug: render one
+and look at it.
+
+### `colour by element` drew ATP almost entirely white
+
+The CPK map holds slots 1…12 — the **pale** step, L 0.93, C 0.045 — exactly as
+`chainHue` did. So pale-pink oxygen, pale-blue nitrogen, pale-yellow sulfur, on
+a white page. CPK is a convention whose entire value is that a reader
+recognises the colours instantly, and at that lightness there is nothing to
+recognise.
+
+Same root cause, second scheme, found only because I went looking. `chainHue`
+was fixed an hour earlier and I did not think to ask what else indexed the
+palette by hand.
+
+### And the legend described colours that were not in the figure
+
+```
+hide the protein
+show the ligand as sticks
+colour the ligand by element
+   → legend    chain, 2 entries
+```
+
+The default `colour the protein by chain` sets a chain legend. `by element` has
+no legend of its own, so the chain one survived — and the figure went out
+showing 31 element-coloured ligand atoms under a two-entry **chain** key, for
+chains that were hidden.
+
+**A figure whose legend names colours that appear nowhere in it is worse than
+one with no legend at all**, because the reader cannot tell and the key looks
+authoritative. §4's rule ② exists to make a property-coloured figure
+interpretable; a key to invisible colours does the opposite of that.
+
+A legend is now dropped when everything it speaks for has been hidden. Two
+tests, the second stated separately on purpose: the easy way to pass the first
+is to stop emitting legends at all, which would break rule ② outright.
+
+### `look at` already solved the framing
+
+The isolated ligand rendered microscopic because the camera frames every atom,
+hidden or not. That is not a bug — `look at the ligand` reframes, writes a
+script line, and §1 would not allow an implicit camera move that left no trace.
+Checked before changing anything.
+
+1,168 tests green.

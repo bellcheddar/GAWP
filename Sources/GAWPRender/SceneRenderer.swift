@@ -285,6 +285,21 @@ public enum SceneRenderer {
         var colours = [UInt8](repeating: 0, count: total)
         // Collected here and attached once `state` exists.
         var pendingLegend: Legend?
+        /// Atoms the pending legend actually describes.
+        ///
+        /// A LEGEND DESCRIBES VISIBLE COLOUR, OR IT IS FALSE.
+        ///
+        /// The default `colour the protein by chain` sets a chain legend.
+        /// A later `colour the ligand by element` has no legend of its own,
+        /// so the chain one survived — and on a figure that then hid the
+        /// protein, the printed legend read "chain E, chain I" over a picture
+        /// containing neither. Measured on 1ATP: the figure showed 31
+        /// element-coloured ligand atoms under a two-entry chain key.
+        ///
+        /// A figure whose legend names colours that appear nowhere in it is
+        /// worse than one with no legend at all: the reader has no way to
+        /// tell, and the key looks authoritative.
+        var legendAtoms: Set<Int> = []
         for (key, property) in scene.inOrder(scene.colourSchemes) {
             // LOUD, LIKE THE PLAIN-COLOUR LOOP TWENTY LINES BELOW.
             //
@@ -393,6 +408,9 @@ public enum SceneRenderer {
                 default:
                     pendingLegend = shown.legend()
                 }
+                // The atoms this legend speaks for, so a later `hide` can be
+                // checked against it.
+                legendAtoms = Set((0..<total).filter(sel.contains))
             }
             notify("colour    by \(property) → "
                    + "\(Set(indices.prefix(total)).count) distinct over "
@@ -556,6 +574,12 @@ public enum SceneRenderer {
         }
 
         var state = SceneGPUState(geometry: geometry)
+        // A LEGEND DESCRIBES VISIBLE COLOUR. If everything it speaks for has
+        // since been hidden, it is a key to colours the reader cannot see.
+        if !legendAtoms.isEmpty,
+           !legendAtoms.contains(where: { $0 < visible.count && visible[$0] }) {
+            pendingLegend = nil
+        }
         state.legend = pendingLegend
 
         // The assembly, read from the file rather than assumed. A structure
