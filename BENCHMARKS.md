@@ -11461,3 +11461,48 @@ moment someone should notice it needs a version too.
 
 1,132 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-20 — The count I had been reporting was one low all day
+
+`RELEASE_REVIEW.md` §1's benchmark table — the first thing a signer reads —
+said **700 tests, 0 failures, 0 skips** for most of the build. Two things were
+wrong with it.
+
+### "No skips" was true of the runner and false of the suite
+
+swift-testing counts a skip only when a test declares one. A body that hits
+`guard let device = MTLCreateSystemDefaultDevice() else { return }` and returns
+**records no failure, so it counts as a pass.** There were 27 of those, plus
+the `try? ImpostorRenderer()` that swallowed the shader error it existed to
+catch, and the CLI path resolving `.build/release` while `swift test` builds
+`.build/debug` — under which 112 tests passed with the binary deleted.
+
+So the row is now *0 skips, **0 silent skips***, with a note saying why the
+second figure needs stating separately. The first was only ever a statement
+about the runner's bookkeeping.
+
+### And nothing checked the number, so I put the check where it can be sound
+
+`DocumentedCountTests` guards the README from inside the suite, but it can only
+assert the claimed figure has four digits — **not that it is true.** Had the
+suite shrunk to 1,050, "Over 1,100" would have been false and that guard would
+still have passed, because a test cannot count the suite it belongs to.
+
+`ci.sh` can: the run has just happened and printed its totals. It now compares
+the README's floor and RELEASE_REVIEW §1's exact figure against the number the
+runner reported, and fails with *"a floor the suite no longer clears is a false
+claim, not a stale one."*
+
+**It failed on its first run, on me.** The real total is **1,133**, not 1,132.
+My extraction used `grep -oE "Test run with [0-9]+ tests"`, which misses the
+singular `Test run with 1 test in 1 suite` — so every count I have reported
+today (1,114, then 1,129, then 1,132) was **one low**. The check used
+`tests?` and caught it immediately.
+
+Nothing material turns on one test. What is worth recording is that this is the
+**fifth extraction error of the day** — the fenced-block regex, the whole-file
+row search, the mantissa-stopping tolerance regex, the `.count`-less custom
+type, and now an optional `s`. Four of them reported *better* news than the
+truth. The sweeps keep finding real defects and my instruments keep needing to
+be checked against a known value first; writing the check into `ci.sh` is the
+first time one of them has been made to check itself.

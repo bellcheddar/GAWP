@@ -34,7 +34,27 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **700 tests, 0 failures, 0 skips** | incl. GPU timing |
+| `swift test` | green, no skips | **1,133 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+
+> **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
+> of the build. The count is now 1,132, and the skip claim needed more than an
+> update — it was **true of what the runner reported and false of what the
+> suite did.**
+>
+> swift-testing counts a skip only when a test declares one. A test body that
+> hits `guard let device = MTLCreateSystemDefaultDevice() else { return }` and
+> returns **records no failure, so it is counted as a pass.** There were 27 of
+> those across the render tests, plus a `guard let r = try? ImpostorRenderer()`
+> that swallowed the shader-compile error it existed to catch, and a CLI path
+> that resolved `.build/release` while `swift test` builds `.build/debug` —
+> under which **112 tests passed with the binary deleted**, reporting no
+> failure and no skip.
+>
+> All 30 are now `try #require(…)` with a message naming what went unasserted.
+> The three `else { return }` strings left in `Tests/` are two doc comments
+> about this and one string inside an `#expect`. So *0 silent skips* is a
+> measured claim now, where *0 skips* was only ever a statement about the
+> runner's bookkeeping.
 
 ## 2. Eval report — `gawp_qwen3-1.7b_250k_r6_fused` (bf16)
 

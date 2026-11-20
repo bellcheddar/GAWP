@@ -8,7 +8,43 @@ cd "$(dirname "$0")/.."
 PWD_SAVE="$PWD"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 echo "── build ──"; swift build
-echo "── test  ──"; swift test
+# THE DOCUMENTED COUNTS ARE CHECKED AGAINST THE REAL ONE.
+#
+# `DocumentedCountTests` guards the README from inside the suite, but it can
+# only check that the claimed figure has four digits — not that it is TRUE. If
+# the suite shrank to 1,050, the README's "Over 1,100" would be false and that
+# guard would still pass, because a test cannot count the suite it is part of.
+#
+# Here it can: the run has just happened and printed its totals. So the floors
+# the README and RELEASE_REVIEW state are compared against the number the
+# runner actually reported.
+echo "── test  ──"
+swift test 2>&1 | tee /tmp/gawp-ci-test.log
+testrc=${PIPESTATUS[0]}
+[ "$testrc" -eq 0 ] || exit "$testrc"
+
+actual=$(sed 's/\x1b\[[0-9;]*m//g' /tmp/gawp-ci-test.log \
+         | grep -oE "Test run with [0-9]+ tests?" \
+         | awk '{s+=$4} END {print s+0}')
+echo "      $actual tests ran"
+
+# README: "Over 1,100 tests green" — a floor, so the real count must clear it.
+claimed=$(grep -oE "Over [0-9],?[0-9]{3} tests green" README.md \
+          | grep -oE "[0-9],?[0-9]{3}" | tr -d ',')
+if [ -n "$claimed" ] && [ "$actual" -lt "$claimed" ]; then
+  echo "error: README claims over $claimed tests; the run reported $actual" >&2
+  echo "       a floor the suite no longer clears is a false claim, not a stale one." >&2
+  exit 1
+fi
+
+# RELEASE_REVIEW §1's benchmark table states an exact figure, not a floor.
+stated=$(grep -oE "\*\*[0-9],?[0-9]{3} tests, 0 failures" RELEASE_REVIEW.md \
+         | grep -oE "[0-9],?[0-9]{3}" | tr -d ',')
+if [ -n "$stated" ] && [ "$stated" -ne "$actual" ]; then
+  echo "error: RELEASE_REVIEW §1 states $stated tests; the run reported $actual" >&2
+  echo "       that table is what a release signer reads first." >&2
+  exit 1
+fi
 # The BUNDLE is a separate artifact from the executable: `swift build` compiles
 # GAWPApp, but only `bundle.sh` produces something macOS will give a window to,
 # and only it exercises the xattr-strip-then-sign path that iCloud breaks. A
