@@ -4,8 +4,21 @@ A Swift-native macOS protein structure viewer, with a controlled natural
 language for driving it and a small trained model that compiles English into
 that language.
 
-**Status:** all four `BUILD.md` phases complete. 637 tests green. Every
-`LLM.md` §6 gate passes.
+**Status:** all four `BUILD.md` phases complete. Over 1,100 tests green, plus
+82 Phase 4 and 63 Phase 1–3 acceptance checks that run the binary and assert
+against its output. Every `LLM.md` §6 gate passes. `BUILD.md` §6's G4 release
+review is open and awaits sign-off.
+
+This read **637 tests** for long enough to be wrong by nearly five hundred. A
+number in a README is a claim like any other, and it was found by sweeping the
+specs for assertive sentences and testing each — the same instrument that
+caught two of `STYLE.md`'s own decision-log entries describing behaviour the
+code did not have.
+
+It is deliberately written as a floor rather than a figure. My first correction
+said "1,111", which was wrong within the minute it took to add the test that
+guards it — an exact count in prose is stale by construction, and the guard
+checks the order of magnitude for the same reason.
 
 ---
 

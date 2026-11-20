@@ -10287,3 +10287,48 @@ and that is correct for all twenty.** Each is covered by a test, by a recorded
 measurement with its budget, or by a G3 gate.
 
 1,111 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.
+
+## 2026-11-19 — Thirteen claims in the spec bodies, and one real finding
+
+The decision-log sweep found two entries describing behaviour the code did not
+have. The spec BODIES are a separate surface, so I extracted every assertive
+sentence containing code — thirteen of them — and tested each.
+
+**Twelve hold.** `color`/`colour` and `grey`/`gray` both parse; `residue 238`
+is author numbering; `and` never joins filters; R7's "tests never touch the
+network" is enforced by the committed fixtures.
+
+**One was a false positive of mine.** GRAMMAR.md §7.3 specifies
+`work on the mutant` as input-only, expanded away:
+
+```
+you type:     show chain A as cartoon
+script says:  show chain A of the mutant as cartoon
+```
+
+`gawp-cli canon "work on 1ubq"` refuses it — *"work is not one of the 19
+verbs"* — and for a moment that looked like §7.3 unimplemented. It is
+implemented, in `Session`, and `VerbTests` asserts the spec's exact example
+including `!out.contains("work on")`. **`canon` parses one statement and
+`work on` is session input**, which is precisely what "input-only" means. I
+had tested a claim with the wrong tool, the same error as the piped `tail`
+exit code and the shell loop that wrapped two iterations onto one line.
+
+#### The one real finding was a number
+
+```
+**Status:** all four BUILD.md phases complete. 637 tests green.
+```
+
+**1,112.** Wrong by nearly five hundred, in the most-read file in the
+repository, and I had read past it several times today without the number
+registering as a claim.
+
+My first correction wrote "1,111" — **stale within the minute it took to add
+the test that guards it.** So the README now states a floor, "over 1,100", and
+the guard checks the ORDER OF MAGNITUDE rather than the figure: pinning the
+exact count would make every new test a two-file change, and a guard that
+annoys gets deleted. 637 against 1,112 is a different story about the project;
+1,111 against 1,112 is not.
+
+1,112 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.

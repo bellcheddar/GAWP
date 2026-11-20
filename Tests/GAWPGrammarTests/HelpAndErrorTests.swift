@@ -81,3 +81,42 @@ struct HelpAndErrorTests {
         #expect(r.out.contains("Expected a style"), "\(r.out.prefix(90))")
     }
 }
+
+@Suite("A number in a document is a claim")
+struct DocumentedCountTests {
+
+    /// **The README read "637 tests green" when there were 1,111.**
+    ///
+    /// Wrong by 474, in the most-read file in the repository, for long enough
+    /// that I had read past it several times today. A count in prose rots the
+    /// moment the suite grows, and nothing was watching it.
+    ///
+    /// This test does not pin the number — pinning it would make every new
+    /// test a two-file change, and a guard that annoys gets deleted. It pins
+    /// the ORDER OF MAGNITUDE, which is what makes the claim false rather
+    /// than merely stale: 637 against 1,111 is a different story about the
+    /// project, and a four-figure count read as three figures is the kind of
+    /// error a reader acts on.
+    @Test("the README's test count is not wildly out of date")
+    func readmeCountIsPlausible() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let readme = try String(
+            contentsOf: root.appendingPathComponent("README.md"),
+            encoding: .utf8)
+        // The claimed figure, as written: "1,111 tests green".
+        guard let m = readme.range(of: #"([0-9],)?[0-9]{3} tests green"#,
+                                   options: .regularExpression) else {
+            Issue.record("the README no longer states a test count")
+            return
+        }
+        let claimed = Int(readme[m]
+            .replacingOccurrences(of: ",", with: "")
+            .replacingOccurrences(of: " tests green", with: "")) ?? 0
+        // Four figures, because the suite passed a thousand today and will
+        // not shrink below it without someone deleting tests on purpose.
+        let why = "the README claims \(claimed) tests"
+        #expect(claimed >= 1000, "\(why)")
+    }
+}
