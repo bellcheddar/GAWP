@@ -770,6 +770,9 @@ struct CanvasWorkspace: View {
     @State private var engine: Engine? = Engine()
     /// Drag and magnify report CUMULATIVE values, so each change has to be
     /// differenced against the last or the camera accelerates away.
+    /// What the last click selected, for the chip that reports it. Nil when
+    /// nothing is selected, which is also what clicking the background gives.
+    @State private var selected: String?
     @State private var lastDrag: CGSize = .zero
     @State private var lastMagnification: CGFloat = 1
 
@@ -966,7 +969,7 @@ struct CanvasWorkspace: View {
 
     var body: some View {
         if let engine {
-            MetalCanvas(host: engine.host) { _, drawable in
+            MetalCanvas(host: engine.host, draw: { _, drawable in
                 // The figure owns its background (`STYLE.md` §7), so the clear
                 // colour comes from the theme rather than being hard-coded —
                 // the viewport shows the figure's ground, not the app's.
@@ -1002,8 +1005,108 @@ struct CanvasWorkspace: View {
                     surface: engine.surface?.field == nil ? nil
                                                           : engine.surface,
                     surfaceUniforms: engine.surfaceUniforms)
-            }
+            }, onClick: { px, py in
+                // PICK BY RENDERING ONE OFFSCREEN FRAME.
+                //
+                // The live path draws into a CAMetalDrawable, which carries
+                // no readable id buffer, so the pick needs a frame it can
+                // read back. Rendering one costs 2.36 ms at two million
+                // atoms — imperceptible against a click — and it reuses the
+                // picking that `PickingTests` already holds exact at that
+                // size, rather than adding a second code path that could
+                // disagree with it.
+                let (w, h) = engine.host.drawableSize
+                guard w > 0, h > 0,
+                      let frame = try? engine.renderer.render(
+                        geometry: engine.geometry, bonds: engine.bonds,
+                        ribbon: engine.ribbon, instances: engine.instances,
+                        camera: engine.camera, width: w, height: h)
+                else { return }
+                guard let atom = frame.pick(x: px, y: py) else {
+                    // CLICKING THE BACKGROUND CLEARS THE SELECTION, which is
+                    // what every viewer does and what a user expects. It also
+                    // means the halo can always be dismissed without hunting
+                    // for a menu.
+                    engine.geometry.write(selectedIndices: [Int]())
+                    selected = nil
+                    return
+                }
+                // The whole RESIDUE, not the single atom. A structural
+                // biologist thinks in residues, and §5's own nouns are
+                // residues and chains; selecting one atom of a sidechain is
+                // almost never what the click meant.
+                guard let s = structure,
+                      atom < s.atomCount else {
+                    engine.geometry.write(selectedIndices: [atom])
+                    selected = nil
+                    return
+                }
+                let residue = Int(s.atoms.residueIndex[atom])
+                var members: [Int] = []
+                if residue >= 0, residue < s.residueCount {
+                    members = Array(s.residues[residue].atoms)
+                } else {
+                    members = [atom]
+                }
+                engine.geometry.write(selectedIndices: members)
+                if residue >= 0, residue < s.residueCount {
+                    let res = s.residues[residue]
+                    let chain = s.chains[Int(res.chainIndex)].authAsymID
+                    // AUTHOR NUMBERING, and it says so when there is none.
+                    // §9.1 makes the frame load-bearing: a residue reported
+                    // under the wrong numbering is the figure caption that
+                    // cites the wrong residue, and inventing a label-sequence
+                    // number in place of a missing author one would make the
+                    // readout look author-framed when it is not.
+                    if let n = res.authSeqID {
+                        selected = "\(res.compID)\(n)/\(chain)"
+                    } else {
+                        selected = "\(res.compID)/\(chain) · no author number"
+                    }
+                } else {
+                    selected = nil
+                }
+            })
             .ignoresSafeArea()
+            // WHAT IS SELECTED, SAID IN THE GRAMMAR'S OWN TERMS.
+            //
+            // The halo shows WHICH atoms; this says WHICH RESIDUE, under the
+            // numbering frame §9.1 makes load-bearing. A viewer that lights
+            // something up without naming it leaves the reader to count
+            // residues off the screen, which is how a figure caption ends up
+            // citing the wrong one.
+            //
+            // Chrome, not content: it is drawn over the viewport and never
+            // reaches an export, the same rule the app-chrome scale bar
+            // follows. Nothing here can say something the figure cannot.
+            .overlay(alignment: .bottomLeading) {
+                if let selected {
+                    Text(selected)
+                        // THE TYPE SCALE DECIDES THE SIZE, not a literal.
+                        // `.secondary` is body / ratio ≈ 11, which is what
+                        // the bare 11 here was reaching for — and the guard
+                        // caught that too. Monospaced because a residue
+                        // identifier is data, and digits that shift width as
+                        // the selection changes read as the view twitching.
+                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                      weight: .medium, design: .monospaced))
+                        .foregroundStyle(swiftUIColour(theme.text))
+                        // THE 8pt GRID, OBEYED WITHOUT EXCEPTION (§7.1).
+                        // `AppSurfaceTests` caught a bare `padding(12)` here,
+                        // which is the grid quietly acquiring an exception —
+                        // exactly what that guard exists for.
+                        .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
+                        .padding(.vertical,
+                                 CGFloat(IconMetrics.gridUnit / 2))
+                        .background(
+                            RoundedRectangle(
+                                cornerRadius: CGFloat(IconMetrics.gridUnit / 2))
+                                .fill(swiftUIColour(theme.chromeGround)
+                                        .opacity(0.9)))
+                        .padding(CGFloat(IconMetrics.gridUnit * 1.5))
+                        .transition(.opacity)
+                }
+            }
             // ORBIT, PAN, ZOOM. `Camera` has had all three since task 2.x and
             // nothing called them: a protein viewer you cannot turn around is
             // not a viewer, whatever its tests say.

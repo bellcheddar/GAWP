@@ -190,6 +190,24 @@ public struct MetalCanvas: NSViewRepresentable {
         // its window, which is the moment that actually matters — a display
         // link outliving its view would retain the view and never fire again
         // anyway, since AppKit tears the window down first.
+        /// Called with the click in PIXELS, matching the render's coordinate
+        /// space rather than SwiftUI points.
+        ///
+        /// The view is `isFlipped`, so y already runs downward the way a
+        /// framebuffer does; only the backing scale has to be applied. Getting
+        /// that wrong puts the pick in the wrong place on a Retina display and
+        /// nowhere else, which is the kind of thing that survives a demo and
+        /// fails in front of someone.
+        public var onClick: ((Int, Int) -> Void)?
+
+        public override func mouseDown(with event: NSEvent) {
+            guard let onClick else { super.mouseDown(with: event); return }
+            let p = convert(event.locationInWindow, from: nil)
+            let scale = window?.backingScaleFactor ?? 1
+            onClick(Int((p.x * scale).rounded()),
+                    Int((p.y * scale).rounded()))
+        }
+
         public override func makeBackingLayer() -> CALayer {
             host?.layer ?? CALayer()
         }
@@ -212,17 +230,25 @@ public struct MetalCanvas: NSViewRepresentable {
     public let host: MetalLayerHost
     /// Called once per frame with the drawable to render into.
     public let draw: (FrameToken, CAMetalDrawable) -> Void
+    /// Called when the viewport is clicked, in PIXELS.
+    ///
+    /// Optional with a default so every existing call site keeps working and
+    /// a canvas that does not want clicks does not have to say so.
+    public let onClick: ((Int, Int) -> Void)?
 
     public init(host: MetalLayerHost,
-                draw: @escaping (FrameToken, CAMetalDrawable) -> Void) {
+                draw: @escaping (FrameToken, CAMetalDrawable) -> Void,
+                onClick: ((Int, Int) -> Void)? = nil) {
         self.host = host
         self.draw = draw
+        self.onClick = onClick
     }
 
     public func makeNSView(context: Context) -> LayerBackedView {
         let view = LayerBackedView()
         view.host = host
         view.draw = draw
+        view.onClick = onClick
         view.wantsLayer = true
         return view
     }
@@ -232,6 +258,10 @@ public struct MetalCanvas: NSViewRepresentable {
         // The closure captures the current camera and geometry, so a stale one
         // would freeze the viewport on the first frame's state.
         view.draw = draw
+        // The click handler captures the current structure and script, so it
+        // has to be refreshed for the same reason `draw` does — a stale one
+        // would select against the structure that was loaded first.
+        view.onClick = onClick
     }
 }
 

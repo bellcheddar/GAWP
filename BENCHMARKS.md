@@ -12265,3 +12265,51 @@ nothing-in-particular — the default every figure starts from.
 
 1,143 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
 release.
+
+## 2026-11-20 — Click to select: the halo reaches the viewport
+
+The renderer half shipped earlier today; this is the app half.
+
+### Picking by rendering one frame
+
+The live path draws into a `CAMetalDrawable`, which carries no readable id
+buffer. Rather than add a second picking path that could disagree with the
+tested one, a click renders **one offscreen frame** and picks from that — 2.36
+ms at two million atoms, imperceptible against a click, and it reuses the
+picking `PickingTests` already holds exact at that size.
+
+### A click selects a RESIDUE
+
+Not the atom under the cursor. A structural biologist thinks in residues, §5's
+own nouns are residues and chains, and selecting one atom of a sidechain is
+almost never what the click meant. **Clicking the background clears the
+selection**, which is what every viewer does and what makes the halo
+dismissable without hunting for a menu.
+
+### And it says what it selected, in the grammar's terms
+
+The halo shows WHICH atoms; a chip names the residue — `LEU43/A` — under
+**author numbering**, and says so when a residue has no author number rather
+than quietly substituting a label-sequence one. §9.1 makes the frame
+load-bearing: a residue reported under the wrong numbering is the figure
+caption that cites the wrong residue.
+
+The chip is **chrome, not content** — drawn over the viewport, never reaching
+an export, the same rule the app-chrome scale bar follows. Nothing in it can
+say something the figure cannot.
+
+### The design-system guard caught me twice
+
+`AppSurfaceTests`' *"the app decides nothing the models already decide"* failed
+twice on this chip, both times correctly:
+
+- `padding(12)` — §7.1's 8pt grid *"obeyed without exception"*, and a bare 12
+  is the grid quietly acquiring one.
+- `font(.system(size: 11` — the type scale has `.secondary` at body / ratio
+  ≈ 11, which is exactly what the literal was reaching for.
+
+Both are the sort of thing that passes review by eye and accumulates until a
+layout has no system left. Worth recording that the guard, not me, found them.
+
+1,143 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
+release.
