@@ -90,7 +90,9 @@ struct DensityFieldTests {
     /// volume, so the texture object is unchanged across levels.
     @Test("the contour level does not rebuild the volume")
     func contourIsAUniform() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let structure = try DensityFieldTests.structure("1ubq")
         let atoms = Array(0..<min(structure.atomCount, 300))
         let grid = try #require(DensityField.compute(for: structure,

@@ -22,7 +22,9 @@ struct TrajectoryResidencyTests {
     /// same as the pages existing.
     @Test("a 3 GB trajectory is allocatable and addressable")
     func trajectoryIsResident() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
 
         let frames = 10_000, atoms = 50_000, axes = 3
         let bytes = frames * atoms * axes * MemoryLayout<Int16>.size

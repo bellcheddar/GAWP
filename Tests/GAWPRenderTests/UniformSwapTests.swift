@@ -18,7 +18,9 @@ struct UniformSwapTests {
     /// that needs measuring rather than reading.
     @Test("changing colours reuses the same GPU buffers")
     func colourChangeReusesBuffers() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()

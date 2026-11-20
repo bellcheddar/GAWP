@@ -16,8 +16,9 @@ struct AccumulationPassTests {
     /// averaging two alternating values must converge on their mean.
     @Test("the pass computes a running mean on the GPU")
     func accumulatesAMean() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              let queue = device.makeCommandQueue() else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        let queue = try #require(device.makeCommandQueue(),
+                                 "a device that cannot make a queue is broken")
         let pass = try AccumulationPass(device: device)
 
         // Two constant frames, 0.25 and 0.75. Their mean is 0.5.
@@ -25,7 +26,8 @@ struct AccumulationPassTests {
                                                    queue: queue)
         let b = try AccumulationPassTests.constant(0.75, device: device,
                                                    queue: queue)
-        guard let buffer = queue.makeCommandBuffer() else { return }
+        let buffer = try #require(queue.makeCommandBuffer(),
+                                  "a queue that cannot make a buffer is broken")
         _ = try pass.accumulate(a, in: buffer)
         let out = try pass.accumulate(b, in: buffer)
         buffer.commit()
@@ -44,12 +46,14 @@ struct AccumulationPassTests {
     /// reason a settling image can be looked at while it settles.
     @Test("one frame already holds a valid image")
     func firstFrameIsValid() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              let queue = device.makeCommandQueue() else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        let queue = try #require(device.makeCommandQueue(),
+                                 "a device that cannot make a queue is broken")
         let pass = try AccumulationPass(device: device)
         let a = try AccumulationPassTests.constant(0.6, device: device,
                                                    queue: queue)
-        guard let buffer = queue.makeCommandBuffer() else { return }
+        let buffer = try #require(queue.makeCommandBuffer(),
+                                  "a queue that cannot make a buffer is broken")
         let out = try pass.accumulate(a, in: buffer)
         buffer.commit(); buffer.waitUntilCompleted()
         let v = try AccumulationPassTests.readFirstPixel(out, device: device,
@@ -113,12 +117,14 @@ struct AccumulationPassTests {
     /// rather than blending two scenes.
     @Test("reset discards the accumulation")
     func resetDiscards() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              let queue = device.makeCommandQueue() else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        let queue = try #require(device.makeCommandQueue(),
+                                 "a device that cannot make a queue is broken")
         let pass = try AccumulationPass(device: device)
         let a = try AccumulationPassTests.constant(0.5, device: device,
                                                    queue: queue)
-        guard let buffer = queue.makeCommandBuffer() else { return }
+        let buffer = try #require(queue.makeCommandBuffer(),
+                                  "a queue that cannot make a buffer is broken")
         _ = try pass.accumulate(a, in: buffer)
         buffer.commit(); buffer.waitUntilCompleted()
         #expect(pass.samples == 1)
@@ -189,7 +195,9 @@ struct ExportAccumulationTests {
     /// nothing, and the only evidence that it is not is a comparison.
     @Test("more samples give a different, smoother image")
     func samplingChangesTheImage() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let renderer = try ImpostorRenderer(device: device)
         let geometry = try GPUGeometry(device: device, atomCount: 2)
         let pr = geometry.positionRadius.contents()
@@ -238,7 +246,9 @@ struct ExportAccumulationTests {
     /// picked against, so both must stay exact.
     @Test("ids and depth are not averaged")
     func idsAndDepthStayExact() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let renderer = try ImpostorRenderer(device: device)
         let geometry = try GPUGeometry(device: device, atomCount: 2)
         let pr = geometry.positionRadius.contents()
@@ -267,7 +277,9 @@ struct ExportAccumulationTests {
     /// cannot be changed by a feature that is supposed to be off.
     @Test("a single sample costs nothing extra")
     func singleSampleIsUnchanged() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let renderer = try ImpostorRenderer(device: device)
         let geometry = try GPUGeometry(device: device, atomCount: 1)
         let pr = geometry.positionRadius.contents()

@@ -52,7 +52,9 @@ struct AssemblyRenderTests {
     /// two-fold about z maps (x, y, z) to (−x, −y, z).
     @Test("an instance buffer carries the operations it was given")
     func transformsAreCarried() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         var twoFold = Transform.identity
         // Row-major 3x3: a two-fold about z maps (x, y, z) to (-x, -y, z).
         twoFold.rotation = [-1, 0, 0, 0, -1, 0, 0, 0, 1]
@@ -83,7 +85,9 @@ struct AssemblyRenderTests {
     /// cannot make the deposited coordinates disappear.
     @Test("the identity is never dropped")
     func identityAlwaysPresent() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         var shifted = Transform.identity
         shifted.translation = SIMD3(10, 0, 0)
         let only = [AssemblyInstance(transform: shifted, asymIDs: ["A"],

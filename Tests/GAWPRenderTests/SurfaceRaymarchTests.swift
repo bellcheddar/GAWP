@@ -18,14 +18,18 @@ struct SurfaceRaymarchTests {
     /// is the shader failing to compile.
     @Test("the pass builds and its shader compiles")
     func passBuilds() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         _ = try SurfaceRaymarch(device: device)
     }
 
     /// A one-atom field must upload, and its texture must span the bricks.
     @Test("a field uploads as a 3D texture")
     func fieldUploads() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let pass = try SurfaceRaymarch(device: device)
         var sdf = SparseSDF(voxelSize: 0.5, origin: SIMD3(repeating: -8))
         sdf.allocate(forAtoms: [.zero], radii: [1.7], probeRadius: 1.4)
@@ -44,7 +48,9 @@ struct SurfaceRaymarchTests {
     /// to remove, and the user would never learn which they got.
     @Test("an oversized field is refused")
     func oversizedRefused() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let pass = try SurfaceRaymarch(device: device)
         var sdf = SparseSDF(voxelSize: 0.5, origin: .zero)
         sdf.allocate(forAtoms: [SIMD3(0, 0, 0), SIMD3(500, 500, 500)],
@@ -61,8 +67,9 @@ struct SurfaceRaymarchTests {
     /// compiling perfectly.
     @Test("it draws a sphere of the right size")
     func drawsTheRightSphere() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              let queue = device.makeCommandQueue() else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        let queue = try #require(device.makeCommandQueue(),
+                                 "a device that cannot make a queue is broken")
         let pass = try SurfaceRaymarch(device: device)
 
         var sdf = SparseSDF(voxelSize: 0.4, origin: SIMD3(repeating: -9))
@@ -94,9 +101,11 @@ struct SurfaceRaymarchTests {
         desc.depthAttachment.storeAction = .dontCare
         desc.depthAttachment.clearDepth = 1
 
-        guard let buffer = queue.makeCommandBuffer(),
-              let enc = buffer.makeRenderCommandEncoder(descriptor: desc)
-        else { return }
+        let buffer = try #require(queue.makeCommandBuffer(),
+                                  "a queue that cannot make a buffer is broken")
+        let enc = try #require(
+            buffer.makeRenderCommandEncoder(descriptor: desc),
+            "no encoder means the pass below encoded NOTHING")
         pass.encode(into: enc, camera: camera, width: side, height: side,
                     uniforms: .init())
         enc.endEncoding()
@@ -130,8 +139,9 @@ struct SurfaceRaymarchTests {
     /// asked for a raymarch rather than a mesh.
     @Test("carve changes the image without recomputing the field")
     func carveIsAUniform() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              let queue = device.makeCommandQueue() else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        let queue = try #require(device.makeCommandQueue(),
+                                 "a device that cannot make a queue is broken")
         let pass = try SurfaceRaymarch(device: device)
         var sdf = SparseSDF(voxelSize: 0.4, origin: SIMD3(repeating: -9))
         sdf.allocate(forAtoms: [.zero], radii: [1.7], probeRadius: 1.4)
@@ -226,8 +236,9 @@ struct SurfaceOcclusionTests {
     /// order to be legible at all.
     @Test("occlusion rays darken the image, and only where they should")
     func occlusionDarkens() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              let queue = device.makeCommandQueue() else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        let queue = try #require(device.makeCommandQueue(),
+                                 "a device that cannot make a queue is broken")
         let pass = try SurfaceRaymarch(device: device)
 
         // TWO atoms close enough that the groove between them is occluded,

@@ -10654,3 +10654,84 @@ it and was wrong in both directions — I called `3.1`'s `100` weak and it was,
 but I would have cleared `favoured` and `bounces` as weak too, and they are
 fine. **The question "could this pass without the feature?" has an experiment,
 and the experiment is cheaper than the argument.**
+
+## 2026-11-19 — 112 tests passed with the binary deleted
+
+Having swept the audit scripts for checks that could not fail, I turned the
+same question on the 1,114 tests. **Zero trivially-true assertions** — no
+`#expect(true)`, no `x == x`. But ten tests had no `#expect` at all, and that
+is where it got interesting.
+
+Most were fine: `try Canon.statement(…)` in a throwing test IS an assertion,
+because a throw fails the test. Three were not.
+
+### The silent skip
+
+```swift
+guard let device = MTLCreateSystemDefaultDevice() else { return }
+```
+
+A `return` from a test body with no recorded failure is a **pass**. So on any
+machine without a Metal device, these asserted nothing and reported green — in
+a project whose own notes say *"Metal compiles at runtime, so a shader typo
+surfaces as no Metal device."* **27 such guards across 8 render test files.**
+
+The worst was not a device check at all:
+
+```swift
+guard let r = try? ImpostorRenderer() else { return }
+```
+
+`ImpostorRenderer`'s initialiser throws when its Metal source fails to
+compile. **`try?` swallowed exactly that.** A typo in the impostor shader —
+the `half`-is-reserved failure from earlier today — returns nil here and the
+test passes. All 27 are now `try #require(…)` with a message saying what was
+not asserted; ray tracing included, since GAWP targets Apple Silicon where
+`supportsRaytracing` is always true (verified: M2 Ultra, true).
+
+By contrast `IdempotenceTests` does this correctly and I changed nothing: it
+counts and then asserts `#expect(checked >= 12, "only \(checked) inputs
+parsed")`, so a loop that skipped everything fails. **That is the pattern.**
+
+### And then the big one
+
+`HelpAndErrorTests` resolved the CLI as `.build/`**`release`**`/gawp-cli` and
+guarded with `fileExists … else { return }`, with the reasonable comment *"a
+missing binary is not the thing under test."* But **`swift test` builds
+`.build/debug/`.**
+
+I moved the release binary aside and ran the target:
+
+```
+✔ Test run with 112 tests in 25 suites passed after 30.256 seconds.
+```
+
+**No failure. No visible skip.** On any machine that had not happened to make
+a release build, every subcommand's `--help` contract — the whole CLI surface —
+was unasserted and green. The comment's reasoning was sound right up until the
+path named a configuration the run does not build, and then **the skip was the
+thing under test.**
+
+Fixed to take whichever of debug/release is executable, preferring debug
+because that is what `swift test` produces, and to `#require` it otherwise.
+Same command with both binaries gone:
+
+```
+✘ Test run with 112 tests in 25 suites failed after 39.687s with 25 issues
+```
+
+### The shape, again
+
+Every finding today is one shape: **a guard that cannot fail.** A pattern any
+success prints. A check that reads its own source. A skip that looks like a
+pass. The instrument is always the same and it is cheap — *delete the thing and
+see whether anything complains.* I have now run it on audit patterns, on enum
+cases, on acceptance covers and on the test suite's own preconditions, and it
+has found something every single time.
+
+For the fifth time today I also wrote `+` string concatenation in a swift-
+testing comment, which does not compile — **against a note in my own memory
+saying exactly that.** Knowing the rule and applying it are different skills.
+
+1,114 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.

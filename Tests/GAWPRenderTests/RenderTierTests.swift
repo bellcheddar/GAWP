@@ -18,7 +18,9 @@ struct RenderTierTests {
     /// nothing to switch on when neither is true.
     @Test("dragging drops resolution, settling restores it")
     func tierChangesResolution() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let host = try MetalLayerHost(device: device)
         host.resize(width: 1000, height: 800, scale: 2)
         let full = host.drawableSize
@@ -40,7 +42,9 @@ struct RenderTierTests {
     /// intermittent bug.
     @Test("a resize keeps the current tier")
     func resizeKeepsTheTier() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let host = try MetalLayerHost(device: device)
         host.resolutionScale = 0.7
         host.resize(width: 1000, height: 800, scale: 2)
@@ -53,7 +57,9 @@ struct RenderTierTests {
     /// the viewport rather than render it coarsely.
     @Test("the viewport does not shrink, it coarsens")
     func viewportDoesNotShrink() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
         let host = try MetalLayerHost(device: device)
         host.resize(width: 1000, height: 800, scale: 2)
         host.resolutionScale = 0.7

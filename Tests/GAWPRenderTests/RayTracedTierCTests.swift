@@ -13,8 +13,10 @@ struct RayTracedTierCTests {
     /// is one of those two failing.
     @Test("the tracer builds on a ray-tracing device")
     func tracerBuilds() throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
-        guard device.supportsRaytracing else { return }
+        let device = try #require(
+            MTLCreateSystemDefaultDevice(),
+            "a Metal renderer with no device: this asserted NOTHING")
+        try #require(device.supportsRaytracing, "GAWP targets Apple Silicon, where ray tracing is always available: a skip here means this asserted NOTHING")
         _ = try RayTracedTierC(device: device)
     }
 
@@ -28,9 +30,10 @@ struct RayTracedTierCTests {
     /// which is what `IntersectionStrategy.tessellatedFallback.caveat` says.
     @Test("it traces the same spheres tier A draws")
     func tracesAnalyticSpheres() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              device.supportsRaytracing,
-              let queue = device.makeCommandQueue() else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        try #require(device.supportsRaytracing, "GAWP targets Apple Silicon, where ray tracing is always available: a skip here means this asserted NOTHING")
+        let queue = try #require(device.makeCommandQueue(),
+                                 "a device that cannot make a queue is broken")
         let tracer = try RayTracedTierC(device: device)
         try tracer.build(positionRadius: [SIMD4(0, 0, 0, 1.6)],
                          colourIndices: [1])
@@ -42,7 +45,8 @@ struct RayTracedTierCTests {
         var camera = Camera(isOrthographic: false)
         camera.frame(centre: .zero, radius: 1.6)
 
-        guard let buffer = queue.makeCommandBuffer() else { return }
+        let buffer = try #require(queue.makeCommandBuffer(),
+                                  "a queue that cannot make a buffer is broken")
         tracer.trace(into: target, camera: camera, sampleIndex: 0,
                      in: buffer)
         buffer.commit()
@@ -67,9 +71,10 @@ struct RayTracedTierCTests {
     /// and it is the whole reason tier C exists rather than more tier B.
     @Test("more bounces change the image")
     func bouncesMatter() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              device.supportsRaytracing,
-              let queue = device.makeCommandQueue() else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        try #require(device.supportsRaytracing, "GAWP targets Apple Silicon, where ray tracing is always available: a skip here means this asserted NOTHING")
+        let queue = try #require(device.makeCommandQueue(),
+                                 "a device that cannot make a queue is broken")
         let tracer = try RayTracedTierC(device: device)
         try tracer.build(
             positionRadius: [SIMD4(-1.4, 0, 0, 1.3), SIMD4(1.4, 0, 0, 1.3)],
@@ -179,8 +184,8 @@ struct TierCBudgetTests {
     /// the renderer.
     @Test("a real structure traces inside the publication budget")
     func meetsPublicationBudget() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              device.supportsRaytracing else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        try #require(device.supportsRaytracing, "GAWP targets Apple Silicon, where ray tracing is always available: a skip here means this asserted NOTHING")
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -239,8 +244,8 @@ struct DenoiserTests {
     /// molecule and the background must not.
     @Test("noise falls and edges survive")
     func denoisesWithoutBlurring() throws {
-        guard let device = MTLCreateSystemDefaultDevice(),
-              device.supportsRaytracing else { return }
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        try #require(device.supportsRaytracing, "GAWP targets Apple Silicon, where ray tracing is always available: a skip here means this asserted NOTHING")
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()

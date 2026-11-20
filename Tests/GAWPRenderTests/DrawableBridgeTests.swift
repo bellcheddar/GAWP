@@ -25,7 +25,12 @@ struct DrawableBridgeTests {
     /// offscreen path still works after the extraction, and it is the same code.
     @Test("the offscreen path is unchanged by the extraction")
     func offscreenStillWorks() throws {
-        guard let r = try? ImpostorRenderer() else { return }
+        // `try?` SWALLOWED A SHADER COMPILE ERROR. ImpostorRenderer's
+        // initialiser throws when its Metal source fails to compile, and
+        // Metal compiles at RUNTIME — so a typo in the shader made this
+        // return nil, and the test reported green having asserted nothing.
+        // That is exactly how `half` being a reserved word hid earlier today.
+        let r = try ImpostorRenderer()
         let count = 64
         let g = try GPUGeometry(device: r.device, atomCount: count)
         let cloud = RenderBenchmark.syntheticAssembly(atoms: count)
@@ -54,7 +59,12 @@ struct DrawableBridgeTests {
     /// fail only when the app tried to use it.
     @Test("the drawable path is public API")
     func drawIsPublic() throws {
-        guard let r = try? ImpostorRenderer() else { return }
+        // `try?` SWALLOWED A SHADER COMPILE ERROR. ImpostorRenderer's
+        // initialiser throws when its Metal source fails to compile, and
+        // Metal compiles at RUNTIME — so a typo in the shader made this
+        // return nil, and the test reported green having asserted nothing.
+        // That is exactly how `half` being a reserved word hid earlier today.
+        let r = try ImpostorRenderer()
         // Referencing the method is the assertion: if it were not public this
         // file would not compile, and GAWPRenderTests imports the module
         // normally as well as @testable.

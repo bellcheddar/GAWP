@@ -4,11 +4,33 @@ import Foundation
 @Suite("BUILD.md 1.15 — each subcommand has --help")
 struct HelpAndErrorTests {
 
-    static var binary: String {
+    /// WHICHEVER BINARY EXISTS, and loud when neither does.
+    ///
+    /// This pointed only at `.build/RELEASE/gawp-cli` while `swift test`
+    /// builds `.build/DEBUG/`. Every test here then hit
+    /// `guard FileManager.default.fileExists(...) else { return }` and passed
+    /// having run nothing.
+    ///
+    /// MEASURED, not reasoned: moving the release binary aside and running
+    /// this target gave **112 tests in 25 suites passed** — no failure, no
+    /// visible skip. On any machine that had not happened to make a release
+    /// build, every subcommand's `--help` contract was unasserted and green.
+    ///
+    /// Debug comes first because that is what `swift test` produces; CI builds
+    /// release before it tests, so it finds either.
+    static var root: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent(".build/release/gawp-cli").path
+    }
+
+    static var binary: String {
+        let fm = FileManager.default
+        for c in [".build/debug/gawp-cli", ".build/release/gawp-cli"] {
+            let p = root.appendingPathComponent(c).path
+            if fm.isExecutableFile(atPath: p) { return p }
+        }
+        return root.appendingPathComponent(".build/debug/gawp-cli").path
     }
 
     static func run(_ args: [String]) -> (out: String, status: Int32) {
@@ -38,9 +60,12 @@ struct HelpAndErrorTests {
         "palette", "ramps", "regenerate", "resolve",
     ])
     func everySubcommandAnswersHelp(_ cmd: String) throws {
-        // The binary may not be built in a test-only run; skip rather than
-        // fail, because a missing binary is not the thing under test.
-        guard FileManager.default.fileExists(atPath: Self.binary) else { return }
+        // NOT A SKIP ANY MORE. "Skip rather than fail, because a missing
+        // binary is not the thing under test" was reasonable until the path
+        // turned out to name a configuration this run does not build — and
+        // then the skip WAS the thing under test, silently.
+        try #require(FileManager.default.isExecutableFile(atPath: Self.binary),
+                     "\(Self.binary) not executable — every assertion below would pass unrun")
         let r = Self.run([cmd, "--help"])
         let why = "\(cmd) --help → \(r.out.prefix(90))"
         #expect(r.out.contains("usage") || r.out.contains("gawp-cli"),
