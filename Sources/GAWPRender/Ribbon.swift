@@ -55,6 +55,32 @@ public enum RibbonBuilder {
     /// assembly's ribbons are not the bottleneck.
     public static let subdivisions = 8
 
+    /// How hard to pull a guide point toward its neighbours' midpoint, before
+    /// the spline runs.
+    ///
+    /// The file's opening comment argues the spline must pass THROUGH the Cα
+    /// positions, and for a `trace` that is right — a trace is a claim about
+    /// where the backbone is. **For a cartoon it is wrong.**
+    ///
+    /// A β-strand's Cα alternate about 1 Å either side of the strand axis —
+    /// the pleat — so a curve through them WAVES, which a close-up of 1UBQ
+    /// showed plainly. An α-helix's Cα spiral at ~2.3 Å radius, so a curve
+    /// through them corkscrews rather than reading as a ribbon wound round an
+    /// axis. Every other viewer smooths first: PyMOL ships
+    /// `cartoon_flat_sheets` ON by default.
+    ///
+    /// A LOOP GETS NOTHING, because a loop's path is real information and
+    /// moving it would put the ribbon where the backbone is not.
+    static func smoothing(_ kind: SecondaryStructureKind) -> Float {
+        switch kind {
+        case .betaStrand, .isolatedBridge: 0.55
+        case .alphaHelix, .helix310, .piHelix: 0
+        default: 0
+        }
+    }
+
+    static let smoothingPasses = 3
+
     /// The largest Cα–Cα separation still treated as connected. Consecutive
     /// residues sit 3.8 Å apart; beyond 5 Å the chain is broken, whatever the
     /// numbering says, and the ribbon must stop.
@@ -171,6 +197,24 @@ public enum RibbonBuilder {
         }
         if !current.isEmpty { runs.append(current) }
 
+        // Smooth the guide path before splining. The ENDS of each run never
+        // move, so a ribbon still starts and finishes on its true first and
+        // last Cα, and this never crosses a chain break because it runs
+        // within a single `run`.
+        for r in runs.indices where runs[r].count >= 3 {
+            for _ in 0..<Self.smoothingPasses {
+                var next = runs[r]
+                for i in 1..<(runs[r].count - 1) {
+                    let lambda = Self.smoothing(runs[r][i].kind)
+                    guard lambda > 0 else { continue }
+                    let mid = (runs[r][i - 1].ca + runs[r][i + 1].ca) * 0.5
+                    next[i].ca = runs[r][i].ca
+                        + (mid - runs[r][i].ca) * lambda
+                }
+                runs[r] = next
+            }
+        }
+
         var samples: [RibbonSample] = []
         var segments: [Range<Int>] = []
 
@@ -196,6 +240,7 @@ public enum RibbonBuilder {
                 i = j + 1
             }
             var carriedNormal: SIMD3<Float>? = nil
+            var carriedTangent: SIMD3<Float>? = nil
 
             // Catmull–Rom needs a point either side, so the ends are duplicated
             // rather than extrapolated — extrapolation overshoots and makes the
@@ -217,23 +262,115 @@ public enum RibbonBuilder {
                     // The flat face comes from the peptide plane. Where the
                     // carbonyl is missing — a residue modelled without its O —
                     // the previous frame is carried rather than guessed.
-                    var reference = control(i).carbonyl
-                        ?? control(i + 1).carbonyl ?? carriedNormal
-                        ?? arbitraryPerpendicular(to: tangent)
-
-                    // Sign-correct against the carried frame. Without this the
-                    // normal reverses between residues and the ribbon shows a
-                    // 180° twist mid-strand.
-                    if let carried = carriedNormal, simd_dot(reference, carried) < 0 {
-                        reference = -reference
+                    // TRANSPORTED, THEN ROLLED TOWARD THE PEPTIDE PLANE.
+                    //
+                    // The frame used to be re-derived at every sample from
+                    // `control(i).carbonyl`, sign-corrected by negating it
+                    // whenever the dot product with the carried frame went
+                    // negative. Two things were wrong with that.
+                    //
+                    // It was PIECEWISE-CONSTANT per residue — all eight
+                    // subdivisions shared one orientation and then snapped —
+                    // so a flat ribbon stepped once per residue.
+                    //
+                    // And the sign rule's premise is false. Consecutive
+                    // carbonyls in a 3-10 helix are **120° apart** and in an
+                    // α-helix ~100°, so "negate when the dot goes negative"
+                    // mistakes a real turn for a reversal and inverts +120°
+                    // into −60°. A probe found exactly that at 1UBQ residue 57
+                    // and 1CRN residue 42, both helix310, with the tangent
+                    // perfectly continuous.
+                    //
+                    // So: transport the frame along the curve by the rotation
+                    // that takes the previous tangent to this one — which
+                    // cannot flip, by construction — and then roll it a
+                    // FRACTION of the way toward the peptide plane. Damping is
+                    // what makes the roll safe at any angle: the step is
+                    // bounded by k·π ≈ 27°, far short of a reversal. It also
+                    // low-passes the β-pleat, whose carbonyls alternate either
+                    // side of the sheet, onto the sheet's mean plane instead
+                    // of twisting the ribbon 180° per residue chasing them.
+                    var normal: SIMD3<Float>
+                    if let carried = carriedNormal, let prevT = carriedTangent {
+                        let axis = simd_cross(prevT, tangent)
+                        let sinA = simd_length(axis)
+                        if sinA > 1e-6 {
+                            let ax = axis / sinA
+                            let cosA = max(-1, min(1, simd_dot(prevT, tangent)))
+                            let ang = atan2(sinA, cosA)
+                            let c = cos(ang), sn = sin(ang)
+                            normal = carried * c
+                                + simd_cross(ax, carried) * sn
+                                + ax * simd_dot(ax, carried) * (1 - c)
+                        } else {
+                            normal = carried
+                        }
+                    } else {
+                        normal = control(i).carbonyl
+                            ?? control(i + 1).carbonyl
+                            ?? arbitraryPerpendicular(to: tangent)
                     }
-                    // Orthogonalise against the tangent so the frame stays
-                    // square as the chain curves.
-                    var normal = reference - tangent * simd_dot(reference, tangent)
-                    let nlen = simd_length(normal)
+                    normal -= tangent * simd_dot(normal, tangent)
+                    var nlen = simd_length(normal)
                     normal = nlen > 1e-5
                         ? normal / nlen
                         : arbitraryPerpendicular(to: tangent)
+
+                    // WHICH WAY THE FLAT FACE POINTS DEPENDS ON WHAT IT IS.
+                    //
+                    // A β-sheet's face belongs in the sheet plane, and the
+                    // carbonyl says where that is. **A helix's does not.**
+                    //
+                    // In an α-helix the C=O vectors point very nearly ALONG
+                    // the helix axis, so rolling the face toward the carbonyl
+                    // turns the ribbon's flat side to face up the axis — and
+                    // you then see its EDGE as it spirals. That is why 2RH1's
+                    // seven transmembrane helices came out as narrow crinkled
+                    // tape instead of the broad flat spirals every other
+                    // viewer draws.
+                    //
+                    // A cartoon helix wants its WIDTH radial — pointing out
+                    // from the helix axis — which is the curve's own geometry,
+                    // not the peptide plane. The curvature vector dT/ds points
+                    // at the axis, so the width axis is that, and the face
+                    // normal is perpendicular to both it and the tangent.
+                    var faceTarget = control(i).carbonyl
+                    let kind0 = control(i).kind
+                    let isHelix = kind0 == .alphaHelix || kind0 == .helix310
+                        || kind0 == .piHelix
+                    if isHelix, let prevT = carriedTangent {
+                        var curve = tangent - prevT
+                        curve -= tangent * simd_dot(curve, tangent)
+                        if simd_length(curve) > 1e-5 {
+                            // `curve` is radial; the face normal is across it.
+                            faceTarget = simd_cross(simd_normalize(curve),
+                                                    tangent)
+                        }
+                    }
+                    if var face = faceTarget {
+                        face -= tangent * simd_dot(face, tangent)
+                        if simd_length(face) > 1e-3 {
+                            face = simd_normalize(face)
+                            let bi = simd_cross(tangent, normal)
+                            // The nearest of the two faces of the plane: a
+                            // ribbon has no front, so ±face are the same
+                            // target and taking the nearer one keeps the roll
+                            // small without ever negating the FRAME.
+                            let along = simd_dot(face, normal)
+                            let across = simd_dot(face, bi)
+                            var ang = atan2(across, along)
+                            if ang > Float.pi / 2 { ang -= Float.pi }
+                            if ang < -Float.pi / 2 { ang += Float.pi }
+                            let k: Float = 0.25
+                            let r = ang * k
+                            let c = cos(r), sn = sin(r)
+                            normal = normal * c + bi * sn
+                            normal -= tangent * simd_dot(normal, tangent)
+                            nlen = simd_length(normal)
+                            if nlen > 1e-5 { normal /= nlen }
+                        }
+                    }
+                    carriedTangent = tangent
                     carriedNormal = normal
                     let binormal = simd_normalize(simd_cross(tangent, normal))
 
@@ -301,8 +438,8 @@ public enum RibbonProfile {
             // reason it is the default: helix as a broad flat coil, strand as
             // a broad flat arrow, loop as a thin tube.
             switch kind {
-            case .alphaHelix, .helix310, .piHelix: (1.1, 0.22)
-            case .betaStrand, .isolatedBridge: (1.2, 0.18)
+            case .alphaHelix, .helix310, .piHelix: (1.45, 0.20)
+            case .betaStrand, .isolatedBridge: (1.5, 0.18)
             default: (0.25, 0.25)
             }
         case .ribbon: (0.9, 0.08)

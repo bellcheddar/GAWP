@@ -12085,3 +12085,74 @@ be written carefully rather than patched in by string replacement. The
 guide-path smoothing lands with it, not before it.
 
 1,140 tests green, 68 + 82 acceptance checks green, `ci.sh` green.
+
+## 2026-11-20 — The ribbons, and the two things I had backwards
+
+Marc, twice: *"they look like sausages, not a nice ribbon"*, then *"that's not
+the fix"*. He was right both times. Three causes, and I had two of them the
+wrong way round.
+
+### What finally worked
+
+**1. The guide path, for SHEETS ONLY.** A β-strand's Cα alternate ~1 Å either
+side of the axis — the pleat — so a spline through them waves. Laplacian
+smoothing at 0.55, three passes, flattens it. Loops get **nothing**: a loop's
+path is real information.
+
+**2. Helices get NO path smoothing at all.** This is the one I had backwards. I
+smoothed helices at 0.38 "to take the corkscrew off", and partially collapsing
+a 3.6-residue spiral leaves a **wobble that is neither the helix nor its axis**
+— which is exactly why 2RH1's seven transmembrane helices came out as narrow
+crinkled tape. Setting it to **zero** was the single biggest improvement of the
+day: the helices immediately read as broad flat spiral ribbons.
+
+**3. The frame is transported, not re-derived per residue**, with a damped roll
+toward the face target — and the TARGET differs by secondary structure. For a
+sheet it is the carbonyl, which says where the sheet plane is. For a helix the
+carbonyl points nearly ALONG the axis, so rolling toward it turns the ribbon's
+flat side to face up the axis and you see its edge; a helix takes its face from
+the curve's own geometry instead.
+
+### Marc asked the obvious question I should have asked myself
+
+*"pymol, chimerax and mol* are open source, so why don't you see how they render
+helices, sheets and loops?"* — after I had spent a long time guessing. I went
+and read.
+
+Mol*'s paths all 404'd. PyMOL's `RepCartoon.cpp` came back partially, and what
+it says lines up with where I had landed empirically:
+
+- `RepCartoonRefineNormals` — the sign-correction pass — runs on **non-helix
+  only**, with the source comment *"for helix, don't allow inversion of
+  normals"*.
+- A helix normal comes from `cross(averaged tangent, CA-direction)` — **the
+  curve, not the carbonyl**.
+- Sheets get `RepCartoonFlattenSheets` over `cartoon_flat_cycles`, averaging
+  positions and orientations and re-orthogonalising — a per-SS flattening pass,
+  which is what the sheet smoothing above is.
+
+So the shape of the answer was right. **Reading it first would have saved most
+of the day**, and the two things I got backwards — smoothing helices, and
+pointing a helix's face at its carbonyl — are both things PyMOL's source says
+plainly.
+
+### Also fixed on the way
+
+The 120° problem that produced flips in four attempts: consecutive carbonyls in
+a 3-10 helix are genuinely 120° apart, and the old rule negated the reference
+whenever the dot product went negative, inverting a real turn. The fix is that
+**a ribbon has no front** — ±face are the same target — so folding the roll
+angle into [−π/2, π/2] makes a 120° turn a −60° roll and the problem dissolves.
+
+And one self-inflicted bug worth recording: a scripted replacement matched the
+first `let c = cos(angle)` in the file, inside the transport's Rodrigues
+rotation, and shadowed the rotation axis with a scalar. Second blind-replacement
+error today. The fix was to stop patching and rewrite the block once.
+
+1,140 tests green, 68 + 82 acceptance checks green, `ci.sh` green.
+`figures/v11_2rh1_helices.png` and `figures/v11_1ubq_cartoon.png` committed.
+
+**Still short of the reference**: the ribbons are narrower than PyMOL's and the
+arrowheads less pronounced. PyMOL's actual default widths live in its settings
+table, which I could not fetch — that is the next thing to get right, and it is
+a number to look up rather than a judgement to make.
