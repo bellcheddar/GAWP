@@ -384,7 +384,12 @@ show the protein as cartoon
 show ATP as sticks with yellow carbons
 export at 900x700 as png
 S
-check 1.3  "with yellow carbons still draws" "carbons" \
+# `carbons` matched the word, which the report prints whatever the count is —
+# including `→ 0 carbons`, the override silently finding nothing to recolour.
+# The real line carries both halves of §12.1's claim: how many carbons changed,
+# and that everything else kept its CPK colour.
+check 1.3  "with yellow carbons still draws" \
+  "ATP yellow → 10 carbons, the rest CPK" \
   $G run "$T/carb.gawp" --export nature-single --out "$T/carb.png"
 
 # And SASA is COMPUTED, not carried: Shrake–Rupley needs only coordinates, and

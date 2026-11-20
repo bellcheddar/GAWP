@@ -11332,3 +11332,40 @@ to refresh the file invites someone to edit the test instead.
 
 1,129 tests green, **68** + 82 acceptance checks green, `ci.sh` green in debug
 and release, zero warnings.
+
+## 2026-11-20 — Reading the check NAMES instead of the patterns
+
+A different instrument from "could this pass without the feature": **read what
+each check claims and ask whether its pattern could establish that.** The names
+are short, and a mismatch between a name and an assertion is visible in a way
+the assertion alone is not.
+
+Six checks in both scripts claim a comparison — *current*, *unchanged*,
+*identical*, *matches*, *still*, *survives*. Four were sound: `NOT MEASURED` is
+a sentinel, `^cartoon` is anchored, `scoring 2 cases` is specific, and `bitwise
+identical` is the tool reporting its own comparison with a pixel diff behind it.
+Two were not — 1.14, above, and:
+
+```
+check 1.3 "with yellow carbons still draws" "carbons"
+```
+
+The real line is `carbons   ATP yellow → 10 carbons, the rest CPK`. The pattern
+matched the word, which the report prints **whatever the count is** — including
+`→ 0 carbons`, the override finding nothing to recolour and the feature
+silently doing nothing. §12.1's claim has two halves, how many carbons changed
+and that everything else kept CPK, and the line states both. Now asserted
+whole, and watched to fail by changing 10 to 11.
+
+### Why this angle found things the other one missed
+
+"Could this pass without the feature?" is answered by running the feature's
+absence — but `carbons` DOES disappear if the override vanishes entirely, so
+that test cleared it. The failure mode here is subtler: the feature present
+but **doing nothing**, which prints the same word with a zero in front of it.
+Reading the name against the pattern catches that, because the name says
+*draws* and the pattern only says *attempted*.
+
+Two instruments, two different blind spots. Neither subsumes the other.
+
+1,129 tests green, 68 + 82 acceptance checks green, `ci.sh` green.
