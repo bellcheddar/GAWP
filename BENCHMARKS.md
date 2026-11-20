@@ -11051,3 +11051,68 @@ section, found by its heading and bounded by the next one.
 
 1,129 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-20 — 90 of 100 rows dropped, and the gate read 100%
+
+The sharpest question left in the eval path: when a prediction row is
+malformed, is it counted as a failure or silently dropped?
+
+```swift
+guard !t.isEmpty, let d = …, let o = …,
+      let prompt = …, let reference = …, let prediction = …
+else { continue }          // ← the whole answer
+```
+
+Dropped. The only guard was `!cases.isEmpty`.
+
+**Measured.** A file of 100 rows where 90 had no `prediction` field:
+
+```
+scoring 10 cases against 3 structures
+grammar validity   100.00%   ≥ 100.00%   n=10   PASS
+exact match        100.00%   ≥ 99.00%    n=10   PASS
+```
+
+**A prediction step that failed on ninety cases looked like a model that got
+ten out of ten.** Nothing said rows had been dropped; the only clue was a
+smaller `n`, and nothing compares `n` against the file's line count. Before
+this morning's verdict fix it would also have printed ALL GATES PASS and
+exited 0.
+
+That is R2 — *a missing feature must be LOUD* — on the project's most
+consequential metric. A row that cannot be scored is a **missing measurement**,
+not a row to skip. It now refuses:
+
+```
+error: 90 row(s) could not be scored and were NOT counted as failures:
+  90× no `prediction`  (dropped.jsonl:11, dropped.jsonl:12, … and 87 more)
+a gate scored over the rows that happened to parse is not a gate.
+re-run the prediction step, or pass only complete predictions.
+```
+
+Grouped by reason with the first lines named, so the message says what to fix.
+A blank line is still formatting, not a dropped measurement.
+
+**The real claim is unaffected.** `gawp_qwen3-1.7b_250k_r6_fused` (bf16)
+re-scored at exit 0, ALL GATES PASS, no rows dropped.
+
+Four audit checks at 3.8 cover it, and three were **watched to fail** by
+neutering the refusal and rebuilding: `64 passed, 3 failed`. The fourth — *a
+complete file still scores* — passed throughout, which is the point of
+including it: the guard was not bought by refusing everything.
+
+### Three findings in one file, all the same shape
+
+Today's eval work found three guards that could not fail, all in the scoring
+path:
+
+1. `allPassed` excused a gate with **no cases** → ALL GATES PASS at exit 0.
+2. Thresholds matched §6 but **nothing asserted it**.
+3. Unscoreable rows were **dropped**, so gates scored the survivors.
+
+Each one let a run that measured nothing, or measured the wrong thing, report
+success. The eval scorer is the single place where this project's claims about
+itself are computed, and it was the least guarded code in the repository.
+
+1,129 tests green, **67** + 82 acceptance checks green, `ci.sh` green in debug
+and release, zero warnings.

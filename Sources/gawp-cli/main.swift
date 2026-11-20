@@ -2042,21 +2042,67 @@ do {
             exit(2)
         }
         var cases: [Eval.Case] = []
+        // A ROW THAT CANNOT BE SCORED IS A MISSING MEASUREMENT, NOT A ROW TO
+        // SKIP.
+        //
+        // This loop ended `else { continue }`, so a line with malformed JSON
+        // or no `prediction` field vanished and the gates scored whatever
+        // survived. Measured: a file of 100 rows where 90 had no prediction
+        // reported `grammar validity 100.00% n=10 PASS` and
+        // `exact match 100.00% n=10 PASS`. Nothing anywhere said that 90% of
+        // the evaluation had been dropped — the only clue was a smaller `n`
+        // that nobody compares against the file's line count.
+        //
+        // That is R2 exactly: a missing feature must be LOUD. A prediction
+        // step that failed on 90 cases must not be able to look like a model
+        // that got 10 out of 10.
+        var dropped: [(path: String, line: Int, why: String)] = []
         for path in rest.filter({ $0.hasSuffix(".jsonl") }) {
             let text = try String(contentsOfFile: path, encoding: .utf8)
-            for line in text.components(separatedBy: "\n") {
+            for (i, line) in text.components(separatedBy: "\n").enumerated() {
                 let t = line.trimmingCharacters(in: .whitespaces)
-                guard !t.isEmpty, let d = t.data(using: .utf8),
+                // A blank line is formatting, not a dropped measurement.
+                guard !t.isEmpty else { continue }
+                let name = (path as NSString).lastPathComponent
+                guard let d = t.data(using: .utf8),
                       let o = try? JSONSerialization.jsonObject(with: d)
-                              as? [String: Any],
-                      let prompt = o["prompt"] as? String,
-                      let reference = o["reference"] as? String,
-                      let prediction = o["prediction"] as? String
-                else { continue }
+                              as? [String: Any]
+                else {
+                    dropped.append((name, i + 1, "not a JSON object"))
+                    continue
+                }
+                guard let prompt = o["prompt"] as? String else {
+                    dropped.append((name, i + 1, "no `prompt`")); continue
+                }
+                guard let reference = o["reference"] as? String else {
+                    dropped.append((name, i + 1, "no `reference`")); continue
+                }
+                guard let prediction = o["prediction"] as? String else {
+                    dropped.append((name, i + 1, "no `prediction`")); continue
+                }
                 cases.append(Eval.Case(
                     prompt: prompt, reference: reference, prediction: prediction,
                     bucket: (o["bucket"] as? String) ?? "main"))
             }
+        }
+        if !dropped.isEmpty {
+            var m = "error: \(dropped.count) row(s) could not be scored and "
+            m += "were NOT counted as failures:\n"
+            // Grouped by reason, with the first few lines named, so the
+            // message says what to fix rather than only that something broke.
+            let byReason = Dictionary(grouping: dropped, by: \.why)
+            for (why, rows) in byReason.sorted(by: { $0.key < $1.key }) {
+                let where_ = rows.prefix(3)
+                    .map { "\($0.path):\($0.line)" }
+                    .joined(separator: ", ")
+                let more = rows.count > 3 ? " and \(rows.count - 3) more" : ""
+                m += "  \(rows.count)× \(why)  (\(where_)\(more))\n"
+            }
+            m += "a gate scored over the rows that happened to parse is not a "
+            m += "gate.\nre-run the prediction step, or pass only complete "
+            m += "predictions.\n"
+            FileHandle.standardError.write(Data(m.utf8))
+            exit(2)
         }
         guard !cases.isEmpty else {
             FileHandle.standardError.write(Data(

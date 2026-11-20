@@ -254,6 +254,41 @@ check 1.14 "the exported automaton is current" "transitions" \
 # The check asserts that EVERY produced statement is grammatical, so a
 # systematic break shows in the first few; it is not an estimate whose
 # confidence interval needs 200. GAWP_CONSTRAIN_N raises it for a full run.
+# 3.8 — A ROW THAT CANNOT BE SCORED IS A MISSING MEASUREMENT.
+#
+# `gawp-cli eval`'s loader ended `else { continue }`, so a prediction row with
+# malformed JSON or no `prediction` field vanished and the gates scored
+# whatever survived. A file of 100 rows with 90 missing predictions reported
+# `grammar validity 100.00% n=10 PASS` — the only clue was a smaller `n` that
+# nothing compares against the file's line count.
+#
+# Ten good rows and ninety without a prediction. The run must refuse.
+cat > "$T/dropped.jsonl" <<'J'
+{"prompt":"show the protein as cartoon","reference":"show the protein as cartoon","prediction":"show the protein as cartoon","bucket":"main"}
+{"prompt":"hide water","reference":"hide water","prediction":"hide water","bucket":"main"}
+{"prompt":"colour residue 7 in red","reference":"colour residue 7 in red","bucket":"main"}
+{"prompt":"colour residue 8 in red","reference":"colour residue 8 in red","bucket":"main"}
+not json at all
+J
+check 3.8 "an unscoreable row is refused, not dropped" \
+  "could not be scored" \
+  $G eval "$T/dropped.jsonl"
+check 3.8 "the refusal says which rows and why" \
+  "no \`prediction\`" \
+  $G eval "$T/dropped.jsonl"
+check 3.8 "a malformed row is named separately" \
+  "not a JSON object" \
+  $G eval "$T/dropped.jsonl"
+
+# And a complete file still scores, so the guard above did not buy strictness
+# by refusing everything.
+cat > "$T/complete.jsonl" <<'J'
+{"prompt":"show the protein as cartoon","reference":"show the protein as cartoon","prediction":"show the protein as cartoon","bucket":"main"}
+{"prompt":"hide water","reference":"hide water","prediction":"hide water","bucket":"main"}
+J
+check 3.8 "a complete file still scores" "scoring 2 cases" \
+  $G eval "$T/complete.jsonl"
+
 check 3.1 "constrained sampling is 100% grammatical" "= 100.00%" \
   $G constrain "${GAWP_CONSTRAIN_N:-50}"
 
