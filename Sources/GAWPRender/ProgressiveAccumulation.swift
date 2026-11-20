@@ -61,7 +61,12 @@ public enum RenderTier: String, Sendable, Equatable {
 /// camera move both reset, but a *style* change that does not move geometry
 /// could in principle be accumulated over. Keeping the causes distinct means
 /// that optimisation stays available instead of being lost to a bare `reset()`.
-public enum AccumulationReset: String, Sendable, Equatable {
+/// `CaseIterable` so a guard can cover every reason without keeping its own
+/// copy of the list. `ProgressiveAccumulationTests` had all five written out,
+/// which was correct and would have drifted the moment a sixth was added —
+/// and a reset that is missed shows a STALE image, which R2 calls a plausible
+/// wrong answer.
+public enum AccumulationReset: String, Sendable, Equatable, CaseIterable {
     case cameraMoved
     case sceneChanged
     case resolutionChanged

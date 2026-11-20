@@ -61,29 +61,41 @@ struct UnrenderableStyleTests {
     /// trace are renderable because `RibbonMesh.build` takes a style and
     /// `RibbonProfile` has dimensions for all five — they were implemented and
     /// unreachable because the app passed `.cartoon` regardless.
-    @Test("renderability matches the renderer")
-    func flagMatchesReality() {
-        for s in [Style.spheres, .sticks, .cartoon, .ribbon, .tube, .worm, .trace] {
-            #expect(s.isRenderable, "\(s.rawValue) should be drawable")
+    /// EVERY STYLE, FROM `allCases` — not a hand-written list.
+    ///
+    /// This enumerated the styles by hand in three groups. All fourteen
+    /// happened to be named, so it passed and was complete — but **nothing
+    /// asserted that it was complete.** Add a fifteenth style and the test
+    /// would go on passing while saying nothing about it, which is the defect
+    /// `EnumCaseReachabilityTests` records in its own comment: *a guard with
+    /// its own copy of the thing it guards drifts the moment the thing
+    /// changes.* That guard was rewritten to read `allCases` for exactly this
+    /// reason; this one had not been.
+    ///
+    /// Now a new style forces a decision: either it renders, or it is named
+    /// in `noRenderer` below.
+    @Test("every style is classified, and the classification matches the renderer")
+    func everyStyleIsClassified() {
+        // v1 ships no renderer for these two. §6's volume and slice are
+        // map-only presentations and RENDERER.md does not claim them.
+        let noRenderer: Set<Style> = [.volume, .slice]
+        for s in Style.allCases {
+            let expected = !noRenderer.contains(s)
+            #expect(s.isRenderable == expected,
+                    "\(s.rawValue): isRenderable is \(s.isRenderable)")
         }
-        // surface and mesh moved to drawable when surface nets landed. The
-        // flag has to track the renderer or the warning lies in one direction
-        // or the other — and a warning that fires on a feature that works is
-        // how warnings stop being read.
-        for s in [Style.surface, .mesh] {
-            #expect(s.isRenderable, "\(s.rawValue) is drawable now")
+        // AND THE EXCEPTION LIST CANNOT OUTLIVE ITS REASON. If `volume` or
+        // `slice` gains a renderer, this fails and says to drop it from the
+        // set above, rather than leaving a stale exception that would excuse
+        // a real regression later.
+        for s in noRenderer {
+            #expect(!s.isRenderable,
+                    "\(s.rawValue) renders now — remove it from noRenderer")
         }
-        // `lines`, `ball and stick` and `dots` moved to drawable on
-        // 2026-11-19. All three were fully specified — `sphereRadiusScale`
-        // and `bondRadius` carried their numbers since Phase 2 — and nothing
-        // read either, so all three fell back to plain spheres: three of
-        // §10's "all fourteen styles" were one picture under three names.
-        for s in [Style.lines, .ballAndStick, .dots] {
-            #expect(s.isRenderable, "\(s.rawValue) is drawable now")
-        }
-        for s in [Style.volume, .slice] {
-            #expect(!s.isRenderable, "\(s.rawValue) has no renderer in v1")
-        }
+        // The count is asserted so a shrinking enum cannot quietly reduce
+        // what this test covers.
+        #expect(Style.allCases.count == 14,
+                "the style surface changed: \(Style.allCases.count) cases")
     }
 }
 

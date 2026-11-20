@@ -17,7 +17,10 @@ struct FourteenStylesTests {
     /// ball-and-stick 0.12 and lines 0.02. Nothing read either.
     @Test("every atomic style is renderable")
     func atomicStylesRenderable() {
-        for style in [Style.lines, .sticks, .ballAndStick, .spheres, .dots] {
+        // `Style.group` already classifies these, so asking the enum is
+        // both shorter and drift-proof: a new atomic style joins this test
+        // the moment it is given its group.
+        for style in Style.allCases.filter({ $0.group == .atomic }) {
             #expect(style.isRenderable, "\(style.rawValue) is not drawn")
         }
     }

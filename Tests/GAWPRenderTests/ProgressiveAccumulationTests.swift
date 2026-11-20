@@ -56,8 +56,12 @@ struct ProgressiveAccumulationTests {
     /// of NEITHER — which reads as a bug and is worse than starting again.
     @Test("any change that moves geometry or the camera resets accumulation")
     func changesReset() {
-        for reason in [AccumulationReset.cameraMoved, .sceneChanged,
-                       .resolutionChanged, .tierChanged, .lightingChanged] {
+        // EVERY RESET REASON, from allCases. All five were listed and
+        // correct; nothing asserted the list was complete, so a sixth reason
+        // would be added to the enum and silently left unverified here —
+        // and an accumulation that fails to reset shows a STALE image, which
+        // R2 calls a plausible wrong answer.
+        for reason in AccumulationReset.allCases {
             var acc = ProgressiveAccumulator(width: 2, height: 2)
             acc.accumulate(Self.constantSample(1, pixels: 4))
             #expect(acc.sampleCount == 1)

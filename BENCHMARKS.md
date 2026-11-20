@@ -10898,3 +10898,48 @@ sweep that motivated it, on its first run.**
 
 1,121 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-19 — Four guards that kept their own copy of the thing they guard
+
+`EnumCaseReachabilityTests` records the lesson in its own comment: *a guard
+with its own copy of the thing it guards drifts the moment the thing changes.*
+It was rewritten to read `allCases` for that reason. **Four other guards had
+not been**, found by sweeping the tests for a loop over a literal array of
+enum cases.
+
+All four were **complete and passing.** That is what makes them worth
+changing: each was correct today and silently would not cover tomorrow's
+addition.
+
+| guard | kept its own copy of | why it matters |
+|---|---|---|
+| `UnrenderableStyleTests` | all 14 `Style` cases, in three hand-written groups | a 15th style would be unclassified and unnoticed |
+| `DataSourceTests.airGapBlocksEverything` | 4 of 5 `EgressClass` cases | **a 6th egress class would escape the air-gap test** |
+| `ProgressiveAccumulationTests` | all 5 `AccumulationReset` reasons | a missed reset shows a STALE image — R2's plausible wrong answer |
+| `FourteenStylesTests` | the 5 atomic styles | `Style.group` already classifies them |
+
+The egress one is the one that matters. §9.3 makes air-gap the security
+boundary, and the test asserted `.local` is allowed and then named the other
+four as blocked. Both lists were written out, so a class added later lands in
+**neither** — not asserted blocked, not asserted allowed. It now reads
+`for cls in EgressClass.allCases where cls != .local`, so the safe default is
+automatic: anything that is not a local read must be blocked, including
+classes nobody has thought of yet.
+
+`AccumulationReset` was not `CaseIterable`; the conformance was added, with a
+comment saying why a guard needs to enumerate it.
+
+`UnrenderableStyleTests` now derives the expectation — every style renders
+unless named in `noRenderer` (`volume`, `slice`) — asserts that the exception
+set cannot outlive its reason, and pins `Style.allCases.count == 14` so a
+*shrinking* enum cannot quietly reduce what the test covers.
+
+**Honest about the proof:** the style and accumulation changes are watched by
+the existing assertions, which still pass. The egress change is a
+future-drift fix I did **not** watch fail in its new direction, because
+simulating a sixth class means adding a case to an exhaustive priority switch.
+Its correctness is structural, not measured, and that is a weaker claim than
+the ones above it.
+
+1,121 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.

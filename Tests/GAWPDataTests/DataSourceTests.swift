@@ -67,7 +67,13 @@ struct EgressPolicyTests {
         let p = NetworkPolicy.airGap
         #expect(p.decide(egressClass: .local, host: "x", consentGiven: false)
                 == .allowedByPolicy)
-        for cls in [EgressClass.accession, .metadata, .sequence, .coordinates] {
+        // FROM allCases, NOT A HAND-WRITTEN LIST. All five classes were
+        // covered — `.local` above, the other four here — but the split was
+        // written out, so a SIXTH egress class would land in neither list and
+        // silently escape this test. Air-gap is the security boundary §9.3
+        // defines, so the safe default must be automatic: everything that is
+        // not a local read has to be blocked, including classes added later.
+        for cls in EgressClass.allCases where cls != .local {
             // Consent does not override the hard switch.
             #expect(p.decide(egressClass: cls, host: "files.rcsb.org",
                              consentGiven: true) == .blockedByAirGap,
