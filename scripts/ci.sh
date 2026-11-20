@@ -77,6 +77,24 @@ stated=$(grep -oE "\*\*[0-9],?[0-9]{3} tests, 0 failures" RELEASE_REVIEW.md \
 if [ -n "$stated" ] && [ "$stated" -ne "$actual" ]; then
   echo "error: RELEASE_REVIEW §1 states $stated tests; the run reported $actual" >&2
   echo "       that table is what a release signer reads first." >&2
+  # HOW TO GET THE NUMBER WITHOUT ANOTHER FAILED RUN.
+  #
+  # The count was guessed and corrected by this check seven times in one day,
+  # 1,140 through 1,183, each costing a full CI pass. The check was right
+  # every time; what was missing was any hint that the number is printable in
+  # one command rather than inferable from how many tests you think you added.
+  # THE SAME COMMAND THIS CHECK USES, and not a near-equivalent.
+  #
+  # The first version of this hint said `swift test -c release`, summing its
+  # per-bundle "Test run with N tests" lines. That gives 1,190 where this
+  # check wants 1,191: `test-fast.sh` runs the bundles differently and its
+  # own total is what `actual` is read from. A hint that produces a number
+  # one away from the right one is worse than no hint, because it looks
+  # authoritative and fails identically.
+  echo "       measure it with the command this check reads:" >&2
+  echo "         ./scripts/test-fast.sh 2>&1 |" >&2
+  echo "           grep -oE '[0-9]+ tests passed across' |" >&2
+  echo "           awk '{s+=\$1} END {print s}'" >&2
   exit 1
 fi
 # The BUNDLE is a separate artifact from the executable: `swift build` compiles

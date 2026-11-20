@@ -229,6 +229,17 @@ final class FrameCounter {
 struct ShellView: View {
     @State private var workspace: Workspace = .canvas
     @State private var contents = SessionContents()
+    /// Every measurement the script has produced, newest last.
+    ///
+    /// `INTERFACE.md` §8's Sheet workspace is a spreadsheet of measurements,
+    /// and it was unreachable: the tab appears only when `tableRowCount > 0`
+    /// and nothing ever set it, because **the app could not measure at all**.
+    /// `LoadDefaults.evaluate` — the one piece that turns a `measure`
+    /// statement into a number — lived inside `gawp-cli`, an executable no
+    /// other target can import.
+    @State private var measurements: [MeasureResult] = []
+    /// Which model the Timeline is showing, 1-based as the file numbers them.
+    @State private var currentModel = 1
     @State private var scene = JournalledScene()
     /// Named `script`, not `workspace`: `workspace` is already the selected
     /// `Workspace` enum above, and two different meanings for one name in one
@@ -409,7 +420,14 @@ struct ShellView: View {
                     case .script:
                         ScriptWorkspaceView(workspace: $script, theme: theme,
                                             onChange: rebuildFromScript)
-                    case .timeline, .sheet:
+                    case .sheet:
+                        SheetWorkspace(measurements: measurements,
+                                       theme: theme)
+                    case .timeline:
+                        TimelineWorkspace(
+                            frames: contents.frameCount,
+                            current: $currentModel, theme: theme,
+                            onStatement: submit)
                         // v1.1 per §8. Reachable only when the session has the
                         // data for them, so this is not a dead end a user can
                         // wander into.
@@ -594,6 +612,17 @@ struct ShellView: View {
         structureName = url.deletingPathExtension()
             .lastPathComponent.uppercased()
         contents.hasStructure = true
+        // AN NMR ENSEMBLE IS FRAMES. `INTERFACE.md` §8's Timeline workspace
+        // is gated on `frameCount > 1`, and nothing ever set it — so the tab
+        // could not appear even for 1D3Z, a committed fixture carrying **ten
+        // models** that GAWP has always loaded and always drawn overlaid.
+        //
+        // I had recorded Timeline as needing a binary `.xtc` reader and a new
+        // fixture. That is true of a molecular-dynamics trajectory and false
+        // of the data already in the tree: a model is a frame, `show model 3`
+        // already parses and resolves to exactly one tenth of 1D3Z's atoms,
+        // and the renderer already restricts to it.
+        contents.frameCount = Set(structure.atoms.modelNumber).count
         self.structure = structure
         ribbon = Self.ribbon(for: structure)
         ribbonChain = structure.chains.first?.authAsymID ?? "A"
@@ -699,6 +728,34 @@ struct ShellView: View {
         run()
     }
 
+    /// Runs a `measure` statement and keeps its result.
+    ///
+    /// THROUGH `LoadDefaults.evaluate`, which is the CLI's own dispatch and
+    /// now lives in `GAWPStyle`. A second measurement path would disagree
+    /// with the first about what `measure the distance between X and Y`
+    /// means, and the figure and the table would then print different numbers
+    /// for the same script line — the exact drift the app's engine records
+    /// having already suffered once with `SceneRenderer`.
+    private func recordMeasurements(_ echo: CommandLayer.Echo) {
+        guard let s = structure else { return }
+        for line in echo.lines {
+            guard let st = try? Canon.parse(line), st.verb == .measure else {
+                continue
+            }
+            guard let result = LoadDefaults.evaluate(
+                st, in: s, antecedent: scene.scene.lastSelection) else {
+                // A measurement that cannot resolve is NOT recorded as a
+                // blank row. §3's frozen record is a claim about a number
+                // that exists; an empty row in the Sheet would look like a
+                // measurement that came out null rather than one that never
+                // happened.
+                continue
+            }
+            measurements.append(result)
+        }
+        contents.tableRowCount = measurements.count
+    }
+
     private func compile() {
         pending = CommandLayer.compile(utterance)
     }
@@ -727,6 +784,7 @@ struct ShellView: View {
             loadStructure(named: accession)
         }
 
+        recordMeasurements(echo)
         guard let card = try? CommandLayer.run(echo, on: &scene) else { return }
         cards.append(card)
         // The workspace holds the same statements as cards, which is what §3's
@@ -2252,5 +2310,150 @@ struct ViewportLabelOverlay: View {
         // The labels name things; they must never swallow a click meant for
         // the molecule underneath them.
         .allowsHitTesting(false)
+    }
+}
+
+/// A SPREADSHEET OF MEASUREMENTS. `INTERFACE.md` §8's Sheet workspace.
+///
+/// The tab appears only when the session has rows for it, so this is never an
+/// empty panel — and until now it never appeared at all, because the app had
+/// no way to measure: `LoadDefaults.evaluate` lived inside `gawp-cli`, an
+/// executable no other target can import.
+///
+/// EVERY ROW CARRIES ITS FROZEN RECORD. `SYMMETRY_MAPS.md` §3 makes a
+/// measurement a claim with a date and a method attached, not a number: 27.47
+/// Å means nothing without "centroid to centroid" beside it, because the same
+/// two residues measured atom-to-atom give a different answer and both are
+/// correct. A table of bare numbers would be the most quotable dishonest
+/// surface in the whole app — numbers are what people copy into papers.
+struct SheetWorkspace: View {
+    let measurements: [MeasureResult]
+    let theme: Theme
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                ForEach(Array(measurements.enumerated()), id: \.offset) { i, m in
+                    row(m, striped: i.isMultiple(of: 2))
+                }
+            }
+            .padding(CGFloat(IconMetrics.gridUnit))
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+            Text("measurement").frame(maxWidth: .infinity, alignment: .leading)
+            Text("value").frame(width: 110, alignment: .trailing)
+            Text("method").frame(width: 190, alignment: .leading)
+        }
+        .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                      weight: .semibold))
+        .foregroundStyle(swiftUIColour(theme.secondaryText))
+        .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
+    }
+
+    private func row(_ m: MeasureResult, striped: Bool) -> some View {
+        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+            Text(m.subject)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            // RIGHT-ALIGNED AND MONOSPACED, so a column of numbers lines up
+            // on its decimal point. A ragged column is read wrong.
+            Text(Self.value(m))
+                .font(.system(size: CGFloat(TypeScale.size(.body)),
+                              design: .monospaced))
+                .frame(width: 110, alignment: .trailing)
+            // The method, never omitted. See the type's note above.
+            Text(m.criteria.isEmpty ? m.frozen : m.criteria)
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+                .frame(width: 190, alignment: .leading)
+        }
+        .font(.system(size: CGFloat(TypeScale.size(.body))))
+        .foregroundStyle(swiftUIColour(theme.text))
+        .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
+        .background(striped ? swiftUIColour(theme.chip).opacity(0.4)
+                            : Color.clear)
+    }
+
+    /// The number, or the count when a measurement is a set rather than one
+    /// value — `measure the hydrogen bonds in X` has no single number, and
+    /// printing one would invent it.
+    static func value(_ m: MeasureResult) -> String {
+        if let v = m.value { return String(format: "%.2f", v) }
+        return "\(m.count)"
+    }
+}
+
+/// STEPPING THROUGH THE MODELS OF AN ENSEMBLE. `INTERFACE.md` §8's Timeline.
+///
+/// The tab appears only when a structure carries more than one model, so this
+/// is never an empty panel — and it never appeared at all, because nothing
+/// set `frameCount`, even for 1D3Z: a committed fixture with **ten models**
+/// that GAWP has always loaded and always drawn overlaid.
+///
+/// AN NMR ENSEMBLE IS FRAMES. A molecular-dynamics trajectory needs a binary
+/// reader GAWP does not have; ten NMR models need nothing at all. `show model
+/// 3` already parses, already resolves to exactly one tenth of 1D3Z's atoms,
+/// and the renderer already restricts to it.
+///
+/// EVERY STEP WRITES A SCRIPT LINE, because §1 allows no other kind of state
+/// change. A slider that silently swapped conformers would produce a figure
+/// whose script cannot say which one it shows — and for an ensemble that is
+/// not a detail: the ten models differ, and a paper citing "the structure"
+/// without saying which model is citing something that does not exist.
+struct TimelineWorkspace: View {
+    let frames: Int
+    @Binding var current: Int
+    let theme: Theme
+    var onStatement: (String) -> Void = { _ in }
+
+    var body: some View {
+        VStack(alignment: .leading,
+               spacing: CGFloat(IconMetrics.gridUnit)) {
+            Text("\(frames) models")
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+                ForEach(1...max(frames, 1), id: \.self) { n in
+                    Button {
+                        current = n
+                        // The script line, not a private state change.
+                        onStatement("show model \(n) as cartoon")
+                    } label: {
+                        Text("\(n)")
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.body)),
+                                design: .monospaced))
+                            .frame(minWidth: CGFloat(IconMetrics.gridUnit * 3))
+                            .padding(.vertical,
+                                     CGFloat(IconMetrics.gridUnit / 2))
+                            .background(
+                                RoundedRectangle(cornerRadius:
+                                    CGFloat(IconMetrics.gridUnit / 2))
+                                    .fill(n == current
+                                          ? swiftUIColour(theme.accent)
+                                              .opacity(0.35)
+                                          : swiftUIColour(theme.chip)))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(swiftUIColour(theme.text))
+                }
+            }
+            // ALL TEN AT ONCE IS ALSO AN ANSWER, and the honest default: an
+            // NMR ensemble's spread IS the measurement, and a viewer that
+            // only ever showed one model would hide what the experiment
+            // actually determined.
+            Button("show all models") {
+                current = 0
+                onStatement("show the protein as cartoon")
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: CGFloat(TypeScale.size(.caption))))
+            .foregroundStyle(swiftUIColour(theme.accent))
+        }
+        .padding(CGFloat(IconMetrics.gridUnit * 2))
+        .frame(maxWidth: .infinity, maxHeight: .infinity,
+               alignment: .topLeading)
     }
 }

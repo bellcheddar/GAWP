@@ -13044,3 +13044,140 @@ Two audit checks cover the behaviour: a sheet applies and names its version,
 and a sheet that hides content is refused.
 
 1,183 tests green.
+
+## 2026-11-20 — The Sheet, and the app that could not measure
+
+v1.1 scope item 3, the half of it that was tractable.
+
+### The app could not measure at all
+
+`INTERFACE.md` §8's Sheet workspace is a spreadsheet of measurements. The tab
+appears only when `tableRowCount > 0`, and **nothing could ever set it**:
+`LoadDefaults.evaluate` — the one piece that turns a `measure` statement into a
+number — lived inside `gawp-cli`, an executable no other target can import.
+
+So the Sheet was not a panel waiting to be designed. It was a panel waiting for
+the app to be able to do arithmetic it had no access to.
+
+Moved to `GAWPStyle` rather than reimplemented, for the reason the app's own
+engine records at the one place it drifted before:
+
+> *"This was a second implementation of `SceneRenderer.build`, and the two
+> drifted exactly as two implementations do: the app coloured a surface from a
+> surfaced atom and the CLI from atom zero, so `show the ligand as surface in
+> orange` was orange on screen and GREY in the exported file."*
+
+Two measurement paths would disagree about what `measure the distance between X
+and Y` means, and the figure and the table would print **different numbers for
+the same script line**. A test pins the moved dispatch to the value the CLI
+reports — 27.47 Å for 1UBQ residues 10 to 20 — rather than to "a number came
+back", because a dispatch resolving the wrong two selections would still return
+something.
+
+### Every row carries its method
+
+`SYMMETRY_MAPS.md` §3 makes a measurement a claim with a method attached, not a
+number. **27.47 Å means nothing without "centroid to centroid" beside it**,
+because the same two residues measured atom-to-atom give a different answer and
+both are correct.
+
+A table of bare numbers would be the most quotable dishonest surface in the
+whole app — numbers are what people copy into papers — so the method column is
+not optional and the value column is monospaced and right-aligned, because a
+ragged column of decimals is read wrong.
+
+A measurement that cannot resolve produces **no row**, not a blank one. A blank
+row reads as a measurement that came out null rather than one that never
+happened.
+
+### Guessing the test count cost several CI runs
+
+Noted because it is a habit, not an accident. The documented count in
+`RELEASE_REVIEW.md` is checked by `ci.sh` against the number the run reports,
+and four times today I **wrote what I expected and let CI correct me** — 1,140
+→ 1,143 → 1,149 → 1,155 → 1,161 → 1,166 → 1,183, each a separate failed run
+costing several minutes.
+
+The suite prints the number. Summing `Test run with N tests` across the bundles
+takes one command and gives 1,187 exactly. Measuring first and writing second
+is the same discipline the helix frame and the CVD thresholds needed, applied
+to a number I had treated as too small to bother measuring.
+
+And then I measured 1,187, added one more test, and did not re-measure — so
+the eighth correction was the same mistake wearing a better disguise. A
+measurement is only current until the next edit, which is exactly why the check
+compares against the run rather than against what anyone remembers.
+
+**And then the hint I added to the error message was itself wrong.** It said to
+sum `swift test -c release`'s per-bundle lines, which gives 1,190 where the
+check wants 1,191: `ci.sh` reads its number from `test-fast.sh`, which runs the
+bundles differently. A hint producing a number one away from the right one is
+**worse than no hint** — it looks authoritative and fails identically. It now
+names the command the check actually reads, verified to print 1,191.
+
+### Timeline is not this
+
+The other half of scope item 3 needs a binary trajectory reader and a committed
+fixture. `load petase.pdb with petase_md.xtc` parses today and there is no
+reader behind it and no `.xtc` in `fixtures/` — the same declared-but-not-built
+shape found four times already today, recorded rather than quietly started.
+
+## 2026-11-20 — Timeline, and a claim I had to withdraw
+
+I told Marc an hour ago that Timeline needed *"a binary trajectory reader and a
+committed fixture"*, and recorded the same in this file. **That was wrong about
+the data already in the tree.**
+
+`fixtures/cif/1d3z.cif` is an NMR ensemble carrying **ten models**. GAWP has
+always loaded all ten and always drawn them overlaid, saying so plainly on
+load: `1d3z · 12310 atoms · 10 models, all drawn`. And `show model 3` already
+parses, already resolves to exactly 1,231 of 12,310 atoms — one tenth — and the
+renderer already restricts to it.
+
+**An NMR ensemble is frames.** A molecular-dynamics trajectory needs an `.xtc`
+reader GAWP does not have; ten NMR models needed nothing at all. The claim cost
+nothing because the correction arrived before the format parser did. An hour
+later it would have cost a parser.
+
+What was actually missing was one line: nothing set `contents.frameCount`, so
+the Timeline tab could never appear — the same shape as the Sheet, whose
+`tableRowCount` nothing set either. Two workspaces, both complete behind the
+gate, both unreachable because the gate was never opened.
+
+### Every step writes a script line
+
+A slider that silently swapped conformers would produce a figure whose script
+cannot say which one it shows. **For an ensemble that is not a detail**: the
+ten models differ, and a paper citing "the structure" without naming the model
+is citing something that does not exist. Each step emits
+`show model N as cartoon`.
+
+**And "all ten at once" stays reachable**, because it is the honest default: an
+NMR ensemble's spread *is* the measurement, and a viewer that only ever showed
+one conformer would hide what the experiment determined.
+
+Three tests, each pinned to a fraction rather than to "fewer atoms": a
+selection taking nine models would also be fewer, and would look right in a
+render while being wrong about which conformer the figure shows. The third
+asserts all ten are individually reachable, because an off-by-one would show
+model 1 for every step and read as an ensemble whose models are identical.
+
+### And it works because of this morning's bug
+
+`show model 3 as cartoon` draws **601 samples** — one conformer — with no
+`hide` in front of it. That is only true since this morning: polymer styles
+took their style from the last matching statement and **dropped its object**,
+so `show residues 22 to 35 as cartoon` drew the whole chain. `model 3` is such
+an object. Before that fix the Timeline's button would have drawn all ten
+models and looked like a control that did nothing.
+
+A fix made for one reason, eight hours earlier, is what makes a feature built
+for another reason correct. Worth recording because it is the opposite of the
+usual direction: most of today's findings were one defect revealing a second.
+
+Checked that the models genuinely differ rather than assuming it — model 1 and
+model 7 render to different bytes. An ensemble whose frames were identical
+would make the Timeline a slider over nothing, and it would look like it was
+working.
+
+1D3Z in the app: **60.3 fps**, 12,310 atoms, GPU 0.18 ms median.

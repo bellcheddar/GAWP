@@ -641,6 +641,37 @@ struct StructureLoadingTests {
                 "\(direct) direct loader calls bypass the command layer")
     }
 
+    /// THE APP MEASURES THROUGH THE CLI'S OWN DISPATCH, not its own.
+    ///
+    /// `LoadDefaults.evaluate` lived inside `gawp-cli`, an executable no other
+    /// target can import, so the app could not measure at all — and
+    /// `INTERFACE.md` §8's Sheet workspace, gated on `tableRowCount > 0`, was
+    /// unreachable because nothing could ever set it.
+    ///
+    /// The obvious repair is a measurement path in the app. That is the
+    /// mistake this file already records being made once:
+    ///
+    /// > *"This was a second implementation of `SceneRenderer.build`, and the
+    /// > two drifted exactly as two implementations do."*
+    ///
+    /// Two measurement paths would disagree about what `measure the distance
+    /// between X and Y` means, and **the figure and the table would print
+    /// different numbers for the same script line** — which is worse than
+    /// either being absent, because both look authoritative.
+    @Test("the app measures through the shared dispatch, not its own")
+    func measurementHasOnePath() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("LoadDefaults.evaluate"),
+                "the app does not use the shared measurement dispatch")
+        // And does not compute distances itself. `Measure` is the model's own
+        // type; the app naming it directly would be the second path.
+        for own in ["Measure.distance(", "Measure.contacts(",
+                    "Measure.hydrogenBonds(", "Measure.clashes("] {
+            #expect(!src.contains(own),
+                    "the app calls \(own) directly — a second measurement path")
+        }
+    }
+
     /// THE HALO IS LIT BY A SCRIPT LINE, never by a view writing the bitmask.
     ///
     /// §1 allows no route that does not write a script line, and lighting the
