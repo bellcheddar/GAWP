@@ -847,7 +847,16 @@ public enum SceneRenderer {
         // read top to bottom, so a later statement beats an earlier one —
         // which is what makes `show both as spheres` override the default
         // `show the protein as cartoon` that the loader emitted before it.
+        // A POLYMER STYLE APPLIES TO WHAT THE STATEMENT SELECTED.
+        //
+        // This read the style and dropped the statement's object, so
+        // `show residues 22 to 35 as cartoon` drew a cartoon over the WHOLE
+        // chain. Measured: that statement printed `cartoon 601 samples` —
+        // 76 residues' worth — while `as spheres` and `as sticks` on the same
+        // selection correctly reported `residues from 22 to 35`. The polymer
+        // styles were the only ones ignoring their selection.
         var polymerStyle: Style?
+        var styledResidues: Set<Int>?
         for line in scene.script.reversed() {
             guard let st = try? Canon.parse(line), st.verb == .show,
                   let name = st.modifiers
@@ -855,6 +864,17 @@ public enum SceneRenderer {
                   let style = Style(rawValue: name),
                   style.group == .polymer else { continue }
             polymerStyle = style
+            if let object = st.object, let sel = try? engine.resolve(object) {
+                var residues: Set<Int> = []
+                for i in 0..<total where sel.contains(i) {
+                    let r = Int(structure.atoms.residueIndex[i])
+                    if r >= 0 { residues.insert(r) }
+                }
+                // An empty resolution means the selection matched nothing,
+                // and drawing the whole chain instead would be the plausible
+                // wrong answer R2 forbids.
+                styledResidues = residues
+            }
             break
         }
         // `surfaceKeys.isEmpty` NO LONGER GATES THIS.
@@ -866,14 +886,17 @@ public enum SceneRenderer {
             // Only the residues this layer is drawing. A chain break is
             // still a break, so a restricted ribbon stops where the selection
             // does rather than bridging across it.
-            var ribbonResidues: Set<Int>?
+            var ribbonResidues: Set<Int>? = styledResidues
             if restrictTo != nil || excluding != nil {
                 var keep: Set<Int> = []
                 for i in 0..<total where visible[i] {
                     let r = Int(structure.atoms.residueIndex[i])
                     if r >= 0 { keep.insert(r) }
                 }
-                ribbonResidues = keep
+                // INTERSECTED with what the statement selected, so a
+                // transparency split of a narrowed cartoon narrows both ways.
+                ribbonResidues = styledResidues.map { keep.intersection($0) }
+                    ?? keep
             }
             let geo = RibbonBuilder.build(structure,
                                           residues: ribbonResidues)

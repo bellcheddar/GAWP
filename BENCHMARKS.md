@@ -12220,3 +12220,48 @@ It is the first step.
 
 1,140 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
 release.
+
+## 2026-11-20 — A cartoon drew more than the script asked for
+
+Found while trying to render a single helix to diagnose the ribbons, which is
+the only reason it was found at all.
+
+```
+show residues 22 to 35 as cartoon   →  cartoon 601 samples   (all 76 residues)
+show residues 22 to 35 as spheres   →  spheres residues from 22 to 35
+show residues 22 to 35 as sticks    →  sticks  residues from 22 to 35
+```
+
+**The polymer styles were the only ones ignoring their selection.**
+`SceneRenderer` scanned the script backwards for the last
+`show … as <polymer style>`, took the style, and dropped the statement's
+object:
+
+```swift
+for line in scene.script.reversed() {
+    guard … style.group == .polymer else { continue }
+    polymerStyle = style        // the object is never read
+    break
+}
+```
+
+This is the shape R2 exists to forbid: **the figure shows more than the script
+asked for and says nothing about it.** A reader comparing the script to the
+figure would find a cartoon over residues the script never mentioned, with no
+warning anywhere — and `spheres` and `sticks` behaving correctly makes it worse,
+because the inconsistency is invisible until someone tries exactly this.
+
+Now the statement's object is resolved through the `SelectionEngine` the
+renderer already holds, and the residue set narrows the ribbon.
+`show residues 22 to 35 as cartoon` draws **105 samples**; the whole protein is
+unchanged at 601.
+
+**An empty selection now draws nothing**, rather than falling back to the whole
+chain. Falling back is what the bug did and it is the worse failure: a figure
+that quietly shows everything gives no sign that the selection matched nothing.
+
+Three tests, including that selecting everything is identical to selecting
+nothing-in-particular — the default every figure starts from.
+
+1,143 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
+release.
