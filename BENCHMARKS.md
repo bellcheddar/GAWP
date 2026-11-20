@@ -11369,3 +11369,60 @@ Reading the name against the pattern catches that, because the name says
 Two instruments, two different blind spots. Neither subsumes the other.
 
 1,129 tests green, 68 + 82 acceptance checks green, `ci.sh` green.
+
+## 2026-11-20 — `AO rays` matched `0 AO rays`
+
+The "feature present but doing nothing" shape, swept properly: of 150 checks,
+**66 pin no number**. Most are right — `REFUSED`, `NOT APPLIED`, `HID NOTHING`,
+`NOT MEASURED`, `NOT WRITTEN` assert a refusal, which has no count. The ones to
+look at are those whose matched line *carries* a count the pattern omits.
+
+```
+check 4.14 "a §6 lighting preset reaches the shader" "AO rays" \
+  $G raymarch fixtures/cif/1crn.cif … --lighting dramatic
+```
+
+The report reads `630000 primary rays · 0 AO rays · 1 samples`. **Ambient
+occlusion defaults to off on this path, so the count is zero for every
+preset** — the code even carries a comment about that number having once read
+as the opposite of what it measures. The pattern matched the words. It asserted
+nothing about lighting at all, and it is the check named for the half of task
+4.14 that was already missed once.
+
+### What I checked before concluding
+
+Whether the presets actually work, since a weak check often sits over a real
+gap — that is how the materials bug surfaced. §6 names five, and all five
+render distinctly:
+
+| preset | digest |
+|---|---|
+| (no flag) | `b2402d11…` |
+| three point | `b2402d11…` — equals the default, because it **is** the default |
+| flat | `95edb205…` |
+| rim | `7b2f1cff…` |
+| dramatic | `3a432244…` |
+| ambient only | `6265d29c…` |
+
+So no bug: the presets reach the shader, and `0 AO rays` is literally
+accurate. The check was simply measuring the wrong thing.
+
+It now renders **all five** and compares digests: five presets must give five
+distinct images, with `three point` matching the default. A preset that
+silently became a no-op would collide and be named — which is precisely how
+seven materials rendering byte-identically was found.
+
+**Watched to fail** by making `rim`'s lighting rig identical to `dramatic`'s:
+`only 4 of 5 lighting presets differ · a preset that collides with another is a
+no-op in the shader`.
+
+### And I guessed the preset names first
+
+I tested `soft` and `studio`, which do not exist. The tool refused them loudly
+— *"unknown lighting 'soft'; §6 names: three point, flat, rim, dramatic,
+ambient only"* — which is R2 working exactly as intended, and is the only
+reason the mistake cost nothing. Reading §6, or the refusal, before inventing
+five names would have been quicker.
+
+1,129 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
+release.

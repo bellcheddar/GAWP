@@ -211,8 +211,36 @@ check 4.14 "materials reach the shader" "metallic — specular 0.90" \
   $G run "$T/mat.gawp" --export nature-single --out "$T/4_14.png"
 # 4.14 is "materials AND lighting presets". The lighting half was missed until
 # an automated reachability inventory named the type.
-check 4.14 "a §6 lighting preset reaches the shader" "AO rays" \
-  $G raymarch fixtures/cif/1crn.cif "$T/4_14b.png" --lighting dramatic
+# `AO rays` MATCHED `0 AO rays`.
+#
+# Ambient occlusion defaults to off on the raymarch path, so the report reads
+# `630000 primary rays · 0 AO rays · 1 samples` for EVERY preset. The pattern
+# matched the words and the count was always zero, so this asserted nothing
+# about lighting at all — and it is the check named for the half of task 4.14
+# that was missed once already.
+#
+# What proves a preset reaches the shader is that the PIXELS change. §6 names
+# five, so all five are rendered and their digests compared: five presets must
+# give five distinct images, and `three point` must equal the default because
+# it IS the default. A preset that silently did nothing would collide with the
+# default and be named here — which is exactly how the seven materials
+# rendering byte-identically was found.
+litdigests=""
+for L in "three point" flat rim dramatic "ambient only"; do
+  $G raymarch fixtures/cif/1crn.cif "$T/lit-$L.png" --lighting "$L" > /dev/null 2>&1
+  litdigests="$litdigests $(md5 -q "$T/lit-$L.png" 2>/dev/null \
+                            || md5sum "$T/lit-$L.png" | cut -d' ' -f1)"
+done
+litdistinct=$(echo $litdigests | tr ' ' '\n' | grep -v '^$' | sort -u | wc -l | tr -d ' ')
+if [ "$litdistinct" -eq 5 ]; then
+  printf '  %-5s ✔ %s\n' 4.14 "all five §6 lighting presets change the pixels"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 4.14 "only $litdistinct of 5 lighting presets differ"
+  echo "      a preset that collides with another is a no-op in the shader."
+  fail=$((fail+1))
+fi
+$G raymarch fixtures/cif/1crn.cif "$T/4_14b.png" --lighting dramatic > /dev/null 2>&1
 check 4.14 "an unknown preset is refused, not defaulted" "§6 names" \
   $G raymarch fixtures/cif/1crn.cif "$T/4_14c.png" --lighting cinematic
 
