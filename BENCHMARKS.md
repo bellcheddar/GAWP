@@ -11551,3 +11551,73 @@ bleeding; it does not undo it.
 
 1,133 tests green, 68 + 82 acceptance checks green, `ci.sh` green from a clean
 `build/`.
+
+## 2026-11-20 — Four decisions taken, and the one that was 58× bigger than asked
+
+Presented the open decisions as a wizard. All four came back, and acting on one
+of them found a much larger version of itself.
+
+### bf16 ships
+
+Task 3.9's rule is *"exact-match regression ≤1 point, else keep bf16"* and the
+measured regression is **1.15**. Asked with the number and the rule side by
+side, Marc kept bf16 rather than override by 0.15 of a point for 2.3 GB. The
+criterion stands as written — worth recording, because a rule that gets bent
+the first time it bites is not a rule.
+
+### v1.1 is five items, not one
+
+This document had narrowed v1.1 to *colour-blind simulation vs style sheets*.
+He took **both, plus Timeline/Sheet, plus two of his own**: improved quality
+rendering and raytracing, and "molart styles".
+
+**I do not know precisely what "molart styles" means.** It most likely points
+at illustrative molecular rendering of the Goodsell kind rather than the MolArt
+sequence-annotation library — but guessing a spec from a two-word scope item is
+how a feature gets built wrong, so it is recorded verbatim and flagged as
+needing one sentence from him. The other four are clear enough to plan from.
+
+### The 693 MB that was really 40 GB
+
+He chose to stop `ml/.venv` syncing to iCloud rather than delete it. Acting on
+that turned up two things the question had not anticipated.
+
+**The venv was never the live environment.** Every `run_*.sh` sets
+`UV_PROJECT_ENVIRONMENT` to `$HOME/.gawp-venv/ml`, already outside the synced
+tree. `ml/.venv` was a stale fallback — used only by a bare `uv run` from `ml/`.
+
+**And it was 1.7% of the problem.** `ml/` held **40 GB** inside iCloud
+Documents: 23 GB of base model weights and 17 GB of training output, all
+gitignored and none of it ever examined. The folder raised twice as "693 MB,
+rebuildable" was sitting next to thirty-three times its own size.
+
+So I asked again rather than act on the larger thing unasked, splitting it the
+way the content splits: base weights are a free Hugging Face re-download and
+earn nothing by being backed up; training output holds the fused model the G3
+gates ran on and would cost real GPU hours to regenerate. He took exactly that
+split.
+
+Done: `ml/.venv` → `~/.gawp-venv/gawp-ml-dotvenv`, `ml/models` →
+`~/.gawp-models`, both symlinked back. Same volume, so renames rather than
+copies. **Verified after**: the venv's Python runs through its symlink
+(3.12.14) and all three model directories resolve with weights readable.
+`ml/` in `Documents` is **17 GB, down from 40 GB**. `ml/out` stays, by his
+decision.
+
+Also fixed: `.gitignore` had `ml/.venv/` with a trailing slash, which matches a
+directory and not a symlink, so the new symlink showed as untracked.
+
+### Git history stays
+
+`build/` is untracked and ignored, so it cannot grow. He chose not to rewrite
+history for the ~80 MB already in it — irreversible, breaks any clone that
+exists elsewhere, harmless locally. **Recorded as not to be raised again**
+unless the repo is published.
+
+### What is still open
+
+**G4 alone.** It is the only §6 stop condition unmet, and it needs him to read
+the review rather than pick from options.
+
+1,133 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
+release after both moves.

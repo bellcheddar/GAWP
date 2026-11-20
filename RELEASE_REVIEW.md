@@ -689,7 +689,32 @@ reasoning about it, which I tried first every time. The instrument is still
 available and it has not yet returned nothing, so I do not claim the surface is
 exhausted.
 
-## 5b. The v1.1 scope question, narrowed
+## 5b. v1.1 scope — DECIDED by Marc, 2026-11-20
+
+Asked as a direct choice. He took **everything on the list and added two of his
+own**, so v1.1 is five items rather than the one-or-two this section had
+narrowed it to:
+
+1. **Colour-blind simulation** — show a figure as a red-green colour-blind
+   reader sees it. The palettes and ramps are already there.
+2. **Style sheets** — save a look (colours, materials, lighting) and reuse it
+   so a paper's panels match.
+3. **Timeline / Sheet** — the two panels from the original v1.1 sketch: a
+   timeline for trajectory frames, a spreadsheet view of measurements.
+4. **Improved quality rendering and raytracing** — his words. Tier C exists and
+   meets §2's budget; this is about going further than "good enough for print".
+5. **"Molart styles"** — his words, and **I do not know precisely what he
+   means.** It most likely points at illustrative/artistic molecular rendering
+   of the Goodsell kind rather than the MolArt sequence-annotation library, but
+   guessing a spec from a two-word scope item is how a feature gets built wrong.
+   **This one needs a sentence from him before it can be specced.** The other
+   four are clear enough to plan from.
+
+Everything below is the analysis that preceded the decision, kept because it
+records why items 1 and 2 were cheap and why materials, lighting and
+hybrid-vector export left the original list.
+
+### The analysis, as it stood before the decision
 
 One of the three decisions this review hands to Marc is "what goes in v1.1".
 The specs already answer most of it, and today's work moved three items across
@@ -760,9 +785,34 @@ is Marc's to set, not mine to widen by finding it worthwhile.
   glycoprotein trimer from cryo-EM (6VXX). A predicted model is the seventh and
   is missing.
 
-- **`ml/.venv`** — rebuildable, still syncing to iCloud. Deleting it is
-  destructive and outside my authorisation. Raised twice and left alone; I will
-  not raise it again.
+- **`ml/.venv` and `ml/models` — DECIDED and done, 2026-11-20.** Marc chose to
+  stop them syncing rather than delete anything, so both were **moved out of
+  the iCloud-synced `Documents` tree and symlinked back**: `ml/.venv` →
+  `~/.gawp-venv/gawp-ml-dotvenv` (693 MB) and `ml/models` → `~/.gawp-models`
+  (23 GB). Same volume, so both moves were renames rather than copies. Verified
+  after: the venv's Python runs through the symlink (3.12.14) and all three
+  model directories resolve with their weights readable.
+
+  **The venv turned out to be 1.7% of the problem.** `ml/` held **40 GB** in
+  iCloud, and the live environment the scripts use was never `ml/.venv` at all —
+  every `run_*.sh` sets `UV_PROJECT_ENVIRONMENT` to `$HOME/.gawp-venv/ml`, which
+  was already outside the synced tree. So the folder raised twice as "693 MB,
+  rebuildable" was a stale fallback sitting next to 23 GB of re-downloadable
+  base weights nobody had looked at.
+
+  `ml/out` (17 GB) **stays in iCloud by his decision**: it holds the fused model
+  the G3 gates were measured on, which would cost real GPU hours to regenerate,
+  so a cloud copy earns its space in a way Hugging Face downloads do not.
+  `ml/` in `Documents` is now 17 GB, down from 40 GB.
+
+- **Git history — DECIDED, 2026-11-20: leave it alone.** Compiled build output
+  was tracked until today (73 files, a 4.4 MB binary rebuilt in 68 commits, and
+  a stray `GAWP 2.app` from a Finder duplicate). `build/` is now gitignored and
+  untracked, so it cannot grow further. Marc chose not to rewrite history to
+  reclaim the ~80 MB already in it: rewriting is irreversible and would break
+  any clone or branch that exists elsewhere, and 80 MB is harmless on a local
+  repo. **Not to be raised again** unless the repo is about to be published.
+
 - **Transparency: built, with a stated limit.** `STYLE.md` §10 lists it in
   v1 and §12.1 opens with `60% transparent`. The modifier parsed,
   round-tripped, and the figure was **byte-identical with and without it**.

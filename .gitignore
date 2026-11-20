@@ -13,7 +13,11 @@ build/
 .swiftpm/
 *.xcodeproj
 .DS_Store
-ml/.venv/
+# `ml/.venv/` with a trailing slash matches a DIRECTORY only. It is now a
+# symlink to ~/.gawp-venv/gawp-ml-dotvenv, outside the iCloud-synced
+# Documents tree, so the slash has to go or the symlink shows as
+# untracked on every status.
+ml/.venv
 ml/data/
 ml/out/
 ml/models/
