@@ -355,7 +355,33 @@ public struct Eval {
         /// equivalence, listed here so a narrower wrong-residue gate does not
         /// hide them.
         public let stylingOnlyExamples: [String]
-        public var allPassed: Bool { gates.allSatisfy { $0.n == 0 || $0.passed } }
+        /// A GATE THAT DID NOT RUN IS NOT A GATE THAT PASSED.
+        ///
+        /// This read `gates.allSatisfy { $0.n == 0 || $0.passed }`, which
+        /// **excused a gate with no cases** — even though `Gate.passed`
+        /// deliberately returns `false` for `n == 0` three dozen lines above.
+        /// The per-gate line already printed `— no cases` rather than `PASS`,
+        /// so the report was honest; the VERDICT was not.
+        ///
+        /// Measured: `gawp-cli eval` on a single bucket's predictions printed
+        /// `ALL GATES PASS` and **exited 0** with four of seven gates reading
+        /// `n=0  — no cases`. `ml/train/ship.sh` documents its reliance on
+        /// "`gawp-cli eval` exits non-zero when a gate fails", and
+        /// `run_gates.sh` runs under `set -e`, so a run that scored nothing
+        /// would have been indistinguishable from a clean pass — on the one
+        /// claim a v1 sign-off rests on.
+        ///
+        /// All four scripts that call `eval` pass the same four population
+        /// files, so in a real run every gate has cases. A zero-case gate
+        /// means the predictions are missing or were filtered away, which is
+        /// precisely what should fail.
+        public var allPassed: Bool { gates.allSatisfy(\.passed) }
+
+        /// Gates that scored nothing, named so the failure says WHY rather
+        /// than leaving a reader to compare columns.
+        public var gatesWithoutCases: [String] {
+            gates.filter { $0.n == 0 }.map(\.name)
+        }
 
         public var text: String {
             var l = ["gate                          value     threshold    cases   result",
@@ -363,6 +389,11 @@ public struct Eval {
             l += gates.map(\.line)
             l.append(String(repeating: "-", count: 74))
             l.append(allPassed ? "ALL GATES PASS" : "GATES FAILED")
+            if !gatesWithoutCases.isEmpty {
+                l.append("  scored no cases: "
+                         + gatesWithoutCases.joined(separator: ", "))
+                l.append("  a gate that did not run is not a gate that passed")
+            }
             if !silentWrongExamples.isEmpty {
                 l.append("")
                 l.append("SILENT WRONG RESIDUES (§6: must be zero):")

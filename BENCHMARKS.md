@@ -10943,3 +10943,66 @@ the ones above it.
 
 1,121 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-20 — ALL GATES PASS with four gates that scored nothing
+
+The instrument finally returned a null result: every check written in both
+audit scripts does execute (the "not executed" entries were all failure-branch
+messages and loop descriptions with interpolated variables). So I pointed it at
+the claim a v1 sign-off actually rests on — **all seven G3 gates pass** — and
+asked what that reports when the gates do not run.
+
+```swift
+public var passed: Bool { n == 0 ? false : … }                    // correct
+public var allPassed: Bool { gates.allSatisfy { $0.n == 0 || $0.passed } }
+//                                             ^^^^^^^^^^ excuses it again
+```
+
+`Gate.passed` deliberately calls zero cases a failure. Thirty-odd lines later
+`allPassed` **explicitly excuses** it. Measured on one bucket's predictions:
+
+```
+exact match             0.00%   ≥ 99.00%   n=0   — no cases
+execution equivalence   0.00%   ≥ 99.50%   n=0   — no cases
+held-out family         0.00%   ≥ 95.00%   n=0   — no cases
+adversarial             0.00%   ≥ 95.00%   n=0   — no cases
+ALL GATES PASS                                        exit 0
+```
+
+The per-gate lines were honest — `— no cases`, not `PASS`. **The verdict and
+the exit code were not.** `ml/train/ship.sh` documents its reliance on
+"`gawp-cli eval` exits non-zero when a gate fails" and `run_gates.sh` runs
+under `set -e`, so a run that scored four of seven gates was
+indistinguishable from a clean one.
+
+Now: exit 1, `GATES FAILED`, and the gates are **named** —
+`scored no cases: exact match, execution equivalence, held-out family,
+adversarial` / `a gate that did not run is not a gate that passed`.
+
+### Narrower and more dangerous than I first thought
+
+An *empty* file was always caught: `eval` exits 2 on "no scoreable rows". I had
+written down that it exited 0 — **read through a pipe, so `$?` was `head`'s**,
+the same pipeline mistake as three times yesterday. Checking it properly
+against the pre-change binary gave exit 2 before and after.
+
+Which makes the real defect the worse one. A file that scores SOME gates and
+not others **looks like a successful run**, and that is exactly the case that
+passed.
+
+### The G3 claim is unaffected
+
+Re-scored the real `gawp_qwen3-1.7b_250k_r6_fused` (bf16) under the stricter
+verdict: grammar validity n=2718, exact match n=700, execution equivalence
+n=700, held-out family n=700, silent wrong-residue n=2800, ambiguity ask-rate
+n=82, adversarial n=700 — **no gate scored zero, all pass, exit 0.** So the
+sign-off claim does not move. What changes is that it is now *guaranteed*
+rather than assumed: a future run that scores nothing can no longer report
+success.
+
+Four tests cover it, including one asserting a fully-scored passing report
+still passes, so the strictness was not bought by breaking the verdict it
+protects.
+
+1,125 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.
