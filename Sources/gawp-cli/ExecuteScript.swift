@@ -1397,7 +1397,60 @@ func executeScript(_ script: Script, to outPath: String,
     // every export since Phase 2, and THERE WAS NO PDF WRITER AT ALL — a
     // layer split announced and never honoured, which is the
     // plausible-wrong-answer R2 forbids.
-    if outPath.lowercased().hasSuffix(".pdf") {
+    // THE SCRIPT'S `as FORMAT`, NOT JUST THE OUTPUT PATH'S EXTENSION.
+    //
+    // The export chose PDF-or-PNG from `--out`'s suffix and ignored the
+    // script's own clause entirely. So `export as svg` wrote a PNG,
+    // `export as png` to an `.pdf` path wrote a PDF, and in both cases the
+    // script said one thing and the file was another — §1 makes the script
+    // the state, and here the filename was.
+    //
+    // §14 defines `FORMAT := png | pdf | svg | tiff`. TIFF is written now;
+    // SVG is refused, because a raster named `.svg` sent to a journal that
+    // asked for vector is the most expensive silent wrong answer this
+    // exporter could produce.
+    let askedFormat = script.statements
+        .filter { $0.verb == .export }
+        .compactMap { st -> String? in
+            st.modifiers.first { $0.kind == .asName }?.operands.first
+        }
+        .last { ["png", "pdf", "svg", "tiff"].contains($0.lowercased()) }
+    if let asked = askedFormat?.lowercased() {
+        let onDisk = (outPath as NSString).pathExtension.lowercased()
+        if asked == "svg" {
+            print("export    `as svg` NOT WRITTEN — GAWP has a vector writer "
+                  + "(it is what `.pdf` uses) and no SVG container for it. "
+                  + "Until there is one, writing a PNG under an `.svg` name "
+                  + "would be a raster sent to a journal that asked for "
+                  + "vector. Use `export as pdf`, which is vector for "
+                  + "cartoon and label layers.", to: &stdErr)
+            exit(2)
+        }
+        if !onDisk.isEmpty, onDisk != asked {
+            // THE PATH WINS, AND SAYS SO — my first version had the script
+            // win, on §1 grounds, and that was the wrong reading.
+            //
+            // §1 governs SCENE state: what is shown, coloured, measured.
+            // A destination is not scene state, and this codebase already
+            // settled the analogous case — `--export nature-single-column`
+            // overrides the script's `at 1200x900` and announces it,
+            // "because it is what the journal requires".
+            //
+            // By that precedent `--out figure.pdf` means a PDF, and a user
+            // who types it should get one. Two Phase 4 audit checks caught
+            // the inversion within a minute: both pass scripts saying
+            // `as png` to `--out *.pdf` and expect vector output.
+            print("export    the script says `as \(asked)` and --out names "
+                  + "`.\(onDisk)`; the PATH wins, writing \(onDisk) — the "
+                  + "same way `--export` overrides `at WxH`", to: &stdErr)
+        }
+    }
+    // The path decides, falling back to the script's clause when `--out`
+    // carries no extension to decide with.
+    let onDiskExt = (outPath as NSString).pathExtension.lowercased()
+    let effectiveFormat = onDiskExt.isEmpty
+        ? (askedFormat?.lowercased() ?? "png") : onDiskExt
+    if effectiveFormat == "pdf" {
         let record = FigureProvenance(
             script: scene.script.joined(separator: "\n"),
             stamp: stamp, application: "GAWP", created: Date())
@@ -1522,12 +1575,28 @@ func executeScript(_ script: Script, to outPath: String,
         // because it looks complete.
         print("provenance keys do not fit a PNG — not embedded", to: &stdErr)
     }
+    // TIFF when the script asked for it, PNG otherwise.
+    let container: RasterExport.Container =
+        effectiveFormat == "tiff" ? .tiff : .png
+    if container == .tiff {
+        print("export    tiff — no embedded script, so this figure is NOT "
+              + "regenerable; `iTXt` is PNG's own structure. Export png or "
+              + "pdf for a figure a reviewer can replay.", to: &stdErr)
+    }
     try RasterExport.writePNG(rgba: pixels, width: plan.pixelWidth,
                               height: height, dpi: plan.dpi, order: .bgra,
                               provenance: record.keysFit(.png) ? record : nil,
+                              container: container,
                               to: outPath)
+    // THE CONTAINER, IN THE LINE THAT CLAIMS THE WRITE.
+    //
+    // It was computed and never passed, so `export as tiff` still produced
+    // PNG bytes — and the first version of this fix reported success anyway,
+    // which is the same defect I had just come here to repair. The export
+    // line now names what was actually written.
     print("wrote     \(outPath)  \(plan.pixelWidth)×\(height) "
-          + "at \(plan.dpi) dpi · spec \(stamp.version)")
+          + "at \(plan.dpi) dpi · \(container.rawValue) · "
+          + "spec \(stamp.version)")
 }
 
 enum LoadDefaults {

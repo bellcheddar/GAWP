@@ -10025,3 +10025,60 @@ struct is the single source** and a field added there is checked in all three
 Metal copies without anyone remembering to add it.
 
 1,107 tests green; `ci.sh` green; 80 Phase 4 and 52 Phase 1–3 checks.
+
+## 2026-11-19 — Two of four formats wrote PNG and said otherwise
+
+The instrument that found the lighting gap — **test the claim in the decision
+log rather than trusting it** — applied to the only other log entry asserting
+something was built:
+
+> *`FORMAT` defined, and `export [as FORMAT]` now parses.*
+> *`FORMAT := png | pdf | svg | tiff` — the two formats the specs themselves
+> name, plus the two a journal submission routinely asks for.*
+
+All four parse. Then I looked at the bytes:
+
+```
+png     93039 bytes   211 P N G \r \n 032 \n
+pdf     93787 bytes     % P D F - 1 . 3
+svg     93039 bytes   211 P N G \r \n 032 \n
+tiff    93040 bytes   211 P N G \r \n 032 \n
+```
+
+**`export as svg` wrote a PNG under an `.svg` name and reported "wrote … at
+300 dpi".** A journal that asked for vector would have received raster, and
+nothing in the output said so. `svg` and `tiff` were in the grammar's format
+vocabulary and in no writer at all.
+
+Underneath it, a second thing: **the export chose its format from `--out`'s
+extension and ignored the script's clause entirely.** So the format was
+decided by a filename in both directions.
+
+TIFF is written now — `CGImageDestination` already took a type identifier, so
+the container was one argument away. It carries **no embedded script**:
+`iTXt` is PNG's own structure, so a TIFF figure is not regenerable and the
+export line says so rather than leaving `regenerate` to find nothing.
+
+SVG is **refused**. GAWP has a vector writer — it is what `.pdf` uses — and no
+SVG container for it, and a raster under a vector's name is the most expensive
+silent wrong answer this exporter could produce.
+
+#### I got the precedence backwards, and the audit said so in a minute
+
+My first version had the SCRIPT's format win, on §1 grounds. Two Phase 4
+checks failed immediately: both pass a script saying `as png` to
+`--out *.pdf` and expect vector.
+
+They were right and §1 was the wrong rule to reach for. **§1 governs scene
+state** — what is shown, coloured, measured — and a destination is not scene
+state. This codebase had already settled the analogous case: `--export
+nature-single-column` overrides the script's `at 1200x900` and announces it
+*"because it is what the journal requires"*. By that precedent `--out
+figure.pdf` means a PDF. The override is announced the same way.
+
+And my first fix computed the container and **never passed it**, so
+`as tiff` still wrote PNG while the line claimed success — the exact defect I
+had come to repair, reproduced inside the repair. The export line now names
+the container it actually wrote.
+
+1,107 tests green; `ci.sh` green; 82 Phase 4 and 52 Phase 1–3 checks.

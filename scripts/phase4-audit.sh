@@ -407,6 +407,35 @@ for pair in "rcsb 1ubq" "ccd GOL" "sifts 2rh1" "afdb P00000"; do
   fi
 done
 
+# §14 defines `FORMAT := png | pdf | svg | tiff`, calling tiff and svg "the two
+# a journal submission routinely asks for". Both PARSED and neither was
+# WRITTEN: `export as svg` produced a file with PNG magic bytes under an .svg
+# name and reported "wrote … at 300 dpi". A journal asked for vector and would
+# have received raster.
+cat > "$T/tif.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+export as tiff
+S
+$G run "$T/tif.gawp" --export nature-single --out "$T/fmt.tiff" >/dev/null 2>&1
+if file -b "$T/fmt.tiff" 2>/dev/null | grep -q "TIFF image data"; then
+  printf '  %-5s ✔ %s\n' 4.16 "as tiff writes a TIFF"; pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 4.16 "as tiff wrote $(file -b "$T/fmt.tiff" 2>/dev/null)"
+  fail=$((fail+1))
+fi
+
+# AND `as svg` REFUSES rather than writing a raster under a vector's name.
+cat > "$T/svg.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+export as svg
+S
+check 4.16 "as svg refuses rather than writing a raster" "NOT WRITTEN" \
+  $G run "$T/svg.gawp" --export nature-single --out "$T/fmt.svg"
+
 # §6's LIGHT RIG. STYLE.md's own decision log says the five presets are
 # "implemented as a view-space light rig and reached through --lighting" — true
 # of `gawp-cli raymarch` and false of the figure path every user takes, where

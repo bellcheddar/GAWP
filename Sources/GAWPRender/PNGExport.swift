@@ -58,9 +58,40 @@ public enum RasterExport {
     /// than the index error it first looked like.
     public enum ByteOrder { case rgba, bgra }
 
+    /// The raster containers GAWP writes.
+    ///
+    /// §14 defines `FORMAT := png | pdf | svg | tiff`, calling tiff and svg
+    /// "the two a journal submission routinely asks for". Both parsed and
+    /// NEITHER was written: `export as svg` produced a file with PNG magic
+    /// bytes under an `.svg` name, and reported "wrote … at 300 dpi".
+    ///
+    /// A journal asked for vector and would have received raster, or asked
+    /// for TIFF and received a PNG its pipeline may reject — and the output
+    /// said it had done what was asked.
+    public enum Container: String, Sendable, CaseIterable {
+        case png, tiff
+
+        var utType: String {
+            switch self {
+            case .png: UTType.png.identifier
+            case .tiff: UTType.tiff.identifier
+            }
+        }
+
+        /// Whether the container can carry GAWP's embedded script.
+        ///
+        /// `PNGTextChunks` writes `iTXt` chunks, which are PNG's own
+        /// structure. TIFF has metadata of its own and this writer does not
+        /// use it — so a TIFF figure is NOT regenerable, and task 4.17's
+        /// promise does not hold for it. Stated rather than left for someone
+        /// to discover when `regenerate` finds nothing.
+        var carriesProvenance: Bool { self == .png }
+    }
+
     public static func writePNG(rgba: [UInt8], width: Int, height: Int,
                                 dpi: Int, order: ByteOrder = .rgba,
                                 provenance: FigureProvenance? = nil,
+                                container: Container = .png,
                                 to path: String) throws {
         guard width > 0, height > 0, rgba.count >= width * height * 4 else {
             throw Failure.badDimensions(width, height)
@@ -85,7 +116,7 @@ public enum RasterExport {
 
         let url = URL(fileURLWithPath: path)
         guard let dest = CGImageDestinationCreateWithURL(
-            url as CFURL, UTType.png.identifier as CFString, 1, nil)
+            url as CFURL, container.utType as CFString, 1, nil)
         else { throw Failure.noDestination(path) }
 
         // The dpi in the file, not just in the plan. §8's journal presets are
@@ -124,7 +155,11 @@ public enum RasterExport {
         }
 
         // The script, into the closed file.
-        if let provenance {
+        // PNG ONLY. `PNGTextChunks` writes `iTXt`, which is PNG's own
+        // structure — appending it to a TIFF would corrupt the file, and
+        // doing nothing silently would leave a figure that `regenerate`
+        // cannot read while the export line claimed provenance.
+        if let provenance, container.carriesProvenance {
             let entries = provenance.entries()
             try PNGTextChunks.append(entries, to: path)
             // VERIFIED, NOT ASSUMED. The bug this replaced was a write that
