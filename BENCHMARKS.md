@@ -11006,3 +11006,48 @@ protects.
 
 1,125 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-20 — The gates the spec states are the gates the scorer applies
+
+Having found that the G3 verdict excused gates with no cases, I checked the
+thresholds themselves. `LLM.md` §6 states seven; the scorer repeated them as
+literals where each `Gate` was built. **They agreed, row for row** — grammar
+validity 100%, exact match ≥99%, execution equivalence ≥99.5%, held-out family
+≥95%, silent wrong-residue 0%, ask-rate ≥90%, adversarial ≥95%.
+
+Nothing asserted that they agreed. Loosen `exact match` to 0.9 in code and §6
+still says ≥99%, with no test and no reader to notice — *a decision log
+records what was decided; it is not evidence of what was built*, and a stated
+threshold is the same kind of claim.
+
+`Eval.Threshold.gates` is now the one place the scorer reads, and
+`GateThresholdTests` parses §6's own table and compares the two. **Watched to
+fail in both directions:**
+
+```
+code 0.90, spec ≥99%  →  ["exact match: code 0.9 vs §6 0.99"]
+code 0.99, spec ≥90%  →  ["exact match: code 0.99 vs §6 0.9"]
+```
+
+Neither side can move alone. Also asserted: every scorer gate has a §6 row, so
+a new gate cannot be added without being documented; the table holds exactly
+seven; and **`silent wrong-residue` is the only gate where lower is better** —
+if its direction were flipped it would pass at any rate, a gate that cannot
+fail guarding the one property §6 calls *non-negotiable*.
+
+The real r6 report is byte-identical after the refactor, and all seven still
+pass.
+
+#### Scoped a search too widely, again
+
+My first version searched the whole of `LLM.md` for a table row mentioning the
+phrase and matched **line 92** — `| Held-out set | What it tests | Exact match |`
+— whose last cell is the words "Exact match", not a threshold. It failed at
+once with `no percentage in  Exact match `, which is the cheapest possible
+correction. But it is the second time today: the same shape as grepping
+`sigma` and matching `omit`'s first line. **A search that can match the wrong
+line usually will**, and the fix both times was to scope it — here to §6's
+section, found by its heading and bounded by the next one.
+
+1,129 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.

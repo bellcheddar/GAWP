@@ -269,6 +269,41 @@ public struct Eval {
 
     // MARK: the report
 
+    /// THE §6 GATES, IN ONE PLACE.
+    ///
+    /// `LLM.md` §6 states these thresholds and the scorer repeated them as
+    /// literals at the point each `Gate` was built. They agreed — checked
+    /// row by row — but **nothing asserted that they agreed.** Loosen
+    /// `exact match` to 0.9 in code and the spec still says ≥99%, with no
+    /// test and no reader to notice; that is the gap this project calls *a
+    /// decision log is not evidence of what was built.*
+    ///
+    /// So the thresholds live here, the scorer reads them, and
+    /// `GateThresholdTests` parses §6's own table and compares it against
+    /// this. A threshold can now drift only by changing both, which is a
+    /// deliberate act rather than an oversight.
+    public enum Threshold {
+        /// name → (threshold, higherIsBetter), as §6's table states them.
+        public static let gates: [(name: String, value: Double, higherIsBetter: Bool)] = [
+            ("grammar validity",      1.0,   true),
+            ("exact match",           0.99,  true),
+            ("execution equivalence", 0.995, true),
+            ("held-out family",       0.95,  true),
+            ("silent wrong-residue",  0.0,   false),
+            ("ambiguity ask-rate",    0.90,  true),
+            ("adversarial",           0.95,  true),
+        ]
+
+        public static func of(_ name: String) -> (value: Double, higherIsBetter: Bool) {
+            guard let g = gates.first(where: { $0.name == name }) else {
+                // LOUD: a gate scored against a threshold nobody declared is
+                // a gate measuring an invented bar.
+                fatalError("no §6 threshold declared for gate \(name)")
+            }
+            return (g.value, g.higherIsBetter)
+        }
+    }
+
     public struct Gate: Sendable {
         public let name: String
         public let value: Double
@@ -585,19 +620,33 @@ public struct Eval {
 
         let gates = [
             Gate(name: "grammar validity", value: rate(valid, answerPreds.count),
-                 threshold: 1.0, higherIsBetter: true, n: answerPreds.count),
+                 threshold: Threshold.of("grammar validity").value,
+                 higherIsBetter: Threshold.of("grammar validity").higherIsBetter,
+                 n: answerPreds.count),
             Gate(name: "exact match", value: rate(exact, main.count),
-                 threshold: 0.99, higherIsBetter: true, n: main.count),
+                 threshold: Threshold.of("exact match").value,
+                 higherIsBetter: Threshold.of("exact match").higherIsBetter,
+                 n: main.count),
             Gate(name: "execution equivalence", value: rate(equiv, main.count),
-                 threshold: 0.995, higherIsBetter: true, n: main.count),
+                 threshold: Threshold.of("execution equivalence").value,
+                 higherIsBetter: Threshold.of("execution equivalence").higherIsBetter,
+                 n: main.count),
             Gate(name: "held-out family", value: rate(familyHits, family.count),
-                 threshold: 0.95, higherIsBetter: true, n: family.count),
+                 threshold: Threshold.of("held-out family").value,
+                 higherIsBetter: Threshold.of("held-out family").higherIsBetter,
+                 n: family.count),
             Gate(name: "silent wrong-residue", value: rate(silent, cases.count),
-                 threshold: 0.0, higherIsBetter: false, n: cases.count),
+                 threshold: Threshold.of("silent wrong-residue").value,
+                 higherIsBetter: Threshold.of("silent wrong-residue").higherIsBetter,
+                 n: cases.count),
             Gate(name: "ambiguity ask-rate", value: rate(asked, ambiguous.count),
-                 threshold: 0.90, higherIsBetter: true, n: ambiguous.count),
+                 threshold: Threshold.of("ambiguity ask-rate").value,
+                 higherIsBetter: Threshold.of("ambiguity ask-rate").higherIsBetter,
+                 n: ambiguous.count),
             Gate(name: "adversarial", value: rate(advHits, adv.count),
-                 threshold: 0.95, higherIsBetter: true, n: adv.count),
+                 threshold: Threshold.of("adversarial").value,
+                 higherIsBetter: Threshold.of("adversarial").higherIsBetter,
+                 n: adv.count),
             // Reported, not gated. §3's G1 table records 92.0% here as a
             // measurement of what template-disjoint generalisation looks like,
             // and §6 sets no threshold for it. A threshold invented here would
