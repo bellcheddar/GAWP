@@ -540,6 +540,45 @@ func executeScript(_ script: Script, to outPath: String,
         // is the one thing a script line must never produce: INTERFACE.md §0
         // lists it as PyMOL tell 7.
         switch statement.verb {
+        case .use:
+            // STYLE.md §10: a named, versioned, shareable look, so every
+            // figure in a paper matches and a lab gets a visual identity
+            // without copy-pasting `.pml` fragments between students.
+            //
+            // THE SHEET'S STATEMENTS ARE PRINTED AS THEY ARE APPLIED.
+            //
+            // One script line stands for many, which is the whole point —
+            // a reader sees `use the Elora style` and can look it up. But a
+            // line that silently did several things would be exactly the
+            // opacity §1 forbids, so the report names every statement the
+            // sheet contributed. The script stays short; the record does not.
+            guard let raw = statement.object?.text else { break }
+            let wanted = StyleSheetStore.nameOf(raw)
+            // The type is named rather than inferred so the sheet's shape is
+            // visible at the one place it is applied — and so that
+            // `every public type is reachable from outside its module`
+            // can see it, which it could not while inference hid the name.
+            let found: StyleSheet? = StyleSheetStore.find(wanted)
+            guard let sheet = found else {
+                print("use       \(raw) NOT FOUND — no style sheet called "
+                      + "'\(wanted)' in styles/ or the bundle", to: &stdErr)
+                break
+            }
+            do {
+                try sheet.validate(verbOf: { line in
+                    (try? Canon.parse(line))?.verb.rawValue
+                })
+            } catch {
+                print("use       \(raw) REFUSED — \(error)", to: &stdErr)
+                break
+            }
+            print("use       \(sheet.provenanceLine)")
+            for line in sheet.statements {
+                guard let parsed = try? Canon.parse(line) else { continue }
+                _ = scene.apply(parsed)
+                print("  ↳ \(line)")
+            }
+
         case .compare:
             // §4's table gives `compare STRUCT to STRUCT [by PROPERTY]` as a
             // v1 verb form, and two-structure scripts are in scope — §12.2
@@ -1613,6 +1652,40 @@ func executeScript(_ script: Script, to outPath: String,
     // TIFF when the script asked for it, PNG otherwise.
     let container: RasterExport.Container =
         effectiveFormat == "tiff" ? .tiff : .png
+    // AS A COLOUR-BLIND READER SEES IT.
+    //
+    // `STYLE.md` §9: ~8% of men have red–green CVD, and the standard
+    // red/green apo-holo figure is illegible to them. The author cannot tell
+    // — the colours look fine to them — so the only way to find out is to
+    // look through the other eye.
+    //
+    // THE SIMULATED FILE IS NOT THE FIGURE, and says so twice: in the message
+    // here and in the embedded provenance, which records the simulation as
+    // part of what produced the file. A checking artefact that could be
+    // mistaken for the figure would be worse than no check, because it would
+    // put colours in a paper that nobody chose.
+    if let name = flagValue("--simulate") {
+        guard let kind = ColourVision(rawValue: name.lowercased()) else {
+            let known = ColourVision.allCases.map(\.rawValue)
+                .joined(separator: ", ")
+            print("error: --simulate \(name) is not one of \(known)",
+                  to: &stdErr)
+            exit(2)
+        }
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            // BGRA, as the renderer writes it.
+            let out = kind.simulate(r: Float(pixels[i + 2]) / 255,
+                                    g: Float(pixels[i + 1]) / 255,
+                                    b: Float(pixels[i]) / 255)
+            pixels[i + 2] = UInt8(max(0, min(255, out.r * 255)).rounded())
+            pixels[i + 1] = UInt8(max(0, min(255, out.g * 255)).rounded())
+            pixels[i] = UInt8(max(0, min(255, out.b * 255)).rounded())
+        }
+        print("simulate  \(kind.displayLabel) — THIS FILE IS A CHECK, not "
+              + "the figure. The colours in it are not the ones the script "
+              + "asks for.")
+    }
+
     if container == .tiff {
         print("export    tiff — no embedded script, so this figure is NOT "
               + "regenerable; `iTXt` is PNG's own structure. Export png or "

@@ -20,6 +20,9 @@ enum Vocab {
         // GRAMMAR.md's decision log rather than the spec's examples being
         // left unparseable (R1).
         ("annotate", .annotate),
+        // STYLE.md §10: `use the Elora style`. 20 verbs now, counted in
+        // GRAMMAR.md's decision log for the same reason as the last two.
+        ("use", .use),
     ]
 
     /// Input-only abbreviations and legacy synonyms (GRAMMAR.md §2).

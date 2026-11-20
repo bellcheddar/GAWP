@@ -6,6 +6,12 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// `sharpen the map by −50 Å²` and `slice the map through ATP`
     /// (SYMMETRY_MAPS.md §2.3, "Further verbs").
     case sharpen, slice
+    // STYLE.md §11's grammar delta states it outright: `verbs += "use"
+    // style-sheet`. Twentieth verb, added the same way `sharpen` and `slice`
+    // came from SYMMETRY_MAPS.md and `annotate` from ANNOTATION.md — the
+    // count is corrected in GRAMMAR.md's decision log rather than a spec's
+    // own example being left unparseable (R1).
+    case use
     /// `annotate the catalytic triad as "the nucleophile elbow"`
     /// (ANNOTATION.md §2, layer ④).
     ///

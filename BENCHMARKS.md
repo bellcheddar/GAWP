@@ -12895,3 +12895,152 @@ the question again.
 6VXX, the SARS-CoV-2 spike trimer, 23,694 atoms: **59.5 fps**, GPU 0.22 ms
 median against §2's 8.3 ms budget. The arc-spline cartoon costs nothing
 measurable over the old one.
+
+## 2026-11-20 — Colour blindness as a live check, and my eye being wrong twice
+
+v1.1 scope item 1, from `STYLE.md` §9: *"~8% of men have red–green CVD, and the
+standard red/green apo-holo figure is illegible to them."* A figure that carries
+its meaning in hue alone fails one reader in twelve, and **the author cannot
+tell, because the colours look fine to them.**
+
+`ColourVision` implements Viénot–Brettel–Mollon: to LMS, collapse the missing
+cone onto the plane the other two span, back again. The same transform Coblis,
+Sim Daltonism and Color Oracle use, so a figure checked here and a figure
+checked by a reviewer's tool agree.
+
+`gawp-cli run … --simulate deuteranopia` writes the figure as that reader sees
+it. **The simulated file is not the figure** and says so in the export line: a
+checking artefact mistaken for the figure would put colours in a paper that
+nobody chose.
+
+### The guard that forced it to be wired
+
+`ColourVision` was public and unused, and *"every public type is reachable from
+outside its module"* failed immediately. That is the declared-but-not-wired
+class this project keeps finding, caught by a test for once instead of by a
+render — and it is the reason the transform shipped behind a flag rather than
+sitting in the tree as a good intention.
+
+### And then the measurement corrected my eye. Twice.
+
+**First:** the simulated 1UBQ looked to me like olive helix against yellow
+strand — two shades of one thing. The numbers:
+
+| pair | protanopia | deuteranopia |
+|---|---|---|
+| helix · strand | 0.369 | 0.328 |
+| helix · loop | 0.275 | 0.296 |
+| strand · loop | 0.600 | 0.612 |
+
+They separate by **lightness**, precisely the channel a dichromat still has,
+and which I discounted because I was looking for a hue difference.
+
+**Second:** 1HHO under protanopia looked like one olive chain and one that had
+nearly vanished into the page. Sampling the actual pixels: chain A olive at
+luminance 0.49–0.62, chain B grey at 0.50–0.88. The 0.88 was **specular
+highlight**, not the chain. Olive against grey is legible; less vivid than
+salmon against teal, which is the honest cost of red–green CVD and not a defect
+to fix.
+
+Two wrong readings in ten minutes, both corrected by measuring. The same lesson
+the helix frame taught this morning — *a picture cannot tell 34° from 12°* —
+and I needed it again the same day.
+
+The thresholds are set from the observed values with margin, not chosen to pass
+whatever ships: 0.20 for categorical separation against observed minima of
+0.275, and 0.25 from white.
+
+### And a comment broke the flag allowlist
+
+`CLIUsageTests` reads `knownFlags` by splitting the array literal on commas and
+trimming quotes and whitespace — so a comment line inside the array stays
+attached to the entry after it, and that entry stops matching. Putting the
+explanation of `--simulate` inside the array made the flag **invisible to the
+allowlist while it sat plainly in the source**, and the test correctly reported
+a flag the code reads and the allowlist omits.
+
+The comment now lives above the declaration, with a note saying why it cannot
+go inside. Worth recording because the test was right and I spent a minute
+assuming it was wrong.
+
+### Not done
+
+`STYLE.md` calls for a **toggle** — "one shader pass, and it would be used
+constantly once it exists". What exists is the CLI check, which is the half
+that catches a bad figure before submission. The live viewport toggle is a
+shader pass that has not been written, and saying the item is complete would be
+the overclaim this file keeps catching.
+
+## 2026-11-20 — Style sheets, and five guards in a row
+
+v1.1 scope item 2, and the twentieth verb. `STYLE.md` §11's grammar delta
+states it as EBNF rather than leaving it to be inferred:
+
+```ebnf
+verbs       += "use" style-sheet
+```
+
+and §10 gives the form and the reason: *"Every figure in a paper matches, and
+a lab gets a visual identity without copy-pasting `.pml` fragments between
+students."*
+
+### A sheet is a list of statements, not a schema
+
+The obvious design is a struct of palette, material and lighting fields. It is
+the wrong one, for the reason §1 gives: **no state change without a script
+line.** A sheet that expanded into private settings would change a figure in
+ways its script could not account for — the same failure as opening a file
+without a `load`, with a whole paper's worth of look behind it.
+
+A sheet is therefore a list of GAWP statements, applied as if typed, and each
+one is **printed as it is applied**:
+
+```
+use       style sheet Elora 1.0 · Elora Therapeutics
+  ↳ show the protein as cartoon
+  ↳ colour the protein by chain
+```
+
+One script line stands for many, which is the point — a reader sees `use the
+Elora style` and can look it up — but the record names everything it did.
+
+### A sheet is a look, not a licence
+
+`validate` permits `show`, `colour` and `label`, and refuses everything else.
+`load` is the obvious one to refuse and the least dangerous, because a figure
+that suddenly contains a different protein is noticed at once.
+
+**`hide` and `select` are the ones that matter.** A lab house style that
+quietly hid waters would remove content from *every figure in a paper* while
+looking like a choice about appearance, and the author would see their figures
+change with one line to blame it on that named no part of what it did. That is
+the failure a style sheet is uniquely able to cause: one line, applied
+everywhere, that nobody re-reads.
+
+### Five guards fired in a row, and every one was right
+
+Adding a verb is not a one-line change here, and the suite made that plain:
+
+1. **`every public type is reachable from outside its module`** — twice.
+   `ColourVision` and then `StyleSheet` were public and unwired. The second
+   time it fired even after the executor used the type, because inference hid
+   the name; naming it explicitly is clearer code anyway.
+2. **`the automaton exports with states and transitions`** — the grammar
+   changed, so `ml/eval/automaton.json` was stale. 409 → 410 transitions.
+3. **`the verb set is closed`** — 19 → 20, with the reason recorded in
+   `GRAMMAR.md`'s decision log, as `sharpen`, `slice` and `annotate` each did.
+4. **`every canonical verb appears in some template`** — a verb with no corpus
+   template is one the model can never learn to produce.
+5. **`no vocabulary item lives in only one template`** — and the reason is
+   recorded in that test: all twelve failures of the sealed evaluation came
+   from one word that lived in a single template, so holding it out deleted
+   the word from training. One form of `use` would have been unlearnable the
+   first time its template was held back.
+
+Not one of those was a chore. Each named a way the feature would have been
+quietly incomplete.
+
+Two audit checks cover the behaviour: a sheet applies and names its version,
+and a sheet that hides content is refused.
+
+1,183 tests green.

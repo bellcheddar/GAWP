@@ -86,6 +86,10 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "use",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "call that",
           "to" : "afterVerb"
         },
@@ -1886,6 +1890,7 @@
       "sharpen",
       "slice",
       "annotate",
+      "use",
       "call that",
       "call those",
       "work on"

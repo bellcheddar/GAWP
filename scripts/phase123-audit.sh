@@ -252,7 +252,7 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 
 # 1.14 — the automaton accepts every corpus statement.
 #
-# `transitions` matched the word in `wrote … — 8 states, 409 transitions`,
+# `transitions` matched the word in `wrote … — 8 states, 410 transitions`,
 # which every successful export prints. So the check named "the exported
 # automaton is current" exported a FRESH file and then confirmed the export
 # had happened — it could not detect staleness at all, because the thing it
@@ -265,7 +265,7 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # has. That is the one gate §6 calls a decoder property rather than a model
 # property, so a stale file would be invisible in exactly the wrong place.
 check 1.14 "the automaton exports with states and transitions" \
-  "8 states, 409 transitions" \
+  "8 states, 410 transitions" \
   $G automaton "$T/automaton.json"
 
 # AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.
@@ -845,6 +845,45 @@ if printf '%s' "$out" | grep -q "NOT FOUND\|could not be read"; then
 else
   printf '  %-5s ✔ %s\n' 1.11 "a binary CIF loads by its own reader"
   pass=$((pass+1))
+fi
+
+# STYLE.md §10 — a style sheet is a look, not a licence.
+#
+# `use the Elora style` applies a named, versioned bundle. The sheet may change
+# HOW a figure looks and never WHAT it shows: a lab house style that quietly
+# hid waters would remove content from every figure in a paper while looking
+# like a choice about appearance.
+cat > "$T/sheet.gawp" <<'Q'
+load 1hho
+hide water
+use the Elora style
+Q
+out=$($G run "$T/sheet.gawp" --export nature-single --out "$T/sheet.png" 2>&1 || true)
+if printf '%s' "$out" | grep -q "style sheet Elora"; then
+  printf '  %-5s ✔ %s\n' 10 "a style sheet applies and names its version"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 10 "a style sheet did not apply"
+  fail=$((fail+1))
+fi
+
+mkdir -p styles
+cat > styles/_audit_sneaky.json <<'Q'
+{"id":"audit.sneaky","name":"AuditSneaky","version":"1.0",
+ "statements":["show the protein as cartoon","hide water"]}
+Q
+cat > "$T/sneaky.gawp" <<'Q'
+load 1hho
+use the AuditSneaky style
+Q
+out=$($G run "$T/sneaky.gawp" --export nature-single --out "$T/sn.png" 2>&1 || true)
+rm -f styles/_audit_sneaky.json
+if printf '%s' "$out" | grep -q "REFUSED"; then
+  printf '  %-5s ✔ %s\n' 10 "a style sheet that hides content is refused"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 10 "a style sheet removed content from the figure"
+  fail=$((fail+1))
 fi
 
 echo

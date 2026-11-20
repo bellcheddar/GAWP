@@ -374,6 +374,32 @@ public enum Templates {
             Template(id: "annotate.ligand",
                      pattern: "annotate the ligand as {selectionName}",
                      features: ["verb:annotate", "mod:asName"]),
+            // STYLE.md §10 — a named, versioned, shareable look.
+            //
+            // The same guard caught `use` the moment the verb existed, for
+            // the same reason: a verb with no template is one the corpus
+            // never exercises, and therefore one the model can never learn to
+            // produce. Two verbs, two catches, no chore.
+            //
+            // `{selectionName}` supplies the sheet's name. A lab's name for
+            // its own look is an arbitrary word, which is exactly what that
+            // slot already generates.
+            Template(id: "use.style",
+                     pattern: "use the {selectionName} style",
+                     features: ["verb:use"]),
+            // TWO TEMPLATES, because `singleTemplateWords` requires it and
+            // the requirement is right: a word appearing in only one template
+            // is deleted from training entirely whenever that template is
+            // held out, and the sealed evaluation's twelve failures all came
+            // from one such gap. One form of `use` would make the verb
+            // unlearnable the first time its template was held back.
+            //
+            // The name slot differs rather than the sentence, because
+            // STYLE.md §10 gives one form and inventing a second phrasing the
+            // parser does not accept would train the model to produce it.
+            Template(id: "use.style.named",
+                     pattern: "use the {structureName} style",
+                     features: ["verb:use"]),
             // `of chain {chain}` IS NOT GRAMMAR. I wrote it into this
             // template from habit, and the generator's own guard caught it:
             // "template annotate.residues produced an invalid target".

@@ -5,7 +5,7 @@ language for driving it and a small trained model that compiles English into
 that language.
 
 **Status:** all four `BUILD.md` phases complete. Over 1,100 tests green, plus
-82 Phase 4 and 70 Phase 1–3 acceptance checks that run the binary and assert
+82 Phase 4 and 72 Phase 1–3 acceptance checks that run the binary and assert
 against its output. Every `LLM.md` §6 gate passes. `BUILD.md` §6's G4 release
 review is open and awaits sign-off.
 
@@ -87,6 +87,34 @@ swift build -c release
 #   → a stamped, reviewable script. Needs the planner checkpoint; nothing is
 #     downloaded automatically, because an implicit fetch is unclassified egress.
 ```
+
+```bash
+.build/release/gawp-cli run figure.gawp --export nature-single \
+    --out check.png --simulate deuteranopia
+#   → the figure as a red-green colour-blind reader sees it. ~8% of men have
+#     red-green CVD. The file is a CHECK, not the figure, and says so.
+```
+
+### Style sheets
+
+A named, versioned look, so every panel in a paper matches:
+
+```json
+{ "id": "elora.house", "name": "Elora", "version": "1.0",
+  "publisher": "Elora Therapeutics",
+  "statements": ["show the protein as cartoon",
+                 "colour the protein by chain"] }
+```
+
+Put it in `styles/`, then write `use the Elora style`. The sheet's statements
+are printed as they are applied, and its name and version go into the figure's
+provenance — two panels made six months apart under one name are not
+necessarily the same look.
+
+A sheet may use `show`, `colour` and `label` only. **It changes how a figure
+looks and never what it shows**: a house style that quietly hid waters would
+remove content from every figure in a paper while looking like a choice about
+appearance.
 
 `GAWP_SKIP_PERF=1` skips the GPU timing tests, which need the GPU to themselves.
 

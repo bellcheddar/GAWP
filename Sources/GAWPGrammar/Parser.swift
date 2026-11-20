@@ -108,7 +108,11 @@ struct Parser {
         st.verbPhrase = verbPhrase
 
         // `call that <name>` / `re-resolve <name>` / `unalign <name>` take a bare name.
-        if verbPhrase != nil || verb == .reResolve || verb == .unalign {
+        // `use the Elora style` names a SHEET, not a selection. The name is
+        // whatever the author called their look, so it is taken literally —
+        // the same treatment `re-resolve` and `unalign` give their arguments.
+        if verbPhrase != nil || verb == .reResolve || verb == .unalign
+            || verb == .use {
             st.object = .literal(try consumeName())
             return st
         }

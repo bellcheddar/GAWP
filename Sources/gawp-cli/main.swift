@@ -37,11 +37,22 @@ func flagValue(_ name: String) -> String? {
 /// against the union still catches every typo. A flag passed to the wrong
 /// command is caught by that command ignoring it, which is a smaller error
 /// than a silent default.
+// NO COMMENTS INSIDE THIS ARRAY. `CLIUsageTests` reads it by splitting the
+// literal on commas and trimming quotes and whitespace, so a comment line
+// stays attached to the entry after it and that entry stops matching. Adding
+// one here made `--simulate` invisible to the allowlist while it sat plainly
+// in the source — and the test correctly reported a flag the code reads and
+// the allowlist omits.
+//
+// `--simulate <protanopia|deuteranopia|tritanopia>` writes the figure as a
+// colour-blind reader sees it: a CHECK, never the figure, and the export line
+// says so.
 let knownFlags: Set<String> = [
     "--air-gap", "--all", "--ao", "--backbone", "--bench", "--bounces",
     "--check", "--comment", "--denoise", "--dpi", "--draft", "--dry-run",
     "--endpoint", "--export", "--fix", "--force", "--frametest",
     "--grid", "--ground", "--help", "--json", "--lighting", "--limit",
+    "--simulate",
     "--material", "--max-findings", "--model", "--offline", "--open",
     "--out", "--outliers", "--preset", "--print", "--probe", "--quiet",
     "--resolution", "--sample", "--samples", "--seed", "--sigma",

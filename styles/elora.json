@@ -1,0 +1,10 @@
+{
+  "id": "elora.house",
+  "name": "Elora",
+  "version": "1.0",
+  "publisher": "Elora Therapeutics",
+  "statements": [
+    "show the protein as cartoon",
+    "colour the protein by chain"
+  ]
+}
