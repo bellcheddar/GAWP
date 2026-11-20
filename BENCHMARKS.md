@@ -10842,3 +10842,59 @@ release, zero warnings.
 running one more experiment I did not need to run, on a result that already
 looked finished. Both times today the thing that caught me was a measurement
 taken after I had stopped doubting.
+
+## 2026-11-19 — R1 had a sweep, not a guard
+
+R1 is the rule the whole project rests on: **a phrase the spec writes in
+backticks must parse and resolve.** It was swept by hand during the build and
+the findings were fixed. But a sweep is a past tense. Nothing stopped a new
+example being written that does not parse, and nothing would notice when a
+documented limitation was lifted and its decision-log entry went stale —
+which is GRAMMAR.md's own lesson: *a decision log records what was decided; it
+is not evidence of what was built.*
+
+`SpecExampleTests` now enforces it across all ten spec documents.
+
+### Deciding what counts as an example
+
+Of 96 backticked phrases opening with a verb, most are not examples:
+
+- **Grammar productions.** `colour NOUN in COLOUR`,
+  `show <noun phrase> and <noun phrase>` describe the SHAPE of a statement.
+  Excluded by metavariables, angle brackets and ellipses.
+- **Verb fragments cited in prose.** `call that`, `show at`, `unalign`.
+  Excluded by requiring three words.
+
+That leaves **36 phrases that genuinely assert "this is GAWP you can type"**:
+29 parse, and 7 are declared exceptions, each carrying where it is recorded.
+Four are documented grammar limitations (`the interface`/`the pocket` take no
+scope; §9's own example needs two things §5 does not define; §5.2's nested
+boolean refusal). Three are deliberate NEGATIVE examples — `as banana`,
+LLM.md's adversarial `, cartoon` mangling, and `as nonsense-style`.
+
+### The guard found one my hand sweep missed
+
+`show the protein as nonsense-style` — GRAMMAR.md's log cites it as the phrase
+that *wrongly parsed* before `as <name>` was confined to `load`. My ad-hoc
+extractor stripped fenced blocks with one `re.sub(r"```.*?```")`, and an
+unbalanced fence in GRAMMAR.md swallowed the span holding it. The committed
+extractor toggles per line and found it. **The guard was stricter than the
+sweep that motivated it, on its first run.**
+
+### Four tests, three of them watched to fail
+
+- *every example parses* — proved by appending
+  `show the protein as gibberish-style` to STYLE.md: caught, named, failed.
+- *every declared exception still fails* — the staleness half. Proved by
+  adding `show the protein as cartoon` to the exception list: `these now parse
+  — remove them from knownUnparsable`. A lifted limitation cannot leave a
+  stale entry, and a stale entry cannot quietly excuse a real regression.
+- *every declared exception is a phrase the spec really writes* — a typo in
+  the list would otherwise excuse nothing while looking like it excused
+  something.
+- *the extractor finds the spec's examples* (`>= 30`) — without it, a change
+  to the spec's formatting that broke extraction would turn the suite green by
+  finding nothing to check.
+
+1,121 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.

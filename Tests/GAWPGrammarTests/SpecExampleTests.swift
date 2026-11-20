@@ -1,0 +1,154 @@
+import Testing
+import Foundation
+@testable import GAWPGrammar
+
+/// R1 — THE EXAMPLES WIN, ENFORCED ACROSS EVERY SPEC DOCUMENT.
+///
+/// R1 says a phrase the spec writes in backticks must parse and resolve. That
+/// was swept by hand during the build and the findings were fixed, but **a
+/// sweep is not a guard.** Nothing stopped a new example being written that
+/// does not parse, and nothing noticed when a documented limitation was
+/// lifted and its decision-log entry went stale. GRAMMAR.md's own log is
+/// where this project records that distinction: *a decision log records what
+/// was decided; it is not evidence of what was built.*
+///
+/// So: every backticked example in all ten spec documents must parse, or be
+/// named below with its reason.
+///
+/// ### What counts as an example
+///
+/// A GRAMMAR PRODUCTION IS NOT AN EXAMPLE. `colour NOUN in COLOUR` and
+/// `show <noun phrase> and <noun phrase>` describe the SHAPE of a statement,
+/// so phrases carrying metavariables, angle brackets or ellipses are
+/// excluded. So are bare verb fragments cited in prose — `call that`,
+/// `show at`, `unalign` — by requiring three words. That leaves 36 phrases
+/// that genuinely assert "this is GAWP you can type".
+@Suite("R1 — every backticked spec example parses")
+struct SpecExampleTests {
+
+    static let specs = ["ANNOTATION.md", "BUILD.md", "DATASOURCES.md",
+                        "GRAMMAR.md", "INTERFACE.md", "LLM.md", "README.md",
+                        "RENDERER.md", "STYLE.md", "SYMMETRY_MAPS.md"]
+
+    /// Examples that deliberately do NOT parse, each with where it is recorded.
+    ///
+    /// Two kinds. Documented grammar limitations, which GRAMMAR.md §14's log
+    /// carries as "Observation, no change" or as an open item for the author;
+    /// and deliberate NEGATIVE examples, written to show a refusal.
+    ///
+    /// Every entry is asserted to still fail below, so this list cannot
+    /// outlive its reason — the same guard shape as `fromDirection`'s.
+    static let knownUnparsable: [String: String] = [
+        "colour the pocket of 1ubq in red":
+            "GRAMMAR.md log: `the interface` and `the pocket` accept no scope",
+        "show the interface in chain A as surface":
+            "GRAMMAR.md log: `the interface` and `the pocket` accept no scope",
+        "show water and the ligand":
+            "GRAMMAR.md log: open item — §9's example needs two things §5 does not define",
+        "show residue 238 of the mutant and the equivalent residue of wild type":
+            "GRAMMAR.md §5.2: nested boolean logic is not part of the grammar",
+        "show the protein as banana":
+            "a deliberate NEGATIVE example — the §5.2 refusal message is tested on it",
+        "show residues , spheres in pale lime":
+            "LLM.md log: an adversarial eval mangling, `as cartoon` → `, cartoon`",
+        // FOUND BY THIS TEST, not by the hand sweep that preceded it. My
+        // ad-hoc extractor stripped fenced blocks with a single regex and an
+        // unbalanced fence in GRAMMAR.md swallowed the span holding this one.
+        // The committed extractor toggles per line and found it.
+        "show the protein as nonsense-style":
+            "GRAMMAR.md log: `as <name>` belongs to `load` alone — cited as the "
+            + "phrase that WRONGLY parsed before every other verb required a real style",
+    ]
+
+    static var root: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    /// Backticked phrases across the spec that open with a verb.
+    static func examples() -> Set<String> {
+        let verbs = Verb.allCases.map(\.canonical)
+        var out = Set<String>()
+        for name in specs {
+            guard let text = try? String(
+                contentsOf: root.appendingPathComponent(name),
+                encoding: .utf8) else { continue }
+            // Fenced blocks hold scripts and shell, not single statements.
+            var stripped = ""
+            var inFence = false
+            for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+                if line.hasPrefix("```") { inFence.toggle(); continue }
+                if !inFence { stripped += line + "\n" }
+            }
+            var rest = Substring(stripped)
+            while let open = rest.firstIndex(of: "`") {
+                let after = rest.index(after: open)
+                guard let close = rest[after...].firstIndex(of: "`") else { break }
+                let phrase = String(rest[after..<close])
+                    .trimmingCharacters(in: .whitespaces)
+                rest = rest[rest.index(after: close)...]
+                guard !phrase.contains("\n"), phrase.count >= 4,
+                      phrase.split(separator: " ").count >= 3 else { continue }
+                let low = phrase.lowercased()
+                guard verbs.contains(where: { low.hasPrefix($0 + " ") }) else { continue }
+                // Metavariables and placeholders describe a shape, not an example.
+                guard !phrase.contains("<"), !phrase.contains("…"),
+                      !phrase.contains("..."),
+                      phrase.range(of: "[A-Z]{2,}", options: .regularExpression) == nil
+                else { continue }
+                out.insert(phrase)
+            }
+        }
+        return out
+    }
+
+    /// THE EXTRACTOR MUST FIND THINGS. Without this, a change to the spec's
+    /// formatting that broke extraction would turn the whole suite green by
+    /// finding nothing to check — a vacuous pass of exactly the kind this
+    /// project spent a day removing.
+    @Test("the extractor finds the spec's examples")
+    func extractorWorks() throws {
+        let found = Self.examples()
+        #expect(found.count >= 30,
+                "found only \(found.count) backticked examples across the spec")
+    }
+
+    @Test("every backticked spec example parses, or is a declared exception")
+    func everyExampleParses() throws {
+        var broken: [String] = []
+        for phrase in Self.examples().sorted() {
+            if Self.knownUnparsable[phrase] != nil { continue }
+            if (try? Canon.parse(phrase)) == nil { broken.append(phrase) }
+        }
+        #expect(broken.isEmpty,
+                "R1 — spec examples that do not parse: \(broken)")
+    }
+
+    /// And each declared exception still fails, so a limitation that gets
+    /// lifted cannot leave a stale entry — and a stale entry cannot quietly
+    /// excuse a real regression.
+    @Test("every declared exception still fails to parse")
+    func exceptionsStillFail() throws {
+        var nowParsing: [String] = []
+        for (phrase, _) in Self.knownUnparsable {
+            if (try? Canon.parse(phrase)) != nil { nowParsing.append(phrase) }
+        }
+        let why = "these now parse — remove them from knownUnparsable and "
+        #expect(nowParsing.isEmpty, "\(why)\(nowParsing)")
+    }
+
+    /// The exceptions must be phrases the spec actually contains. A typo in
+    /// the list would silently excuse nothing while looking like it excused
+    /// something.
+    @Test("every declared exception is a phrase the spec really writes")
+    func exceptionsAreReal() throws {
+        let found = Self.examples()
+        var absent: [String] = []
+        for (phrase, _) in Self.knownUnparsable where !found.contains(phrase) {
+            absent.append(phrase)
+        }
+        #expect(absent.isEmpty,
+                "declared exceptions not found in any spec document: \(absent)")
+    }
+}
