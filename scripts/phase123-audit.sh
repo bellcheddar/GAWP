@@ -14,6 +14,17 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 G=./.build/release/gawp-cli
+# NOT BUILT IS NOT A FAILING ACCEPTANCE CRITERION.
+#
+# Without this, every check that runs the binary failed with a shell error and
+# the summary read "9 passed, 59 failed" — which looks like sixty broken
+# features rather than one missing file. `run_gates.sh` already guarded its
+# CLI this way; these did not.
+if [ ! -x "$G" ]; then
+  echo "error: $G is not built." >&2
+  echo "       run: swift build -c release" >&2
+  exit 2
+fi
 T=${TMPDIR:-/tmp}/gawp-audit123
 mkdir -p "$T"
 # The egress ledger is a runtime record and is committed; an audit run must not

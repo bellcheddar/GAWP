@@ -217,7 +217,21 @@ public struct GroundedGenerator {
         case hideChainOfAccession, chainWithinChain, measureResidues
     }
 
-    public mutating func generate(count: Int) throws -> [Pair] {
+    /// `missBudget` is how many consecutive failed draws to tolerate before
+    /// concluding the pool is dry.
+    ///
+    /// 20,000 is right for a real corpus, where a miss means two paraphrases
+    /// collided and the next draw will probably succeed. It is badly wrong for
+    /// a SMALL pool: 1CRN drains in under a second and then the loop spends
+    /// 20,000 further draws — about 2.6 ms each — proving what it already
+    /// knows. That was **52 seconds, the single slowest test in the suite and
+    /// the critical path for `swift test`.**
+    ///
+    /// So it is a parameter with the production default unchanged. A test that
+    /// asserts "generation terminates rather than hanging" proves that at any
+    /// budget; the budget is not part of the claim.
+    public mutating func generate(count: Int,
+                                  missBudget: Int = 20_000) throws -> [Pair] {
         var out: [Pair] = []
         var seen = Set<String>()
         guard !structures.isEmpty else { return [] }
@@ -249,7 +263,7 @@ public struct GroundedGenerator {
         var cursor = 0
         var misses = 0
         while out.count < count {
-            if misses > 20_000 { break }
+            if misses > missBudget { break }
             if exhausted.count == shapes.count { break }
 
             let s = structures.randomElement(using: &rng)!

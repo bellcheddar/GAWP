@@ -18,14 +18,48 @@ echo "── build ──"; swift build
 # Here it can: the run has just happened and printed its totals. So the floors
 # the README and RELEASE_REVIEW state are compared against the number the
 # runner actually reported.
+# THE EIGHT TEST TARGETS, OVERLAPPED.
+#
+# `swift test` runs them one after another: 149 s, measured. They are already
+# built by then, share nothing but the committed fixtures, and each writes to
+# its own $TMPDIR, so they can run at the same time — 114 s for the SAME 1,133
+# tests, verified by comparing both counts.
+#
+# It is not a weaker run. `test-fast.sh` starts with `swift build
+# --build-tests`, so compilation is still checked, and the bundles it executes
+# are the ones `swift test` would have executed.
+#
+# The floor is now one bundle: GAWPCorpusTests at 108 s, which is 326 s of
+# test work at about 3× parallelism. Overlapping the other seven around it is
+# most of what there is to win without doing less work.
+# THE RELEASE BUILD, STARTED NOW AND COLLECTED LATER.
+#
+# Two things here were wrong until 2026-11-20.
+#
+# FIRST, CI NEVER BUILT WHAT IT DEPENDS ON. Both audits run
+# `./.build/release/gawp-cli`, and no script in this repo built it — `ci.sh`
+# builds debug, `bundle.sh` builds `--product GAWPApp`. It passed here only
+# because a release build happened to be lying around from manual runs.
+# Measured on a clean one: **9 passed, 59 failed**, and the 9 are the checks
+# that grep source rather than run the binary.
+#
+# SECOND, IT COST 44 SECONDS OF WALL CLOCK FOR NOTHING. `bundle.sh` triggered
+# the release compile as a side effect, after the tests had finished. But the
+# eight test bundles run through `xcrun xctest` and hold no SwiftPM lock, so a
+# release build can proceed throughout. It is started here and collected before
+# the first thing that needs it.
+echo "── release (background) ──"
+( swift build -c release > /tmp/gawp-ci-release.log 2>&1; echo $? > /tmp/gawp-ci-release.rc ) &
+releasepid=$!
+
 echo "── test  ──"
-swift test 2>&1 | tee /tmp/gawp-ci-test.log
+./scripts/test-fast.sh 2>&1 | tee /tmp/gawp-ci-test.log
 testrc=${PIPESTATUS[0]}
 [ "$testrc" -eq 0 ] || exit "$testrc"
 
 actual=$(sed 's/\x1b\[[0-9;]*m//g' /tmp/gawp-ci-test.log \
-         | grep -oE "Test run with [0-9]+ tests?" \
-         | awk '{s+=$4} END {print s+0}')
+         | grep -oE "[0-9]+ tests passed across" \
+         | awk '{s+=$1} END {print s+0}')
 echo "      $actual tests ran"
 
 # README: "Over 1,100 tests green" — a floor, so the real count must clear it.
@@ -49,6 +83,14 @@ fi
 # GAWPApp, but only `bundle.sh` produces something macOS will give a window to,
 # and only it exercises the xattr-strip-then-sign path that iCloud breaks. A
 # green CI that never built the thing a user launches is not green.
+wait "$releasepid"
+if [ "$(cat /tmp/gawp-ci-release.rc 2>/dev/null)" != "0" ]; then
+  echo "error: the release build failed:" >&2
+  tail -20 /tmp/gawp-ci-release.log >&2
+  exit 1
+fi
+echo "      release build collected"
+
 echo "── bundle ──"; ./scripts/bundle.sh "$@"
 
 # THE VIEWPORT ACTUALLY DRAWS. Not a source-level assertion that the wiring

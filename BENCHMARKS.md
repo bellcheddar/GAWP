@@ -11808,3 +11808,83 @@ vector exporter, so a rounded profile reaches the PDF and the PNG together.
 
 1,133 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
 release.
+
+## 2026-11-20 — Why verification was slow: two of the three costs were not the tests
+
+Asked to troubleshoot the slow verification, I measured the phases rather than
+reasoning about them. `ci.sh` was **221 s**, and the breakdown was not what I
+or anyone would have guessed from "the tests are slow":
+
+| phase | before | share |
+|---|---|---|
+| test — 8 bundles | 149 s | 67% |
+| **`bundle.sh`** | **44 s** | 20% |
+| audits | 41 s | 19% |
+| 20 inline checks | 7 s | 3% |
+
+**`ci.sh` is now 172–176 s, a 21% cut**, from three changes, none of which
+tests less.
+
+### 1. The release build was costing 44 s of wall clock for nothing
+
+`bundle.sh` runs `swift build -c release --product GAWPApp`, so the release
+compile happened **after** the tests, as a side effect of packaging. But the
+eight test bundles execute through `xcrun xctest` and hold **no SwiftPM lock**,
+so a release build can proceed for the whole 112 s they run. It is now started
+before the tests and collected before the first thing that needs it.
+
+I had measured `bundle.sh` at **1.2 s** earlier in this build and written it off.
+That measurement was a warm no-op: the release binary already existed. **A
+timing taken when the work has already been done measures nothing**, and this
+one hid a fifth of the run for weeks.
+
+### 2. CI never built the thing it depends on
+
+Both audits run `./.build/release/gawp-cli`. **No script in this repo built
+it.** `ci.sh` builds debug; `bundle.sh` builds `--product GAWPApp`. It passed
+here only because a release build was lying around from manual runs.
+
+Measured on a clean one: **9 passed, 59 failed** — and the 9 are the checks that
+grep source rather than run the binary, so it did not even fail cleanly. Both
+audits now refuse up front with `run: swift build -c release` and exit 2,
+because "not built" is not a failing acceptance criterion; `run_gates.sh` had
+guarded its CLI this way all along and these had not.
+
+### 3. The worst single test, halved
+
+`generation terminates when the pool is exhausted` was **52 s**, the critical
+path for the whole suite. The generator tolerates `misses > 20_000` consecutive
+failed draws before concluding the pool is dry — right for a real corpus, waste
+for a small one. Now a parameter, production default unchanged, and the test
+passes 600: **52 s → 37.5 s.**
+
+### What is left, and why it is real work
+
+- **The suite floor is `GAWPCorpusTests` at 108 s**, which is 326 s of test work
+  at about 3× parallelism. Overlapping the other seven bundles around it is
+  most of what there was to win.
+- The exhaustion test's remaining 37.5 s is **not waste**: 1CRN yields
+  **167,728 distinct pairs** at ~0.21 ms each. I had assumed a tiny pool and
+  was wrong by three orders of magnitude. 1CRN at 46 residues is already the
+  smallest suitable fixture, so there is no smaller pool to use.
+- `every constrained sample parses` is **40 s** and also real:
+  `allowed(after:)` must parse each candidate to know whether it is viable, and
+  the cost rises with depth — **2 ms at depth 0, 38 ms at depth 5** — because
+  the candidate string grows. The walk is the thing under test, so it cannot be
+  swapped for the automaton without making the test circular.
+
+Everything further trades assurance for time: fewer corpus pairs, fewer grammar
+walks, or moving the heaviest to a nightly run. That is a choice, not an
+optimisation, so it is Marc's.
+
+### Three wrong hypotheses, measured away
+
+I guessed the dominant cost three times and was wrong three times: the
+20,000-miss budget (real, but only 28% of that test), re-parsing the 11
+fixtures per call (**0.19 s** — not a factor), and the `UInt8` palette index as
+a ceiling (the GPU palette is padded to **256**). Each took one measurement to
+kill. The pattern is the same one as the rest of this build: the hypothesis
+that explains the symptom is not the one that survives contact with a number.
+
+1,133 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
+release.

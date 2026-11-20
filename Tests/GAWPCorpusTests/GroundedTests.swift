@@ -182,7 +182,11 @@ struct GroundedTests {
         #expect(crn.ligands.isEmpty)
 
         var g = GroundedGenerator(structures: [crn])
-        let pairs = try g.generate(count: 200_000)
+        // A SMALL MISS BUDGET, because the claim is termination and not the
+        // budget. At the production default of 20,000 this test took 52
+        // seconds — 1CRN's pool drains in under a second and the rest was the
+        // loop proving to itself what it already knew, at ~2.6 ms a draw.
+        let pairs = try g.generate(count: 200_000, missBudget: 600)
         // It returns what it can and stops, rather than hanging.
         #expect(pairs.count < 200_000, "1CRN cannot supply 200k distinct pairs")
         #expect(pairs.count > 500, "but it should supply more than a handful")
