@@ -313,6 +313,40 @@ public enum RibbonProfile {
         }
     }
 
+    /// HOW ROUND THE CROSS-SECTION IS, as a superellipse exponent.
+    ///
+    /// `|x/w|^e + |y/t|^e = 1`. At **e = 2** that is an ellipse; at large e it
+    /// approaches a rectangle; **e ≈ 5** is the rounded rectangle every other
+    /// viewer draws a helix with.
+    ///
+    /// This exists because the cross-section used to be literally four
+    /// corners — a box extruded along the spline, with hard 90° edges down its
+    /// whole length. Marc's words at the G4 review: *jagged, and doesn't look
+    /// like a traditional cartoon ribbon made by PyMOL, ChimeraX or Mol\**.
+    ///
+    /// The box was worse than it looks. A loop, tube, trace and worm all have
+    /// EQUAL width and thickness — they are meant to be round tubes, and a
+    /// four-corner section drew them as **square prisms**. So roundness is not
+    /// a polish setting; it is part of the shape vocabulary, alongside the
+    /// width and thickness just above.
+    public static func profileExponent(style: Style,
+                                       kind: SecondaryStructureKind) -> Float {
+        switch style {
+        case .cartoon:
+            switch kind {
+            // A helix and a strand read as flat ribbons with rounded edges.
+            case .alphaHelix, .helix310, .piHelix: 5
+            case .betaStrand, .isolatedBridge: 5
+            // A loop is a round tube, and (0.25, 0.25) says so.
+            default: 2
+            }
+        case .ribbon: 5
+        // Equal width and thickness: circular by construction.
+        case .tube, .trace, .worm: 2
+        default: 2
+        }
+    }
+
     /// Strands get an arrowhead over the last fifth of the run. The arrow is
     /// what makes sheet direction readable, and it is why `without arrows` is
     /// a decoration rather than the default.

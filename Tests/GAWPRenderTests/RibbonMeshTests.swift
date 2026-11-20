@@ -24,11 +24,14 @@ struct RibbonMeshTests {
         let mesh = try RibbonMesh()
         #expect(try mesh.build(ribbon, style: .cartoon))
 
-        // Four corners per sample, in one segment.
-        #expect(mesh.vertexCount == ribbon.samples.count * 4)
-        // Eight triangles stitching each consecutive pair of rings.
+        // ONE RING PER SAMPLE, of `defaultSides` points — not four corners.
+        // These read `* 4` and `* 8 * 3` while the cross-section was a box.
+        let sides = RibbonMesh.defaultSides
+        #expect(mesh.vertexCount == ribbon.samples.count * sides)
+        // Two triangles per quad, one quad per side, between each consecutive
+        // pair of rings.
         let spans = ribbon.segments.reduce(0) { $0 + max($1.count - 1, 0) }
-        #expect(mesh.indexCount == spans * 8 * 3)
+        #expect(mesh.indexCount == spans * sides * 2 * 3)
         #expect(mesh.vertices != nil)
         #expect(mesh.indices != nil)
         // Small enough to rebuild per style change: a 76-residue chain is tens
@@ -119,7 +122,17 @@ struct RibbonMeshTests {
     /// A zero-thickness ribbon disappears edge-on and lights wrongly from
     /// behind, which is exactly why PyMOL's `ribbon` reads as thin and its
     /// `cartoon` does not.
-    @Test("the cross-section is a box, not a flat strip")
+    /// THE CLAIM IS THICKNESS, which is what the function has always been
+    /// called. It used to assert exactly two corners above the curve and two
+    /// below, because the section was a four-corner box; the section is now a
+    /// superellipse ring, so the same claim is that the ring straddles the
+    /// curve plane symmetrically.
+    ///
+    /// The original reason stands and is worth keeping in view: a
+    /// zero-thickness ribbon disappears edge-on and lights wrongly from
+    /// behind, which is why PyMOL's `ribbon` reads as thin and its `cartoon`
+    /// does not.
+    @Test("the cross-section has thickness, straddling the curve")
     func hasThickness() throws {
         let s = try mf("1ubq.cif")
         let ribbon = RibbonBuilder.build(s)
@@ -128,16 +141,25 @@ struct RibbonMeshTests {
         let vb = try #require(mesh.vertices)
         let v = vb.contents().bindMemory(to: Float.self,
                                          capacity: mesh.vertexCount * 8)
-        // The four corners of the first ring must not be coplanar in the
-        // thickness direction: two sit above the curve and two below.
+        // The first ring must not be coplanar in the thickness direction,
+        // and must sit symmetrically about the curve.
         let sample = ribbon.samples[0]
-        var above = 0, below = 0
-        for k in 0..<4 {
+        let sides = RibbonMesh.defaultSides
+        var above = 0, below = 0, on = 0
+        for k in 0..<sides {
             let p = SIMD3(v[k * 8], v[k * 8 + 1], v[k * 8 + 2])
             let offset = simd_dot(p - sample.position, sample.normal)
-            if offset > 1e-3 { above += 1 } else if offset < -1e-3 { below += 1 }
+            if offset > 1e-3 { above += 1 }
+            else if offset < -1e-3 { below += 1 }
+            else { on += 1 }
         }
-        #expect(above == 2 && below == 2, "above \(above) below \(below)")
+        #expect(above > 0 && below > 0,
+                "flat: above \(above) below \(below) on \(on)")
+        #expect(above == below,
+                "asymmetric about the curve: \(above) vs \(below)")
+        // Exactly two points sit at the widest extent, where the ring crosses
+        // the curve plane — i = 0 and i = sides/2.
+        #expect(on == 2, "\(on) points on the plane, expected 2")
     }
 
     @Test("a cartoon renders, and a trace renders thinner")

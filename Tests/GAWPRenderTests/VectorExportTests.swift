@@ -62,10 +62,17 @@ struct VectorExportTests {
         let facets = VectorExport.facets(ribbon, viewProjection: vp,
                                          view: matrix_identity_float4x4,
                                          colourFor: { _ in .one })
-        // 11 pairs × 4 quads × 2 triangles = 88 before culling; a closed tube
-        // viewed from outside shows about half.
+        // 11 pairs × `defaultSides` quads × 2 triangles before culling; a
+        // closed tube viewed from outside shows about half. The bound was the
+        // literal 88 that four sides gave.
+        let uncelled = 11 * RibbonMesh.defaultSides * 2
         #expect(facets.count > 0, "nothing survived culling")
-        #expect(facets.count < 88, "\(facets.count) — nothing was culled")
+        #expect(facets.count < uncelled,
+                "\(facets.count) of \(uncelled) — nothing was culled")
+        // "About half" is the actual claim, so it is asserted rather than
+        // implied by an upper bound that a single surviving facet satisfies.
+        #expect(facets.count > uncelled / 4,
+                "\(facets.count) of \(uncelled) — far too much was culled")
     }
 
     /// Back to front. PDF has no depth buffer; this sort is the whole of the

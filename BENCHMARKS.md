@@ -11888,3 +11888,77 @@ that explains the symptom is not the one that survives contact with a number.
 
 1,133 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
 release.
+
+# v1.1
+
+## 2026-11-20 — v1.1 item 1: the ribbon is no longer a box
+
+The G4 complaint, root-caused yesterday and fixed today.
+`RibbonMesh.crossSection` returned **four corners** — a rectangular box
+extruded along the spline, hard 90° edges down its whole length.
+
+### It was worse than the silhouette
+
+The normals were already per-vertex and radial, so shading was smooth. What was
+wrong was the **shape**, and most wrong where nobody would look first:
+
+| style | halfWidth, halfThickness | drawn as | should be |
+|---|---|---|---|
+| loop | 0.25, 0.25 | **square prism** | round tube |
+| tube | 0.4, 0.4 | **square prism** | round tube |
+| trace | 0.15, 0.15 | **square prism** | round tube |
+| worm | 0.5, 0.5 | **square prism** | round tube |
+| helix | 1.1, 0.22 | flat box | rounded rectangle |
+| strand | 1.2, 0.18 | flat box | rounded rectangle |
+
+Four of the seven profiles have **equal width and thickness** — they are round
+tubes by construction, and a four-corner section drew every one of them as a
+square prism.
+
+### One parameter does both
+
+A superellipse, `|x/w|^e + |y/t|^e = 1`: **e = 2** is an ellipse, so equal
+width and thickness gives a true circle; **e ≈ 5** is the rounded rectangle
+every other viewer draws a helix with. So `RibbonProfile.profileExponent` joins
+width and thickness as part of the shape vocabulary rather than arriving as a
+polish setting.
+
+`defaultSides = 16` — enough that the silhouette reads as curved at figure
+resolution, cheap enough that 6VXX's 23,076 samples cost 369k vertices and
+11.3 MB.
+
+### The literal 4 was in three places
+
+`crossSection` returned four points; `RibbonMesh.build` stitched with `* 4` and
+`% 4`; `VectorExport` did the same. All three now read the ring size, so the
+**PDF and the PNG cannot disagree about the ribbon's shape** — which is why
+those two share `crossSection` deliberately.
+
+### Three tests encoded the old shape
+
+All three failed, which is what they were for:
+
+- `a cartoon mesh is built with consistent vertex and index counts` — asserted
+  `samples.count * 4` and `spans * 8 * 3`.
+- `culling removes half the facets of a closed tube` — bounded facets at the
+  literal **88** that four sides gave. Now bounded by the ring size, and it
+  asserts *"about half"* at both ends rather than only an upper bound a single
+  surviving facet would satisfy.
+- **`the cross-section is a box, not a flat strip`** — a test whose NAME
+  asserted the defect. Its function was always called `hasThickness`, and
+  thickness is the real claim: a zero-thickness ribbon disappears edge-on and
+  lights wrongly from behind. It now asserts the ring straddles the curve plane
+  symmetrically, with exactly two points at the widest extent.
+
+### Verified
+
+1UBQ's cartoon IDAT went 116,149 → 139,768 bytes — larger, which is what
+gradient detail replacing flat faces should do. 1,133 tests green including the
+release perf gates, so 4× the ribbon vertices does not touch §2's 8.3 ms frame
+budget. `figures/v11_1ubq_cartoon_rounded.png` and
+`figures/v11_1ubq_tube_rounded.png` are committed next to the G4 originals, so
+the before and after sit side by side.
+
+**Still to judge by eye:** whether this is enough to answer *"doesn't look like
+a traditional cartoon ribbon"*, or whether the profile needs more sides, a
+different exponent per style, or work on the spline as well.

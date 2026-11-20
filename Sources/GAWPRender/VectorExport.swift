@@ -73,8 +73,13 @@ public enum VectorExport {
                 let colour = colourFor(sample.residueIndex)
                 // Four quads per pair of rings, two triangles each — the same
                 // stitching order as the index buffer.
-                for k in 0..<4 {
-                    let k1 = k, k2 = (k + 1) % 4
+                // THE RING SIZE, not a literal 4 — the cross-section is a
+                // superellipse of `RibbonMesh.defaultSides` points now, and
+                // this exporter shares that exact function so the PDF and the
+                // PNG cannot disagree about the ribbon's shape.
+                let m = ring.count
+                for k in 0..<m {
+                    let k1 = k, k2 = (k + 1) % m
                     add(&out, a[k1], ring[k1], ring[k2], aS, sample,
                         colour, viewProjection, view)
                     add(&out, a[k1], ring[k2], a[k2], aS, sample,

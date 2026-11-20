@@ -35,26 +35,59 @@ public final class RibbonMesh {
         self.device = device
     }
 
-    /// Four corners of the cross-section at one sample, in order so that
-    /// consecutive samples can be stitched without a twist.
+    /// The cross-section at one sample, in order so that consecutive samples
+    /// can be stitched without a twist.
+    ///
+    /// **This returned FOUR CORNERS until 2026-11-20** — a box extruded along
+    /// the spline, with hard 90° edges running its whole length, which is the
+    /// jaggedness the G4 figure review found. It is now a superellipse of
+    /// `sides` points, with `RibbonProfile.profileExponent` deciding how round:
+    /// e = 2 for a loop or tube (which have equal width and thickness and were
+    /// being drawn as square prisms), e ≈ 5 for the rounded-rectangle helices
+    /// and strands every other viewer draws.
+    ///
+    /// `sides` is a parameter rather than a constant because the vector
+    /// exporter and the raster mesh share this function deliberately, and a
+    /// figure whose PDF and PNG disagree is worse than one that only
+    /// rasterises. Both get the same ring.
     /// Internal rather than private so the VECTOR exporter uses this exact
     /// function. A PDF cartoon built from a second copy of this geometry
     /// would drift from the raster one the first time either was touched, and
     /// a figure whose vector and raster forms disagree is worse than one that
     /// only rasterises.
+    /// 16 sides: enough that the silhouette reads as curved at figure
+    /// resolution, cheap enough that 6VXX's 23,076 samples cost 369k vertices.
+    public static let defaultSides = 16
+
     static func crossSection(_ s: RibbonSample, style: Style,
-                             arrows: Bool) -> [SIMD3<Float>] {
+                             arrows: Bool,
+                             sides: Int = RibbonMesh.defaultSides)
+        -> [SIMD3<Float>] {
         var (halfWidth, halfThickness) = RibbonProfile.dimensions(style: style,
                                                                   kind: s.kind)
         halfWidth *= RibbonProfile.widthScale(kind: s.kind,
                                               runFraction: s.runFraction,
                                               arrows: arrows)
-        let w = s.binormal * halfWidth
-        let t = s.normal * halfThickness
-        // Counter-clockwise seen along the tangent, so the winding is
+        let e = RibbonProfile.profileExponent(style: style, kind: s.kind)
+        let n = max(4, sides)
+        var out: [SIMD3<Float>] = []
+        out.reserveCapacity(n)
+        // Counter-clockwise seen along the tangent, so the winding stays
         // consistent and back-face culling would work if it were enabled.
-        return [s.position - w - t, s.position + w - t,
-                s.position + w + t, s.position - w + t]
+        // i = 0 sits at the widest point, where a flat ribbon seen face-on
+        // needs its silhouette to be exact.
+        for i in 0..<n {
+            let th = 2 * Float.pi * Float(i) / Float(n)
+            let c = cos(th), sn = sin(th)
+            // Superellipse: |x|^e + |y|^e = 1, carrying the sign so the ring
+            // sweeps all four quadrants.
+            let u = copysign(pow(abs(c), 2 / e), c)
+            let v = copysign(pow(abs(sn), 2 / e), sn)
+            out.append(s.position
+                       + s.binormal * (halfWidth * u)
+                       + s.normal * (halfThickness * v))
+        }
+        return out
     }
 
     /// Builds the mesh. `colourFor` maps a residue index to a palette index, so
@@ -66,7 +99,8 @@ public final class RibbonMesh {
                       colourFor: (Int32) -> UInt8 = { _ in 0 }) throws -> Bool {
         var verts: [Float] = []
         var idx: [UInt32] = []
-        verts.reserveCapacity(ribbon.samples.count * 4 * 8)
+        let sides = Self.defaultSides
+        verts.reserveCapacity(ribbon.samples.count * sides * 8)
 
         for segment in ribbon.segments {
             guard segment.count >= 2 else { continue }
@@ -87,10 +121,13 @@ public final class RibbonMesh {
                 // Stitch this ring to the previous one: four quads, eight
                 // triangles.
                 if offset > 0 {
-                    let a = base + UInt32((offset - 1) * 4)
-                    let b = base + UInt32(offset * 4)
-                    for k in 0..<4 {
-                        let k1 = UInt32(k), k2 = UInt32((k + 1) % 4)
+                    // THE RING SIZE, not a literal 4. This was `* 4` and
+                    // `% 4` in three places, which is what made the box a box.
+                    let m = corners.count
+                    let a = base + UInt32((offset - 1) * m)
+                    let b = base + UInt32(offset * m)
+                    for k in 0..<m {
+                        let k1 = UInt32(k), k2 = UInt32((k + 1) % m)
                         idx.append(contentsOf: [a + k1, b + k1, b + k2,
                                                 a + k1, b + k2, a + k2])
                     }
