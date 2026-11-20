@@ -12313,3 +12313,390 @@ layout has no system left. Worth recording that the guard, not me, found them.
 
 1,143 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
 release.
+
+## 2026-11-20 — The app could not open a file
+
+Found by taking a screenshot of the app to check an overlay I had just
+written. The overlay was wrong too, and that is the smaller half of this.
+
+### The Info.plist promised something the app could not do
+
+`bundle.sh` declares `CFBundleDocumentTypes` for `.cif` and `.pdb`. The app
+had **no handler for any of it** — no `NSOpenPanel`, no `NSApplicationDelegate`,
+no `DocumentGroup`, no drop target, and no export. The only way to load a
+structure was `--open` on the command line.
+
+So double-clicking a structure launched GAWP to an empty viewport, and a
+tester handed the build could not open anything at all. **Declaring a document
+type the app cannot honour is a false claim made to the operating system** —
+the same failure this project refuses everywhere else, wearing a plist.
+
+For a goal of "a working demo we can get into the App Store", that was the
+blocker, and it was mine.
+
+Three doors into one room now, all ending at the same channel:
+
+| route | why it exists |
+|---|---|
+| drop on the viewport | the gesture people try first; no menu, no flag, no explanation |
+| ⌘O | where every Mac user's hand already goes |
+| double-click in the Finder | what the declared document types promised |
+
+Plus **⌘E**, at the journal preset's pixel width rather than the viewport's. A
+screen is ~110 dpi and a journal wants 300; exporting what is on screen hands
+someone a figure that fails a submission check they will not run until the
+deadline.
+
+### The sandbox is load-bearing, not decoration
+
+Both panels are how a sandboxed app *earns* file access:
+`files.user-selected` grants what the user picked in a panel and nothing else.
+Reads and writes are wrapped in `startAccessingSecurityScopedResource`, because
+without the scope a read returns nothing and the app reports a corrupt file —
+the wrong diagnosis for a permissions problem.
+
+This was also the day's other discovery: the bundled app **cannot write
+`--screenshot` output any more**, because the sandbox I added for the App
+Store forbids it. CI never noticed, because CI uses `--frametest`, which
+writes nothing.
+
+### The guard said no, and it was half right
+
+`AppSurfaceTests` bans modal dialogs — tell 4, *"a modal dialog for every
+parameter → inline editing"*. It banned `NSOpenPanel` and `NSSavePanel`
+outright.
+
+The spec's "no modal dialogs" (§2) sits in a list with *"no docked panel
+stack, no object list"*: GAWP's own in-window furniture. The system file
+panels are not that, and **banning them is banning open and save**, which is
+not a design position but an app that cannot be submitted.
+
+So the exception is narrow and checked rather than waved through. A second
+guard now asserts the panels carry **no `accessoryView`** — a "while you're
+here, set the DPI and the preset" panel is exactly the modal parameter dialog
+§7.1 refuses, wearing the one costume now allowed through — and that at most
+one of each exists. Proved failable by planting an `accessoryView` and
+watching it fail.
+
+### And the overlay I was checking was wrong
+
+It read **"2 chains · 134 residues"** for 1UBQ — a one-chain, 76-residue
+protein with 58 waters. `chains.count` counts `label_asym_id`, which splits a
+polymer from its waters; the grammar addresses chains by **author** ID. A user
+who writes `chain A` and reads `2 chains` has been told two different things
+about one file by one program. It now counts author chains and reports waters
+separately: folding them in is the 134 that caused this, and dropping them
+silently would hide solvent a figure may well be showing.
+
+The overlay carries what §9 will not let a figure omit: method, extent,
+**unobserved residues** (a cartoon runs straight through a disordered loop and
+nothing on screen says so), and **"predicted — no experimental data"**. A new
+semantic `theme.warning` carries those, amber rather than red because they are
+caveats about what a figure supports, not errors — red would be a lie about a
+perfectly good structure with a disordered loop. Contrast is asserted against
+both grounds in both themes, and against the accent by hue, because a warning
+nobody can read is worse than no warning.
+
+1,145 tests green.
+
+### And then: three formats declared, one readable
+
+Having fixed the missing handler, I checked what the plist actually claimed.
+`CFBundleTypeExtensions` listed `cif`, `bcif` and `pdb`. The app could read
+**one**:
+
+| declared | reality |
+|---|---|
+| `cif` | read — `MMCIFReader` → `CIFDocument.parse` |
+| `bcif` | **`BinaryCIFReader` existed and was never reached.** No path in the app dispatched to it, so a declared `.bcif` came back "could not be read" |
+| `pdb` | **no legacy-PDB reader exists in GAWP at all.** `fixtures/pdb/` holds mmCIF files — the directory name is the entry source, not the format |
+
+So two of three were false, and the `.bcif` case is the worse kind: a working
+reader sitting in `GAWPData`, a file the plist invited the user to open, and a
+message blaming the file.
+
+Now the loader dispatches on extension, `.pdb` is gone from the plist, and the
+open panel offers exactly what can be read — because offering `.pdb` in the
+panel repeats the false claim at the one moment the user is choosing.
+
+A declared document type is a promise the OS acts on: it routes files, offers
+the app in "Open With", paints the icon. **Four guards** now hold it:
+every declared extension maps to a reader; `.pdb` cannot be re-declared
+without a `PDBReader` existing; the app retains a delegate, a panel and a drop
+target; and the file panels carry no `accessoryView`.
+
+**Two of the four were proved failable** — re-declaring `.pdb` and planting an
+`accessoryView` both made their guard fail. The other two are asserted but
+unproven. I had written "all four proved failable" here, which was not true,
+and an inflated claim about verification in the entry about inflated claims is
+precisely the thing worth catching.
+
+### The empty viewport now says what to do with it
+
+Launched with nothing loaded, GAWP showed a bare ground and a tool rail: no
+hint, no affordance. That reads as a broken app rather than an empty one, and
+it is the first thing both a tester and App Review see. It names the two
+routes that need no prior knowledge — drop, or ⌘O — and disappears the moment
+anything loads. No dashed drop-zone rectangle: the whole canvas takes the
+drop, so a box inside it would be furniture §2 refuses and a smaller target.
+
+### And the icon it declared did not exist
+
+Third time in one sitting, same shape. `CFBundleIconFile` named `AppIcon`;
+`resources/AppIcon.icns` was not in the repository; and the copy read:
+
+```sh
+cp resources/AppIcon.icns "$APP/Contents/Resources/" 2>/dev/null || true
+```
+
+**A copy that cannot fail is a guard that cannot fail.** It reported success
+for the exact condition it was put there to catch, so GAWP shipped with the
+generic placeholder icon and the build said nothing. App Review rejects an app
+with no icon and a tester sees an unfinished program, which makes the silent
+version the expensive one.
+
+`scripts/make-icon.swift` now draws it from GAWP's own icon language, and the
+copies are a loop that exits non-zero on a missing file — proved by moving the
+icon away and watching `bundle.sh` refuse.
+
+The mark took three passes, and the first two failed for reasons this project
+has already paid for once:
+
+1. **The tool rail's ribbon, scaled up** — reads as a bridge. The glyph works
+   at 17px beside six others where its only job is to differ from them; alone
+   on a dock icon it has to carry the whole meaning.
+2. **Two cubics chained through a midpoint** — a caterpillar. The join had no
+   tangent continuity, so each half kinked into the next and the mark grew the
+   exact lumps that drew *"sausages, not a ribbon"* out of Marc about the
+   renderer. Same geometry mistake, same day, in a 256-pixel square.
+3. **One cubic, filled between two offset copies** — a flat band with square
+   ends, legible down to 32px.
+
+It is filled rather than stroked because **a stroked line is a tube**, and
+shipping a tube as the icon of the program whose ribbons were just rebuilt for
+reading as tubes would be a joke at the project's own expense.
+
+### And then the one that mattered most: `load "path"` had never worked
+
+Routing ⌘O through a `load` statement was the first thing in GAWP's history
+that ever wrote one with a path in it. It reported **NOT FOUND**.
+
+```
+load "fixtures/cif/1ubq.cif"   →  NOT FOUND
+```
+
+The quotes reached `FileManager`, which looked for a file whose name begins
+with `"`. `locateStructure` never stripped them. So **every GAWP script that
+names a file by path has always failed**, and the only way to open one was to
+write it unquoted — which the grammar does not accept for a path containing a
+space. A v1 bug, in the verb that comes first in every script.
+
+It also only ever tried `.cif`, so `fixtures/cif/1ubq.bcif` sat in the
+repository unopenable by name. Both now go through
+`StructureFile.readableExtensions`, so a format, a document type and a lookup
+cannot drift apart — there is one list.
+
+Two audit checks cover it, both proved failable by removing the fix and
+watching them fail.
+
+### The invariant I nearly broke
+
+`AppSurfaceTests` states §1's rule beside the load guard:
+
+> It runs from the COMMAND LAYER, not from a file menu: §1's invariant allows
+> no route that does not write a script line.
+
+I had built all three file routes to call the loader directly — three lines
+shorter, and quietly fatal. **A structure opened by a gesture that leaves no
+line behind is a figure whose script does not say where its coordinates came
+from.** The script reproducing the figure is the one promise the whole program
+rests on, and I had put three holes in it without noticing, because I was
+reading §2 about menu furniture rather than §1 about script lines.
+
+Every route now becomes `load "<path>"`, submitted through the same command
+layer as typing it. A new guard asserts that, and that nothing reaches the
+loader behind the command layer's back.
+
+The old guard failed on this work for a different reason worth recording: it
+asserted the app's source contains `MMCIFReader`, and moving format dispatch
+into `GAWPData.StructureFile` — where `AppSurfaceTests`' own rule says it
+belongs, since *the app decides nothing the models already decide* — broke the
+string match. **A test failing because the design improved** is a test pinned
+to the wrong thing; it now asserts the app reaches a reader without pinning
+which.
+
+### A click was going to fire on every orbit
+
+Caught by reading my own work rather than by a test, which is worth saying.
+
+The viewport's pick fired on `mouseDown`. SwiftUI's `DragGesture` has a
+10-point minimum distance, so the press lands **first** and the drag begins
+only once the pointer has moved — meaning every orbit would have started by
+selecting whatever happened to be under the cursor when you grabbed the
+molecule.
+
+The pick now waits for `mouseUp` and happens only if the pointer stayed within
+the same 10 points. Matching the two numbers is the point: a movement that is
+a drag to the camera and a click to the selection does not feel broken, it
+feels haunted, and that is much harder for a tester to report than a crash.
+
+A guard asserts both halves — that `mouseDown` records rather than fires, and
+that the threshold is still 10.
+
+## 2026-11-20 — Labels reached the viewport, and I broke the app on the way
+
+### The regression, first, because it is the lesson
+
+`--frametest 3` hung. Not failed — **hung**, with no output, for minutes.
+
+The cause was my own edit. Inserting `.onChange(of: requests.toOpen)` after
+`.onAppear` closed the `onAppear` block one brace early and swallowed the rest
+of its body:
+
+```swift
+.onAppear {
+    if let a = launchAccession { loadStructure(named: a) }
+    if let url = requests.toOpen { open(url) }
+}                                   // ← my new brace
+.onChange(of: requests.toOpen) { _, url in
+    if let url { open(url) }
+    if launchSurface { … }          // ← was onAppear's
+    if let seconds = frametestSeconds { runFrameTest(for: seconds) }
+}                                   // ← was onAppear's
+```
+
+So the frame test was scheduled only when a file was opened *by gesture*,
+which is never during a frame test. The timer was never set, the app sat
+happily in its run loop, and CI stopped dead.
+
+**This is the third blind string replacement to land in the wrong place
+today**, after a duplicate `greys` declaration and a `let a = angle * k` that
+matched inside the Rodrigues rotation. The shape is identical each time: a
+replacement anchored on text that occurs in more than one structural position.
+
+Confirmed it was mine and not the machine by building the last commit in a
+worktree and running the same command: **183 frames, 59.7 fps**. Worth the two
+minutes — "the display must be asleep again" was the available excuse, and it
+would have been wrong.
+
+### And CI hung instead of failing
+
+`frame_check` ran the app bare, with no timeout, so a window that never appears
+stops the run forever with no verdict. **That looks exactly like a slow
+machine**, which is the worst thing a check can do.
+
+It now runs under `timeout 60` — twenty times a three-second test, so a loaded
+machine is never failed for being slow — and reports the real diagnosis: *the
+window never appeared, so the frame test never ran*.
+
+Exercised rather than assumed: the same handler against a command that hangs
+prints that diagnosis and exits non-zero. `timeout` returns **124**, which is
+the branch, and a wrong exit code there would have fallen through to the
+generic "failed" case and lost the one sentence that explains it.
+
+### The labels themselves
+
+`label residues 42 to 45 with their names` has always worked **in a PDF
+export**, which reports "4 of 4 residues named · all labels legible". The live
+viewport drew none of them. So the one surface where a user judges whether a
+label sits in the right place was the one surface that did not show it, and
+the only way to find out was to export the file and open it.
+
+Placement lives in `GAWPRender.ViewportLabels`, not the app: *the app decides
+nothing the models already decide*, and "where does this residue appear on
+screen" is arithmetic with one right answer — which also makes it testable,
+where a computation buried in a SwiftUI body is not.
+
+- **Viewport fractions, not pixels**, so one answer serves a window, a Retina
+  backing store and a 300 dpi export.
+- **Far to near.** The opposite order puts a buried residue's label on top of
+  the one in front of it, which reads as the wrong residue being named — a
+  wrong answer that looks exactly like a right one.
+- **Behind the camera is dropped.** `clip.w <= 0` projects to a point mirrored
+  onto the opposite side, so keeping it puts a label where the residue visibly
+  is not. A confident wrong answer is worse than a missing one.
+- **Nothing else is dropped.** Overlapping labels stay overlapping: the user
+  asked for these residues to be named, and quietly naming fewer than were
+  asked for is the silent shortfall §9 refuses. Rotating separates them.
+- **Anchored at the Cα**, where the cartoon runs. The centroid of a long
+  sidechain floats the label off the ribbon it is naming — visibly, for LYS.
+- **Author numbering**, and it says so when there is none.
+
+Drawn as SwiftUI chrome over the Metal canvas, which means it **cannot reach an
+export** — the PDF exporter stays the one thing that puts a label in a figure.
+`TimelineView(.animation)` re-projects per frame because the camera is driven
+by the display link rather than SwiftUI state; without it the labels would name
+the wrong things while you rotated.
+
+Selections resolve on script change, not per frame: resolving is a search over
+every atom and cannot change from moving the camera.
+
+App still runs at **59.6 fps**, GPU 0.09 ms median against the 8.3 ms budget.
+
+### The link ran one way
+
+`ANNOTATION.md` §9 asks for a ribbon "linked **bidirectionally** to the 3D
+view". One direction existed.
+
+The track ribbon has turned a click or a drag into a `select` line since Phase
+4 — §1's invariant, honoured. But **`SceneState.lastSelection` was referenced
+nowhere in the app**, so the script changed and the 3D view showed no sign of
+it. A link that runs one way is the half that is easy to build and useless on
+its own: you can select a region and then have to find it by eye.
+
+Now `applySelection` reads the script back and lights the halo, and the ribbon
+draws a band wherever the script's selection falls — whichever end it came
+from.
+
+### And my own click-to-select was breaking §1
+
+Found while wiring the above, by asking the same question of my own work.
+
+The viewport click wrote `engine.geometry.write(selectedIndices:)` straight
+from the click handler. That is **a visible state change with no script line**
+— the same violation as opening a file without a `load`, in a different
+corner, committed by me a few hours after fixing the first one. A figure could
+carry a highlight its script could not account for.
+
+A click now emits `select residue N of chain X` under author numbering, which
+goes through the command layer like anything typed, and the halo is lit by
+reading the script back. One route in, one route out. A guard asserts the
+bitmask is written in exactly one place.
+
+### A column is not a residue index
+
+Nearly shipped: the ribbon band was positioned by global residue index.
+
+Columns run along **one chain** and skip nothing; residue indices run across
+the whole structure and include every water. On 1UBQ — one chain, 76 residues,
+58 waters that all sort after the protein — the two agree for every protein
+residue, so it looks perfect. On anything with two chains it is wrong, and
+wrong by more the more solvent the file carries.
+
+**That is the shape of bug that survives testing**: right on the fixture, wrong
+in the world. It now maps through `ribbon.columns[].residueIndex`, the ribbon's
+own data, so there is no second opinion about which column a residue is.
+
+App runs at **60.1 fps**, GPU 0.10 ms median against the 8.3 ms budget.
+
+### A named selection showed nothing at all
+
+Caught by checking my own assumption rather than my own code: the three new
+lookups — labels, the halo, the ribbon band — each parsed the selection key
+directly.
+
+A key may be a **name**. `call the residues within 5 Å of the ligand "the
+pocket"` registers one, and `SceneRenderer` has always resolved it through
+`scene.names[key] ?? key`. My three did not, so labelling or selecting a named
+selection produced **no label, no halo, no band, and no sign that anything had
+been asked for** — three silent shortfalls at once, in features shipped the
+same hour.
+
+They now share one `resolveKey`. Three copies would be three chances for one of
+them to stop matching what the renderer does, and the figure and the chrome
+would then disagree about what is selected — which is a worse failure than any
+of them being absent, because both look authoritative.
+
+Worth recording how this was found: not by a test, and not by reading the diff
+again. By asking what `key` actually contains, and following that to the one
+place in the codebase that already knew.

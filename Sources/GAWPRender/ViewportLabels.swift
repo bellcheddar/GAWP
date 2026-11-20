@@ -1,0 +1,120 @@
+import Foundation
+import simd
+import GAWPData
+
+/// WHERE A LABEL GOES ON SCREEN.
+///
+/// `label residues 42 to 45 with their names` works today — but only in a PDF
+/// export, which reports "4 of 4 residues named · all labels legible". **The
+/// live viewport drew none of them.** So the one surface where a user decides
+/// whether a label is in the right place was the one surface that did not show
+/// it, and the only way to find out was to export and open the file.
+///
+/// IN THE MODEL, NOT THE APP. The app decides nothing the models already
+/// decide, and "where does this residue appear on screen" is arithmetic with
+/// one right answer — which also makes it testable, where a computation buried
+/// in a SwiftUI body is not.
+public enum ViewportLabels {
+
+    /// A label and the fraction of the viewport it sits at.
+    ///
+    /// FRACTIONS, not pixels: the placement is independent of the drawable
+    /// size, so the same answer serves a window, a Retina backing store and a
+    /// 300 dpi export without three versions of the arithmetic.
+    ///
+    /// `x` runs 0 at the left edge to 1 at the right; `y` runs 0 at the TOP,
+    /// matching how a view lays out rather than how clip space works, because
+    /// every consumer of this is a view.
+    public struct Placed: Sendable, Equatable {
+        public let text: String
+        public let x: Double
+        public let y: Double
+        /// Distance from the eye, so the nearest can be drawn last and land
+        /// on top of the ones behind it.
+        public let depth: Double
+        public let residue: Int
+
+        public init(text: String, x: Double, y: Double,
+                    depth: Double, residue: Int) {
+            self.text = text; self.x = x; self.y = y
+            self.depth = depth; self.residue = residue
+        }
+    }
+
+    /// Where each residue's label belongs, nearest last.
+    ///
+    /// A residue **behind the camera** is dropped. That is not an omission to
+    /// apologise for: `clip.w <= 0` projects to a point mirrored onto the
+    /// opposite side of the screen, so keeping it would put a label somewhere
+    /// the residue visibly is not — a confident wrong answer, which is worse
+    /// than a missing one.
+    ///
+    /// Nothing else is dropped. Labels that overlap are left overlapping: the
+    /// user asked for these residues to be named, and quietly naming fewer of
+    /// them than were asked for is exactly the silent shortfall §9 refuses.
+    /// Rotating separates them; a label that was never drawn tells no one
+    /// anything.
+    public static func place(residues: [Int], in s: Structure,
+                             camera: Camera, aspect: Float) -> [Placed] {
+        guard !residues.isEmpty else { return [] }
+        let vp = camera.viewProjection(aspect: aspect)
+        let caID = s.atomNames.firstIndex(of: "CA").map { Int32($0) }
+        var out: [Placed] = []
+        for r in residues where r >= 0 && r < s.residueCount {
+            guard let p = anchor(of: r, in: s, caID: caID) else { continue }
+            let clip = vp * SIMD4<Float>(p, 1)
+            guard clip.w > 0 else { continue }
+            let ndc = SIMD3<Float>(clip.x, clip.y, clip.z) / clip.w
+            // NDC y runs upward and the view's runs down, so it is flipped
+            // once, here, rather than in each caller — which is how a sign
+            // error becomes two sign errors that cancel in one place only.
+            out.append(Placed(text: label(of: r, in: s),
+                              x: Double((ndc.x + 1) / 2),
+                              y: Double((1 - ndc.y) / 2),
+                              depth: Double(clip.w),
+                              residue: r))
+        }
+        // Far to near, so a nearer label draws over one further away. The
+        // opposite order puts the label of a buried residue on top of the one
+        // in front of it, which reads as the wrong residue being named.
+        return out.sorted { $0.depth > $1.depth }
+    }
+
+    /// The label text: the residue under AUTHOR numbering.
+    ///
+    /// §9.1 makes the frame load-bearing, and a label is the single place a
+    /// figure states a residue identity in words. A label-sequence number put
+    /// where a reader expects an author one is a caption citing the wrong
+    /// residue, silently.
+    public static func label(of r: Int, in s: Structure) -> String {
+        let res = s.residues[r]
+        let chain = s.chains[Int(res.chainIndex)].authAsymID
+        guard let n = res.authSeqID else {
+            // No author number, so none is invented. Naming the compound and
+            // the chain says exactly what is known.
+            return "\(res.compID)/\(chain)"
+        }
+        return "\(res.compID)\(n)/\(chain)"
+    }
+
+    /// The point a label points at: the Cα, or the residue's centroid.
+    ///
+    /// The Cα rather than the centroid wherever there is one, because that is
+    /// where the cartoon actually runs — a label anchored to the centroid of a
+    /// long sidechain floats off the ribbon it is naming.
+    static func anchor(of r: Int, in s: Structure,
+                       caID: Int32?) -> SIMD3<Float>? {
+        let res = s.residues[r]
+        guard !res.atoms.isEmpty else { return nil }
+        if let caID {
+            for i in res.atoms where s.atoms.nameID[i] == caID {
+                return SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
+            }
+        }
+        var sum = SIMD3<Float>(repeating: 0)
+        for i in res.atoms {
+            sum += SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
+        }
+        return sum / Float(res.atoms.count)
+    }
+}

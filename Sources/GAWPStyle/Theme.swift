@@ -37,6 +37,16 @@ public struct Theme: Sendable, Equatable {
     public let secondaryText: Colour
     /// One accent hue (§7.1). Semantic colour is kept separate from it.
     public let accent: Colour
+    /// For a fact a reader must not miss: unobserved residues, a predicted
+    /// model. SEMANTIC, so it is not the accent — the accent means "this is
+    /// interactive", and a colour that means two things means neither.
+    ///
+    /// Amber (H 70) rather than red: these are caveats about what a figure
+    /// can support, not errors. Red would read as "something broke", which
+    /// would be a lie about a perfectly good structure that simply has a
+    /// disordered loop. It keeps the accent's lightness in each theme, so it
+    /// carries the same contrast against the same grounds.
+    public let warning: Colour
     /// Ribbon depth ramp: the colour of geometry at the FAR plane and at the
     /// NEAR plane. Interpolated in OKLCH between them.
     public let depthFar: Colour
@@ -74,6 +84,7 @@ public struct Theme: Sendable, Equatable {
         text: Palette.grey(percent: 95),
         secondaryText: Palette.grey(percent: 66),
         accent: OKLab.resolve(L: 0.72, C: 0.14, H: 248),
+        warning: OKLab.resolve(L: 0.78, C: 0.15, H: 70),
         depthFar: OKLab.resolve(L: 0.26, C: 0.035, H: 248),
         depthNear: OKLab.resolve(L: 0.68, C: 0.045, H: 248))
 
@@ -89,6 +100,7 @@ public struct Theme: Sendable, Equatable {
         text: Palette.grey(percent: 16),
         secondaryText: Palette.grey(percent: 42),
         accent: OKLab.resolve(L: 0.52, C: 0.16, H: 248),
+        warning: OKLab.resolve(L: 0.48, C: 0.14, H: 70),
         depthFar: OKLab.resolve(L: 0.74, C: 0.025, H: 248),
         depthNear: OKLab.resolve(L: 0.32, C: 0.095, H: 248))
 
@@ -99,7 +111,8 @@ public struct Theme: Sendable, Equatable {
     public init(appearance: Appearance, viewportGround: Colour,
                 chromeGround: Colour, glass: Colour, chip: Colour,
                 border: Colour, text: Colour, secondaryText: Colour,
-                accent: Colour, depthFar: Colour, depthNear: Colour) {
+                accent: Colour, warning: Colour,
+                depthFar: Colour, depthNear: Colour) {
         self.appearance = appearance
         self.viewportGround = viewportGround
         self.chromeGround = chromeGround
@@ -109,6 +122,7 @@ public struct Theme: Sendable, Equatable {
         self.text = text
         self.secondaryText = secondaryText
         self.accent = accent
+        self.warning = warning
         self.depthFar = depthFar
         self.depthNear = depthNear
     }

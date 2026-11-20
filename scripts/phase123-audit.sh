@@ -810,6 +810,43 @@ check 6    "the top 5 is five, not everything" "residues       5 of" \
 check 6    "a superlative with no property refuses" "vague term" \
   $G select fixtures/cif/1ubq.cif "the top 5 residues"
 
+# A QUOTED PATH IS STILL A PATH.
+#
+# `load "fixtures/cif/1ubq.cif"` canonicalised correctly and then never
+# loaded: the quotes reached FileManager, which looked for a file whose name
+# begins with one. So every GAWP script that names a file by path reported
+# NOT FOUND, and the only way to open one was unquoted — which the grammar
+# does not accept for a path containing a space.
+cat > "$T/quoted.gawp" <<'Q'
+load "fixtures/cif/1ubq.cif"
+show the protein as cartoon
+Q
+out=$($G run "$T/quoted.gawp" --dry-run 2>&1 || true)
+out=$($G run "$T/quoted.gawp" --export nature-single --out "$T/q.png" 2>&1 || true)
+if printf '%s' "$out" | grep -q "NOT FOUND"; then
+  printf '  %-5s ✘ %s\n' 1.11 "a quoted path does not load"
+  fail=$((fail+1))
+else
+  printf '  %-5s ✔ %s\n' 1.11 "a quoted path loads"
+  pass=$((pass+1))
+fi
+
+# AND BINARY CIF IS REACHABLE BY NAME. `BinaryCIFReader` existed from the
+# start; nothing dispatched to it, and `locateStructure` only ever tried
+# `.cif`, so `fixtures/cif/1ubq.bcif` sat in the tree unopenable.
+cat > "$T/binary.gawp" <<'Q'
+load "fixtures/cif/1ubq.bcif"
+show the protein as cartoon
+Q
+out=$($G run "$T/binary.gawp" --export nature-single --out "$T/b.png" 2>&1 || true)
+if printf '%s' "$out" | grep -q "NOT FOUND\|could not be read"; then
+  printf '  %-5s ✘ %s\n' 1.11 "a binary CIF does not load"
+  fail=$((fail+1))
+else
+  printf '  %-5s ✔ %s\n' 1.11 "a binary CIF loads by its own reader"
+  pass=$((pass+1))
+fi
+
 echo
 echo "  $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

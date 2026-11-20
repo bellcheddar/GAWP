@@ -56,7 +56,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
       <key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Alternate</string>
       <key>CFBundleTypeExtensions</key>
-      <array><string>cif</string><string>bcif</string><string>pdb</string></array>
+      <array><string>cif</string><string>mmcif</string><string>bcif</string></array>
     </dict>
     <dict>
       <key>CFBundleTypeName</key><string>GAWP script</string>
@@ -88,12 +88,44 @@ PLIST
 # Reference structures ship inside the bundle; the working directory is still
 # searched afterwards so a checkout's uncommitted fixtures still work.
 mkdir -p "$APP/Contents/Resources/fixtures"
-cp -R fixtures/cif "$APP/Contents/Resources/fixtures/" 2>/dev/null || true
+# AND THIS COPY FAILS LOUDLY TOO. `|| true` here meant a bundle built with no
+# reference structures at all would report success, and the app would then
+# launch and find nothing — the "empty viewport" failure LocateTests was
+# written for, reintroduced one layer further down where that test cannot see
+# it: it reads the SCRIPT for this line, which proves the line exists, not
+# that the copy worked.
+if [ ! -d fixtures/cif ]; then
+  echo "error: fixtures/cif is missing; the bundle ships reference structures" >&2
+  exit 1
+fi
+cp -R fixtures/cif "$APP/Contents/Resources/fixtures/"
+shipped=$(ls "$APP/Contents/Resources/fixtures/cif" | wc -l | tr -d ' ')
+if [ "$shipped" -lt 1 ]; then
+  echo "error: no reference structures reached the bundle" >&2
+  exit 1
+fi
 
 # THE PRIVACY MANIFEST IS REQUIRED FOR THE APP STORE, and in GAWP's case it is
 # also just true: nothing collected, nothing tracked, no network entitlement.
-cp resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/" 2>/dev/null || true
-cp resources/AppIcon.icns "$APP/Contents/Resources/" 2>/dev/null || true
+# THESE COPIES MUST FAIL WHEN THE FILE IS MISSING.
+#
+# Both ended in `|| true`, and `resources/AppIcon.icns` did not exist — so
+# GAWP shipped with the generic placeholder icon while `CFBundleIconFile`
+# declared `AppIcon`, and the bundle step said nothing. A copy that cannot
+# fail is a guard that cannot fail: it reports success for the one condition
+# it was put there to catch.
+#
+# App Review rejects an app with no icon, and a tester sees an unfinished
+# program, so the quiet version of this failure is the expensive one.
+for required in resources/PrivacyInfo.xcprivacy resources/AppIcon.icns; do
+  if [ ! -f "$required" ]; then
+    echo "error: $required is missing; Info.plist declares it" >&2
+    echo "  run: swift scripts/make-icon.swift && \\" >&2
+    echo "       iconutil -c icns build/AppIcon.iconset -o resources/AppIcon.icns" >&2
+    exit 1
+  fi
+  cp "$required" "$APP/Contents/Resources/"
+done
 
 xattr -cr "$APP" 2>/dev/null || true
 

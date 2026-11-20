@@ -112,15 +112,33 @@ echo "── bundle ──"; ./scripts/bundle.sh "$@"
 # from 1 for "ran and drew nothing". Skipping aloud is the point: a CI failure
 # that is nothing to do with the code teaches everyone to ignore the next real
 # one, and this one cost an hour of hunting a regression that did not exist.
+# A HANG MUST BECOME A FAILURE, not a wait.
+#
+# `--frametest 3` exits after three seconds — unless the window never appears,
+# in which case `onAppear` never fires, the timer is never scheduled, and the
+# app sits in its run loop forever. This ran it bare, so CI stopped dead with
+# no output and no verdict, which is the worst thing a check can do: it looks
+# exactly like a slow machine.
+#
+# Measured: that is not hypothetical. Moving `runFrameTest` into the wrong
+# closure by one brace did precisely this, and the run sat for minutes before
+# anyone looked.
+#
+# 60 s against a 3 s test is twenty times the headroom, so a loaded machine is
+# never failed for being slow — and a window that does not appear is named
+# within the minute instead of never.
 frame_check() {
   local label="$1"; shift
   set +e
-  "$@"
+  timeout 60 "$@"
   local rc=$?
   set -e
   case "$rc" in
     0) : ;;
     3) echo "── $label ── skipped: the frame check could not run" ;;
+    124) echo "error: $label produced no frames in 60 s — the window never" \
+              "appeared, so the frame test never ran" >&2
+         exit 1 ;;
     *) echo "$label failed"; exit "$rc" ;;
   esac
 }

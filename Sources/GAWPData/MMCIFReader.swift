@@ -353,3 +353,39 @@ public struct MMCIFReader {
         return (out, remap)
     }
 }
+
+/// Reads a structure file whatever format it is in.
+///
+/// IN THE MODEL, NOT THE APP. `MMCIFReader.read(contentsOf:)` handles text
+/// mmCIF and nothing else; `BinaryCIFReader` has always handled `.bcif` and
+/// produced the same `Structure`. Nothing dispatched between them, so a
+/// `.bcif` — a format the app's Info.plist *declared support for* — came back
+/// as "could not be read", blaming a perfectly good file.
+///
+/// The dispatch lives here rather than in the app for the reason
+/// `AppSurfaceTests` already insists on: the app decides nothing the models
+/// already decide. It also makes the choice testable, which it could not be
+/// inside an executable target that no test can import.
+public enum StructureFile {
+
+    /// Extensions this can read, as the Info.plist should declare them.
+    ///
+    /// Stated once, so a document type and a reader cannot drift apart. There
+    /// is deliberately no `pdb`: GAWP has no legacy-PDB reader, and the
+    /// `fixtures/pdb/` directory holds mmCIF — the name is the entry source,
+    /// not the format.
+    public static let readableExtensions = ["cif", "mmcif", "bcif"]
+
+    /// Reads `url`, choosing the reader by extension.
+    ///
+    /// Binary CIF is detected by extension rather than by sniffing the first
+    /// bytes, because a MessagePack map and a text CIF are told apart reliably
+    /// by either and the extension is what the file chooser and the Finder
+    /// already agree on.
+    public static func read(contentsOf url: URL) throws -> Structure {
+        if url.pathExtension.lowercased() == "bcif" {
+            return try BinaryCIFReader().read(contentsOf: url)
+        }
+        return try MMCIFReader().read(contentsOf: url)
+    }
+}

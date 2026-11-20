@@ -143,7 +143,9 @@ func executeScript(_ script: Script, to outPath: String,
                 }
                 continue
             }
-            let read = try MMCIFReader().read(contentsOf: url)
+            // BY FORMAT, so a `.bcif` is read by the binary reader rather
+            // than handed to the text parser and reported as corrupt.
+            let read = try StructureFile.read(contentsOf: url)
             loaded = read
             // EVERY STRUCTURE THE SCRIPT LOADS, KEYED BY ITS NAME.
             //
@@ -1786,18 +1788,44 @@ enum LoadDefaults {
 @MainActor
 func locateStructure(_ name: String) -> URL? {
     let fm = FileManager.default
+    // A QUOTED PATH IS STILL A PATH.
+    //
+    // `load "fixtures/cif/1ubq.cif"` canonicalises correctly and then **never
+    // loaded**: the quotes reached `FileManager`, which looked for a file
+    // whose name begins with one. So the only way to open a file by path was
+    // to write it unquoted, which the grammar does not accept for a path with
+    // a space in it — and every GAWP script in the wild that names a file
+    // reported NOT FOUND. Found while routing the app's new ⌘O through a
+    // `load` statement, which is the first thing that ever wrote one.
     let lower = name.lowercased()
         .replacingOccurrences(of: "structure ", with: "")
         .trimmingCharacters(in: .whitespaces)
-    if lower.contains("/") || lower.hasSuffix(".cif") {
-        let u = URL(fileURLWithPath: (lower as NSString).expandingTildeInPath)
-        if fm.fileExists(atPath: u.path) { return u }
+        .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    // CASE IS PRESERVED FOR THE PATH. `lower` exists so an accession can be
+    // written `1UBQ`; a filesystem path lowercased is a different path on any
+    // case-sensitive volume, and silently so.
+    let asTyped = name
+        .trimmingCharacters(in: .whitespaces)
+        .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    let readable = StructureFile.readableExtensions
+    if lower.contains("/") || readable.contains(where: {
+        lower.hasSuffix(".\($0)")
+    }) {
+        for candidate in [asTyped, lower] {
+            let u = URL(fileURLWithPath:
+                            (candidate as NSString).expandingTildeInPath)
+            if fm.fileExists(atPath: u.path) { return u }
+        }
     }
     let root = URL(fileURLWithPath: fm.currentDirectoryPath)
     for sub in ["fixtures/cif", "fixtures/pdb", "fixtures"] {
-        let u = root.appendingPathComponent(sub)
-            .appendingPathComponent("\(lower).cif")
-        if fm.fileExists(atPath: u.path) { return u }
+        // EVERY READABLE EXTENSION, not just `.cif`. `1ubq.bcif` sat in
+        // `fixtures/cif` unreachable by name because this only ever tried one.
+        for ext in readable {
+            let u = root.appendingPathComponent(sub)
+                .appendingPathComponent("\(lower).\(ext)")
+            if fm.fileExists(atPath: u.path) { return u }
+        }
     }
     return nil
 }

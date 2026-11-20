@@ -296,3 +296,27 @@ public enum Element {
         return z[s] ?? 0
     }
 }
+
+extension ExperimentalMethod {
+    /// How the method reads in a figure's own chrome.
+    ///
+    /// In the MODEL rather than the app, because what an experimental method
+    /// is called is a fact about structural biology and not a layout choice —
+    /// and because `AppSurfaceTests` is right that the app should decide
+    /// nothing the models already decide.
+    ///
+    /// `cryo-EM` and `X-ray`, not the raw-value spellings: those are cif
+    /// identifiers, and showing one to a crystallographer in place of the
+    /// name they use would read as a bug even though it is accurate.
+    public var displayLabel: String {
+        switch self {
+        case .xray:              "X-ray"
+        case .electronMicroscopy: "cryo-EM"
+        case .nmr:               "NMR"
+        case .neutron:           "neutron"
+        case .predicted:         "predicted"
+        case .other:             "other method"
+        case .unknown:           "method not stated"
+        }
+    }
+}

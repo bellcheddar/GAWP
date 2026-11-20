@@ -64,17 +64,50 @@ struct AppSurfaceTests {
     ///
     /// The command bar is the only input surface in the app, which is §6's
     /// design: you say what you want and the echo shows what it compiled to.
+    ///
+    /// THE FILE PANELS ARE NOT COVERED BY THIS, and the next test is why.
+    /// §2's "no modal dialogs" sits in a list with "no docked panel stack, no
+    /// object list" — GAWP's own in-window furniture. `NSOpenPanel` and
+    /// `NSSavePanel` are the system's, raised only on an explicit ⌘O or ⌘E,
+    /// and a sandboxed app has **no other way** to reach a user's file: the
+    /// `files.user-selected` entitlement grants access to what the user
+    /// picked in one of those panels and nothing else. Banning them outright
+    /// is banning open and save, which is not a design position, it is an app
+    /// that cannot be submitted.
     @Test("the app has no modal dialogs at all")
     func noModals() throws {
         let src = try Self.appSource()
         for banned in [".sheet(", ".alert(", ".confirmationDialog(",
-                       ".popover(", "NSAlert", "NSOpenPanel", "NSSavePanel",
-                       "runModal"] {
+                       ".popover(", "NSAlert"] {
             #expect(!src.contains(banned),
                     "the app presents \(banned) — tell 4 has crept back")
         }
         // The one input is a text field, edited in place.
         #expect(src.contains("TextField"))
+    }
+
+    /// AND THE FILE PANELS STAY FILE PANELS.
+    ///
+    /// Allowing them re-opens the door tell 4 closed: `accessoryView` lets a
+    /// save panel carry arbitrary controls, and a "while you're here, set the
+    /// DPI and the preset and the background" panel is precisely the modal
+    /// parameter dialog §7.1 refuses — wearing the one costume this suite now
+    /// lets through.
+    ///
+    /// So the exception is narrow and checked: the panels may choose a file
+    /// and nothing else. Parameters stay in the grammar, where a figure's
+    /// settings are a script line a reader can see.
+    @Test("the file panels choose a file and nothing else")
+    func filePanelsCarryNoParameters() throws {
+        let src = try Self.appSource()
+        #expect(!src.contains("accessoryView"),
+                "a file panel carries parameter controls — tell 4 in disguise")
+        // And they are raised only from the two commands that mean "pick a
+        // file", never as a response to loading or rendering something.
+        let opens = src.components(separatedBy: "NSOpenPanel(").count - 1
+        let saves = src.components(separatedBy: "NSSavePanel(").count - 1
+        #expect(opens <= 1, "\(opens) open panels; one is Open Structure…")
+        #expect(saves <= 1, "\(saves) save panels; one is Export Figure…")
     }
 
     /// The app must hold no behaviour of its own — the rule the models earned
@@ -566,13 +599,110 @@ struct StructureLoadingTests {
     @Test("a load statement brings a structure in")
     func loadIsWired() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("MMCIFReader"), "the app cannot read a structure")
+        // The READER is named in `GAWPData.StructureFile`, not here: the app
+        // decides nothing the models already decide, and format dispatch is a
+        // fact about file formats rather than a layout choice. This asserts
+        // the app reaches a reader, without pinning WHICH — pinning the type
+        // name is what made this fail when the dispatch moved to its proper
+        // home, a test failing for a design improvement.
+        #expect(src.contains("StructureFile") || src.contains("MMCIFReader"),
+                "the app cannot read a structure")
         #expect(src.contains("loadStructure(named:"),
                 "no load path at all")
         // It runs from the COMMAND LAYER, not from a file menu: §1's invariant
         // allows no route that does not write a script line.
         #expect(src.contains("line.hasPrefix(\"load \")"),
                 "loading does not go through a script statement")
+    }
+
+    /// AND THE FILE ROUTES OBEY IT TOO.
+    ///
+    /// §1 allows no route that does not write a script line, and ⌘O, a drop
+    /// and a Finder double-click are three new routes. Each had to become a
+    /// `load "<path>"` statement submitted through the command layer, not a
+    /// direct call to the loader — which is what I built first, three lines
+    /// shorter and quietly fatal: **a structure opened by a gesture that
+    /// leaves no line behind is a figure whose script does not say where its
+    /// coordinates came from.**
+    ///
+    /// That is not a tidiness point. The script reproducing the figure is the
+    /// single promise the whole program rests on.
+    @Test("opening a file by gesture still writes a script line")
+    func gesturesWriteScriptLines() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // The one funnel every route goes through.
+        #expect(src.contains("utterance = \"load"),
+                "a file route does not become a load statement")
+        // And nothing reaches the loader behind the command layer's back.
+        // `loadStructure(at:` may be CALLED only from `loadStructure(named:)`,
+        // which the `load ` statement handler drives.
+        let direct = src.components(separatedBy: "loadStructure(at: url").count - 1
+        #expect(direct <= 1,
+                "\(direct) direct loader calls bypass the command layer")
+    }
+
+    /// THE HALO IS LIT BY A SCRIPT LINE, never by a view writing the bitmask.
+    ///
+    /// §1 allows no route that does not write a script line, and lighting the
+    /// selection halo is a visible state change like any other. The viewport
+    /// click did it directly — `engine.geometry.write(selectedIndices:)` from
+    /// inside the click handler — so a figure could carry a highlight its
+    /// script could not account for. The same violation as opening a file
+    /// without a `load`, in a different corner.
+    ///
+    /// The ribbon had the other half right since Phase 4: its click and drag
+    /// write a `select` line. But **nothing read it back** —
+    /// `SceneState.lastSelection` was referenced nowhere in the app — so
+    /// selecting on the ribbon changed the script and the 3D view showed no
+    /// sign of it. `ANNOTATION.md` §9 asks for a ribbon "linked
+    /// bidirectionally to the 3D view", and only one direction existed.
+    @Test("selection changes go through a statement, not straight to the GPU")
+    func selectionIsAStatement() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // Exactly one place writes the selection bitmask, and it is the one
+        // that reads the script back.
+        let writes = src.components(separatedBy: "write(selectedIndices:").count - 1
+        #expect(writes <= 2,
+                "\(writes) places write the selection; it should be applySelection alone")
+        // The click emits a statement.
+        #expect(src.contains("select residue \\(n) of chain"),
+                "a viewport click does not write a select statement")
+        // And the script is read back, which is the half that did not exist.
+        #expect(src.contains("sceneState.lastSelection"),
+                "nothing reads the script's selection back into the view")
+    }
+
+    /// THE FRAME TEST MUST BE SCHEDULED ON APPEAR, not from some other hook.
+    ///
+    /// `runFrameTest` was moved into `.onChange(of:)` by a string replacement
+    /// that closed `.onAppear` one brace early. The frame test was then
+    /// scheduled only when a file was opened by gesture — never during a
+    /// frame test — so the timer was never set and `--frametest` **hung**
+    /// rather than failed, with no output, looking exactly like a slow
+    /// machine.
+    ///
+    /// `launchSurface` went with it, so `--surface` silently stopped applying
+    /// too. Two command-line behaviours lost to one brace, and only one of
+    /// them announced itself.
+    @Test("launch behaviour is scheduled from onAppear")
+    func launchWorkIsOnAppear() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        guard let appear = src.range(of: ".onAppear {\n            if let a = launchAccession")
+        else {
+            Issue.record("the launch onAppear block has moved or been renamed")
+            return
+        }
+        // Everything up to the first closing of that block.
+        let rest = src[appear.upperBound...]
+        guard let close = rest.range(of: "\n        }\n") else {
+            Issue.record("could not find the end of the launch block")
+            return
+        }
+        let body = rest[..<close.lowerBound]
+        #expect(body.contains("runFrameTest(for:"),
+                "--frametest is not scheduled on appear; it will hang")
+        #expect(body.contains("launchSurface"),
+                "--surface is not applied on appear; it will do nothing")
     }
 
     /// `DATASOURCES.md`: "the app must open and work fully with the network

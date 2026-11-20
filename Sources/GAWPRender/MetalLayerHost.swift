@@ -199,10 +199,36 @@ public struct MetalCanvas: NSViewRepresentable {
         /// nowhere else, which is the kind of thing that survives a demo and
         /// fails in front of someone.
         public var onClick: ((Int, Int) -> Void)?
+        private var pressedAt: CGPoint?
+
+        /// A CLICK IS A PRESS THAT DID NOT TURN INTO A DRAG.
+        ///
+        /// Firing on `mouseDown` meant **every orbit began by changing the
+        /// selection**: SwiftUI's `DragGesture` has a 10-point minimum
+        /// distance, so the press lands first and the drag only starts once
+        /// the pointer has moved. Rotating the molecule would have lit up
+        /// whatever happened to be under the cursor when you grabbed it.
+        ///
+        /// So the pick waits for `mouseUp` and happens only if the pointer
+        /// stayed inside the same threshold the drag uses. Matching the two
+        /// numbers is the point: a gesture that is a drag to one half of the
+        /// app and a click to the other is the kind of thing that feels
+        /// haunted rather than broken.
+        private static let dragThreshold: CGFloat = 10
 
         public override func mouseDown(with event: NSEvent) {
-            guard let onClick else { super.mouseDown(with: event); return }
+            guard onClick != nil else { super.mouseDown(with: event); return }
+            pressedAt = convert(event.locationInWindow, from: nil)
+        }
+
+        public override func mouseUp(with event: NSEvent) {
+            guard let onClick, let down = pressedAt else {
+                super.mouseUp(with: event); return
+            }
+            pressedAt = nil
             let p = convert(event.locationInWindow, from: nil)
+            let moved = hypot(p.x - down.x, p.y - down.y)
+            guard moved <= Self.dragThreshold else { return }
             let scale = window?.backingScaleFactor ?? 1
             onClick(Int((p.x * scale).rounded()),
                     Int((p.y * scale).rounded()))

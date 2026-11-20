@@ -1,0 +1,145 @@
+import Testing
+import Foundation
+import GAWPData
+
+/// THE APP MUST BE ABLE TO OPEN WHAT ITS Info.plist CLAIMS.
+///
+/// `bundle.sh` declared `CFBundleDocumentTypes` for `cif`, `bcif` and `pdb`.
+/// The app could read **one** of them:
+///
+/// - `MMCIFReader.read(contentsOf:)` goes straight to `CIFDocument.parse` —
+///   text mmCIF and nothing else.
+/// - `BinaryCIFReader` existed and produced the same `Structure`, but no path
+///   in the app ever dispatched to it, so a declared `.bcif` came back as
+///   "could not be read".
+/// - There is no legacy-PDB reader in GAWP at all. `fixtures/pdb/` holds
+///   mmCIF files; the directory name is the entry source, not the format.
+///
+/// Worse, the app had **no file handler of any kind** when those types were
+/// declared — no open panel, no app delegate, no drop target. Double-clicking
+/// a structure launched GAWP to an empty viewport.
+///
+/// A declared document type is a promise to the operating system, which acts
+/// on it: it routes files, it offers the app in "Open With", it shows the
+/// icon. Declaring one the app cannot honour is the same failure this project
+/// refuses in a figure — saying more than is true, with nothing on screen to
+/// say so — moved into a plist where no reader will ever look.
+@Suite("Declared document types are ones the app can open")
+struct DeclaredFormatTests {
+
+    static var root: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    static func text(_ path: String) throws -> String {
+        try String(contentsOf: root.appendingPathComponent(path),
+                   encoding: .utf8)
+    }
+
+    /// Extensions inside every `CFBundleTypeExtensions` array in the script.
+    static func declaredExtensions() throws -> [String] {
+        let script = try text("scripts/bundle.sh")
+        var out: [String] = []
+        var rest = Substring(script)
+        while let key = rest.range(of: "CFBundleTypeExtensions") {
+            rest = rest[key.upperBound...]
+            guard let open = rest.range(of: "<array>"),
+                  let close = rest.range(of: "</array>") else { break }
+            let body = rest[open.upperBound..<close.lowerBound]
+            for part in body.components(separatedBy: "<string>").dropFirst() {
+                if let end = part.range(of: "</string>") {
+                    out.append(String(part[..<end.lowerBound]))
+                }
+            }
+            rest = rest[close.upperBound...]
+        }
+        return out
+    }
+
+    /// Every declared extension is either a structure the loader dispatches
+    /// for, or the script format the app's own grammar owns.
+    @Test("every declared extension is one the app can actually open")
+    func declaredExtensionsAreReadable() throws {
+        let declared = try Self.declaredExtensions()
+        #expect(declared.count >= 3,
+                "parsed only \(declared.count) declared extensions")
+        // AGAINST `StructureFile.readableExtensions`, not a list restated
+        // here. A second copy of the formats is precisely the drift this
+        // suite exists to catch, and writing one inside the test that catches
+        // drift would be the joke version of the bug.
+        let readable = Set(StructureFile.readableExtensions)
+        let unsupported = declared.map { $0.lowercased() }.filter {
+            // `gawp` is the grammar's own script format, not a structure.
+            $0 != "gawp" && !readable.contains($0)
+        }
+        #expect(unsupported.isEmpty,
+                "declared but unreadable: \(unsupported)")
+        // And the converse: a format GAWP can read should be offered, or the
+        // user is made to rename a file the program handles perfectly well.
+        let declaredSet = Set(declared.map { $0.lowercased() })
+        let unoffered = readable.filter { !declaredSet.contains($0) }
+        #expect(unoffered.isEmpty,
+                "readable but not declared: \(unoffered.sorted())")
+    }
+
+    /// AND LEGACY PDB IS NOT DECLARED, because nothing reads it.
+    ///
+    /// Stated separately from the sweep above so that re-adding it has to be
+    /// a deliberate act that fails this test by name, rather than a line in a
+    /// plist nobody re-reads.
+    @Test("legacy PDB is not claimed while no reader exists")
+    func pdbIsNotClaimed() throws {
+        let declared = try Self.declaredExtensions().map { $0.lowercased() }
+        let sources = try FileManager.default
+            .contentsOfDirectory(atPath:
+                Self.root.appendingPathComponent("Sources/GAWPData").path)
+        let hasPDBReader = sources.contains {
+            $0.lowercased().contains("pdbreader")
+        }
+        if declared.contains("pdb") {
+            #expect(hasPDBReader,
+                    "Info.plist claims .pdb and GAWPData has no PDB reader")
+        }
+    }
+
+    /// AND THE ICON IT DECLARES EXISTS.
+    ///
+    /// `CFBundleIconFile` named `AppIcon`; `resources/AppIcon.icns` did not
+    /// exist; and the copy in `bundle.sh` ended in `|| true`, so the build
+    /// reported success and GAWP shipped with the generic placeholder.
+    ///
+    /// **A copy that cannot fail is a guard that cannot fail** — it reports
+    /// success for the exact condition it was put there to catch. The copies
+    /// are now a loop that exits non-zero on a missing file, proved by moving
+    /// the icon away and watching `bundle.sh` refuse.
+    ///
+    /// App Review rejects an app with no icon and a tester sees an unfinished
+    /// program, so the silent version of this is the expensive one.
+    @Test("the declared app icon is actually in the repository")
+    func iconExists() throws {
+        let plist = try Self.text("scripts/bundle.sh")
+        guard plist.contains("CFBundleIconFile") else { return }
+        let icon = Self.root.appendingPathComponent("resources/AppIcon.icns")
+        #expect(FileManager.default.fileExists(atPath: icon.path),
+                "Info.plist declares an icon that is not in the repository")
+        // And the copy cannot be one that swallows a missing file.
+        #expect(!plist.contains("AppIcon.icns\" \"$APP"),
+                "the icon copy is unconditional; a missing file would pass")
+    }
+
+    /// AND THE APP HAS A WAY IN that is not the command line.
+    ///
+    /// The whole failure began with document types declared against an app
+    /// with no handler. This asserts the handler exists: a delegate for the
+    /// Finder, a panel for ⌘O, and a drop target for the viewport.
+    @Test("a structure can be opened without the command line")
+    func thereIsAWayIn() throws {
+        let app = try Self.text("Sources/GAWPApp/GAWPApp.swift")
+        for route in ["NSApplicationDelegate", "NSOpenPanel", ".onDrop("] {
+            #expect(app.contains(route),
+                    "no \(route) — the declared document types lead nowhere")
+        }
+    }
+}

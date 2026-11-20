@@ -33,8 +33,43 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
+/// FILES THE USER ASKED FOR, from wherever they asked.
+///
+/// A menu command, a double-clicked file and a drop all arrive outside the
+/// view that has to act on them, so they land here and `ShellView` watches.
+///
+/// It exists because the Info.plist DECLARED `CFBundleDocumentTypes` for
+/// .cif and .pdb while the app had no handler of any kind — no open panel,
+/// no delegate, no drop target. Double-clicking a structure launched GAWP to
+/// an empty viewport. Declaring a document type the app cannot honour is a
+/// false claim made to the operating system, and it is the same failure this
+/// project refuses everywhere else: saying more than is true and showing no
+/// sign of it.
+@MainActor
+final class FileRequests: ObservableObject {
+    static let shared = FileRequests()
+    @Published var toOpen: URL?
+    /// Set by ⌘E; cleared by whoever does the export. A flag rather than a
+    /// URL because only the canvas knows the camera and geometry to render,
+    /// and the save panel must not be raised until there is something to put
+    /// in the file.
+    @Published var exportRequested = false
+}
+
+/// Receives files opened from the Finder, the Dock and `open(1)`.
+///
+/// SwiftUI's `onOpenURL` does not fire for a document opened this way outside
+/// a `DocumentGroup`, so the app delegate is the hook that actually works.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func application(_ app: NSApplication, open urls: [URL]) {
+        guard let url = urls.first else { return }
+        Task { @MainActor in FileRequests.shared.toOpen = url }
+    }
+}
+
 @main
 struct GAWPApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     init() {
         // `--screenshot <path> [light|dark]` renders the chrome to a PNG and
@@ -67,10 +102,28 @@ struct GAWPApp: App {
             FileHandle.standardError.write(Data("render failed\n".utf8))
             return
         }
+        // "CANNOT WRITE" WAS THE WRONG DIAGNOSIS.
+        //
+        // Once the App Store sandbox went on, this stopped working: a
+        // sandboxed app may write only to its container and to files the user
+        // picked in a panel, and `--screenshot` is a developer flag with
+        // neither. The message blamed the path, which sent me looking at
+        // permissions on a directory that was perfectly fine.
+        //
+        // So it says which of the two it is, and names the container — the
+        // one place that always works — rather than leaving the reader to
+        // discover the sandbox for themselves.
         guard let dest = CGImageDestinationCreateWithURL(
             URL(fileURLWithPath: path) as CFURL,
             UTType.png.identifier as CFString, 1, nil) else {
-            FileHandle.standardError.write(Data("cannot write\n".utf8))
+            let home = NSHomeDirectory()
+            let sandboxed = home.contains("/Containers/")
+            let why = sandboxed
+                ? "cannot write \(path): the app is sandboxed and may write "
+                    + "only inside its container.\nTry: --screenshot "
+                    + "\(home)/shot.png"
+                : "cannot write \(path)"
+            FileHandle.standardError.write(Data((why + "\n").utf8))
             return
         }
         CGImageDestinationAddImage(dest, image, nil)
@@ -85,6 +138,42 @@ struct GAWPApp: App {
                 .frame(minWidth: 960, minHeight: 640)
         }
         .windowStyle(.hiddenTitleBar)
+        .commands {
+            // ⌘O, where every Mac user's hand already goes. Replacing
+            // `.newItem` rather than adding a group, because GAWP has no
+            // concept of a new empty document and leaving "New" in a menu
+            // that cannot do it is its own small lie.
+            CommandGroup(replacing: .newItem) {
+                Button("Open Structure…") { GAWPApp.presentOpenPanel() }
+                    .keyboardShortcut("o")
+            }
+            CommandGroup(replacing: .saveItem) {
+                Button("Export Figure…") {
+                    FileRequests.shared.exportRequested = true
+                }
+                .keyboardShortcut("e")
+            }
+        }
+    }
+
+    /// The open panel, which is also how a SANDBOXED app earns the right to
+    /// read the file at all: the entitlement permits user-selected files, and
+    /// the panel is what makes a file user-selected.
+    @MainActor
+    static func presentOpenPanel() {
+        let panel = NSOpenPanel()
+        // EXACTLY WHAT THE APP CAN READ, which is text mmCIF and binary
+        // CIF. Not `.pdb`: there is no legacy-PDB reader in GAWP, and
+        // offering the extension in the panel would be the Info.plist's
+        // false claim repeated at the one moment the user is choosing.
+        panel.allowedContentTypes = [.init(filenameExtension: "cif"),
+                                     .init(filenameExtension: "bcif"),
+                                     .init(filenameExtension: "mmcif")]
+            .compactMap { $0 }
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a structure to open"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        FileRequests.shared.toOpen = url
     }
 }
 
@@ -296,6 +385,7 @@ struct ShellView: View {
         else { return nil }
         return args[i + 1]
     }
+    @ObservedObject private var requests = FileRequests.shared
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: Theme {
@@ -314,7 +404,8 @@ struct ShellView: View {
                     switch workspace {
                     case .canvas:
                         CanvasWorkspace(structure: structure,
-                                        sceneState: scene.scene, theme: theme)
+                                        sceneState: scene.scene, theme: theme,
+                                        onStatement: submit)
                     case .script:
                         ScriptWorkspaceView(workspace: $script, theme: theme,
                                             onChange: rebuildFromScript)
@@ -343,7 +434,8 @@ struct ShellView: View {
                 // moves.
                 if let ribbon, workspace == .canvas {
                     RibbonView(ribbon: ribbon, theme: theme,
-                               onGesture: handleRibbon)
+                               onGesture: handleRibbon,
+                               selected: selectedSpan)
                 }
                 CommandBar(utterance: $utterance, cards: cards, pending: pending,
                            workspace: workspace, theme: theme,
@@ -354,6 +446,10 @@ struct ShellView: View {
         .background(swiftUIColour(theme.chromeGround))
         .onAppear {
             if let a = launchAccession { loadStructure(named: a) }
+            // A file double-clicked BEFORE the window existed is already
+            // waiting here; without this it is silently dropped and the app
+            // opens empty, which is the bug this whole path exists to fix.
+            if let url = requests.toOpen { open(url) }
             if launchSurface, let parsed = try? Canon.parse(
                 "show the protein as surface") {
                 // Applied to the scene only. The canvas follows through its
@@ -363,6 +459,13 @@ struct ShellView: View {
                 _ = scene.apply(parsed)
             }
             if let seconds = frametestSeconds { runFrameTest(for: seconds) }
+        }
+        // AND WHILE THE APP IS ALREADY RUNNING: ⌘O, a second file
+        // double-clicked, a drop. `onAppear` fires once and would leave every
+        // later request ignored, which looks exactly like the menu item doing
+        // nothing.
+        .onChange(of: requests.toOpen) { _, url in
+            if let url { open(url) }
         }
         .preferredColorScheme(nil)   // follow the system; both palettes exist
         // ⌘K from ANY workspace, per §1. A zero-size button rather than a
@@ -384,6 +487,43 @@ struct ShellView: View {
     /// did. A hover writes nothing: `RibbonGesture.mutatesState` says which
     /// is which, so the rule lives in one place rather than in every call
     /// site that handles a gesture.
+    /// The ribbon columns the script's current selection covers.
+    ///
+    /// The 3D → ribbon half of §9's bidirectional link. The ribbon has written
+    /// `select` lines since Phase 4 and **nothing read them back**, so a click
+    /// in the viewport left the ribbon blank and the two halves of the
+    /// interface disagreed about what was selected.
+    ///
+    /// A span rather than a set, because the ribbon draws one band: a
+    /// scattered selection is reported as the range it spans, which is honest
+    /// about the extent and makes no claim about what is inside it. The halo
+    /// in the 3D view remains exact.
+    private var selectedSpan: RibbonSpan? {
+        guard let s = structure, let key = scene.scene.lastSelection,
+              let sel = CanvasWorkspace.resolveKey(key, scene.scene, s)
+        else { return nil }
+        var residues: Set<Int> = []
+        for i in 0..<s.atomCount where sel.contains(i) {
+            let r = Int(s.atoms.residueIndex[i])
+            if r >= 0 { residues.insert(r) }
+        }
+        // THROUGH THE RIBBON'S OWN COLUMNS, not by assuming a column index
+        // IS a residue index. It is not: columns run along one chain and skip
+        // nothing, while residue indices run across the whole structure and
+        // include every water. Treating them as the same number draws the
+        // band in the wrong place — further wrong the more chains and solvent
+        // a file carries, and perfectly right on a single-chain fixture with
+        // no waters, which is exactly the shape of bug that survives testing.
+        guard let ribbon else { return nil }
+        var lo = Int.max, hi = Int.min
+        for c in ribbon.columns {
+            guard let r = c.residueIndex, residues.contains(r) else { continue }
+            lo = min(lo, c.column); hi = max(hi, c.column)
+        }
+        guard lo <= hi else { return nil }
+        return RibbonSpan(from: lo, to: hi)
+    }
+
     private func handleRibbon(_ gesture: RibbonGesture) {
         guard gesture.mutatesState else { return }
         guard let ribbon,
@@ -428,8 +568,27 @@ struct ShellView: View {
             structureName = "\(accession) not found"
             return
         }
-        guard let structure = try? MMCIFReader().read(contentsOf: url) else {
-            structureName = "\(accession) could not be read"
+        loadStructure(at: url, failing: accession)
+    }
+
+    /// Loads a file the USER chose, rather than one `locate` found.
+    ///
+    /// Split out because every route into the app that is not the `--open`
+    /// flag — the open panel, a double-clicked file, a drop on the viewport —
+    /// already holds a URL and must not go back through accession lookup,
+    /// which searches the bundle and would quietly open a DIFFERENT file of
+    /// the same name.
+    ///
+    /// SECURITY SCOPE is started around the read. A sandboxed app reaches a
+    /// user-chosen file only inside that scope, and the entitlement alone is
+    /// not enough: without it this reads nothing and reports a corrupt file,
+    /// which is the wrong diagnosis for a permissions problem.
+    private func loadStructure(at url: URL, failing name: String? = nil) {
+        let label = name ?? url.lastPathComponent
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let structure = Self.readStructure(at: url) else {
+            structureName = "\(label) could not be read"
             return
         }
         structureName = url.deletingPathExtension()
@@ -451,6 +610,15 @@ struct ShellView: View {
     /// The bundle's own `Resources/fixtures` comes first, so a shipped app is
     /// self-contained; the working directory follows, so a developer running
     /// from a checkout still gets the uncommitted ones.
+    /// BINARY CIF IS A DIFFERENT READER, and the app never reached it.
+    ///
+    /// The dispatch itself lives in `GAWPData.StructureFile`, because the app
+    /// decides nothing the models already decide — and because a choice made
+    /// inside an executable target is a choice no test can import.
+    static func readStructure(at url: URL) -> Structure? {
+        try? StructureFile.read(contentsOf: url)
+    }
+
     static func locate(_ name: String) -> URL? {
         let fm = FileManager.default
         // An explicit path wins: a user who typed one means it, and silently
@@ -500,6 +668,37 @@ struct ShellView: View {
     /// the contract §1 is built on — the user is meant to see what their words
     /// became before the scene changes. `CommandLayer` had always separated
     /// `compile` from `run`; the view was what collapsed them.
+    /// EVERY ROUTE IN WRITES A SCRIPT LINE. §1 allows no other kind.
+    ///
+    /// A drop, ⌘O and a Finder double-click all end here, and here they
+    /// become `load "<path>"` — the same statement the user could have typed,
+    /// submitted through the same command layer. Calling the loader directly
+    /// would have been three lines shorter and would have **broken the one
+    /// promise the whole program rests on**: that the script reproduces the
+    /// figure. A structure opened by a gesture that left no line behind is a
+    /// figure whose script does not say where its coordinates came from.
+    ///
+    /// `AppSurfaceTests` names this invariant beside the load guard, and I
+    /// had built all three routes around it before reading the sentence.
+    private func open(_ url: URL) {
+        utterance = "load \"\(url.path)\""
+        compile()
+        run()
+        requests.toOpen = nil
+    }
+
+    /// Runs one statement as if it had been typed.
+    ///
+    /// The ONLY way anything outside the command bar changes the scene. A
+    /// second route would be a second place for §1's invariant to be
+    /// forgotten, which is how the viewport click came to light a halo that
+    /// no script line accounted for.
+    private func submit(_ statement: String) {
+        utterance = statement
+        compile()
+        run()
+    }
+
     private func compile() {
         pending = CommandLayer.compile(utterance)
     }
@@ -519,8 +718,12 @@ struct ShellView: View {
         // empty because nothing could populate them, which is the gap that made
         // the other five moot.
         for line in echo.lines where line.hasPrefix("load ") {
+            // A QUOTED PATH IS STILL A PATH. `load "/Users/…/x.cif"`
+            // canonicalises with its quotes, and `locate` would then look for
+            // a file whose name begins with one.
             let accession = line.dropFirst(5)
                 .trimmingCharacters(in: .whitespaces)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "\""))
             loadStructure(named: accession)
         }
 
@@ -772,6 +975,15 @@ struct CanvasWorkspace: View {
     /// differenced against the last or the camera accelerates away.
     /// What the last click selected, for the chip that reports it. Nil when
     /// nothing is selected, which is also what clicking the background gives.
+    /// Submits a statement to the command layer, so a click in the viewport
+    /// goes through exactly the route a typed statement does. A default of
+    /// "do nothing" keeps every other call site working and makes a canvas
+    /// that cannot write statements say so by construction.
+    var onStatement: (String) -> Void = { _ in }
+    @ObservedObject private var requests = FileRequests.shared
+    /// Residues the script asked to be labelled, resolved once per script
+    /// change rather than once per frame.
+    @State private var labelled: [Int] = []
     @State private var selected: String?
     @State private var lastDrag: CGSize = .zero
     @State private var lastMagnification: CGFloat = 1
@@ -967,6 +1179,127 @@ struct CanvasWorkspace: View {
         }
     }
 
+    /// Turns a viewport click into the `select` statement it means.
+    ///
+    /// Nil clears the selection. The statement goes through the command layer
+    /// like any other, so the halo is lit by `applySelection` reading the
+    /// script back — never by this writing the bitmask directly. One route in,
+    /// one route out, and the script always accounts for what is highlighted.
+    private func clickSelect(_ residue: Int?) {
+        guard let s = structure else { return }
+        guard let r = residue else {
+            onStatement("select nothing")
+            return
+        }
+        let res = s.residues[r]
+        let chain = s.chains[Int(res.chainIndex)].authAsymID
+        // AUTHOR NUMBERING, because that is what the grammar's `residue N`
+        // means and what §9.1 makes load-bearing. A residue selected under the
+        // wrong frame is a script line that picks a DIFFERENT residue when
+        // anyone else runs it.
+        guard let n = res.authSeqID else { return }
+        onStatement("select residue \(n) of chain \(chain)")
+    }
+
+    /// A `select` STATEMENT LIGHTS THE HALO.
+    ///
+    /// The track ribbon already turns a click or a drag into a `select` line —
+    /// §1's invariant, honoured since Phase 4. But **nothing read it back**:
+    /// `SceneState.lastSelection` was not referenced anywhere in the app, so
+    /// selecting on the ribbon changed the script and the 3D view showed no
+    /// sign of it.
+    ///
+    /// `ANNOTATION.md` §9 asks for a ribbon "linked **bidirectionally** to the
+    /// 3D view", and only one of those directions existed. A link that runs
+    /// one way is the half that is easy to build and the half that is useless
+    /// on its own: you can select a region and then have to find it by eye.
+    ///
+    /// This is also what makes a typed `select` do something visible. Until
+    /// now the halo could be lit only by clicking the viewport — a route that
+    /// writes no script line, and so the one route §1 would not have allowed
+    /// to be the only one.
+    private func applySelection() {
+        guard let engine, let s = structure else { return }
+        guard let key = sceneState.lastSelection,
+              let sel = Self.resolveKey(key, sceneState, s)
+        else {
+            engine.geometry.write(selectedIndices: [Int]())
+            selected = nil
+            return
+        }
+        var atoms: [Int] = []
+        var residues: Set<Int> = []
+        for i in 0..<s.atomCount where sel.contains(i) {
+            atoms.append(i)
+            let r = Int(s.atoms.residueIndex[i])
+            if r >= 0 { residues.insert(r) }
+        }
+        engine.geometry.write(selectedIndices: atoms)
+        // The CHIP names what was selected, in the grammar's own words when
+        // more than one residue is involved — "4 residues" rather than four
+        // labels fighting for one corner.
+        if residues.count == 1, let r = residues.first {
+            selected = ViewportLabels.label(of: r, in: s)
+        } else if residues.isEmpty {
+            selected = nil
+        } else {
+            selected = "\(residues.count) residues"
+        }
+    }
+
+    /// Resolves a selection key the way `SceneRenderer` does.
+    ///
+    /// A key may be a NAME — `call the residues within 5 Å of the ligand "the
+    /// pocket"` — and `scene.names` maps it back to the selection it stands
+    /// for. Three new lookups (labels, the halo, the ribbon band) parsed the
+    /// key directly, so a labelled or selected *named* selection resolved to
+    /// nothing and **silently showed nothing**: no label, no halo, no band,
+    /// and no sign that anything had been asked for.
+    ///
+    /// Shared rather than repeated, because three copies of this is three
+    /// chances for one of them to stop matching what the renderer does, and
+    /// the figure and the chrome would then disagree about what was selected.
+    static func resolveKey(_ key: String, _ scene: SceneState,
+                           _ s: Structure) -> Selection? {
+        let text = scene.names[key] ?? key
+        guard let object = try? Canon.parse("show \(text)").object else {
+            return nil
+        }
+        return try? SelectionEngine(structure: s).resolve(object)
+    }
+
+    /// Which residues the script's `label` statements name.
+    ///
+    /// `SceneState.labelled` holds the selection strings; this resolves them
+    /// through the same engine the renderer uses, so a label and the thing it
+    /// labels can never disagree about what the selection meant.
+    static func labelledResidues(_ scene: SceneState,
+                                 _ structure: Structure?) -> [Int] {
+        guard let s = structure, !scene.labelled.isEmpty else { return [] }
+        var out: Set<Int> = []
+        for key in scene.labelled {
+            guard let sel = resolveKey(key, scene, s) else { continue }
+            for i in 0..<s.atomCount where sel.contains(i) {
+                let r = Int(s.atoms.residueIndex[i])
+                if r >= 0 { out.insert(r) }
+            }
+        }
+        return out.sorted()
+    }
+
+    /// Writes the rendered frame, OUTSIDE the view body — inlined, this put
+    /// the body past what the Swift type checker will attempt.
+    ///
+    /// The save panel is what makes the destination writable: a sandboxed app
+    /// has no path of its own, and the entitlement covers only what the user
+    /// picked there.
+    static func write(_ frame: ImpostorRenderer.Frame, to url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        try? RasterExport.writePNG(
+            frame, dpi: JournalPreset.natureSingle.minimumDPI, to: url.path)
+    }
+
     var body: some View {
         if let engine {
             MetalCanvas(host: engine.host, draw: { _, drawable in
@@ -1012,9 +1345,8 @@ struct CanvasWorkspace: View {
                 // no readable id buffer, so the pick needs a frame it can
                 // read back. Rendering one costs 2.36 ms at two million
                 // atoms — imperceptible against a click — and it reuses the
-                // picking that `PickingTests` already holds exact at that
-                // size, rather than adding a second code path that could
-                // disagree with it.
+                // picking `PickingTests` already holds exact at that size,
+                // rather than adding a second path that could disagree.
                 let (w, h) = engine.host.drawableSize
                 guard w > 0, h > 0,
                       let frame = try? engine.renderer.render(
@@ -1022,52 +1354,131 @@ struct CanvasWorkspace: View {
                         ribbon: engine.ribbon, instances: engine.instances,
                         camera: engine.camera, width: w, height: h)
                 else { return }
-                guard let atom = frame.pick(x: px, y: py) else {
-                    // CLICKING THE BACKGROUND CLEARS THE SELECTION, which is
-                    // what every viewer does and what a user expects. It also
-                    // means the halo can always be dismissed without hunting
-                    // for a menu.
-                    engine.geometry.write(selectedIndices: [Int]())
-                    selected = nil
+                // AND THE CLICK BECOMES A `select` STATEMENT.
+                //
+                // §1 allows no route that does not write a script line, and
+                // lighting the halo is a visible state change like any other.
+                // Writing the selection bitmask straight from here — which is
+                // what this did first — is the same violation as opening a
+                // file without a `load`: the figure carries a highlight its
+                // script cannot account for.
+                //
+                // Clicking the background clears it, which is what every
+                // viewer does and what makes the halo dismissable without
+                // hunting for a menu.
+                guard let atom = frame.pick(x: px, y: py),
+                      let s = structure, atom < s.atomCount else {
+                    clickSelect(nil)
                     return
                 }
                 // The whole RESIDUE, not the single atom. A structural
-                // biologist thinks in residues, and §5's own nouns are
-                // residues and chains; selecting one atom of a sidechain is
-                // almost never what the click meant.
-                guard let s = structure,
-                      atom < s.atomCount else {
-                    engine.geometry.write(selectedIndices: [atom])
-                    selected = nil
-                    return
-                }
-                let residue = Int(s.atoms.residueIndex[atom])
-                var members: [Int] = []
-                if residue >= 0, residue < s.residueCount {
-                    members = Array(s.residues[residue].atoms)
-                } else {
-                    members = [atom]
-                }
-                engine.geometry.write(selectedIndices: members)
-                if residue >= 0, residue < s.residueCount {
-                    let res = s.residues[residue]
-                    let chain = s.chains[Int(res.chainIndex)].authAsymID
-                    // AUTHOR NUMBERING, and it says so when there is none.
-                    // §9.1 makes the frame load-bearing: a residue reported
-                    // under the wrong numbering is the figure caption that
-                    // cites the wrong residue, and inventing a label-sequence
-                    // number in place of a missing author one would make the
-                    // readout look author-framed when it is not.
-                    if let n = res.authSeqID {
-                        selected = "\(res.compID)\(n)/\(chain)"
-                    } else {
-                        selected = "\(res.compID)/\(chain) · no author number"
-                    }
-                } else {
-                    selected = nil
-                }
+                // biologist thinks in residues, §5's own nouns are residues
+                // and chains, and one atom of a sidechain is almost never
+                // what the click meant.
+                let r = Int(s.atoms.residueIndex[atom])
+                clickSelect(r >= 0 && r < s.residueCount ? r : nil)
             })
             .ignoresSafeArea()
+            // AN EMPTY VIEWPORT SAYS WHAT TO DO WITH IT.
+            //
+            // Launched with nothing loaded, GAWP showed a bare ground and a
+            // tool rail: no hint, no affordance, nothing to try. That reads
+            // as a broken app rather than an empty one, and it is the first
+            // thing both a tester and App Review see.
+            //
+            // It names the two doors that need no prior knowledge — the drop
+            // and ⌘O — and goes away the moment anything is loaded. §7.1's
+            // "nothing ever shows a spinner" is about not narrating work;
+            // this narrates nothing, it just says where to start.
+            .overlay {
+                if structure == nil {
+                    EmptyCanvasHint(theme: theme)
+                }
+            }
+            // DROP A STRUCTURE ON THE VIEWPORT.
+            //
+            // The gesture people try first, and the one that needs no menu,
+            // no flag and no explanation in a demo. The panel and the Finder
+            // double-click both end at the same channel, so a drop is a third
+            // door into one room rather than a third loader.
+            // ⌘E WRITES THE FIGURE.
+            //
+            // At the journal preset's own pixel width, NOT the viewport's.
+            // A screen is ~110 dpi and a journal wants 300; exporting what is
+            // on screen would hand someone a figure that fails the submission
+            // check they will not run until the deadline. §9's raster line is
+            // the whole reason that preset exists, so the app uses it rather
+            // than inventing a size of its own.
+            //
+            // The chrome overlays cannot reach the file: they are SwiftUI
+            // views over the canvas, while this renders the Metal scene. That
+            // is the mechanism behind the claim, not a promise.
+            .onChange(of: requests.exportRequested) { _, wanted in
+                guard wanted else { return }
+                requests.exportRequested = false
+                let width = JournalPreset.natureSingle.pixelWidth()
+                let (vw, vh) = engine.host.drawableSize
+                guard vw > 0, vh > 0 else { return }
+                let height = Int((Double(width) * Double(vh)
+                                  / Double(vw)).rounded())
+                let g = theme.viewportGround
+                guard let frame = try? engine.renderer.render(
+                    geometry: engine.geometry, bonds: engine.bonds,
+                    ribbon: engine.ribbon, instances: engine.instances,
+                    camera: engine.camera, width: width, height: height,
+                    clear: MTLClearColorMake(Double(g.r), Double(g.g),
+                                             Double(g.b), 1))
+                else { return }
+                let panel = NSSavePanel()
+                panel.allowedContentTypes = [.png]
+                panel.nameFieldStringValue =
+                    (structure?.id ?? "figure") + ".png"
+                panel.message = "Export at \(width) px — "
+                    + JournalPreset.natureSingle.rawValue
+                guard panel.runModal() == .OK, let url = panel.url else {
+                    return
+                }
+                // The SAVE PANEL is what makes the destination writable: a
+                // sandboxed app has no path of its own, and the entitlement
+                // covers only what the user picked here.
+                Self.write(frame, to: url)
+            }
+            .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                guard let p = providers.first else { return false }
+                _ = p.loadObject(ofClass: URL.self) { url, _ in
+                    guard let url else { return }
+                    Task { @MainActor in FileRequests.shared.toOpen = url }
+                }
+                return true
+            }
+            // LABELS, WHERE THE RESIDUES ARE.
+            //
+            // Resolved when the SCRIPT changes, not per frame: resolving a
+            // selection is a search over every atom, and the answer cannot
+            // change from rotating the camera. Only the projection is
+            // per-frame, and that is arithmetic on a handful of points.
+            .overlay {
+                if let structure, !labelled.isEmpty {
+                    ViewportLabelOverlay(structure: structure,
+                                         residues: labelled,
+                                         camera: { engine.camera },
+                                         theme: theme)
+                }
+            }
+            .onChange(of: sceneState.script.count) { _, _ in
+                labelled = Self.labelledResidues(sceneState, structure)
+                applySelection()
+            }
+            .onAppear {
+                labelled = Self.labelledResidues(sceneState, structure)
+            }
+            // WHAT IS LOADED, AND WHAT IS WRONG WITH IT.
+            // Its own view, because inlining it defeated the type checker.
+            .overlay(alignment: .topTrailing) {
+                if let structure {
+                    ProvenanceOverlay(structure: structure, theme: theme)
+                }
+            }
             // WHAT IS SELECTED, SAID IN THE GRAMMAR'S OWN TERMS.
             //
             // The halo shows WHICH atoms; this says WHICH RESIDUE, under the
@@ -1491,6 +1902,9 @@ struct RibbonView: View {
     /// tracks and linked to nothing. §9's whole claim is bidirectional
     /// linking; a ribbon that only renders is a picture of a sequence.
     var onGesture: (RibbonGesture) -> Void = { _ in }
+    /// Columns the SCRIPT currently selects, from any route — including a
+    /// click in the 3D view, which is the direction that did not exist.
+    var selected: RibbonSpan?
     /// The span under the pointer, highlighted but not selected.
     @State private var hovered: RibbonSpan?
     @State private var dragStart: Int?
@@ -1525,7 +1939,7 @@ struct RibbonView: View {
                         .frame(width: CGFloat(IconMetrics.gridUnit * 10),
                                alignment: .leading)
                     TrackRow(ribbon: ribbon, track: track, theme: theme,
-                             hovered: hovered)
+                             hovered: hovered, selected: selected)
                         .contentShape(Rectangle())
                         .gesture(
                             DragGesture(minimumDistance: 0)
@@ -1583,6 +1997,9 @@ struct TrackRow: View {
     let theme: Theme
     /// The span under the pointer, drawn over the track.
     var hovered: RibbonSpan?
+    /// What the script says is selected, which may have come from the 3D
+    /// view rather than from this ribbon.
+    var selected: RibbonSpan?
 
     var body: some View {
         Canvas { context, size in
@@ -1599,6 +2016,26 @@ struct TrackRow: View {
             // A filled highlight would hide the very track it is pointing
             // at — the residue's own secondary structure or observed state
             // is what the user is hovering to read.
+            // THE SELECTION, WHEREVER IT CAME FROM.
+            //
+            // `ANNOTATION.md` §9 asks for a ribbon "linked bidirectionally to
+            // the 3D view", and only one direction existed: the ribbon wrote
+            // `select` lines that nothing read back, so clicking a residue in
+            // the viewport left the ribbon blank. A link that runs one way is
+            // the half that is easy to build and useless on its own — you can
+            // select a region and then have to find it by eye.
+            //
+            // Drawn UNDER the hover outline and in the accent, so the two
+            // never read as one thing: one is where the pointer is, the other
+            // is what the script says.
+            if let selected, selected.to >= selected.from {
+                let sx = CGFloat(selected.from) * w
+                let sw = CGFloat(selected.to - selected.from + 1) * w
+                context.fill(
+                    Path(CGRect(x: sx, y: 0.5, width: max(sw, 1),
+                                height: size.height - 1)),
+                    with: .color(swiftUIColour(theme.accent).opacity(0.35)))
+            }
             if let hovered, hovered.to >= hovered.from {
                 let x = CGFloat(hovered.from) * w
                 let width = CGFloat(hovered.to - hovered.from + 1) * w
@@ -1646,4 +2083,174 @@ struct TrackRow: View {
 /// anything else would be a second colour pipeline to be wrong.
 func swiftUIColour(_ c: Colour) -> Color {
     Color(.sRGB, red: Double(c.r), green: Double(c.g), blue: Double(c.b))
+}
+
+/// WHAT IS LOADED, AND WHAT IS WRONG WITH IT.
+///
+/// The facts a reader needs before believing a figure, which GAWP already
+/// computes for its captions and until now showed only there: method, extent,
+/// and the two things that silently change what a picture means.
+///
+/// UNOBSERVED RESIDUES appear only when there are some. A cartoon runs
+/// straight through a disordered loop, so a reader sees continuous chain where
+/// the experiment saw nothing, and nothing on screen says so. §9 treats that
+/// as the figure's central honesty problem; this is the viewport saying it out
+/// loud.
+///
+/// A PREDICTED MODEL says so unconditionally. A prediction shown with the same
+/// confidence as a 1.8 Å structure is the one dishonesty this project exists
+/// to refuse.
+///
+/// Chrome, not content: never reaches an export, and it cannot say anything
+/// the figure's own caption does not.
+struct ProvenanceOverlay: View {
+    let structure: Structure
+    let theme: Theme
+
+    /// Built OUTSIDE the body. Written inline, four concatenated terms mixing
+    /// interpolation with a ternary defeated the Swift type checker outright —
+    /// "unable to type-check this expression in reasonable time", which names
+    /// no cause and points at the wrong line.
+    /// AUTHOR CHAINS, because that is what the grammar addresses.
+    ///
+    /// `chains.count` counts `label_asym_id`, which splits a polymer and its
+    /// waters into separate entities — so this first read **"2 chains · 134
+    /// residues" for 1UBQ**, a one-chain 76-residue protein with 58 waters.
+    /// A user who writes `chain A` and reads `2 chains` has been told two
+    /// different things about the same file by the same program, which is
+    /// the §9.1 numbering-frame problem wearing a different hat.
+    ///
+    /// Waters are counted separately rather than folded in or dropped:
+    /// folding them in is the 134 that caused this, and dropping them
+    /// silently would hide solvent a figure may well be showing.
+    var extent: String {
+        let n = Set(structure.chains.map(\.authAsymID)).count
+        var parts = [n == 1 ? "1 chain" : "\(n) chains"]
+        let waters = structure.residues.lazy
+            .filter { ["HOH", "DOD", "WAT"].contains($0.compID) }.count
+        parts.append("\(structure.residueCount - waters) residues")
+        if waters > 0 { parts.append("\(waters) waters") }
+        parts.append("\(structure.atomCount) atoms")
+        return parts.joined(separator: " · ")
+    }
+
+    var unobserved: String? {
+        let n = structure.unobservedResidueCount
+        return n > 0 ? "\(n) residues unobserved" : nil
+    }
+
+    var body: some View {
+        VStack(alignment: .trailing,
+               spacing: CGFloat(IconMetrics.gridUnit / 4)) {
+            Text("\(structure.id) · \(structure.method.displayLabel)")
+                .foregroundStyle(swiftUIColour(theme.text))
+            Text(extent)
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            if let unobserved {
+                Text(unobserved)
+                    .foregroundStyle(swiftUIColour(theme.warning))
+            }
+            if structure.method.isPredicted {
+                Text("predicted — no experimental data")
+                    .foregroundStyle(swiftUIColour(theme.warning))
+            }
+        }
+        .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                      design: .monospaced))
+        .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
+        .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
+        .background(
+            RoundedRectangle(cornerRadius: CGFloat(IconMetrics.gridUnit / 2))
+                .fill(swiftUIColour(theme.chromeGround).opacity(0.9)))
+        .padding(CGFloat(IconMetrics.gridUnit * 1.5))
+    }
+}
+
+/// What to do with an empty viewport.
+///
+/// Shown only when nothing is loaded. It names the two routes that need no
+/// prior knowledge: drop a file, or ⌘O. The Finder double-click is the third
+/// and needs no telling, since someone doing it has already done it.
+struct EmptyCanvasHint: View {
+    let theme: Theme
+
+    var body: some View {
+        VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+            Text("Drop a structure here")
+                .font(.system(size: CGFloat(TypeScale.size(.title))))
+                .foregroundStyle(swiftUIColour(theme.text))
+            Text("or press ⌘O")
+                .font(.system(size: CGFloat(TypeScale.size(.body))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            Text(".cif · .mmcif · .pdb")
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              design: .monospaced))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+        }
+        .padding(CGFloat(IconMetrics.gridUnit * 4))
+        // No border and no card. A dashed drop-zone rectangle is the kind of
+        // furniture §2 refuses, and the viewport ground is already the
+        // target — the whole canvas accepts the drop, not a box inside it.
+    }
+}
+
+/// LABELS, DRAWN WHERE THE RESIDUES ARE.
+///
+/// `label residues 42 to 45 with their names` produced labels in a PDF export
+/// — "4 of 4 residues named · all labels legible" — and **nothing in the live
+/// viewport**. So the one surface where a user judges whether a label sits in
+/// the right place was the one surface that did not show it, and the only way
+/// to find out was to export the file and open it.
+///
+/// SwiftUI TEXT OVER THE METAL CANVAS, not glyphs in the scene. Text drawn
+/// into the 3D scene has to be rasterised at some size and then scales with
+/// the camera; chrome stays crisp, picks up the system's font rendering, and
+/// — the reason that matters here — **cannot reach an export**, so a label
+/// positioned by this can never be mistaken for the figure's own typography.
+/// The PDF exporter remains the one thing that puts a label in a figure.
+///
+/// `TimelineView(.animation)` re-projects every frame because the camera is
+/// driven by the display link rather than by SwiftUI state: without it the
+/// labels would stay where the residues *were* when the script last changed,
+/// which is worse than no labels — they would name the wrong things while you
+/// rotated.
+struct ViewportLabelOverlay: View {
+    let structure: Structure
+    let residues: [Int]
+    let camera: () -> Camera
+    let theme: Theme
+
+    var body: some View {
+        GeometryReader { geo in
+            TimelineView(.animation) { _ in
+                let aspect = Float(geo.size.width
+                                   / max(geo.size.height, 1))
+                let placed = ViewportLabels.place(
+                    residues: residues, in: structure,
+                    camera: camera(), aspect: aspect)
+                ForEach(placed, id: \.residue) { p in
+                    Text(p.text)
+                        .font(.system(
+                            size: CGFloat(TypeScale.size(.caption)),
+                            weight: .medium, design: .monospaced))
+                        .foregroundStyle(swiftUIColour(theme.text))
+                        .padding(.horizontal,
+                                 CGFloat(IconMetrics.gridUnit / 2))
+                        .padding(.vertical,
+                                 CGFloat(IconMetrics.gridUnit / 4))
+                        .background(
+                            RoundedRectangle(
+                                cornerRadius:
+                                    CGFloat(IconMetrics.gridUnit / 4))
+                                .fill(swiftUIColour(theme.chromeGround)
+                                        .opacity(0.85)))
+                        .position(x: geo.size.width * p.x,
+                                  y: geo.size.height * p.y)
+                }
+            }
+        }
+        // The labels name things; they must never swallow a click meant for
+        // the molecule underneath them.
+        .allowsHitTesting(false)
+    }
 }

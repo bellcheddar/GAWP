@@ -5,7 +5,7 @@ language for driving it and a small trained model that compiles English into
 that language.
 
 **Status:** all four `BUILD.md` phases complete. Over 1,100 tests green, plus
-82 Phase 4 and 68 Phase 1–3 acceptance checks that run the binary and assert
+82 Phase 4 and 70 Phase 1–3 acceptance checks that run the binary and assert
 against its output. Every `LLM.md` §6 gate passes. `BUILD.md` §6's G4 release
 review is open and awaits sign-off.
 
@@ -89,6 +89,25 @@ swift build -c release
 ```
 
 `GAWP_SKIP_PERF=1` skips the GPU timing tests, which need the GPU to themselves.
+
+### The app
+
+```bash
+scripts/bundle.sh                 # build/GAWP.app, signed, sandboxed
+open build/GAWP.app
+```
+
+Three ways in, all equivalent: **drop** a structure on the viewport, **⌘O**,
+or double-click a `.cif`, `.mmcif` or `.bcif` in the Finder. **⌘E** exports the
+figure at the journal preset's pixel width rather than the screen's, because a
+screen is ~110 dpi and a journal wants 300.
+
+Drag orbits, ⇧-drag pans, pinch zooms. A click selects the residue under it and
+names it; clicking the background clears it.
+
+It is sandboxed with no network entitlement, so it reads and writes only files
+you picked yourself. `--open <accession>` loads one of the reference structures
+that ship inside the bundle.
 
 ### The model
 

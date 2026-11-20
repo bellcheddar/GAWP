@@ -89,6 +89,36 @@ struct ThemeTests {
         }
     }
 
+    /// A WARNING NOBODY CAN READ IS WORSE THAN NO WARNING.
+    ///
+    /// `theme.warning` carries "this figure has unobserved residues" and
+    /// "this is a prediction, not a measurement" — the two facts §9 will not
+    /// let a figure omit. If it fails contrast on one theme's chrome the
+    /// caveat is invisible to exactly the reader it was written for, and the
+    /// figure then looks MORE trustworthy than it is.
+    ///
+    /// It must also be distinguishable from the accent: the accent means
+    /// "interactive" and a colour meaning two things means neither. Measured
+    /// by hue separation, which is what the eye actually sorts them by.
+    @Test("the warning colour is legible and not mistakable for the accent")
+    func warningIsLegible() {
+        for theme in [Theme.dark, Theme.light] {
+            let name = theme.appearance.rawValue
+            let onChrome = Theme.contrast(theme.warning, theme.chromeGround)
+            #expect(onChrome >= 3.0, "\(name) warning on chrome \(onChrome):1")
+            // And on the viewport, since the overlay floats over the figure
+            // wherever the user has rotated it.
+            let onViewport = Theme.contrast(theme.warning, theme.viewportGround)
+            #expect(onViewport >= 3.0,
+                    "\(name) warning on viewport \(onViewport):1")
+            // Not the accent. A 60° hue gap is the minimum that survives the
+            // common forms of colour blindness, and amber-to-blue is ~178°.
+            let gap = abs(theme.warning.H - theme.accent.H)
+            #expect(min(gap, 360 - gap) >= 60,
+                    "\(name) warning and accent are \(gap)° apart")
+        }
+    }
+
     /// The viewport is the darkest thing in dark and the lightest in light, so
     /// the figure sits on a ground that does not compete with it.
     @Test("the viewport ground is the extreme of each theme")

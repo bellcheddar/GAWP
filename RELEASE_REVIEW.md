@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,143 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,162 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an
@@ -889,6 +889,43 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 ---
 
 ## 6. Also outstanding
+
+### App Store readiness — what the build now does, and what needs Marc
+
+Audited 2026-11-20 by taking a screenshot of the app and then checking every
+claim the bundle makes about itself. Three declarations had nothing behind
+them, each hidden by something that could not fail:
+
+| claim | was | now |
+|---|---|---|
+| `CFBundleDocumentTypes` for `.cif`/`.bcif`/`.pdb` | **no handler of any kind** — no panel, no delegate, no drop target. A double-clicked structure opened an empty viewport | ⌘O, Finder double-click, and drop on the viewport |
+| those three formats | `.cif` only. `BinaryCIFReader` existed and was never reached; no PDB reader exists at all | dispatches on extension; `.pdb` removed from the plist |
+| `CFBundleIconFile` = `AppIcon` | `resources/AppIcon.icns` **did not exist**; the copy ended in `\|\| true` | drawn by `scripts/make-icon.swift`; the copy now exits non-zero |
+
+Also added: ⌘E exports at the journal preset's pixel width rather than the
+screen's, and an empty viewport now says what to do with it instead of showing
+a bare ground that reads as a broken app.
+
+Six guards hold these, each proved failable by breaking it on purpose.
+
+**What still needs Marc, and cannot be done without him:**
+
+1. **An Apple Developer membership — $99/yr.** BUILD.md §6 stop condition 5
+   (anything costing money). Nothing can be submitted without it.
+2. **A signing identity.** The bundle signs with the hardened runtime and the
+   sandbox entitlements, but with an ad-hoc signature. Marc said the keys are
+   in other repos; I have not gone looking, because hunting a repo tree for
+   credentials is not something to do unasked. Naming the repo and file is
+   enough — or, if it is a Developer ID in the login Keychain, saying so.
+
+**One design question, which is his and not mine:** ⌘O and ⌘E live in the menu
+bar, and §2 says "no menu bar furniture". That phrase sits in a list with "no
+docked panel stack, no object list" — in-window chrome — and the drop target
+means neither command is the only way in. But an App Store app is expected to
+have File ▸ Open, and the alternative is putting both in the grammar, where
+`export` would still need a save panel at the moment of writing. Happy either
+way; it is a visible choice, so it should be his.
+
 
 - **Predicted-model fixture: now synthetic, and labelled as such.**
   `alphafold.ebi.ac.uk` returns 403 to this client — with curl's own
