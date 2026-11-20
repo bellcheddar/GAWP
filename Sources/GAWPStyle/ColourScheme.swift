@@ -452,7 +452,17 @@ public enum ColourScheme {
     /// repeated colour is better than running out, and interpolating would
     /// give neighbouring chains indistinguishable shades.
     public static func chainHue(_ n: UInt8) -> UInt8 {
-        UInt8((Int(n) * 5) % 12) + 1
+        // THE `base` STEP, NOT THE PALEST.
+        //
+        // This returned `(n * 5) % 12 + 1`, and slots 1…12 are the PALE step
+        // — `Palette.all` walks steps outside and hues inside, with `.pale`
+        // first. So every `colour by chain` figure used L 0.93, C 0.045: on
+        // the white export ground, 1HHO's two chains came out pale pink and
+        // pale mint, barely distinguishable from the page.
+        //
+        // The ×5 stride stays: consecutive chains land five hues apart rather
+        // than adjacent, so A and B differ by more than a shade.
+        PaletteSlots.hue(Int(n) * 5, step: .base)
     }
 
     /// CPK by element: the convention every reader already knows. Carbon grey,

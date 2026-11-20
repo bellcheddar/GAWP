@@ -59,6 +59,56 @@ public final class RibbonMesh {
     /// resolution, cheap enough that 6VXX's 23,076 samples cost 369k vertices.
     public static let defaultSides = 16
 
+    /// The outward normals of a superellipse cross-section.
+    ///
+    /// **THE GRADIENT OF THE IMPLICIT FORM, NOT THE RADIAL DIRECTION.**
+    ///
+    /// The mesh took its normal as `normalize(corner − centre)` — the way out
+    /// from the axis. That is correct only for a circle. For the squared-off
+    /// section a ribbon actually uses, the surface normal of
+    /// `|x/w|^e + |y/h|^e = 1` is its gradient:
+    ///
+    ///     n ∝ ( sign(x)·|x/w|^(e−1) / w ,  sign(y)·|y/h|^(e−1) / h )
+    ///
+    /// Using the radial direction instead lights a flat slab as though it
+    /// were still round: the broad face picks up a gradient across it that
+    /// belongs to a cylinder, so the ribbon shades like a tube regardless of
+    /// its actual shape. **That is most of what made Marc call the ribbons
+    /// sausages**, and no change to the section's outline could fix it,
+    /// because the outline was never the thing being shaded.
+    ///
+    /// Found in Marc's own ButtFold, which states it as design point 4 and
+    /// had solved it before I started.
+    static func crossSectionNormals(_ s: RibbonSample, style: Style,
+                                    arrows: Bool,
+                                    sides: Int = RibbonMesh.defaultSides)
+        -> [SIMD3<Float>] {
+        var (halfWidth, halfThickness) = RibbonProfile.dimensions(style: style,
+                                                                  kind: s.kind)
+        halfWidth *= RibbonProfile.widthScale(kind: s.kind,
+                                              runFraction: s.runFraction,
+                                              arrows: arrows)
+        let e = RibbonProfile.profileExponent(style: style, kind: s.kind)
+        let n = max(4, sides)
+        var out: [SIMD3<Float>] = []
+        out.reserveCapacity(n)
+        for i in 0..<n {
+            let th = 2 * Float.pi * Float(i) / Float(n)
+            let c = cos(th), sn = sin(th)
+            // The exponent is 2(e−1)/e because the parametric form already
+            // raises cos and sin to 2/e; the gradient's (e−1) applies to that
+            // result, not to the raw cosine.
+            let gu = copysign(pow(abs(c), 2 * (e - 1) / e), c)
+                / max(halfWidth, 1e-4)
+            let gv = copysign(pow(abs(sn), 2 * (e - 1) / e), sn)
+                / max(halfThickness, 1e-4)
+            let v = s.binormal * gu + s.normal * gv
+            let len = simd_length(v)
+            out.append(len > 1e-6 ? v / len : s.normal)
+        }
+        return out
+    }
+
     static func crossSection(_ s: RibbonSample, style: Style,
                              arrows: Bool,
                              sides: Int = RibbonMesh.defaultSides)
@@ -109,11 +159,12 @@ public final class RibbonMesh {
                 let sample = ribbon.samples[i]
                 let corners = Self.crossSection(sample, style: style, arrows: arrows)
                 let colour = Float(colourFor(sample.residueIndex))
+                let normals = Self.crossSectionNormals(
+                    sample, style: style, arrows: arrows)
                 for (k, c) in corners.enumerated() {
-                    // The outward normal of a box face is the corner direction
-                    // minus its tangential component.
-                    let out = simd_normalize(c - sample.position
-                                             + sample.normal * 1e-4)
+                    // THE GRADIENT OF THE SECTION'S IMPLICIT FORM. The radial
+                    // direction shades a flat slab as a tube — the sausage.
+                    let out = k < normals.count ? normals[k] : sample.normal
                     verts.append(contentsOf: [c.x, c.y, c.z, colour,
                                               out.x, out.y, out.z, 0])
                     _ = k

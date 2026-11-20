@@ -297,6 +297,32 @@ public enum ColourParser {
 /// ```
 public enum PaletteSlots {
 
+    /// The slot of one hue at one step, derived from the layout rather than
+    /// counted by hand.
+    ///
+    /// **`chainHue` returned slots 1…12, which are the PALEST step.**
+    /// `Palette.all` walks steps on the outside and hues on the inside, and
+    /// `.pale` is the first case — so the first twelve entries are twelve
+    /// hues at L 0.93, C 0.045. Every `colour by chain` figure GAWP has
+    /// produced used the faintest colour in the palette, which against the
+    /// white export ground reads as barely-there pastel: 1HHO's two chains
+    /// came out pale pink and pale mint on a white page.
+    ///
+    /// Nothing caught it because the indices were valid, distinct, and twelve
+    /// of them — every property a test of "chains get different colours"
+    /// would check. The defect was in WHICH twelve.
+    ///
+    /// Computed here so that no caller counts steps by hand: the layout note
+    /// above says the pieces must not keep their own copies, and index
+    /// arithmetic at a call site is exactly such a copy.
+    public static func hue(_ index: Int,
+                           step: Palette.Step = .base) -> UInt8 {
+        let hues = Palette.hueAngles.count
+        let stepIndex = Palette.Step.allCases.firstIndex(of: step) ?? 0
+        // Slot 0 is the style's default colour, so the hues start at 1.
+        return UInt8(1 + stepIndex * hues + (index % hues))
+    }
+
     /// The grey steps, in the order their slots follow the hues.
     public static let greys: [Float] = [0, 20, 30, 50, 80, 90, 100]
 

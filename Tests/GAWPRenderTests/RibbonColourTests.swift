@@ -64,6 +64,56 @@ struct RibbonColourTests {
     /// **Successive chains must get hues that are far apart.** Walking 1, 2, 3
     /// gave red, orange and yellow — adjacent on the wheel and one colour on a
     /// cartoon, which is the single thing `colour by chain` exists to prevent.
+    /// CHAIN COLOURS ARE THE `base` STEP, NOT THE PALEST.
+    ///
+    /// `chainHue` returned `(n * 5) % 12 + 1`, and slots 1…12 are the PALE
+    /// step — `Palette.all` walks steps on the outside and hues on the
+    /// inside, with `.pale` first. So every `colour by chain` figure GAWP
+    /// produced used L 0.93, C 0.045. Against the white export ground, 1HHO's
+    /// two chains came out pale pink and pale mint, barely distinguishable
+    /// from the page.
+    ///
+    /// **The test below could never have caught it.** It asserts the hues are
+    /// twelve, distinct, and spread around the wheel — every property that
+    /// survives a constant offset, which is exactly what choosing the wrong
+    /// step is. The defect was in WHICH twelve, and nothing looked.
+    ///
+    /// So this asserts the step itself, by colour rather than by index: an
+    /// index is a number that can be right for the wrong reason, while
+    /// chroma is the thing that was actually wrong.
+    @Test("chain colours carry the base step's chroma, not the pale step's")
+    func chainColoursAreSaturated() {
+        for n in 0..<12 {
+            let slot = Int(ColourScheme.chainHue(UInt8(n)))
+            let entry = Palette.all[slot - 1]      // slot 0 is the default
+            // `base` has no word in its label; `pale blue` and `light blue`
+            // do. A bare hue name is the base step.
+            #expect(!entry.name.contains("pale"),
+                    "chain \(n) is \(entry.name) — the palest step")
+            #expect(!entry.name.contains("light"),
+                    "chain \(n) is \(entry.name), lighter than base")
+            // AND MEASURABLY MORE CHROMA THAN THE PALE STEP OF THE SAME
+            // HUE, which is the comparison the bug was actually about.
+            //
+            // Not "chroma >= Step.base.chroma": `OKLab.resolve` clamps to the
+            // sRGB gamut, so several hues cannot reach 0.170 at L 0.68 and
+            // come back at 0.125. That clamp is correct behaviour, and an
+            // assertion that forbids it would be testing the gamut rather
+            // than the choice of step. Measured when this test first failed
+            // on two of the twelve.
+            let hueName = entry.name
+                .replacingOccurrences(of: "deep ", with: "")
+                .replacingOccurrences(of: "dark ", with: "")
+            let pale = Palette.colour(hue: hueName, step: .pale)
+            #expect(pale != nil, "no pale step for \(hueName)")
+            if let pale {
+                let why = "chain \(n) \(entry.name) at chroma "
+                    + "\(entry.colour.C) is near the pale step's \(pale.C)"
+                #expect(entry.colour.C > pale.C * 2, "\(why)")
+            }
+        }
+    }
+
     @Test("consecutive chains are not neighbouring hues")
     func chainHuesAreSpread() {
         let first = (0..<12).map { ColourScheme.chainHue(UInt8($0)) }

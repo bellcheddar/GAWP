@@ -12700,3 +12700,105 @@ of them being absent, because both look authoritative.
 Worth recording how this was found: not by a test, and not by reading the diff
 again. By asking what `key` actually contains, and following that to the one
 place in the codebase that already knew.
+
+## 2026-11-20 — ButtFold had already solved it
+
+Marc, a fourth time: *"the rendering still looks terrible, helices are a mess
+and look nothing like mol*, chimerax or pymol"*. Then: *"we did a similar thing
+in my buttfold app, check the code there for any hints"*.
+
+`ButtFold/static/js/cartoon.js` opens with four numbered design points. **Three
+of them were still bugs in GAWP**, named exactly, by someone who had hit them
+first.
+
+### 1. A Catmull-Rom spline cannot draw a helix
+
+> *"An alpha helix advances 100 degrees per residue, so a full turn is 3.6
+> alpha carbons; Catmull-Rom's midpoint between two points that far apart on a
+> circle sits at 0.831 of the radius, nearly 17% inside the true curve. That is
+> why the helices came out as rounded triangles, and no amount of tessellation
+> fixes it, because the curve itself is the wrong shape."*
+
+Measured here before reading that, on 1UBQ's helix: radius **1.70…2.67 Å**
+about a mean of 2.12, where an ideal α-helix is a constant 2.3. I had the
+measurement and did not know what it meant.
+
+Three points define a circle exactly, so blending the two circular arcs through
+each overlapping triple reproduces a circle — and a helix is drawn at its true
+radius. `arcPoint` + `arcSpline` now replace `catmullRom`, with a sine-based
+straightness guard because a near-straight triple puts the circle's centre at
+the difference of two nearly equal large numbers and the arc wanders.
+
+### 2. The surface normal of a squared-off section is the gradient of its
+### implicit form, not the radial direction
+
+> *"Getting that wrong lights a flat slab as though it were still round, which
+> is **most of what makes a section read as a sausage**."*
+
+That is the complaint, diagnosed. GAWP generated correct superellipse
+*positions* and then took the normal as `normalize(corner − centre)` — the way
+out from the axis, which is right only for a circle. So the broad face picked
+up a gradient across it belonging to a cylinder and shaded like a tube no
+matter what shape it actually was.
+
+The normal of `|x/w|^e + |y/h|^e = 1` is its gradient,
+`(sign(x)·|x/w|^(e−1)/w, sign(y)·|y/h|^(e−1)/h)`. **No change to the section's
+outline could ever have fixed this, because the outline was never the thing
+being shaded** — which is why three rounds of adjusting proportions did not
+help.
+
+### 3. The roll must come from the structure, not from the curve
+
+Partly fixed earlier today and for the right reason, though I arrived at it the
+long way. ButtFold's `side = cross(along, bisector)` is the same quantity as
+the bisector I had just adopted, with sign continuity and `[1,2,1]` frame
+smoothing on top — the pleat is noise, a helix's roll is the helix.
+
+### What I had done instead, over four attempts
+
+Adjusted PyMOL's proportions. Damped the roll, then undamped it. Smoothed the
+helix path (it collapsed: at 0.4 the radius shrank and the ribbon became a
+twisted strip — ButtFold states the factor, 0.41 for one `[1,2,1]` pass).
+Changed the face normal from axial to radial. Every one of those was a
+parameter. **The curve was the wrong shape and the lighting model was wrong,
+and no parameter reaches either.**
+
+The measurement that finally localised it — frame rotation per sample repeating
+`12° 11° 14° 17° 15° 14° 23° 34°` against `subdivisions = 8`, one kick per
+residue — is kept as `HelixFrameTests`, which fails if the face ever goes back
+to curvature. A picture cannot tell 34° from 12°, which is why looking at
+renders three times did not find it.
+
+### Also fixed on the way: every `colour by chain` figure was the palest step
+
+`chainHue` returned slots 1…12. `Palette.all` walks steps on the outside and
+hues on the inside, and `.pale` is first — so those twelve slots are twelve
+hues at **L 0.93, C 0.045**. 1HHO's two chains came out pale pink and pale mint
+on a white page.
+
+Nothing caught it because the indices were valid, distinct, and twelve of them
+— every property a test of "chains get different colours" would check. The
+defect was in *which* twelve.
+
+1,166 tests green.
+
+### Checked for regressions across the fixture set, and found a separate gap
+
+The arc spline changes every cartoon, so every structure class was re-rendered:
+
+| fixture | result |
+|---|---|
+| 1UBQ | flat arrowed strands, a proper coiled helix, tube loops — reads like a standard viewer |
+| 2RH1 | seven transmembrane helices as smooth broad ribbons |
+| 1HHO | two chains in saturated salmon and teal, four haems visible |
+| 6VXX | the spike trimer's three chains, β-rich, glycans as spheres |
+| 1BNA | **two bare backbone tubes** |
+
+The last is not a regression — it is a gap that predates today. GAWP's nucleic
+acid cartoon is a backbone trace and nothing else: no base rungs, no ladder,
+none of what PyMOL, ChimeraX and Mol* all draw for DNA. A double helix rendered
+as two unconnected worms says nothing about base pairing, which is most of what
+a DNA figure is for.
+
+Recorded rather than fixed, because it is a representation to design rather
+than a defect to correct, and today's work was about the protein cartoon.

@@ -74,6 +74,10 @@ public enum RibbonBuilder {
     static func smoothing(_ kind: SecondaryStructureKind) -> Float {
         switch kind {
         case .betaStrand, .isolatedBridge: 0.55
+        // NONE FOR A HELIX. Smoothing a 3.6-residue spiral pulls it toward
+        // its own axis: measured at 0.4 the ribbon collapsed into a thin
+        // twisted strip. PyMOL's `cartoon_round_helices` regularises the path
+        // it has already built; it is not a pass over raw Cα.
         case .alphaHelix, .helix310, .piHelix: 0
         default: 0
         }
@@ -249,13 +253,28 @@ public enum RibbonBuilder {
                 run[min(max(k, 0), run.count - 1)]
             }
 
+            /// Where a helix ribbon's face points at control point `k`.
+            ///
+            /// From the local helix axis outward through the Cα: the residue
+            /// minus the midpoint of its neighbours. Positions only — the
+            /// whole point is that this is continuous where curvature is not.
+            ///
+            /// Nil at a run's ends, where there is no pair of neighbours to
+            /// bisect and inventing one would tilt the first and last turn.
+            func outward(_ k: Int) -> SIMD3<Float>? {
+                guard k >= 1, k + 1 < run.count else { return nil }
+                let mid = (run[k - 1].ca + run[k + 1].ca) / 2
+                let v = run[k].ca - mid
+                return simd_length(v) > 1e-4 ? simd_normalize(v) : nil
+            }
+
             for i in 0..<(run.count - 1) {
                 let p0 = control(i - 1).ca, p1 = control(i).ca
                 let p2 = control(i + 1).ca, p3 = control(i + 2).ca
                 for step in 0..<subdivisions {
                     let t = Float(step) / Float(subdivisions)
-                    let position = catmullRom(p0, p1, p2, p3, t)
-                    var tangent = catmullRomTangent(p0, p1, p2, p3, t)
+                    let position = arcSpline(p0, p1, p2, p3, t)
+                    var tangent = arcSplineTangent(p0, p1, p2, p3, t)
                     let len = simd_length(tangent)
                     tangent = len > 1e-6 ? tangent / len : SIMD3(0, 0, 1)
 
@@ -338,31 +357,38 @@ public enum RibbonBuilder {
                     let kind0 = control(i).kind
                     let isHelix = kind0 == .alphaHelix || kind0 == .helix310
                         || kind0 == .piHelix
-                    if isHelix, let prevT = carriedTangent {
-                        var curve = tangent - prevT
-                        curve -= tangent * simd_dot(curve, tangent)
-                        if simd_length(curve) > 1e-5 {
-                            // THE FACE NORMAL IS RADIAL, not across it.
-                            //
-                            // Think of the ribbon as a stripe painted on a
-                            // cylinder: it LIES ON the helix surface, so its
-                            // flat face points straight out from the axis and
-                            // you see that face broadside from the side. Its
-                            // width then runs along the surface.
-                            //
-                            // I had this 90° wrong — `cross(radial, tangent)`
-                            // is axial, which stands the ribbon on its edge
-                            // and twists it like a drill bit. At a close zoom
-                            // on 2RH1's transmembrane helices that is exactly
-                            // what it looked like: thin tape, edge-on half the
-                            // time, which is the "sausages or worms" Marc kept
-                            // seeing.
-                            //
-                            // `curve` = dT/ds points at the helix axis, so the
-                            // outward normal is its negative — but a ribbon
-                            // has no front, so either sign gives the same
-                            // face and the damped roll takes the nearer one.
-                            faceTarget = simd_normalize(curve)
+                    if isHelix {
+                        // THE FACE COMES FROM POSITIONS, NOT CURVATURE.
+                        //
+                        // This used `tangent - previousTangent` — the spline's
+                        // curvature vector. Catmull-Rom is C¹: position and
+                        // tangent are continuous at a knot, **curvature is
+                        // not**. So the face target jumped once per control
+                        // point, by construction.
+                        //
+                        // Measured on 1UBQ's helix: the frame's rotation per
+                        // sample repeated an exact eight-sample cycle —
+                        // 12° 11° 14° 17° 15° 14° 23° 34° — against
+                        // `subdivisions = 8`. One kick per residue, up to 34°,
+                        // where an ideal helix turns a steady 12.5°. That is
+                        // the kinked, rolled-over ribbon, and neither damping
+                        // nor smoothing could fix it, because the target
+                        // itself was discontinuous. I tried both first.
+                        //
+                        // The bisector `Cα(i) − midpoint(Cα(i−1), Cα(i+1))`
+                        // points from the local helix axis out through the
+                        // residue. It is built from POSITIONS, so it is as
+                        // smooth as they are, and for an ideal helix it is
+                        // exactly the radial direction the face should take.
+                        // Interpolated between control points rather than
+                        // recomputed per sample, so it varies linearly
+                        // instead of stepping.
+                        let oa = outward(i), ob = outward(i + 1)
+                        if let oa, let ob {
+                            faceTarget = simd_normalize(
+                                simd_mix(oa, ob, SIMD3<Float>(repeating: t)))
+                        } else if let only = oa ?? ob {
+                            faceTarget = only
                         }
                     }
                     if var face = faceTarget {
@@ -379,7 +405,25 @@ public enum RibbonBuilder {
                             var ang = atan2(across, along)
                             if ang > Float.pi / 2 { ang -= Float.pi }
                             if ang < -Float.pi / 2 { ang += Float.pi }
-                            let k: Float = 0.25
+                            // A HELIX FOLLOWS ITS TARGET EXACTLY; everything
+                            // else is damped.
+                            //
+                            // Damping at 0.25 corrects a quarter of the error
+                            // per sample. On a loop that is right: the
+                            // carbonyl target is noisy and a hard snap would
+                            // chatter. On a HELIX it is fatal — the radial
+                            // target rotates a full turn every 3.6 residues,
+                            // about 13° per sample, so a correction that only
+                            // ever closes a quarter of the gap **never catches
+                            // up**. The frame lags further behind every step
+                            // and the ribbon rolls over on itself: the twisted
+                            // drill-bit Marc has now called out three times.
+                            //
+                            // The helix target is the one target that is NOT
+                            // noisy — it comes from the curvature of a regular
+                            // spiral, not from a carbonyl that flips — so
+                            // damping buys nothing there and costs everything.
+                            let k: Float = isHelix ? 1.0 : 0.25
                             let r = ang * k
                             let c = cos(r), sn = sin(r)
                             normal = normal * c + bi * sn
@@ -416,6 +460,96 @@ public enum RibbonBuilder {
 
     /// Catmull–Rom INTERPOLATES its control points, which is why it is used
     /// here: at t = 0 the curve is exactly at p1.
+    /// The circular arc through `a`, `b`, `c`, evaluated from `b` toward `c`.
+    ///
+    /// **A CATMULL-ROM SPLINE CANNOT DRAW A HELIX.**
+    ///
+    /// An α-helix advances 100° per residue, so a full turn is 3.6 Cα.
+    /// Catmull-Rom's midpoint between two points that far apart on a circle
+    /// sits at **0.831 of the radius** — nearly 17% inside the true curve.
+    /// Measured here on 1UBQ's helix: radius ranged 1.70…2.67 Å about a mean
+    /// of 2.12, where an ideal α-helix is a constant 2.3. The helices came
+    /// out as rounded triangles, and **no amount of tessellation fixes it,
+    /// because the curve itself is the wrong shape.**
+    ///
+    /// Three points define a circle exactly. Blending the two arcs through
+    /// each overlapping triple reproduces a circle, so a helix is drawn at
+    /// its true radius, and the join stays C¹.
+    ///
+    /// The straightness guard is on the SINE of the turn, not the length of
+    /// the cross product: at 3.8 Å spacing a sine of a hundred-millionth
+    /// still clears 1e-7, and the circle it describes has a centre computed
+    /// from the difference of two nearly equal large numbers, so the arc
+    /// wanders. Strands bite hardest, being near-straight already. Below the
+    /// floor a straight line is not an approximation but the correct answer;
+    /// between floor and ceiling the two blend so no seam appears where the
+    /// treatment changes.
+    ///
+    /// From Marc's ButtFold, which had this solved before GAWP started.
+    static func arcPoint(_ a: SIMD3<Float>, _ b: SIMD3<Float>,
+                         _ c: SIMD3<Float>, _ t: Float) -> SIMD3<Float> {
+        let u = b - a, v = c - a
+        let normal = simd_cross(u, v)
+        let normalLength = simd_length(normal)
+        let line = b + (c - b) * t
+        let sine = normalLength
+            / max(simd_length(u) * simd_length(v), 1e-12)
+        let straightBelow: Float = 0.02, curvedAbove: Float = 0.10
+        guard sine > straightBelow else { return line }
+        let arcWeight = min((sine - straightBelow)
+                            / (curvedAbove - straightBelow), 1)
+        let uu = simd_dot(u, u), vv = simd_dot(v, v)
+        let centre = a + (simd_cross(normal, u) * vv
+                          + simd_cross(v, normal) * uu)
+            / (2 * normalLength * normalLength)
+        let radius = simd_length(b - centre)
+        guard radius > 1e-6, radius.isFinite else { return line }
+        let e1 = (b - centre) / radius
+        let nHat = normal / normalLength
+        let e2 = simd_cross(nHat, e1)
+        let toC = c - centre
+        // The short way round: consecutive Cα never subtend more than half a
+        // turn.
+        let sweep = atan2(simd_dot(toC, e2), simd_dot(toC, e1))
+        let angle = sweep * t
+        let arc = centre + e1 * (cos(angle) * radius)
+            + e2 * (sin(angle) * radius)
+        guard arc.x.isFinite, arc.y.isFinite, arc.z.isFinite else {
+            return line
+        }
+        return line + (arc - line) * arcWeight
+    }
+
+    /// The guide curve: the two arcs through each overlapping triple, blended.
+    ///
+    /// Reproduces a circle exactly, so a helix is drawn at its true radius,
+    /// and is C¹ at the joins.
+    static func arcSpline(_ p0: SIMD3<Float>, _ p1: SIMD3<Float>,
+                          _ p2: SIMD3<Float>, _ p3: SIMD3<Float>,
+                          _ t: Float) -> SIMD3<Float> {
+        let before = arcPoint(p0, p1, p2, t)
+        let after = arcPoint(p3, p1, p2, t)
+        return before * (1 - t) + after * t
+    }
+
+    /// The tangent of `arcSpline`, by central difference.
+    ///
+    /// Differentiating the blend analytically means differentiating `atan2`
+    /// of a centre that itself depends on the points; a central difference is
+    /// exact to second order and cannot disagree with the curve it is taken
+    /// from, which an analytic derivative of a slightly different expression
+    /// can.
+    static func arcSplineTangent(_ p0: SIMD3<Float>, _ p1: SIMD3<Float>,
+                                 _ p2: SIMD3<Float>, _ p3: SIMD3<Float>,
+                                 _ t: Float) -> SIMD3<Float> {
+        let h: Float = 1e-3
+        let lo = max(t - h, 0), hi = min(t + h, 1)
+        let a = arcSpline(p0, p1, p2, p3, lo)
+        let b = arcSpline(p0, p1, p2, p3, hi)
+        let d = b - a
+        return simd_length(d) > 1e-9 ? d : p2 - p1
+    }
+
     static func catmullRom(_ p0: SIMD3<Float>, _ p1: SIMD3<Float>,
                            _ p2: SIMD3<Float>, _ p3: SIMD3<Float>,
                            _ t: Float) -> SIMD3<Float> {
