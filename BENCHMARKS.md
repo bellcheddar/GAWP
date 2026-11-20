@@ -10783,3 +10783,62 @@ time.
 
 1,114 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
 release, zero warnings.
+
+## 2026-11-19 — I wrote the defect I had spent the day removing
+
+R7 says no network in tests and fixtures are committed. The enforcement was
+`ScriptExecutionTests.noNetworkInExecution`, which greps **one file** —
+`Sources/gawp-cli/ExecuteScript.swift` — for `URLSession`, `dataTask`,
+`https://` and `Fetcher(`. A reasonable guard, but script execution is not
+confined to that file: it calls the command layer, the renderer and the data
+layer, and networking through any of those leaves that file clean.
+
+So I set out to assert the property behaviourally. **My first version could
+not fail.**
+
+I ran a script with `GAWP_EGRESS_LEDGER` redirected and asserted the ledger
+never appeared, with a `fetch` as the positive control. Control green,
+negative green, and I nearly committed it. Then a stray check — does a script
+loading *by accession* write the ledger? — came back "no ledger", which should
+have been impossible if `load` could fetch. Reading `ExecuteScript` explained
+it: `load` resolves through `locateStructure`, **the committed fixtures and
+nothing else.** There is no path from script execution to the `Fetcher` at all,
+so no script can ever write an egress entry, whatever it contains.
+
+**The control was for the wrong path.** It proved the ledger records the
+`fetch` SUBCOMMAND — true, and irrelevant to the assertion it was vouching
+for. A positive control in the wrong place is worse than none, because it
+looks like diligence. I had written the morning's lesson into the file's own
+doc comment and then committed the error one function below it.
+
+### What the test asserts now
+
+The falsifiable direction. A script whose `load` names something absent from
+the fixtures must fail **loudly**, and the real binary does:
+
+```
+load      9XYZ NOT FOUND
+nothing loaded — every `load` in this script failed; see …
+exit 2, no figure written
+```
+
+Wire a fetcher into `load` and the unknown accession starts resolving, so the
+test goes red. **Proved** by copying `1ubq.cif` to `9xyz.cif` — the same effect
+from the test's point of view — and watching it fail:
+
+```
+✘ Test "a script load that is not a committed fixture fails loudly" failed
+```
+
+A second test asserts a committed fixture DOES resolve, so the first fails for
+absence of a network path rather than a `load` that never works at all. And
+the ledger control is kept, re-labelled to say only what it proves: that the
+ledger records the `fetch` subcommand's egress.
+
+1,117 tests green, 63 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.
+
+**The lesson is not "check your controls".** It is that I found this by
+running one more experiment I did not need to run, on a result that already
+looked finished. Both times today the thing that caught me was a measurement
+taken after I had stopped doubting.
