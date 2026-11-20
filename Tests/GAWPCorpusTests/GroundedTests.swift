@@ -19,7 +19,22 @@ struct GroundedTests {
     @Test("the fixtures describe real contents")
     func describesFixtures() throws {
         let all = try Self.fixtures()
-        #expect(all.count >= 4)
+        // `>= 4` AGAINST ELEVEN COMMITTED FIXTURES.
+        //
+        // `Grounding.fromFixtures` reads the directory with
+        // `(try? fm.contentsOfDirectory(…)) ?? []` and skips a file it cannot
+        // parse with `else { continue }`. Both are silent, so a renamed
+        // directory or a corrupted fixture shrinks the corpus without saying
+        // so — and `>= 4` would have let SEVEN of the eleven disappear while
+        // this test still passed.
+        //
+        // The floor is the number actually committed. It is a floor rather
+        // than an equality so that adding a fixture does not fail the suite,
+        // but losing one does.
+        // Eleven, measured: `gawp-cli grounded` prints `structures 11` and
+        // every committed fixture describes at least one chain.
+        #expect(all.count >= 11,
+                "only \(all.count) fixtures described; 11 are committed")
         let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.accession, $0) })
 
         // 1UBQ: ubiquitin, 76 residues, chain A, waters, no ligand of interest.

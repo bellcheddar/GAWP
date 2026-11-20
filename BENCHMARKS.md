@@ -11116,3 +11116,54 @@ itself are computed, and it was the least guarded code in the repository.
 
 1,129 tests green, **67** + 82 acceptance checks green, `ci.sh` green in debug
 and release, zero warnings.
+
+## 2026-11-20 — Sweeping the drop-on-failure shape through Sources
+
+The eval loader's `else { continue }` was worth looking for elsewhere. 129 in
+`Sources/`, most of them ordinary loop control — a bounds check in
+`Parser.swift`, a non-polymer entity skipped while counting chains. Two were
+load-bearing.
+
+### A default GAWP cannot parse disappears
+
+```swift
+guard let parsed = try? Canon.parse(line) else { continue }
+```
+
+These are the default statements **GAWP generates for itself** on load —
+`colour the protein in light grey` and the rest. A typo in one makes it vanish
+instead of failing, so the figure comes out missing its colour with no error.
+
+`LoadDefaultsTests.defaultsAreGrammatical` already guarded this, and well: it
+parses every default line and asserts it round-trips. But it called
+`Defaults.scriptLines(chainCount:isPredicted:)` — **two of three arguments.**
+`ExecuteScript` passes a third, `subject`, from
+`LoadDefaults.polymerSubject(s)`, which returns `"the nucleic acid"` for a
+nucleic-acid structure. So the lines a 1BNA-shaped file actually produces were
+never parsed by the test.
+
+Both subjects parse, so there was no latent bug — but the dimension is now
+covered, with `#expect(checked >= 12)` so the loop cannot pass vacuously.
+
+### `>= 4` against eleven committed fixtures
+
+`Grounding.fromFixtures` reads the directory with
+`(try? fm.contentsOfDirectory(…)) ?? []` and skips an unparseable file with
+`else { continue }`. **Both silent.** A renamed directory or a corrupted
+fixture shrinks the corpus without saying so.
+
+`GroundedTests` did guard it — `#expect(all.count >= 4)` — but eleven are
+committed, so **seven could have disappeared** with the test still green. The
+floor is now the measured count: `gawp-cli grounded` prints `structures 11`,
+so the assertion is `>= 11`, a floor rather than an equality so adding a
+fixture does not fail the suite while losing one does.
+
+**Watched to fail:** hiding `1bna.cif` gives
+`only 10 fixtures described; 11 are committed`.
+
+A floor set well below the real number is the same defect as a pattern any
+success prints — it passes while most of the thing it guards is gone. This one
+had been correct when written, against four fixtures.
+
+1,129 tests green, 67 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.

@@ -38,18 +38,43 @@ struct LoadDefaultsTests {
     /// script's back would make the figure differ from the script — the one
     /// thing this project cannot allow. Written as lines, a default is
     /// visible, overridable, and part of the record a reviewer receives.
-    @Test("every default line is a legal statement")
+    /// EVERY SUBJECT TOO, not just the defaulted one.
+    ///
+    /// This called `scriptLines(chainCount:isPredicted:)`, leaving `subject`
+    /// at its default `"the protein"`. `ExecuteScript` passes a third
+    /// argument — `LoadDefaults.polymerSubject(s)`, which returns
+    /// `"the nucleic acid"` for a nucleic-acid structure — so the lines a
+    /// 1BNA-shaped file actually produces were never parsed here.
+    ///
+    /// That matters because `ExecuteScript` drops a default it cannot parse:
+    /// `guard let parsed = try? Canon.parse(line) else { continue }`. A
+    /// subject that produced an unparseable line would make the default
+    /// silently vanish rather than fail, so this test is the only thing
+    /// standing between a typo in a default and a figure quietly missing its
+    /// colour.
+    @Test("every default line is a legal statement, for every subject")
     func defaultsAreGrammatical() throws {
-        for predicted in [true, false] {
-            for n in [1, 2, 10] {
-                for line in Defaults.scriptLines(chainCount: n,
-                                                 isPredicted: predicted) {
-                    let parsed = try Canon.parse(line)
-                    #expect(parsed.render() == line,
-                            "\(line) → \(parsed.render())")
+        // The two values `LoadDefaults.polymerSubject` can return.
+        let subjects = ["the protein", "the nucleic acid"]
+        var checked = 0
+        for subject in subjects {
+            for predicted in [true, false] {
+                for n in [1, 2, 10] {
+                    for line in Defaults.scriptLines(chainCount: n,
+                                                     isPredicted: predicted,
+                                                     subject: subject) {
+                        let parsed = try Canon.parse(line)
+                        #expect(parsed.render() == line,
+                                "\(line) → \(parsed.render())")
+                        checked += 1
+                    }
                 }
             }
         }
+        // A VACUOUS LOOP IS NOT A PASS. If `scriptLines` ever returned
+        // nothing for every combination, the assertions above would never run
+        // and this test would report success having checked nothing.
+        #expect(checked >= 12, "only \(checked) default lines were parsed")
     }
 
     /// **A grey cannot be named from `Palette.all`.** It holds the twelve
