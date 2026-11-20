@@ -11426,3 +11426,38 @@ five names would have been quicker.
 
 1,129 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
 release.
+
+## 2026-11-20 — Nine files holding one version number by hand
+
+Eight specification documents open with `… — Specification v0.1`; four modules
+pin `specVersion` to the literal `"0.1"`. They agree. **Nothing linked them.**
+
+This is `GateThresholdTests`' shape again — a documented claim with no link to
+the code that implements it — but with a worse ratio: threshold drift needed
+one number to move, and this needs **nine files kept in step by hand.**
+
+It matters more than a version string usually would, because §7 makes the stamp
+*part of the file format*. Every exported figure carries `spec 0.1` and
+`gawp-cli` prints it in its banner, so a mismatch means figures stamped with a
+version the specification does not describe — and the figure is the artefact
+that outlives the session. The stamp is the only thing telling a reader six
+months later which grammar produced what they are looking at.
+
+Two tests, both **watched to fail** by bumping `STYLE.md` alone to v0.2:
+
+```
+documents disagreeing with specVersion: ["STYLE.md: v0.2 vs code 0.1"]
+specifications declare 2 versions: ["0.1": [GRAMMAR, RENDERER, ANNOTATION, …]]
+```
+
+The second exists because inter-document drift is the likelier failure, and
+without it one bumped document would show as a single mismatch rather than
+naming the odd one out against seven agreeing peers.
+
+The eight are listed explicitly rather than globbed: `BENCHMARKS`, `BUILD`,
+`README`, `CLAUDE` and `RELEASE_REVIEW` are not specifications and carry no
+version heading. A new specification has to be added to the list, which is the
+moment someone should notice it needs a version too.
+
+1,132 tests green, 68 + 82 acceptance checks green, `ci.sh` green in debug and
+release, zero warnings.
