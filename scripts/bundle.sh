@@ -43,6 +43,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSRequiresAquaSystemAppearance</key><false/>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
+  <!-- EVERY App Store UPLOAD ASKS THIS, AND IT IS ANSWERABLE IN ADVANCE.
+       Without the key, App Store Connect blocks each build on an export
+       compliance questionnaire that has to be answered by hand before the
+       build can be submitted — a manual step on every upload, including every
+       TestFlight build a tester is waiting for.
+
+       `false` is the truthful answer, and it is truthful for a specific
+       reason rather than by default: GAWP has NO network entitlement at all,
+       so it cannot make a connection to encrypt. It uses no cryptography of
+       its own. There is nothing here that is exempt — there is nothing
+       here. -->
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
   <key>NSHumanReadableCopyright</key><string>GAWP. Figures you can regenerate.</string>
   <!-- DOCUMENT TYPES, so a structure or a script opens in GAWP.
        The structures are VIEWER role, not Editor: GAWP never writes a

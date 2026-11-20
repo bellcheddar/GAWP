@@ -129,6 +129,36 @@ struct DeclaredFormatTests {
                 "the icon copy is unconditional; a missing file would pass")
     }
 
+    /// THE EXPORT COMPLIANCE ANSWER IS IN THE BUNDLE, not in a form.
+    ///
+    /// Without `ITSAppUsesNonExemptEncryption`, App Store Connect blocks every
+    /// build on an export compliance questionnaire that must be answered by
+    /// hand before it can be submitted — including every TestFlight build a
+    /// tester is waiting on.
+    ///
+    /// `false` is truthful here for a specific reason rather than by default:
+    /// GAWP has **no network entitlement at all**, so it cannot open a
+    /// connection to encrypt, and it uses no cryptography of its own. Nothing
+    /// here is exempt; there is nothing here.
+    ///
+    /// Asserted together with the absence of the network entitlement, because
+    /// the declaration is only true while that stays absent. If GAWP ever
+    /// gains network access, this test should fail and make someone answer
+    /// the question again rather than let a stale `false` through.
+    @Test("the export compliance answer is declared and still true")
+    func exportComplianceDeclared() throws {
+        let script = try Self.text("scripts/bundle.sh")
+        #expect(script.contains("ITSAppUsesNonExemptEncryption"),
+                "every App Store upload will stop for a questionnaire")
+        #expect(script.contains("<key>ITSAppUsesNonExemptEncryption</key><false/>"),
+                "the declaration is present but not false")
+        let ents = try Self.text("resources/GAWP.entitlements")
+        #expect(!ents.contains("network.client"),
+                "GAWP has network access; the encryption answer needs revisiting")
+        #expect(!ents.contains("network.server"),
+                "GAWP serves on the network; revisit the encryption answer")
+    }
+
     /// AND THE APP HAS A WAY IN that is not the command line.
     ///
     /// The whole failure began with document types declared against an app

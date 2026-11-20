@@ -12851,3 +12851,47 @@ script line, and §1 would not allow an implicit camera move that left no trace.
 Checked before changing anything.
 
 1,168 tests green.
+
+### A quality sweep of every colour scheme, and the App Store answer that is answerable
+
+After the chain and element bugs, every remaining scheme was rendered and
+looked at rather than assumed:
+
+| scheme | verdict |
+|---|---|
+| chain | **was the pale step** — fixed |
+| element (CPK) | **was the pale step** — fixed |
+| secondary structure | correct: `Palette.colour(hue:)` defaults to `.base`, so red/yellow/cyan at full strength, 3-entry key |
+| B-factor | correct: viridis ramp, auto-scaled, units in the key, and 1UBQ's flexible C-terminal tail correctly reads high |
+| rainbow | correct, and smooth since this morning's 64-step ramp |
+
+Only the two schemes that indexed the palette **by hand** were wrong, which is
+the whole argument for `PaletteSlots.hue` deriving the slot from the layout.
+
+The verbs were swept the same way. `spin`, `compute` and the §3 decorations all
+report loudly when they do nothing — *"not applied — a still figure cannot
+spin"*, *"NOT RUN — v1 computes SASA…"* — so the silent no-op class is already
+closed there. `annotate` resolves its residues under author numbering and
+freezes a provenance binding, as designed.
+
+### `ITSAppUsesNonExemptEncryption`
+
+Declared `false`. Without it App Store Connect blocks **every** build on an
+export-compliance questionnaire answered by hand — including every TestFlight
+build a tester is waiting on.
+
+`false` is truthful here for a specific reason rather than by default: GAWP has
+**no network entitlement at all**, so it cannot open a connection to encrypt,
+and uses no cryptography of its own. Nothing here is exempt; there is nothing
+here.
+
+The test asserts the declaration **together with** the absence of the network
+entitlement. A stale `false` after GAWP gained network access would be a false
+statement to Apple, so the guard fails in that case and makes someone answer
+the question again.
+
+### Performance on a real structure
+
+6VXX, the SARS-CoV-2 spike trimer, 23,694 atoms: **59.5 fps**, GPU 0.22 ms
+median against §2's 8.3 ms budget. The arc-spline cartoon costs nothing
+measurable over the old one.

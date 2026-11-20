@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,168 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,169 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an
@@ -907,6 +907,18 @@ screen's, and an empty viewport now says what to do with it instead of showing
 a bare ground that reads as a broken app.
 
 Six guards hold these, each proved failable by breaking it on purpose.
+
+**Also prepared, since it is answerable in advance:**
+
+`ITSAppUsesNonExemptEncryption` is declared `false` in the Info.plist. Without
+it, App Store Connect blocks **every** build on an export-compliance
+questionnaire that has to be answered by hand before submission — including
+every TestFlight build a tester is waiting on. `false` is truthful here for a
+specific reason rather than by default: GAWP has no network entitlement at all,
+so it cannot open a connection to encrypt, and it uses no cryptography of its
+own. A test asserts the declaration **together with** the absence of the
+network entitlement, so that gaining network access fails the test and makes
+someone answer the question again rather than letting a stale `false` through.
 
 **What still needs Marc, and cannot be done without him:**
 
