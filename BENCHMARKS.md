@@ -10556,3 +10556,57 @@ at 0.7 s that was reporting **8 passed, 52 failed** — run from `/tmp`, it foun
 no fixtures and failed fast. And `constrain 200` timed at 0.1 s, which is where
 the whole investigation nearly stopped. Each one looked like good news. **A
 measurement that confirms what you hoped is the one to re-run.**
+
+## 2026-11-19 — The last five audit patterns, and proving they can fail
+
+The sweep earlier today flagged thirteen checks whose patterns were too
+generic; I tightened five and left the rest. Here are the remaining five that
+genuinely could not fail for the reason they existed.
+
+| task | was | why it could not fail | now |
+|---|---|---|---|
+| 4.3 | `contour` | every density report prints the word | `contour 1.5 sigma = 0.400` |
+| 4.5 | `sigma` | **printed in the FIRST line regardless** | `at −3 sigma in red` |
+| 4.11 | `3.5` | matched any number containing it, including a distance in the bond list below | `donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120°` |
+| 4.12 | `settle` | could not tell a settled frame from a line reporting ZERO samples | `settle    20 samples` |
+| 1.13 | `class` | matched the word anywhere in the report | `files.rcsb.org/download/{accession}.cif class local` |
+
+**4.5 is the clearest.** The check is named "signed paired contours" and
+`omit` opens with `omit 31 atoms omitted, sigma 0.032`. Delete BOTH contour
+lines from the output and one line still matches `sigma` — measured, not
+argued. The check passed without ever reaching the thing it is named for. The
+negative lobe is now the assertion, because a single contour would satisfy the
+positive one on its own.
+
+#### Extracted, not transcribed
+
+Twice today I wrote an audit pattern from what the output OUGHT to say and was
+wrong. These five contain `−` (U+2212, not a hyphen), `≤`, `≥`, `···`, `–`,
+`Å` and `°`, so instead of retyping them I ran each command and **sliced the
+patterns out of its real stdout+stderr**, then wrote them into the scripts from
+that capture. The failure mode is removed structurally rather than by being
+more careful.
+
+One honest detour: my first extraction read only `stdout` and found nothing,
+because the reports go to **stderr** and only `wrote …` goes to stdout. For a
+few minutes I thought the tool was suppressing its own report when not on a
+TTY. It was my script.
+
+#### And then proving they fail
+
+A passing check is not evidence of a live assertion — that is the whole lesson
+of the `wrote` pattern. So each new pattern was perturbed by one character in a
+scratch copy (`0.400`→`0.401`, `in red`→`in blue`, `3.5`→`3.6`, `20`→`21`
+samples, `class local`→`class remote`) and the audits re-run:
+
+```
+  4.3   ✘ volumes: density and a contour
+  4.5   ✘ difference map: signed paired contours
+  4.11  ✘ measurement criteria in the frozen record
+  4.12  ✘ tier B accumulation settles
+  78 passed, 4 failed          1.13  ✘ … 62 passed, 1 failed
+```
+
+All five fail when the expected value moves. **Ten of the thirteen flagged
+checks are now load-bearing, and five of those have been watched to fail.**
+63 + 82 checks green, `ci.sh` green.

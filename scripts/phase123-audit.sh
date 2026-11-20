@@ -233,7 +233,10 @@ check 1.12 "a .pml script converts to canonical GAWP" \
 check 1.13 "air-gap blocks a cache miss" "nothing was sent" \
   $G fetch rcsb 7XYZ --air-gap
 # And the ledger records the attempt rather than swallowing it.
-check 1.13 "the egress ledger records the class" "class" \
+# `class` matched the word anywhere in the report. §9.3 makes the ledger the
+# record of what MAY leave the machine, so the check asserts the whole entry:
+# the URL template and the class together.
+check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{accession}.cif class local" \
   $G fetch rcsb 1ubq --air-gap
 
 # 1.14 — the automaton accepts every corpus statement.

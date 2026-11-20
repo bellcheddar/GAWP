@@ -121,13 +121,20 @@ S
 check 4.2 "marching cubes emits vector geometry" "surface facets" \
   $G run "$T/surf.gawp" --export nature-single --out "$T/4_2.pdf"
 
-check 4.3 "volumes: density and a contour" "contour" \
+# `contour` is the word the report always prints. The real assertion is the
+# SIGMA-TO-ABSOLUTE conversion with its figure: a map that failed to load, or
+# loaded with the wrong scale, cannot print this number.
+check 4.3 "volumes: density and a contour" "contour 1.5 sigma = 0.400" \
   $G density fixtures/cif/1crn.cif "$T/4_3.png"
 
 check 4.4 "MTZ: FWT/PHWT detected and recorded" "FWT/PHWT" \
   $G mtz fixtures/maps/synthetic.mtz
 
-check 4.5 "difference map: signed paired contours" "sigma" \
+# `sigma` appeared in the FIRST line of the report regardless — `omit 31
+# atoms omitted, sigma 0.032` — so the check passed without ever reaching the
+# paired contours it is named for. The NEGATIVE lobe is the load-bearing half:
+# a single contour would satisfy the positive one on its own.
+check 4.5 "difference map: signed paired contours" "at −3 sigma in red" \
   $G omit fixtures/cif/1atp.cif "$T/4_5.png"
 
 check 4.6 "residues not well supported by density" "well supported" \
@@ -161,7 +168,10 @@ check 4.10 "ribbon: click wired" \
 check 4.10 "ribbon: drag wired" \
   "onGesture(.drag(" grep -o "onGesture(.drag(" Sources/GAWPApp/GAWPApp.swift
 
-check 4.11 "measurement criteria in the frozen record" "3.5" \
+# `3.5` matched any number containing it, anywhere — including a distance in
+# the bond list below. The criteria themselves are what the check claims, so
+# it now asserts the whole clause: cutoff, angle, and the units of both.
+check 4.11 "measurement criteria in the frozen record" "donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120°" \
   $G measure fixtures/cif/1atp.cif hbonds "the ligand" "the protein"
 
 cat > "$T/settle.gawp" <<'S'
@@ -169,7 +179,9 @@ load 1ubq
 show the protein as spheres
 export at 1200x900 as png
 S
-check 4.12 "tier B accumulation settles" "settle" \
+# `settle` matched the word, so the check could not tell a settled frame from
+# a line reporting ZERO samples. The count is the claim.
+check 4.12 "tier B accumulation settles" "settle    20 samples" \
   $G run "$T/settle.gawp" --export nature-single --out "$T/4_12.png"
 
 check 4.13 "tier C path traced" "bounces" \
