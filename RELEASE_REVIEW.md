@@ -480,6 +480,61 @@ test reads `allCases`. **A guard with its own copy of what it guards drifts
 the moment that changes**, which is the reason `PublicVocabulary` exists and
 the reasoning was in a comment I had read twice the same day.
 
+### Closed, 2026-11-19 (last): the 65 acceptance criteria, each accounted for
+
+A stop-hook prompt pointed at a real number — **26 of BUILD.md's 65 task
+acceptances were named in no audit script** — and I had reported that as 26
+unverified. It was not, and the distinction is worth stating because it
+changes what the number means.
+
+An audit check runs the binary on every CI pass and asserts against its
+OUTPUT. It is the right instrument for behaviour. It is the wrong one for a
+GPU timing on this host, which is measured once and recorded. So:
+
+**Met, verified, now also audited (6).** 2.4 (17.4 B/atom against ≤20), 2.9
+(palette lightness spread ≤5e-5 against each step's target), 2.10 (two
+structures sharing `0.0…60.0 [frozen]`), 2.11 (`putty`/`sausage` → `worm`),
+1.15 (`--help` on all 29 subcommands) and 2.13.
+
+**Met and verified by a test, correctly not an audit check (6).** 2.7 —
+`PickingTests` has "picking stays exact at two million atoms", which passes.
+2.8 — now instrumented: `UniformSwapTests` asserts the colour and position
+`MTLBuffer`s are the SAME OBJECTS across two colour writes and the resident
+byte count does not grow, which is what "a uniform swap, no re-upload" means.
+1.10, 3.10 ("no state change without a script line" — `CommandLayerTests` has
+it by name), 3.11 and 3.12 (`StampTests` asserts §7's format exactly).
+
+**Met and recorded in `BENCHMARKS.md` with budgets (4).** 2.5 (the capsid's
+60× instancing: 0.6 MB instanced against 34.8 MB duplicated), 2.16 (every
+`RENDERER.md` §9 line), 3.7 and 3.8. Re-running a GPU benchmark in every CI
+pass would be slow and flaky, and "measured on this host" is the criterion as
+written.
+
+**Cannot run on this host (4).** 2.6, 2.12, 2.14, 2.15 — all need the
+viewport, and the display is asleep: `--frametest` detects that and says so
+rather than reporting a false pass. **These four are genuinely unverified by
+me**, and they are the GUI criteria a reviewer should exercise by hand.
+
+**Yours (3).** 3.3, 3.4, 3.6 sit behind G3, which you have passing; 3.9's
+criterion ("≤1 point, else keep bf16") is measured at 1.15 and LLM.md §14
+already records the answer the criterion gives.
+
+#### One was genuinely unmet, and is now fixed
+
+2.13 — "50% surface over cartoon correct, not approximate". The surface and
+the cartoon both claimed one mesh slot, so the surface EVICTED the cartoon and
+the transparency blended over nothing: `0 pixels blended`, with a solid
+surface in the figure whether `50%` was written or not. Now 157,349 pixels,
+the cartoon intact beneath it, and a surface-only script still taking the
+cheap single-slot path.
+
+#### What I would tell a reviewer about the number
+
+**20 of 65 are still absent from the audit scripts, and that is correct for
+16 of them** — a test or a recorded measurement is the right instrument.
+Four, the GUI ones, are the real gap, and no amount of headless work closes
+it.
+
 ## 5b. The v1.1 scope question, narrowed
 
 One of the three decisions this review hands to Marc is "what goes in v1.1".

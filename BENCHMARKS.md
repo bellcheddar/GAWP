@@ -10191,3 +10191,48 @@ over source text is a bad tool for a 200-line move, and I had already used it
 successfully forty times today, which is exactly why I reached for it again.
 
 1,110 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.
+
+## 2026-11-19 — The 65 acceptance criteria, each accounted for
+
+A stop-hook prompt pointed at a real number — 26 of BUILD.md's 65 task
+acceptances named in no audit script — and I had reported it as 26 *unverified*.
+It was not, and the distinction changes what the number means.
+
+An audit check runs the binary on every CI pass and asserts against its
+OUTPUT. That is the right instrument for behaviour and the wrong one for a GPU
+timing, which is measured once on this host and recorded. Going through all of
+them:
+
+- **6 met, verified, now audited** — 2.4, 2.9, 2.10, 2.11, 1.15, 2.13.
+- **6 met and verified by a test, correctly not an audit check** — 2.7
+  (`PickingTests`: "picking stays exact at two million atoms", passing), 2.8,
+  1.10, 3.10 (`CommandLayerTests` has "no state change without a script line"
+  by name), 3.11, 3.12.
+- **4 met and recorded in BENCHMARKS.md with budgets** — 2.5, 2.16, 3.7, 3.8.
+- **4 cannot run on this host** — 2.6, 2.12, 2.14, 2.15 all need the viewport,
+  and the display is asleep. `--frametest` says so rather than reporting a
+  false pass. **These four are genuinely unverified by me.**
+- **3 behind G3 or already decided** — 3.3, 3.4, 3.6; and 3.9, whose criterion
+  ("≤1 point, else keep bf16") measured 1.15, so the criterion itself gives the
+  answer LLM.md §14 records.
+- **1 genuinely unmet**: 2.13, fixed in the previous entry.
+
+#### 2.8 said "(instrumented)" and nothing instrumented it
+
+The claim is that `colour by` does not re-upload geometry. `UniformSwapTests`
+now asserts the colour and position `MTLBuffer`s are the **same objects**
+across two colour writes, and that `residentBytes` does not grow — with a
+check that the values really changed, so the test cannot pass on a no-op.
+
+**A colour change that quietly reallocated would look perfect in every
+figure.** The pixels would be right; 2M atoms would stutter. That is precisely
+the class of claim that needs measuring rather than reading, and the word
+"(instrumented)" in the criterion was asking for exactly this.
+
+#### What the number actually says
+
+20 of 65 remain absent from the audit scripts, and **that is correct for 16 of
+them.** Four — the GUI criteria — are the real gap, and no amount of headless
+work closes it: they need the viewport and a person looking at it.
+
+1,111 tests green; `ci.sh` green; 82 Phase 4 and 63 Phase 1–3 checks.
