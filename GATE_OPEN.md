@@ -1,4 +1,32 @@
-# GATE: G4 (publish) — notarization RESOLVED, App Store still open
+# GATE: G4 (publish) — one command needed, App Store still open
+
+> ## NEW, 2026-11-21 13:40: the app does not start on this machine
+>
+> The notarized artefact is sound and **this host cannot launch it**. Its main
+> thread blocks in `_libsecinit_appsandbox` and never reaches `main`, so there
+> is no window and no output. Proved not to be the bundle's fault: three
+> copies byte-identical apart from `CFBundleIdentifier`, ad-hoc signed the
+> same way, gave `com.mdeller.gawp` stuck in the sandbox initialiser and both
+> `app.gawp.viewer` and `com.mdeller.gawptest1` at `NSApplicationMain`. The
+> per-user `secinitd` takes the connection from a `com.mdeller.gawp` process
+> and never answers it, while starting every other sandboxed app normally.
+>
+> **The one command, which this session is not permitted to run:**
+>
+> ```
+> launchctl kickstart -k user/$UID/com.apple.secinitd
+> ```
+>
+> Logging out and back in does the same thing. `gui/$UID` is the wrong domain
+> and answers *"Could not find service"*; `launchctl list` puts the agent in
+> the user domain. I could not test that the restart fixes it, because I am
+> blocked from restarting the daemon, so this is the indicated remedy and not
+> a verified one.
+>
+> Afterwards, `./scripts/launch-check.sh` answers it in one line. Until it
+> passes, **`build/dist/GAWP-0.1-1-notarized.zip` must not go to a tester**,
+> even though the bytes are very likely fine on any other machine: nobody has
+> seen the program start.
 
 **Opened:** 2026-11-21
 **Asked for:** "add the app at app store connect for me and provide full
