@@ -1061,6 +1061,33 @@ public enum SceneRenderer {
             // still a break, so a restricted ribbon stops where the selection
             // does rather than bridging across it.
             var ribbonResidues: Set<Int>? = styledResidues
+            // **`hide` DID NOTHING TO A CARTOON, INCLUDING `hide everything`.**
+            //
+            // This ran only under `restrictTo`/`excluding` — the transparency
+            // split's own narrowing — so a plain `hide` left every residue in
+            // the ribbon. On 1BNA, `hide residues from 5 to 24` reported
+            // "→ 407 atoms" and the figure still drew 178 samples and all 24
+            // bases; `hide everything` reported "→ 566 atoms" and drew the
+            // whole duplex. A failed `hide` is the worst statement to drop in
+            // silence — the comment two hundred lines up says exactly that —
+            // and this was not even a failed hide, it was one that reported
+            // the right count and then had no effect on the only thing in the
+            // picture.
+            //
+            // **`inFigure`, NOT `visible`.** By this point `visible` means
+            // "draw an atom impostor", and the surface pass above has already
+            // cleared it for every atom under a surface. Reading it here
+            // would delete the cartoon from the commonest two-layer figure
+            // there is — a transparent surface over a ribbon. `inFigure` is
+            // the snapshot taken after the hides and before any style pass,
+            // which is the one point where the array means "in the picture".
+            var keep: Set<Int> = []
+            for i in 0..<total where inFigure[i] {
+                let r = Int(structure.atoms.residueIndex[i])
+                if r >= 0 { keep.insert(r) }
+            }
+            ribbonResidues = styledResidues.map { keep.intersection($0) }
+                ?? keep
             if restrictTo != nil || excluding != nil {
                 var keep: Set<Int> = []
                 for i in 0..<total where visible[i] {

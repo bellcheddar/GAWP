@@ -14417,6 +14417,20 @@ change — but it changes what every existing figure draws, on a day whose CI is
 green for a different reason, so it is written down here rather than slipped in
 beside an unrelated fix.
 
+**Then fixed, in its own commit, which is what that paragraph said should
+happen.** It was worse than the first measurement showed: `hide everything`
+left the complete duplex drawn — 178 samples, 24 bases, in a figure whose
+script says to empty it. The fix is one array, and *which* array is the whole
+of it. `visible` means "draw an atom impostor for this" by the time the ribbon
+is built, and the surface pass has already cleared it for every atom under a
+surface — so reading `visible` would have deleted the cartoon from a
+transparent-surface-over-ribbon figure, the idiom task 2.13 exists to support.
+`inFigure`, the snapshot taken after the hides and before any style pass, is
+the only array that means "in the picture", and it was already there, written
+for the camera for exactly this reason. Both new guards fail against the old
+code, and the surface guard fails against the lazy fix, so the test cannot be
+satisfied by either mistake.
+
 ### Twelfth
 
 `+` inside `#expect`, again, while writing the rim-count assertion. The memory
