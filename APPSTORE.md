@@ -291,7 +291,11 @@ and the store asks for the application.
 | 4 | surface by hydrophobicity | **taken**, with a caveat below |
 | 5 | predicted structure by pLDDT | **taken** |
 | 6 | the export panel | **does not exist** — see below |
-| 7 | a vector PDF in Preview | needs Preview driven |
+| 7 | a vector PDF in Preview | **not achievable here** — see below |
+
+**Submittable today: 1, 2, 3 and 5.** Apple wants at least one and allows
+ten, so four is enough to submit; 4 carries the surface caveat below, 6
+describes a panel that is not there, and 7 cannot be sized.
 
 **Shot 6 describes a panel the app does not have.** The plan said "the export
 panel with Nature single column selected, showing the resolved width and dpi".
@@ -312,8 +316,18 @@ to the app before submitting, or ship one preset and say so in the listing.
 Either way shot 6 needs replacing, and the save sheet is not worth a
 screenshot.
 
-Shot 7 is a different application's window, which `shots.sh` could capture if
-Preview is opened with a PDF some other way.
+**Shot 7 cannot be sized.** `shots.sh` captures any application's window, and
+Preview opens the PDF perfectly well — `gawp-cli` reports *"9599 cartoon
+facets, legend text · raster: none — this figure is entirely vector"*, which
+is exactly the claim the shot was meant to make. What cannot be done is
+setting Preview's window to 1440x900: it comes up at 708x404 points, and
+`tell application "Preview" to set bounds of front window` returns success
+and changes nothing, which is Automation being declined without saying so.
+Resampling 1416x808 up to 2880x1800 would distort, and the store takes four
+sizes and nothing else.
+
+Routes, if the shot is wanted: grant Automation (or Accessibility) to the
+terminal and the AppleScript will work, or take this one by hand.
 
 **Shot 4 should not be submitted as it stands.** The app raymarches its
 surface and the raymarched path carries one colour, so the picture is a grey
