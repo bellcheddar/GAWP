@@ -73,7 +73,7 @@ one is unchanged and is in its own section below.
 
 ---
 
-## The agreement, if it is the blocker## The agreement, if it is the blocker
+## The agreement, if it was ever the blocker
 
 **The Apple Developer Program License Agreement is unsigned.** Nothing below
 can happen until it is. It gates notarization (already known), the
@@ -92,6 +92,98 @@ Tell me when it shows as signed and I will carry on.
 **If the app will ever be paid or carry a purchase**, the Paid Applications
 Agreement is separate and needs banking and tax details, which are yours to
 enter and which I will not handle. A free app needs only the agreement above.
+
+---
+
+## 2026-11-21: the API access is real, and I looked in the wrong places
+
+Marc: *"Pfamie, BOFFIN, PhoneFold, HAWKER all had API access."* Correct, and I
+had just told him no key existed. What I searched was
+`~/Documents/Vibe_Coding` and altool's conventional key directories
+(`~/.appstoreconnect/private_keys` and friends). What I did not search was the
+skill folder, which is exactly where he said to look.
+
+### What those projects actually have
+
+`HAWKER/Tools/upload.sh` and `HAWKER/Tools/asc_api.py` are built around an App
+Store Connect API key, read from the environment and never inlined:
+
+```
+set -a; source ~/.claude/skills/marcs-vibe-coding/credentials.env; set +a
+→ APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH
+```
+
+HAWKER is a **macOS App Store app on the same team as GAWP** (SYNV8TWB5Z),
+signed with Apple Distribution and 3rd Party Mac Developer Installer against a
+`HAWKER macOS App Store` profile. So this exact route has been walked before on
+this machine, which is the most useful fact in this file.
+
+### The one thing still missing is that credentials file
+
+Neither `~/.claude/skills/marcs-vibe-coding/credentials.env` nor the synced copy
+exists here, and there is no `.p8` anywhere under the home directory at depth 3
+or under either `Vibe_Coding` root. The tooling and the convention are both
+present; the secret is not.
+
+**That is the whole ask now.** Either restore the file, or give me the values
+as environment variables in the session:
+
+```
+export APPLE_TEAM_ID=SYNV8TWB5Z
+export ASC_KEY_ID=…
+export ASC_ISSUER_ID=…
+export ASC_KEY_PATH=/path/to/AuthKey_….p8
+```
+
+### Two things his own code already settled
+
+**The app record cannot be automated, and `upload.sh` says so in a comment:**
+
+> Requires the App Store Connect app record to exist. That is the one step
+> Apple's API forbids (POST /v1/apps returns 403 FORBIDDEN_ERROR), so it is
+> created by hand once.
+
+and, on why:
+
+> The App Store name is globally unique and may be taken, which is why this
+> step cannot be automated.
+
+I reached the same conclusion independently from Apple's forums and a GitHub
+issue, which is reassuring but means I spent a search establishing something
+already written down in his own repository.
+
+**`asc_api.py` only touches `v1/apps`**, read-only status. Bundle IDs,
+certificates and profiles are not in it, so that part is still to write.
+
+### The two App Store certificates are gone from this keychain
+
+```
+security find-identity -v  →  1 valid identity
+                              Developer ID Application: Marc Deller (SYNV8TWB5Z)
+Apple Distribution certificates:        0
+3rd Party Mac Developer certificates:   0
+```
+
+HAWKER's export options reference both, so they existed once. They expire after
+a year. They need recreating, and `scripts/make-csr.sh` has already produced
+the two requests they need.
+
+### What I can do the moment the credentials are back
+
+1. Register `app.gawp.viewer` (`POST /v1/bundleIds`).
+2. Create both certificates from the CSRs already generated.
+3. Create the Mac App Store provisioning profile.
+4. Export, package and upload the build.
+
+Only the app record stays manual, and `APPSTORE.md` has every field drafted so
+it is paste-and-go.
+
+### One thing worth deciding first
+
+HAWKER uses `com.mdeller.hawker`. GAWP's built bundle says `app.gawp.viewer`.
+Both are fine, but a registered App ID cannot be deleted, so if you want the
+portfolio consistent as `com.mdeller.gawp` that choice is cheaper now than
+ever again.
 
 ---
 
