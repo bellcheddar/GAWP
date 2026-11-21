@@ -44,7 +44,29 @@ struct ModelHonestyTests {
         // 2RH1 has unobserved stretches and a great deal of bench chemistry.
         #expect((summary.counts[.unobserved] ?? 0) > 40,
                 "\(summary.counts[.unobserved] ?? 0) unobserved")
-        #expect((summary.counts[.crystallisationAdditive] ?? 0) > 40)
+        // NINE, not forty-plus. This was `> 40` and most of those were
+        // WATERS: `HOH` was on the additive list until 2026-11-20, so every
+        // ordered water in every structure carried the `dotted` texture that
+        // means "crystallisation chemistry, not a ligand of interest". Marc:
+        // *"the waters are not crystallization additives, they are
+        // structural, so should not be stippled."* What is left is 2RH1's
+        // actual bench chemistry.
+        let additives = summary.counts[.crystallisationAdditive] ?? 0
+        #expect(additives == 9, "\(additives) additives in 2RH1")
+
+        // AND NOT ONE OF THEM IS A WATER, which is the property the count
+        // above only implies. A list that drifted back would restore the
+        // forty and this is what would say why.
+        for flagged in flags where flags.contains(where: {
+            $0.flags.contains(.crystallisationAdditive)
+        }) {
+            let comp = rh1.residues[flagged.residueIndex].compID
+            guard flagged.flags.contains(.crystallisationAdditive) else {
+                continue
+            }
+            #expect(!["HOH", "DOD", "WAT"].contains(comp),
+                    "\(comp) is flagged as crystallisation chemistry")
+        }
 
         // 1CRN carries no solvent at all, so it raises no additive flag — the
         // same fact the grounded corpus generator found independently.

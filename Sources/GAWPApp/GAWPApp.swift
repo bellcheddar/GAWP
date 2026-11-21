@@ -498,7 +498,24 @@ struct ShellView: View {
         }
         .background(swiftUIColour(theme.chromeGround))
         .onAppear {
-            if let a = launchAccession { loadStructure(named: a) }
+            // `--open` TAKES A SCRIPT TOO, through the same dispatch a
+            // double-click uses. Two routes to "open this file" that
+            // disagreed about what a `.gawp` file is would be the divergence
+            // this app keeps finding one layer down.
+            if let a = launchAccession {
+                // Resolved the same way a typed `load` resolves it, so
+                // `--open demo` finds the script that ships in the bundle
+                // and `--open 1ubq` finds the structure. A path that is
+                // neither falls through to the structure reader, which says
+                // what went wrong.
+                let url = Self.locate(a)
+                    ?? URL(fileURLWithPath: (a as NSString).expandingTildeInPath)
+                if url.pathExtension.lowercased() == "gawp" {
+                    open(url)
+                } else {
+                    loadStructure(named: a)
+                }
+            }
             // A file double-clicked BEFORE the window existed is already
             // waiting here; without this it is silently dropped and the app
             // opens empty, which is the bug this whole path exists to fix.
@@ -780,7 +797,8 @@ struct ShellView: View {
         // An explicit path wins: a user who typed one means it, and silently
         // resolving it as an accession would open a DIFFERENT MOLECULE than
         // the one they named — the worst available failure for this app.
-        if name.contains("/") || name.hasSuffix(".cif") {
+        if name.contains("/") || name.hasSuffix(".cif")
+            || name.hasSuffix(".gawp") {
             let direct = URL(fileURLWithPath: (name as NSString)
                 .expandingTildeInPath)
             if fm.fileExists(atPath: direct.path) { return direct }
@@ -790,6 +808,14 @@ struct ShellView: View {
         roots.append(URL(fileURLWithPath: fm.currentDirectoryPath))
         let lower = name.lowercased()
         for root in roots {
+            // `.gawp` BEFORE `.cif`: the app owns the script format, and a
+            // name that matches both should open the script. Nothing in the
+            // fixtures is ambiguous today, which is exactly when to decide.
+            for sub in ["fixtures", "fixtures/cif", "fixtures/pdb", ""] {
+                let script = root.appendingPathComponent(sub)
+                    .appendingPathComponent("\(lower).gawp")
+                if fm.fileExists(atPath: script.path) { return script }
+            }
             for sub in ["fixtures/cif", "fixtures/pdb", "fixtures", ""] {
                 let u = root.appendingPathComponent(sub)
                     .appendingPathComponent("\(lower).cif")
@@ -836,11 +862,74 @@ struct ShellView: View {
     ///
     /// `AppSurfaceTests` names this invariant beside the load guard, and I
     /// had built all three routes around it before reading the sentence.
+    /// **The app declared itself the OWNER of `.gawp` and could not open
+    /// one.**
+    ///
+    /// `Info.plist` lists two document types: `.cif`/`.mmcif`/`.bcif` as
+    /// Viewer with rank Alternate, and `.gawp` as **Editor with rank
+    /// Owner** — the highest, which makes GAWP the default handler for its
+    /// own file format in the Finder. And every opened URL became
+    /// `load "<path>"`, so double-clicking a GAWP script handed it to the
+    /// structure reader and came back *"x.gawp could not be read"*.
+    ///
+    /// Claiming a file type is a promise to the operating system. This one
+    /// was made in the bundle and broken in the handler, and the only way to
+    /// see it was to double-click a script — which no test does and which I
+    /// had never done.
     private func open(_ url: URL) {
-        utterance = "load \"\(url.path)\""
-        compile()
-        run()
-        requests.toOpen = nil
+        defer { requests.toOpen = nil }
+        guard url.pathExtension.lowercased() == "gawp" else {
+            utterance = "load \"\(url.path)\""
+            compile()
+            run()
+            return
+        }
+        openScript(at: url)
+    }
+
+    /// Runs a `.gawp` file, statement by statement, as if typed.
+    ///
+    /// THROUGH `Script.parse`, which `gawp-cli run` already uses — §11's
+    /// file format has comments, indented continuation lines and frozen
+    /// `->` bindings, and a second reader of the same format would be the
+    /// duplication this project has paid for all day. The statements are
+    /// then submitted one at a time so each becomes a card: §3's panel is
+    /// the script, and a file that arrived without passing through the
+    /// command layer would be state with no lines behind it.
+    private func openScript(at url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            // SAID AT THE TERMINAL AS WELL AS IN THE BADGE. A sandboxed app
+            // reaches only its container and what the user picked, so a path
+            // passed on the command line is the case that fails most and the
+            // one where a badge nobody is looking at helps least.
+            let why = "script    \(url.lastPathComponent) could not be read "
+                    + "— a sandboxed app reaches only files you picked or "
+                    + "files inside it\n"
+            FileHandle.standardError.write(Data(why.utf8))
+            structureName = "\(url.lastPathComponent) could not be read"
+            return
+        }
+        guard let parsed = try? Script.parse(text) else {
+            // LOUD. A script that will not parse is not a structure to fall
+            // back on; saying which file and that it is a script is the
+            // difference between a bug report and a shrug.
+            structureName = "\(url.lastPathComponent) is not a valid "
+                + "GAWP script"
+            return
+        }
+        // SAID OUT LOUD, as `gawp-cli run` says it. Without this the only
+        // evidence a script had run at all was the picture, which is no
+        // evidence at a terminal and none in CI.
+        let note = "script    \(url.lastPathComponent) · "
+                 + "\(parsed.statements.count) statements\n"
+        FileHandle.standardError.write(Data(note.utf8))
+        for statement in parsed.statements {
+            utterance = statement.render()
+            compile()
+            run()
+        }
     }
 
     /// Runs one statement as if it had been typed.

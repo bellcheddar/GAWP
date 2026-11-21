@@ -207,6 +207,29 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
       exit 1; }
   done
   echo "defaults  the app opens a duplex as the CLI does"
+  # THE APP OWNS `.gawp` AND COULD NOT OPEN ONE.
+  #
+  # Info.plist declares `.gawp` as Editor with rank Owner — the highest,
+  # which makes GAWP the Finder's default handler for its own file format —
+  # and every opened URL became `load "<path>"`, so a double-clicked script
+  # went to the structure reader and came back "could not be read". Claiming
+  # a file type is a promise to the operating system, made in the bundle and
+  # broken in the handler.
+  echo "── app scripts ──"
+  timeout 60 ./build/GAWP.app/Contents/MacOS/GAWP --open demo --frametest 2 \
+    > /tmp/gawp-ci-appscript.log 2>&1 || true
+  grep -qE "^script    demo\.gawp · [0-9]+ statements" \
+    /tmp/gawp-ci-appscript.log || {
+      echo "the app did not run the demo script it ships"
+      grep -E "^(script|NO STRUCTURE)" /tmp/gawp-ci-appscript.log \
+        || echo "  (it said nothing at all)"
+      exit 1; }
+  # AND THE SCRIPT MUST HAVE DONE SOMETHING. A script that parses, runs and
+  # loads nothing would pass the line above while drawing an empty viewport.
+  grep -qE "frames [0-9]+ in .*, [1-9][0-9]* atoms" /tmp/gawp-ci-appscript.log \
+    || { echo "the demo script ran and left the viewport empty"
+         grep -E "frames|NO STRUCTURE" /tmp/gawp-ci-appscript.log; exit 1; }
+  echo "scripts   the app runs the .gawp it claims to own"
 else
   echo "── frames ── skipped: no window server (needs an Aqua session)"
 fi

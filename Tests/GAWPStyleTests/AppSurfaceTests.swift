@@ -854,7 +854,17 @@ struct StructureLoadingTests {
     @Test("launch behaviour is scheduled from onAppear")
     func launchWorkIsOnAppear() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        guard let appear = src.range(of: ".onAppear {\n            if let a = launchAccession")
+        // ANCHORED ON THE CODE, NOT ON ITS FORMATTING.
+        //
+        // This matched `.onAppear {` followed immediately by the
+        // `launchAccession` line, so adding a COMMENT between the two broke
+        // it — and the failure read "the block has moved or been renamed"
+        // when nothing had. A guard that a comment can break is a guard that
+        // will be weakened the next time it fires for the wrong reason.
+        guard let launch = src.range(of: "if let a = launchAccession"),
+              let appear = src.range(of: ".onAppear {",
+                                     options: .backwards,
+                                     range: src.startIndex..<launch.lowerBound)
         else {
             Issue.record("the launch onAppear block has moved or been renamed")
             return
@@ -949,6 +959,35 @@ struct ViewportLoadTests {
         let why = "\(declarations) declarations of the structure; "
                 + "the engine likely keeps its own copy"
         #expect(declarations == 1, "\(why)")
+    }
+
+    /// **The app declared itself the OWNER of `.gawp` and could not open one.**
+    ///
+    /// `Info.plist` lists two document types: structures as Viewer with rank
+    /// Alternate, and `.gawp` as **Editor with rank Owner** — the highest,
+    /// which makes GAWP the Finder's default handler for its own file
+    /// format. Every opened URL became `load "<path>"`, so a double-clicked
+    /// script went to the structure reader and came back *"could not be
+    /// read"*.
+    ///
+    /// Claiming a file type is a promise to the operating system. This one
+    /// was made in the bundle and broken in the handler, and the only way to
+    /// see it was to double-click a script, which no test does and which I
+    /// had never done.
+    @Test("the app opens the file format it claims to own")
+    func appOpensItsOwnScripts() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("openScript(at: url)"),
+                "every opened file still goes to the structure reader")
+        // THROUGH `Script.parse`, not a second reader of §11's format.
+        #expect(src.contains("Script.parse(text)"),
+                "the app parses the script format a second way")
+        // A sandboxed app reaches only its container and what the user
+        // picked, so a script a tester can open without writing one first
+        // has to ship inside the bundle.
+        let bundle = try AppSurfaceTests.code(at: "scripts/bundle.sh")
+        #expect(bundle.contains("fixtures/demo.gawp"),
+                "no script ships, so the format it owns cannot be tried")
     }
 
     /// **The app's export was a second-class figure.**

@@ -13420,6 +13420,53 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+## 2026-11-20 — Water is not crystallisation chemistry
+
+Marc, reading the first duplex render: *"the waters are not crystallization
+additives, they are structural, so should not be stippled."*
+
+I had reported the stippling as intentional and offered to change it, which
+was the wrong framing. It was not a judgement call about noise. **It was
+wrong**, and the distinction is precisely the one the model-honesty layer
+exists to make: glycerol and PEG are bench chemistry that got into the drop;
+an ordered water is **observed density**, modelled because it was seen. Often
+it is the subject — a water bridging a ligand to a kinase hinge is the
+interaction a paper is arguing about. The `dotted` texture says *"crystallisation
+chemistry, not a ligand of interest"*, which is the opposite of true for it.
+
+It also drowned what it annotated. 1BNA drew **80 stippled spheres** over a
+24-base duplex, and Marc read them as a rendering fault rather than as an
+annotation — the one thing an honesty texture must never be. 2RH1 goes from
+40-plus flags to the **9** that are actual bench chemistry.
+
+### Two lists documented as one, drifted in the direction of the bug
+
+`ModelHonesty.additives` says it is *"the same list the selection engine and
+the grounded corpus generator use"*. `SelectionEngine.additives` never
+contained water: it tests `HOH`/`DOD`/`WAT` separately, one line above its own
+use of the set. So the comment was false, the two had drifted, and **the drift
+was the defect** — the list that carried water was the one driving the
+texture.
+
+They are compared now. The comparison alone would not be enough: two lists
+agreeing that water is an additive would pass it, so water's absence is
+asserted in its own right, and so is the presence of the things that genuinely
+are bench chemistry — a fix that emptied the list would otherwise look like a
+fix.
+
+### And a guard that a comment could break
+
+`launchWorkIsOnAppear` anchored on `".onAppear {\n            if let a =
+launchAccession"` — the modifier and the line immediately after it. Adding a
+comment between the two broke the match, and it failed with *"the launch
+onAppear block has moved or been renamed"* when nothing had moved and nothing
+had been renamed.
+
+A guard that a comment can break is a guard that will be weakened the next
+time it fires for the wrong reason, because the reader will not believe it.
+It searches backwards from the code now, so the formatting between them does
+not matter.
+
 ### The app's export was a second-class figure
 
 Same operation, two more omissions found by comparing it against the CLI's

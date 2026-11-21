@@ -1,0 +1,6 @@
+# A figure in five lines, from the structures that ship inside the app.
+# Open it with ⌘O, or run `gawp-cli run fixtures/demo.gawp --export nature-single-column --out demo.png`.
+load 1bna
+hide water
+show the nucleic acid as cartoon
+colour by chain

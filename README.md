@@ -5,7 +5,7 @@ language for driving it and a small trained model that compiles English into
 that language.
 
 **Status:** all four `BUILD.md` phases complete. Over 1,100 tests green, plus
-82 Phase 4 and 72 Phase 1–3 acceptance checks that run the binary and assert
+82 Phase 4 and 73 Phase 1–3 acceptance checks that run the binary and assert
 against its output. Every `LLM.md` §6 gate passes. `BUILD.md` §6's G4 release
 review is open and awaits sign-off.
 

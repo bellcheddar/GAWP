@@ -116,6 +116,20 @@ if [ "$shipped" -lt 1 ]; then
   echo "error: no reference structures reached the bundle" >&2
   exit 1
 fi
+# THE DEMO SCRIPT, for the same reason the structures ship.
+#
+# The app declares itself the OWNER of `.gawp` in Info.plist — the highest
+# LaunchServices rank, which makes it the default handler for its own format
+# — and a sandboxed app reaches only its container and what the user picked.
+# So a script a tester can open without first writing one has to be inside
+# the bundle, or the claim to own the format is one they cannot exercise.
+if [ ! -f fixtures/demo.gawp ]; then
+  echo "error: fixtures/demo.gawp is missing; the bundle ships a demo" >&2
+  exit 1
+fi
+cp fixtures/demo.gawp "$APP/Contents/Resources/fixtures/"
+test -f "$APP/Contents/Resources/fixtures/demo.gawp" || {
+  echo "error: the demo script did not reach the bundle" >&2; exit 1; }
 
 # THE PRIVACY MANIFEST IS REQUIRED FOR THE APP STORE, and in GAWP's case it is
 # also just true: nothing collected, nothing tracked, no network entitlement.

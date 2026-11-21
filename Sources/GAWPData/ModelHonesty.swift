@@ -100,8 +100,31 @@ public enum ModelHonesty {
     /// Crystallisation chemistry. The same list the selection engine and the
     /// grounded corpus generator use, for the same reason: a figure in which
     /// "the ligand" means glycerol is a figure that misleads.
+    ///
+    /// **WATER IS NOT ON IT, and was.** `HOH`, `DOD` and `WAT` were here, so
+    /// every water in every figure rendered with the `dotted` texture that
+    /// means *"crystallisation chemistry, not a ligand of interest"*. Marc's
+    /// correction, 2026-11-20: *"the waters are not crystallization
+    /// additives, they are structural, so should not be stippled."*
+    ///
+    /// He is right, and the distinction is the one this layer exists to make.
+    /// Glycerol and PEG are bench chemistry that got into the drop; an
+    /// ordered water is **observed density**, modelled because it was seen,
+    /// and often the point of the figure — a water bridging a ligand to a
+    /// kinase hinge is the interaction being argued about. Stippling it says
+    /// the opposite of what is true.
+    ///
+    /// It also drowned the figure it was meant to annotate: 1BNA drew 80
+    /// stippled spheres over a 24-base duplex, and Marc read them as a
+    /// rendering fault rather than as an annotation — which is the one thing
+    /// an honesty texture must never be.
+    ///
+    /// `SelectionEngine.additives` never contained water: it tests for
+    /// `HOH`/`DOD`/`WAT` separately, one line above. The two lists were
+    /// documented as "the same list" and had already drifted, in the
+    /// direction of the bug. `AdditiveListTests` compares them now.
     public static let additives: Set<String> = [
-        "HOH", "DOD", "WAT", "GOL", "EDO", "PEG", "PG4", "PGE", "SO4", "PO4",
+        "GOL", "EDO", "PEG", "PG4", "PGE", "SO4", "PO4",
         "ACT", "ACY", "DMS", "MPD", "TRS", "EPE", "IMD", "CIT", "MES", "FMT",
         "NO3", "BU1", "BU2", "ACM", "MOH", "IPA", "TLA", "CL", "BR", "IOD",
         "NA", "K", "MG", "CA", "ZN", "UNX", "UNL",
