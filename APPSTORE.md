@@ -212,9 +212,13 @@ connection to encrypt.
 
 **Blocked twice over, and the second one is new.** See `GATE_OPEN.md`.
 
-1. `screencapture` is denied by Screen Recording (TCC). The app draws at 60
-   fps; the capture is the denied part, not the rendering. **This is now the
-   only thing in the way**, since route 3 below is ruled out.
+1. ~~`screencapture` is denied by Screen Recording (TCC).~~ **Granted, and
+   the shots are being taken.** `scripts/shots.sh <name> <script.gawp>` drives
+   the real application, sets its window to 1440x900 points, reads the frame
+   back to be sure it got it, captures that window alone with
+   `screencapture -o -l <id>` and asserts the result is 2880x1800. Each shot's
+   state is a `.gawp` script in `screenshots/scripts/`, so it can be re-run
+   and corrected rather than reproduced by hand.
 2. ~~The app does not start on this machine at all.~~ **Cleared, 14:05.** It
    hung in the sandbox initialiser under `com.mdeller.gawp` for about
    forty-five minutes and then stopped doing so, with no logout, no reboot,
@@ -276,6 +280,28 @@ render:
 
 The figures in `figures/` cannot stand in: they are renders from `gawp-cli`,
 and the store asks for the application.
+
+### Progress
+
+| # | shot | state |
+|---|------|-------|
+| 1 | 1ubq cartoon, rainbow, with the lines that made it | **taken** |
+| 2 | 1bna duplex, filled bases | script written |
+| 3 | 1bna duplex, base ladder | script written |
+| 4 | surface by hydrophobicity | script written |
+| 5 | predicted structure by pLDDT | script written |
+| 6 | the export panel | needs a click; no route yet |
+| 7 | a vector PDF in Preview | needs Preview driven |
+
+Shots 6 and 7 are the two that are not a `.gawp` script. 6 needs the export
+panel opened, which is a keystroke (⌘E) this session cannot send without
+Accessibility permission. 7 is a different application's window, which
+`shots.sh` could capture if Preview is opened with a PDF some other way.
+
+**Shot 1 already changed the product.** The first capture showed three
+content-free cards filling the lower third of the window, which is how the
+`ResultCard` body defect was found. That is an argument for taking
+screenshots early rather than at submission.
 
 ---
 
