@@ -641,8 +641,13 @@ struct ShellView: View {
                 structureName = "lasso: not built — click an atom to select, "
                     + "or type a selection"
             case .measure:
+                // `between … and …`, NOT `from … to …`. The first version
+                // of this line told the user a form the grammar refuses, so
+                // the one place the app volunteers syntax was the one place
+                // it was wrong — and a tester following it would have
+                // concluded `measure` does not work.
                 structureName = "measure: not built on the rail — type "
-                    + "`measure the distance from … to …`"
+                    + "`measure the distance between … and …`"
             default: break
             }
             return

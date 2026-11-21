@@ -13420,6 +13420,49 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+## 2026-11-20 — The one place the app suggests syntax, and it was wrong
+
+Writing `TESTING.md` — a tester's guide, for the build Marc wants people to
+try — turned up a defect written ten minutes earlier, by me.
+
+The rail's `measure` tool has no gesture behind it and says what to type
+instead:
+
+```
+measure: not built on the rail — type `measure the distance from … to …`
+```
+
+**`from … to …` does not parse.** The form is `between … and …`. So the one
+place in the app that volunteers a statement volunteered one the grammar
+refuses, and a tester following it would have concluded `measure` does not
+work at all.
+
+I had written the identical error into `TESTING.md` minutes before, from the
+same wrong memory. The guide and the code agreed, and both were wrong —
+**prose and code agreeing is not evidence when one was copied from the
+other.**
+
+The guard now parses every backticked statement in `GAWPApp.swift` and
+`TESTING.md` that begins with a verb, filling `…` with a noun. Two filters
+earned their place immediately:
+
+- `load \(first)` is a Swift interpolation, a statement only once the app has
+  run.
+- a backtick pair spanning a line break is a doc comment wrapping, and
+  matching it compares the grammar against someone's line width.
+
+Proved failable by putting `from … to …` back: *"TESTING.md suggests `measure
+the distance from … to …`, which does not parse."*
+
+### What the guide is for
+
+It states what is deliberately absent, so that nothing in it surprises a
+tester: `lasso` and `measure` on the rail, the artist styles, tier C tracing
+spheres only, `.xtc` trajectories, base-pair detection, and the absence of any
+network at all. And it says which bug matters most here — **a figure that is
+wrong rather than ugly**, because the project's whole claim is that the
+picture matches the script.
+
 ## 2026-11-20 — Notarization, approved and blocked one step short
 
 Marc approved notarization and named where to look for the credentials. The

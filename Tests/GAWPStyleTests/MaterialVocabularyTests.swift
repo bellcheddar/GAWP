@@ -56,3 +56,62 @@ struct MaterialVocabularyTests {
         #expect(frosted.specular < Material.waxy.specular, "\(sheen)")
     }
 }
+
+/// **Syntax the app volunteers must parse.**
+///
+/// The rail's `measure` tool has no gesture behind it and says what to type
+/// instead — and the first version said `measure the distance from … to …`,
+/// which the grammar refuses: the form is `between … and …`. The one place
+/// the app offers a statement was the one place it was wrong, and a tester
+/// following it would have concluded `measure` does not work.
+///
+/// The same error was in `TESTING.md`, written minutes earlier from the same
+/// wrong memory. Prose and code agreeing is not evidence when one was copied
+/// from the other.
+@Suite("Statements the interface suggests are statements that parse")
+struct SuggestedSyntaxTests {
+
+    static func sources() throws -> [(String, String)] {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try ["Sources/GAWPApp/GAWPApp.swift", "TESTING.md"].map {
+            ($0, try String(contentsOf: root.appendingPathComponent($0),
+                            encoding: .utf8))
+        }
+    }
+
+    /// Every backticked statement that starts with a verb must canonicalise.
+    @Test("backticked statements in the app and the tester guide parse")
+    func suggestedStatementsParse() throws {
+        let verbs = ["measure ", "show ", "colour ", "load ", "hide ",
+                     "select ", "label ", "use "]
+        var checked = 0
+        for (file, text) in try Self.sources() {
+            for chunk in text.components(separatedBy: "`").enumerated()
+            where chunk.offset % 2 == 1 {
+                let line = chunk.element
+                guard verbs.contains(where: { line.hasPrefix($0) }) else {
+                    continue
+                }
+                // A Swift interpolation is not a statement; `load \(first)`
+                // becomes one only once the app has run. And a backtick pair
+                // that spans a line break is a doc comment wrapping, not a
+                // statement — matching it compares the grammar against the
+                // comment's line wrapping, which is nobody's intent.
+                guard !line.contains("\\(") , !line.contains("\n") else {
+                    continue
+                }
+                // Ellipses stand for a noun the user supplies; fill them with
+                // one that resolves nowhere but parses everywhere.
+                let filled = line
+                    .replacingOccurrences(of: "…", with: "ATP")
+                    .trimmingCharacters(in: .whitespaces)
+                checked += 1
+                let why = "\(file) suggests `\(line)`, which does not parse"
+                #expect((try? Canon.parse(filled)) != nil, "\(why)")
+            }
+        }
+        #expect(checked >= 6, "\(checked) suggested statements found")
+    }
+}

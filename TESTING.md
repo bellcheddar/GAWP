@@ -1,0 +1,70 @@
+# Testing GAWP
+
+A short, honest list of what to try and what is not there yet. If something
+below is wrong, that is the bug — the point of this file is that nothing in it
+should surprise you.
+
+## Getting it running
+
+```bash
+scripts/bundle.sh          # build/GAWP.app, ad-hoc signed, sandboxed
+open build/GAWP.app
+```
+
+**Open it with `open`, not by running the binary directly.** Both work, but a
+bundle signed with a real Developer ID poisons macOS's `secinitd` for its
+bundle identifier and then hangs on direct execution; `open` goes through
+LaunchServices and is unaffected. `sudo killall -9 secinitd` clears it. This
+is a macOS behaviour, reproduced every time GAWP is signed, and is recorded in
+`BENCHMARKS.md` rather than worked around.
+
+For a signed, notarization-ready build:
+
+```bash
+GAWP_SIGN_IDENTITY="Developer ID Application: …" scripts/bundle.sh
+# prints:  notarize  $TMPDIR/GAWP-notarize.zip
+```
+
+## The five minutes that cover most of it
+
+1. **Open the app.** The empty canvas says how many structures ship inside it.
+2. **⌘K, then `load 1ubq`.** It should open as a rainbow cartoon, not as grey
+   spheres, and the two lines that did it should be in the script — ⌘2.
+3. **Click `cartoon`, `sticks`, `surface` in the left rail.** Each writes the
+   statement it means into the script. A button here is a way of typing.
+4. **Drag to orbit.** The scale bar bottom right should change its number and
+   not its length.
+5. **Click an atom.** The inspector names the residue, top right.
+6. **⌘K, `colour the protein by B-factor`.** A legend appears bottom left.
+7. **⌘E.** The figure saves on a **white** ground with the legend drawn and
+   the script embedded in the PNG. `gawp-cli regenerate figure.png` rebuilds
+   it from the file alone.
+8. **⌘K, `load 1bna`.** A B-DNA duplex with filled base rings, not two wires.
+
+## What is deliberately not there
+
+Each of these is a decision or a known gap, not a defect:
+
+| | |
+|---|---|
+| `lasso` and `measure` on the rail | not built. They say so when clicked rather than looking armed. Type `measure the distance between … and …`. |
+| Artist styles (molart) | not built. The materials and lighting presets are; the fifteen painter styles need a post-process pass that does not exist yet. |
+| Tier C / `with shadows` | traces **spheres only**. A cartoon or surface asking for shadows is refused with the reason, because tracing the atoms under a ribbon would hand back a space-filling model under the name of one. |
+| Timeline over MD | NMR models are frames and work (try `1d3z`). A `.xtc` trajectory reader does not exist. |
+| Nucleic acid cartoons | base ladder and backbone tube are there. Base **pairing** is not detected, so nothing distinguishes a paired base from an unpaired one. |
+| Network | there is none, by design. No entitlement, no fetch. `gawp-cli fetch` is the audited path and is not in the app. |
+
+## What to report, and what it needs
+
+A bug report that moves fastest carries **the script**. Every figure GAWP
+exports has its script inside it, so attaching the PNG is usually enough. If
+the app is misbehaving before a figure exists, ⌘2 and copy the script panel.
+
+The two things worth saying loudest:
+
+- **A figure that is wrong rather than ugly.** GAWP's whole claim is that the
+  picture matches the script. Anything where it does not is the most important
+  class of bug here, and it outranks anything cosmetic.
+- **A number you measured off the screen that turned out wrong.** The scale
+  bar, the legend's range, a residue identifier in the inspector. These are
+  claims, and a wrong claim is worse than a missing one.
