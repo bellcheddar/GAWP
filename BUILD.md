@@ -400,9 +400,12 @@ round-trip. `scripts/notarize.sh` performs the whole procedure.
 (three copies differing only in `CFBundleIdentifier`: `com.mdeller.gawp`
 hangs, `app.gawp.viewer` and `com.mdeller.gawptest1` both reach
 `NSApplicationMain`); this host's per-user `secinitd` is not answering for
-that identifier. `launchctl kickstart -k user/$UID/com.apple.secinitd` is the
-remedy, and until it has been run **there is no working demo**, whatever the
-signing and notarization state says. `scripts/launch-check.sh` and the
+that identifier. **It cleared itself at 14:05**, with no logout, no reboot and
+no change to the artefact, and the shipped zip now starts. `launchctl
+kickstart` was recorded here as the remedy and could never have worked, since
+SIP refuses it. What outlives the incident is that signing and notarization
+state says nothing about whether a program runs, which is why
+`scripts/launch-check.sh` and the `── launch ──` CI stage exist. `scripts/launch-check.sh` and the
 `── launch ──` CI stage exist so that this cannot be mistaken for success
 again; `notarize.sh` will no longer call a zip shippable until the artefact
 starts.

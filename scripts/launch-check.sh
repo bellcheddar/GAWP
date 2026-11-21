@@ -130,9 +130,8 @@ case "$control" in
   secinit) die "THE PROBE ITSELF IS UNUSABLE: even a throwaway identifier hangs
           in the sandbox initialiser, so this machine cannot start any
           sandboxed app right now and nothing can be concluded about GAWP.
-          Restart the per-user sandbox daemon and try again:
-            launchctl kickstart -k user/\$UID/com.apple.secinitd
-          or log out and back in." ;;
+          Log out and back in, or reboot, and try again. `launchctl
+          kickstart` cannot restart it: SIP refuses that while enabled." ;;
   *)       die "the control did not start ($control), so the probe cannot tell
           a broken app from a broken probe. Nothing is concluded." ;;
 esac
@@ -148,8 +147,11 @@ case "$real" in
           started from the SAME BYTES, so the bundle is sound and the
           difference is the identifier '$real_id', whose sandbox
           initialisation this machine's secinitd is not answering.
-            launchctl kickstart -k user/\$UID/com.apple.secinitd
-          clears it, or log out and back in. Until then every artefact built
+          LOG OUT AND BACK IN, or reboot. `launchctl kickstart -k
+          user/\$UID/com.apple.secinitd` does NOT work: SIP refuses it with
+          "Operation not permitted while System Integrity Protection is
+          engaged". If a fresh login still fails, remove the container at
+          ~/Library/Containers/$real_id and try once more. Until then every artefact built
           under this identifier will pass codesign, notarization and
           Gatekeeper and still not open." ;;
   *)       keep="$ROOT/build/launch-failure.sample"

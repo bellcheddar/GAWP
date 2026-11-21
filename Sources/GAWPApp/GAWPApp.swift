@@ -75,8 +75,16 @@ struct GAWPApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     init() {
-        // `--screenshot <path> [light|dark]` renders the chrome to a PNG and
-        // exits, with NO WINDOW SERVER INVOLVED.
+        // `--screenshot <path> [light|dark] [WxH]` renders the chrome to a
+        // PNG and exits, with NO WINDOW SERVER INVOLVED.
+        //
+        // THE CANVAS IS NOT IN IT. `ImageRenderer` rasterises SwiftUI and
+        // cannot draw an `NSViewRepresentable` over a Metal layer, so where
+        // the structure should be it paints a yellow field with a red
+        // prohibition sign, and does the same to the bottom bar. That is the
+        // honest failure and it is why these images CANNOT BE USED AS APP
+        // STORE SCREENSHOTS, which need `screencapture` and the Screen
+        // Recording permission. What this flag is for is the chrome.
         //
         // `INTERFACE.md` §7.3 asks for the Python tells to be re-run "against
         // the real app", and `screencapture` cannot produce an image in a

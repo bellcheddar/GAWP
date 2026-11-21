@@ -213,11 +213,13 @@ connection to encrypt.
 **Blocked twice over, and the second one is new.** See `GATE_OPEN.md`.
 
 1. `screencapture` is denied by Screen Recording (TCC). The app draws at 60
-   fps; the capture is the denied part, not the rendering.
-2. **The app does not start on this machine at all** as of 2026-11-21: it
-   hangs in the sandbox initialiser under `com.mdeller.gawp`. Nothing can be
-   photographed until `launchctl kickstart -k user/$UID/com.apple.secinitd`
-   has been run.
+   fps; the capture is the denied part, not the rendering. **This is now the
+   only thing in the way**, since route 3 below is ruled out.
+2. ~~The app does not start on this machine at all.~~ **Cleared, 14:05.** It
+   hung in the sandbox initialiser under `com.mdeller.gawp` for about
+   forty-five minutes and then stopped doing so, with no logout, no reboot,
+   no daemon restart (`secinitd` kept the same pid throughout) and no change
+   to the artefact. `scripts/launch-check.sh` passes on the shipped zip.
 
 There is a third route that needs no Screen Recording permission, and it is
 **unproven**: `GAWPApp --screenshot <path> [light|dark]` draws `ShellView`
@@ -225,11 +227,19 @@ through SwiftUI's `ImageRenderer` with no window server involved. Two things
 have to be checked before the store plan leans on it, and neither can be
 checked while the app will not start:
 
-- **Does the canvas appear?** `ImageRenderer` rasterises SwiftUI, and the
-  molecular canvas is a Metal layer behind an `NSViewRepresentable`. If that
-  comes back empty, every image is chrome around a blank rectangle, which is
-  worse than no screenshot because it looks like a screenshot. **No test
-  exercises this flag at all**, so there is no evidence either way.
+- **Does the canvas appear? ANSWERED, 2026-11-21: no.** `ImageRenderer`
+  rasterises SwiftUI, and the molecular canvas is a Metal layer behind an
+  `NSViewRepresentable`, which it cannot draw. It substitutes a bright yellow
+  field with a red prohibition sign across it, and does the same to the
+  bottom bar. **So route 3 cannot produce store screenshots**, and the
+  listing needs route 1 after all.
+
+  The failure mode feared here did not happen, and that is worth keeping: the
+  worry was chrome around a blank rectangle, an image that looks like a
+  screenshot and is not one. What comes back cannot be mistaken for anything.
+  The flag remains fit for its documented purpose, `INTERFACE.md` §7.3's
+  chrome tells, which are about gradients, bevels and modal dialogs rather
+  than the canvas.
 - **The size was wrong for the store, and is fixed.** `renderChrome` hard-coded
   1100x720 points at scale 2, which is 2200x1440 pixels and not one of the
   four sizes macOS accepts. The flag now takes an optional `WxH` in points and

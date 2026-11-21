@@ -1,32 +1,29 @@
-# GATE: G4 (publish) — one command needed, App Store still open
+# GATE: G4 (publish) — the demo runs; App Store still open
 
-> ## NEW, 2026-11-21 13:40: the app does not start on this machine
+> ## RESOLVED, 2026-11-21 14:05: the app starts
 >
-> The notarized artefact is sound and **this host cannot launch it**. Its main
-> thread blocks in `_libsecinit_appsandbox` and never reaches `main`, so there
-> is no window and no output. Proved not to be the bundle's fault: three
-> copies byte-identical apart from `CFBundleIdentifier`, ad-hoc signed the
-> same way, gave `com.mdeller.gawp` stuck in the sandbox initialiser and both
-> `app.gawp.viewer` and `com.mdeller.gawptest1` at `NSApplicationMain`. The
-> per-user `secinitd` takes the connection from a `com.mdeller.gawp` process
-> and never answers it, while starting every other sandboxed app normally.
+> For about forty-five minutes the notarized app hung in
+> `_libsecinit_appsandbox` and never reached `main`, reproducibly, a dozen
+> times over. It then stopped doing so, with no logout, no reboot, no change
+> to the artefact, and with `secinitd` keeping the same pid throughout. The
+> stuck request drained on its own.
 >
-> **The one command, which this session is not permitted to run:**
+> **The remedy recorded here while it was open was wrong, and is corrected
+> rather than quietly dropped:** `launchctl kickstart -k
+> user/$UID/com.apple.secinitd` answers *"150: Operation not permitted while
+> System Integrity Protection is engaged"*, and SIP is on by default. Logging
+> out is what would have ended that daemon. Two wrong remedies were put in
+> front of Marc in one session, this and the Program License Agreement, and
+> both were published without being run.
 >
-> ```
-> launchctl kickstart -k user/$UID/com.apple.secinitd
-> ```
+> The diagnosis itself held: three bundles identical apart from
+> `CFBundleIdentifier` showed the fault was host state and not the app, so
+> nothing was changed about the app to chase it. Had that experiment not been
+> run, the obvious move would have been to alter the identifier or the
+> entitlements, and whatever was altered last would have appeared to fix it.
 >
-> Logging out and back in does the same thing. `gui/$UID` is the wrong domain
-> and answers *"Could not find service"*; `launchctl list` puts the agent in
-> the user domain. I could not test that the restart fixes it, because I am
-> blocked from restarting the daemon, so this is the indicated remedy and not
-> a verified one.
->
-> Afterwards, `./scripts/launch-check.sh` answers it in one line. Until it
-> passes, **`build/dist/GAWP-0.1-1-notarized.zip` must not go to a tester**,
-> even though the bytes are very likely fine on any other machine: nobody has
-> seen the program start.
+> `scripts/launch-check.sh` passes on the shipped zip, and the `── launch ──`
+> CI stage asks the question on every run.
 
 **Opened:** 2026-11-21
 **Asked for:** "add the app at app store connect for me and provide full

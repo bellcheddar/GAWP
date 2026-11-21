@@ -14809,8 +14809,25 @@ answers, while serving every other app on the machine normally: Calculator,
 freshly launched twice during the diagnosis, reached its run loop both times.
 `containermanagerd` is healthy and answering other clients in the same log
 window. Removing the container made no difference, and nor did restoring it.
-The stuck state is in `secinitd`, which runs as the user and is restarted by
-`launchctl kickstart -k user/$UID/com.apple.secinitd`, or by logging out.
+The stuck state is in `secinitd`, which runs as the user. `launchctl kickstart -k user/$UID/com.apple.secinitd` does **not** work:
+SIP refuses it while enabled, which is the default. Logging out, or a reboot,
+is what ends the per-user `secinitd` holding the request.
+
+**And then it cleared itself.** At 14:05, about forty-five minutes after the
+first hang and after perhaps a dozen reproductions, the same bundle started
+normally. No logout, no reboot, no change to the artefact, and `secinitd` kept
+the same pid (10502) throughout, so it did not even restart: the stuck request
+appears simply to have timed out and drained. The shipped zip, untouched since
+13:12, now passes `launch-check.sh`.
+
+That ending is unsatisfying and it is the honest one. What survives is not a
+cause but a method: the controlled comparison identified the fault as host
+state rather than the bundle within a minute, and that conclusion held when
+the host recovered on its own. **Had the three-bundle experiment not been run,
+the obvious reading of a notarized app that will not open would have been to
+change something about the app** — the identifier, the entitlements, the
+sandbox — and every one of those changes would have appeared to work when the
+daemon drained, and would have been believed.
 
 Four wrong guesses were made and discarded on evidence before that experiment:
 the sandbox container's recorded owner (the previous identifier's container
