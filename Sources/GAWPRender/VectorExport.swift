@@ -96,9 +96,18 @@ public enum VectorExport {
         // and it would do it silently, in the format a journal actually
         // receives.
         if RibbonMesh.drawsLadder(style), options.bases != .hidden {
+            // THE PAIR LOOKUP THE SCREEN USES, not a second rule. A ladder
+            // that spanned a pair in the viewport and stopped at a nitrogen
+            // in the PDF would be the exporter's own stated failure — "a
+            // figure whose vector and raster forms disagree is worse than
+            // one that only rasterises" — for the third time.
+            let byResidue = options.bases == .ladder
+                ? ribbon.rungsByResidue() : [:]
             for rung in ribbon.rungs {
                 let colour = colourFor(rung.residueIndex)
-                ladder(&out, rung, ribbon.attachment(rung, bases: options.bases),
+                ladder(&out, rung,
+                       ribbon.attachment(rung, bases: options.bases),
+                       ribbon.rungEnd(rung, bases: options.bases, byResidue),
                        options.bases, colour, viewProjection, view)
             }
         }
@@ -121,12 +130,14 @@ public enum VectorExport {
     /// already drifted: the mesh grew a rim and the exporter kept flat quads.
     private static func ladder(_ out: inout [Facet], _ rung: RibbonRung,
                                _ attachment: SIMD3<Float>,
+                               _ end: SIMD3<Float>,
                                _ bases: BaseStyle,
                                _ colour: SIMD3<Double>,
                                _ vp: simd_float4x4, _ view: simd_float4x4) {
-        // ① The rung, from the drawn strand to the glycosidic nitrogen.
-        stick(&out, attachment, rung.glycosidic, bases.rungRadius,
-              colour, vp, view)
+        // ① The rung, from the drawn strand to whatever this option ends it
+        // at: a pair's midpoint for a ladder, the glycosidic nitrogen
+        // otherwise.
+        stick(&out, attachment, end, bases.rungRadius, colour, vp, view)
         guard bases.fillsRings else { return }
         switch bases {
         case .filled:

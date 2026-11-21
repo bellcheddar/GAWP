@@ -439,6 +439,19 @@ grep -q "^ladder" /tmp/gawp-ci-dna-opt.log && {
   echo "\`without bases\` still drew a ladder:"
   grep -E "^ladder" /tmp/gawp-ci-dna-opt.log; exit 1; }
 echo "bases     four options, four figures — filled, blocks, rungs, none"
+# AND THE LADDER SPANS ITS PAIRS. A ladder of stubs pointing at each other
+# across a gap is the complaint about the bases, one rung further along — and
+# it looks almost right, which is why it needs a count rather than an eye.
+# Twelve Watson-Crick pairs, each drawn as two half-rungs that meet.
+sed "s/as cartoon/as cartoon with a base ladder/" /tmp/gawp-ci-dna.gawp \
+  > /tmp/gawp-ci-dna-lad.gawp
+./.build/release/gawp-cli run /tmp/gawp-ci-dna-lad.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-dna-lad.pdf \
+  > /tmp/gawp-ci-dna-lad.log 2>&1
+grep -q "24 bases as rungs" /tmp/gawp-ci-dna-lad.log || {
+  echo "the ladder option did not reach the figure:"
+  grep -E "^(ladder|decoration)" /tmp/gawp-ci-dna-lad.log; exit 1; }
+echo "ladder    rungs span Watson-Crick pairs, halves meeting in the middle"
 # MULTI-MODEL. Every other fixture has one model, which is why modelNumber sat
 # unused since Phase 1 and DSSP happily formed hydrogen bonds between models.
 echo "── ensemble ──"

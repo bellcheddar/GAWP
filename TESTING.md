@@ -62,7 +62,7 @@ Each of these is a decision or a known gap, not a defect:
 | Artist styles (molart) | **one of them.** `use the Ink style` gives a cel-shaded cartoon with outlines and cross-hatched shading. The post-process stage it needs now exists (`with hatching`); the remaining painter styles are presets on it and are not written. |
 | Tier C / `with shadows` | traces **spheres only**. A cartoon or surface asking for shadows is refused with the reason, because tracing the atoms under a ribbon would hand back a space-filling model under the name of one. |
 | Timeline over MD | NMR models are frames and work (try `1d3z`). A `.xtc` trajectory reader does not exist. |
-| Nucleic acid cartoons | all four base shapes are there and each one is joined to the backbone. Base **pairing** is not detected, so nothing distinguishes a paired base from an unpaired one — which also means `with a base ladder` draws one rung per base, PyMOL's and ChimeraX's `stubs` behaviour, rather than a rung spanning a Watson–Crick pair. |
+| Nucleic acid cartoons | all four base shapes are there, each joined to the backbone, and `with a base ladder` spans Watson–Crick pairs as ChimeraX's `ladder` does — a base with no partner gets a half-rung, its `showStubs`. Pairing is found from GAWP's own hydrogen-bond criteria (two or more bonds between two bases that are not sequence neighbours), so a **non-canonical pair** — Hoogsteen, wobble, a G-quadruplex — is paired only if it satisfies those; nothing looks for base-pair *families* or reports which kind a pair is. |
 | Network | there is none, by design. No entitlement, no fetch. `gawp-cli fetch` is the audited path and is not in the app. |
 
 ## What to report, and what it needs

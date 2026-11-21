@@ -86,8 +86,15 @@ theirs, under plain-English names:
 |------|-------|----------|------|
 | `with filled bases` *(default)* | `cartoon_ring_mode 3`, `cartoon_ring_finder 1` | `nucleotides fill` | `nucleotide-ring` |
 | `with base blocks` | — | `nucleotides slab shape box` | `nucleotide-block` |
-| `with a base ladder` | `cartoon_ring_mode 0`, `cartoon_ladder_mode 1` | `nucleotides ladder` | — |
+| `with a base ladder` | `cartoon_ring_mode 0`, `cartoon_ladder_mode 1` | `nucleotides ladder` (and `stubs`) | — |
 | `without bases` | both modes `0` | `nucleotides atoms` | — |
+
+`with a base ladder` spans a **pair** where there is one, which is what the
+word means and what ChimeraX draws; a base with no partner gets the half-rung
+ChimeraX calls a stub. Each half carries its own residue's colour, as
+ChimeraX's rungs are "colored by the ring fill color of each residue" — one
+cylinder for the whole pair would make every rung in a `colour by chain`
+duplex claim to belong to chain A.
 
 `as tube`, `as worm` and `as trace` draw no bases at all, whatever is asked:
 a trace is a claim about where the backbone runs and nothing else.

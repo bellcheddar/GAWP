@@ -163,6 +163,16 @@ struct RibbonRung: Sendable {
     var base: RingPlate
     /// The ribose, when enough of it is modelled to fit a plane to.
     var sugar: RingPlate?
+    /// The residue this base is paired with, when it is paired.
+    ///
+    /// **This is what makes `with a base ladder` ChimeraX's ladder rather
+    /// than its `stubs`.** ChimeraX draws a rung BETWEEN hydrogen-bonded
+    /// residues and a half-rung for a residue that has no partner; PyMOL
+    /// draws one stub per nucleotide and never spans a pair. GAWP drew
+    /// stubs, so a duplex asked for a ladder came out as two rows of rungs
+    /// pointing at each other across a gap — the same complaint Marc made
+    /// about the bases, one rung further along.
+    var partner: Int32?
     var residueIndex: Int32
 
     var ring: [SIMD3<Float>] { base.ring }
@@ -296,6 +306,33 @@ public struct RibbonGeometry: Sendable {
     func attachment(_ rung: RibbonRung, bases: BaseStyle) -> SIMD3<Float> {
         onBackbone(rung.backbonePoint(filled: bases.fillsRings),
                    residue: rung.residueIndex)
+    }
+
+    /// Every rung by the residue it belongs to, built once by a caller that
+    /// is about to ask `rungEnd` for all of them.
+    func rungsByResidue() -> [Int32: RibbonRung] {
+        Dictionary(rungs.map { ($0.residueIndex, $0) },
+                   uniquingKeysWith: { a, _ in a })
+    }
+
+    /// Where a rung's cylinder ENDS.
+    ///
+    /// **One definition, because there are two renderers.** The mesh and the
+    /// PDF exporter each draw this cylinder, and the exporter has already
+    /// been caught once taking a default the screen did not — printing every
+    /// polymer as a cartoon. A ladder that spanned a pair on screen and
+    /// stopped at a nitrogen on paper would be that bug a third time, in the
+    /// format a journal actually receives.
+    ///
+    /// A paired base in `ladder` mode meets its partner halfway, so the two
+    /// halves form one rod and each half carries its own residue's colour.
+    /// Everything else ends at its own glycosidic nitrogen.
+    func rungEnd(_ rung: RibbonRung, bases: BaseStyle,
+                 _ byResidue: [Int32: RibbonRung]) -> SIMD3<Float> {
+        guard bases == .ladder, let other = rung.partner,
+              let far = byResidue[other] else { return rung.glycosidic }
+        return (attachment(rung, bases: bases)
+                + attachment(far, bases: bases)) * 0.5
     }
 }
 
@@ -487,9 +524,77 @@ public enum RibbonBuilder {
                 glycosidic: glycosidic,
                 base: base,
                 sugar: plate(sugarPerimeter, byName),
+                partner: nil,
                 residueIndex: Int32(i)))
         }
+        pair(&out, in: s)
         return out
+    }
+
+    /// Finds each base's Watson–Crick partner.
+    ///
+    /// **The rule is the one the measurement guard established, not a
+    /// geometric guess.** `Measure.hydrogenBonds` over the bases' own polar
+    /// atoms gives 42 bonds on 1BNA; 32 of them are Watson–Crick across
+    /// exactly 12 pairs, and the three leftovers each join residues that are
+    /// ADJACENT IN SEQUENCE — guanine's 2-amino reaching the next
+    /// pyrimidine's O2 across the minor groove of a CpG step. So a pair is
+    /// **two or more bonds between two bases that are not neighbours**, and
+    /// both halves of that are load-bearing: one bond alone is a groove
+    /// contact, and a neighbour is a neighbour however many bonds it makes.
+    ///
+    /// Only the base ring atoms are offered to the measurement, so the
+    /// phosphate backbone — the strongest acceptor in a nucleic acid, and
+    /// one that binds waters and proteins all over the place — cannot pair
+    /// two bases that are not pairing.
+    static func pair(_ rungs: inout [RibbonRung], in s: Structure) {
+        guard rungs.count > 1 else { return }
+        var baseAtoms: [Int] = []
+        var residueOf: [Int: Int32] = [:]
+        let names: Set<String> = ["N1", "N2", "N3", "N4", "N6", "N7",
+                                  "O2", "O4", "O6"]
+        for rung in rungs {
+            let r = s.residues[Int(rung.residueIndex)]
+            for a in r.atoms where names.contains(s.atomName(a)) {
+                baseAtoms.append(a)
+                residueOf[a] = rung.residueIndex
+            }
+        }
+        guard baseAtoms.count > 1 else { return }
+        let sel = Selection(universe: s.atomCount, atoms: baseAtoms)
+        let bonds = Measure.hydrogenBonds(s, between: sel, and: sel)
+        var counts: [Int64: Int] = [:]
+        /// Adjacent IN THE SAME CHAIN.
+        ///
+        /// **Residue indices are global, so the last base of one strand and
+        /// the first of the next are one apart.** A bare `abs(a - b) > 1`
+        /// therefore threw away a real Watson–Crick pair: on 1BNA, residues
+        /// 11 and 12 are the 3' end of chain A and the 5' end of chain B,
+        /// they pair with each other, and 22 of 24 bases came out paired.
+        /// The rule the measurement established is about SEQUENCE
+        /// neighbours — a guanine reaching the next pyrimidine along its own
+        /// strand — and a chain boundary is not that.
+        func neighbours(_ a: Int32, _ b: Int32) -> Bool {
+            abs(a - b) <= 1
+                && s.residues[Int(a)].chainIndex == s.residues[Int(b)].chainIndex
+        }
+        for b in bonds.pairs {
+            guard let ra = residueOf[b.a], let rb = residueOf[b.b],
+                  ra != rb, !neighbours(ra, rb) else { continue }
+            let key = Int64(min(ra, rb)) << 32 | Int64(max(ra, rb))
+            counts[key, default: 0] += 1
+        }
+        // The best partner wins, so a base near two others pairs with the one
+        // it actually pairs with rather than the first one found.
+        var best: [Int32: (partner: Int32, bonds: Int)] = [:]
+        for (key, n) in counts where n >= 2 {
+            let a = Int32(key >> 32), b = Int32(key & 0xFFFF_FFFF)
+            if best[a] == nil || best[a]!.bonds < n { best[a] = (b, n) }
+            if best[b] == nil || best[b]!.bonds < n { best[b] = (a, n) }
+        }
+        for i in rungs.indices {
+            rungs[i].partner = best[rungs[i].residueIndex]?.partner
+        }
     }
 
     public static func build(_ s: Structure,

@@ -365,6 +365,76 @@ struct NucleicLadderTests {
         #expect(tubedIdx.count == rimmed, "\(why)")
     }
 
+    /// **A LADDER SPANS THE PAIR, which is what the word means.**
+    ///
+    /// `with a base ladder` drew one stub per nucleotide — PyMOL's behaviour
+    /// and ChimeraX's `stubs` — so a duplex asked for a ladder came out as
+    /// two rows of rungs pointing at each other across a gap. ChimeraX's
+    /// `ladder` draws a rod BETWEEN hydrogen-bonded residues.
+    ///
+    /// The count alone cannot see this change: twelve pairs drawn as two
+    /// halves each is twenty-four sticks, exactly as twenty-four stubs were,
+    /// and the index-count assertion above passed unaltered through it. So
+    /// this asserts the pairing itself.
+    @Test("every base in a duplex is paired across the strands")
+    func basesPairAcrossTheStrands() throws {
+        let dna = try NucleicLadderTests.fixture("1bna")
+        let rungs = RibbonBuilder.ladder(dna)
+        let byResidue = Dictionary(uniqueKeysWithValues:
+            rungs.map { ($0.residueIndex, $0) })
+        var paired = 0
+        for rung in rungs {
+            guard let other = rung.partner else { continue }
+            paired += 1
+            // Mutual, or one base is claiming a partner that is pairing with
+            // somebody else — which a "best partner wins" rule must not do.
+            let back = byResidue[other]?.partner
+            let mutual = "\(rung.residueIndex) pairs \(other), which pairs "
+                + "\(back.map(String.init) ?? "nothing")"
+            #expect(back == rung.residueIndex, "\(mutual)")
+            // Across the duplex, not within a strand. This subsumes the
+            // neighbour rule for a duplex and states the stronger fact:
+            // residue indices are GLOBAL, so 11 and 12 are one apart and
+            // are the two strands' ends, which is a real pair and was
+            // thrown away by an index-only neighbour test.
+            let a = dna.residues[Int(rung.residueIndex)].chainIndex
+            let b = dna.residues[Int(other)].chainIndex
+            #expect(a != b, "a pair inside chain \(a)")
+        }
+        let why = "\(paired) of \(rungs.count) bases paired"
+        #expect(paired == 24, "\(why)")
+    }
+
+    /// AND THE RUNG IS LONGER THAN A STUB, because it reaches the other
+    /// strand rather than this base's own nitrogen. Without this the pairing
+    /// could be computed perfectly and never drawn.
+    @Test("a pair rung reaches across, a stub does not")
+    func pairRungSpansTheDuplex() throws {
+        let dna = try NucleicLadderTests.fixture("1bna")
+        let geo = RibbonBuilder.build(dna)
+        let byResidue = Dictionary(uniqueKeysWithValues:
+            geo.rungs.map { ($0.residueIndex, $0) })
+        var spans: [Float] = []
+        var stubs: [Float] = []
+        for rung in geo.rungs {
+            let near = geo.attachment(rung, bases: .ladder)
+            stubs.append(simd_distance(near, rung.glycosidic))
+            guard let other = rung.partner,
+                  let far = byResidue[other] else { continue }
+            spans.append(simd_distance(
+                near, geo.attachment(far, bases: .ladder)))
+        }
+        let longestStub = stubs.max() ?? 0
+        let shortestSpan = spans.min() ?? 0
+        let why = "shortest span \(shortestSpan) Å, longest stub "
+            + "\(longestStub) Å across \(spans.count) pairs"
+        #expect(spans.count == 24, "\(why)")
+        #expect(shortestSpan > longestStub * 1.5, "\(why)")
+        // B-DNA's backbones sit about 18 Å apart across a pair; anything
+        // near zero would mean the attachment collapsed.
+        #expect(shortestSpan > 12 && shortestSpan < 24, "\(why)")
+    }
+
     /// The numbers are PyMOL's own, and they are small enough that a drift
     /// would be invisible in a figure and obvious here.
     @Test("the base options carry PyMOL's and ChimeraX's numbers")

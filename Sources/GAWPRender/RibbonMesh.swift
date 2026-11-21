@@ -327,6 +327,10 @@ public final class RibbonMesh {
         // all visible, which is the whole reason a nucleic-acid figure exists.
         if Self.drawsLadder(style), options.bases != .hidden {
             let bases = options.bases
+            // Where each base's partner is, for the one option that spans a
+            // pair with a single rung.
+            let byResidue = bases == .ladder
+                ? ribbon.rungsByResidue() : [:]
             for rung in ribbon.rungs {
                 let colour = Float(colourFor(rung.residueIndex))
                 // ① THE RUNG, FROM THE STRAND. Every base option draws this
@@ -334,8 +338,27 @@ public final class RibbonMesh {
                 // the drawn backbone, so there is nothing for a gap to open
                 // in. Before this, the only stick was ② — a real bond
                 // between two atoms, both of them off the tube.
+                // ① A RUNG THAT SPANS THE PAIR, where there is a pair and
+                // the option is the one that means "ladder".
+                //
+                // ChimeraX draws one rod between hydrogen-bonded residues
+                // and a half-rung — a stub — for a base with no partner.
+                // Drawn once, by the lower residue index, or the two halves
+                // would be two overlapping cylinders fighting in the depth
+                // buffer.
+                // EACH BASE DRAWS ITS OWN HALF of a pair's rod, meeting
+                // in the middle, and its own stub when it has no partner —
+                // which is what a partner outside this ribbon leaves it with
+                // when the other strand is hidden, and is honestly what it
+                // then is. One cylinder spanning the whole pair would have
+                // to take ONE residue's colour, and under `colour by chain`
+                // every rung in a duplex would then claim to belong to chain
+                // A. ChimeraX colours a rung "by the ring fill color of each
+                // residue"; two halves is that, and it needs no draw-once
+                // bookkeeping.
                 Self.appendStick(from: ribbon.attachment(rung, bases: bases),
-                                 to: rung.glycosidic,
+                                 to: ribbon.rungEnd(rung, bases: bases,
+                                                    byResidue),
                                  radius: bases.rungRadius,
                                  colour: colour, into: &verts, &idx)
                 guard bases.fillsRings else { continue }

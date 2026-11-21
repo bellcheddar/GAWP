@@ -14471,3 +14471,46 @@ Two more details worth keeping, since they are the numbers behind the options:
   ChimeraX's slab is 0.5. PyMOL's filled ring is 0.125 with a rim tube. GAWP
   uses PyMOL's pair for `filled` and ChimeraX's 0.5 for `blocks`, which brackets
   Mol\*'s number rather than averaging the three into one nobody ships.
+
+### The ladder was not a ladder
+
+`with a base ladder` drew one stub per nucleotide, which is PyMOL's behaviour
+and ChimeraX's `stubs` — so a duplex asked for a ladder came out as **two rows
+of rungs pointing at each other across a gap**. That is Marc's complaint about
+the bases, one rung further along, and I had shipped it an hour earlier while
+documenting it as a match.
+
+ChimeraX's `ladder` draws a rod BETWEEN hydrogen-bonded residues, so the
+pairing had to be real rather than assumed — and that was blocked on a defect
+of its own, which is how the hydrogen-bond tables got fixed first.
+
+**The rule is the measurement's, not a geometric guess.** A pair is two or
+more hydrogen bonds between two bases that are not sequence neighbours. Both
+halves are load-bearing: one bond alone is a minor-groove contact, and a
+neighbour is a neighbour however many bonds it makes.
+
+**Residue indices are global, and that cost a pair.** An index-only neighbour
+test — `abs(a - b) > 1` — threw away the pair between the 3' end of chain A and
+the 5' end of chain B, because those are residues 11 and 12. 22 of 24 bases
+paired. In the figure that is one missing rung out of twelve, at the end of the
+duplex where a reader would assume fraying; the only reason I saw it is that
+the test counted. The rule is now "adjacent in the same chain".
+
+Each base draws its **own half** of the rod, meeting at the midpoint. One
+cylinder for the whole pair would have to take one residue's colour, and under
+`colour by chain` every rung in a duplex would then claim to belong to chain A
+— a figure asserting something about the molecule that is not true. ChimeraX
+colours rungs "by the ring fill color of each residue", which is two halves,
+and two halves also removes the draw-once bookkeeping entirely.
+
+**The end point is one function, shared.** `RibbonGeometry.rungEnd` is called
+by the mesh and by the PDF exporter, because that exporter has already been
+caught twice taking a default the screen did not — once printing every polymer
+as a cartoon, once nearly printing every base option as filled rings.
+
+**And the count could not see any of it.** Twelve pairs drawn as two halves is
+twenty-four sticks, exactly as twenty-four stubs were, so the index-count
+assertion passed unchanged straight through the behaviour change. A guard that
+survives the thing it is meant to detect is not watching it; the pairing is now
+asserted directly — mutual partners, across the strands, each span longer than
+the longest stub and between 12 and 24 Å.
