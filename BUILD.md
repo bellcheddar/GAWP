@@ -359,6 +359,42 @@ the wrong variable, in one line of output.
 
 ---
 
+# 4a. v1.1 — complete, 2026-11-20
+
+`RELEASE_REVIEW.md` §5b's seven items are built. Marc chose all seven on
+2026-11-20 and accepted the re-run render comparison the same day.
+
+| # | item | how it was closed |
+|---|---|---|
+| 1 | Colour-blind simulation | `--simulate` for a file check and §9's live lens, agreeing to 3/255 |
+| 2 | Style sheets | `use` as the twentieth verb, sheets restricted to `show`/`colour`/`label` |
+| 3 | Timeline / Sheet | both were complete behind gates nothing opened |
+| 4 | Quality rendering and raytracing | `with shadows` routes a figure through tier C, and refuses what tier C cannot draw |
+| 5 | molart styles | `with hatching` is the post-process stage; `use the Ink style` is the first style on it |
+| 6 | Render quality | cartoons rebuilt from ButtFold's algorithm; the three G4 pairs re-run and accepted |
+| 7 | Monochrome not the default | rainbow N→C, plus two palette bugs |
+
+**Two of the seven were recorded as blocked on a decision and neither was.**
+Ray tracing's syntax was named in `STYLE.md` §11 and its answer printed in
+GAWP's own error message — *"shadows need the tier C path; use --trace"* —
+and molart's "may art mode move atoms?" was already settled by §10's
+style-sheet rule, which permits no verb that could. Both claims were mine,
+about my own work. **R8 says stop conditions are narrow; a self-reported
+blocker deserves the same scepticism as any other claim**, and the cost of
+not applying it was a day of carrying two items as questions for the author.
+
+**What v1.1 did not deliver**, recorded so no one has to rediscover it:
+`lasso` and `measure` have no gesture behind them on the rail and say so;
+tier C traces spheres only; there is no `.xtc` reader, so Timeline works over
+NMR models and not MD; nucleic-acid base **pairing** is not detected; and the
+fourteen painter presets beyond `Ink` are not written, though the machinery
+they need now exists.
+
+**Not done, and not GAWP's to do:** notarization is one submission away and
+blocked on an Apple Program License Agreement that is Marc's to sign.
+
+---
+
 # 5. Phase dependency and effort
 
 Phases are strictly sequential; each depends on the prior one's artifacts.
