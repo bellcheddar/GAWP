@@ -125,17 +125,29 @@ scripts/bundle.sh                 # build/GAWP.app, signed, sandboxed
 open build/GAWP.app
 ```
 
-Three ways in, all equivalent: **drop** a structure on the viewport, **⌘O**,
-or double-click a `.cif`, `.mmcif` or `.bcif` in the Finder. **⌘E** exports the
-figure at the journal preset's pixel width rather than the screen's, because a
-screen is ~110 dpi and a journal wants 300.
+Four ways in. **Drop** a structure on the viewport, **⌘O**, double-click a
+`.cif`, `.mmcif` or `.bcif` in the Finder — or, with no file to hand, **⌘K**
+and `load 1ubq`: every reference structure ships inside the bundle, and the
+empty canvas says how many.
+
+A file opens the way `gawp-cli` opens it — cartoon, coloured by chain or N→C,
+with the defaults written into the script as the lines you could have typed.
+**The tool rail writes statements too**: clicking `cartoon` types
+`show the protein as cartoon`, so there is nothing a button can do that the
+script does not record.
+
+**⌘E** exports at the journal preset's pixel width rather than the screen's,
+because a screen is ~110 dpi and a journal wants 300 — on the figure's white
+ground rather than the app's, with the legend drawn and the script embedded, so
+a reviewer can regenerate it from the file.
 
 Drag orbits, ⇧-drag pans, pinch zooms. A click selects the residue under it and
-names it; clicking the background clears it.
+the inspector names it, top right; clicking the background clears it. The scale
+bar bottom right reads the camera, so it is true at whatever zoom you are at.
 
 It is sandboxed with no network entitlement, so it reads and writes only files
-you picked yourself. `--open <accession>` loads one of the reference structures
-that ship inside the bundle.
+you picked yourself. `--open <accession>` loads one of the bundled structures
+without the panel.
 
 ### The model
 
