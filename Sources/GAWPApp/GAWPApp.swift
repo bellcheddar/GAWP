@@ -90,15 +90,45 @@ struct GAWPApp: App {
         let path = args[i + 1]
         let scheme: ColorScheme =
             args.count > i + 2 && args[i + 2] == "light" ? .light : .dark
-        GAWPApp.renderChrome(to: path, scheme: scheme)
+        // AN OPTIONAL `WxH`, IN POINTS, because the store will not take the
+        // default. macOS accepts exactly 1280x800, 1440x900, 2560x1600 or
+        // 2880x1800 PIXELS, and the renderer draws at scale 2, so the store
+        // shot is `--screenshot <path> dark 1440x900`. The default stays
+        // 1100x720 so that `INTERFACE.md` §7.3's existing use is unchanged:
+        // those images are read by a person looking at the chrome, not
+        // uploaded anywhere.
+        var size = CGSize(width: 1100, height: 720)
+        if args.count > i + 3 {
+            guard let parsed = GAWPApp.parseSize(args[i + 3]) else {
+                FileHandle.standardError.write(Data((
+                    "not a size: '\(args[i + 3])'. Give it as WxH in points, "
+                    + "e.g. 1440x900, which at scale 2 is the 2880x1800 the "
+                    + "App Store asks for.\n").utf8))
+                exit(1)
+            }
+            size = parsed
+        }
+        GAWPApp.renderChrome(to: path, scheme: scheme, size: size)
         exit(0)
     }
 
+    /// `WxH` in points, or nil. Rejects zero and negative dimensions, since a
+    /// renderer handed those returns an image rather than an error and the
+    /// result is a file that looks like a screenshot and is not one.
+    static func parseSize(_ text: String) -> CGSize? {
+        let parts = text.lowercased().split(separator: "x")
+        guard parts.count == 2,
+              let w = Int(parts[0]), let h = Int(parts[1]),
+              w > 0, h > 0 else { return nil }
+        return CGSize(width: w, height: h)
+    }
+
     @MainActor
-    static func renderChrome(to path: String, scheme: ColorScheme) {
+    static func renderChrome(to path: String, scheme: ColorScheme,
+                             size: CGSize = CGSize(width: 1100, height: 720)) {
         let renderer = ImageRenderer(content:
             ShellView()
-                .frame(width: 1100, height: 720)
+                .frame(width: size.width, height: size.height)
                 .environment(\.colorScheme, scheme))
         renderer.scale = 2
         guard let image = renderer.cgImage else {

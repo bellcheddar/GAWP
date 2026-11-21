@@ -230,9 +230,21 @@ checked while the app will not start:
   comes back empty, every image is chrome around a blank rectangle, which is
   worse than no screenshot because it looks like a screenshot. **No test
   exercises this flag at all**, so there is no evidence either way.
-- **The size is wrong for the store.** `renderChrome` hard-codes 1100x720 at
-  scale 2, which is 2200x1440 and not one of the four sizes macOS accepts.
-  1440x900 at scale 2 gives 2880x1800 exactly.
+- **The size was wrong for the store, and is fixed.** `renderChrome` hard-coded
+  1100x720 points at scale 2, which is 2200x1440 pixels and not one of the
+  four sizes macOS accepts. The flag now takes an optional `WxH` in points and
+  refuses anything it cannot parse, so the store shot is
+
+  ```
+  GAWP --screenshot ~/Library/Containers/com.mdeller.gawp/Data/shot.png dark 1440x900
+  ```
+
+  which is 2880x1800 pixels. The default stays 1100x720 so `INTERFACE.md`
+  §7.3's existing use is unchanged. `scripts/shot-check.sh` asserts the pixel
+  size against the four the store takes, and all four of its branches are
+  proved; the `── shot ──` CI stage renders one and checks it. **That stage
+  has never run**, because it sits behind `── launch ──` and the app does not
+  currently start.
 
 macOS wants at least one and allows ten, at 1280x800, 1440x900, 2560x1600 or
 2880x1800. 2880x1800 is the one to shoot: it downsamples cleanly to the others.

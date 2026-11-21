@@ -364,6 +364,35 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # first version.
   echo "── launch ──"
   ./scripts/launch-check.sh || exit 1
+
+  # THE STORE SCREENSHOT PATH, which nothing exercised until now.
+  #
+  # `--screenshot` has existed for a while, is documented in a long comment,
+  # and had no test of any kind. It also rendered at 1100x720 points, which is
+  # 2200x1440 pixels and not one of the four sizes the App Store accepts, so
+  # the first upload would have been rejected.
+  #
+  # Writes INTO THE CONTAINER because the app is sandboxed and may not write
+  # anywhere else. The container exists by now: the launch stage above ran the
+  # real identifier, which is what creates it.
+  echo "── shot ──"
+  shot_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+            build/GAWP.app/Contents/Info.plist)
+  shot="$HOME/Library/Containers/$shot_id/Data/gawp-ci-shot.png"
+  rm -f "$shot"
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+    --screenshot "$shot" dark 1440x900 > /tmp/gawp-ci-shot.log 2>&1 || true
+  ./scripts/shot-check.sh "$shot" 2880x1800 || {
+    echo "the chrome render did not produce a store-sized PNG. Its output:" >&2
+    cat /tmp/gawp-ci-shot.log >&2
+    exit 1; }
+  # REFUSES A BAD SIZE rather than rendering something unusable.
+  if timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       --screenshot "$shot" dark 1440 >/dev/null 2>&1; then
+    echo "--screenshot accepted '1440' as a size" >&2; exit 1
+  fi
+  echo "shot      a malformed size is refused"
+
   echo "── frames ──"
   frame_check frames ./build/GAWP.app/Contents/MacOS/GAWP \
     --open 1ubq --frametest 3
