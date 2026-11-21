@@ -868,8 +868,20 @@ narrowed it to:
    most of the visible difference in scale.
 
    **What has NOT changed is who decides.** "Stands next to PyMOL's without
-   apology" is Marc's judgement and no test can make it. The pairs are ready
-   to look at.
+   apology" is Marc's judgement and no test can make it.
+
+   > **ACCEPTED by Marc, 2026-11-20.** He approved the re-run pairs. This item
+   > is closed: the judgement that opened it — *renders not acceptable* at the
+   > G4 review — is answered by the same person who made it, against the same
+   > three scenes at the same preset.
+   >
+   > The acceptance test was worth having precisely because it could not be
+   > automated. Nothing in the suite could have told me the ribbons were
+   > wrong, and nothing in it can tell me they are now right; what it can do
+   > is hold the renderer to the shapes and numbers that got them there —
+   > PyMOL's own dimensions, the superellipse section, arc interpolation,
+   > implicit-gradient normals, the oriented camera and the screen-extent
+   > framing — each of which has a guard.
 
 7. **Monochrome must stop being the default — added 2026-11-20.** Measured
    first, because it is narrower than it sounds:
@@ -982,7 +994,11 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 The app runs every committed structure class at ~60 fps, from 660 atoms to
 6VXX's 23,694, GPU 0.10–0.22 ms against §2's 8.3 ms budget.
 
-**What the two open items actually need, stated once:**
+**What the open items actually need, stated once.** Both were recorded as
+blocked on a decision and neither was: one had its syntax named in a spec, the
+other had its constraint already in force. **"Blocked on a decision" is a
+claim that deserves the same scepticism as any other, and I made it twice
+about my own work.**
 
 - **Raytracing — BUILT, 2026-11-20, and this paragraph was wrong.** It said
   *"no spec names a syntax for it, so it is not a build task"*. `STYLE.md`
@@ -1006,11 +1022,51 @@ The app runs every committed structure class at ~60 fps, from 660 atoms to
   The viewport concern in the original paragraph still stands and is still
   unaddressed: tier C runs on export, not live, because a preview that looks
   better than the exported figure is a lie about the figure.
-- **molart.** This review already states the question: an artist style that
-  **moves atoms** must declare itself in the script and the stamp, or be
-  refused. The fifteen presets are "roughly fifteen new presets on existing
-  machinery", but deciding that first is what "avoids a style that is
-  beautiful and quietly dishonest".
+- **molart — the question is answered and the estimate was wrong.** §10's
+  style-sheet rule means an artist style shipped as a sheet **cannot** move
+  atoms: no verb in the permitted set could. The *"roughly fifteen new presets
+  on existing machinery"* figure came from counting words in the source, and
+  two of the four counts were the model-honesty layer, which shares only the
+  vocabulary. See §5b item 5 for both corrections. What remains is a
+  post-process pass, which is a build task rather than a decision.
+
+### Notarization — approved, attempted, blocked one step short
+
+**Approved by Marc, 2026-11-20**, with the credentials named: the `tagplex`
+keychain profile from `TagPlex/TagPlexMac/Scripts/signing.sh`. Attempted. Apple
+answers:
+
+> **403. A required agreement is missing or has expired.** This request
+> requires an in-effect agreement that has not been signed or has expired.
+
+Nothing uploaded — it fails at pre-submission. The remaining step is Marc
+signing the updated Program License Agreement at developer.apple.com (Account
+→ Membership → Agreements) or in App Store Connect under Business. That is a
+legal agreement, and holding his credentials is not a reason to sign one on
+his behalf.
+
+Everything short of it is done and measured:
+
+```
+notarize  $TMPDIR/GAWP-notarize.zip          2.8 MB
+          valid on disk · satisfies its Designated Requirement
+          origin: Developer ID Application: Marc Deller (SYNV8TWB5Z)
+          spctl: rejected — source=Unnotarized Developer ID
+```
+
+`spctl` rejecting for *"Unnotarized Developer ID"* **and nothing else** is the
+useful part: signature, hardened runtime, entitlements and Designated
+Requirement all satisfy Gatekeeper already. One submission away.
+
+**The same 403 blocks the App Store route too**, so the Apple Distribution
+certificate is not the next step even though Marc approved creating one —
+every App Store Connect operation needs the agreement in effect first.
+
+**And signing is a procedure, not a command.** Signing with the real identity
+poisons `secinitd` for `app.gawp.viewer` every time: direct execution hangs,
+`timeout` reports 124, and killing `secinitd` clears it. Observed twice with
+the full chain — sign → hang → kill → 59.7 fps. It belongs in the release
+steps rather than in a debugging note.
 
 ### App Store readiness — what the build now does, and what needs Marc
 
