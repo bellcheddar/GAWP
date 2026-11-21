@@ -15018,9 +15018,19 @@ looks in `~/.config/marcdeller` first, still accepts the legacy path so the
 other six projects need not migrate first, and when it finds neither it prints
 both paths, the dates above and the fix.
 
-Recoverable from the repos: the team id (certain) and the issuer id (a real
-UUID in a BOFFIN transcript). Not recoverable: the key id, and the `.p8`,
-which Apple serves exactly once.
+Recoverable from the repos: **the team id, and nothing else.** Not
+recoverable: the key id, the issuer id, and the `.p8`, which Apple serves
+exactly once.
+
+That sentence first claimed the issuer id was recoverable too, and it was
+wrong. The recorded value is `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`: a
+placeholder. **The check I wrote to tell real values from placeholders tested
+for uppercase `XXXX` and for `your`/`YOUR`/`example`, so a lowercase `x`
+passed it**, and I reported a placeholder to Marc as a real UUID. Masking the
+character classes rather than matching a blocklist settles it in one line, and
+would have from the start: a value of all non-hex letters in UUID shape cannot
+be a UUID. Third instrument failure of the day, same family as `echo "ci=$?"`
+after a pipe.
 
 ### A guard with no voice
 

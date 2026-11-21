@@ -61,9 +61,17 @@ the point is to know that before a release rather than during one.
 | | |
 |---|---|
 | `APPLE_TEAM_ID` | certain: `SYNV8TWB5Z`, matches the Developer ID certificate |
-| `ASC_ISSUER_ID` | a real UUID, in a BOFFIN session transcript |
+| `ASC_ISSUER_ID` | **nothing. A placeholder only** (corrected below) |
 | `ASC_KEY_ID` | only a placeholder anywhere |
 | the `.p8` | absent from this machine entirely |
+
+> **CORRECTION, 2026-11-21.** This table first said the issuer id was "a real
+> UUID, in a BOFFIN session transcript". It is not: the recorded value is
+> `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`, a lowercase placeholder. The check
+> that produced the claim tested for uppercase `XXXX` and the words
+> `your`/`YOUR`/`example`, and lowercase `x` went straight through it. A
+> proper search for the hex shape `[0-9a-f]{8}-…` finds nothing anywhere under
+> either Vibe_Coding root. **One value is recoverable, not two.**
 
 Searched: both skill paths, all four directories `altool` looks in,
 `~/.private/appstore/` which the logs name, and every `.p8` or `AuthKey_*`
