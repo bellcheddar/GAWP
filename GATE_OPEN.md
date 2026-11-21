@@ -11,7 +11,47 @@ already done so none of it is repeated.
 
 ---
 
-## The root blocker, which is one click of yours
+## CORRECTION, 2026-11-21 later: the agreement may not be the blocker at all
+
+Everything in the next section was written from the 403 recorded on the 20th:
+
+> 403. A required agreement is missing or has expired.
+
+Then Marc ran `notarytool history` and it **worked**, listing nineteen accepted
+TagPlex notarizations from 14 to 16 October. That means the stored credentials
+are valid and the membership is live, neither of which is consistent with a
+lapsed membership.
+
+It does not fully settle it: `history` is a read and may not require the same
+in-effect agreement that `submit` does. The definitive test is a submit, and
+the signed 2.8 MB artefact is built and waiting:
+
+```
+xcrun notarytool submit "$TMPDIR/GAWP-notarize.zip" --keychain-profile tagplex --wait
+```
+
+(I am blocked from running that by the permission classifier, which reads a
+credentialed upload as sensitive-information leakage. Not worked around.)
+
+**If that submit succeeds**, then there was never an agreement to sign, or it
+has been accepted since, and three things follow:
+
+1. Notarization is done, and the direct-download demo path is open today.
+2. "More rigorous testing" does not need the App Store at all. A notarized,
+   stapled build that anyone can download and run passes Gatekeeper, and the
+   earlier measurement already showed `spctl` rejecting for
+   *"Unnotarized Developer ID"* and nothing else, so notarization is the only
+   remaining objection.
+3. The App Store path is still worth doing, but it becomes a choice about
+   distribution rather than the only route to testers. Everything in it below
+   stands: the certificates, the App ID, the profile and the record are all
+   still needed, because none of them is implied by notarization working.
+
+**If it returns the same 403**, the section below applies as written.
+
+---
+
+## The agreement, if it is the blocker
 
 **The Apple Developer Program License Agreement is unsigned.** Nothing below
 can happen until it is. It gates notarization (already known), the
