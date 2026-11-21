@@ -1,4 +1,4 @@
-# GATE OPEN: G4 (publish) and G2 (credentials)
+# GATE: G4 (publish) — notarization RESOLVED, App Store still open
 
 **Opened:** 2026-11-21
 **Asked for:** "add the app at app store connect for me and provide full
@@ -11,47 +11,69 @@ already done so none of it is repeated.
 
 ---
 
-## CORRECTION, 2026-11-21 later: the agreement may not be the blocker at all
+## RESOLVED, 2026-11-21: there was never an agreement to sign
 
-Everything in the next section was written from the 403 recorded on the 20th:
-
-> 403. A required agreement is missing or has expired.
-
-Then Marc ran `notarytool history` and it **worked**, listing nineteen accepted
-TagPlex notarizations from 14 to 16 October. That means the stored credentials
-are valid and the membership is live, neither of which is consistent with a
-lapsed membership.
-
-It does not fully settle it: `history` is a read and may not require the same
-in-effect agreement that `submit` does. The definitive test is a submit, and
-the signed 2.8 MB artefact is built and waiting:
+The gate is closed on notarization. **GAWP is notarized, stapled and accepted
+by Gatekeeper.**
 
 ```
-xcrun notarytool submit "$TMPDIR/GAWP-notarize.zip" --keychain-profile tagplex --wait
+status: Accepted                      (submission a98f0dde-b163-4898-aaa9-235eea675eef)
+The staple and validate action worked!
+spctl: accepted
+       source=Notarized Developer ID
+       origin=Developer ID Application: Marc Deller (SYNV8TWB5Z)
+codesign --verify --strict --deep: verified
+frames 182 in 3.0s  (59.4 fps), 660 atoms
 ```
 
-(I am blocked from running that by the permission classifier, which reads a
-credentialed upload as sensitive-information leakage. Not worked around.)
+`build/dist/GAWP-0.1-notarized.zip`, 2.8 MB, is the file to send a tester. No
+Apple account, no download warning, and the stapled ticket means it passes with
+no network.
 
-**If that submit succeeds**, then there was never an agreement to sign, or it
-has been accepted since, and three things follow:
+### What the 403 actually was
 
-1. Notarization is done, and the direct-download demo path is open today.
-2. "More rigorous testing" does not need the App Store at all. A notarized,
-   stapled build that anyone can download and run passes Gatekeeper, and the
-   earlier measurement already showed `spctl` rejecting for
-   *"Unnotarized Developer ID"* and nothing else, so notarization is the only
-   remaining objection.
-3. The App Store path is still worth doing, but it becomes a choice about
-   distribution rather than the only route to testers. Everything in it below
-   stands: the certificates, the App ID, the profile and the record are all
-   still needed, because none of them is implied by notarization working.
+This file originally led with the Program License Agreement being unsigned,
+taken from the 403 recorded on the 20th: *"a required agreement is missing or
+has expired"*. That conclusion was drawn from one error on one request and then
+repeated as settled fact.
 
-**If it returns the same 403**, the section below applies as written.
+It was wrong. `notarytool history` worked first time, listing nineteen accepted
+TagPlex notarizations from October, and the same submission that failed on the
+20th was **Accepted** today with nothing signed in between. Whatever the 403
+was, a transient service condition or an agreement that resolved itself, it was
+not a document waiting for a signature. The question "where do I sign this?"
+had no answer because there was nothing to sign.
+
+The lesson is cheap and worth keeping: a 403 naming an agreement is evidence
+about one request, not proof of which agreement, whose, or that it is still
+true. One read-only call would have tested it, and it cost one command when it
+was finally run.
+
+### What this changes
+
+**Testers do not need the App Store.** A notarized, stapled build reaches
+anyone today, which is the goal that mattered. `spctl` had been rejecting the
+build for *"Unnotarized Developer ID"* and nothing else, so that was the last
+objection and it is gone. `scripts/notarize.sh` now does the whole procedure,
+with Gatekeeper's own verdict as the pass condition rather than the submission
+status.
+
+**What is still genuinely needed for the App Store**, none of it implied by
+notarization working, and all of it still yours:
+
+1. Register `app.gawp.viewer` as an explicit App ID with App Sandbox.
+2. Two new certificates: Apple Distribution and Mac Installer Distribution.
+   The Developer ID certificate that just notarized this build is **rejected**
+   for store submission.
+3. A Mac App Store Connect provisioning profile for that App ID.
+4. The app record itself, plus the six decisions below.
+
+Screen Recording permission is still needed for the store screenshots. That
+one is unchanged and is in its own section below.
 
 ---
 
-## The agreement, if it is the blocker
+## The agreement, if it is the blocker## The agreement, if it is the blocker
 
 **The Apple Developer Program License Agreement is unsigned.** Nothing below
 can happen until it is. It gates notarization (already known), the

@@ -14645,3 +14645,94 @@ The review notes get more care than the description. The interface is a
 language, and a reviewer who does not know what to type will conclude the app
 does nothing, so they are given the four exact lines and told the structures
 ship inside.
+
+---
+
+## 2026-11-21 — Notarized, and there was never an agreement to sign
+
+The 20th's entry ended: *"the remaining step is Marc signing the updated
+Program License Agreement in the portal"*. That was wrong, it stood for a day,
+and this morning I repeated it to Marc as settled fact and built an ask list
+around it.
+
+He asked the obvious question: **where is the agreement? I can see a page with
+text but nowhere to sign it.** There was nowhere to sign because there was
+nothing to sign.
+
+One read-only call settled it:
+
+```
+xcrun notarytool history --keychain-profile tagplex
+→ Successfully received submission history.
+  19 submissions, TagPlex-1.0 … TagPlex-2.3, all Accepted, 14–16 October
+```
+
+Valid credentials, live membership, nineteen successes. None of that is
+consistent with a lapsed membership, and the theory should not have survived
+it. Then the same submission that produced the 403 was **Accepted** today with
+nothing signed in between:
+
+```
+id: a98f0dde-b163-4898-aaa9-235eea675eef
+status: Accepted
+```
+
+### The measurement that had been failing
+
+```
+The staple and validate action worked!
+spctl: accepted
+       source=Notarized Developer ID
+       origin=Developer ID Application: Marc Deller (SYNV8TWB5Z)
+codesign --verify --strict --deep: verified
+frames 182 in 3.0s  (59.4 fps), 660 atoms
+gpu    0.03 ms median, 0.31 ms p95 (§2 budget 8.3 ms)
+```
+
+On the 20th that line read *"spctl: rejected — source=Unnotarized Developer
+ID"*, and the entry correctly observed that notarization was the only remaining
+objection. It was. `build/dist/GAWP-0.1-notarized.zip` is 2.8 MB and is the
+first build anyone can download and run without an Apple account or a security
+warning.
+
+### A 403 is evidence about a request, not a diagnosis
+
+The failure here was not the wrong conclusion from the error, which was a
+reasonable first reading. It was **not testing it for a day**, and then
+restating it in a way that made it sound measured:
+
+> "The only outstanding item is not mine: notarization waits on the user
+> signing the Apple Program License Agreement."
+
+"Not mine" is what did the damage. Having assigned the blocker to someone else
+I stopped probing it, wrote a gate document around it, and sent Marc to a
+portal to look for a button that did not exist. The cost was his time, not
+mine, which is the asymmetry worth remembering.
+
+`history` costs one command, authenticates against the same service, uploads
+nothing, and would have falsified the theory on the 20th. **A blocker that
+belongs to someone else deserves the same falsification as one that belongs to
+me**, and more urgency, because they cannot check my reasoning.
+
+Related: this is the same shape as the display being "asleep" earlier today. A
+limitation reported twice is a limitation that stopped being investigated. Two
+in one session, both resolved in one command each, both of which I had called
+environmental.
+
+### `notarize.sh`, so it is not a thing I typed once
+
+The whole procedure was hand-typed and worked, which is not a release process.
+`scripts/notarize.sh` does it end to end, and its pass condition is
+**Gatekeeper's own verdict on the artefact**, not the submission status, since
+`status: Accepted` says the ticket exists and says nothing about whether it is
+stapled into the bundle a tester downloads.
+
+Three things it refuses, each proved to fire: an Apple Distribution
+certificate, which the notary service will not take and which is the mirror of
+`appstore.sh` refusing a Developer ID; ad-hoc signing; and a missing notary
+credential, checked *before* a release build rather than after one.
+
+It also round-trips the shipped zip: unpack the final artefact somewhere else
+and ask Gatekeeper again. That caught nothing today, which is the point. It is
+the only check performed on the actual file that leaves the machine, and
+everything verified before the zip is verified on a different file.
