@@ -951,6 +951,31 @@ struct ViewportLoadTests {
         #expect(declarations == 1, "\(why)")
     }
 
+    /// **The glass inspector never became visible.**
+    ///
+    /// §2: *"Transient glass inspector, top right: appears on selection,
+    /// follows what was picked, names the residues. Dismisses when the
+    /// selection clears."* `InspectorState.selectionChanged` was modelled,
+    /// tested five ways in `ShellTests` and here, drawn when visible — and
+    /// **called from nothing**, so it never became visible. The eighth defect
+    /// of that shape today.
+    ///
+    /// The chip that stood in for it is gone with the same change: once the
+    /// inspector works, two corners say the same thing, which is the
+    /// furniture §2 refuses. The spec names one selection surface and the app
+    /// should not disagree with it about where a reader looks.
+    @Test("a selection reaches the inspector")
+    func selectionReachesTheInspector() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("inspector.selectionChanged("),
+                "nothing ever makes the inspector visible")
+        #expect(src.contains("onSelection(nil, \"\")"),
+                "clearing the selection does not dismiss the inspector")
+        // ONE SURFACE. The chip was a second answer to the same question.
+        #expect(!src.contains("@State private var selected: String?"),
+                "the selection chip is back beside the inspector")
+    }
+
     /// **The scale bar was a constant.**
     ///
     /// Six grid units wide, labelled a hard-coded `10 Å`, at every zoom —

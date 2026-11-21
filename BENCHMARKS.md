@@ -13420,6 +13420,32 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### The glass inspector never became visible
+
+§2: *"Transient glass inspector, top right: appears on selection, follows what
+was picked, names the residues. Dismisses when the selection clears."*
+
+`InspectorState.selectionChanged` was modelled, tested five ways across two
+test files, and drawn when `isVisible` — and **called from nothing**, so
+`isVisible` was never true. The eighth of this shape today, and the most
+thoroughly tested of them: five passing tests on a function with no caller.
+
+The bottom-left chip that reported selections was added while that was true.
+Once the inspector works the two say the same thing in two corners, which is
+the furniture §2 refuses, so the chip is gone. The spec names one selection
+surface and the app should not disagree with it about where a reader looks.
+
+The inspector carries the residue under §9.1's numbering plus the atom count,
+because that is the number a user is about to put into a `measure` or a
+`colour`.
+
+**The legend guard earned its keep within the hour.** Removing the chip by
+line range took the legend overlay with it — they were adjacent `.overlay`
+modifiers on the same alignment — and
+`viewportCarriesTheLegend` failed on the next run with *"nothing draws the
+legend over the viewport"*. A guard written for one defect caught a different
+one, in the same file, made by me, an hour later.
+
 ### The scale bar was a constant, and said so in its own comment
 
 ```swift

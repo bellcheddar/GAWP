@@ -447,6 +447,11 @@ struct ShellView: View {
                         CanvasWorkspace(structure: structure,
                                         sceneState: scene.scene, theme: theme,
                                         onStatement: submit,
+                                        onSelection: { subject, detail in
+                                            inspector.selectionChanged(
+                                                subject: subject,
+                                                detail: detail)
+                                        },
                                         colourVision: requests.colourVision)
                     case .script:
                         ScriptWorkspaceView(workspace: $script, theme: theme,
@@ -1246,13 +1251,20 @@ struct CanvasWorkspace: View {
     @State private var engine: Engine? = Engine()
     /// Drag and magnify report CUMULATIVE values, so each change has to be
     /// differenced against the last or the camera accelerates away.
-    /// What the last click selected, for the chip that reports it. Nil when
-    /// nothing is selected, which is also what clicking the background gives.
     /// Submits a statement to the command layer, so a click in the viewport
     /// goes through exactly the route a typed statement does. A default of
     /// "do nothing" keeps every other call site working and makes a canvas
     /// that cannot write statements say so by construction.
     var onStatement: (String) -> Void = { _ in }
+    /// Reports what the last selection resolved to, for §2's inspector.
+    ///
+    /// **`InspectorState.selectionChanged` was modelled, tested five ways,
+    /// and called from nothing.** §2 promises a "transient glass inspector,
+    /// top right: appears on selection, follows what was picked, names the
+    /// residues" — it was drawn when visible and never became visible,
+    /// because the one function that makes it visible had no caller. The
+    /// eighth of this shape today.
+    var onSelection: (String?, String) -> Void = { _, _ in }
     /// Which dichromacy the VIEWPORT is simulating, if any — `STYLE.md` §9's
     /// toggle. A lens over the viewport, never a change to the figure.
     var colourVision: ColourVision?
@@ -1260,7 +1272,6 @@ struct CanvasWorkspace: View {
     /// Residues the script asked to be labelled, resolved once per script
     /// change rather than once per frame.
     @State private var labelled: [Int] = []
-    @State private var selected: String?
     @State private var lastDrag: CGSize = .zero
     @State private var lastMagnification: CGFloat = 1
 
@@ -1571,7 +1582,7 @@ struct CanvasWorkspace: View {
               let sel = Self.resolveKey(key, sceneState, s)
         else {
             engine.geometry.write(selectedIndices: [Int]())
-            selected = nil
+            onSelection(nil, "")
             return
         }
         var atoms: [Int] = []
@@ -1582,15 +1593,18 @@ struct CanvasWorkspace: View {
             if r >= 0 { residues.insert(r) }
         }
         engine.geometry.write(selectedIndices: atoms)
-        // The CHIP names what was selected, in the grammar's own words when
-        // more than one residue is involved — "4 residues" rather than four
-        // labels fighting for one corner.
+        // Named in the grammar's own words when more than one residue is
+        // involved — "4 residues" rather than four labels fighting for one
+        // corner — and the atom count beside it, because that is the number
+        // a user is about to put in a `measure` or a `colour`.
         if residues.count == 1, let r = residues.first {
-            selected = ViewportLabels.label(of: r, in: s)
+            onSelection(ViewportLabels.label(of: r, in: s),
+                        "\(atoms.count) atoms")
         } else if residues.isEmpty {
-            selected = nil
+            onSelection(nil, "")
         } else {
-            selected = "\(residues.count) residues"
+            onSelection("\(residues.count) residues",
+                        "\(atoms.count) atoms")
         }
     }
 
@@ -1839,55 +1853,24 @@ struct CanvasWorkspace: View {
                                       colourVision: requests.colourVision)
                 }
             }
-            // WHAT IS SELECTED, SAID IN THE GRAMMAR'S OWN TERMS.
-            //
-            // The halo shows WHICH atoms; this says WHICH RESIDUE, under the
-            // numbering frame §9.1 makes load-bearing. A viewer that lights
-            // something up without naming it leaves the reader to count
-            // residues off the screen, which is how a figure caption ends up
-            // citing the wrong one.
-            //
-            // Chrome, not content: it is drawn over the viewport and never
-            // reaches an export, the same rule the app-chrome scale bar
-            // follows. Nothing here can say something the figure cannot.
             // THE LEGEND IS CONTENT, so it takes the corner the exported
-            // figure puts it in and the selection chip — which is chrome and
-            // never exported — sits above it.
+            // figure puts it in — and with the chip gone it has that corner
+            // to itself.
             .overlay(alignment: .bottomLeading) {
                 if let legend = engine.legend, !legend.entries.isEmpty {
                     ViewportLegendOverlay(legend: legend, theme: theme)
                 }
             }
-            .overlay(alignment: .bottomLeading) {
-                if let selected {
-                    Text(selected)
-                        // THE TYPE SCALE DECIDES THE SIZE, not a literal.
-                        // `.secondary` is body / ratio ≈ 11, which is what
-                        // the bare 11 here was reaching for — and the guard
-                        // caught that too. Monospaced because a residue
-                        // identifier is data, and digits that shift width as
-                        // the selection changes read as the view twitching.
-                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                                      weight: .medium, design: .monospaced))
-                        .foregroundStyle(swiftUIColour(theme.text))
-                        // THE 8pt GRID, OBEYED WITHOUT EXCEPTION (§7.1).
-                        // `AppSurfaceTests` caught a bare `padding(12)` here,
-                        // which is the grid quietly acquiring an exception —
-                        // exactly what that guard exists for.
-                        .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
-                        .padding(.vertical,
-                                 CGFloat(IconMetrics.gridUnit / 2))
-                        .background(
-                            RoundedRectangle(
-                                cornerRadius: CGFloat(IconMetrics.gridUnit / 2))
-                                .fill(swiftUIColour(theme.chromeGround)
-                                        .opacity(0.9)))
-                        .padding(CGFloat(IconMetrics.gridUnit * 1.5))
-                        // Clear of the legend below it, on the same grid.
-                        .padding(.bottom, CGFloat(IconMetrics.gridUnit * 8))
-                        .transition(.opacity)
-                }
-            }
+            // THE CHIP IS GONE; §2 NAMES THE INSPECTOR.
+            //
+            // A bottom-left chip lived here because the glass inspector was
+            // modelled and never drawn. Once the inspector works the two say
+            // the same thing in two corners, which is the furniture §2
+            // refuses. The spec names one selection surface — "transient
+            // glass inspector, top right: appears on selection, follows what
+            // was picked, names the residues" — and keeping both would be
+            // the app disagreeing with its own specification about where a
+            // reader looks.
             // ORBIT, PAN, ZOOM. `Camera` has had all three since task 2.x and
             // nothing called them: a protein viewer you cannot turn around is
             // not a viewer, whatever its tests say.
