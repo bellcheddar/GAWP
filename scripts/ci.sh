@@ -349,6 +349,21 @@ frame_check() {
 }
 
 if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
+  # DOES THE APP START AT ALL, ASKED FIRST.
+  #
+  # Every stage below this one needs the app to start, so when it does not
+  # they all fail with their own symptom: the frame stages time out and say
+  # the window never appeared, which is true and names neither the cause nor
+  # the remedy. This was originally placed AFTER them and therefore never ran
+  # at all, which is the unreachable-guard defect `appstore.sh` already
+  # carries a comment about.
+  #
+  # It carries a positive control: a copy under a throwaway identifier that
+  # must reach a run loop, so "did not start" can never quietly mean "the
+  # probe is broken". That control caught a false negative in the probe's own
+  # first version.
+  echo "── launch ──"
+  ./scripts/launch-check.sh || exit 1
   echo "── frames ──"
   frame_check frames ./build/GAWP.app/Contents/MacOS/GAWP \
     --open 1ubq --frametest 3
@@ -373,18 +388,6 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   ( cd / && frame_check outside \
       "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" --open 1ubq \
       --frametest 2 )
-  # DOES THE WINDOWED APP START AT ALL?
-  #
-  # The stages below drive the bundle in its CLI modes, which exit rather
-  # than opening a window. They are real launch checks and on 2026-11-21 they
-  # would have caught this, but they had not been re-run between the last
-  # green CI and the artefact that was built, notarized and sent out. So the
-  # check that matters most now runs where it cannot be skipped, and it
-  # carries a positive control: a copy under a throwaway identifier that must
-  # start, so "did not start" can never mean "the probe is broken".
-  echo "── launch ──"
-  ./scripts/launch-check.sh || exit 1
-
   # THE APP AND THE CLI MUST OPEN A FILE THE SAME WAY.
   #
   # `Defaults.scriptLines` decides cartoon-or-spheres and by-chain-or-rainbow,

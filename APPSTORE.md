@@ -210,9 +210,29 @@ connection to encrypt.
 
 ## Screenshots
 
-**Blocked on Screen Recording permission**, not on the display. See
-`GATE_OPEN.md`. The app draws at 60 fps; `screencapture` is the part that is
-denied.
+**Blocked twice over, and the second one is new.** See `GATE_OPEN.md`.
+
+1. `screencapture` is denied by Screen Recording (TCC). The app draws at 60
+   fps; the capture is the denied part, not the rendering.
+2. **The app does not start on this machine at all** as of 2026-11-21: it
+   hangs in the sandbox initialiser under `com.mdeller.gawp`. Nothing can be
+   photographed until `launchctl kickstart -k user/$UID/com.apple.secinitd`
+   has been run.
+
+There is a third route that needs no Screen Recording permission, and it is
+**unproven**: `GAWPApp --screenshot <path> [light|dark]` draws `ShellView`
+through SwiftUI's `ImageRenderer` with no window server involved. Two things
+have to be checked before the store plan leans on it, and neither can be
+checked while the app will not start:
+
+- **Does the canvas appear?** `ImageRenderer` rasterises SwiftUI, and the
+  molecular canvas is a Metal layer behind an `NSViewRepresentable`. If that
+  comes back empty, every image is chrome around a blank rectangle, which is
+  worse than no screenshot because it looks like a screenshot. **No test
+  exercises this flag at all**, so there is no evidence either way.
+- **The size is wrong for the store.** `renderChrome` hard-codes 1100x720 at
+  scale 2, which is 2200x1440 and not one of the four sizes macOS accepts.
+  1440x900 at scale 2 gives 2880x1800 exactly.
 
 macOS wants at least one and allows ten, at 1280x800, 1440x900, 2560x1600 or
 2880x1800. 2880x1800 is the one to shoot: it downsamples cleanly to the others.
