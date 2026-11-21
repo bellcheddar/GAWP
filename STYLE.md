@@ -289,3 +289,4 @@ the whole list**, because they fix published-figure errors rather than appearanc
 | 2026-11-17 | Export enforces a minimum legible type size |
 | 2026-11-17 | Hybrid vector/raster export; cartoons are vectors |
 | 2026-11-17 | Style sheets as a declarative, shareable bundle |
+| 2026-11-20 | **`with shadows` applies, instead of naming a CLI flag.** §11's `decoration` production has listed `shadows` since the spec was written and the implementation answered it with *"shadows need the tier C path; use --trace"* — a decoration the grammar accepts, pointing at something the grammar cannot say. It now routes the figure through tier C, and refuses loudly for the styles tier C cannot draw rather than substituting spheres for a ribbon. The v1 decoration list in §12 is unchanged: this is v1.1's "everything needed to make a *beautiful* figure", alongside materials and lighting. |

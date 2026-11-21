@@ -943,7 +943,29 @@ func executeScript(_ script: Script, to outPath: String,
     // figure WORKFLOW could not reach it, so a publication render was a thing
     // the renderer could do and a user could not ask for — the gap this
     // project keeps finding, one layer up from the code.
-    if rest.contains("--trace") {
+    // `with shadows` IS THE REQUEST FOR TIER C, and a spec already said so.
+    //
+    // The release review recorded ray tracing as blocked — *"deciding how ray
+    // tracing is requested in the grammar, and none of the twenty verbs
+    // covers it… no spec names a syntax for it, so it is not a build task."*
+    // That was wrong, and the evidence was in GAWP's own error message:
+    // **`decoration with shadows: shadows need the tier C path; use
+    // --trace`.** `STYLE.md` §11's grammar delta lists `shadows` among the
+    // decorations, so the syntax was named a spec ago; what was missing was
+    // the wire, and the answer the tool gave pointed at a COMMAND-LINE FLAG.
+    //
+    // That is the part that mattered. §7 stamps provenance so a reader can
+    // regenerate a figure from its script — and a figure that needs a flag
+    // the script does not record is one the script cannot regenerate. The
+    // flag stays as a synonym for people who already type it.
+    var decorationsAsked: Set<String> = []
+    for (_, set) in scene.decorations { decorationsAsked.formUnion(set) }
+    let shadowsAsked = decorationsAsked.contains("shadows")
+    if rest.contains("--trace") || shadowsAsked {
+        if shadowsAsked {
+            print("tier C    `with shadows` — tracing, because shadows are "
+                  + "what tier C is for")
+        }
         guard let tracer = try? RayTracedTierC(device: renderer.device) else {
             // Reported, never worked around. Falling back to the raster path
             // would hand back a different image under the same flag.
@@ -978,12 +1000,6 @@ func executeScript(_ script: Script, to outPath: String,
                                  pr[i * 4 + 3]))
             indices.append(col[i])
         }
-        guard !spheres.isEmpty else {
-            print("nothing visible to trace — the script hides everything, "
-                  + "or asks only for a representation tier C cannot draw",
-                  to: &stdErr)
-            exit(1)
-        }
         // LOUD about what tier C cannot represent. It traces spheres; a
         // cartoon or a surface is a different geometry, and tracing the atoms
         // underneath one would hand back a space-filling model under the name
@@ -992,10 +1008,31 @@ func executeScript(_ script: Script, to outPath: String,
             guard let st = Style(rawValue: $0.value) else { return false }
             return st.group == .polymer || st.group == .surface
         }
+        // REFUSED, not warned.
+        //
+        // This printed the warning and then traced anyway, handing back a
+        // space-filling model under the name of a ribbon — the same
+        // substitution as `as surface` drawing spheres, which R2 forbids and
+        // which this project removed everywhere else. A warning above a wrong
+        // figure is still a wrong figure, and it is the one a reader keeps.
+        //
+        // It mattered more once `with shadows` reached here: a cartoon is the
+        // commonest figure in the tool, so the commonest way to ask for
+        // shadows would have been the one that silently changed what the
+        // picture claims.
         if !untraceable.isEmpty {
             let names = Set(untraceable.values).sorted().joined(separator: ", ")
-            print("tier C    \(names) NOT traced — tier C draws spheres; "
-                  + "export without --trace for those")
+            print("tier C    \(names) NOT traced — tier C draws spheres, and "
+                  + "tracing the atoms under a ribbon would hand back a "
+                  + "space-filling model under the name of one. Export "
+                  + "without shadows for those.", to: &stdErr)
+            exit(1)
+        }
+        guard !spheres.isEmpty else {
+            print("nothing visible to trace — the script hides everything, "
+                  + "or asks only for a representation tier C cannot draw",
+                  to: &stdErr)
+            exit(1)
         }
         // Palette index 0 is the renderer's default grey; 1...n are
         // `Palette.all`, so index i is `Palette.all[i - 1]`.
@@ -1006,8 +1043,19 @@ func executeScript(_ script: Script, to outPath: String,
         }
         try tracer.build(positionRadius: spheres, colourIndices: indices,
                          palette: rgb)
-        var traceCam = Camera(isOrthographic: false)
-        traceCam.frame(centre: state.centre, radius: state.radius)
+        // THE SAME VIEW THE RASTER PATH WOULD HAVE DRAWN.
+        //
+        // This built a fresh camera, so a traced figure was framed on a
+        // bounding sphere and pointed down whichever axis the coordinates
+        // were deposited in, while the raster figure from the SAME SCRIPT was
+        // oriented and framed on its screen extents. Two images of one script
+        // that do not even agree about where the camera is.
+        //
+        // The orientation carries over; only the projection changes, because
+        // tier C is a perspective tracer.
+        var traceCam = camera
+        traceCam.isOrthographic = false
+        traceCam.frame(points: state.visiblePoints, aspect: 4.0 / 3.0)
         let traced = try renderer.renderTraced(
             tracer, camera: traceCam, width: plan.pixelWidth, height: height,
             samples: Int(flagValue("--samples") ?? "") ?? 64,
@@ -1394,8 +1442,8 @@ func executeScript(_ script: Script, to outPath: String,
     // in context (`with hydrogens` on a structure that has none, `with
     // arrows` on sticks), and that is worth SAYING rather than leaving a
     // reader to wonder which.
-    var decorationsSeen: Set<String> = []
-    for (_, set) in scene.decorations { decorationsSeen.formUnion(set) }
+    // `shadows` is not among them: it routed to tier C above and returned.
+    let decorationsSeen = decorationsAsked
     if decorationsSeen.contains("outlines") {
         let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: plan.pixelWidth, height: height)
@@ -1419,8 +1467,6 @@ func executeScript(_ script: Script, to outPath: String,
             why = "strand arrows are drawn by the cartoon itself"
         case "sidechains":
             why = "use `show sidechains … as sticks`, which draws them"
-        case "shadows":
-            why = "shadows need the tier C path; use --trace"
         case let w where w.hasSuffix("probe"):
             // NOT in §10's v1 list, and the reason matters: the probe radius
             // changes what the surface IS, not how it looks. 1.4 Å is water,

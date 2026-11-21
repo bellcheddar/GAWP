@@ -243,6 +243,46 @@ test -s /tmp/gawp-ci-pt.png || { echo "no traced figure"; exit 1; }
 ./.build/release/gawp-cli pathtrace fixtures/cif/1ubq.cif \
   /tmp/gawp-ci-pt-dn.png --samples 8 --bounces 3 --denoise
 test -s /tmp/gawp-ci-pt-dn.png || { echo "no denoised figure"; exit 1; }
+# `with shadows` IS THE SCRIPT'S REQUEST FOR TIER C.
+#
+# The path tracer was reachable only through a `--trace` flag, so a figure
+# that needed it could not be regenerated from its own script — which is what
+# §7's provenance stamp exists to promise. `STYLE.md` §11 lists `shadows`
+# among the decorations, and GAWP's own error message used to answer it with
+# "use --trace": the syntax was named a spec ago and only the wire was
+# missing.
+#
+# AND IT MUST REFUSE WHAT IT CANNOT DRAW. Tier C traces spheres; tracing the
+# atoms under a ribbon hands back a space-filling model under the name of one.
+# That printed a warning and traced anyway until today, which is a wrong
+# figure with a note above it — and the note is not what a reader keeps.
+cat > /tmp/gawp-ci-shadows.gawp <<'SCRIPT'
+load "fixtures/cif/1ubq.cif"
+hide water
+show the protein as spheres with shadows
+colour the protein by element
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-shadows.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-shadows.png \
+  > /tmp/gawp-ci-shadows.log 2>&1 \
+  || { echo "\`with shadows\` failed on a sphere figure"; \
+       tail -3 /tmp/gawp-ci-shadows.log; exit 1; }
+grep -q "path traced" /tmp/gawp-ci-shadows.log || {
+  echo "\`with shadows\` did not reach tier C — it rasterised instead"
+  grep -E "^(tier C|wrote)" /tmp/gawp-ci-shadows.log; exit 1; }
+sed 's/as spheres with shadows/as cartoon with shadows/' \
+  /tmp/gawp-ci-shadows.gawp > /tmp/gawp-ci-shadows-cartoon.gawp
+if ./.build/release/gawp-cli run /tmp/gawp-ci-shadows-cartoon.gawp \
+     --export nature-single-column --out /tmp/gawp-ci-shadows2.png \
+     > /tmp/gawp-ci-shadows2.log 2>&1; then
+  echo "a cartoon with shadows traced anyway — tier C draws spheres, so that"
+  echo "figure is a space-filling model under the name of a ribbon"
+  exit 1
+fi
+grep -q "NOT traced" /tmp/gawp-ci-shadows2.log || {
+  echo "a cartoon with shadows failed without saying why"
+  tail -3 /tmp/gawp-ci-shadows2.log; exit 1; }
+echo "shadows   traced from the script; refused on a cartoon, with the reason"
 # TASK 4.3 — a raymarched density isosurface, contour as a uniform.
 # A REAL MULTIMERIC ASSEMBLY. Every other fixture is a monomer whose assembly
 # is the identity, so until 1HHO was committed nothing could catch a pass that

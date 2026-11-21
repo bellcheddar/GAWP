@@ -944,13 +944,28 @@ The app runs every committed structure class at ~60 fps, from 660 atoms to
 
 **What the two open items actually need, stated once:**
 
-- **Raytracing.** Tier C is real and measured — 0.89 s for 3,543 atoms at 256
-  samples × 4 bounces — but reachable only through a `--trace` CLI flag, not
-  from `export` in a script. Wiring it to the live viewport would make the
-  preview look *better than the figure the script exports*, which is a lie
-  about the figure. Fixing that properly means deciding how ray tracing is
-  requested in the grammar, and none of the twenty verbs covers it. Unlike
-  `use`, no spec names a syntax for it, so it is not a build task.
+- **Raytracing — BUILT, 2026-11-20, and this paragraph was wrong.** It said
+  *"no spec names a syntax for it, so it is not a build task"*. `STYLE.md`
+  §11's grammar delta lists `shadows` among the decorations, and GAWP's own
+  error message read **`decoration with shadows: shadows need the tier C
+  path; use --trace`** — the syntax was named a spec ago, the statement
+  parsed, and the answer pointed at a command-line flag. I had been looking
+  for a new verb when the decoration production already had the word in it.
+
+  The flag was the real fault, not the absence of a syntax: §7 stamps
+  provenance so a reader can regenerate a figure from its script, and a figure
+  that needs a flag the script does not record is one the script cannot
+  regenerate. `with shadows` now routes the figure through tier C and
+  `--trace` remains a synonym.
+
+  Tier C draws spheres, so a cartoon or surface asking for shadows is
+  **refused with the reason**. That path printed a warning and traced anyway
+  until today — a space-filling model under the name of a ribbon, with a note
+  above it, and the note is not what a reader keeps.
+
+  The viewport concern in the original paragraph still stands and is still
+  unaddressed: tier C runs on export, not live, because a preview that looks
+  better than the exported figure is a lie about the figure.
 - **molart.** This review already states the question: an artist style that
   **moves atoms** must declare itself in the script and the stamp, or be
   refused. The fifteen presets are "roughly fifteen new presets on existing

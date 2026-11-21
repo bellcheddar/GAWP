@@ -13420,6 +13420,71 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### Ray tracing was not blocked, and the evidence was in the error message
+
+v1.1 scope item 4 sat on my own blocker list all day: *"deciding how ray
+tracing is requested in the grammar, and none of the twenty verbs covers it.
+Unlike `use`, no spec names a syntax for it, so it is not a build task."*
+
+`STYLE.md` §11:
+
+```ebnf
+decoration  := "with" (carbons | outlines | shadows | carve | probe
+            |  hydrogens | sidechains | labels | arrows | …)
+```
+
+And GAWP's own output, which I had read and quoted in `BENCHMARKS.md` weeks
+ago:
+
+```
+decoration with shadows:   shadows need the tier C path; use --trace
+```
+
+The syntax was named a spec ago. The statement parsed. The tool accepted the
+decoration and answered it by naming **a command-line flag**. I was looking
+for a new verb while the production already had the word in it — the second
+time today a thing recorded as missing turned out to be a thing recorded as
+missing *by me*, next to working code.
+
+**The flag was the fault, not the absent syntax.** §7 stamps provenance so a
+reader can regenerate a figure from its script; a figure that needs a flag the
+script does not record is one the script cannot regenerate. `--trace` stays as
+a synonym for people who already type it.
+
+### And an R2 violation that was sitting underneath it
+
+Tier C traces spheres. A cartoon or a surface is different geometry, and
+tracing the atoms underneath one hands back a space-filling model under the
+name of a ribbon. The code knew this and **printed a warning and traced
+anyway**:
+
+```
+tier C    cartoon NOT traced — tier C draws spheres; export without --trace for those
+```
+
+…above a figure that was exactly the substitution the message describes. A
+warning above a wrong figure is still a wrong figure, and the figure is what a
+reader keeps. It refuses now.
+
+It mattered more once `with shadows` reached that code: a cartoon is the
+commonest figure in the tool, so the commonest way to ask for shadows would
+have been the one that silently changed what the picture claims.
+
+The refusal also had to move **above** the empty-scene guard. A cartoon
+suppresses its own atom impostors, so `spheres.isEmpty` fired first and
+answered with the vaguer of the two messages — *"the script hides everything,
+or asks only for a representation tier C cannot draw"* — when the specific
+reason was known.
+
+### The traced figure was framed differently from the raster one
+
+Found in the same block: the tracer built a fresh `Camera`, so it framed on a
+bounding sphere and pointed down whichever axis the coordinates were deposited
+in, while the raster path from the SAME SCRIPT was oriented and framed on its
+screen extents. Two images of one script that did not agree about where the
+camera is. The orientation carries over now; only the projection changes,
+because tier C is a perspective tracer.
+
 ### Five of one shape, so the hunt became a test
 
 `use`, `look at`, `Camera.orient`, `Defaults.scriptLines`, the legend. Each
