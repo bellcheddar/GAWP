@@ -951,6 +951,35 @@ struct ViewportLoadTests {
         #expect(declarations == 1, "\(why)")
     }
 
+    /// **§4 rule ②'s scale reaches the viewport, not only the export.**
+    ///
+    /// *"A property-coloured figure without a scale is uninterpretable."* The
+    /// exporter has drawn a legend since Phase 2; the viewport never did. So
+    /// colouring by B-factor on screen gave a rainbow with nothing to read it
+    /// by, and the exported PNG then carried a scale the author had never
+    /// seen — `RENDERER.md`'s "the viewport IS the render" being false in the
+    /// one place a reader would notice.
+    ///
+    /// A source scan, which is weak, and it is the mechanism available: the
+    /// app has no headless path that renders a structure to an image, so
+    /// there is nothing to assert a pixel against. It guards the two links
+    /// that were missing rather than the drawing — the engine keeping the
+    /// legend the scene built, and the viewport putting it on screen.
+    @Test("the viewport shows the legend the export would carry")
+    func viewportCarriesTheLegend() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("legend = built.legend"),
+                "the engine discards the legend the scene built")
+        #expect(src.contains("ViewportLegendOverlay("),
+                "nothing draws the legend over the viewport")
+        // ONE PRODUCER. The export path and the viewport must not each decide
+        // what the legend says; `SceneRenderer` decides and both read it.
+        let builders = src.components(separatedBy: "Legend(title:").count - 1
+        let why = "\(builders) places in the app build a Legend of their own; "
+                + "it belongs to the scene"
+        #expect(builders == 0, "\(why)")
+    }
+
     /// **The app orients on load and frames on the screen extents.**
     ///
     /// This asserted `r2.squareRoot()` — the bounding-sphere radius — and so

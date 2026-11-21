@@ -86,6 +86,101 @@ struct ReachabilityTests {
         #expect(unreached.isEmpty, "\(why)")
     }
 
+    /// **The same file must open the same way on every path.**
+    ///
+    /// Five defects in one session shared a single shape, and none of them was
+    /// broken code:
+    ///
+    /// - `use` parsed, canonicalised, passed five guards, and the app could
+    ///   not run it.
+    /// - `look at` worked in a script and moved nothing in the app.
+    /// - `Camera.orient` was tested and called only from `gawp-cli render`,
+    ///   so every figure built from a SCRIPT framed without ever rotating.
+    /// - `Defaults.scriptLines` had one caller, so a double-clicked structure
+    ///   opened as uncoloured spheres while the same file through the CLI
+    ///   opened as a cartoon coloured by chain.
+    /// - the legend ran the other way: the exporter drew one, the viewport
+    ///   did not, so a figure gained a scale on the way out that its author
+    ///   had never seen.
+    ///
+    /// Each was found by eye, one at a time, by running the same structure
+    /// down two paths and comparing. This is that comparison as a test.
+    ///
+    /// **What it can and cannot do.** It checks that both executables mention
+    /// each capability, which is weak — mentioning is not doing, exactly as
+    /// `publicTypesAreReachable` above cannot tell a type that is used from
+    /// one that is merely named. It would have caught all five, because in
+    /// every case the symbol appeared in one target and in neither place in
+    /// the other. Anything stronger needs the acceptance criterion run on
+    /// both paths, which is what `ci.sh`'s `app defaults` and `framing`
+    /// stages now do for two of them.
+    ///
+    /// Capabilities reached THROUGH `SceneRenderer` are deliberately absent
+    /// from this list — the honesty textures, the colour table, the surface —
+    /// because one shared builder is the fix this test exists to encourage,
+    /// not a divergence to guard against.
+    @Test("every capability both executables need is reachable from both")
+    func bothPathsCarryEveryCapability() throws {
+        let root = ReachabilityTests.root
+        func source(of target: String) throws -> String {
+            let dir = root.appendingPathComponent("Sources/\(target)")
+            let files = try FileManager.default
+                .contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+            var text = ""
+            for file in files where file.pathExtension == "swift" {
+                let whole = (try? String(contentsOf: file,
+                                         encoding: .utf8)) ?? ""
+                // COMMENTS STRIPPED, and this is not tidiness.
+                //
+                // The first version scanned whole files, and the doc comment
+                // explaining why `Defaults.scriptLines` must be called
+                // contains the symbol — so deleting the CALL left the test
+                // green. A guard that a comment can satisfy is satisfied by
+                // the explanation of the thing instead of the thing.
+                for line in whole.components(separatedBy: "\n") {
+                    let t = line.trimmingCharacters(in: .whitespaces)
+                    guard !t.hasPrefix("//") else { continue }
+                    text += line + "\n"
+                }
+            }
+            return text
+        }
+        let app = try source(of: "GAWPApp")
+        let cli = try source(of: "gawp-cli")
+
+        // Each entry: the symbol, and what goes wrong when only one path has
+        // it. The reason is the point — an entry nobody can justify is an
+        // entry that should not be here.
+        let shared: [(symbol: String, cost: String)] = [
+            ("Defaults.scriptLines",
+             "a file opens as spheres on one path and as a cartoon on the other"),
+            ("camera.orient(",
+             "a duplex opens end-on and draws as two concentric circles"),
+            ("frame(points:",
+             "the subject is framed on a bounding sphere and sits in a margin"),
+            ("LoadDefaults.evaluate",
+             "`measure` resolves on one path and says nothing on the other"),
+            ("StyleSheet",
+             "`use` applies a saved look on one path and is a no-op on the other"),
+            ("ColourVision",
+             "a figure can be checked for colour vision on one path only"),
+            ("lookAt",
+             "`look at the ligand` frames the figure on one path and not the other"),
+            ("legend",
+             "a property-coloured figure carries its scale on one path only"),
+        ]
+        var missing: [String] = []
+        for (symbol, cost) in shared {
+            let inApp = app.contains(symbol), inCLI = cli.contains(symbol)
+            guard !(inApp && inCLI) else { continue }
+            let absent = inApp ? "gawp-cli" : "GAWPApp"
+            missing.append("\(symbol) — absent from \(absent): \(cost)")
+        }
+        let why = "capabilities present on one path and not the other:\n  "
+                + missing.joined(separator: "\n  ")
+        #expect(missing.isEmpty, "\(why)")
+    }
+
     /// Types that are legitimately internal to their module's public surface.
     ///
     /// **Every entry needs a reason**, because the exemption list is where

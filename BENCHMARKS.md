@@ -13420,6 +13420,72 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### Five of one shape, so the hunt became a test
+
+`use`, `look at`, `Camera.orient`, `Defaults.scriptLines`, the legend. Each
+found by eye, one at a time, by running the same structure down two paths and
+comparing the result. None of them was broken code — each was correct code
+wired into one of the three paths that reach the same picture.
+
+`ReachabilityTests.bothPathsCarryEveryCapability` is that comparison as a test.
+It lists the capabilities both executables must carry, each with **what goes
+wrong when only one path has it** — because an entry nobody can justify is an
+entry that should not be in the list:
+
+| symbol | what one-sided costs |
+|---|---|
+| `Defaults.scriptLines` | a file opens as spheres one way, a cartoon the other |
+| `camera.orient(` | a duplex opens end-on, as two concentric circles |
+| `frame(points:` | the subject sits in a margin |
+| `LoadDefaults.evaluate` | `measure` resolves one way, says nothing the other |
+| `StyleSheet` | `use` applies a saved look one way, no-ops the other |
+| `ColourVision` | a figure can be checked for colour vision one way only |
+| `lookAt` | `look at the ligand` frames one way only |
+| `legend` | a property-coloured figure carries its scale one way only |
+
+Capabilities reached THROUGH `SceneRenderer` are deliberately absent: one
+shared builder is the fix this test exists to encourage, not a divergence to
+guard against.
+
+**It caught a weakness in itself.** The first version scanned whole files, and
+the doc comment explaining *why* `Defaults.scriptLines` must be called contains
+the symbol — so deleting the call left the test green. A guard a comment can
+satisfy is satisfied by the explanation of the thing instead of the thing.
+Comments are stripped before the scan now, and with that the probe fails
+correctly: *"Defaults.scriptLines — absent from GAWPApp"*.
+
+It is still weak, and the comment says so: mentioning is not doing, exactly as
+`publicTypesAreReachable` above cannot tell a used type from a named one.
+Anything stronger means running the acceptance criterion on both paths, which
+is what `ci.sh`'s `app defaults` and `framing` stages now do for two of them.
+
+### The legend, running the other way
+
+Same shape, opposite direction: the EXPORT had it and the viewport did not.
+
+§4 rule ② — *"a property-coloured figure without a scale is
+uninterpretable"* — has been honoured by the exporter since Phase 2. The app
+never drew one. So colouring by B-factor on screen gave a rainbow with nothing
+to read it by, and the exported PNG then carried a scale the author had never
+seen. `RENDERER.md`'s architecture is "the viewport IS the render"; a legend
+that appears only on the way out is that claim being false in the one place a
+reader would notice.
+
+The legend is **content, not chrome**, which decides where it goes: it takes
+the corner the exported figure puts it in, and the selection chip — explicitly
+chrome, explicitly never exported — moves up to make room. Getting that the
+other way round would have put chrome in the figure's place.
+
+One producer, asserted: `SceneRenderer` builds the legend and both the export
+path and the viewport read it. A viewport that built its own could disagree
+with the file the user sends to a journal.
+
+**The guard is a source scan and that is a real limitation**, stated rather
+than glossed: the app has no headless path that renders a structure to an
+image, so there is no pixel to assert against. It checks the two links that
+were missing — the engine keeping the legend, the viewport drawing it — and
+proved failable by commenting out the first.
+
 ### The app opened every structure as uncoloured spheres
 
 Found by asking the demo question — *does the thing a user double-clicks

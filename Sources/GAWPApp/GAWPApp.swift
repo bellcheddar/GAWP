@@ -1214,6 +1214,8 @@ struct CanvasWorkspace: View {
         var ribbon: RibbonMesh?
         /// Biological assembly copies, when the file declares them.
         var instances: InstanceTransforms?
+        /// The scale a property-coloured figure needs, if the scene has one.
+        var legend: Legend?
         var camera: Camera
         /// §2's tier state machine — **the one that already existed.**
         ///
@@ -1402,6 +1404,17 @@ struct CanvasWorkspace: View {
             bonds = built.bonds
             ribbon = built.ribbon
             instances = built.instances
+            // THE SCALE BELONGS TO THE FIGURE, NOT TO THE EXPORT.
+            //
+            // §4 rule ②: "a property-coloured figure without a scale is
+            // uninterpretable." The exporter has drawn one since Phase 2 and
+            // the VIEWPORT never did, so colouring by B-factor on screen gave
+            // a rainbow with nothing to read it by — and then the exported
+            // PNG carried a scale the user had never seen. RENDERER.md's
+            // architecture is "the viewport IS the render"; a legend that
+            // appears only on the way out is that claim being false in the
+            // one place a reader would notice.
+            legend = built.legend
             if let field = built.surfaceField {
                 _ = try? surface?.upload(field)
             } else {
@@ -1759,6 +1772,14 @@ struct CanvasWorkspace: View {
             // Chrome, not content: it is drawn over the viewport and never
             // reaches an export, the same rule the app-chrome scale bar
             // follows. Nothing here can say something the figure cannot.
+            // THE LEGEND IS CONTENT, so it takes the corner the exported
+            // figure puts it in and the selection chip — which is chrome and
+            // never exported — sits above it.
+            .overlay(alignment: .bottomLeading) {
+                if let legend = engine.legend, !legend.entries.isEmpty {
+                    ViewportLegendOverlay(legend: legend, theme: theme)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 if let selected {
                     Text(selected)
@@ -1784,6 +1805,8 @@ struct CanvasWorkspace: View {
                                 .fill(swiftUIColour(theme.chromeGround)
                                         .opacity(0.9)))
                         .padding(CGFloat(IconMetrics.gridUnit * 1.5))
+                        // Clear of the legend below it, on the same grid.
+                        .padding(.bottom, CGFloat(IconMetrics.gridUnit * 8))
                         .transition(.opacity)
                 }
             }
@@ -2680,5 +2703,67 @@ struct TimelineWorkspace: View {
         .padding(CGFloat(IconMetrics.gridUnit * 2))
         .frame(maxWidth: .infinity, maxHeight: .infinity,
                alignment: .topLeading)
+    }
+}
+
+/// §4 rule ②'s scale, in the viewport.
+///
+/// **The exporter has drawn a legend since Phase 2 and the viewport never
+/// did.** Colouring by B-factor on screen gave a rainbow with nothing to read
+/// it by, and the exported PNG then carried a scale the author had never
+/// seen. `RENDERER.md`'s architecture is *"the viewport IS the render"*; a
+/// legend that appears only on the way out is that claim being false in the
+/// one place a reader would notice.
+///
+/// Content, not chrome — so unlike the selection chip and the scale bar it
+/// takes the corner the figure puts it in, and the chip moves up to make
+/// room.
+struct ViewportLegendOverlay: View {
+    let legend: Legend
+    let theme: Theme
+
+    /// At most this many entries before the rest are summarised. A 60-chain
+    /// capsid coloured by chain would otherwise paper the viewport.
+    static let maximumEntries = 8
+
+    var body: some View {
+        let unit = CGFloat(IconMetrics.gridUnit)
+        let shown = Array(legend.entries.prefix(Self.maximumEntries))
+        let hidden = legend.entries.count - shown.count
+        VStack(alignment: .leading, spacing: unit / 2) {
+            Text(legend.title)
+                .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.text))
+            ForEach(Array(shown.enumerated()), id: \.offset) { _, entry in
+                HStack(spacing: unit / 2) {
+                    RoundedRectangle(cornerRadius: unit / 4)
+                        .fill(swiftUIColour(entry.colour))
+                        .frame(width: unit * 1.5, height: unit)
+                    Text(entry.label)
+                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                      design: .monospaced))
+                        .foregroundStyle(swiftUIColour(theme.text))
+                }
+            }
+            // SAYS SO rather than truncating in silence: a legend that
+            // quietly lists eight of sixty is a scale that lies about its own
+            // completeness.
+            if hidden > 0 {
+                Text("+\(hidden) more — export to see them all")
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+            if let note = legend.note {
+                Text(note)
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+        }
+        .padding(unit)
+        .background(
+            RoundedRectangle(cornerRadius: unit / 2)
+                .fill(swiftUIColour(theme.chromeGround).opacity(0.9)))
+        .padding(unit * 1.5)
     }
 }
