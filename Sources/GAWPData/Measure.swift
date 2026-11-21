@@ -113,7 +113,48 @@ public enum HBondChemistry {
         "HIS": ["ND1", "NE2"], "LYS": ["NZ"], "SER": ["OG"], "THR": ["OG1"],
         "TRP": ["NE1"], "TYR": ["OH"], "CYS": ["SG"],
         "HOH": ["O"], "DOD": ["O"], "WAT": ["O"],
-    ]
+    ].merging(nucleotide(
+        // Adenine: the exocyclic amino group, and nothing else. N1, N3 and
+        // N7 are ring nitrogens with no hydrogen.
+        a: ["N6"],
+        // Guanine: the imino N1 — the Watson–Crick donor — and the amino N2.
+        g: ["N1", "N2"],
+        // Cytosine: the amino N4.
+        c: ["N4"],
+        // Thymine and uracil: the imino N3.
+        t: ["N3"],
+        // The 2'-hydroxyl, which is RNA's and is a donor and an acceptor
+        // both. DNA does not have it, so listing it costs nothing there.
+        sugar: ["O2'"]
+    )) { a, _ in a }
+
+    /// **THE TABLES WERE PROTEIN AND WATER ONLY, AND SAID SO BY RETURNING
+    /// ZERO.** `measure hydrogen bonds` on the Drew–Dickerson dodecamer —
+    /// twelve Watson–Crick pairs, about thirty-two bonds — reported **0
+    /// bonds** under criteria it printed with full confidence. That is R2's
+    /// prohibition exactly: never a plausible wrong answer. Zero is plausible
+    /// (a selection might truly have none) and unfalsifiable from the output,
+    /// and it is the first thing a structural biologist would measure on a
+    /// duplex.
+    ///
+    /// Spelled per base rather than per atom name because the PDB uses `DA`
+    /// for deoxyadenosine and `A` for adenosine, modified bases carry their
+    /// own three-letter codes, and a bare atom-name rule would make every
+    /// `N1` in the file a donor — including adenine's, which has no hydrogen
+    /// and is an ACCEPTOR. That is the over-counting this file's own header
+    /// warns about, one residue class further on.
+    static func nucleotide(a: Set<String>, g: Set<String>, c: Set<String>,
+                           t: Set<String>,
+                           sugar: Set<String>) -> [String: Set<String>] {
+        var out: [String: Set<String>] = [:]
+        for name in ["DA", "A", "ADE"] { out[name] = a.union(sugar) }
+        for name in ["DG", "G", "GUA"] { out[name] = g.union(sugar) }
+        for name in ["DC", "C", "CYT"] { out[name] = c.union(sugar) }
+        for name in ["DT", "T", "THY"] { out[name] = t.union(sugar) }
+        for name in ["DU", "U", "URA"] { out[name] = t.union(sugar) }
+        return out
+    }
+
 
     /// Acceptor heavy atoms, by residue. Backbone O and OXT are added for
     /// every amino acid.
@@ -122,7 +163,26 @@ public enum HBondChemistry {
         "GLU": ["OE1", "OE2"], "HIS": ["ND1", "NE2"], "SER": ["OG"],
         "THR": ["OG1"], "TYR": ["OH"], "MET": ["SD"], "CYS": ["SG"],
         "HOH": ["O"], "DOD": ["O"], "WAT": ["O"],
-    ]
+    ].merging(nucleotide(
+        // Adenine: the ring nitrogens that carry no hydrogen. N1 is the
+        // Watson–Crick acceptor, N3 faces the minor groove and N7 the major
+        // groove — which is why a Hoogsteen pair is found by the same test.
+        a: ["N1", "N3", "N7"],
+        // Guanine: O6 is the Watson–Crick acceptor, N3 and N7 the groove
+        // ones. N1 is a DONOR here and must not appear.
+        g: ["O6", "N3", "N7"],
+        // Cytosine: N3 accepts from guanine's N1, O2 from its N2.
+        c: ["O2", "N3"],
+        // Thymine and uracil: O4 accepts from adenine's N6, O2 faces the
+        // minor groove.
+        t: ["O2", "O4"],
+        // The phosphate and the sugar. The phosphate oxygens are the
+        // strongest acceptors in a nucleic acid and are what a bound protein
+        // or a structural water actually contacts — `OP1`/`OP2` in current
+        // files, `O1P`/`O2P` in older ones, both spellings because the PDB
+        // changed its mind and both are in the archive.
+        sugar: ["OP1", "OP2", "O1P", "O2P", "O3'", "O5'", "O4'", "O2'"]
+    )) { a, _ in a }
 
     /// Donors whose hydrogen is rotatable, so no angle can be computed from
     /// the heavy atoms. Named explicitly rather than guessed at.
@@ -134,6 +194,19 @@ public enum HBondChemistry {
         "NE": "CD", "NH1": "CZ", "NH2": "CZ", "ND2": "CG", "NE2": "CD",
         "NZ": "CE", "OG": "CB", "OG1": "CB", "NE1": "CD1", "OH": "CZ",
         "SG": "CB", "ND1": "CG",
+        // THE NUCLEOTIDE DONORS. Without an antecedent the angle cannot be
+        // computed from heavy atoms at all, and `test` then has nothing to
+        // judge a hydrogenless file by — so a base pair in a structure
+        // without riding hydrogens, which is nearly every crystal structure,
+        // would fail the very test it was added for.
+        //
+        // Each is the ring carbon the donor hangs off: adenine's N6 from C6,
+        // cytosine's N4 from C4, guanine's N2 from C2. Guanine's imino N1
+        // and thymine's N3 sit BETWEEN two ring carbons; C2 is the one both
+        // of them share, and the angle it gives is the one that discriminates
+        // — a Watson–Crick N1(H)···N3 runs close to anti to the C2–N1 bond.
+        "N6": "C6", "N4": "C4", "N2": "C2", "N1": "C2", "N3": "C2",
+        "O2'": "C2'",
     ]
 }
 

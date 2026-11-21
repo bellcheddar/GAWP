@@ -244,3 +244,106 @@ struct MeasureTests {
         #expect(Measure.centreOfMass(s, of: empty) == nil)
     }
 }
+
+/// **THE DUPLEX REPORTED ZERO HYDROGEN BONDS.**
+///
+/// `HBondChemistry`'s donor and acceptor tables were protein and water only,
+/// so `measure hydrogen bonds` on the Drew–Dickerson dodecamer — twelve
+/// Watson–Crick pairs, the most reproduced base-pairing geometry there is —
+/// answered **0 bonds**, under criteria it printed with full confidence.
+///
+/// That is R2's prohibition exactly: never a plausible wrong answer. Zero is
+/// plausible, because a selection may truly have none, and nothing in the
+/// output distinguishes "none here" from "this molecule is not in my tables".
+/// It is also the first measurement a structural biologist would make on a
+/// duplex.
+@Suite("A base pair is a hydrogen bond")
+struct NucleicHBondTests {
+
+    /// 1BNA is CGCGAATTCGCG against its complement: **eight G·C pairs and
+    /// four A·T pairs**. Watson and Crick's geometry gives G·C three bonds
+    /// and A·T two, so the twelve pairs carry 8×3 + 4×2 = **32** between
+    /// them. Anything else — in either direction — is a typing error in the
+    /// tables rather than a discovery about B-DNA.
+    @Test("the Drew–Dickerson dodecamer pairs as Watson and Crick said")
+    func watsonCrickPairs() throws {
+        let s = try mf("1bna.cif")
+        let dna = try choose("the nucleic acid", s)
+        let m = Measure.hydrogenBonds(s, between: dna, and: dna,
+                                      frozen: "2026-11-21")
+        #expect(m.pairs.count > 0, "the duplex reported no hydrogen bonds")
+
+        /// The Watson–Crick donor–acceptor pairs, by atom name. Each is a
+        /// bond in the textbook figure, and nothing else counts here — the
+        /// minor-groove and backbone contacts a duplex also makes are real
+        /// but are not what pairs the bases.
+        let watsonCrick: Set<String> = [
+            "N1·N3", "N3·N1",   // G(H)N1 ··· N3 C, and A N1 ··· N3(H) T
+            "N2·O2", "O2·N2",   // G(H)N2 ··· O2 C
+            "N4·O6", "O6·N4",   // C(H)N4 ··· O6 G
+            "N6·O4", "O4·N6",   // A(H)N6 ··· O4 T
+        ]
+        var wc = 0
+        var perPair: [String: Int] = [:]
+        for p in m.pairs {
+            let key = "\(s.atomName(p.a))·\(s.atomName(p.b))"
+            guard watsonCrick.contains(key) else { continue }
+            wc += 1
+            let ra = Int(s.atoms.residueIndex[p.a])
+            let rb = Int(s.atoms.residueIndex[p.b])
+            perPair["\(min(ra, rb))-\(max(ra, rb))", default: 0] += 1
+        }
+        // A PAIR IS TWO BONDS OR MORE, and the singletons are not noise.
+        //
+        // Counting every Watson–Crick-named bond gives 35 across 15 residue
+        // pairs, not 32 across 12 — and the three extra ones are real
+        // chemistry rather than a tables error. Each joins residues that are
+        // ADJACENT IN SEQUENCE, which is guanine's 2-amino reaching the
+        // neighbouring pyrimidine's O2 across the minor groove of a CpG step.
+        // Atom names alone cannot tell that from a base pair; the number of
+        // bonds between the two bases can.
+        let paired = perPair.filter { $0.value >= 2 }
+        let singles = perPair.filter { $0.value == 1 }
+        let why = "\(wc) Watson–Crick bonds across \(perPair.count) residue "
+            + "pairs, \(paired.count) of them paired, from \(m.pairs.count) "
+            + "bonds in all"
+        #expect(paired.count == 12, "\(why)")
+        #expect(paired.values.reduce(0, +) == 32, "\(why)")
+        // Eight pairs of three bonds and four of two.
+        let threes = paired.values.filter { $0 == 3 }.count
+        let twos = paired.values.filter { $0 == 2 }.count
+        let shape = "\(threes) three-bond and \(twos) two-bond pairs"
+        #expect(threes == 8, "\(shape) — G·C makes three")
+        #expect(twos == 4, "\(shape) — A·T makes two")
+        // And every leftover is a neighbour, not a second pairing partner.
+        // A base that paired twice would mean the tables invent bonds.
+        for key in singles.keys {
+            let halves = key.split(separator: "-").compactMap { Int($0) }
+            let apart = halves.count == 2 ? abs(halves[0] - halves[1]) : -1
+            #expect(apart == 1,
+                    "a stray Watson–Crick bond \(apart) residues apart: \(key)")
+        }
+    }
+
+    /// AND ADENINE'S N1 IS NOT A DONOR.
+    ///
+    /// The cheap version of this fix is "every N and O in a nucleotide is
+    /// both", which this file's own header warns against one residue class
+    /// earlier. It would make adenine's N1 a donor — it has no hydrogen —
+    /// and invent a bond wherever a ring nitrogen sits near another.
+    @Test("ring nitrogens without hydrogens are not donors")
+    func ringNitrogensAreNotDonors() {
+        #expect(HBondChemistry.donors["DA"]?.contains("N1") != true)
+        #expect(HBondChemistry.donors["DA"]?.contains("N6") == true)
+        #expect(HBondChemistry.acceptors["DA"]?.contains("N1") == true)
+        // Guanine is the mirror image: N1 donates, O6 accepts.
+        #expect(HBondChemistry.donors["DG"]?.contains("N1") == true)
+        #expect(HBondChemistry.acceptors["DG"]?.contains("N1") != true)
+        #expect(HBondChemistry.acceptors["DG"]?.contains("O6") == true)
+        // RNA and DNA spellings both, and the old phosphate names too.
+        #expect(HBondChemistry.donors["A"]?.contains("N6") == true)
+        #expect(HBondChemistry.acceptors["U"]?.contains("O4") == true)
+        #expect(HBondChemistry.acceptors["DT"]?.contains("O1P") == true)
+        #expect(HBondChemistry.acceptors["DT"]?.contains("OP1") == true)
+    }
+}
