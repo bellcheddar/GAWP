@@ -395,6 +395,18 @@ submission `333dd313-f2a5-488a-b0b7-88c264482556`, accepted and stapled, and
 `build/dist/GAWP-0.1-1-notarized.zip` passes Gatekeeper after a zip
 round-trip. `scripts/notarize.sh` performs the whole procedure.
 
+**And the artefact does not start.** It is notarized and it hangs in
+`_libsecinit_appsandbox` without reaching `main`. The bundle is not at fault
+(three copies differing only in `CFBundleIdentifier`: `com.mdeller.gawp`
+hangs, `app.gawp.viewer` and `com.mdeller.gawptest1` both reach
+`NSApplicationMain`); this host's per-user `secinitd` is not answering for
+that identifier. `launchctl kickstart -k user/$UID/com.apple.secinitd` is the
+remedy, and until it has been run **there is no working demo**, whatever the
+signing and notarization state says. `scripts/launch-check.sh` and the
+`── launch ──` CI stage exist so that this cannot be mistaken for success
+again; `notarize.sh` will no longer call a zip shippable until the artefact
+starts.
+
 > **CORRECTION.** This section previously read *"notarization is one submission
 > away and blocked on an Apple Program License Agreement that is Marc's to
 > sign."* That was wrong, and it was mine: it came from a single 403 on the

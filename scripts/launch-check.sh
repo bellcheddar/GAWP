@@ -38,13 +38,26 @@ command -v sample >/dev/null 2>&1 || die "sample(1) is missing; the probe cannot
 # sandboxed app launched from a synced tree is one more variable than this
 # check needs.
 STAGE="$(mktemp -d /tmp/gawp-launch.XXXXXX)"
-# GAWP_LAUNCH_KEEP leaves the staging directory and its stacks in place, for
-# when the question is "where exactly did it stop" rather than "did it start".
-if [ -n "${GAWP_LAUNCH_KEEP-}" ]; then
-    trap 'pkill -9 -f "$STAGE" 2>/dev/null; echo "launch    kept $STAGE"' EXIT
-else
-    trap 'pkill -9 -f "$STAGE" 2>/dev/null; rm -rf "$STAGE"' EXIT
-fi
+# EVERY RUN REGISTERS TWO BUNDLES WITH LAUNCHSERVICES, because `open` is what
+# starts them, and deleting the directory afterwards leaves the registration
+# behind pointing at nothing. Nine such stale GAWP entries had already
+# accumulated by hand on 2026-11-21, four of them claiming the same bundle
+# identifier at paths that no longer existed. A check that runs on every CI
+# pass must not add two more each time, so it unregisters what it registered.
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+cleanup() {
+    pkill -9 -f "$STAGE" 2>/dev/null
+    for tag in control real; do
+        [ -d "$STAGE/$tag/GAWP.app" ] || continue
+        [ -x "$LSREGISTER" ] && "$LSREGISTER" -u "$STAGE/$tag/GAWP.app" 2>/dev/null
+    done
+    if [ -n "${GAWP_LAUNCH_KEEP-}" ]; then
+        echo "launch    kept $STAGE"
+    else
+        rm -rf "$STAGE"
+    fi
+}
+trap cleanup EXIT
 
 # `probe <tag> <identifier|keep>` prints: runloop | secinit | nostart | nopid
 probe() {
@@ -64,6 +77,12 @@ probe() {
             || { echo "signfail"; return; }
     fi
 
+    # `pgrep` ON THE EXACT STAGING PATH, which is also what makes this honest.
+    # Several bundles on this machine are registered under the real
+    # identifier, so LaunchServices could in principle start a different copy
+    # than the one named here. Matching the full path means that if it does,
+    # no pid is found and the probe reports `nopid` rather than quietly
+    # measuring the wrong bundle.
     open -g "$dst" >/dev/null 2>&1
     pid=""
     i=0
