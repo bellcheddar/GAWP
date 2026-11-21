@@ -14773,3 +14773,93 @@ certificates and the App Store profile been created first, the switch would
 have meant re-registering all four and an App Store record whose identifier
 cannot be changed after the first build is uploaded. The cheap version of this
 decision had a two-hour window and it was taken inside it.
+
+## 2026-11-21 — six checks said the artefact was shippable; the program does not start
+
+A notarized zip was sent to Marc at 13:12. It cannot open. Its main thread
+blocks in `_libsecinit_appsandbox`, the App Sandbox initialiser, and never
+reaches `main`, so no window is ever created and nothing is printed.
+
+What had been verified first: the code signature, the notarization ticket
+(`status: Accepted`), the staple, `codesign --verify --strict --deep`,
+Gatekeeper's verdict (*accepted / source=Notarized Developer ID*), and
+Gatekeeper's verdict again on the artefact after a zip round-trip. Six checks,
+all green, all genuine.
+
+**Every one of them is about whether macOS will allow the program to run.**
+None of them runs it. `spctl` answers a policy question about a file on disk,
+and a file can satisfy every policy there is and still hang on the first
+instruction of its sandbox setup. Writing "this is the file to send a tester"
+on the strength of those six was the whole error.
+
+### What the fault actually is, which took a controlled experiment
+
+Three bundles, byte-identical apart from `CFBundleIdentifier`, each ad-hoc
+signed with the same entitlements, each launched the same way:
+
+| identifier | where its main thread got to |
+|---|---|
+| `com.mdeller.gawp` | stuck in `_libsecinit_appsandbox` |
+| `app.gawp.viewer` | `NSApplicationMain`, run loop |
+| `com.mdeller.gawptest1` | `NSApplicationMain`, run loop |
+
+So the bundle is sound and the identifier is not. The per-user `secinitd`
+accepts the XPC connection from a `com.mdeller.gawp` process and never
+answers, while serving every other app on the machine normally: Calculator,
+freshly launched twice during the diagnosis, reached its run loop both times.
+`containermanagerd` is healthy and answering other clients in the same log
+window. Removing the container made no difference, and nor did restoring it.
+The stuck state is in `secinitd`, which runs as the user and is restarted by
+`launchctl kickstart -k user/$UID/com.apple.secinitd`, or by logging out.
+
+Four wrong guesses were made and discarded on evidence before that experiment:
+the sandbox container's recorded owner (the previous identifier's container
+holds two owner categories and launched fine under both), a wedged
+`containermanagerd`, duplicate LaunchServices registrations (the old
+identifier has eleven and works; the new one has four and does not), and an
+entitlement or `Info.plist` mismatch (neither exists). **The experiment that
+settled it took one minute and was available from the start** — vary one thing
+and keep everything else constant.
+
+### The unified log was answering all along
+
+Four `log show` invocations returned nothing and were read as "the log is
+restricted". `log` is a **zsh builtin**, so `log show …` was never running
+`/usr/bin/log`; the shell was printing *"too many arguments"* to a stream that
+was being filtered out. Every later invocation used the absolute path and the
+log was full of exactly what was needed. An empty result from a tool deserves
+one check that the tool ran.
+
+### CI was not blind; the shipping path was
+
+`── app defaults ──` runs the bundle and greps its output, so it is a real
+launch check, and running it by hand after the diagnosis times out at 60
+seconds with an empty log: **it would have caught this.** It had simply not
+been re-run between the last green CI and the artefact that was built,
+notarized and sent. The gap was not a missing test. It was treating
+"notarization succeeded" as the end of the pipeline when the last green test
+run predated the thing being shipped.
+
+So `scripts/notarize.sh` no longer prints *"this is the file to send a
+tester"* on the strength of packaging alone. The round-trip copy, the only
+unpacked copy of the bytes that leave the machine, now has to start before the
+script will bless the zip.
+
+### `launch-check.sh`, and why it carries a control
+
+A probe that reports "did not start" is worthless if it cannot distinguish a
+broken app from a broken probe, and it depends on `sample`, `open`, the
+sandbox daemon and LaunchServices all behaving. So it tests two bundles: a
+copy under a throwaway identifier that must reach a run loop, and the real
+one. If the control starts and the real bundle does not, the identifier is the
+only difference left and the message says so, with the remedy.
+
+**The control earned itself on its first run.** The first version read the main
+thread by anchoring on `DispatchQueue_1: com.apple.main-thread`, which is how
+`sample` labels it while the app is starting; a healthy app is labelled `Main
+Thread  DispatchQueue_<multiple>` instead. So a working app matched neither
+branch and was reported as not having started: a false negative in the one
+direction that matters, caught because the control is known-good and
+contradicted the result. Both branches are now demonstrated, which is the
+standing rule: exit 1 with the diagnosis on `com.mdeller.gawp`, exit 0 on
+`com.mdeller.gawptest1`.

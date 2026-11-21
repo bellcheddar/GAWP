@@ -390,8 +390,26 @@ NMR models and not MD; nucleic-acid base **pairing** is not detected; and the
 fourteen painter presets beyond `Ink` are not written, though the machinery
 they need now exists.
 
-**Not done, and not GAWP's to do:** notarization is one submission away and
-blocked on an Apple Program License Agreement that is Marc's to sign.
+**Notarization: done, 2026-11-21.** `com.mdeller.gawp`, version 0.1 build 1,
+submission `333dd313-f2a5-488a-b0b7-88c264482556`, accepted and stapled, and
+`build/dist/GAWP-0.1-1-notarized.zip` passes Gatekeeper after a zip
+round-trip. `scripts/notarize.sh` performs the whole procedure.
+
+> **CORRECTION.** This section previously read *"notarization is one submission
+> away and blocked on an Apple Program License Agreement that is Marc's to
+> sign."* That was wrong, and it was mine: it came from a single 403 on the
+> 20th and was never tested. `notarytool history` authenticated first time and
+> listed nineteen accepted notarizations from October; the submission that
+> failed on the 20th was accepted on the 21st with nothing signed in between.
+> There was no agreement to sign. The claim is left visible rather than
+> deleted because it governed a day of work and sent Marc looking for a button
+> that did not exist.
+
+**Still not done, and genuinely not GAWP's to do:** the Mac App Store record,
+which Apple's API refuses to create (`POST /v1/apps` → 403, *"the resource
+'apps' does not allow 'CREATE'"*), and the App Store Connect API key, which
+`scripts/asc.py` needs and which is not on this host. `GATE_OPEN.md` carries
+both asks.
 
 ---
 

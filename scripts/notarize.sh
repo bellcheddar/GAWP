@@ -103,11 +103,29 @@ RT="${TMPDIR:-/tmp}/gawp-roundtrip.$$"
 rm -rf "$RT"; mkdir -p "$RT"
 /usr/bin/ditto -x -k "$OUT" "$RT/"
 rt=$(spctl -a -vvv -t exec "$RT/GAWP.app" 2>&1)
-rm -rf "$RT"
 case "$rt" in
   *"source=Notarized Developer ID"*) : ;;
-  *) echo "notarize  THE SHIPPED ZIP DOES NOT PASS: $rt" >&2; exit 1 ;;
+  *) rm -rf "$RT"
+     echo "notarize  THE SHIPPED ZIP DOES NOT PASS: $rt" >&2; exit 1 ;;
 esac
+
+# AND THEN: DOES IT START?
+#
+# Everything above this line is about whether macOS will ALLOW the program to
+# run: the signature, the notarization ticket, the staple, Gatekeeper's
+# verdict, and the same verdict again on the unpacked artefact. All six passed
+# on 2026-11-21 on a build that hangs in the sandbox initialiser and never
+# reaches `main`. A zip was sent to a tester that cannot open.
+#
+# So the last check before this script calls a file shippable is to start it
+# and watch its main thread reach a run loop. It runs on the round-trip copy,
+# which is the only unpacked copy of the bytes that actually leave here.
+GAWP_LAUNCH_APP="$RT/GAWP.app" ./scripts/launch-check.sh || {
+  rm -rf "$RT"
+  echo "notarize  the artefact is notarized and does not start; see above." >&2
+  echo "notarize  $OUT is left in place but MUST NOT be sent to anyone." >&2
+  exit 1; }
+rm -rf "$RT"
 
 echo "notarize  version $VER build $BLD"
 echo "notarize  accepted, stapled, strict, and the shipped zip round-trips"
