@@ -142,12 +142,21 @@ one-word answer is enough.
 
 | # | Decision | Why it is yours | My recommendation |
 |---|---|---|---|
-| 1 | **Store name** | `GAWP` is four characters and may well be taken. The name must be unique across the store, 30 characters maximum, and changing it after release is awkward | `GAWP: Protein Figures` (21 chars), keeping `GAWP` as the app's own display name |
+| 1 | **Store name** | The name must be unique across the store, 30 characters maximum, and changing it after release is awkward | `GAWP: Protein Figures` (21 chars), keeping `GAWP` as the app's own display name. See the note below |
 | 2 | **Free or paid** | Paid pulls in the Paid Applications Agreement, banking and tax | Free for the test phase |
 | 3 | **Categories** | Taste, and it drives discovery | Primary **Graphics & Design**, secondary **Education**. The bundle currently claims Education alone, which undersells a figure tool |
 | 4 | **Licence** | I will not invent a licence, and the repository has none at all | Your call: proprietary, or MIT if GAWP is going to be open |
 | 5 | **Privacy policy URL** | A required field for every app, even one that collects nothing | A page on marcdeller.com. I can draft the text, and it is short, because the honest answer is "none" |
 | 6 | **Copyright line** | A legal notice, and the bundle currently has a tagline where the notice goes | `2026 Marc Deller` |
+
+On 1: I searched and found no Mac App Store listing for `GAWP`, which is
+encouraging but **not authoritative**. A web search cannot see reserved names,
+names held by an unpublished record, or an iOS app of the same name, any of
+which blocks it. App Store Connect is the only authority and it tells you at
+the moment you create the record, so the practical approach is to try `GAWP`
+there first and fall back to the longer form if it is refused. The longer form
+is still my recommendation on discoverability grounds rather than availability
+ones: nobody searches for a backronym they have not met.
 
 On 5: the privacy answers are the easy part. The app has **no network
 entitlement at all**, so it cannot transmit anything, and every nutrition-label
