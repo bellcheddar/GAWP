@@ -61,7 +61,7 @@ status.
 **What is still genuinely needed for the App Store**, none of it implied by
 notarization working, and all of it still yours:
 
-1. Register `app.gawp.viewer` as an explicit App ID with App Sandbox.
+1. Register `com.mdeller.gawp` as an explicit App ID with App Sandbox.
 2. Two new certificates: Apple Distribution and Mac Installer Distribution.
    The Developer ID certificate that just notarized this build is **rejected**
    for store submission.
@@ -170,7 +170,7 @@ the two requests they need.
 
 ### What I can do the moment the credentials are back
 
-1. Register `app.gawp.viewer` (`POST /v1/bundleIds`).
+1. Register `com.mdeller.gawp` (`POST /v1/bundleIds`).
 2. Create both certificates from the CSRs already generated.
 3. Create the Mac App Store provisioning profile.
 4. Export, package and upload the build.
@@ -180,7 +180,7 @@ it is paste-and-go.
 
 ### One thing worth deciding first
 
-HAWKER uses `com.mdeller.hawker`. GAWP's built bundle says `app.gawp.viewer`.
+HAWKER uses `com.mdeller.hawker`. GAWP now matches, as `com.mdeller.gawp` (decided 2026-11-21).
 Both are fine, but a registered App ID cannot be deleted, so if you want the
 portfolio consistent as `com.mdeller.gawp` that choice is cheaper now than
 ever again.
@@ -229,14 +229,14 @@ account to something, and three of them are one-way.
 > developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → +
 > → App IDs → App → macOS
 
-- **Bundle ID:** `app.gawp.viewer`, as an **explicit** ID, not a wildcard. A
+- **Bundle ID:** `com.mdeller.gawp`, as an **explicit** ID, not a wildcard. A
   wildcard ID cannot be used for an App Store submission.
 - **Description:** GAWP
 - **Capabilities:** App Sandbox. Nothing else. The app has no network
   entitlement, no iCloud, no push, no hardened-runtime exceptions.
 
 A registered App ID cannot be deleted later, only left unused, so the bundle
-ID is effectively permanent. `app.gawp.viewer` is what the built bundle
+ID is effectively permanent. `com.mdeller.gawp` is what the built bundle
 already declares, so changing it now is cheaper than changing it ever again.
 
 ### 2. Create two certificates
@@ -261,7 +261,7 @@ Certificate Authority.
 
 ### 3. Create the provisioning profile
 
-> Profiles → + → Mac App Store Connect → the `app.gawp.viewer` App ID →
+> Profiles → + → Mac App Store Connect → the `com.mdeller.gawp` App ID →
 > the Apple Distribution certificate
 
 Download it and tell me the path. It is embedded in the bundle as
@@ -280,7 +280,7 @@ known quirk rather than a sign anything is wrong.
 
 - **Platform:** macOS only. There is no iOS target: `Package.swift` declares
   `.macOS(.v14)` and the renderer is Metal against a Mac window server.
-- **Bundle ID:** pick `app.gawp.viewer` from the list. It appears only after
+- **Bundle ID:** pick `com.mdeller.gawp` from the list. It appears only after
   step 1.
 - **SKU:** an internal string, never shown to anyone, and not changeable.
   `GAWP-MACOS-001` unless you prefer something else.

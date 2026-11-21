@@ -26,7 +26,7 @@ refused here instead of there.
 | **Name** | `GAWP: Protein Figures` (recommended) or `GAWP` if it is free |
 | **Subtitle** | `Figures you can regenerate` |
 | **Primary language** | English (UK) |
-| **Bundle ID** | `app.gawp.viewer` |
+| **Bundle ID** | `com.mdeller.gawp` |
 | **SKU** | `GAWP-MACOS-001` |
 | **Primary category** | Graphics & Design |
 | **Secondary category** | Education |

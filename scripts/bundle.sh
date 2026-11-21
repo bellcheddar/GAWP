@@ -65,7 +65,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>GAWP</string>
   <key>CFBundleDisplayName</key><string>GAWP</string>
-  <key>CFBundleIdentifier</key><string>app.gawp.viewer</string>
+  <key>CFBundleIdentifier</key><string>com.mdeller.gawp</string>
   <key>CFBundleExecutable</key><string>GAWP</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>

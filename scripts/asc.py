@@ -40,7 +40,7 @@ from pathlib import Path
 
 BASE = "https://api.appstoreconnect.apple.com/v1"
 
-BUNDLE_ID = os.environ.get("GAWP_BUNDLE_ID", "app.gawp.viewer")
+BUNDLE_ID = os.environ.get("GAWP_BUNDLE_ID", "com.mdeller.gawp")
 BUNDLE_NAME = "GAWP"
 
 # macOS only. `Package.swift` declares `.macOS(.v14)` and the renderer is Metal

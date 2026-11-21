@@ -1087,6 +1087,30 @@ poisons `secinitd` for `app.gawp.viewer` every time: direct execution hangs,
 the full chain — sign → hang → kill → 59.7 fps. It belongs in the release
 steps rather than in a debugging note.
 
+> **CORRECTION, 2026-11-21.** Two claims above are wrong and one is now stale.
+>
+> *"The same 403 blocks the App Store route too … every App Store Connect
+> operation needs the agreement in effect first."* No. The 403 was not an
+> unsigned agreement at all. `notarytool history` worked first time, listing
+> nineteen accepted notarizations from October, and the identical submission
+> was **Accepted** on the 21st with nothing signed in between. GAWP is
+> notarized, stapled, and `spctl` now reads *accepted, source=Notarized
+> Developer ID*.
+>
+> The error was not the first reading of a 403; it was leaving it untested for
+> a day and restating it as a fact Marc then acted on, sending him to a portal
+> to look for a button that did not exist. A 403 naming an agreement is
+> evidence about one request. `history` costs one command and falsifies it.
+>
+> The Apple Distribution certificate genuinely *is* still the next step for the
+> App Store, but for an ordinary reason: it expired. This keychain holds one
+> identity, the Developer ID. That has nothing to do with any agreement.
+>
+> Stale: the bundle identifier above is `app.gawp.viewer`. It is
+> `com.mdeller.gawp` from 2026-11-21, matching the four other apps on this
+> account, since `gawp.app` is a domain Marc does not own. The `secinitd`
+> behaviour is unchanged and is not specific to an identifier.
+
 ### App Store readiness — what the build now does, and what needs Marc
 
 Audited 2026-11-20 by taking a screenshot of the app and then checking every
