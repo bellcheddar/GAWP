@@ -43,3 +43,8 @@ AuthKey_*
 *.provisionprofile
 embedded.provisionprofile
 *.certSigningRequest
+# Private keys and signing requests live in ~/.gawp-signing, outside this
+# iCloud-synced tree on purpose. These patterns exist for the day someone
+# copies one in "just to look at it".
+*.key
+*.csr
