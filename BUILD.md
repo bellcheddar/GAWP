@@ -422,9 +422,15 @@ starts.
 
 **Still not done, and genuinely not GAWP's to do:** the Mac App Store record,
 which Apple's API refuses to create (`POST /v1/apps` → 403, *"the resource
-'apps' does not allow 'CREATE'"*), and the App Store Connect API key, which
-`scripts/asc.py` needs and which is not on this host. `GATE_OPEN.md` carries
-both asks.
+'apps' does not allow 'CREATE'"*).
+
+> **The API key arrived on the 21st.** `~/.config/marcdeller/credentials.env`
+> holds all four values, the `.p8` parses, and `./scripts/asc-env.sh status`
+> authenticates against the live API. The App ID and a provisioning profile
+> are registered. What is left is the app record above, and one command to
+> issue the two distribution certificates against the keys in
+> `~/.gawp-signing`: the two already in the account were issued against keys
+> on another machine and sign nothing here. `GATE_OPEN.md` has both.
 
 ---
 

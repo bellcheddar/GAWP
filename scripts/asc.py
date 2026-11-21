@@ -30,8 +30,11 @@ which is how this file was tested before a key existed.
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
 import urllib.error
@@ -144,34 +147,159 @@ def ensure_bundle_id(auth):
     return created["data"]["id"]
 
 
+def _spki_fingerprint(argv: list[str], data: bytes | None = None) -> str | None:
+    """SHA-256 of a public key, normalised through DER so two spellings of the
+    same key compare equal. Returns None rather than raising: a fingerprint
+    that cannot be taken must read as 'no match', never as a match."""
+    try:
+        pub = subprocess.run(argv, input=data, capture_output=True,
+                             check=True).stdout
+        der = subprocess.run(["openssl", "pkey", "-pubin", "-outform", "DER"],
+                             input=pub, capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return hashlib.sha256(der).hexdigest() if der else None
+
+
+def local_key_fingerprint(csr_stem: str) -> str | None:
+    key = SIGNING_DIR / f"{csr_stem}.key"
+    if not key.is_file():
+        return None
+    return _spki_fingerprint(["openssl", "rsa", "-in", str(key), "-pubout"])
+
+
+def certificate_fingerprint(content_b64: str) -> str | None:
+    if not content_b64:
+        return None
+    try:
+        der = base64.b64decode(content_b64)
+    except (ValueError, TypeError):
+        return None
+    return _spki_fingerprint(
+        ["openssl", "x509", "-inform", "DER", "-pubkey", "-noout"], der)
+
+
+def keychain_identities() -> str:
+    """Every identity this login keychain can sign with. Read-only."""
+    try:
+        return subprocess.run(["security", "find-identity", "-v"],
+                              capture_output=True, text=True,
+                              check=False).stdout
+    except OSError:
+        return ""
+
+
+def save_certificate(cert: dict, csr_stem: str, human: str) -> None:
+    """Write the issued certificate next to the private key that matches it.
+
+    Apple serves the certificate as often as asked, so this is a convenience
+    rather than the one chance; the private key beside it is the irreplaceable
+    half. `scripts/install-cert.sh` pairs the two into the keychain.
+    """
+    content = cert.get("attributes", {}).get("certificateContent")
+    if not content:
+        print(f"asc       {human}: Apple returned no certificateContent, so "
+              f"nothing was saved. Download it from the portal.")
+        return
+    out = SIGNING_DIR / f"{csr_stem}.cer"
+    out.write_bytes(base64.b64decode(content))
+    out.chmod(0o600)
+    print(f"asc       wrote {out}")
+
+
 def ensure_certificates(auth):
-    have = {}
+    """A certificate of each type exists AND THIS MACHINE HOLDS ITS KEY.
+
+    THE QUESTION THAT MATTERS IS NOT 'DOES A CERTIFICATE EXIST'. The first
+    version asked the portal whether a certificate of the right type was
+    listed, found two issued in August, printed 'already exists' for both and
+    exited 0. Their private keys are not on this machine. The portal was
+    complete and nothing could be signed, and the profile was then bound to a
+    certificate with no key, which fails much later at `codesign` with an
+    error that never mentions certificates.
+
+    So the test is the public key: a certificate counts only when it was
+    issued against a key in SIGNING_DIR. Anything else is a certificate
+    belonging to another machine, and the right answer is to ask for one more,
+    not to report success.
+    """
+    existing: dict[str, list[tuple]] = {}
     for item in call("GET", "/certificates?limit=200", auth=auth).get("data", []):
-        have.setdefault(item["attributes"]["certificateType"], item["id"])
+        a = item["attributes"]
+        existing.setdefault(a["certificateType"], []).append(
+            (item["id"], a.get("displayName"),
+             certificate_fingerprint(a.get("certificateContent", ""))))
     ids = {}
     for cert_type, csr_stem, human in CERTIFICATES:
-        if cert_type in have:
-            print(f"asc       {human} already exists")
-            ids[cert_type] = have[cert_type]
-            continue
-        csr = SIGNING_DIR / f"{csr_stem}.csr"
-        if not csr.is_file():
-            sys.exit(f"asc       no signing request at {csr}\n"
-                     f"asc       run: ./scripts/make-csr.sh")
-        created = call("POST", "/certificates", {
-            "data": {"type": "certificates", "attributes": {
-                "certificateType": cert_type,
-                "csrContent": csr.read_text()}}}, auth=auth)
-        ids[cert_type] = created["data"]["id"]
-        print(f"asc       created {human}")
+        mine = local_key_fingerprint(csr_stem)
+        match = None
+        if mine:
+            match = next((c for c in existing.get(cert_type, [])
+                          if c[2] == mine), None)
+        if match:
+            print(f"asc       {human}: already issued against this machine's key")
+            ids[cert_type] = match[0]
+        else:
+            others = existing.get(cert_type, [])
+            if others:
+                print(f"asc       {human}: {len(others)} already issued, NONE "
+                      f"against a key in {SIGNING_DIR}.")
+                print(f"asc       those belong to another machine and cannot "
+                      f"sign here. Asking Apple for one that can.")
+            csr = SIGNING_DIR / f"{csr_stem}.csr"
+            if not csr.is_file():
+                sys.exit(f"asc       no signing request at {csr}\n"
+                         f"asc       run: ./scripts/make-csr.sh")
+            created = call("POST", "/certificates", {
+                "data": {"type": "certificates", "attributes": {
+                    "certificateType": cert_type,
+                    "csrContent": csr.read_text()}}}, auth=auth)
+            ids[cert_type] = created["data"]["id"]
+            print(f"asc       created {human}")
+            if not DRY:
+                save_certificate(created["data"], csr_stem, human)
+        # ISSUED IS NOT INSTALLED. codesign reads the keychain, not the portal.
+        if not DRY and human not in keychain_identities():
+            print(f"asc       {human} IS NOT IN THE KEYCHAIN. Nothing can be "
+                  f"signed with it until it is:")
+            print(f"asc         ./scripts/install-cert.sh")
     return ids
 
 
 def ensure_profile(auth, bundle_ref, cert_ids):
+    """A profile for this App ID that lists the certificate we can sign with.
+
+    A PROFILE THAT EXISTS IS NOT A PROFILE THAT WORKS. The first version
+    returned the moment it found one with the right name. The profile created
+    today carried the right name and the wrong certificate: it was bound to a
+    DISTRIBUTION certificate issued in August whose private key is on another
+    machine. Xcode and `codesign` both refuse a profile that does not list the
+    signing identity, and the message blames the profile rather than the
+    certificate inside it.
+
+    Profiles cannot be edited, only replaced, so a mismatch is deleted and
+    recreated and both steps are printed.
+    """
+    want = cert_ids["DISTRIBUTION"]
+    found = None
     for item in call("GET", "/profiles?limit=200", auth=auth).get("data", []):
         if item["attributes"]["name"] == PROFILE_NAME:
-            print(f"asc       profile '{PROFILE_NAME}' already exists")
-            return item["id"]
+            found = item
+            break
+    if found:
+        listed = [c["id"] for c in call(
+            "GET", f"/profiles/{found['id']}/certificates", auth=auth
+        ).get("data", [])]
+        if want in listed:
+            print(f"asc       profile '{PROFILE_NAME}' already lists this "
+                  f"machine's certificate")
+            return found["id"]
+        print(f"asc       profile '{PROFILE_NAME}' exists but lists "
+              f"{len(listed)} certificate(s), none of them the one this "
+              f"machine can sign with.")
+        print("asc       a profile cannot be edited, so it is replaced:")
+        call("DELETE", f"/profiles/{found['id']}", auth=auth)
+        print(f"asc       deleted the old '{PROFILE_NAME}'")
     # The profile binds the App ID to the APP signing certificate only. The
     # installer certificate signs the .pkg and is not part of a profile; a
     # profile that lists it is rejected.
@@ -182,7 +310,7 @@ def ensure_profile(auth, bundle_ref, cert_ids):
                  "relationships": {
                      "bundleId": {"data": {"type": "bundleIds", "id": bundle_ref}},
                      "certificates": {"data": [
-                         {"type": "certificates", "id": cert_ids["DISTRIBUTION"]}]}}}},
+                         {"type": "certificates", "id": want}]}}}},
         auth=auth)
     print(f"asc       created profile '{PROFILE_NAME}'")
     return created["data"]["id"]
@@ -202,8 +330,26 @@ def status(auth):
     return 0
 
 
+USAGE = ("asc       commands: all, status, bundle-id, certificates, profile\n"
+         "asc       flags:    --dry-run")
+
+
 def main() -> int:
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    # AN UNKNOWN FLAG IS NOT A NO-OP. The first version filtered every
+    # `--something` out of argv and took the first remaining word as the
+    # command, so `asc.py --help` left no words at all and ran the default,
+    # which is `all`: a request for the usage text performed live portal
+    # writes. Anything not understood now stops before a credential is read.
+    flags = [a for a in sys.argv[1:] if a.startswith("-")]
+    for flag in flags:
+        if flag in ("-h", "--help"):
+            print(USAGE)
+            return 0
+        if flag != "--dry-run":
+            sys.exit(f"asc       unknown flag '{flag}'\n{USAGE}")
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if len(args) > 1:
+        sys.exit(f"asc       one command at a time, got: {' '.join(args)}\n{USAGE}")
     command = args[0] if args else "all"
     if DRY:
         print("dry       NO CREDENTIALS USED, NOTHING SENT")
@@ -232,9 +378,7 @@ def main() -> int:
             status(auth)
             return 0
         return 0
-    sys.exit(f"asc       unknown command '{command}'\n"
-             "asc       commands: all, status, bundle-id, certificates, profile\n"
-             "asc       flags: --dry-run")
+    sys.exit(f"asc       unknown command '{command}'\n{USAGE}")
 
 
 if __name__ == "__main__":

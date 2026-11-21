@@ -15052,3 +15052,97 @@ Two measurement errors in the same hour, both the same shape: `echo "ci=$?"`
 after a pipe reports the exit of `head`, not of the thing being tested. The
 harness's own "exit code 0" for the background run meant the trailing `echo`
 succeeded. **When a check reports success, check what it measured.**
+
+### The key arrives, and two guards turn out to be scenery
+
+Marc generated the App Store Connect key, and the first live call worked: the
+JWT signs, `/v1/apps` answers, the App ID and the provisioning profile were
+created on the first attempt. Everything Apple allows over the API does work,
+which is worth recording beside the earlier finding that none of it can be
+*bootstrapped* without a human in a browser once.
+
+**`asc.py --help` wrote to the developer portal.** `main` built its command
+list as every word in `argv` that does not start with `--`, then took the
+first one, defaulting to `all` when there were none. A line of nothing but
+flags therefore left no words, and a request for the usage text ran the live
+registration. It happened to do only what was wanted next, and both
+operations are idempotent, so nothing was lost; the mechanism had no opinion
+about that. **A default that acts is a default that must never be reached by
+accident.** Unknown flags now exit before a credential is read, and the
+`── asc ──` stage asserts that `--help` prints usage and sends no request.
+
+**"Apple Distribution already exists" was true and meant nothing.** The check
+asked the portal whether a certificate of the right type was listed. Two were,
+issued on 26 and 27 August. Their private keys are not on this machine:
+`security find-identity -v` lists exactly one identity, the Developer ID
+certificate that notarized the demo. So the script printed two reassuring
+lines, exited 0, and bound the new provisioning profile to a certificate that
+cannot sign here. The failure would have surfaced at `codesign`, in an error
+that never mentions certificates, with the portal looking complete.
+
+This is the same shape as every other guard in this file that had never
+actually run: **it asked the question that was easy to ask rather than the one
+that mattered.** "Does a certificate of this type exist" is cheap and answers
+nothing. "Was a certificate issued against a key this machine holds" is a
+comparison of public keys, costs two `openssl` calls, and is the whole
+question. The fix fingerprints the SubjectPublicKeyInfo on both sides: a
+certificate counts only when it matches a key in `~/.gawp-signing`, an
+unreadable certificate reads as no match rather than as a match, and a missing
+key reads as no key. `scripts/install-cert.sh` pairs the two in the login
+keychain and refuses a mismatched pair up front, because importing one
+succeeds and quietly produces no identity at all.
+
+Both directions are proved: three perturbations (filter the flags again, make
+every certificate read as ours, remove the pairing check) each make CI fail,
+and all three pass restored.
+
+**And the proof left litter.** Removing the pairing check to watch CI complain
+let the import that follows it run, so a throwaway CI key and a self-signed
+certificate went into the real login keychain. The certificate was deleted by
+hash; an orphan private key may remain, inert. The test now names a keychain
+path that does not exist, so the same regression cannot reach the login
+keychain again. **A test that proves a safeguard by removing it runs the
+unsafeguarded code.** Give that code somewhere harmless to land before taking
+the safeguard out.
+
+### A check that reads a well-known temp path can read someone else's answer
+
+A CI run came back `ci=1` on this:
+
+```
+  1252 tests passed across 8 bundles
+      0 tests ran
+error: README claims over 1100 tests; the run reported 0
+```
+
+Both lines are about the same run. The first is `test-fast.sh` printing its
+own total; the second is CI reading that total back out of
+`/tmp/gawp-ci-test.log` and finding nothing, because a second run was writing
+to the same path and had truncated it. The overlap was mine: a backgrounded
+run that looked finished was still waiting on the SwiftPM lock when the next
+one started.
+
+**The direction of the failure was luck.** Every stage writes to a fixed
+`/tmp/gawp-ci-*` path, so the same race can hand a run the *other* run's log,
+and a suite that crashed then reads back a full count and passes. Of the two
+possible outcomes, the one that happened is the one that announces itself.
+
+Renaming all 190 paths into a per-run directory would fix it. Refusing to
+overlap fixes it in six lines and takes the SwiftPM contention with it, so
+`ci.sh` now holds a lock directory with its pid in it, refuses to start while
+a live run holds it, and says so instead of interleaving. A lock left by a
+killed run is taken over aloud rather than hung on.
+
+Proved in four states: free field, held by a live process, stale pid, and a
+lock directory with no pid file at all. The `── one run at a time ──` stage
+then asserts it from inside the run that holds the lock: a nested invocation
+must refuse, name this run's pid, and leave the lock untouched. The refusal
+path deliberately runs before the pid file is written and before the EXIT trap
+is armed, because a nested run that armed that trap would delete its parent's
+lock on the way out.
+
+One more trap of the ordinary kind: the credentials stage already had
+`trap … EXIT`, and a second `trap … EXIT` **replaces** the first. Arming the
+lock's cleanup early and then setting that one would have silently stopped the
+lock being released, so every subsequent run would report a stale lock. Both
+paths are in the one trap.

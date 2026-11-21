@@ -25,6 +25,106 @@
 > `scripts/launch-check.sh` passes on the shipped zip, and the `── launch ──`
 > CI stage asks the question on every run.
 
+## 2026-11-21, later: the key exists and the portal is half done
+
+Marc generated the App Store Connect key and filled the file in. Verified
+without printing any of it:
+
+```
+APPLE_TEAM_ID    10 chars   AAAA#AAA#A
+ASC_KEY_ID       10 chars   ###AAAAA##
+ASC_ISSUER_ID    36 chars   ##a##a##-####-##a#-a###-aa####a#aa##
+ASC_KEY_PATH     $HOME/.config/marcdeller/keys/AuthKey_<id>.p8   mode 600, 257 bytes
+openssl pkey -noout                                 parses, P-256
+~/.config/marcdeller            700
+~/.config/marcdeller/keys       700
+credentials.env                 600
+```
+
+**The API answers.** `./scripts/asc-env.sh status` reaches Apple, signs its
+own JWT and gets a real reply (no app record yet, which is the true answer).
+That settles the earlier question of whether a key could be bootstrapped: it
+could not, and now that one exists everything Apple allows over the API works
+on the first attempt.
+
+### What is now registered
+
+Read back from the live API, not from what the script claimed:
+
+| | |
+|---|---|
+| App ID | `com.mdeller.gawp`, name GAWP, id `32378H2B4G` |
+| Profile | `GAWP macOS App Store`, MAC_APP_STORE, ACTIVE, exactly one |
+| Certificates | see the defect below: the two that exist are not usable here |
+
+### Two defects, both found by running the thing
+
+**1. `asc.py --help` performed a live run.** Flags were stripped from `argv`
+and the first remaining word taken as the command, so a line with nothing but
+flags left no words and fell through to the default, which is `all`. A request
+for the usage text registered an App ID and created a provisioning profile.
+Nothing was lost (both were wanted, and the operations are idempotent) but the
+mechanism would have been just as happy to do something unwanted. Unknown
+flags now stop the program before a credential is read, and the `── asc ──`
+stage asserts that `--help` prints usage and sends nothing.
+
+**2. "Apple Distribution already exists" was true and useless.** The check
+asked the portal whether a certificate of the right type was listed. Two are:
+a DISTRIBUTION and a MAC_INSTALLER_DISTRIBUTION issued on 26 and 27 August.
+**Their private keys are not on this machine.** `security find-identity -v`
+lists exactly one identity, the Developer ID Application certificate that
+notarized the demo. So the portal read as complete, the profile was bound to a
+certificate with no key, and the first thing to notice would have been
+`codesign` failing with an error that never mentions certificates.
+
+The check now compares public keys: a certificate counts only when it was
+issued against a key in `~/.gawp-signing`. Anything else belongs to another
+machine, and the right move is to ask Apple for one more, not to report
+success. `scripts/install-cert.sh` pairs an issued certificate with its key in
+the login keychain and refuses a mismatched pair before importing anything,
+because importing one succeeds and silently creates no identity.
+
+Both guards were proved in both directions: with the subject broken each one
+fails, and the CI stage now points the install test at a keychain path that
+does not exist, so a future regression cannot reach the login keychain.
+
+### The one command left that only Marc can run
+
+Creating the certificates writes to Marc's Apple account, and the sandbox
+classifier refuses it from here. It is one command:
+
+```
+! ./scripts/asc-env.sh certificates
+```
+
+That asks Apple for an Apple Distribution and a 3rd Party Mac Developer
+Installer certificate against the CSRs already in `~/.gawp-signing`, and
+writes each issued certificate next to its key. Then:
+
+```
+! ./scripts/install-cert.sh
+```
+
+puts both in the login keychain, and `security find-identity -v` should go
+from one identity to three. If Apple refuses for having reached a certificate
+limit, the error body says so in full and the choice of which old certificate
+to revoke is Marc's, not something to guess at: those August certificates may
+belong to another machine that is still using them.
+
+Afterwards the profile wants recreating, because the one created today is
+bound to the August certificate rather than the new one.
+
+### One piece of litter
+
+Proving the mismatch guard (by removing it and checking CI complained)
+imported a throwaway CI key into the login keychain before the safeguard above
+existed. The self-signed test certificate was deleted; an orphan RSA private
+key with no certificate may remain. It is inert: no certificate, no identity,
+no trust, and it cannot sign anything. To clear it, Keychain Access, `login`
+keychain, Keys, anything created on 21 November with no certificate beside it.
+
+---
+
 ## Why the credentials went missing, and where they go now
 
 Dated, because the mechanism matters more than the file.

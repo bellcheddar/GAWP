@@ -392,6 +392,28 @@ in the document types.
 
 ---
 
+## Portal state, 2026-11-21
+
+Read back from the live API rather than assumed.
+
+| | |
+|---|---|
+| App ID | `com.mdeller.gawp`, id `32378H2B4G`, registered |
+| Profile | `GAWP macOS App Store`, MAC_APP_STORE, ACTIVE |
+| Apple Distribution | **not yet issued against a key on this machine** |
+| 3rd Party Mac Developer Installer | the same |
+| App record | does not exist, and the API cannot create it |
+
+Two certificates of the right types do exist in the account, issued in August.
+Their private keys are elsewhere, so they cannot sign here, and the profile
+above is bound to one of them and wants replacing once a usable certificate
+exists. `GATE_OPEN.md` has the two commands that finish it.
+
+The App Store Connect key works: `./scripts/asc-env.sh status` reaches Apple
+and answers truthfully that there is no app record.
+
+---
+
 ## Upload route, once the certificates exist
 
 There is no Xcode project, so the build is `scripts/bundle.sh` and the upload
@@ -402,8 +424,13 @@ is by Transporter or by API key.
 3. Sign with `resources/GAWP-appstore.entitlements`, not `GAWP.entitlements`
 4. `productbuild --component … --sign "3rd Party Mac Developer Installer: …"`
 5. Upload the `.pkg` with Transporter, or `xcrun altool --upload-app` with the
-   App Store Connect API key described in `GATE_OPEN.md`
+   App Store Connect API key in `~/.config/marcdeller/credentials.env`
 
 Steps 1 to 4 are mine and are **not** blocked by the gate: they can be written
-and dry-run against the ad-hoc identity before a real certificate exists. Step
-5 needs the key.
+and dry-run against the ad-hoc identity before a real certificate exists.
+
+Step 5 needs two things that are now separable. The key exists, so
+authentication is no longer the question. What is missing is an app record,
+which only the web UI can create, and an Apple Distribution certificate whose
+private key is on this machine. Neither is guesswork: both are single steps
+listed in `GATE_OPEN.md`.

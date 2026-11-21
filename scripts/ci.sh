@@ -30,6 +30,39 @@ fi
 
 cd "$(dirname "$0")/.."
 PWD_SAVE="$PWD"
+
+# ONE RUN AT A TIME, AND THE REASON IS A FALSE FAILURE, NOT TIDINESS.
+#
+# Every stage writes to a fixed path under /tmp: the test log, the release log
+# and its return code, the bundle log, the screenshots. Two runs at once share
+# all of them. One such overlap printed `1252 tests passed across 8 bundles`
+# and then `0 tests ran`, because the count is read back from a log the other
+# run had just truncated, and the run failed on a claim about the README that
+# was never in question.
+#
+# The direction of that failure was luck. The same race can hand one run
+# ANOTHER run's log, so a suite that crashed reads back a full count and the
+# run passes. A check that reads a well-known temp path can read someone
+# else's answer.
+#
+# Renaming 190 paths would also fix it; refusing to overlap fixes it in six
+# lines and takes the SwiftPM lock contention with it.
+lockdir="${TMPDIR:-/tmp}/gawp-ci.lock"
+if ! mkdir "$lockdir" 2>/dev/null; then
+  other=$(cat "$lockdir/pid" 2>/dev/null || echo "")
+  if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
+    echo "ci        another ci.sh is already running (pid $other)." >&2
+    echo "ci        Two runs share every /tmp path they write, so this one" >&2
+    echo "ci        would read the other's logs. Wait for it, or stop it." >&2
+    exit 1
+  fi
+  # A lock left behind by a run that was killed. Say so rather than hanging.
+  echo "ci        taking over a stale lock from pid ${other:-unknown}"
+  rm -rf "$lockdir"
+  mkdir "$lockdir"
+fi
+echo $$ > "$lockdir/pid"
+trap 'rm -rf "$lockdir"' EXIT
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 echo "── build ──"; swift build
 # THE DOCUMENTED COUNTS ARE CHECKED AGAINST THE REAL ONE.
@@ -310,7 +343,184 @@ if python3 ./scripts/asc.py frobnicate --dry-run >/dev/null 2>&1; then
   exit 1
 fi
 refused=$((refused + 1))
+# A FLAG THAT IS NOT UNDERSTOOD MUST NOT BECOME A LIVE RUN. `asc.py --help`
+# once printed nothing and performed the default command, which is `all`: the
+# flag was filtered out of argv, no words were left, and a request for the
+# usage text wrote to the developer portal. The stage below is the reason that
+# cannot happen again quietly.
+if ! out=$(python3 ./scripts/asc.py --help 2>&1); then
+  echo "asc       --help exited non-zero" >&2; exit 1
+fi
+case "$out" in
+  *"GET /"*|*"POST /"*|*registered*|*created*)
+    echo "asc       --help DID WORK INSTEAD OF PRINTING USAGE:" >&2
+    printf '%s\n' "$out" >&2; exit 1 ;;
+esac
+case "$out" in
+  *"commands:"*) : ;;
+  *) echo "asc       --help printed no usage" >&2; exit 1 ;;
+esac
+refused=$((refused + 1))
+if python3 ./scripts/asc.py --frobnicate >/dev/null 2>&1; then
+  echo "asc       accepted an unknown flag" >&2; exit 1
+fi
+refused=$((refused + 1))
+if python3 ./scripts/asc.py all status --dry-run >/dev/null 2>&1; then
+  echo "asc       accepted two commands at once" >&2; exit 1
+fi
+refused=$((refused + 1))
 echo "asc       dry run asks for the three Apple allows, never /apps, $refused refusals"
+
+# ── certificate key ownership ───────────────────────────────────────────────
+#
+# A CERTIFICATE IN THE PORTAL SIGNS NOTHING. `asc.py` reported 'already exists'
+# for two certificates issued in August against private keys that are not on
+# this machine, exited 0, and bound the provisioning profile to one of them.
+# Everything looked complete and no byte could be signed. The test it was
+# missing is whether a certificate was issued against a key we hold, which is
+# a question about public keys, so these are the two directions of that
+# comparison plus the unreadable case.
+# THE LOCK, TESTED FROM INSIDE THE RUN THAT HOLDS IT. A second invocation
+# while this one is live must refuse and must change nothing: the refusal path
+# runs before the pid file is written and before the EXIT trap is armed, so a
+# nested run cannot release its parent's lock. That ordering is the whole
+# safety of it, which is why it is asserted rather than read.
+echo "── one run at a time ──"
+if nested=$(./scripts/ci.sh 2>&1); then
+  echo "ci        A SECOND RUN STARTED WHILE THIS ONE HOLDS THE LOCK" >&2
+  exit 1
+fi
+case "$nested" in
+  *"another ci.sh is already running (pid $$)"*) : ;;
+  *) echo "ci        the second run stopped for the wrong reason:" >&2
+     printf '%s\n' "$nested" | tail -3 >&2; exit 1 ;;
+esac
+test -f "$lockdir/pid" || { echo "ci        the nested run removed the lock" >&2; exit 1; }
+test "$(cat "$lockdir/pid")" = "$$" || {
+  echo "ci        the nested run overwrote the lock's pid" >&2; exit 1; }
+echo "ci        a second run refuses while this one holds the lock"
+
+echo "── cert keys ──"
+kd="${TMPDIR:-/tmp}/gawp-ci-certkeys.$$"
+rm -rf "$kd"; mkdir -p "$kd"; chmod 700 "$kd"
+openssl genrsa -out "$kd/mine.key" 2048 2>/dev/null
+openssl genrsa -out "$kd/other.key" 2048 2>/dev/null
+# self-signed certificates stand in for Apple's: the fingerprint compares the
+# public key, and a self-signed certificate carries the same one.
+for who in mine other; do
+  openssl req -new -x509 -key "$kd/$who.key" -out "$kd/$who.der" -outform DER \
+      -days 1 -subj "/CN=ci $who" 2>/dev/null
+done
+certkeys=$(GAWP_SIGNING_DIR="$kd" python3 - "$kd" <<'PY'
+import base64, importlib.util, sys
+spec = importlib.util.spec_from_file_location("asc", "scripts/asc.py")
+asc = importlib.util.module_from_spec(spec); spec.loader.exec_module(asc)
+kd = sys.argv[1]
+b64 = lambda name: base64.b64encode(open(f"{kd}/{name}.der", "rb").read()).decode()
+mine = asc.local_key_fingerprint("mine")
+if not mine:
+    sys.exit("cert      could not fingerprint a key this machine holds")
+if asc.certificate_fingerprint(b64("mine")) != mine:
+    sys.exit("cert      A CERTIFICATE ISSUED AGAINST OUR OWN KEY READ AS FOREIGN")
+if asc.certificate_fingerprint(b64("other")) == mine:
+    sys.exit("cert      A CERTIFICATE FOR ANOTHER KEY READ AS OURS")
+if asc.certificate_fingerprint("not base64 at all") is not None:
+    sys.exit("cert      unreadable certificate content did not read as 'no match'")
+if asc.local_key_fingerprint("absent") is not None:
+    sys.exit("cert      a missing key did not read as 'no key'")
+print("cert      key ownership: ours matches, another machine's does not, "
+      "unreadable counts as neither")
+PY
+) || { printf '%s\n' "$certkeys" >&2; exit 1; }
+printf '%s\n' "$certkeys"
+
+# install-cert.sh must refuse a certificate that was not issued against the key
+# beside it, BEFORE it touches the keychain. An import of a mismatched pair
+# succeeds and creates no identity, and the failure then appears at `codesign`.
+cp "$kd/mine.key" "$kd/apple-distribution.key"
+cp "$kd/other.der" "$kd/apple-distribution.cer"
+# The keychain this test names does not exist, on purpose: if the pairing
+# check above is ever removed, the import that follows it must not be able to
+# reach the login keychain. A regression then fails here instead of leaving a
+# stray key behind, which is how this safeguard came to be written.
+ci_kc="$kd/not-a-real.keychain-db"
+if GAWP_SIGNING_DIR="$kd" GAWP_KEYCHAIN="$ci_kc" ./scripts/install-cert.sh >/dev/null 2>&1; then
+  echo "cert      INSTALLED A CERTIFICATE THAT DOES NOT MATCH ITS KEY" >&2
+  exit 1
+fi
+mismatch=$(GAWP_SIGNING_DIR="$kd" GAWP_KEYCHAIN="$ci_kc" ./scripts/install-cert.sh 2>&1 || true)
+case "$mismatch" in
+  *"WAS NOT ISSUED AGAINST"*) : ;;
+  *) echo "cert      refused the mismatch without saying why:" >&2
+     printf '%s\n' "$mismatch" >&2; exit 1 ;;
+esac
+rm -f "$kd/apple-distribution.cer"
+absent=$(GAWP_SIGNING_DIR="$kd" GAWP_KEYCHAIN="$ci_kc" ./scripts/install-cert.sh 2>&1 || true)
+case "$absent" in
+  *"no certificate at"*) : ;;
+  *) echo "cert      a missing certificate was not reported:" >&2
+     printf '%s\n' "$absent" >&2; exit 1 ;;
+esac
+rm -rf "$kd"
+echo "cert      install refuses a mismatched pair and a missing certificate"
+
+# A PROFILE THAT EXISTS BY NAME IS NOT A PROFILE THAT SIGNS. The check used to
+# return the moment the name matched. The profile created on 21 November had
+# the right name and was bound to a certificate whose key is on another
+# machine, which `codesign` reports as a profile problem and never as a
+# certificate one. Profiles cannot be edited, only replaced, so the three
+# cases below are reuse, replace, and create. No network: `call` is swapped
+# for a recorder, which is also the only way to see that the replace path
+# sends DELETE before POST rather than instead of it.
+profile=$(python3 - <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("asc", "scripts/asc.py")
+asc = importlib.util.module_from_spec(spec); spec.loader.exec_module(asc)
+
+def recorder(listed):
+    sent = []
+    def call(method, path, body=None, auth=None):
+        sent.append(f"{method} {path}")
+        if path.startswith("/profiles?"):
+            if listed is None:
+                return {"data": []}
+            return {"data": [{"id": "P1",
+                              "attributes": {"name": asc.PROFILE_NAME}}]}
+        if path.endswith("/certificates"):
+            return {"data": [{"id": c} for c in listed]}
+        if method == "POST":
+            return {"data": {"id": "P2"}}
+        return {}
+    return call, sent
+
+ours = {"DISTRIBUTION": "CERT-OURS"}
+
+asc.call, sent = recorder(["CERT-OURS"])
+got = asc.ensure_profile(None, "BID", ours)
+if got != "P1" or any(m.startswith(("DELETE", "POST")) for m in sent):
+    sys.exit(f"cert      REPLACED A PROFILE THAT WAS ALREADY CORRECT: {sent}")
+
+asc.call, sent = recorder(["CERT-THEIRS"])
+got = asc.ensure_profile(None, "BID", ours)
+if got != "P2":
+    sys.exit("cert      did not return the replacement profile")
+if "DELETE /profiles/P1" not in sent:
+    sys.exit(f"cert      KEPT A PROFILE BOUND TO A CERTIFICATE WE CANNOT "
+             f"SIGN WITH: {sent}")
+if sent.index("DELETE /profiles/P1") > sent.index("POST /profiles"):
+    sys.exit(f"cert      created the new profile before deleting the old "
+             f"one, so the name collides: {sent}")
+
+asc.call, sent = recorder(None)
+got = asc.ensure_profile(None, "BID", ours)
+if got != "P2" or any(m.startswith("DELETE") for m in sent):
+    sys.exit(f"cert      first-time creation went wrong: {sent}")
+
+print("cert      profile: reused when it lists our certificate, replaced "
+      "when it does not, created when absent")
+PY
+) || { printf '%s\n' "$profile" >&2; exit 1; }
+printf '%s\n' "$profile" | tail -1
 
 # THE VIEWPORT ACTUALLY DRAWS. Not a source-level assertion that the wiring
 # exists — a measurement of frames and atoms from the launched application.
@@ -946,7 +1156,10 @@ grep -q "entirely vector" /tmp/gawp-ci-surf.log \
 # change meaning the day the real credentials exist on this machine.
 echo "── credentials ──"
 cred_dir=$(mktemp -d /tmp/gawp-cred.XXXXXX)
-trap 'rm -rf "$cred_dir"' EXIT
+# BOTH, because a second `trap ... EXIT` REPLACES the first: setting this one
+# for $cred_dir alone would silently stop the lock being released, and the
+# next run would report a stale lock on every invocation.
+trap 'rm -rf "$cred_dir" "$lockdir"' EXIT
 : > "$cred_dir/key.p8"
 printf 'APPLE_TEAM_ID=T\nASC_KEY_ID=K\nASC_ISSUER_ID=I\nASC_KEY_PATH=%s/key.p8\n' \
   "$cred_dir" > "$cred_dir/full.env"
