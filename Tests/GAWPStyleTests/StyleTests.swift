@@ -85,7 +85,13 @@ struct MaterialTests {
 
     @Test("materials are named, and clay is AO-only")
     func materials() {
-        #expect(Material.allCases.count == 7)
+        // EIGHT since 2026-11-20: `frosted` joined §6's seven, from v1.1
+        // scope item 5. The count is pinned on purpose — a material added
+        // without a word in `Vocab.materials` is one the grammar cannot say,
+        // which is exactly what happened when `frosted` went in, so a
+        // failure here is a prompt to check both lists rather than to edit
+        // this number. `MaterialVocabularyTests` compares them.
+        #expect(Material.allCases.count == 8)
         #expect(Material.default == .matte)
         // `clay` — AO only, no specular — is the best material for reading
         // shape and almost nobody knows to build it by hand.

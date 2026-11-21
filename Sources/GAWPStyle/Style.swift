@@ -129,6 +129,16 @@ public enum Style: String, Sendable, Equatable, CaseIterable {
 /// slider has no reproducible value and nobody can tell you what they set.
 public enum Material: String, Sendable, Equatable, CaseIterable {
     case matte, glossy, metallic, glass, waxy, clay, toon
+    /// **`frosted` — the eighth, from v1.1 scope item 5.**
+    ///
+    /// molart ships `glass` and `frosted` as separate looks and GAWP had only
+    /// the first, so a figure could be transparent-and-sharp and not
+    /// transparent-and-soft. It sits between `waxy` and `matte` on roughness
+    /// and keeps most of glass's transmission: light passes through, nothing
+    /// refracts sharply, and the shape behind reads as a suggestion. It is
+    /// what a reader expects of frosted glass and is not reachable by any
+    /// combination of the other seven.
+    case frosted
 
     public static let `default` = Material.matte
 
@@ -142,6 +152,7 @@ public enum Material: String, Sendable, Equatable, CaseIterable {
         case .waxy: 0.25
         case .clay: 0.0            // AO only, no specular
         case .toon: 0.0
+        case .frosted: 0.15        // a sheen, not a highlight
         }
     }
     public var roughness: Float {
@@ -153,9 +164,18 @@ public enum Material: String, Sendable, Equatable, CaseIterable {
         case .waxy: 0.55
         case .clay: 1.0
         case .toon: 1.0
+        case .frosted: 0.70
         }
     }
-    public var transmission: Float { self == .glass ? 0.75 : 0 }
+    public var transmission: Float {
+        switch self {
+        case .glass: 0.75
+        // Less than glass, and the number is the difference: frosted
+        // scatters what it transmits, so less of what is behind arrives.
+        case .frosted: 0.45
+        default: 0
+        }
+    }
     /// `clay` is AO-only and is the best material for reading shape — almost
     /// nobody knows to build it by hand, which is why it is named here.
     public var ambientOcclusionOnly: Bool { self == .clay }

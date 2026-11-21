@@ -13420,6 +13420,64 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### molart: the design question was already answered, and my estimate was wrong
+
+Two corrections to v1.1 scope item 5, and the second is to something I wrote.
+
+**The question does not need deciding.** The release review framed it as a
+blocker: *"an artist style that moves atoms would need to declare itself in
+the script and in the stamp, or be refused. Deciding that before building
+avoids a style that is beautiful and quietly dishonest."* But §10's
+style-sheet rule — *"a sheet may use only `show`, `colour` and `label`"* —
+means an artist style shipped as a sheet **cannot move atoms**. Not by policy:
+by construction, because no verb in the permitted set could. The constraint
+was put in place this morning for a different reason and it answers this
+question for free, as long as the styles ship as sheets — which is the form
+§10 already describes for exactly this use.
+
+**My effort estimate was wrong, and the method was the fault.** *"Roughly
+fifteen new presets on existing machinery"* came from counting words in the
+source: `toon` in 34 files, `outline` in 15, `posterise` in 7, `hatch` in 2.
+The counts are real. They do not mean what I took them to mean:
+
+| counted | what it actually is |
+|---|---|
+| `toon` | one material, cel-shaded — a shading mode, not a style engine |
+| `outline` | that material's edge pass, plus `HonestyTexture.outlined` |
+| `posterise` | **a boolean on `toon`** — not an effect with a level |
+| `hatch` | `HonestyTexture.hatched`, for alternate conformations — not an art effect at all |
+
+**Grepping a word is not measuring a capability.** Two of the four counts were
+the model-honesty layer, which has nothing to do with artist styles and shares
+only the vocabulary. There is no post-process stage to hang a Hokusai or a
+Pollock on, and fifteen presets built from seven materials and five lightings
+would be fifteen combinations wearing painters' names — the "beautiful and
+quietly dishonest" failure this item exists to avoid, arriving from the other
+direction. The honest order is a post-process pass first, presets after.
+
+**Shipped: `frosted`, the eighth material.** molart has `glass` and `frosted`
+as separate looks; GAWP had only the first, so a figure could be
+transparent-and-sharp and not transparent-and-soft. Transmission 0.45 against
+glass's 0.75, roughness 0.70, a sheen rather than a highlight — **asserted to
+be unreachable by the other seven**, because a material that is another
+material under a new name is a word with no meaning behind it, and it would
+make the style list longer without making a figure look different.
+
+### And a duplicated list that drifted the moment it could
+
+`GAWPGrammar` sits below `GAWPStyle` and cannot import it, so `Vocab.materials`
+is a hand-written copy of `Material.allCases`. Adding `frosted` to the enum
+left that list at seven: the material existed in the renderer, the enum was
+right, the parser was right, and `show the protein as surface in frosted
+white` would not parse — a feature present at both ends of the pipe and
+unreachable from the language.
+
+The two lists are compared now, in the one test target that imports both
+modules, which is the only place the comparison can be made at all. And the
+pinned `Material.allCases.count == 7` in `StyleTests` failed on the same run,
+which is the right behaviour from a pinned count: it is a prompt to check both
+lists, not a number to edit.
+
 ### The first screen was a dead end
 
 ```

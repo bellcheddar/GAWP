@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,218 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,221 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an
@@ -754,6 +754,46 @@ narrowed it to:
 
    Cheap to compare against: molart ships 1UBQ and 1BNA as samples, and both
    are already committed fixtures here.
+
+   **Corrected 2026-11-20, in two directions.**
+
+   **The design question is answered, and the answer was already in force.**
+   §10's style-sheet rule — *"a sheet may use only `show`, `colour` and
+   `label`: it changes how a figure looks and never what it shows"* — means
+   **an artist style delivered as a style sheet cannot move atoms.** Not by
+   policy, by construction: there is no verb in the permitted set that could.
+   So the question "may art mode reshape the ribbon?" does not need deciding
+   before building, as long as the artist styles ship as sheets, which is also
+   the form §10 already describes for exactly this ("a lab gets a visual
+   identity"). A style that genuinely needed to move atoms would have to be
+   something other than a sheet, and that is the thing to refuse.
+
+   **The effort estimate above is wrong, and I wrote it.** *"Roughly fifteen
+   new presets on existing machinery"* came from counting words in the source:
+   `toon` in 34 files, `outline` in 15, `posterise` in 7, `hatch` in 2. Those
+   counts are real and they do not mean what I took them to mean:
+
+   | word | what it actually is |
+   |---|---|
+   | `toon` | one material, cel-shaded — a shading mode, not a style engine |
+   | `outline` | that material's edge pass, plus the honesty texture named `outlined` |
+   | `posterise` | **a boolean on `toon`**, not an effect with a level |
+   | `hatch` | `HonestyTexture.hatched`, for alternate conformations — not an art effect at all |
+
+   There is no post-process stage to hang a Hokusai or a Pollock on. Fifteen
+   presets built from the seven materials, five lightings and the palette
+   would be fifteen combinations wearing painters' names, which is the
+   "beautiful and quietly dishonest" failure this item was written to avoid,
+   arriving from the other direction. **The honest estimate is a post-process
+   pass first** — halftone, ink wash, brush direction, flat-colour
+   segmentation — and the presets after it.
+
+   **Shipped from this item today: `frosted`.** molart has `glass` and
+   `frosted` as separate looks and GAWP had only the first, so a figure could
+   be transparent-and-sharp and not transparent-and-soft. It is a real
+   material — transmission 0.45 against glass's 0.75, roughness 0.70, a sheen
+   rather than a highlight — and not reachable by any combination of the other
+   seven, which is asserted rather than claimed.
 
 6. **Render quality — added 2026-11-20, from the G4 review itself.** Marc looked
    at the three GAWP/PyMOL pairs and judged the renders **not acceptable**, then

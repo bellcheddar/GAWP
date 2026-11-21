@@ -66,6 +66,9 @@ extension Material {
         switch self {
         case .clay: 1.0
         case .matte, .waxy: 0.7
+        // Frosted reads by its silhouette and its soft interior shading, so
+        // occlusion carries more of it than it does for waxy.
+        case .frosted: 0.8
         case .toon: 0.5
         case .glossy, .metallic: 0.4
         case .glass: 0.2

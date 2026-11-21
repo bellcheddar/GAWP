@@ -168,8 +168,19 @@ enum Vocab {
 
     /// Named materials (STYLE.md §6). They may prefix a colour, as in
     /// `in waxy deep blue`, so the colour matcher has to know them.
+    ///
+    /// **A SECOND COPY OF `Material.allCases`, and it has already drifted
+    /// once.** `GAWPGrammar` sits below `GAWPStyle` and cannot import it, so
+    /// the list is duplicated by necessity rather than by choice — and adding
+    /// `frosted` to the enum left this list at seven, so the material existed
+    /// in the renderer and `in frosted white` would not parse. The enum was
+    /// right, the grammar was right, and the figure was unreachable.
+    ///
+    /// `MaterialVocabularyTests` now compares the two, which is the only
+    /// thing that can: a guard in the one test target that imports both.
     static let materials: [String] = [
         "matte", "glossy", "metallic", "glass", "waxy", "clay", "toon",
+        "frosted",
     ]
 
     /// Legacy PyMOL/ChimeraX names, canonicalised (STYLE.md §1).
