@@ -1573,7 +1573,15 @@ do {
         // depend on the direction it looks from, but reading it the other way
         // round would be a trap to leave for later.
         camera.orient(oriented)
-        camera.frame(centre: centre, radius: radius)
+        // On the SCREEN extents; `centre` and `radius` above stay because the
+        // export plan reports them.
+        var spheres: [SIMD4<Float>] = []
+        for (i, v) in attrs.positionRadius.enumerated()
+        where selection.contains(i) {
+            spheres.append(SIMD4(v.x, v.y, v.z, v.radius))
+        }
+        camera.frame(points: spheres, aspect: 4.0 / 3.0)
+        _ = (centre, radius)
 
         // THE FIGURE OWNS ITS BACKGROUND (`STYLE.md` §7). `FigureAppearance`
         // has modelled this since task 4.15 and the render path ignored it,

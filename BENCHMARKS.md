@@ -13420,6 +13420,40 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### Framing fitted a sphere to a molecule, and a molecule is not one
+
+With the camera finally orienting, the next fault was visible immediately:
+side by side with PyMOL on 1UBQ at the same preset, **PyMOL fills the canvas
+and GAWP's subject sat at a little over half the frame width.**
+
+`frame(centre:radius:)` sets the view's HALF-HEIGHT to the bounding-sphere
+radius. That is correct for a sphere. `orient` has just turned the molecule
+broadside, which is precisely the case where the bounding sphere is a poor
+description of it — so an elongated subject was framed as though it were as
+tall as it is long, and the width went to margin. The extents are taken in the
+camera's own basis now, after orienting, and both axes are fitted: the vertical
+directly, the horizontal through the aspect ratio.
+
+Which introduced the opposite fault within one render. Framed on atom
+**centres**, 1ATP as spheres came out with atoms sliced off the left and bottom
+edges; every atom reaches ~1.7 Å past the point being framed. And a
+solvent-excluded surface reaches a further 1.4 Å probe radius past the atoms
+under it, which clipped 1UBQ's surface along its left edge. Both are now part
+of the extent.
+
+**A figure that cuts off its own subject is worse than one with a wide margin,**
+so CI checks both ends — no ink on the border, and a floor on how much of the
+frame the subject covers. Each half proved failable:
+
+| break | what complained |
+|---|---|
+| frame on atom centres | `spheres: the figure is clipped — 111 border pixels carry ink` |
+| frame on the bounding sphere again | `cartoon: fills only 6% of the frame, floor 10%` |
+
+A fill check alone would have passed the clipped render, and a border check
+alone would have passed the one with the wide margins. Neither is the guard;
+the pair is.
+
 ### The reachability guard refused the type, and it was right
 
 `RibbonRung` went in `public`, and `ReachabilityTests` failed with

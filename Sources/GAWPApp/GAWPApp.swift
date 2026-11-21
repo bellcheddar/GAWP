@@ -1300,17 +1300,22 @@ struct CanvasWorkspace: View {
             geometry = g
             bonds = nil
             ribbon = nil
-            let centre = (lo + hi) * 0.5
-            // The bounding sphere of the ATOMS, not of the box — the same
-            // correction the export path needed, for the same reason: a
-            // protein is not a cube and half the diagonal over-pads it.
-            var r2: Float = 0
+            // THE SCREEN EXTENTS, not a bounding sphere and not the box.
+            //
+            // The box diagonal over-pads anything non-cubic; the bounding
+            // sphere does too, and worst of all right after `orient`, which
+            // turns the molecule broadside by construction. Fitting what the
+            // camera actually covers is the third and last version of this.
+            // Each atom's own radius is part of the extent, or a
+            // space-filling model is sliced off at the edges.
+            _ = (lo, hi)
             var points: [SIMD3<Float>] = []
+            var spheres: [SIMD4<Float>] = []
             points.reserveCapacity(attrs.atomCount)
+            spheres.reserveCapacity(attrs.atomCount)
             for v in attrs.positionRadius {
-                let p = SIMD3(v.x, v.y, v.z)
-                r2 = max(r2, simd_length_squared(p - centre))
-                points.append(p)
+                points.append(SIMD3(v.x, v.y, v.z))
+                spheres.append(SIMD4(v.x, v.y, v.z, v.radius))
             }
             // ORIENTED ON LOAD, and only on load.
             //
@@ -1327,7 +1332,11 @@ struct CanvasWorkspace: View {
             // figure; that exemption cuts both ways, and an orbit is theirs
             // to keep.
             camera.orient(points)
-            camera.frame(centre: centre, radius: max(r2.squareRoot(), 1))
+            // 4:3, because the viewport's real aspect is not known until
+            // the first draw and this runs on load. A window WIDER than 4:3
+            // — which most are — then frames slightly small rather than
+            // clipping, and that is the right way round to be wrong.
+            camera.frame(points: spheres, aspect: 4.0 / 3.0)
         }
 
         /// Applies what the script asserts, through the SAME path the CLI

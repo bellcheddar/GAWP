@@ -169,6 +169,67 @@ public struct Camera: Sendable, Equatable {
         farPlane = distance + r * 4
     }
 
+    /// Frames the molecule on what it actually covers ON SCREEN.
+    ///
+    /// **`frame(centre:radius:)` fits a SPHERE, and a molecule is not one.**
+    /// It sets the half-height of the view to the bounding-sphere radius, so
+    /// an elongated molecule turned broadside — which is exactly what
+    /// `orient` just arranged — is framed as though it were as tall as it is
+    /// long. Measured against PyMOL on 1UBQ at the same preset: PyMOL's
+    /// `orient` fills the canvas, GAWP's subject sat at a little over half
+    /// the frame width with wide empty margins on every side. Side by side
+    /// that reads as a worse figure for no reason other than arithmetic.
+    ///
+    /// So the extents are taken in the camera's OWN basis, after orienting,
+    /// and both axes are fitted — the vertical directly, the horizontal
+    /// through the aspect ratio. A 4:3 figure of a long molecule gains most
+    /// of the width it was leaving empty.
+    ///
+    /// Call it AFTER `orient`: it reads `right`, `up` and `forward`, so
+    /// framing first and rotating afterwards would fit the extents of a
+    /// different view.
+    /// Each point carries its own radius in `w`.
+    ///
+    /// **The radius is not optional detail.** Framed on atom CENTRES, a
+    /// space-filling figure of 1ATP came out with spheres cut off at the left
+    /// and bottom edges: every atom reaches 1.7 Å or so past the point used
+    /// to frame it, which at this scale is a visible slice off the molecule.
+    /// A figure that clips its own subject is worse than one with a wide
+    /// margin, so the extent each point contributes is its surface, not its
+    /// centre.
+    public mutating func frame(points: [SIMD4<Float>], aspect: Float,
+                               padding: Float = 0.06) {
+        guard !points.isEmpty else { return }
+        let r = right, u = up, f = forward
+        var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
+        var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
+        for p in points {
+            let v = SIMD3(p.x, p.y, p.z)
+            let c = SIMD3(simd_dot(v, r), simd_dot(v, u), simd_dot(v, f))
+            let e = SIMD3<Float>(repeating: max(p.w, 0))
+            lo = simd_min(lo, c - e); hi = simd_max(hi, c + e)
+        }
+        let mid = (lo + hi) * 0.5
+        // Back out of the camera basis: the target is the point whose camera
+        // coordinates are the centre of the extents.
+        target = r * mid.x + u * mid.y + f * mid.z
+        let half = (hi - lo) * 0.5
+        let a = max(aspect, 0.0001)
+        // Fit the taller of the two requirements, the horizontal one divided
+        // by the aspect because the view is that many times wider than high.
+        var needed = max(half.y, half.x / a) * (1 + padding)
+        needed = max(needed, 0.1)
+        let t = tan(fieldOfView * .pi / 360)
+        // HALF THE DEPTH IS ADDED to the distance, not to the extent. Under
+        // perspective the near face of the molecule projects larger than its
+        // middle; standing back by its own half-depth is what keeps the front
+        // of a deep structure inside the frame.
+        distance = needed / t + (isOrthographic ? 0 : half.z)
+        let span = max(half.x, max(half.y, half.z))
+        nearPlane = max(0.01, distance - span * 2)
+        farPlane = distance + span * 4
+    }
+
     /// Orients the camera along the molecule's principal axes.
     ///
     /// **`frame` centres and scales and never rotates**, so the view was

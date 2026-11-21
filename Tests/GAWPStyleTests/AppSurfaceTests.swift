@@ -951,16 +951,35 @@ struct ViewportLoadTests {
         #expect(declarations == 1, "\(why)")
     }
 
-    /// The camera frames the atoms' bounding sphere, not half the box
-    /// diagonal — the same correction the export path needed, for the same
-    /// reason: a protein is not a cube, and half the diagonal over-pads it
-    /// into a small subject with wide margins.
-    @Test("the camera frames the atoms, not the box")
+    /// **The app orients on load and frames on the screen extents.**
+    ///
+    /// This asserted `r2.squareRoot()` — the bounding-sphere radius — and so
+    /// pinned the app to a version of the framing that is now superseded
+    /// twice over. The claim it was really making is *"not the box
+    /// diagonal"*, and the current answer is better than either: the extents
+    /// in the camera's own basis after orienting, with each atom's radius
+    /// included.
+    ///
+    /// Still a source scan, which is weak, but it guards the thing that was
+    /// actually wrong: `Camera.orient` was reachable only from `gawp-cli
+    /// render` for a day, so a structure opened in the app sat at whatever
+    /// orientation it was deposited in. Nothing about the camera's VALUE
+    /// would have caught that — only the absence of the call.
+    @Test("the camera orients on load and frames what it covers")
     func cameraFramesTheAtoms() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("simd_length_squared"),
-                "the camera uses a box diagonal rather than a bounding sphere")
-        #expect(src.contains("r2.squareRoot()"))
+        #expect(src.contains("camera.orient("),
+                "the app never orients, so a duplex opens end-on")
+        #expect(src.contains("camera.frame(points:"),
+                "the app frames on a radius rather than on what it covers")
+        // On LOAD and not on every statement: re-orienting inside `apply`
+        // would undo an orbit the user had just made by hand.
+        let applyBody = src.components(separatedBy: "func apply(_ state:")
+        #expect(applyBody.count == 2, "`apply` is no longer where it was")
+        let reorients = applyBody[1].prefix(2000).contains("camera.orient(")
+        let why = "`apply` re-orients, which snaps the camera back on "
+                + "every statement the user types"
+        #expect(!reorients, "\(why)")
     }
 }
 

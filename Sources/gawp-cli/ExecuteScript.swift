@@ -883,8 +883,11 @@ func executeScript(_ script: Script, to outPath: String,
     // ORIENT BEFORE FRAMING. The extent a camera must cover does not depend
     // on the direction it looks from; reading it the other way round would be
     // a trap to leave for later.
-    camera.orient(state.visiblePoints)
-    camera.frame(centre: state.centre, radius: state.radius)
+    camera.orient(state.visiblePoints.map { SIMD3($0.x, $0.y, $0.z) })
+    // Framed on the SCREEN extents, not on a bounding sphere: every figure
+    // this tool exports is 4:3 (`height = width * 0.75` below), and fitting a
+    // sphere to the height left the width mostly empty.
+    camera.frame(points: state.visiblePoints, aspect: 4.0 / 3.0)
 
     // `look at ATP` — GRAMMAR.md §12.1's WORKED EXAMPLE, which did nothing.
     //

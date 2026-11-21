@@ -510,6 +510,95 @@ if a != b:
     print('a figure regenerated from its own provenance differs from the '
           'original'); sys.exit(1)
 PYEOF
+# FRAMING: THE FIGURE MUST NOT CUT OFF ITS OWN SUBJECT.
+#
+# Framing fitted a bounding SPHERE to the view's HEIGHT, so an oriented
+# molecule — broadside by construction — sat at about half the frame width
+# with wide empty margins. Fitting the screen extents instead gains that
+# width, and immediately introduced the opposite fault: framed on atom
+# CENTRES, 1ATP as spheres came out with atoms sliced off the left and bottom
+# edges, and a surface reaches a further 1.4 A probe radius past the atoms
+# under it.
+#
+# Both faults are visible and neither is subtle, so both are checked: nothing
+# may touch the border, and the subject must fill enough of the frame that a
+# margin has not quietly crept back.
+echo "── framing ──"
+for style in cartoon spheres surface; do
+  cat > /tmp/gawp-ci-frame.gawp <<SCRIPT
+load "fixtures/cif/1ubq.cif"
+hide water
+show the protein as $style
+colour the protein in blue
+SCRIPT
+  ./.build/release/gawp-cli run /tmp/gawp-ci-frame.gawp \
+    --export nature-single-column --out "/tmp/gawp-ci-frame-$style.png" \
+    > /dev/null 2>&1 || { echo "framing render failed for $style"; exit 1; }
+  python3 - "$style" <<'PYEOF' || exit 1
+import sys, zlib, struct
+
+style = sys.argv[1]
+d = open(f"/tmp/gawp-ci-frame-{style}.png", "rb").read()
+i, idat, hdr = 8, b"", None
+while i < len(d):
+    ln = struct.unpack(">I", d[i:i + 4])[0]
+    typ = d[i + 4:i + 8]
+    if typ == b"IHDR":
+        hdr = struct.unpack(">IIBBBBB", d[i + 8:i + 21])
+    elif typ == b"IDAT":
+        idat += d[i + 8:i + 8 + ln]
+    i += 12 + ln
+w, h, depth, colour = hdr[0], hdr[1], hdr[2], hdr[3]
+if depth != 8 or colour not in (2, 6):
+    print(f"{style}: unexpected PNG format {depth}/{colour}"); sys.exit(1)
+ch = 3 if colour == 2 else 4
+raw = zlib.decompress(idat)
+stride = w * ch
+rows, prev = [], bytearray(stride)
+pos = 0
+for _ in range(h):
+    f = raw[pos]; pos += 1
+    line = bytearray(raw[pos:pos + stride]); pos += stride
+    for x in range(stride):
+        a = line[x - ch] if x >= ch else 0
+        b = prev[x]
+        c = prev[x - ch] if x >= ch else 0
+        if f == 1: line[x] = (line[x] + a) & 0xFF
+        elif f == 2: line[x] = (line[x] + b) & 0xFF
+        elif f == 3: line[x] = (line[x] + (a + b) // 2) & 0xFF
+        elif f == 4:
+            pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+            pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+            line[x] = (line[x] + pr) & 0xFF
+    rows.append(line); prev = line
+
+def ink(x, y):
+    o = x * ch
+    px = rows[y][o:o + 3]
+    # The figure ground is white; anything appreciably darker is subject.
+    return min(px) < 240
+
+# The legend sits in the lower-left corner on a colour-by figure; these
+# scripts name an explicit colour so there is none, and every edge is free.
+touching = 0
+for x in range(w):
+    if ink(x, 0) or ink(x, h - 1): touching += 1
+for y in range(h):
+    if ink(0, y) or ink(w - 1, y): touching += 1
+if touching:
+    print(f"{style}: the figure is clipped — {touching} border pixels carry ink")
+    sys.exit(1)
+
+covered = sum(1 for y in range(0, h, 4) for x in range(0, w, 4) if ink(x, y))
+frac = covered / ((h + 3) // 4 * ((w + 3) // 4))
+floor = {"cartoon": 0.10, "spheres": 0.45, "surface": 0.45}[style]
+if frac < floor:
+    print(f"{style}: fills only {frac:.0%} of the frame, floor {floor:.0%}")
+    sys.exit(1)
+print(f"framing   {style} fills {frac:.0%}, nothing touches the border")
+PYEOF
+done
+
 echo "── sweep ──"
 for f in fixtures/cif/*.cif; do
   ./.build/release/gawp-cli render "$f" /tmp/gawp-ci-sweep.png \

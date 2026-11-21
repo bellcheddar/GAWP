@@ -54,7 +54,7 @@ public struct SceneGPUState {
     /// and the path a reader regenerates from — framed without ever rotating,
     /// so the view was whichever way the coordinates happened to be
     /// deposited. For 1BNA that is straight down the helix axis.
-    public var visiblePoints: [SIMD3<Float>] = []
+    public var visiblePoints: [SIMD4<Float>] = []
     /// Styles the scene asked for that this build cannot draw. Reported, never
     /// substituted — R2's "a missing feature must be LOUD".
     public var undrawable: [String] = []
@@ -319,6 +319,13 @@ public enum SceneRenderer {
         // after the hides and before any style, is the only point at which
         // the array means what the camera needs it to mean.
         let inFigure = visible
+
+        /// Atoms a surface was built over, for framing.
+        ///
+        /// A solvent-excluded surface reaches a probe radius beyond the van
+        /// der Waals sphere it was built from, so framing on the atoms clips
+        /// the surface — visibly, along the left edge of 1UBQ.
+        var surfacedAtoms: [Int] = []
 
         var colours = [UInt8](repeating: 0, count: total)
         // Collected here and attached once `state` exists.
@@ -800,6 +807,7 @@ public enum SceneRenderer {
                     continue
                 }
                 surfaced.append(contentsOf: (0..<total).filter(sel.contains))
+                surfacedAtoms = surfaced
             }
             // The colour of a SURFACED atom, never of atom zero: a selection
             // that is not the whole molecule does not contain atom zero, and
@@ -1198,22 +1206,34 @@ public enum SceneRenderer {
         state.visiblePoints.reserveCapacity(total)
         for (i, v) in attrs.positionRadius.enumerated()
         where i < total && inFigure[i] {
-            let p = SIMD3(v.x, v.y, v.z)
-            lo = simd_min(lo, p); hi = simd_max(hi, p)
-            state.visiblePoints.append(p)
+            lo = simd_min(lo, SIMD3(v.x, v.y, v.z))
+            hi = simd_max(hi, SIMD3(v.x, v.y, v.z))
+            state.visiblePoints.append(SIMD4(v.x, v.y, v.z, v.radius))
+        }
+        // The surface reaches a probe radius past the atoms under it.
+        if !surfacedAtoms.isEmpty {
+            let probe = SurfaceBuilder.Parameters().probeRadius
+            let set = Set(surfacedAtoms)
+            var k = 0
+            for (i, _) in attrs.positionRadius.enumerated()
+            where i < total && inFigure[i] {
+                if set.contains(i) { state.visiblePoints[k].w += probe }
+                k += 1
+            }
         }
         // A script that hid everything still has to produce a camera.
         if state.visiblePoints.isEmpty {
             for (i, v) in attrs.positionRadius.enumerated() where i < total {
-                let p = SIMD3(v.x, v.y, v.z)
-                lo = simd_min(lo, p); hi = simd_max(hi, p)
-                state.visiblePoints.append(p)
+                lo = simd_min(lo, SIMD3(v.x, v.y, v.z))
+                hi = simd_max(hi, SIMD3(v.x, v.y, v.z))
+                state.visiblePoints.append(SIMD4(v.x, v.y, v.z, v.radius))
             }
         }
         state.centre = (lo + hi) * 0.5
         var r2: Float = 0
         for p in state.visiblePoints {
-            r2 = max(r2, simd_length_squared(p - state.centre))
+            r2 = max(r2, simd_length_squared(
+                SIMD3(p.x, p.y, p.z) - state.centre))
         }
         state.radius = max(r2.squareRoot(), 1)
         return state
