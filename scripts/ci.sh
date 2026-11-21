@@ -910,6 +910,58 @@ grep -q "surface facets" /tmp/gawp-ci-surf.log \
   || { echo "a surface produced no vector geometry"; exit 1; }
 grep -q "entirely vector" /tmp/gawp-ci-surf.log \
   || { echo "a surface figure still fell back to raster"; exit 1; }
+# A SURFACE MUST CARRY THE COLOURS ITS LEGEND CLAIMS.
+#
+# The stage above colours the protein `in pale blue`, one colour, and so
+# could never have noticed that every surface was one colour: both callers
+# passed `colourFor: { _ in surfaceColour }`, and `colour by hydrophobicity`
+# drew a three-entry legend over a uniformly greasy haemoglobin. A test whose
+# input is uniform cannot detect a mesh that makes everything uniform.
+#
+# 1HHO is two chains, so `by chain` must reach the mesh as two colours, and
+# Kyte-Doolittle over a real protein surface is never one category.
+echo "── surface colour ──"
+cat > /tmp/gawp-ci-surfcol.gawp <<'SCRIPT'
+load "fixtures/cif/1hho.cif"
+hide water
+show the protein as surface
+colour the protein by chain
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-surfcol.gawp \
+  --export nature-single --out /tmp/gawp-ci-surfcol.png \
+  > /tmp/gawp-ci-surfcol.log 2>&1 \
+  || { echo "the by-chain surface failed to render"; exit 1; }
+chainN=$(sed -n 's/^surface .*triangles, \([0-9]*\) colours.*/\1/p' \
+         /tmp/gawp-ci-surfcol.log | head -1)
+[ -n "$chainN" ] || { echo "the surface line no longer reports a colour count:"
+                      grep -E "^surface" /tmp/gawp-ci-surfcol.log; exit 1; }
+[ "$chainN" -ge 2 ] || {
+  echo "a two-chain surface drew $chainN colour(s): the mesh is not taking"
+  echo "its colour from the nearest atom, so the legend is claiming a"
+  echo "mapping the figure does not draw."; exit 1; }
+sed -i '' 's/by chain/by hydrophobicity/' /tmp/gawp-ci-surfcol.gawp
+./.build/release/gawp-cli run /tmp/gawp-ci-surfcol.gawp \
+  --export nature-single --out /tmp/gawp-ci-surfcol2.png \
+  > /tmp/gawp-ci-surfcol2.log 2>&1 \
+  || { echo "the hydrophobicity surface failed to render"; exit 1; }
+hydroN=$(sed -n 's/^surface .*triangles, \([0-9]*\) colours.*/\1/p' \
+         /tmp/gawp-ci-surfcol2.log | head -1)
+[ "${hydroN:-0}" -ge 2 ] || {
+  echo "a hydrophobicity surface drew ${hydroN:-0} colour(s). No real protein"
+  echo "surface is one Kyte-Doolittle category."; exit 1; }
+# AND THE POSITIVE CONTROL IN THE OTHER DIRECTION: one colour asked for is
+# one colour drawn, so this cannot pass by making every surface multicoloured.
+sed -i '' 's/by hydrophobicity/in pale blue/' /tmp/gawp-ci-surfcol.gawp
+./.build/release/gawp-cli run /tmp/gawp-ci-surfcol.gawp \
+  --export nature-single --out /tmp/gawp-ci-surfcol3.png \
+  > /tmp/gawp-ci-surfcol3.log 2>&1
+oneN=$(sed -n 's/^surface .*triangles, \([0-9]*\) colours.*/\1/p' \
+       /tmp/gawp-ci-surfcol3.log | head -1)
+[ "${oneN:-0}" -eq 1 ] || {
+  echo "'in pale blue' drew ${oneN:-0} colours; a surface asked for one"
+  echo "colour must be one colour."; exit 1; }
+echo "surface   by chain $chainN, by hydrophobicity $hydroN, in pale blue $oneN"
+
 echo "── regenerate ──"
 cat > /tmp/gawp-ci-prov.gawp <<'SCRIPT'
 load 1ubq

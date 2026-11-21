@@ -673,10 +673,22 @@ public enum CommandLayer {
             case question(String)
             case refusal(String)
             case error(String)
+            /// Something the RENDERER said while drawing: a carve that named
+            /// nothing, a surface drawn in one colour when the legend offers
+            /// three. Not a refusal — the statement was applied — and not an
+            /// error. The app discarded all of these until 2026-11-21, when
+            /// `SceneRenderer.build` was finally given a `notify`.
+            case note(String)
         }
         public let title: String
         public let body: Body
         public let chips: [Chip]
+
+        public init(title: String, body: Body, chips: [Chip]) {
+            self.title = title
+            self.body = body
+            self.chips = chips
+        }
     }
 
     public enum RunError: Error, Equatable {

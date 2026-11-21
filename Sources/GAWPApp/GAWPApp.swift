@@ -533,6 +533,16 @@ struct ShellView: View {
                     case .canvas:
                         CanvasWorkspace(structure: structure,
                                         sceneState: scene.scene, theme: theme,
+                                        onRendererNotice: { lines in
+                                            for line in lines {
+                                                cards.append(CommandLayer.Card(
+                                                    title: "Renderer",
+                                                    body: .note(line),
+                                                    chips: [CommandLayer.Chip(
+                                                        source: .computed,
+                                                        detail: "renderer")]))
+                                            }
+                                        },
                                         onStatement: submit,
                                         onSelection: { subject, detail in
                                             inspector.selectionChanged(
@@ -1429,7 +1439,8 @@ struct ResultCard: View {
                     }
                 }
             }
-        case .question(let text), .refusal(let text), .error(let text):
+        case .question(let text), .refusal(let text), .error(let text),
+             .note(let text):
             // ALL THREE READ THE SAME WAY ON PURPOSE. A question, a refusal
             // and an error differ in their title, and what the reader needs
             // under it is identical: the sentence. Styling them apart would
@@ -1483,6 +1494,13 @@ struct CanvasWorkspace: View {
     /// nothing read the styles, colours or hidden set back out.
     let sceneState: SceneState
     let theme: Theme
+    /// What the renderer said while drawing, handed up to the transcript.
+    ///
+    /// The app passed no `notify` to `SceneRenderer.build`, so it defaulted
+    /// to `{ _ in }` and every renderer diagnostic was produced and dropped.
+    /// The CLI prints all of them, which made the viewer the quieter of two
+    /// programs whose whole claim is that they agree.
+    var onRendererNotice: ([String]) -> Void = { _ in }
     @State private var engine: Engine? = Engine()
     /// Drag and magnify report CUMULATIVE values, so each change has to be
     /// differenced against the last or the camera accelerates away.
@@ -1716,9 +1734,29 @@ struct CanvasWorkspace: View {
         /// GREY in the exported file. A viewer whose whole claim is that the
         /// figure matches the script cannot hold two opinions about what a
         /// script means.
+        /// WHAT THE RENDERER SAID, which the app used to throw away.
+        ///
+        /// `SceneRenderer.build` takes a `notify` and the app passed none, so
+        /// it defaulted to `{ _ in }`: every diagnostic the renderer produces
+        /// — a carve that names nothing, a surface drawn in one colour when
+        /// the legend offers three — was generated and discarded. The CLI
+        /// prints all of them. The viewer whose claim is that it agrees with
+        /// the CLI was silently the quieter of the two.
+        ///
+        /// Drained by the caller after each apply, rather than pushed, so the
+        /// engine needs no opinion about SwiftUI state.
+        private(set) var notices: [String] = []
+
+        func drainNotices() -> [String] {
+            defer { notices.removeAll() }
+            return notices
+        }
+
         func apply(_ state: SceneState, to s: Structure) {
+            notices.removeAll()
             guard let built = try? SceneRenderer.build(
-                scene: state, structure: s, device: renderer.device)
+                scene: state, structure: s, device: renderer.device,
+                notify: { [weak self] line in self?.notices.append(line) })
             else { return }
             geometry = built.geometry
             bonds = built.bonds
@@ -2255,6 +2293,7 @@ struct CanvasWorkspace: View {
                 if let structure {
                     engine.show(structure)
                     engine.apply(sceneState, to: structure)
+                    onRendererNotice(engine.drainNotices())
                     // The scene changed, so what was accumulated is of a
                     // different molecule.
                     engine.accumulation?.reset()
@@ -2267,6 +2306,7 @@ struct CanvasWorkspace: View {
             .onChange(of: sceneState.script.count) { _, _ in
                 if let structure {
                     engine.apply(sceneState, to: structure)
+                    onRendererNotice(engine.drainNotices())
                     engine.accumulation?.reset()
                 }
             }
@@ -2276,6 +2316,7 @@ struct CanvasWorkspace: View {
                 } else if let structure {
                     engine.show(structure)
                     engine.apply(sceneState, to: structure)
+                    onRendererNotice(engine.drainNotices())
                 }
             }
         } else {

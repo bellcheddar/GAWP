@@ -867,6 +867,38 @@ public enum SceneRenderer {
             // `in orange` then rendered grey.
             let surfaceColour = surfaced.first { colours[$0] != 0 }
                 .map { colours[$0] } ?? 0
+            // THE RAYMARCHED PATH CARRIES ONE COLOUR, AND SAYS SO.
+            //
+            // `state.surfacePaletteIndex` is a single palette slot for the
+            // whole traced surface. That is right for `show the ligand as
+            // surface in orange`, which is what 4.1 was built for, and it is
+            // a FALSE FIGURE for `colour the protein by hydrophobicity`: the
+            // legend offers three categories and the surface is painted in
+            // whichever one the first surfaced atom belongs to. Haemoglobin
+            // came out uniformly greasy.
+            //
+            // ROUTING TO THE MESH INSTEAD WAS TRIED AND REVERTED. The mesh
+            // carries per-vertex colour and the CLI draws it correctly, but
+            // in the app the meshed surface does not reach the screen at all:
+            // the figure became bare spheres, right colours and no surface,
+            // which is worse than the wrong colour. Whatever the app does
+            // with `state.ribbon` and `state.surfaceOverModel` differs from
+            // the exporter, and finding out is its own task rather than
+            // something to leave half-done behind a silent route change.
+            //
+            // So the limitation is spoken instead of hidden. R2 forbids the
+            // plausible wrong answer; it does not require this to be fixed
+            // today, and a figure whose caveat is printed beside it is not
+            // the same thing as a figure that lies.
+            let surfaceColours = Set(surfaced.map { colours[$0] })
+            if surfaces == .raymarch && surfaceColours.count > 1 {
+                notify("surface   DRAWN IN ONE COLOUR. The colouring has "
+                       + "\(surfaceColours.count) over these atoms and the "
+                       + "interactive surface carries one, so the legend "
+                       + "describes the atoms and NOT the surface you are "
+                       + "looking at. Export the figure to get the real "
+                       + "thing: the exported mesh is coloured per vertex.")
+            }
             switch surfaces {
             case .raymarch:
                 // TASK 4.1. The field goes to the GPU and the surface is
@@ -885,8 +917,27 @@ public enum SceneRenderer {
                            + "\(sdf.storedBytes / 1024) KB — raymarched")
                 }
             case .mesh:
-                var mesh = SurfaceBuilder.mesh(for: structure, atoms: surfaced,
-                                               colourFor: { _ in surfaceColour })
+                // PER VERTEX, from the nearest surfaced atom.
+                //
+                // This was `colourFor: { _ in surfaceColour }`: one colour
+                // for the entire mesh. `colour the protein by hydrophobicity`
+                // therefore drew a three-entry legend over a haemoglobin
+                // painted uniformly greasy, and `by chain` drew a two-chain
+                // legend over a surface entirely in chain A. The shape was
+                // right, which is exactly why nobody looked.
+                //
+                // `surfaceColour` stays as the fallback for a vertex with no
+                // atom anywhere near it.
+                let atomTable = structure.atoms
+                let colourField = SurfaceBuilder.AtomColourField(
+                    positions: surfaced.map {
+                        SIMD3(atomTable.x[$0], atomTable.y[$0], atomTable.z[$0])
+                    },
+                    colours: surfaced.map { colours[$0] },
+                    fallback: surfaceColour)
+                var mesh = SurfaceBuilder.mesh(
+                    for: structure, atoms: surfaced,
+                    colourFor: { colourField.colour(at: $0) })
                 // `with 2 Å carve around the ligand` — §3's med-chem idiom.
                 //
                 // Clipped AFTER meshing rather than by shrinking the field,
@@ -942,15 +993,24 @@ public enum SceneRenderer {
                     if wantsPolymerStyle {
                         state.surfaceOverModel = mesh
                         notify("surface   \(mesh.vertexCount) vertices, "
-                               + "\(mesh.triangleCount) triangles — "
-                               + "composited OVER the polymer style rather "
-                               + "than replacing it (task 2.13)")
+                               + "\(mesh.triangleCount) triangles, "
+                               + "\(SurfaceBuilder.distinctColours(in: mesh)) "
+                               + "colours — composited OVER the polymer style "
+                               + "rather than replacing it (task 2.13)")
                     } else {
                         // The surface IS the figure, and the single slot is
                         // the cheapest way to draw it.
                         state.ribbon = m
+                        // THE COLOUR COUNT IS THE GUARD. A mesh that
+                        // collapsed to one colour is indistinguishable from
+                        // one that was asked for one colour, in the picture
+                        // and in every test that checks vertex counts. The
+                        // number is read off the mesh, so it reports what
+                        // will be drawn rather than what the palette holds.
                         notify("surface   \(mesh.vertexCount) vertices, "
-                               + "\(mesh.triangleCount) triangles")
+                               + "\(mesh.triangleCount) triangles, "
+                               + "\(SurfaceBuilder.distinctColours(in: mesh)) "
+                               + "colours")
                     }
                 }
             }

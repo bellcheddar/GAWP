@@ -14930,3 +14930,58 @@ rather than a lucky capture:
 1440x900 points is 2880x1800 pixels on this display, which is one of exactly
 four sizes the store accepts, and `scripts/shot-check.sh` asserts it on every
 capture.
+
+## 2026-11-21 — a surface was one colour and the legend said three
+
+Shot 4 of the store set is haemoglobin as a surface coloured by
+hydrophobicity. The CLI drew it **entirely greasy orange** under a legend
+offering greasy, neutral and polar. Coloured by chain instead, a two-chain
+protein came out entirely in chain A's colour, under a two-entry legend.
+
+Both callers passed `colourFor: { _ in surfaceColour }`: one colour for the
+whole mesh, chosen as the first surfaced atom's. That is a figure making a
+false claim about a protein, under a key that says how to read it, and it is
+the only failure this tool genuinely cannot have. The shape was right, which
+is exactly why it survived.
+
+The fix is a uniform grid over the surfaced atoms: each vertex takes the
+colour of the nearest one. Haemoglobin is now mostly polar with greasy
+patches, which is what haemoglobin looks like.
+
+### The test could not have caught it, by construction
+
+`── surface vector ──` renders `colour the protein in pale blue` — a single
+colour. **A test whose input is uniform cannot detect a defect that makes
+everything uniform.** It is not a weak test; it is a test of something else,
+and the gap it leaves is invisible from inside it.
+
+The new `── surface colour ──` stage asserts three things and the third is
+what keeps it honest: by chain on 1HHO is at least 2 colours, by
+hydrophobicity at least 2, and `in pale blue` **exactly 1**. Without that
+last one the stage could be passed by making every surface multicoloured.
+Both directions were demonstrated: the old one-colour behaviour was restored
+in the source, the stage failed with the right message, and the fix was put
+back and it passed.
+
+The colour count is reported in the `surface` line itself, so the number is
+read off the mesh that will be drawn rather than off the palette.
+
+### Two further defects behind it, one fixed and one left open
+
+**The app threw away everything the renderer said.** `SceneRenderer.build`
+takes a `notify` and the app passed none, so it defaulted to `{ _ in }`: the
+carve that names nothing, the honesty note about a crystallisation additive,
+the surface brick count, all generated and dropped, while the CLI printed
+every one. The viewer whose entire claim is that it agrees with the CLI was
+silently the quieter of the two. Now drained into the transcript after each
+apply, under a `Body.note` case of its own.
+
+**The app's surface is still one colour, and now says so.** It raymarches
+rather than meshes, and `state.surfacePaletteIndex` is a single slot.
+Routing a multi-colour surface to the mesh path instead was tried and
+**reverted**: the meshed surface does not reach the screen in the app at all,
+so the figure became bare spheres — right colours, no surface, which is worse
+than the wrong colour. Ten seconds of settling made no difference, so it is
+not a timing problem. That is its own task. Until it is done the app prints
+the caveat beside the figure, which is not the same thing as a figure that
+lies, and the exported file is correct.

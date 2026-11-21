@@ -1642,18 +1642,30 @@ do {
             let surfaced = (0..<attrs.atomCount).filter(selection.contains)
             let surfaceColour = surfaced.first { colours[$0] != 0 }
                 .map { colours[$0] } ?? 0
+            // PER VERTEX, from the nearest surfaced atom. One colour for the
+            // whole mesh made `colour the protein by hydrophobicity` draw a
+            // three-entry legend over a uniformly greasy haemoglobin.
+            // `surfaceColour` survives as the fallback for a vertex with no
+            // atom near it, which should not happen and is not worth a crash.
+            let t = structure.atoms
+            let field = SurfaceBuilder.AtomColourField(
+                positions: surfaced.map { SIMD3(t.x[$0], t.y[$0], t.z[$0]) },
+                colours: surfaced.map { colours[$0] },
+                fallback: surfaceColour)
             let mesh = SurfaceBuilder.mesh(
                 for: structure, atoms: surfaced,
-                colourFor: { _ in surfaceColour })
+                colourFor: { field.colour(at: $0) })
             if mesh.vertexCount > 0,
                let m = try? RibbonMesh(device: renderer.device),
                m.upload(vertices: mesh.vertices, indices: mesh.indices) {
                 ribbonMesh = m
                 geometry.write(visible: [Bool](repeating: false,
                                                count: attrs.atomCount))
-                print(String(format: "surface   %d vertices, %d triangles "
-                             + "in %.2fs", mesh.vertexCount,
-                             mesh.triangleCount, Date().timeIntervalSince(t0)),
+                print(String(format: "surface   %d vertices, %d triangles, "
+                             + "%d colours in %.2fs", mesh.vertexCount,
+                             mesh.triangleCount,
+                             SurfaceBuilder.distinctColours(in: mesh),
+                             Date().timeIntervalSince(t0)),
                       to: &stdErr)
             }
         } else if let polymerStyle {

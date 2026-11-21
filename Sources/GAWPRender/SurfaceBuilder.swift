@@ -189,6 +189,115 @@ public enum SurfaceBuilder {
         return out
     }
 
+    /// The colour of the nearest surfaced atom, for a point on the surface.
+    ///
+    /// **A SURFACE USED TO BE ONE COLOUR, AND THE LEGEND SAID OTHERWISE.**
+    /// Both callers passed `colourFor: { _ in surfaceColour }`, so
+    /// `colour the protein by hydrophobicity` drew a three-entry legend over
+    /// a surface painted entirely in whichever category the first surfaced
+    /// atom happened to be. Haemoglobin came out uniformly greasy. That is a
+    /// figure making a claim about a protein that is not true, which is the
+    /// one failure this tool cannot have, and the shape being right is
+    /// exactly why nobody would check it.
+    ///
+    /// The lookup is a uniform grid over the surfaced atoms. Every vertex of
+    /// a solvent-excluded surface lies within `probeRadius + maxRadius` of an
+    /// atom by construction, so the first ring that contains any atom
+    /// contains the nearest one for any cell at least that wide — and the
+    /// search widens anyway rather than trusting that, because a mesh carved
+    /// or clipped after the fact can hand us a point the construction never
+    /// promised.
+    public struct AtomColourField {
+        private let cell: Float
+        private let buckets: [SIMD3<Int32>: [Int]]
+        private let positions: [SIMD3<Float>]
+        private let colours: [UInt8]
+        private let fallback: UInt8
+
+        public init(positions: [SIMD3<Float>], colours: [UInt8],
+                    cell: Float = 6, fallback: UInt8 = 0) {
+            precondition(positions.count == colours.count,
+                         "one colour per position")
+            self.cell = max(cell, 0.5)
+            self.positions = positions
+            self.colours = colours
+            self.fallback = fallback
+            var b: [SIMD3<Int32>: [Int]] = [:]
+            for (i, p) in positions.enumerated() {
+                b[Self.key(p, cell: max(cell, 0.5)), default: []].append(i)
+            }
+            self.buckets = b
+        }
+
+        private static func key(_ p: SIMD3<Float>, cell: Float) -> SIMD3<Int32> {
+            SIMD3(Int32((p.x / cell).rounded(.down)),
+                  Int32((p.y / cell).rounded(.down)),
+                  Int32((p.z / cell).rounded(.down)))
+        }
+
+        public func colour(at p: SIMD3<Float>) -> UInt8 {
+            guard !positions.isEmpty else { return fallback }
+            let centre = Self.key(p, cell: cell)
+            var best = -1
+            var bestD = Float.greatestFiniteMagnitude
+            var ring: Int32 = 0
+            // WIDENS UNTIL IT HAS A WINNER AND THEN ONCE MORE. A nearer atom
+            // can sit in the next ring out when the found one is near the far
+            // face of its cell, so stopping at the first hit returns a colour
+            // that is nearly always right, which is the worst kind.
+            var ringsAfterHit = 0
+            while ring < 16 {
+                var k = SIMD3<Int32>.zero
+                k.z = centre.z - ring
+                while k.z <= centre.z + ring {
+                    k.y = centre.y - ring
+                    while k.y <= centre.y + ring {
+                        k.x = centre.x - ring
+                        while k.x <= centre.x + ring {
+                            // Only the shell, since the interior was searched
+                            // on an earlier pass.
+                            let onShell = abs(k.x - centre.x) == ring
+                                || abs(k.y - centre.y) == ring
+                                || abs(k.z - centre.z) == ring
+                            if onShell, let bucket = buckets[k] {
+                                for i in bucket {
+                                    let d = simd_distance_squared(positions[i], p)
+                                    if d < bestD { bestD = d; best = i }
+                                }
+                            }
+                            k.x += 1
+                        }
+                        k.y += 1
+                    }
+                    k.z += 1
+                }
+                if best >= 0 {
+                    ringsAfterHit += 1
+                    if ringsAfterHit > 1 { break }
+                }
+                ring += 1
+            }
+            return best >= 0 ? colours[best] : fallback
+        }
+    }
+
+    /// How many distinct colour indices a built mesh carries.
+    ///
+    /// Printed by both callers, because a surface that collapsed to one
+    /// colour looked exactly like a surface that was asked for one, and the
+    /// difference is the whole correctness of the figure. The number is read
+    /// off the mesh itself rather than off the palette: what is reported is
+    /// what will be drawn.
+    public static func distinctColours(in mesh: InterleavedMesh) -> Int {
+        var seen = Set<UInt8>()
+        var i = 3
+        while i < mesh.vertices.count {
+            seen.insert(UInt8(clamping: Int(mesh.vertices[i])))
+            i += 8
+        }
+        return seen.count
+    }
+
     public static func mesh(for structure: Structure,
                             atoms: [Int],
                             parameters: Parameters = Parameters(),

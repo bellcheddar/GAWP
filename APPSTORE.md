@@ -286,10 +286,10 @@ and the store asks for the application.
 | # | shot | state |
 |---|------|-------|
 | 1 | 1ubq cartoon, rainbow, with the lines that made it | **taken** |
-| 2 | 1bna duplex, filled bases | script written |
-| 3 | 1bna duplex, base ladder | script written |
-| 4 | surface by hydrophobicity | script written |
-| 5 | predicted structure by pLDDT | script written |
+| 2 | 1bna duplex, filled bases | **taken** |
+| 3 | 1bna duplex, base ladder | **taken** |
+| 4 | surface by hydrophobicity | **taken**, with a caveat below |
+| 5 | predicted structure by pLDDT | **taken** |
 | 6 | the export panel | **does not exist** — see below |
 | 7 | a vector PDF in Preview | needs Preview driven |
 
@@ -314,6 +314,14 @@ screenshot.
 
 Shot 7 is a different application's window, which `shots.sh` could capture if
 Preview is opened with a PDF some other way.
+
+**Shot 4 should not be submitted as it stands.** The app raymarches its
+surface and the raymarched path carries one colour, so the picture is a grey
+surface under a three-category hydrophobicity legend. The exported figure is
+correct — the mesh is coloured per vertex as of today — and the app is not.
+Either the app's meshed-surface path is fixed first, or shot 4 is replaced
+with something whose on-screen figure is true. A store screenshot is a claim
+about what the application shows.
 
 **Shot 1 already changed the product.** The first capture showed three
 content-free cards filling the lower third of the window, which is how the
