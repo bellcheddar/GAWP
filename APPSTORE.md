@@ -290,13 +290,30 @@ and the store asks for the application.
 | 3 | 1bna duplex, base ladder | script written |
 | 4 | surface by hydrophobicity | script written |
 | 5 | predicted structure by pLDDT | script written |
-| 6 | the export panel | needs a click; no route yet |
+| 6 | the export panel | **does not exist** — see below |
 | 7 | a vector PDF in Preview | needs Preview driven |
 
-Shots 6 and 7 are the two that are not a `.gawp` script. 6 needs the export
-panel opened, which is a keystroke (⌘E) this session cannot send without
-Accessibility permission. 7 is a different application's window, which
-`shots.sh` could capture if Preview is opened with a PDF some other way.
+**Shot 6 describes a panel the app does not have.** The plan said "the export
+panel with Nature single column selected, showing the resolved width and dpi".
+There is no such panel: ⌘E renders immediately at a hard-coded preset and puts
+up a system save sheet. The sentence was written from the CLI's output line,
+`export    Nature single column · 89 mm · 300 dpi · 1051 px`, which is a
+different program.
+
+Underneath it is something worth a decision before submission.
+`JournalPreset` has **five** cases and is `CaseIterable`; the app names
+`natureSingle` at three call sites and offers no choice at all. A user who
+wants Cell double column can get it from `gawp-cli` and not from the
+application, and nothing in the app says so. That is this repository's
+commonest defect again: the thing is built, and one path reaches it.
+
+It is a feature rather than a fix, so it is Marc's call: add a preset chooser
+to the app before submitting, or ship one preset and say so in the listing.
+Either way shot 6 needs replacing, and the save sheet is not worth a
+screenshot.
+
+Shot 7 is a different application's window, which `shots.sh` could capture if
+Preview is opened with a PDF some other way.
 
 **Shot 1 already changed the product.** The first capture showed three
 content-free cards filling the lower third of the window, which is how the
