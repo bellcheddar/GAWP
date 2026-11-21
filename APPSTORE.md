@@ -289,7 +289,7 @@ and the store asks for the application.
 | 2 | 1bna duplex, filled bases | **taken** |
 | 3 | 1bna duplex, base ladder | **taken** |
 | 4 | surface by hydrophobicity | **taken**, with a caveat below |
-| 5 | predicted structure by pLDDT | **taken** |
+| 5 | predicted structure by pLDDT | **taken**, but a weak picture |
 | 6 | the export panel | **does not exist** — see below |
 | 7 | a vector PDF in Preview | **not achievable here** — see below |
 
@@ -328,6 +328,14 @@ sizes and nothing else.
 
 Routes, if the shot is wanted: grant Automation (or Accessibility) to the
 terminal and the AppleScript will work, or take this one by hand.
+
+**Shot 5 is correct and dull.** The pLDDT bands and the honesty chip are
+right, and the only predicted structure in `fixtures/` is `synth-pred.cif`:
+40 residues of synthetic helix, which reads as a squiggle in an empty canvas.
+It shows the feature and sells nothing. Either a real predicted model goes
+into the fixtures, or the shot comes out of the set. **R7 forbids network
+access in tests, so a fixture is committed or it does not exist** — fetching
+one at screenshot time is not an option.
 
 **Shot 4 should not be submitted as it stands.** The app raymarches its
 surface and the raymarched path carries one colour, so the picture is a grey
