@@ -961,6 +961,46 @@ struct ViewportLoadTests {
         #expect(declarations == 1, "\(why)")
     }
 
+    /// **The bundler reported success over a bundle that did not verify.**
+    ///
+    /// `codesign --verify --strict` failing printed *"note: signing failed;
+    /// the app will still run locally"*, then *"built build/GAWP.app"*, and
+    /// exited 0. A bundle that does not verify is not one anyone can ship,
+    /// and a script reporting success over it is the silent failure this
+    /// project refuses — in the step whose whole job is to make the app
+    /// trustworthy, two lines under a comment claiming errors are not
+    /// swallowed. They were, one branch over.
+    ///
+    /// The real-identity path verifies its STAGING copy, which has never
+    /// been inside the iCloud-synced tree, and the notarization archive is
+    /// made from that copy. Copying a signed bundle back into the tree
+    /// re-stamps `com.apple.FinderInfo` and `com.apple.fileprovider.fpfs#P`,
+    /// which strict mode refuses — the staging dance avoided that for
+    /// signing and walked straight back into it on the way home.
+    @Test("the bundler refuses to report success over an unverified bundle")
+    func bundlerDoesNotSwallowVerification() throws {
+        // COMMENTS STRIPPED. The first version of this failed on the
+        // comment EXPLAINING the fix, which quotes the message it removed —
+        // the same way `bothPathsCarryEveryCapability` was satisfied by the
+        // doc comment arguing for the call it was meant to require. A guard
+        // a comment can answer is answered by the explanation instead of the
+        // thing, in whichever language it is written.
+        let whole = try AppSurfaceTests.code(at: "scripts/bundle.sh")
+        let src = whole.components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+            .joined(separator: "\n")
+        #expect(!src.contains("note: signing failed"),
+                "a failed verification is still reported as a note")
+        #expect(src.contains("error: the bundle does not verify"),
+                "nothing fails the build when the bundle does not verify")
+        // VERIFIED WHERE IT WAS SIGNED, and archived from there.
+        #expect(src.contains("codesign --verify --strict \"$STAGE/"),
+                "the signed bundle is verified only after the copy home")
+        let why = "the archive is not made with ditto, so notarytool will "
+                + "reject its symlinks"
+        #expect(src.contains("/usr/bin/ditto -c -k --keepParent"), "\(why)")
+    }
+
     /// **The app declared itself the OWNER of `.gawp` and could not open one.**
     ///
     /// `Info.plist` lists two document types: structures as Viewer with rank

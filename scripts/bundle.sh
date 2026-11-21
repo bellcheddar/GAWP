@@ -230,6 +230,37 @@ if [ "$IDENTITY" != "-" ]; then
     rm -rf "$STAGE"
     exit 1
   fi
+  # VERIFIED WHERE IT WAS SIGNED, AND THE ARTIFACT LEAVES FROM THERE.
+  #
+  # The comment above said "the signature survives the copy — verified
+  # strict afterwards, in place". Measured 2026-11-20: it does not. Copying
+  # the signed bundle back into the iCloud-synced tree re-stamps
+  # `com.apple.FinderInfo` and `com.apple.fileprovider.fpfs#P`, and
+  # `codesign --verify --strict` then refuses it as "resource fork, Finder
+  # information, or similar detritus". The staging dance avoided the problem
+  # for signing and walked straight back into it for the copy home.
+  #
+  # So the thing that goes to Apple is zipped from the staging copy, which
+  # has never been inside the synced tree. `build/GAWP.app` is still written
+  # for local running and still carries the stamps; that is fine for `open`
+  # and is NOT the artifact to ship.
+  if ! codesign --verify --strict "$STAGE/$(basename "$APP")"; then
+    echo "error: the signed bundle does not verify strict" >&2
+    rm -rf "$STAGE"
+    exit 1
+  fi
+  DIST="${GAWP_DIST_DIR:-${TMPDIR:-/tmp}}"
+  mkdir -p "$DIST"
+  ZIP="$DIST/GAWP-notarize.zip"
+  rm -f "$ZIP"
+  # ditto, not zip: `zip` does not preserve the symlinks and extended
+  # attributes a signed bundle needs, and notarytool rejects the result.
+  if ! /usr/bin/ditto -c -k --keepParent \
+       "$STAGE/$(basename "$APP")" "$ZIP"; then
+    echo "error: could not archive the signed bundle" >&2
+    rm -rf "$STAGE"; exit 1
+  fi
+  echo "notarize  $ZIP"
   rm -rf "$APP"
   cp -R "$STAGE/$(basename "$APP")" "$APP" || exit 1
   rm -rf "$STAGE"
@@ -244,16 +275,35 @@ if [ "$IDENTITY" = "-" ]; then
            --sign "$IDENTITY" "$APP" 2>/dev/null || {
     echo "error: ad-hoc signing failed" >&2; exit 1; }
 fi
+# A FAILED VERIFICATION IS AN ERROR, NOT A NOTE.
+#
+# This printed "note: signing failed; the app will still run locally" and
+# then "built build/GAWP.app", and exited 0. A bundle that does not verify
+# is not a bundle anyone can ship, and a script that reports success over one
+# is the silent failure this project refuses — in the step whose whole job is
+# to make the app trustworthy, under a comment two lines up claiming errors
+# are not swallowed. They were, one branch over.
+#
+# The real-identity path has already verified its staging copy and exited
+# non-zero if that failed, so this covers the ad-hoc path and the in-tree
+# copy. Inside iCloud the copy carries File Provider xattrs that strict mode
+# refuses; that is reported as what it is rather than as a signing failure,
+# because the signature is fine and the directory is not.
 if codesign --verify --strict "$APP" 2>/dev/null; then
-  if true; then
-    if [ "$IDENTITY" = "-" ]; then
-      echo "signed (ad-hoc, sandboxed, hardened runtime) and verified"
-    else
-      echo "signed ($IDENTITY, sandboxed, hardened runtime) and verified"
-    fi
+  if [ "$IDENTITY" = "-" ]; then
+    echo "signed (ad-hoc, sandboxed, hardened runtime) and verified"
+  else
+    echo "signed ($IDENTITY, sandboxed, hardened runtime) and verified"
   fi
+elif [ "$IDENTITY" != "-" ] && xattr "$APP" 2>/dev/null \
+     | grep -q "com.apple.fileprovider"; then
+  echo "signed ($IDENTITY, sandboxed, hardened runtime)"
+  echo "note: $APP sits in an iCloud-synced directory, which stamps it with" >&2
+  echo "      File Provider xattrs that --strict refuses. The notarization" >&2
+  echo "      archive above was made before the copy and is clean." >&2
 else
-  echo "note: signing failed; the app will still run locally" >&2
+  echo "error: the bundle does not verify; it is not signed and not shippable" >&2
+  exit 1
 fi
 
 echo "built $APP"

@@ -13420,6 +13420,81 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+## 2026-11-20 — Notarization, approved and blocked one step short
+
+Marc approved notarization and named where to look for the credentials. The
+profile is `tagplex`, from `TagPlex/TagPlexMac/Scripts/signing.sh` — found by
+listing FILES that mention `notarytool` rather than grepping their contents,
+because a script that automates notarization is exactly the kind of file an
+app-specific password gets written into by accident.
+
+The submission reaches Apple and comes back:
+
+> **403. A required agreement is missing or has expired.** This request
+> requires an in-effect agreement that has not been signed or has expired.
+
+Nothing uploaded; it fails at pre-submission. The remaining step is Marc
+signing the updated Program License Agreement in the portal, which is not
+something to do on his behalf with his credentials in hand.
+
+Everything up to it is done and measured:
+
+```
+notarize  $TMPDIR/GAWP-notarize.zip          2.8 MB
+          valid on disk · satisfies its Designated Requirement
+          origin: Developer ID Application: Marc Deller (SYNV8TWB5Z)
+          spctl: rejected — source=Unnotarized Developer ID
+```
+
+`spctl` rejecting for *"Unnotarized Developer ID"* and nothing else is the
+useful part: the signature, the hardened runtime, the entitlements and the
+Designated Requirement all satisfy Gatekeeper already.
+
+### The bundler reported success over a bundle that did not verify
+
+Signing with the real identity SUCCEEDED and `codesign --verify --strict`
+then failed, and that printed:
+
+```
+note: signing failed; the app will still run locally
+built build/GAWP.app
+```
+
+…and exited 0. A bundle that does not verify is not one anyone can ship.
+Reporting success over it is the silent failure this project refuses — in the
+step whose whole job is to make the app trustworthy, **two lines below my own
+comment from this morning claiming errors are no longer swallowed.** They
+were, one branch over. I fixed the branch I was looking at and wrote the
+comment as though I had fixed the step.
+
+### And the staging dance walked home into the same wall
+
+The real cause of that failure: copying the signed bundle back into the
+iCloud-synced tree re-stamps `com.apple.FinderInfo` and
+`com.apple.fileprovider.fpfs#P`, which `--strict` refuses as *"resource fork,
+Finder information, or similar detritus"*. The staging copy outside iCloud
+avoided the problem for signing and then handed it straight back on the way
+home — and the comment above it asserted *"the signature survives the copy —
+verified strict afterwards, in place"*, which is measurably false.
+
+It is also INTERMITTENT, which is worse: the same command verified cleanly on
+the next run, because the File Provider stamps the directory asynchronously. A
+check that passes or fails on a race is a check nobody will believe.
+
+So the artifact that goes to Apple is cut with `ditto` from the staging copy,
+which has never been inside the tree, and verified there. `build/GAWP.app` is
+still written for local running and still picks up the stamps; that is fine
+for `open` and is not the thing to ship.
+
+### secinitd, reproducible
+
+Signing with the Developer ID poisons `secinitd` for `app.gawp.viewer` **every
+time** — direct execution hangs, `timeout` reports 124 — and killing
+`secinitd` clears it every time. Observed twice now with the full chain:
+sign → hang → kill → 59.7 fps. This morning's entry recorded it as a one-off
+whose cause was isolated by elimination; it is a repeatable consequence of
+signing, and belongs in any release procedure rather than in a debugging note.
+
 ## 2026-11-20 — Water is not crystallisation chemistry
 
 Marc, reading the first duplex render: *"the waters are not crystallization
