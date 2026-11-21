@@ -14982,6 +14982,16 @@ Routing a multi-colour surface to the mesh path instead was tried and
 **reverted**: the meshed surface does not reach the screen in the app at all,
 so the figure became bare spheres — right colours, no surface, which is worse
 than the wrong colour. Ten seconds of settling made no difference, so it is
-not a timing problem. That is its own task. Until it is done the app prints
+not a timing problem.
+
+The reason, found after the revert: the app loads with a default
+`show the protein as cartoon`, so a surface asked for on top of it takes the
+composite branch and lands in `state.surfaceOverModel` — **a field only the
+CLI reads**. Built but not wired, for the third time in one day. And it is
+not a one-line wiring fix either: the CLI's composite is an offscreen second
+render blended frame-against-frame on the CPU, which is an export technique.
+The app draws live to a `CAMetalLayer` and has no equivalent, so giving it
+one is a renderer feature with its own questions about ordering and cost.
+That is the task, now stated precisely enough to be picked up. Until it is done the app prints
 the caveat beside the figure, which is not the same thing as a figure that
 lies, and the exported file is correct.

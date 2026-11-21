@@ -881,10 +881,14 @@ public enum SceneRenderer {
             // carries per-vertex colour and the CLI draws it correctly, but
             // in the app the meshed surface does not reach the screen at all:
             // the figure became bare spheres, right colours and no surface,
-            // which is worse than the wrong colour. Whatever the app does
-            // with `state.ribbon` and `state.surfaceOverModel` differs from
-            // the exporter, and finding out is its own task rather than
-            // something to leave half-done behind a silent route change.
+            // which is worse than the wrong colour. The app loads with a
+            // default cartoon, so a surface over it takes the composite
+            // branch into `state.surfaceOverModel`, which ONLY THE CLI READS
+            // — and the CLI reads it by rendering a second frame offscreen
+            // and blending the two on the CPU, which a live `CAMetalLayer`
+            // cannot do. Giving the app that composite is a renderer feature,
+            // not a wiring fix, and not something to leave half-done behind
+            // a silent route change.
             //
             // So the limitation is spoken instead of hidden. R2 forbids the
             // plausible wrong answer; it does not require this to be fixed
