@@ -13420,6 +13420,43 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### The scale bar was a constant, and said so in its own comment
+
+```swift
+/// Ångström per bar. Fixed until the camera reports its scale, and
+/// labelled with its real value rather than a guess.
+var angstroms: Int = 10
+```
+
+Six grid units wide, labelled `10 Å`, at every zoom level. The comment reads
+as a known limitation and is not one: the bar is a **measurement that is wrong
+at every zoom but one**, in the single piece of chrome whose entire job is to
+state a distance. A reader measures off a scale bar and believes the answer.
+
+**A wrong scale bar is worse than no scale bar**, and it is the "beautiful and
+quietly dishonest" failure this project exists to prevent, arriving in the
+smallest component on the screen rather than in the renderer.
+
+Second half of that comment is worth keeping too — *"labelled with its real
+value rather than a guess"*. The label was honest about the constant. The
+constant was the problem, and a true label on a false bar is how it survived.
+
+The length comes from the orthographic half-height now, `distance · tan(fov/2)`
+— the same expression `Camera.unjitteredProjection` uses, so the ratio is
+**exact rather than calibrated**. That exactness is available only because the
+app's camera is orthographic: under perspective a scale bar is true at one
+depth, and a bar true at one depth is one a reader will misuse at every other.
+
+Steps are 1-2-5, because those are the numbers a reader can halve and quarter
+by eye against the bar; 37 Å is arithmetic, not a scale. Sub-ångström bars keep
+their digits, because looking at one side chain is a thing this tool is for and
+`0 Å` would be a lie of a different kind. An unframed camera draws no bar at
+all rather than one labelled zero.
+
+It also had to MOVE. The bar was drawn in the shell, which holds no camera —
+and a scale bar with no camera is the constant it used to be. It lives in the
+canvas now, beside the only view that knows the zoom.
+
 ### The tool rail did nothing, and a spec sentence said it must
 
 The sixth of the shape, and the one a tester meets first. `INTERFACE.md` §2

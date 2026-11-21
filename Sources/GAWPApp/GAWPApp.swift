@@ -469,7 +469,6 @@ struct ShellView: View {
                     // docked beside it: "no docked panel stack".
                     if workspace == .canvas {
                         StructureBadge(name: structureName, theme: theme)
-                        ScaleBar(theme: theme)
                         if inspector.isVisible {
                             InspectorView(state: inspector, theme: theme) {
                                 inspector.dismiss()
@@ -1822,6 +1821,16 @@ struct CanvasWorkspace: View {
             .onAppear {
                 labelled = Self.labelledResidues(sceneState, structure)
             }
+            // §2's scale bar, HERE rather than in the shell, because this is
+            // the only view that holds a camera — and a scale bar without one
+            // is the constant it used to be.
+            .overlay(alignment: .bottomTrailing) {
+                GeometryReader { geo in
+                    ScaleBar(theme: theme,
+                             pointsPerAngstrom: Self.pointsPerAngstrom(
+                                engine.camera, height: geo.size.height))
+                }
+            }
             // WHAT IS LOADED, AND WHAT IS WRONG WITH IT.
             // Its own view, because inlining it defeated the type checker.
             .overlay(alignment: .topTrailing) {
@@ -2224,19 +2233,29 @@ struct StructureBadge: View {
 /// a reader cannot tell 10 Å from 100.
 struct ScaleBar: View {
     let theme: Theme
-    /// Ångström per bar. Fixed until the camera reports its scale, and
-    /// labelled with its real value rather than a guess.
-    var angstroms: Int = 10
+    /// How many points one ångström covers on screen, from the camera.
+    ///
+    /// **THE BAR WAS A CONSTANT.** Six grid units wide, labelled a
+    /// hard-coded `10 Å`, at every zoom level — and its own comment said so:
+    /// *"fixed until the camera reports its scale"*. That is not a
+    /// limitation, it is a measurement that is wrong at every zoom but one.
+    /// A scale bar is the one piece of chrome whose entire job is to state a
+    /// distance; one that states the wrong distance is worse than none,
+    /// because a reader measures off it and believes the answer.
+    let pointsPerAngstrom: Double
 
     var body: some View {
+        let bar = Shell.scaleBar(pointsPerAngstrom: pointsPerAngstrom)
         HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-            Rectangle()
-                .fill(swiftUIColour(theme.secondaryText))
-                .frame(width: CGFloat(IconMetrics.gridUnit * 6), height: 1.6)
-            Text("\(angstroms) Å")
-                .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                .monospacedDigit()
-                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            if bar.points > 0 {
+                Rectangle()
+                    .fill(swiftUIColour(theme.secondaryText))
+                    .frame(width: CGFloat(bar.points), height: 1.6)
+                Text(Shell.scaleBarLabel(bar.angstroms))
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .monospacedDigit()
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity,
                alignment: .bottomTrailing)
@@ -2589,6 +2608,24 @@ struct EmptyCanvasHint: View {
 /// labels would stay where the residues *were* when the script last changed,
 /// which is worse than no labels — they would name the wrong things while you
 /// rotated.
+extension CanvasWorkspace {
+    /// Points per ångström at the camera's target plane.
+    ///
+    /// The orthographic projection's half-height is `distance · tan(fov/2)`
+    /// — the same expression `Camera.unjitteredProjection` uses — so the
+    /// viewport covers twice that in world units, and the ratio is exact
+    /// rather than calibrated. The app's camera is orthographic, which is
+    /// what makes "exact" available at all: under perspective a scale bar is
+    /// only true at one depth, and a bar that is true at one depth is a bar
+    /// a reader will misuse at every other.
+    static func pointsPerAngstrom(_ camera: Camera, height: CGFloat) -> Double {
+        let halfHeight = Double(camera.distance)
+            * tan(Double(camera.fieldOfView) * .pi / 360)
+        guard halfHeight > 0, height > 0 else { return 0 }
+        return Double(height) / (2 * halfHeight)
+    }
+}
+
 struct ViewportLabelOverlay: View {
     let structure: Structure
     let residues: [Int]

@@ -951,6 +951,73 @@ struct ViewportLoadTests {
         #expect(declarations == 1, "\(why)")
     }
 
+    /// **The scale bar was a constant.**
+    ///
+    /// Six grid units wide, labelled a hard-coded `10 Å`, at every zoom —
+    /// and its own comment said so: *"fixed until the camera reports its
+    /// scale"*. That is not a limitation. It is a measurement that is wrong
+    /// at every zoom but one, in the single piece of chrome whose entire job
+    /// is to state a distance, and a reader measures off it and believes the
+    /// answer. A wrong scale bar is worse than no scale bar.
+    @Test("the scale bar's length follows the zoom")
+    func scaleBarFollowsZoom() {
+        let near = Shell.scaleBar(pointsPerAngstrom: 20)
+        let far = Shell.scaleBar(pointsPerAngstrom: 2)
+        let message = "zoomed in \(near.angstroms) Å, out \(far.angstroms) Å"
+        #expect(far.angstroms > near.angstroms, "\(message)")
+        // The bar itself stays about the same size on screen; it is the
+        // NUMBER that changes, which is what makes it readable at any zoom.
+        #expect(near.points <= 96 && near.points > 20, "\(near.points) points")
+        #expect(far.points <= 96 && far.points > 20, "\(far.points) points")
+    }
+
+    /// 1-2-5, because those are the numbers a reader can halve and quarter
+    /// by eye against the bar. 37 Å is arithmetic, not a scale.
+    @Test("the scale bar uses a 1-2-5 sequence")
+    func scaleBarIsNice() {
+        for ppa in stride(from: 0.4, through: 60.0, by: 0.37) {
+            let bar = Shell.scaleBar(pointsPerAngstrom: ppa)
+            let decade = pow(10, (log10(bar.angstroms)).rounded(.down))
+            let mantissa = (bar.angstroms / decade).rounded()
+            let message = "\(bar.angstroms) Å at \(ppa) points/Å"
+            #expect([1.0, 2.0, 5.0].contains(mantissa), "\(message)")
+            // AND IT NEVER OVERFLOWS. A bar longer than its target would
+            // walk across the viewport at low zoom.
+            #expect(bar.points <= 96.0001, "\(bar.points) points — \(message)")
+        }
+    }
+
+    /// A degenerate camera must not draw a bar at all. Zero points per
+    /// ångström is a camera that has not been framed yet, and a bar of
+    /// length zero labelled `0 Å` would be the fixed bar's lie in a new
+    /// costume.
+    @Test("an unframed camera draws no bar")
+    func scaleBarRefusesNonsense() {
+        #expect(Shell.scaleBar(pointsPerAngstrom: 0).points == 0)
+        #expect(Shell.scaleBar(pointsPerAngstrom: -3).points == 0)
+        #expect(Shell.scaleBar(pointsPerAngstrom: .infinity).points == 0)
+    }
+
+    /// Sub-ångström bars are real: this tool is used to look at one side
+    /// chain. `0 Å` would be a lie of a different kind.
+    @Test("a sub-ångström bar keeps its digits")
+    func scaleBarBelowOne() {
+        #expect(Shell.scaleBarLabel(0.5) == "0.5 Å")
+        #expect(Shell.scaleBarLabel(0.05) == "0.05 Å")
+        #expect(Shell.scaleBarLabel(10) == "10 Å")
+    }
+
+    /// The bar must read the camera, not a constant.
+    @Test("the scale bar is wired to the camera")
+    func scaleBarIsWired() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("pointsPerAngstrom(\n"
+                             + "                                engine.camera"),
+                "the scale bar is placed without a camera")
+        #expect(!src.contains("var angstroms: Int = 10"),
+                "the scale bar still carries a hard-coded length")
+    }
+
     /// **The tool rail did nothing.**
     ///
     /// §2 manages discoverability with one sentence: *"the rail carries the

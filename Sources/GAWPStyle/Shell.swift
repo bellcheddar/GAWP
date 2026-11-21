@@ -117,6 +117,49 @@ public enum Shell {
         public var isMode: Bool { statement(subject: "the protein") == nil }
     }
 
+    /// **The scale bar's length and label, from the camera.**
+    ///
+    /// The bar was a fixed 6 grid units wide, labelled a hard-coded `10 Å`,
+    /// at every zoom level. Its own comment admitted it — *"fixed until the
+    /// camera reports its scale"* — and that is not a limitation, it is a
+    /// **measurement that is wrong at every zoom but one**. A scale bar is
+    /// the single piece of chrome whose entire job is to state a distance;
+    /// one that states the wrong distance is worse than none at all, because
+    /// a reader measures off it and believes the answer. It is the
+    /// "beautiful and quietly dishonest" failure this project exists to
+    /// prevent, in the smallest possible component.
+    ///
+    /// A 1-2-5 sequence, because those are the numbers a reader can halve
+    /// and quarter by eye against the bar. The bar lands near `target`
+    /// points and never exceeds it, so it cannot grow across the viewport at
+    /// low zoom.
+    public static func scaleBar(pointsPerAngstrom: Double,
+                                target: Double = 96)
+        -> (angstroms: Double, points: Double) {
+        guard pointsPerAngstrom > 0, pointsPerAngstrom.isFinite else {
+            return (0, 0)
+        }
+        let wanted = target / pointsPerAngstrom
+        // The largest 1-2-5 step at or below what fits.
+        let decade = pow(10, (log10(wanted)).rounded(.down))
+        var best = decade
+        for step in [1.0, 2.0, 5.0] where decade * step <= wanted {
+            best = decade * step
+        }
+        return (best, best * pointsPerAngstrom)
+    }
+
+    /// Writes the bar's label the way a figure caption would.
+    ///
+    /// Sub-ångström bars appear when someone zooms into a single side chain,
+    /// which is a thing this tool is for; `0 Å` would be a lie of a
+    /// different kind from the fixed bar's.
+    public static func scaleBarLabel(_ angstroms: Double) -> String {
+        if angstroms >= 1 { return "\(Int(angstroms.rounded())) Å" }
+        if angstroms >= 0.1 { return String(format: "%.1f Å", angstroms) }
+        return String(format: "%.2f Å", angstroms)
+    }
+
     /// Which workspaces have data and should therefore show a tab.
     ///
     /// Canvas is always present — it is the shell, not a workspace you opt
