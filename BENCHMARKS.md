@@ -13420,6 +13420,42 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### The tool rail did nothing, and a spec sentence said it must
+
+The sixth of the shape, and the one a tester meets first. `INTERFACE.md` §2
+manages discoverability with a single sentence:
+
+> The rail carries the constant actions and the workspace tabs advertise the
+> rest, so **⌘K is never the only route** to a feature.
+
+The rail drew seven icons, each with a tooltip, **and no actions** — no
+`Button`, no gesture. So ⌘K was the only route, the risk that sentence manages
+was unmanaged, and someone opening GAWP and clicking `cartoon` got silence.
+That is the first thing anyone does with a new tool.
+
+**A tool click is a way of typing, not a way around typing.** §1 allows no
+state change without a script line, so `Shell.Tool.statement(subject:)`
+returns the statement the tool means and the app runs it through the same
+command layer a typed line goes through. The line lands in the script,
+editable and regenerable, exactly as if it had been written by hand — which is
+what makes a button legitimate in an app whose whole claim is that the script
+is the state.
+
+The subject comes from `LoadDefaults.polymerSubject`, the same helper the load
+defaults use, so the rail cannot say `the protein` at a B-DNA duplex the way
+those defaults did one commit after the nucleic acid landed.
+
+`select`, `lasso` and `measure` are modes: they change what a drag does, not
+what the figure is, so they write no line — the camera's exemption. `lasso`
+and `measure` have no gesture behind them yet and **say so when clicked**,
+because a tool that looks armed and is not is worse than one that admits it.
+
+Guarded three ways: every acting tool's statement must parse AND already be
+canonical (a rail emitting something the grammar refuses would put a line in
+the script that the script cannot replay); the subject must come from the
+file; and the icons must be buttons. The last was proved failable by replacing
+`Button` with `Group`.
+
 ### Ray tracing was not blocked, and the evidence was in the error message
 
 v1.1 scope item 4 sat on my own blocker list all day: *"deciding how ray

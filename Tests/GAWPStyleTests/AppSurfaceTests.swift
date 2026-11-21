@@ -951,6 +951,65 @@ struct ViewportLoadTests {
         #expect(declarations == 1, "\(why)")
     }
 
+    /// **The tool rail did nothing.**
+    ///
+    /// §2 manages discoverability with one sentence: *"the rail carries the
+    /// constant actions and the workspace tabs advertise the rest, so **⌘K is
+    /// never the only route** to a feature."* The rail drew seven icons with
+    /// tooltips and no actions — no button, no gesture — so ⌘K WAS the only
+    /// route and the risk that sentence manages was unmanaged. Someone
+    /// opening the app and clicking `cartoon` got silence, which is the first
+    /// thing a tester does.
+    ///
+    /// A tool that changes the figure returns the STATEMENT it means and the
+    /// app runs that through the same command layer a typed line goes
+    /// through, because §1 allows no state change without a script line. The
+    /// click is a way of typing, not a way around typing.
+    @Test("every tool that changes the figure means a statement that parses")
+    func toolsMeanStatements() throws {
+        var acting = 0
+        for tool in Shell.Tool.allCases {
+            guard let line = tool.statement(subject: "the protein") else {
+                #expect(tool.isMode, "\(tool.rawValue) has neither a statement nor a mode")
+                continue
+            }
+            acting += 1
+            // IT MUST PARSE. A rail that emits something the grammar refuses
+            // would put a line in the script that the script cannot replay.
+            let parsed = try Canon.parse(line)
+            #expect(parsed.verb == .show, "\(line) is not a `show`")
+            #expect(parsed.render() == line,
+                    "\(line) is not already canonical")
+        }
+        let why = "\(acting) of \(Shell.Tool.allCases.count) tools do anything"
+        #expect(acting == 4, "\(why)")
+    }
+
+    /// **The subject is the polymer the file holds.**
+    ///
+    /// `the protein` selects nothing in a B-DNA duplex — the exact way the
+    /// load defaults went wrong once already, one commit after the nucleic
+    /// acid landed. The rail asks the same helper they do, so the two cannot
+    /// drift apart again.
+    @Test("the rail names the polymer the structure actually has")
+    func railNamesThePolymer() throws {
+        let dna = Shell.Tool.cartoon.statement(subject: "the nucleic acid")
+        #expect(dna == "show the nucleic acid as cartoon", "\(dna ?? "nil")")
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("LoadDefaults.polymerSubject"),
+                "the rail hard-codes a subject instead of asking the file")
+    }
+
+    /// The rail must actually act: an icon with a tooltip is not a route.
+    @Test("the rail's icons are buttons")
+    func railIconsAct() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("Button { use(tool) }"),
+                "the rail's icons have no action")
+        #expect(src.contains("ToolRail(theme: theme, active:"),
+                "the rail is placed without a handler")
+    }
+
     /// **§4 rule ②'s scale reaches the viewport, not only the export.**
     ///
     /// *"A property-coloured figure without a scale is uninterpretable."* The

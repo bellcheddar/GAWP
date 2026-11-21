@@ -85,6 +85,36 @@ public enum Shell {
             case .map: 2
             }
         }
+
+        /// **The statement this tool means, or nil if it is a mode.**
+        ///
+        /// §2 manages discoverability by saying *"the rail carries the
+        /// constant actions… so **⌘K is never the only route** to a
+        /// feature"*. The rail drew seven icons with tooltips and no actions,
+        /// so ⌘K was the only route, and the risk that sentence manages was
+        /// unmanaged. A tester clicking `cartoon` got nothing.
+        ///
+        /// A tool that changes the figure RETURNS A STATEMENT rather than
+        /// touching the scene, because §1 allows no state change without a
+        /// script line. That is also what makes a button legitimate in this
+        /// app at all: the click is a way of typing, not a way around typing,
+        /// and the line it writes is the line the user could have written.
+        ///
+        /// `select`, `lasso` and `measure` return nil: they change what a
+        /// drag DOES, not what the figure is, and a mode that alters no
+        /// figure needs no line — the same exemption the camera has.
+        public func statement(subject: String) -> String? {
+            switch self {
+            case .cartoon: "show \(subject) as cartoon"
+            case .sticks: "show \(subject) as sticks"
+            case .surface: "show \(subject) as surface"
+            case .map: "show the map"
+            case .select, .lasso, .measure: nil
+            }
+        }
+
+        /// A mode rather than a statement.
+        public var isMode: Bool { statement(subject: "the protein") == nil }
     }
 
     /// Which workspaces have data and should therefore show a tab.

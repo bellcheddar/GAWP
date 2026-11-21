@@ -434,7 +434,9 @@ struct ShellView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ToolRail(theme: theme)
+            ToolRail(theme: theme, active: toolMode) { tool in
+                useTool(tool)
+            }
             VStack(spacing: 0) {
                 WorkspaceTabs(available: Shell.availableWorkspaces(contents),
                               selection: $workspace, theme: theme)
@@ -592,6 +594,53 @@ struct ShellView: View {
     ///
     /// Disabled lines are skipped but kept, per §3: "a disabled line stays in
     /// the file as a comment so the script remains a complete record."
+    /// The rail's mode tool. `select` is what a click in the viewport
+    /// already does, so it is the one in force at launch.
+    @State private var toolMode: Shell.Tool = .select
+
+    /// **A tool click is a way of typing, not a way around typing.**
+    ///
+    /// §1 allows no state change without a script line, so a tool that
+    /// changes the figure runs the statement it means through the same
+    /// command layer a typed line goes through — and the line appears in the
+    /// script, editable and regenerable, exactly as if the user had written
+    /// it. That is what makes a button legitimate in this app.
+    ///
+    /// A mode changes what a drag does rather than what the figure is, and
+    /// needs no line — the same exemption the camera has.
+    private func useTool(_ tool: Shell.Tool) {
+        guard let line = tool.statement(subject: subjectForTools) else {
+            toolMode = tool
+            // LOUD rather than a mode that silently does nothing. `select` is
+            // what a viewport click already does; the other two are named in
+            // §2's rail and have no gesture behind them yet, and a tool that
+            // looks armed and is not is worse than one that says so.
+            switch tool {
+            case .lasso:
+                structureName = "lasso: not built — click an atom to select, "
+                    + "or type a selection"
+            case .measure:
+                structureName = "measure: not built on the rail — type "
+                    + "`measure the distance from … to …`"
+            default: break
+            }
+            return
+        }
+        utterance = line
+        compile()
+        run()
+    }
+
+    /// Which polymer the rail's style tools name.
+    ///
+    /// `the protein` selects nothing in a B-DNA duplex, which is how the
+    /// load defaults went wrong once already. The rail asks the same helper
+    /// they do.
+    private var subjectForTools: String {
+        guard let s = structure else { return "the protein" }
+        return LoadDefaults.polymerSubject(s)
+    }
+
     private func rebuildFromScript() {
         var fresh = JournalledScene()
         for card in script.cards where card.enabled {
@@ -957,6 +1006,10 @@ struct ShellView: View {
 /// from `Shell`, not restated here.
 struct ToolRail: View {
     let theme: Theme
+    /// The mode tool currently in force, so the rail shows which one it is.
+    let active: Shell.Tool
+    let use: (Shell.Tool) -> Void
+
     var body: some View {
         VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
             // Grouped exactly as `Shell.Tool.group` says, with separators
@@ -964,11 +1017,27 @@ struct ToolRail: View {
             ForEach(0...2, id: \.self) { group in
                 ForEach(Shell.Tool.allCases.filter { $0.group == group },
                         id: \.self) { tool in
-                    ToolIcon(tool: tool,
-                             colour: swiftUIColour(theme.secondaryText))
-                        .frame(width: CGFloat(IconMetrics.size) + 8,
-                               height: CGFloat(IconMetrics.size) + 8)
-                        .help(tool.rawValue)
+                    // **THE RAIL DID NOTHING.** Seven icons with tooltips and
+                    // no actions, under a §2 sentence promising that "⌘K is
+                    // never the only route to a feature" — so ⌘K was the only
+                    // route and the risk that sentence manages was unmanaged.
+                    // A tester clicking `cartoon` got silence.
+                    Button { use(tool) } label: {
+                        ToolIcon(tool: tool,
+                                 colour: swiftUIColour(
+                                    tool.isMode && tool == active
+                                        ? theme.text : theme.secondaryText))
+                            .frame(width: CGFloat(IconMetrics.size) + 8,
+                                   height: CGFloat(IconMetrics.size) + 8)
+                            .background(
+                                RoundedRectangle(
+                                    cornerRadius: CGFloat(IconMetrics.gridUnit / 2))
+                                    .fill(tool.isMode && tool == active
+                                          ? swiftUIColour(theme.border)
+                                          : .clear))
+                    }
+                    .buttonStyle(.plain)
+                    .help(tool.rawValue)
                 }
                 if group < 2 {
                     Rectangle()
