@@ -26,9 +26,18 @@ codesign --verify --strict --deep: verified
 frames 182 in 3.0s  (59.4 fps), 660 atoms
 ```
 
-`build/dist/GAWP-0.1-notarized.zip`, 2.8 MB, is the file to send a tester. No
+`build/dist/GAWP-0.1-1-notarized.zip`, 2.8 MB, is the file to send a tester. No
 Apple account, no download warning, and the stapled ticket means it passes with
 no network.
+
+> **Re-notarized at the new identifier, 2026-11-21.** The first notarized
+> artefact was signed `app.gawp.viewer` and was deleted when the identifier
+> changed: a ticket is bound to the identifier, so that zip began reading
+> `rejected / source=Unnotarized Developer ID` and leaving it on disk beside a
+> new build invited shipping the wrong file. The current artefact is
+> submission `333dd313-f2a5-488a-b0b7-88c264482556`, `com.mdeller.gawp`,
+> version 0.1 build 1, produced by `scripts/notarize.sh` in one pass and
+> verified again after unpacking the shipped zip somewhere else.
 
 ### What the 403 actually was
 

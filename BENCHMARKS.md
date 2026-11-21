@@ -14736,3 +14736,40 @@ It also round-trips the shipped zip: unpack the final artefact somewhere else
 and ask Gatekeeper again. That caught nothing today, which is the point. It is
 the only check performed on the actual file that leaves the machine, and
 everything verified before the zip is verified on a different file.
+
+## 2026-11-21 — a notarization ticket is bound to the identifier
+
+Changing the bundle identifier from `app.gawp.viewer` to `com.mdeller.gawp`
+invalidated a notarization that had been accepted two hours earlier. The zip
+was unchanged on disk and its signature still verified; `spctl` went from
+*accepted / source=Notarized Developer ID* to *rejected / source=Unnotarized
+Developer ID*, because the stapled ticket names the identifier it was issued
+for and no longer matched.
+
+That is worth writing down because the file looked fine. Nothing about a 2.8 MB
+zip sitting in `build/dist/` announces that its ticket has stopped applying,
+and the only reason it was caught is that `notarize.sh` asks Gatekeeper about
+the shipped artefact rather than trusting the submission status recorded when
+it was built. The old zip was deleted rather than left beside the new one: two
+notarized-looking files, one of which Gatekeeper rejects, is how a tester ends
+up with the broken one.
+
+Re-notarized in one command. Submission
+`333dd313-f2a5-488a-b0b7-88c264482556`, `com.mdeller.gawp`, version 0.1 build
+1, accepted after about 40 seconds, stapled, strict-verified, and the shipped
+zip round-trips: unpacked to a fresh directory it reads
+
+```
+accepted
+source=Notarized Developer ID
+origin=Developer ID Application: Marc Deller (SYNV8TWB5Z)
+The validate action worked!
+com.mdeller.gawp / 0.1 / 1
+```
+
+**The order mattered and was nearly got wrong.** The identifier was changed
+before anything was registered at Apple. Had the bundle ID, the two
+certificates and the App Store profile been created first, the switch would
+have meant re-registering all four and an App Store record whose identifier
+cannot be changed after the first build is uploaded. The cheap version of this
+decision had a two-hour window and it was taken inside it.
