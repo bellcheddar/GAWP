@@ -1682,11 +1682,44 @@ struct CanvasWorkspace: View {
             ? Palette.grey(percent: 100) : Palette.grey(percent: 5)
     }
 
-    static func write(_ frame: ImpostorRenderer.Frame, to url: URL) {
+    /// **The app's export was a second-class figure.**
+    ///
+    /// It wrote the frame and nothing else: no legend, so a figure coloured
+    /// by B-factor left the app with no scale and §4 rule ② broken in the
+    /// file rather than on screen; and no provenance, so §7's promise — *"a
+    /// reviewer can regenerate Figure 3 from the figure itself"* — held for
+    /// `gawp-cli` output and not for the app's. The `Frame` overload of
+    /// `writePNG` takes no `provenance:` argument at all, which is how the
+    /// omission stayed invisible: there was no parameter to leave out.
+    ///
+    /// Both come from the same places the CLI takes them, so the two exports
+    /// carry the same claims about the same scene.
+    static func write(_ frame: ImpostorRenderer.Frame, legend: Legend?,
+                      script: [String], to url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let dpi = JournalPreset.natureSingle.minimumDPI
+        var pixels = frame.colour
+        if let legend, !legend.entries.isEmpty {
+            // 7 pt, the figure's own minimum — the same number the CLI
+            // passes, because a legend below the legibility floor is a scale
+            // a reader cannot read.
+            LegendRenderer.draw(legend, into: &pixels,
+                                width: frame.width, height: frame.height,
+                                points: 7, dpi: dpi, dark: false)
+        }
+        // §7: the script travels inside the figure. An empty script would be
+        // a provenance block claiming a figure came from nothing, so a
+        // figure with no statements carries none.
+        let record = script.isEmpty ? nil : FigureProvenance(
+            script: script.joined(separator: "\n"),
+            stamp: ScriptStamp(locale: .enGB, authoredWith: nil),
+            application: "GAWP", created: Date())
         try? RasterExport.writePNG(
-            frame, dpi: JournalPreset.natureSingle.minimumDPI, to: url.path)
+            rgba: pixels, width: frame.width, height: frame.height,
+            dpi: dpi, order: .bgra,
+            provenance: (record?.keysFit(.png) ?? false) ? record : nil,
+            to: url.path)
     }
 
     var body: some View {
@@ -1837,7 +1870,8 @@ struct CanvasWorkspace: View {
                 // The SAVE PANEL is what makes the destination writable: a
                 // sandboxed app has no path of its own, and the entitlement
                 // covers only what the user picked here.
-                Self.write(frame, to: url)
+                Self.write(frame, legend: engine.legend,
+                           script: sceneState.script, to: url)
             }
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 guard let p = providers.first else { return false }

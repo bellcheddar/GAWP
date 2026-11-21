@@ -13420,6 +13420,34 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### The app's export was a second-class figure
+
+Same operation, two more omissions found by comparing it against the CLI's
+export line by line.
+
+**No legend.** A figure coloured by B-factor left the app with no scale, so §4
+rule ② — *"a property-coloured figure without a scale is uninterpretable"* —
+was broken in the FILE. On screen it was broken too until this morning; in the
+file it is harder to notice, because the author has already looked away.
+
+**No provenance.** §7: *"a reviewer can regenerate Figure 3 from the figure
+itself."* True of `gawp-cli` output and false of the app's.
+
+The second one is worth the detail. `PNGExport` has two overloads:
+
+```swift
+public static func writePNG(rgba:width:height:dpi:order:provenance:container:to:)
+public static func writePNG(_ frame: ImpostorRenderer.Frame, dpi:to:)
+```
+
+The app called the second. **It has no `provenance:` parameter at all**, so
+nothing was left out, nothing was defaulted to nil at a call site anyone would
+read, and no reviewer of that line could have seen the omission. The shape of
+the API hid it.
+
+A figure with no statements now carries no provenance block, rather than one
+asserting the figure came from nothing.
+
 ### ⌘E exported the figure on the app's chrome colour
 
 The export rendered with `theme.viewportGround`: **grey 8% in dark mode**,

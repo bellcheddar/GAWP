@@ -951,6 +951,33 @@ struct ViewportLoadTests {
         #expect(declarations == 1, "\(why)")
     }
 
+    /// **The app's export was a second-class figure.**
+    ///
+    /// ⌘E wrote the frame and nothing else. No legend, so a figure coloured
+    /// by B-factor left the app with no scale — §4 rule ② broken in the file
+    /// rather than on screen, where it is harder to notice. No provenance,
+    /// so §7's promise, *"a reviewer can regenerate Figure 3 from the figure
+    /// itself"*, held for `gawp-cli` output and not for the app's.
+    ///
+    /// The `Frame` overload of `writePNG` takes no `provenance:` argument at
+    /// all, which is how the omission stayed invisible: there was no
+    /// parameter to leave out, and nothing to notice the absence of.
+    @Test("the app's export carries its legend and its provenance")
+    func appExportIsAFigure() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("LegendRenderer.draw("),
+                "the app exports a property-coloured figure with no scale")
+        #expect(src.contains("FigureProvenance("),
+                "the app's figures cannot be regenerated from themselves")
+        // THE RGBA OVERLOAD, because the Frame one cannot carry provenance.
+        #expect(src.contains("provenance: (record?.keysFit(.png) ?? false)"),
+                "the export takes the overload that drops provenance")
+        // A figure with no statements must carry no provenance rather than a
+        // block claiming it came from nothing.
+        #expect(src.contains("script.isEmpty ? nil : FigureProvenance("),
+                "an empty script still writes a provenance block")
+    }
+
     /// **⌘E exported the figure on the app's chrome colour.**
     ///
     /// The export rendered with `theme.viewportGround` — grey 8% in dark
