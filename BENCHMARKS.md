@@ -14995,3 +14995,50 @@ one is a renderer feature with its own questions about ordering and cost.
 That is the task, now stated precisely enough to be picked up. Until it is done the app prints
 the caveat beside the figure, which is not the same thing as a figure that
 lies, and the exported file is correct.
+
+## 2026-11-21 — the credentials, and a CI stage that failed without a word
+
+**Why the App Store credentials vanished.** On 2026-09-13 the PUNT session
+*wrote* a new token into `~/.claude/skills/marcs-vibe-coding/credentials.env`,
+so the file was alive and in use that day. By 2026-09-27 `~/.claude/skills/`
+held nothing but `synced/`, and on 2026-09-28 `marcs-vibe-coding` reappeared
+inside it carrying `SKILL.md` and `references/` and nothing else. The skill
+moved from a local folder to a synced one; the file was never part of what the
+skill publishes, so nothing restored it.
+
+Seven projects name that path — jumpjet, HAWKER, BOFFIN, PfamIE, BoltzMaker,
+TopPDBLX, PUNT — and none of them noticed for two months, **because the next
+time anyone needs those credentials is a release.** That is the real lesson:
+a dependency exercised only at release time is untested between releases, and
+the discovery is guaranteed to land at the worst moment.
+
+The rule is narrow and worth keeping: **a secret must not live in a directory
+another tool owns.** That tree's mtime moves every session. `scripts/asc-env.sh`
+looks in `~/.config/marcdeller` first, still accepts the legacy path so the
+other six projects need not migrate first, and when it finds neither it prints
+both paths, the dates above and the fix.
+
+Recoverable from the repos: the team id (certain) and the issuer id (a real
+UUID in a BOFFIN transcript). Not recoverable: the key id, and the `.p8`,
+which Apple serves exactly once.
+
+### A guard with no voice
+
+The CI run that checked all this came back `ci=1` having printed `── versions ──`
+and nothing else. The stage calls `bundle.sh` three times as
+`>/dev/null 2>&1` with no error path, so under `set -e` a failed build took
+the whole run down silently. The build had failed on a SwiftPM lock, because
+an interactive build of mine was holding `.build` at the time; a re-run on a
+clean field was green.
+
+So the flake was mine and the defect was not. **A stage that can exit without
+saying why is the same defect this file keeps finding in other people's
+code**, and it was sitting in the harness doing the finding. The three calls
+now capture their output and print the build's own error. Proved both ways: a
+stub `bundle.sh` that exits 1 produces `versions  the 9.9/42 build failed:`
+followed by the compiler's message, and the real one still passes.
+
+Two measurement errors in the same hour, both the same shape: `echo "ci=$?"`
+after a pipe reports the exit of `head`, not of the thing being tested. The
+harness's own "exit code 0" for the background run meant the trailing `echo`
+succeeded. **When a check reports success, check what it measured.**

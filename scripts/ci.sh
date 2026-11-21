@@ -148,7 +148,15 @@ echo "── bundle ──"; ./scripts/bundle.sh "$@"
 # second half is the one that matters, because a guard that cannot fail is not
 # a guard, and the first version of this one could not see an empty string.
 echo "── versions ──"
-GAWP_VERSION=9.9 GAWP_BUILD_NUMBER=42 ./scripts/bundle.sh "$@" >/dev/null 2>&1
+# SAYS SO WHEN IT CANNOT BUILD. This was `>/dev/null 2>&1` with no error
+# path, so under `set -e` a failed build aborted the whole run after printing
+# the stage header and nothing else: ci=1 with no reason anywhere. The two
+# builds below and the restore at the end had the same hole. A stage that can
+# exit without saying why is the defect this file keeps finding elsewhere.
+GAWP_VERSION=9.9 GAWP_BUILD_NUMBER=42 ./scripts/bundle.sh "$@" \
+  > /tmp/gawp-ci-versions.log 2>&1 || {
+    echo "versions  the 9.9/42 build failed:" >&2
+    tail -20 /tmp/gawp-ci-versions.log >&2; exit 1; }
 got_v=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/GAWP.app/Contents/Info.plist)
 got_b=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" build/GAWP.app/Contents/Info.plist)
 if [ "$got_v" != "9.9" ] || [ "$got_b" != "42" ]; then
@@ -163,7 +171,13 @@ for bad in GAWP_BUILD_NUMBER= GAWP_BUILD_NUMBER=1.0 GAWP_BUILD_NUMBER=01 GAWP_BU
   fi
   refused=$((refused + 1))
 done
-./scripts/bundle.sh "$@" >/dev/null 2>&1   # leave the default bundle in place
+# Leaves the default bundle in place for every stage after this one, so a
+# failure here is not cosmetic: everything downstream would test the 9.9/42
+# bundle or the last refused one.
+./scripts/bundle.sh "$@" > /tmp/gawp-ci-versions.log 2>&1 || {
+    echo "versions  the restore build failed, so every later stage would" >&2
+    echo "          have run against the wrong bundle:" >&2
+    tail -20 /tmp/gawp-ci-versions.log >&2; exit 1; }
 echo "versions  override reaches the plist, $refused malformed values refused"
 
 # THE APP STORE PACKAGE BUILDS, AND THE WRONG CERTIFICATE IS REFUSED HERE.
