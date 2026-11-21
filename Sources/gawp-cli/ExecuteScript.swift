@@ -915,7 +915,28 @@ func executeScript(_ script: Script, to outPath: String,
             // the statement worked in a script and did nothing on screen.
             guard let (centre, radius) = camera.frame(
                 on: Array(sel.atomIndices), in: s) else { return }
-            print("look at   \(object.text) · "
+            // §4's OPTIONAL DIRECTION. `Modifier.Kind.fromDirection` existed
+            // since Phase 1 with no clause producing it, so §4's own
+            // example `look at ATP from the front` did not parse — an R1
+            // violation. Parsing it without turning the camera would have
+            // replaced one silent no-op with another.
+            var facing = ""
+            if let d = target.modifiers.first(where: { $0.kind == .fromDirection }),
+               let name = d.operands.first {
+                camera.look(from: name)
+                facing = " from the \(name)"
+            }
+            // AND FRAMED THE WAY THE DEFAULT VIEW IS FRAMED. `frame(on:in:)`
+            // fits a bounding sphere, so `look at the ligand` left its
+            // subject small in a wide margin while the default view filled
+            // the frame — two framings in one tool, and the worse one
+            // reached by an explicit statement. The direction has to be
+            // applied first: turning the camera changes which extents face
+            // the screen.
+            camera.frame(points: Camera.spheres(of: Array(sel.atomIndices),
+                                                in: s),
+                         aspect: 4.0 / 3.0)
+            print("look at   \(object.text)\(facing) · "
                   + String(format: "centre %.1f %.1f %.1f, radius %.1f Å",
                            centre.x, centre.y, centre.z, radius))
         } else {

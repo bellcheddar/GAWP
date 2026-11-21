@@ -220,5 +220,11 @@ public extension Element {
         17: 1.75, 35: 1.85, 53: 1.98, 11: 2.27, 12: 1.73, 19: 2.75, 20: 2.31,
         25: 2.05, 26: 2.05, 27: 2.00, 28: 2.00, 29: 2.00, 30: 2.10, 34: 1.90,
     ]
-    static func radius(z: UInt8) -> Float { vdwRadius[z] ?? 1.70 }
+    /// Public because the camera needs it to frame a selection.
+    ///
+    /// Framing on atom CENTRES clips a space-filling figure, and the camera
+    /// cannot ask `renderAttributes` for one selection's worth of radii
+    /// without building every atom's. Carbon's 1.70 Å is the fallback, which
+    /// is also what the renderer uses for an element it does not know.
+    public static func radius(z: UInt8) -> Float { vdwRadius[z] ?? 1.70 }
 }

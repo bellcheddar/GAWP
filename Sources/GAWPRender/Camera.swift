@@ -230,6 +230,55 @@ public struct Camera: Sendable, Equatable {
         farPlane = distance + span * 4
     }
 
+    /// The spheres of a selection, for `frame(points:aspect:)`.
+    ///
+    /// `frame(on:in:)` answers with a centre and a radius, which is what the
+    /// report line prints — and framing on that radius leaves `look at the
+    /// ligand` showing a small subject in a wide margin, while the DEFAULT
+    /// view fills the frame. Two framings in one tool, and the one reached
+    /// by an explicit statement was the worse of them.
+    public static func spheres(of atoms: [Int], in s: Structure)
+        -> [SIMD4<Float>] {
+        var out: [SIMD4<Float>] = []
+        out.reserveCapacity(atoms.count)
+        for i in atoms where i >= 0 && i < s.atomCount {
+            out.append(SIMD4(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i],
+                             Element.radius(z: s.atoms.elementZ[i])))
+        }
+        return out
+    }
+
+    /// §4's `look at NOUN from DIRECTION`, applied to the oriented view.
+    ///
+    /// **Relative to the molecule, not to the world.** `orient` has just put
+    /// the subject broadside, and "the top" means the top of what the user
+    /// is looking at — not +Y in whatever frame the depositors happened to
+    /// use. So the rotation composes with the current orientation rather
+    /// than replacing it, and `from the front` is the oriented view itself
+    /// and does nothing.
+    ///
+    /// Call it AFTER `orient` and BEFORE `frame(points:aspect:)`: turning
+    /// the camera changes which extents face the screen, and a figure framed
+    /// before the turn is framed for a view it is no longer showing.
+    public mutating func look(from direction: String) {
+        let quarter = Float.pi / 2
+        let turn: simd_quatf
+        switch direction {
+        case "front": return
+        case "back": turn = simd_quatf(angle: .pi, axis: SIMD3(0, 1, 0))
+        case "left": turn = simd_quatf(angle: -quarter, axis: SIMD3(0, 1, 0))
+        case "right": turn = simd_quatf(angle: quarter, axis: SIMD3(0, 1, 0))
+        case "top": turn = simd_quatf(angle: quarter, axis: SIMD3(1, 0, 0))
+        case "bottom": turn = simd_quatf(angle: -quarter, axis: SIMD3(1, 0, 0))
+        // UNKNOWN DIRECTIONS DO NOT MOVE THE CAMERA. The grammar's
+        // vocabulary is closed, so this is unreachable from a parsed
+        // statement; a silent default of "front" would make a future seventh
+        // direction a no-op that looked like it worked.
+        default: return
+        }
+        orientation = simd_normalize(orientation * turn)
+    }
+
     /// Orients the camera along the molecule's principal axes.
     ///
     /// **`frame` centres and scales and never rotates**, so the view was

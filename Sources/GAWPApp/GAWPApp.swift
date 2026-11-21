@@ -1655,6 +1655,20 @@ struct CanvasWorkspace: View {
                     .resolve(object) else { return }
             let atoms = (0..<s.atomCount).filter(sel.contains)
             _ = engine.camera.frame(on: atoms, in: s)
+            // §4's optional direction, through the same `Camera.look` the
+            // CLI calls — so `look at ATP from the top` points the same way
+            // on screen as it does in the exported figure. Handling it in
+            // only one of the two is the divergence this app has produced
+            // eight times today.
+            if let d = st.modifiers.first(where: { $0.kind == .fromDirection }),
+               let name = d.operands.first {
+                engine.camera.look(from: name)
+            }
+            // Framed on what it covers, as the CLI frames it and as the
+            // default view is framed — after the turn, because turning
+            // changes which extents face the screen.
+            engine.camera.frame(points: Camera.spheres(of: atoms, in: s),
+                                aspect: 4.0 / 3.0)
             return
         }
     }

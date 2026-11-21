@@ -183,6 +183,29 @@ enum Vocab {
         "frosted",
     ]
 
+    /// §4's `look at NOUN [from DIRECTION]`.
+    ///
+    /// **`DIRECTION` is a non-terminal §5 never defines**, which is why this
+    /// sat recorded as an open item: `Modifier.Kind.fromDirection` has
+    /// existed since Phase 1, no clause produced it, and §4's own example
+    /// `look at ATP from the front` did not parse — an R1 violation, since
+    /// the spec's examples win.
+    ///
+    /// The vocabulary is the six faces of a box, closed. It is the choice
+    /// most consistent with the specs rather than a free invention: §4's
+    /// example names `the front`, so `front` has to be in it, and the
+    /// natural closure of one face is the other five. It is also what every
+    /// viewer in the field offers under exactly these words.
+    ///
+    /// Deliberately NOT included: `down the two-fold` and other
+    /// symmetry-relative views. Those need a symmetry axis the statement
+    /// does not name, and inventing a syntax for them here would be the
+    /// language decision this entry was waiting on. Six faces is the subset
+    /// that needs no new idea.
+    static let directions: [String] = [
+        "front", "back", "left", "right", "top", "bottom",
+    ]
+
     /// Legacy PyMOL/ChimeraX names, canonicalised (STYLE.md §1).
     static let legacyColours: [String: String] = [
         "deepsalmon": "deep pink", "salmon": "light pink", "smudge": "pale lime",

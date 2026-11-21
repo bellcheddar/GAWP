@@ -90,7 +90,26 @@ extension Parser {
         case "equivalent":
             // Without the article, for a user who drops it.
             return "equivalent"
-        case "of", "within", "touching", "named", "when", "from", "that", "mutated",
+        case "from":
+            // THE SAME DISCRIMINATION, ON BOTH SIDES. `from` heads a
+            // distance filter — `more than 6 Å from the ligand` — and also
+            // §4's `look at ATP from the front`. `modifierHead` declines it
+            // unless a direction follows; this must decline it when one
+            // does, or the noun-phrase parser claims `from` first and
+            // `look at the ligand from top` fails with "expected a residue
+            // number, found top".
+            //
+            // Measured: `from the front` parsed before this and `from top`
+            // did not, because a bare name backtracked out of the filter and
+            // an entity did not. Half-working is the worst state for a
+            // discrimination like this — it looks built.
+            if peek(1)?.lower == "the", let d = peek(2)?.lower,
+               Vocab.directions.contains(d) { return nil }
+            if let n = peek(1)?.lower, Vocab.directions.contains(n) {
+                return nil
+            }
+            return isFilterKeyword("from") ? "from" : nil
+        case "of", "within", "touching", "named", "when", "that", "mutated",
              "present", "missing", "more":
             return isFilterKeyword(c.lower) ? c.lower : nil
         default:
@@ -122,6 +141,19 @@ extension Parser {
         case "as", "to", "over", "between", "about", "for", "by": return c.lower
         // `slice the map through ATP` (SYMMETRY_MAPS.md §2.3).
         case "through": return "through"
+        // `look at ATP from the front` (GRAMMAR.md §4). `from` already
+        // belongs to `filterHead` — `more than 6 Å from the ligand` — so it
+        // is claimed here ONLY when a direction follows, the same
+        // discrimination `at` needs for `at 3 sigma`. Claiming it
+        // unconditionally would break every distance filter in the corpus.
+        case "from":
+            let next = peek(1)?.lower
+            if next == "the", let d = peek(2)?.lower,
+               Vocab.directions.contains(d) { return "from-direction" }
+            if let next, Vocab.directions.contains(next) {
+                return "from-direction"
+            }
+            return nil
         case "in": return colourAhead(1) != nil ? "in" : nil
         case "with": return filterHead() == nil ? "with" : nil
         case "at":
@@ -572,6 +604,16 @@ extension Parser {
                 out.append(Modifier(kind: .atSigma,
                                     canonical: "at \(level) sigma",
                                     operands: [level]))
+            case "from-direction":
+                i += 1
+                // `the` is optional on the way in and present on the way
+                // out: §4 writes `from the front`, so that is the canonical
+                // form, and `from front` canonicalises to it.
+                if cur?.lower == "the" { _ = try advance() }
+                let direction = try advance().lower
+                out.append(Modifier(kind: .fromDirection,
+                                    canonical: "from the \(direction)",
+                                    operands: [direction]))
             case "through":
                 i += 1
                 let what = try consumeName()

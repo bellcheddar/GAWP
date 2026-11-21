@@ -993,6 +993,16 @@ struct ViewportLoadTests {
                 "a failed verification is still reported as a note")
         #expect(src.contains("error: the bundle does not verify"),
                 "nothing fails the build when the bundle does not verify")
+        // AND IT MUST FAIL FOR THE RIGHT REASON. The first version made any
+        // strict failure fatal and guarded the iCloud case only on the
+        // real-identity branch, so CI's ad-hoc bundle — in the same synced
+        // directory — started failing the build on an environmental
+        // condition. Turning a swallowed error into a fatal one is only an
+        // improvement if it fails for the right reason.
+        let conflated = "a stamped directory is not distinguished from a "
+                      + "broken signature, so one is reported as the other"
+        #expect(src.contains("elif codesign --verify \"$APP\""),
+                "\(conflated)")
         // VERIFIED WHERE IT WAS SIGNED, and archived from there.
         #expect(src.contains("codesign --verify --strict \"$STAGE/"),
                 "the signed bundle is verified only after the copy home")

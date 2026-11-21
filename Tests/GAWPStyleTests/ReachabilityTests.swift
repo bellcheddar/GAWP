@@ -166,6 +166,8 @@ struct ReachabilityTests {
              "a figure can be checked for colour vision on one path only"),
             ("lookAt",
              "`look at the ligand` frames the figure on one path and not the other"),
+            ("camera.look(from:",
+             "`look at ATP from the top` turns the camera on one path only"),
             ("legend",
              "a property-coloured figure carries its scale on one path only"),
         ]

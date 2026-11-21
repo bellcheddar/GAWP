@@ -289,18 +289,29 @@ fi
 # copy. Inside iCloud the copy carries File Provider xattrs that strict mode
 # refuses; that is reported as what it is rather than as a signing failure,
 # because the signature is fine and the directory is not.
+# WHICH FAILED: THE SIGNATURE, OR THE DIRECTORY?
+#
+# The first version of this made any strict failure fatal and guarded the
+# iCloud case only on the real-identity branch — so CI's ad-hoc bundle, which
+# sits in the same synced directory, started failing the build on an
+# environmental condition. Turning a swallowed error into a fatal one is only
+# an improvement if it fails for the right reason.
+#
+# `--strict` refuses a bundle carrying File Provider xattrs whatever is wrong
+# or right about its signature, so the two are separated by asking: does it
+# verify WITHOUT --strict? If yes, the signature is sound and the directory is
+# the problem — said plainly, because it is not something a build can fix and
+# `open` does not care. If no, the signature is broken and the build stops.
+WHO="$IDENTITY"
+[ "$IDENTITY" = "-" ] && WHO="ad-hoc"
 if codesign --verify --strict "$APP" 2>/dev/null; then
-  if [ "$IDENTITY" = "-" ]; then
-    echo "signed (ad-hoc, sandboxed, hardened runtime) and verified"
-  else
-    echo "signed ($IDENTITY, sandboxed, hardened runtime) and verified"
-  fi
-elif [ "$IDENTITY" != "-" ] && xattr "$APP" 2>/dev/null \
-     | grep -q "com.apple.fileprovider"; then
-  echo "signed ($IDENTITY, sandboxed, hardened runtime)"
-  echo "note: $APP sits in an iCloud-synced directory, which stamps it with" >&2
-  echo "      File Provider xattrs that --strict refuses. The notarization" >&2
-  echo "      archive above was made before the copy and is clean." >&2
+  echo "signed ($WHO, sandboxed, hardened runtime) and verified"
+elif codesign --verify "$APP" 2>/dev/null; then
+  echo "signed ($WHO, sandboxed, hardened runtime) and verified, not strict"
+  echo "note: $APP is in an iCloud-synced directory, which stamps it with" >&2
+  echo "      File Provider xattrs that --strict refuses. The signature" >&2
+  echo "      itself verifies; the artifact to ship is the archive above," >&2
+  echo "      which is cut before the copy and never enters the tree." >&2
 else
   echo "error: the bundle does not verify; it is not signed and not shippable" >&2
   exit 1

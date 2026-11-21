@@ -73,27 +73,27 @@ struct EnumCaseReachabilityTests {
                 unproduced.append(k)
             }
         }
-        // `fromDirection` IS expected to be absent: §5 defines no
-        // `direction` production, so building it would mean inventing a
-        // vocabulary. It is recorded in GRAMMAR.md §14 as an author
-        // decision, and named here so the exception is deliberate rather
-        // than a hole this test grew to accommodate.
-        let known = ["fromDirection"]
-        let why = "unproduced: \(unproduced), expected only \(known)"
+        // **THE EXCEPTION LIST IS EMPTY, and that is the point.**
+        //
+        // It held one name, `fromDirection`, because §5 defined no
+        // `direction` production and building one meant inventing a
+        // vocabulary. The companion test below used to assert that the
+        // exception stayed documented, with the comment: *"if someone
+        // implements `fromDirection`, this fails and tells them to drop it
+        // from the exception list — so the list cannot outlive its reason."*
+        //
+        // 2026-11-20: someone did, and it did. The vocabulary is §4's own
+        // `front` plus the five other faces of a box, `look at ATP from the
+        // front` parses, and the camera turns. Both tests failed on the same
+        // run and both were right to.
+        //
+        // The list stays as an empty array rather than being deleted,
+        // because an empty exception list is a stronger statement than no
+        // list: every `Modifier.Kind` has a producer, and the next one that
+        // does not will have to be argued for here.
+        let known: [String] = []
+        let why = "unproduced: \(unproduced), expected \(known)"
         #expect(unproduced.sorted() == known.sorted(), "\(why)")
-    }
-
-    /// The §14 exception must stay documented. If someone implements
-    /// `fromDirection`, this fails and tells them to drop it from the
-    /// exception list above — so the list cannot outlive its reason.
-    @Test("the fromDirection exception is recorded in the spec")
-    func exceptionIsDocumented() throws {
-        let grammar = Self.sourceRoot
-            .deletingLastPathComponent()
-            .appendingPathComponent("GRAMMAR.md")
-        let text = try String(contentsOf: grammar, encoding: .utf8)
-        #expect(text.contains("fromDirection"),
-                "§14 no longer records why this case has no producer")
     }
 
     /// Every `Filter.Kind` must be both produced by the parser and handled by

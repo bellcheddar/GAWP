@@ -13420,6 +13420,82 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+## 2026-11-20 — §4's own example did not parse
+
+Sweeping every backticked statement in the markdown for ones the parser
+refuses: 34 of 162. Most are in `BENCHMARKS.md` and are **quoted error
+messages or deliberately-invalid examples** — `show the protein as banana` is
+supposed to fail, and that file is largely a record of refusals. Three of the
+four `GRAMMAR.md` hits are quotations inside decision-log entries explaining
+why they do not parse. The documentation was honest.
+
+One was not. §4's verb table gives `look at NOUN [from DIRECTION]`,
+`Modifier.Kind.fromDirection` has existed since Phase 1, and **no clause
+produced it**, so the spec's own example was refused by the parser the spec
+describes. R1 says the examples win.
+
+It had been recorded as an open item on the grounds that `DIRECTION` is a
+non-terminal §5 never defines and building it meant inventing a vocabulary.
+That is true and it is still a decision — but R8 says choose the option most
+consistent with the specs and log it, and here one is: §4 names **the front**,
+so `front` must be in the vocabulary, and the natural closure of one face is
+the other five. `front`, `back`, `left`, `right`, `top`, `bottom` — also what
+every viewer in the field offers under exactly those words.
+
+**Symmetry-relative views stay out.** `down the two-fold` needs an axis the
+statement does not name, and inventing a syntax for that is the language
+decision the entry was actually waiting on. Six faces needs no new idea.
+
+### Half a discrimination looks built
+
+`from` heads a distance filter — `more than 6 Å from the ligand` — so the
+modifier may only claim it when a direction follows. I built that side first
+and measured:
+
+| | |
+|---|---|
+| `look at ATP from the front` | parsed |
+| `look at the ligand from top` | **"Expected a residue number, found top"** |
+
+The noun-phrase parser reaches `from` before the modifier parser does, and a
+bare name backtracks out of a failed filter while an entity does not. So the
+filter side has to decline `from` when a direction follows, exactly as the
+modifier side declines it when one does not. **One side working is the worst
+state for a discrimination like this**, because it looks built.
+
+### And `look at` was framing on a sphere
+
+Found while looking at the result: the default view fills the frame and
+`look at X` did not, because `frame(on:in:)` fits a bounding sphere and the
+default path had moved to screen extents that morning. Two framings in one
+tool, and the worse one reached by an explicit statement.
+
+### Two guards fired, and one was written for this
+
+`EnumCaseReachabilityTests` held `fromDirection` as its single documented
+exception, with this comment:
+
+> If someone implements `fromDirection`, this fails and tells them to drop it
+> from the exception list above — **so the list cannot outlive its reason**.
+
+Someone did, and it did. The list is now an empty array rather than deleted,
+because an empty exception list is a stronger statement than no list: every
+`Modifier.Kind` has a producer, and the next one that does not will have to be
+argued for in that spot.
+
+### And I broke the build with this morning's own fix
+
+Making a failed `codesign --verify --strict` fatal — correct — while guarding
+the iCloud case only on the real-identity branch turned CI red on the ad-hoc
+bundle, which sits in the same synced directory. **Turning a swallowed error
+into a fatal one is only an improvement if it fails for the right reason.**
+
+The discriminating question is not which identity signed it but whether the
+signature is sound: does it verify WITHOUT `--strict`? If yes, the signature
+is fine and the File Provider xattrs are the problem, which no build can fix
+and `open` does not care about. If no, the build stops. Proved by stripping
+the signature off a copy and watching the error path take it.
+
 ## 2026-11-20 — The one place the app suggests syntax, and it was wrong
 
 Writing `TESTING.md` — a tester's guide, for the build Marc wants people to
