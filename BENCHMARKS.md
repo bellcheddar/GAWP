@@ -13420,6 +13420,78 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+## 2026-11-20 — The first stylisation stage, and the two defects it found
+
+v1.1 scope item 5's last piece. There was no post-process stage in GAWP at
+all — `posterise` is a boolean on the `toon` material and `hatch` is
+`HonestyTexture.hatched`, the texture for alternate conformations — so there
+was nothing for a painter preset to be a preset OF.
+
+**Hatching rather than a brush or swirl effect, and the reason is the scope
+item's own.** Line density re-expresses luminance the renderer already
+computed; it **cannot move anything**. A style that is beautiful and quietly
+dishonest is the failure this item exists to avoid, and an effect with nowhere
+to hide a lie is the cheapest way to avoid it. It is also the idiom of
+scientific illustration — how a structure was drawn for a journal before
+renderers existed.
+
+My own test caught the first version. Density has to carry the tone, and I had
+varied only how dark each stroke was plus one cross-hatch threshold:
+
+| luma | inked pixels, first version |
+|---|---|
+| 200 | identical |
+| 140 | identical |
+
+Shading drawn at constant density is a screen over the figure. The test was
+right and the pass was wrong, so the pass changed: tone chooses how many
+interleaved line sets are active, at phases subdividing the spacing.
+
+Spacing is physical and scales with dpi, or a 300 dpi figure hatches four
+times as finely as a screen one — **the scale bar's mistake in another
+costume, one day later.** And ink is the local colour darkened rather than
+black, so a figure coloured by chain stays coloured by chain and its legend
+still means something.
+
+### The `Ink` sheet found two more
+
+The first style built on the stage is a STYLE SHEET, because §10's rule — a
+sheet may use only `show`, `colour` and `label` — is what makes an artist
+style structurally unable to move atoms. Using it exposed two defects a
+single-statement sheet never could.
+
+**A polymer style that matched nothing displaced one that did.** A sheet has
+to name both polymers to be useful across structures:
+
+```
+show the protein as cartoon in toon deep blue with outlines with hatching
+show the nucleic acid as cartoon in toon deep blue with outlines with hatching
+```
+
+On 1UBQ the second matches nothing and **won**, because the code took the last
+polymer `show` in the script and stopped. The ribbon drew no residues and the
+figure fell back to **spheres** — a space-filling model where the sheet says
+cartoon. The comment there was right that an empty resolution must not draw
+the whole chain; what it missed is that a statement matching nothing should
+not delete one that matched. Declining to let a no-op erase a real instruction
+is not a substitution, and it is announced either way.
+
+**A ramp's legend survived a flat repaint.** The load default emits `colour
+the protein by rainbow`; the sheet then paints every atom one blue. The figure
+came out in a single colour under a legend reading *"position in chain ·
+N-terminus · C-terminus"*. §4 rule ② exists because a property-coloured figure
+without a scale is uninterpretable — **a flat figure WITH one is the same
+fault inverted, and worse, because the reader has no reason to doubt it.**
+
+The first version of that fix read only `colour` statements and left the stale
+legend exactly where it was for the case that prompted it, because a style
+sheet carries its colour on the `show`. A rule about colour that reads one of
+the two verbs that set colour is half a rule.
+
+The script decides, not the order the dictionaries happen to be walked in:
+`assertionOrder` keys on the selection, and a ramp and a flat colour naming
+the same selection share a key.
+
 ## 2026-11-20 — §4's own example did not parse
 
 Sweeping every backticked statement in the markdown for ones the parser

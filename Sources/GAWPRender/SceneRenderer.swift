@@ -625,6 +625,50 @@ public enum SceneRenderer {
            !legendAtoms.contains(where: { $0 < visible.count && visible[$0] }) {
             pendingLegend = nil
         }
+        // AND IT DESCRIBES THE COLOUR THE FIGURE ENDED UP WITH.
+        //
+        // A ramp's legend survived a later FLAT colour over the same atoms,
+        // so `use the Ink style` after the load default produced a figure in
+        // one blue under a legend reading "position in chain · N-terminus ·
+        // C-terminus". §4 rule ② exists because a property-coloured figure
+        // without a scale is uninterpretable; a flat figure WITH one is the
+        // same fault inverted, and worse, because the reader has no reason
+        // to doubt it.
+        //
+        // The script is the authority, not the order these dictionaries
+        // happen to be walked in: `assertionOrder` keys on the selection, and
+        // a ramp and a flat colour naming the same selection share a key.
+        if !legendAtoms.isEmpty, let describing = pendingLegend?.title {
+            for line in scene.script.reversed() {
+                // `show … in deep blue` REPAINTS TOO, and this looked only
+                // at `colour`. The first version of this check left the
+                // stale legend exactly where it was for the case that
+                // prompted it, because a style sheet carries its colour on
+                // the `show`: `show the protein as cartoon in toon deep blue
+                // with hatching`. A rule about colour that reads only one of
+                // the two verbs that set colour is half a rule.
+                guard let st = try? Canon.parse(line),
+                      st.verb == .colour || st.verb == .show,
+                      let object = st.object,
+                      let sel = try? engine.resolve(object),
+                      legendAtoms.allSatisfy({ sel.contains($0) })
+                else { continue }
+                let flat = st.modifiers.contains { $0.kind == .inColour }
+                let ramp = st.modifiers.contains { $0.kind == .byProperty }
+                // A `show` that names no colour changes the representation
+                // and not the palette, so it is not the statement that
+                // decides what the legend describes.
+                guard flat || ramp else { continue }
+                // The last statement covering them wins, whichever kind it
+                // is — a ramp applied last keeps its legend.
+                if !ramp {
+                    notify("legend    dropped: `\(line)` repaints every atom "
+                           + "the \(describing) legend speaks for")
+                    pendingLegend = nil
+                }
+                break
+            }
+        }
         state.legend = pendingLegend
 
         // The assembly, read from the file rather than assumed. A structure
@@ -925,27 +969,63 @@ public enum SceneRenderer {
         // 76 residues' worth — while `as spheres` and `as sticks` on the same
         // selection correctly reported `residues from 22 to 35`. The polymer
         // styles were the only ones ignoring their selection.
+        // **THE LAST POLYMER STYLE THAT MATCHES SOMETHING WINS.**
+        //
+        // This took the last polymer `show` in the script and stopped, which
+        // is right for a user who typed one and wrong the moment a STYLE
+        // SHEET is used: a sheet has to name both polymers to be useful
+        // across structures —
+        //
+        //     show the protein as cartoon in toon deep blue with hatching
+        //     show the nucleic acid as cartoon in toon deep blue with hatching
+        //
+        // — and on a protein the second matches nothing, so it won, the
+        // ribbon drew no residues, and the figure fell back to SPHERES.
+        // Measured on 1UBQ with the `Ink` sheet: a space-filling model where
+        // the sheet says cartoon.
+        //
+        // An empty resolution still does not draw the whole chain — that is
+        // the plausible wrong answer R2 forbids, and the comment that used to
+        // sit here was right about it. What it misses is that a statement
+        // matching nothing should not DELETE one that matched. Declining to
+        // let a no-op erase a real instruction is not a substitution; and it
+        // is said out loud either way.
         var polymerStyle: Style?
         var styledResidues: Set<Int>?
+        var emptyPolymerStyles: [String] = []
         for line in scene.script.reversed() {
             guard let st = try? Canon.parse(line), st.verb == .show,
                   let name = st.modifiers
                       .first(where: { $0.kind == .asStyle })?.operands.first,
                   let style = Style(rawValue: name),
                   style.group == .polymer else { continue }
-            polymerStyle = style
+            var residues: Set<Int>?
             if let object = st.object, let sel = try? engine.resolve(object) {
-                var residues: Set<Int> = []
+                var found: Set<Int> = []
                 for i in 0..<total where sel.contains(i) {
                     let r = Int(structure.atoms.residueIndex[i])
-                    if r >= 0 { residues.insert(r) }
+                    if r >= 0 { found.insert(r) }
                 }
-                // An empty resolution means the selection matched nothing,
-                // and drawing the whole chain instead would be the plausible
-                // wrong answer R2 forbids.
-                styledResidues = residues
+                residues = found
             }
+            if let residues, residues.isEmpty {
+                // Remember it to report, and keep looking further back.
+                if let object = st.object { emptyPolymerStyles.append(object.text) }
+                if polymerStyle == nil {
+                    // Nothing has matched yet, so this is still the answer
+                    // if nothing earlier matches either.
+                    polymerStyle = style
+                    styledResidues = residues
+                }
+                continue
+            }
+            polymerStyle = style
+            styledResidues = residues
             break
+        }
+        for name in emptyPolymerStyles where styledResidues?.isEmpty == false {
+            notify("show      \(name) as a polymer style matched nothing "
+                   + "here; the earlier polymer style stands")
         }
         // `surfaceKeys.isEmpty` NO LONGER GATES THIS.
         //

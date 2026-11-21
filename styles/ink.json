@@ -1,0 +1,10 @@
+{
+  "id": "gawp.ink",
+  "name": "Ink",
+  "version": "1.0",
+  "publisher": "GAWP",
+  "statements": [
+    "show the protein as cartoon in toon deep blue with outlines with hatching",
+    "show the nucleic acid as cartoon in toon deep blue with outlines with hatching"
+  ]
+}

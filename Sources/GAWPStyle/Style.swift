@@ -199,6 +199,15 @@ public enum Decoration: Sendable, Equatable, Hashable {
     case labels
     case sidechains
     case outlines
+    /// Cross-hatching: interior shading re-expressed as line density.
+    ///
+    /// The idiom of scientific illustration, and chosen over a brush or
+    /// swirl effect because it **cannot move anything** — it re-expresses
+    /// luminance the renderer already computed. A style that is beautiful
+    /// and quietly dishonest is the failure v1.1 scope item 5 exists to
+    /// avoid, and an effect with nowhere to hide a lie is the cheapest way
+    /// to avoid it.
+    case hatching
     case shadows
     case ambientOcclusion
     case flatSheets
@@ -214,6 +223,7 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .labels: "with labels"
         case .sidechains: "with sidechains"
         case .outlines: "with outlines"
+        case .hatching: "with hatching"
         case .shadows: "with shadows"
         case .ambientOcclusion: "with ambient occlusion"
         case .flatSheets: "with flat sheets"
@@ -234,7 +244,11 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .sidechains: style.group == .polymer
         case .flatSheets, .withoutArrows: style == .cartoon
         case .carve, .probe: style.group == .surface
-        case .labels, .outlines, .shadows, .ambientOcclusion, .transparency: true
+        // Hatching is a screen-space pass over whatever was drawn, so it
+        // applies to every style for the same reason `with outlines` does:
+        // it reads the frame, not the representation.
+        case .labels, .outlines, .hatching, .shadows, .ambientOcclusion,
+             .transparency: true
         }
     }
 }

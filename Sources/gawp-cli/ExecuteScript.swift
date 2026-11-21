@@ -1470,8 +1470,20 @@ func executeScript(_ script: Script, to outPath: String,
                                       width: plan.pixelWidth, height: height)
         print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
     }
+    // HATCHING BEFORE OUTLINES WOULD BE WRONG, and the order is the only
+    // thing to get right here: an outline is the subject's edge, and hatching
+    // drawn over it would break the line into dashes. Outlines last is also
+    // how the idiom works on paper — the pen goes round the shape, then fills
+    // it.
+    if decorationsSeen.contains("hatching") {
+        let inked = HatchPass.apply(to: &pixels, depth: frame.depth,
+                                    width: plan.pixelWidth, height: height,
+                                    dpi: plan.dpi)
+        print("hatching  \(inked) inked pixels at \(plan.dpi) dpi "
+              + "(interior shading as line density, STYLE.md §3)")
+    }
     for word in decorationsSeen.sorted() where word != "outlines"
-        && !word.hasSuffix("carbons") {
+        && word != "hatching" && !word.hasSuffix("carbons") {
         // Each of these has a reason it does nothing here, and the reason is
         // what a user needs — not silence.
         let why: String

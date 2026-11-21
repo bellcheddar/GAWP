@@ -306,6 +306,62 @@ grep -q "NOT traced" /tmp/gawp-ci-shadows2.log || {
   echo "a cartoon with shadows failed without saying why"
   tail -3 /tmp/gawp-ci-shadows2.log; exit 1; }
 echo "shadows   traced from the script; refused on a cartoon, with the reason"
+# THE FIRST REAL STYLISATION STAGE, and the two defects shipping one found.
+#
+# v1.1 scope item 5 estimated molart's painter styles as presets on existing
+# machinery. There was no post-process stage at all — `posterise` is a boolean
+# on the `toon` material and `hatch` is the honesty texture for alternate
+# conformations. `with hatching` is the stage; the `Ink` sheet is the first
+# style built on it, and it is a STYLE SHEET because §10's rule — a sheet may
+# use only `show`, `colour` and `label` — is what makes an artist style unable
+# to move atoms.
+#
+# Using it exposed two things a single-statement sheet never could:
+#
+#  1. A sheet must name both polymers to work across structures, and on a
+#     protein `show the nucleic acid as cartoon` matched nothing AND WON,
+#     because the last polymer style in the script took effect whether or not
+#     it resolved. The ribbon drew no residues and 1UBQ fell back to spheres —
+#     a space-filling model where the sheet says cartoon.
+#  2. The load default's rainbow legend survived the sheet repainting every
+#     atom flat, so the figure came out in one blue under a legend reading
+#     "position in chain · N-terminus · C-terminus". §4 rule ② inverted, and
+#     worse than the original, because a reader has no reason to doubt it.
+echo "── stylisation ──"
+cat > /tmp/gawp-ci-ink.gawp <<'SCRIPT'
+load 1ubq
+hide water
+use the Ink style
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-ink.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-ink.png \
+  > /tmp/gawp-ci-ink.log 2>&1 || { echo "the Ink style sheet failed"
+                                   tail -3 /tmp/gawp-ci-ink.log; exit 1; }
+grep -q "^hatching  [0-9]* inked pixels" /tmp/gawp-ci-ink.log \
+  || { echo "`with hatching` inked nothing"; exit 1; }
+grep -q "^cartoon " /tmp/gawp-ci-ink.log || {
+  echo "the sheet says cartoon and the figure is not one — a polymer style"
+  echo "that matched nothing displaced the one that did"
+  grep -E "^(cartoon|show|spheres)" /tmp/gawp-ci-ink.log; exit 1; }
+grep -q "^legend    dropped" /tmp/gawp-ci-ink.log || {
+  echo "a flat repaint left the ramp's legend standing over it"
+  grep -E "^legend" /tmp/gawp-ci-ink.log; exit 1; }
+# AND A RAMP APPLIED LAST KEEPS ITS LEGEND, or the rule above has simply
+# turned §4 rule ② off.
+cat > /tmp/gawp-ci-ramp.gawp <<'SCRIPT'
+load 1ubq
+hide water
+show the protein as cartoon
+colour the protein in deep blue
+colour the protein by B-factor
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-ramp.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-ramp.png \
+  > /tmp/gawp-ci-ramp.log 2>&1 || { echo "the ramp script failed"; exit 1; }
+grep -qE "^legend    B-factor" /tmp/gawp-ci-ramp.log || {
+  echo "a ramp applied last lost its legend — §4 rule 2 is now off"
+  grep -E "^legend" /tmp/gawp-ci-ramp.log; exit 1; }
+echo "stylise   hatching inks, the sheet draws a cartoon, the legend follows"
 # TASK 4.3 — a raymarched density isosurface, contour as a uniform.
 # A REAL MULTIMERIC ASSEMBLY. Every other fixture is a monomer whose assembly
 # is the identity, so until 1HHO was committed nothing could catch a pass that

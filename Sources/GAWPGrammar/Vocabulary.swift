@@ -289,6 +289,9 @@ enum Vocab {
     static let decorations: Set<String> = [
         "outlines", "hydrogens", "labels", "arrows", "sidechains",
         "shadows", "carve", "carbons", "probe",
+        // v1.1 scope item 5. `with outlines` is the precedent: a decoration
+        // that names a screen-space pass rather than a thing in the scene.
+        "hatching",
     ]
 
     static let measureKinds: [String] = [
