@@ -920,6 +920,49 @@ grep -q "entirely vector" /tmp/gawp-ci-surf.log \
 #
 # 1HHO is two chains, so `by chain` must reach the mesh as two colours, and
 # Kyte-Doolittle over a real protein surface is never one category.
+# THE CREDENTIALS RESOLVER, whose whole job is to fail usefully.
+#
+# The credentials went missing for two months because the directory holding
+# them was rebuilt by a sync and nobody looked until a release needed them.
+# The resolver cannot stop that happening; what it can do is say which places
+# it looked and what to do about it, which is the difference between five
+# minutes and an afternoon.
+#
+# GAWP_CREDENTIALS_ONLY pins the search to one path, so these checks do not
+# change meaning the day the real credentials exist on this machine.
+echo "── credentials ──"
+cred_dir=$(mktemp -d /tmp/gawp-cred.XXXXXX)
+trap 'rm -rf "$cred_dir"' EXIT
+: > "$cred_dir/key.p8"
+printf 'APPLE_TEAM_ID=T\nASC_KEY_ID=K\nASC_ISSUER_ID=I\nASC_KEY_PATH=%s/key.p8\n' \
+  "$cred_dir" > "$cred_dir/full.env"
+printf 'APPLE_TEAM_ID=T\n' > "$cred_dir/partial.env"
+chmod 600 "$cred_dir/full.env" "$cred_dir/partial.env"
+
+try_cred() {   # a description, the text stderr must contain, then the path
+  desc="$1"; want="$2"; path="$3"
+  out=$(GAWP_CREDENTIALS_ONLY=1 GAWP_CREDENTIALS="$path" \
+        ./scripts/asc-env.sh all --dry-run 2>&1) && {
+    echo "cred      RAN WITHOUT WHAT IT NEEDS: $desc" >&2; exit 1; }
+  case "$out" in *"$want"*) : ;;
+    *) echo "cred      refused '$desc' without saying why:" >&2
+       echo "$out" | head -3 >&2; exit 1 ;; esac
+}
+try_cred "no file anywhere"  "NO CREDENTIALS FOUND"            "$cred_dir/absent.env"
+try_cred "a missing variable" "no ASC_KEY_ID"                  "$cred_dir/partial.env"
+sed -i '' 's|key.p8|gone.p8|' "$cred_dir/full.env"
+try_cred "a missing .p8"      "names a file that does not exist" "$cred_dir/full.env"
+sed -i '' 's|gone.p8|key.p8|' "$cred_dir/full.env"
+# THE POSITIVE CONTROL: complete credentials must REACH asc.py, or the three
+# refusals above could all be one script that never works.
+GAWP_CREDENTIALS_ONLY=1 GAWP_CREDENTIALS="$cred_dir/full.env" \
+  ./scripts/asc-env.sh all --dry-run > "$cred_dir/ok.log" 2>&1 || {
+    echo "cred      complete credentials did not reach asc.py:" >&2
+    head -5 "$cred_dir/ok.log" >&2; exit 1; }
+grep -q "NO CREDENTIALS USED, NOTHING SENT" "$cred_dir/ok.log" || {
+  echo "cred      the dry run did not announce itself as a dry run" >&2; exit 1; }
+echo "credentials 3 refusals, each with a reason, and a complete set gets through"
+
 echo "── surface colour ──"
 cat > /tmp/gawp-ci-surfcol.gawp <<'SCRIPT'
 load "fixtures/cif/1hho.cif"

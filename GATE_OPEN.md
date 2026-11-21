@@ -25,6 +25,52 @@
 > `scripts/launch-check.sh` passes on the shipped zip, and the `── launch ──`
 > CI stage asks the question on every run.
 
+## Why the credentials went missing, and where they go now
+
+Dated, because the mechanism matters more than the file.
+
+- **2026-09-13** — `~/.claude/skills/marcs-vibe-coding/credentials.env` was
+  alive and in use. The PUNT session of that day *wrote* a new
+  `FREESOUND_TOKEN` into it.
+- **2026-09-27** — `~/.claude/skills/` contained nothing but `synced/`.
+- **2026-09-28** — `marcs-vibe-coding` reappeared under `synced/`, holding
+  `SKILL.md` and `references/` and nothing else.
+
+The skill moved from a local folder to a synced one and the local folder went
+with it. `credentials.env` was never part of what the skill publishes, so
+there was nothing to restore. Seven projects name that path: jumpjet, HAWKER,
+BOFFIN, PfamIE, BoltzMaker, TopPDBLX and PUNT. None of them noticed, because
+the next time anyone needs those credentials is a release.
+
+**The rule: a secret must not live in a directory another tool owns.**
+`~/.claude/skills/synced/` has an mtime that moves every session. Putting the
+file back there schedules the same loss again.
+
+**Where it goes instead:** `~/.config/marcdeller/credentials.env`, mode 600,
+in a directory nothing but you writes to, with the `.p8` under
+`~/.config/marcdeller/keys/`. `scripts/asc-env.sh` looks there first, still
+looks at the legacy path second so nothing else has to be migrated first, and
+when it finds neither it prints both paths, this timeline and the fix.
+
+**And a copy in a password manager**, because Apple serves a `.p8` exactly
+once. Losing the machine copy means generating a new key, which is survivable;
+the point is to know that before a release rather than during one.
+
+### What is recoverable from the repos, and what is not
+
+| | |
+|---|---|
+| `APPLE_TEAM_ID` | certain: `SYNV8TWB5Z`, matches the Developer ID certificate |
+| `ASC_ISSUER_ID` | a real UUID, in a BOFFIN session transcript |
+| `ASC_KEY_ID` | only a placeholder anywhere |
+| the `.p8` | absent from this machine entirely |
+
+Searched: both skill paths, all four directories `altool` looks in,
+`~/.private/appstore/` which the logs name, and every `.p8` or `AuthKey_*`
+under the home directory outside caches and Trash.
+
+---
+
 **Opened:** 2026-11-21
 **Asked for:** "add the app at app store connect for me and provide full
 instructions of what you need from me"
