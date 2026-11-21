@@ -14514,3 +14514,134 @@ assertion passed unchanged straight through the behaviour change. A guard that
 survives the thing it is meant to detect is not watching it; the pairing is now
 asserted directly — mutual partners, across the strands, each span longer than
 the longest stub and between 12 and 24 Å.
+
+---
+
+## 2026-11-21 — The App Store needs a build number, and the display was never asleep on purpose
+
+Asked to create the App Store Connect record. I cannot: the Apple Developer
+Program License Agreement is still unsigned, which is the same thing that has
+been blocking notarization since the 20th, and it gates the certificates, the
+provisioning profile and the app record as well. That is a gate, not a defect,
+and it is written up in `GATE_OPEN.md` with the ask list.
+
+What is worth recording is what fell out of preparing everything behind it.
+
+### `CFBundleVersion` was hard-coded to 1, which uploads exactly once
+
+App Store Connect requires a unique, increasing build number per marketing
+version, and it will not accept `1` a second time even after the first upload
+is deleted. The plist said `<string>1</string>`.
+
+So this was a defect with a very specific shape: **the first upload would have
+worked.** Signing, packaging, upload and processing all succeed, and the wall
+arrives on the second TestFlight build, at the far end of the slowest feedback
+loop in the project. Nothing local would ever have failed.
+
+`GAWP_VERSION` and `GAWP_BUILD_NUMBER` now set the pair, and every value App
+Store Connect would reject is rejected at build time instead: a non-integer, a
+leading zero, an empty string, a four-component version, an empty component.
+Eight of them, each one proved to fire.
+
+**`${VAR:-default}` was the bug inside the fix.** The colon form substitutes
+the default for an *empty* value as well as an unset one, so a CI variable that
+failed to interpolate would have built build 1 silently and the guard could
+never see it. The `''` branch of my own `case` was dead code, and I only found
+it by running each branch rather than reading them. Unset means "use the
+default"; empty means "something upstream went wrong". Those are different
+answers and the colon conflates them. It is now `${VAR-default}`.
+
+### The certificate in the keychain is the wrong one
+
+`Developer ID Application: Marc Deller (SYNV8TWB5Z)` is the only identity on
+this machine, and it is **rejected for App Store submission**. The store wants
+Apple Distribution for the bundle and Mac Installer Distribution for the
+`.pkg`, and the entitlements differ too: a store build must carry
+`com.apple.application-identifier`, and a Developer ID build must not.
+
+Two files, differing by two keys, where picking the wrong one produces an error
+naming the provisioning profile. So `scripts/appstore.sh` refuses a Developer
+ID identity by name, refuses the Developer ID entitlements file by checking for
+the key, and refuses a real submission with no profile. Six wrong
+configurations, each proved to fire.
+
+**Two of those guards were unreachable when I first wrote them.** The profile
+checks sat after the `bundle.sh` call, and a wrong identity fails inside
+`bundle.sh` first, so the branches could not be reached from a test at all.
+They are not wrong, they are unprovable, which is the same problem as a guard
+that cannot fail wearing different clothes. Preconditions now run before the
+build, which is also simply cheaper.
+
+### The display was asleep because nothing asked it not to be
+
+Four frame stages skipped on every run for an entire session. The skip is
+correct and deliberate: a sleeping display has no vsync, `CADisplayLink` never
+fires, and the stage says `DISPLAY ASLEEP` and exits 3 rather than failing. All
+of that worked as designed.
+
+What was wrong was that I reported it as an environmental limit and left it
+there, through a whole session, while telling the user the app was not visually
+confirmed. `caffeinate -dimsu` fixes it, `-u` being the half that actually
+wakes the display, and it is the rule the project's own skill states for long
+compute. Wrapped in it, the four stages pass:
+
+```
+── frames ──   frames 181 in 3.0s  (60.4 fps), 660 atoms
+── budget ──   frames 183 in 3.0s  (60.4 fps), 500000 atoms
+── surface ──  frames 177 in 3.0s  (60.2 fps), 660 atoms
+── outside ──  frames 117 in 2.0s  (60.3 fps), 660 atoms
+```
+
+60 fps at 500,000 atoms, and the app is visually confirmed for the first time
+since the 20th. `ci.sh` now re-execs itself under `caffeinate` so this cannot
+be mistaken for the environment again.
+
+**A skip that is always taken is a test that does not exist.** It was printed
+in the log every single run, which is exactly why it stopped being read: it
+looked like weather. A stage that skips should either be made to run or be
+counted, and four of them skipping unremarked for a session is the stronger
+argument for counting them.
+
+`exec caffeinate … "$0"` was wrong on the first attempt: that form runs the
+script as a program and needs the execute bit, so `bash scripts/ci.sh` on a
+copy without it died with 126 before a single test ran. It goes through the
+interpreter.
+
+### Screenshots are blocked by something narrower
+
+`screencapture` returns `could not create image from display`, which is the
+macOS privacy denial and not a sleeping display: the window server drew 181
+frames in the same minute. Screen Recording permission is a system security
+setting and is the user's to grant.
+
+The app's own `--screenshot` cannot stand in. It renders the chrome through
+`ImageRenderer` with no window server and therefore no Metal, so the viewport
+in it is empty. It was built to inspect the interface, not to photograph a
+figure, and that distinction matters because the store asks for the figure.
+
+### The listing had to be written down to notice what it would have claimed
+
+`APPSTORE.md` holds every field, length-asserted rather than estimated, which
+caught the keywords at 112 characters against a 100 limit.
+
+Writing the description is what surfaced the real honesty problem: **the
+shipped app has no language model.** The freeform-English planner is a
+`gawp-cli` feature driving `ml/eval/planner_server.py` against a 17 GB `ml/`
+tree, and neither that tree nor a Python runtime is in the bundle, nor could a
+sandboxed store build spawn one. A description promising natural language would
+be found missing by the first reviewer who typed a sentence at it.
+
+The honest claim is also the better one, which is the part worth keeping: the
+app ships the half that needs no model, and "canonical English parsed
+deterministically" is a stronger thing to sell than a model that is not there.
+
+Every other claim in the description was checked against the code as it was
+written: fourteen styles, eight materials, the colour properties, twelve
+journal presets, four export formats, twelve bundled structures. Marketing copy
+is a set of assertions about the software, and the specs already say what to do
+with those.
+
+The review notes get more care than the description. The interface is a
+language, and a reviewer who does not know what to type will conclude the app
+does nothing, so they are given the four exact lines and told the structures
+ship inside.

@@ -1,0 +1,245 @@
+# GATE OPEN: G4 (publish) and G2 (credentials)
+
+**Opened:** 2026-11-21
+**Asked for:** "add the app at app store connect for me and provide full
+instructions of what you need from me"
+
+I cannot add the app. Two gates are in the way, and one of them is the same
+agreement that has been holding up notarization since before this session. The
+rest of this file is the ask list, in dependency order, and then what is
+already done so none of it is repeated.
+
+---
+
+## The root blocker, which is one click of yours
+
+**The Apple Developer Program License Agreement is unsigned.** Nothing below
+can happen until it is. It gates notarization (already known), the
+distribution certificates, the provisioning profile and the App Store Connect
+app record, so it is not one of several blockers: it is the blocker, and the
+other items are only visible behind it.
+
+Only the Account Holder can sign it, which is you, and it cannot be delegated
+to an App Manager or to an API key.
+
+> developer.apple.com → Account → Membership → Agreements
+> or App Store Connect → Business → Agreements
+
+Tell me when it shows as signed and I will carry on.
+
+**If the app will ever be paid or carry a purchase**, the Paid Applications
+Agreement is separate and needs banking and tax details, which are yours to
+enter and which I will not handle. A free app needs only the agreement above.
+
+---
+
+## G2: the credential that avoids giving me your password
+
+I will not take your Apple ID password and I cannot complete a two-factor
+prompt. There is a mechanism built for exactly this, and it is strictly better
+than a shared password because it is scoped and revocable:
+
+**An App Store Connect API key**, created at
+App Store Connect → Users and Access → Integrations → App Store Connect API,
+with the **App Manager** role. It gives three things:
+
+| Item | Looks like | Where it comes from |
+|---|---|---|
+| Issuer ID | a UUID | shown once at the top of the Keys page |
+| Key ID | 10 characters | the row for the key |
+| Private key | `AuthKey_<KeyID>.p8` | **downloadable exactly once** |
+
+Save the `.p8` somewhere outside this repository, then give me the three
+values as environment variables in the session, never pasted into a file:
+
+```
+export ASC_ISSUER_ID=…
+export ASC_KEY_ID=…
+export ASC_KEY_PATH=/path/to/AuthKey_….p8    # outside Vibe_Coding/
+```
+
+With those I can notarize, upload builds and read processing status without
+ever seeing a password. `.p8` and `AuthKey_*` are in `.gitignore` as of this
+commit so a stray copy inside the repo cannot be committed.
+
+---
+
+## The four things only you can click
+
+These are account-level actions on your developer account. I am not doing them
+on your behalf even with the browser connected, because each one commits your
+account to something, and three of them are one-way.
+
+### 1. Register the App ID
+
+> developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → +
+> → App IDs → App → macOS
+
+- **Bundle ID:** `app.gawp.viewer`, as an **explicit** ID, not a wildcard. A
+  wildcard ID cannot be used for an App Store submission.
+- **Description:** GAWP
+- **Capabilities:** App Sandbox. Nothing else. The app has no network
+  entitlement, no iCloud, no push, no hardened-runtime exceptions.
+
+A registered App ID cannot be deleted later, only left unused, so the bundle
+ID is effectively permanent. `app.gawp.viewer` is what the built bundle
+already declares, so changing it now is cheaper than changing it ever again.
+
+### 2. Create two certificates
+
+**Your existing certificate is the wrong one.** You have
+`Developer ID Application: Marc Deller (SYNV8TWB5Z)`, which signs apps for
+direct download and is **rejected for App Store submission**. The store wants
+a different pair:
+
+| Certificate | Signs |
+|---|---|
+| Apple Distribution | the `.app` bundle |
+| Mac Installer Distribution | the `.pkg` that is uploaded |
+
+Both expire after one year, so this recurs.
+
+Each needs a certificate signing request. **I can generate both CSRs here** so
+the private keys are created on this Mac and never travel, which is the point
+of a CSR. Say the word and I will produce them, or make them yourself in
+Keychain Access → Certificate Assistant → Request a Certificate From a
+Certificate Authority.
+
+### 3. Create the provisioning profile
+
+> Profiles → + → Mac App Store Connect → the `app.gawp.viewer` App ID →
+> the Apple Distribution certificate
+
+Download it and tell me the path. It is embedded in the bundle as
+`Contents/embedded.provisionprofile`, and a profile that does not match the
+entitlements is the most common upload rejection. The entitlements it has to
+match are already written (`resources/GAWP-appstore.entitlements`), so this
+should line up first time.
+
+If the profile will not import through Xcode's Settings pane, it goes in
+`~/Library/Developer/Xcode/UserData/Provisioning Profiles` by hand. That is a
+known quirk rather than a sign anything is wrong.
+
+### 4. Create the app record
+
+> App Store Connect → Apps → + → New App
+
+- **Platform:** macOS only. There is no iOS target: `Package.swift` declares
+  `.macOS(.v14)` and the renderer is Metal against a Mac window server.
+- **Bundle ID:** pick `app.gawp.viewer` from the list. It appears only after
+  step 1.
+- **SKU:** an internal string, never shown to anyone, and not changeable.
+  `GAWP-MACOS-001` unless you prefer something else.
+- **Name, primary language, user access:** see the decisions below.
+
+---
+
+## Six decisions I should not make for you
+
+I have drafted everything else. These six are either yours by law, yours by
+taste, or irreversible, and I have put my recommendation against each so a
+one-word answer is enough.
+
+| # | Decision | Why it is yours | My recommendation |
+|---|---|---|---|
+| 1 | **Store name** | `GAWP` is four characters and may well be taken. The name must be unique across the store, 30 characters maximum, and changing it after release is awkward | `GAWP: Protein Figures` (21 chars), keeping `GAWP` as the app's own display name |
+| 2 | **Free or paid** | Paid pulls in the Paid Applications Agreement, banking and tax | Free for the test phase |
+| 3 | **Categories** | Taste, and it drives discovery | Primary **Graphics & Design**, secondary **Education**. The bundle currently claims Education alone, which undersells a figure tool |
+| 4 | **Licence** | I will not invent a licence, and the repository has none at all | Your call: proprietary, or MIT if GAWP is going to be open |
+| 5 | **Privacy policy URL** | A required field for every app, even one that collects nothing | A page on marcdeller.com. I can draft the text, and it is short, because the honest answer is "none" |
+| 6 | **Copyright line** | A legal notice, and the bundle currently has a tagline where the notice goes | `2026 Marc Deller` |
+
+On 5: the privacy answers are the easy part. The app has **no network
+entitlement at all**, so it cannot transmit anything, and every nutrition-label
+question answers "no data collected". That is unusually clean and worth saying
+plainly on the page.
+
+---
+
+## One permission I need, and one thing I got wrong
+
+### Corrected: the display was never the problem
+
+I reported four CI stages as skipped all session because the display was
+asleep, and treated it as an environmental limit. It was not. Wrapping the run
+in `caffeinate -dimsu`, which is the rule your own vibe-coding skill states for
+long compute, woke the display and **all four stages ran and passed**:
+
+```
+── frames ──   frames 181 in 3.0s  (60.4 fps), 660 atoms
+── budget ──   frames 183 in 3.0s  (60.2 fps), 500000 atoms
+── surface ──  frames 178 in 3.0s  (60.4 fps), 660 atoms
+── outside ──  frames 117 in 2.0s  (60.6 fps), 660 atoms
+```
+
+So the app is visually confirmed for the first time today, and it holds 60 fps
+at half a million atoms. `ci.sh` should wrap itself in `caffeinate` so this
+cannot be mistaken for an environmental limit again, which is the next thing I
+am doing.
+
+### Still needed: Screen Recording permission
+
+The screenshots are blocked by something narrower and real. `screencapture`
+returns:
+
+```
+could not create image from display
+```
+
+That is the macOS privacy denial, not a sleeping display: the window server
+drew 181 frames in the same minute. Whatever terminal Claude Code is running
+under has no Screen Recording permission.
+
+> System Settings → Privacy & Security → Screen Recording → enable the terminal
+> running Claude Code, then restart it
+
+I am not changing that myself: it is a system security setting, and the whole
+point of the prompt is that you grant it rather than a program granting itself.
+
+Once granted I can capture the full set. Both your displays are 5120×2880, so
+2880×1800 is comfortable, and that is the size that downsamples cleanly to
+every other one the store accepts.
+
+Note that `--screenshot` in the app cannot stand in. It renders the chrome
+through `ImageRenderer` with no window server and therefore no Metal, so the
+viewport in it is empty. It was built to inspect the interface, not to
+photograph a figure.
+
+## What is already done, so you need not chase it
+
+| Item | State |
+|---|---|
+| Sandbox entitlement, required by the store | present, and the only entitlements are the sandbox and user-selected files |
+| App Store entitlements with team and application identifiers | written this session: `resources/GAWP-appstore.entitlements`, lint clean, team ID verified against your installed identity |
+| Export compliance | answered in the plist (`ITSAppUsesNonExemptEncryption` false), so it is not asked on every upload |
+| App icon | `AppIcon.icns` carries all ten representations including 1024×1024 |
+| Build number | **fixed this session.** It was hard-coded to `1`, which uploads exactly once. `GAWP_VERSION` and `GAWP_BUILD_NUMBER` now set it, eight malformed values are refused at build time rather than at upload, and a new CI stage proves both halves |
+| Document types | `.gawp` owned, `.cif`/`.mmcif`/`.bcif` as viewer |
+| Minimum system | macOS 14.0 |
+| Store text | drafted in `APPSTORE.md`, ready to paste |
+
+---
+
+## One correction to make before the listing goes anywhere
+
+**The shipped app has no language model, and the store text must not imply
+one.** The freeform-English planner is a `gawp-cli` feature: it shells out to
+`ml/eval/planner_server.py` against a 17 GB `ml/` tree, and neither the tree
+nor Python is in the bundle. A sandboxed store build could not spawn it anyway.
+
+What the app does ship is the part that needs no model at all: canonical
+English that parses deterministically. That is the honest and the better
+claim, and `APPSTORE.md` is written to it. A description promising natural
+language would be found missing by the first reviewer who typed a sentence at
+it, and that is a rejection earned for nothing.
+
+---
+
+## What happens next
+
+Unblocked by none of the above, so already in progress: the `.pkg` packaging
+path in `scripts/bundle.sh`, which can be written and dry-run against the
+ad-hoc identity before a real certificate exists.
+
+Blocked and waiting: everything in the four numbered steps, the screenshots,
+and the record itself.

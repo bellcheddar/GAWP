@@ -1,0 +1,294 @@
+# APPSTORE.md — the listing, ready to paste
+
+Every field App Store Connect asks for, drafted and length-checked. The gate
+that stops any of it being entered is in `GATE_OPEN.md`.
+
+Character counts are asserted by the script that generated this file rather
+than estimated, because App Store Connect truncates silently in some fields and
+refuses in others. The first draft of the keywords was 112 characters and was
+refused here instead of there.
+
+| Field | Characters | Limit | |
+|---|---:|---:|---|
+| App name (option A) | 21 | 30 | ok |
+| App name (option B) | 4 | 30 | ok |
+| Subtitle | 26 | 30 | ok |
+| Promotional text | 147 | 170 | ok |
+| Keywords | 97 | 100 | ok |
+| Description | 2389 | 4000 | ok |
+
+---
+
+## App information
+
+| Field | Value |
+|---|---|
+| **Name** | `GAWP: Protein Figures` (recommended) or `GAWP` if it is free |
+| **Subtitle** | `Figures you can regenerate` |
+| **Primary language** | English (UK) |
+| **Bundle ID** | `app.gawp.viewer` |
+| **SKU** | `GAWP-MACOS-001` |
+| **Primary category** | Graphics & Design |
+| **Secondary category** | Education |
+| **Copyright** | `2026 Marc Deller` |
+| **Platform** | macOS only |
+| **Minimum macOS** | 14.0 |
+| **Version** | `1.0` for a public listing; the build says `0.1` today |
+| **Build** | set with `GAWP_BUILD_NUMBER`, start at `1` and never reuse |
+
+On the name: `GAWP` is four characters and quite likely taken. The longer form
+also says what the app is, which matters because nobody searches for a
+backronym they have not met. The app's own display name stays `GAWP` either
+way: the store name and `CFBundleDisplayName` are separate fields.
+
+---
+
+## Subtitle
+
+```
+Figures you can regenerate
+```
+
+## Promotional text
+
+Editable without submitting a new build, so this is the field to change when
+something is worth announcing.
+
+```
+Type what you want to see. Every figure is a short text file you can edit, diff and re-run, so the picture in your paper is reproducible by anyone.
+```
+
+## Keywords
+
+Comma separated, no spaces.
+
+```
+structure,mmCIF,PDB,crystallography,cryo-EM,AlphaFold,molecular,cartoon,ribbon,vector,publication
+```
+
+---
+
+## Description
+
+```
+GAWP is a macOS protein structure viewer driven by English that parses like code.
+
+You type "show the protein as cartoon in light grey, 60% transparent" and that line is both the instruction and the saved figure. There is no second script syntax to learn, because the language is the interface.
+
+NOTHING CHANGES WITHOUT A SCRIPT LINE
+
+Every gesture, panel and menu writes a statement you can read, edit and re-run. A figure is therefore a short text file that diffs in git, and the picture in your paper is reproducible by anyone holding the script. Open the script a year later and you get the same figure, not an approximation of it.
+
+WHAT IT DRAWS
+
+Fourteen representations: lines, sticks, ball and stick, spheres, dots, cartoon, ribbon, tube, worm, trace, surface, mesh, volume and slice.
+
+Eight materials, from matte through glossy, metallic, glass, waxy, clay, toon and frosted.
+
+Nucleic acid bases joined to the backbone the way the established packages do it, as filled rings, as blocks, or as a ladder spanning Watson-Crick pairs.
+
+Colour by chain, element, secondary structure or rainbow, or by any value the structure carries: B-factor, occupancy, charge, hydrophobicity, conservation, depth, RMSF, RMSD, RSCC and local resolution.
+
+PREDICTIONS ARE FIRST CLASS
+
+Colour by pLDDT, PAE, ipTM or pTM. A predicted structure is read and coloured on its own confidence, rather than being treated as though it were measured.
+
+EXPORT A JOURNAL WILL ACCEPT
+
+Vector PDF and SVG with a real cartoon layer, not a bitmap with a traced outline. PNG and TIFF where a raster is wanted.
+
+Twelve presets with the column width and resolution already right: Nature, Science, Cell, PNAS, eLife, ACS and IUCr, plus slide, poster and thesis. The preset wins over a conflicting size in the script, because the preset is what the journal requires.
+
+Type that is too small to read is caught before submission rather than after, and the exporter says which label failed.
+
+READS WHAT YOU ALREADY HAVE
+
+mmCIF and BinaryCIF, and the PyMOL and ChimeraX command files you have already written.
+
+PRIVATE BY CONSTRUCTION
+
+GAWP has no network entitlement. It cannot open a connection, so nothing about your structures or your sequences leaves your Mac. There is no account, no sign-in and no telemetry.
+
+Twelve structures ship inside the app, so it draws something the moment it opens.
+
+Requires macOS 14 or later.
+```
+
+### What is deliberately absent
+
+No claim of natural language, freeform English or an AI assistant. The model
+that normalises freeform English is a `gawp-cli` feature: it drives
+`ml/eval/planner_server.py` against a 17 GB `ml/` tree, and neither that tree
+nor a Python runtime is in the bundle, nor could a sandboxed store build spawn
+one. The app ships the half that needs no model, which is canonical English
+parsed deterministically. That is the honest claim and also the better one.
+
+Every other claim above was checked against the code as this was written:
+fourteen styles in `Style.swift`, eight materials, the colour properties in
+`Vocabulary.properties`, twelve presets in `Vocabulary.journalPresets`, four
+formats in `Vocabulary.formats`, and twelve structures in the built bundle's
+`Resources/fixtures/cif`.
+
+---
+
+## What's New in This Version
+
+Not asked for a first submission. For the next one:
+
+```
+Nucleic acid bases now join the backbone, with the four shapes the established
+packages offer: filled rings, blocks, a Watson-Crick ladder, or none.
+
+`hide` now reaches a cartoon, including `hide everything`.
+
+`measure hydrogen bonds` finds them in a duplex, which it previously did not.
+```
+
+---
+
+## URLs
+
+Three fields, two required. All three need a page that exists before the
+listing can be submitted.
+
+| Field | Required | Suggested |
+|---|---|---|
+| Support URL | yes | `https://marcdeller.com/gawp/support` |
+| Privacy policy URL | yes | `https://marcdeller.com/gawp/privacy` |
+| Marketing URL | no | `https://marcdeller.com/gawp` |
+
+A draft privacy policy, short because the honest version is short:
+
+> GAWP collects nothing. The application has no network entitlement, which
+> means macOS will not permit it to open a network connection at all. It has no
+> account, no sign-in and no analytics. Structures you open and figures you
+> export stay on your own Mac. Nothing is transmitted, so there is nothing to
+> store, share, sell or disclose, and no third party receives anything.
+
+---
+
+## App privacy
+
+Every answer is the same, for a verifiable reason: the app cannot transmit.
+
+| Question | Answer |
+|---|---|
+| Do you or your third-party partners collect data from this app? | **No** |
+| Contact info, health, financial, location, identifiers, usage, diagnostics | none of them |
+| Third-party analytics or advertising SDKs | none |
+| Tracking | no |
+
+The evidence, if a reviewer asks: `resources/GAWP-appstore.entitlements` holds
+two capability keys, the sandbox and user-selected file access. There is no
+`com.apple.security.network.client`.
+
+---
+
+## Age rating
+
+4+. Every question answers "None": no violence, no profanity, no sexual
+content, no gambling, no contests, no unrestricted web access, no user
+generated content, no medical or treatment information.
+
+It draws molecules.
+
+---
+
+## Export compliance
+
+Already answered in the bundle, so it is not asked on every upload:
+
+```
+ITSAppUsesNonExemptEncryption = false
+```
+
+Truthful for a specific reason rather than by default. GAWP uses no
+cryptography of its own, and having no network entitlement it has no
+connection to encrypt.
+
+---
+
+## Screenshots
+
+**Blocked on Screen Recording permission**, not on the display. See
+`GATE_OPEN.md`. The app draws at 60 fps; `screencapture` is the part that is
+denied.
+
+macOS wants at least one and allows ten, at 1280x800, 1440x900, 2560x1600 or
+2880x1800. 2880x1800 is the one to shoot: it downsamples cleanly to the others.
+
+Planned set, in order, each a real screenshot of the application rather than a
+render:
+
+1. A cartoon of 1ubq coloured by rainbow with the script beside it, so the
+   first screenshot carries the whole idea: the picture on one side, the four
+   lines that made it on the other.
+2. The 1bna duplex with filled bases, down the helical axis.
+3. The same duplex as a Watson-Crick ladder, showing the base options.
+4. A surface coloured by hydrophobicity.
+5. A predicted structure coloured by pLDDT, with its legend.
+6. The export panel with Nature single column selected, showing the resolved
+   width and dpi.
+7. A vector PDF in Preview, zoomed far enough to show the cartoon is vector
+   and not a bitmap.
+
+The figures in `figures/` cannot stand in: they are renders from `gawp-cli`,
+and the store asks for the application.
+
+---
+
+## Review notes
+
+Worth more care than usual. The interface is a language, and a reviewer who
+does not know what to type will conclude the app does nothing.
+
+```
+No account, no sign-in and no network connection are needed. The app has no
+network entitlement at all, so there is nothing to configure.
+
+The interface is a controlled English language, so here is exactly what to type.
+Twelve structures ship inside the app and are listed in the open panel.
+
+Type these four lines into the command field, pressing Return after each:
+
+    load 1ubq
+    hide water
+    show the protein as cartoon
+    colour by rainbow
+
+A ribbon figure of ubiquitin appears, coloured blue to red along the chain.
+
+For the nucleic acid case:
+
+    load 1bna
+    hide water
+    show the nucleic acid as cartoon
+    colour by chain
+
+To see export: File > Export, then choose the "Nature single column" preset.
+
+The same lines are in the bundled script fixtures/demo.gawp, which opens with
+Command-O if you would rather not type.
+
+The app never writes a coordinate file. It reads structures and writes figures
+and scripts, which is why structures are declared as Viewer rather than Editor
+in the document types.
+```
+
+---
+
+## Upload route, once the certificates exist
+
+There is no Xcode project, so the build is `scripts/bundle.sh` and the upload
+is by Transporter or by API key.
+
+1. `GAWP_VERSION=1.0 GAWP_BUILD_NUMBER=1 GAWP_SIGN_IDENTITY="Apple Distribution: …" ./scripts/bundle.sh`
+2. Embed the downloaded profile as `GAWP.app/Contents/embedded.provisionprofile`
+3. Sign with `resources/GAWP-appstore.entitlements`, not `GAWP.entitlements`
+4. `productbuild --component … --sign "3rd Party Mac Developer Installer: …"`
+5. Upload the `.pkg` with Transporter, or `xcrun altool --upload-app` with the
+   App Store Connect API key described in `GATE_OPEN.md`
+
+Steps 1 to 4 are mine and are **not** blocked by the gate: they can be written
+and dry-run against the ad-hoc identity before a real certificate exists. Step
+5 needs the key.
