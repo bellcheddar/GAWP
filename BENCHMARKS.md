@@ -14880,3 +14880,53 @@ direction that matters, caught because the control is known-good and
 contradicted the result. Both branches are now demonstrated, which is the
 standing rule: exit 1 with the diagnosis on `com.mdeller.gawp`, exit 0 on
 `com.mdeller.gawptest1`.
+
+## 2026-11-21 — the first screenshot of the app found a defect in the app
+
+Taking a store screenshot meant driving the real application and photographing
+its real window, since `--screenshot` cannot draw the Metal canvas. The first
+capture showed the lower third of the window filled with three cards reading
+*"Applied · computed · 1 statement(s)"* and nothing else.
+
+`CommandLayer.Card` carries a `body` with four cases: `.effects`, `.question`,
+`.refusal`, `.error`. Every one is constructed somewhere. **None was
+rendered.** `ResultCard` read `title` and `chips` and stopped. So a refusal
+said "Not understood" without saying what was not understood, an error card
+carried its message to a view that discarded it, and every applied command
+left a titled blank.
+
+This is the repository's commonest defect wearing its plainest clothes: data
+correct at every layer up to the one that drops it. No test caught it because
+every test checked the data. The thing that caught it was **looking at the
+product**, which no test in this repository does and which had not been done
+at this resolution before, because until today the app could not be
+photographed.
+
+The fix shows the canonical line of each effect, which is the line that ran:
+`SceneEffect` carries it rather than letting a view rebuild it from the verb,
+so what the card says cannot drift from what was applied. The switch over
+`Body` is exhaustive with no `default`, which is the actual guard against the
+next case being added and silently not drawn.
+
+### The screenshot pipeline, since it will be needed every release
+
+`scripts/shots.sh <name> <script.gawp>`. Three things make it a procedure
+rather than a lucky capture:
+
+- **`--window 1440x900` sets the frame, and the frame is read back before
+  anything is captured.** `.defaultSize(width:height:)` was tried first and
+  is not enough: the window came up at 960x668, its declared minimum, because
+  the hint lost to the content's own sizing. A window that came up some other
+  size would otherwise have been resampled into a store size, and the
+  screenshot would be of a shape no user ever sees.
+- **`screencapture -o -l <id>`** crops to that window: no desktop, no other
+  application, and `-o` drops the drop-shadow that would pad the image past
+  2880x1800. The window id comes from `scripts/window-frame.swift`, 30 lines
+  over `CGWindowListCopyWindowInfo`, because System Events needs Accessibility
+  and PyObjC is not installed.
+- **The state is a `.gawp` script**, so each shot is a file that can be read,
+  re-run and corrected rather than a sequence of clicks nobody can repeat.
+
+1440x900 points is 2880x1800 pixels on this display, which is one of exactly
+four sizes the store accepts, and `scripts/shot-check.sh` asserts it on every
+capture.

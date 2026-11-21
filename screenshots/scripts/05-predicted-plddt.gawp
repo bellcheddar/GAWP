@@ -1,0 +1,4 @@
+load synth-pred
+show the protein as cartoon
+colour the protein by plddt
+look at the protein

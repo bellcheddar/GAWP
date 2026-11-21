@@ -68,6 +68,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let url = urls.first else { return }
         Task { @MainActor in FileRequests.shared.toOpen = url }
     }
+
+    /// `--window WxH` sets the window to an exact size, in points.
+    ///
+    /// THE APP STORE TAKES FOUR SIZES AND NOTHING ELSE, in pixels: 1280x800,
+    /// 1440x900, 2560x1600, 2880x1800. A Retina display is two pixels to the
+    /// point, so a 1440x900 window captured with `screencapture -o -l <id>`
+    /// is 2880x1800 exactly, and the screenshot is a crop of the real
+    /// application rather than a resample of some other shape.
+    ///
+    /// `.defaultSize(width:height:)` WAS TRIED FIRST AND IS NOT ENOUGH: the
+    /// window came up at 960x668, its declared minimum, so the hint lost to
+    /// the content's own sizing. A flag that sets the frame cannot be
+    /// declined, and it can be checked afterwards by reading the frame back,
+    /// which is what `scripts/shots.sh` does.
+    func applicationDidFinishLaunching(_ note: Notification) {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--window"), i + 1 < args.count
+        else { return }
+        guard let size = GAWPApp.parseSize(args[i + 1]) else {
+            FileHandle.standardError.write(Data((
+                "not a size: '\(args[i + 1])'. Give it as WxH in points, "
+                + "e.g. 1440x900.\n").utf8))
+            exit(1)
+        }
+        // NEXT TURN OF THE RUN LOOP, because at this point SwiftUI has not
+        // necessarily made the window yet and `windows.first` would be nil.
+        DispatchQueue.main.async {
+            guard let window = NSApplication.shared.windows.first(where: {
+                $0.isVisible && $0.contentView != nil
+            }) else {
+                FileHandle.standardError.write(Data(
+                    "--window: no window to resize\n".utf8))
+                return
+            }
+            var frame = window.frame
+            frame.size = size
+            window.setFrame(frame, display: true)
+            print("window    \(Int(size.width))x\(Int(size.height)) points")
+        }
+    }
 }
 
 @main
@@ -178,6 +218,15 @@ struct GAWPApp: App {
                 // §7.1: 120 Hz interaction, nothing ever shows a spinner.
                 .frame(minWidth: 960, minHeight: 640)
         }
+        // 1440x900 POINTS, which is 2880x1800 pixels on a Retina display and
+        // one of exactly four sizes the App Store accepts. A first window
+        // that is already the right shape means a store screenshot is a crop
+        // of the real application rather than a resampled approximation of
+        // it, and a new user gets a window with room for the rail, the canvas
+        // and the script side by side. `defaultSize` applies to a window with
+        // no saved state, so it sets the first run and never fights a window
+        // the user has since moved or resized.
+        .defaultSize(width: 1440, height: 900)
         .windowStyle(.hiddenTitleBar)
         .commands {
             // ⌘O, where every Mac user's hand already goes. Replacing
@@ -1325,6 +1374,22 @@ struct ResultCard: View {
                 .font(.system(size: CGFloat(TypeScale.size(.secondary)),
                               weight: .semibold))
                 .foregroundStyle(swiftUIColour(theme.text))
+            // THE BODY WAS BUILT AND NEVER DRAWN.
+            //
+            // `CommandLayer.Card` carries four body cases, every one of them
+            // constructed somewhere and NONE of them rendered: this view read
+            // `title` and `chips` and nothing else. So every applied command
+            // showed a card saying "Applied · computed · 1 statement(s)" with
+            // a blank space under it, a refusal said "Not understood" without
+            // saying what, and an error card carried its message to a view
+            // that threw it away.
+            //
+            // Found by taking a screenshot of the running app for the App
+            // Store and looking at it: the lower third of the first window a
+            // new user sees was three content-free cards. No test caught it
+            // because the data was correct at every layer, right up to the
+            // one that drops it.
+            cardBody
             if !card.chips.isEmpty {
                 HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
                     ForEach(Array(card.chips.enumerated()), id: \.offset) { _, c in
@@ -1336,6 +1401,44 @@ struct ResultCard: View {
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(swiftUIColour(theme.glass))
+    }
+
+    @ViewBuilder
+    private var cardBody: some View {
+        switch card.body {
+        case .effects(let effects):
+            // THE CANONICAL LINE, which is the one that ran. `SceneEffect`
+            // carries it rather than letting a view reconstruct it from the
+            // verb, so what is shown here cannot drift from what was applied.
+            VStack(alignment: .leading,
+                   spacing: CGFloat(IconMetrics.gridUnit / 4)) {
+                ForEach(Array(effects.enumerated()), id: \.offset) { _, fx in
+                    HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+                        Text(fx.line)
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption)),
+                                design: .monospaced))
+                            .foregroundStyle(swiftUIColour(theme.text))
+                        if let atoms = fx.atomsAffected {
+                            Text("\(atoms) atoms")
+                                .font(.system(
+                                    size: CGFloat(TypeScale.size(.caption))))
+                                .foregroundStyle(
+                                    swiftUIColour(theme.secondaryText))
+                        }
+                    }
+                }
+            }
+        case .question(let text), .refusal(let text), .error(let text):
+            // ALL THREE READ THE SAME WAY ON PURPOSE. A question, a refusal
+            // and an error differ in their title, and what the reader needs
+            // under it is identical: the sentence. Styling them apart would
+            // be decoration over a distinction the title already makes.
+            Text(text)
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.text))
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
