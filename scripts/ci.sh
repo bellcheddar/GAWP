@@ -216,6 +216,88 @@ try_refuse "an entitlements file that is not there" \
 rm -f "$pkg"
 echo "appstore  dry-run pkg built and verified, $refused wrong configurations refused"
 
+# THE PORTAL CLIENT IS EXERCISED WITHOUT CREDENTIALS OR NETWORK.
+#
+# `asc.py` registers the bundle id, creates both certificates from the signing
+# requests and creates the provisioning profile. The one thing Apple forbids is
+# creating the app record: POST /v1/apps answers 403 for any key at any role.
+#
+# It cannot be tested against the live API here (R7: no network in tests, and
+# no credential should ever be needed to run CI), so `--dry-run` prints the
+# exact requests and this stage checks them. It generates THROWAWAY signing
+# requests into a temp directory rather than reading `~/.gawp-signing`, so the
+# stage always runs: a stage that skips when a file is absent is a stage that
+# skips, and four of those went unnoticed for a session.
+echo "── asc ──"
+ascdir="${TMPDIR:-/tmp}/gawp-ci-signing.$$"
+rm -rf "$ascdir"
+GAWP_SIGNING_DIR="$ascdir" ./scripts/make-csr.sh >/dev/null
+test -f "$ascdir/apple-distribution.csr" || {
+  echo "asc       make-csr.sh produced no request" >&2; exit 1; }
+dry=$(GAWP_SIGNING_DIR="$ascdir" python3 ./scripts/asc.py all --dry-run 2>&1)
+rm -rf "$ascdir"
+# The four requests that must be there, and the one that must NOT.
+for want in "POST /bundleIds" "POST /certificates" "POST /profiles" \
+            "MAC_OS" "MAC_APP_STORE" "MAC_INSTALLER_DISTRIBUTION"; do
+  case "$dry" in
+    *"$want"*) : ;;
+    *) echo "asc       dry run never asked for: $want" >&2; exit 1 ;;
+  esac
+done
+case "$dry" in
+  *"POST /apps"*)
+    echo "asc       IT TRIED TO CREATE THE APP RECORD: Apple answers 403" >&2
+    exit 1 ;;
+esac
+case "$dry" in
+  *"BEGIN CERTIFICATE REQUEST"*)
+    echo "asc       a dry run must not dump a signing request in full" >&2
+    exit 1 ;;
+esac
+refused=0
+# THE MESSAGE IS ASSERTED, NOT ONLY THE EXIT CODE.
+#
+# The first version of this checked that the command merely failed. With the
+# credential checks deleted the script still "failed", by raising inside
+# `jwt.encode` on an empty key, so the stage passed over a regression that
+# replaced a clear refusal with a stack trace. A non-zero exit from the wrong
+# branch proves nothing, and a traceback where a one-line explanation belongs
+# is exactly the kind of thing CI should catch.
+try_asc() {   # a description, the text stderr must contain, then the env
+  desc="$1"; want="$2"; shift 2
+  out=$(env "$@" python3 ./scripts/asc.py 2>&1) && {
+    echo "asc       RAN WITHOUT WHAT IT NEEDS: $desc" >&2; exit 1; }
+  case "$out" in
+    *"$want"*) : ;;
+    *) echo "asc       refused '$desc' without saying why." >&2
+       echo "asc       wanted: $want" >&2
+       echo "asc       got:    $(printf '%s' "$out" | tail -1)" >&2
+       exit 1 ;;
+  esac
+  case "$out" in
+    *Traceback*) echo "asc       '$desc' raised instead of explaining" >&2; exit 1 ;;
+  esac
+  refused=$((refused + 1))
+}
+try_asc "no credentials at all" "not set: APPLE_TEAM_ID" \
+  APPLE_TEAM_ID= ASC_KEY_ID= ASC_ISSUER_ID= ASC_KEY_PATH=
+try_asc "only some credentials" "not set: ASC_ISSUER_ID" \
+  APPLE_TEAM_ID=x ASC_KEY_ID=x ASC_ISSUER_ID= ASC_KEY_PATH=
+try_asc "a key path that does not exist" "ASC_KEY_PATH does not exist" \
+  APPLE_TEAM_ID=x ASC_KEY_ID=x ASC_ISSUER_ID=x ASC_KEY_PATH=/nope.p8
+if GAWP_SIGNING_DIR="${TMPDIR:-/tmp}/gawp-ci-absent.$$" \
+   python3 ./scripts/asc.py certificates --dry-run >/dev/null 2>&1; then
+  echo "asc       made a certificate with no signing request" >&2
+  exit 1
+fi
+refused=$((refused + 1))
+if python3 ./scripts/asc.py frobnicate --dry-run >/dev/null 2>&1; then
+  echo "asc       accepted an unknown command" >&2
+  exit 1
+fi
+refused=$((refused + 1))
+echo "asc       dry run asks for the three Apple allows, never /apps, $refused refusals"
+
 # THE VIEWPORT ACTUALLY DRAWS. Not a source-level assertion that the wiring
 # exists — a measurement of frames and atoms from the launched application.
 #
