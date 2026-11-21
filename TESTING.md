@@ -40,6 +40,11 @@ GAWP_SIGN_IDENTITY="Developer ID Application: …" scripts/bundle.sh
    the script embedded in the PNG. `gawp-cli regenerate figure.png` rebuilds
    it from the file alone.
 8. **⌘K, `load 1bna`.** A B-DNA duplex with filled base rings, not two wires.
+9. **⌘K, `use the Ink style`.** Cross-hatched shading with cel outlines — and
+   the rainbow legend from step 2 disappears, because the sheet repaints every
+   atom one colour and a legend over a flat figure describes nothing.
+10. **⌘K, `look at the protein from the top`.** Six directions: front, back,
+    left, right, top, bottom.
 
 ## What is deliberately not there
 
@@ -48,7 +53,7 @@ Each of these is a decision or a known gap, not a defect:
 | | |
 |---|---|
 | `lasso` and `measure` on the rail | not built. They say so when clicked rather than looking armed. Type `measure the distance between … and …`. |
-| Artist styles (molart) | not built. The materials and lighting presets are; the fifteen painter styles need a post-process pass that does not exist yet. |
+| Artist styles (molart) | **one of them.** `use the Ink style` gives a cel-shaded cartoon with outlines and cross-hatched shading. The post-process stage it needs now exists (`with hatching`); the remaining painter styles are presets on it and are not written. |
 | Tier C / `with shadows` | traces **spheres only**. A cartoon or surface asking for shadows is refused with the reason, because tracing the atoms under a ribbon would hand back a space-filling model under the name of one. |
 | Timeline over MD | NMR models are frames and work (try `1d3z`). A `.xtc` trajectory reader does not exist. |
 | Nucleic acid cartoons | base ladder and backbone tube are there. Base **pairing** is not detected, so nothing distinguishes a paired base from an unpaired one. |

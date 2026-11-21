@@ -788,7 +788,20 @@ narrowed it to:
    pass first** — halftone, ink wash, brush direction, flat-colour
    segmentation — and the presets after it.
 
-   **Shipped from this item today: `frosted`.** molart has `glass` and
+   **Built, later the same day: the stage.** `with hatching` is a
+   screen-space pass that re-expresses interior shading as line density —
+   chosen over a brush or swirl effect because it **cannot move anything**,
+   which is this item's own criterion applied to the choice of effect rather
+   than to a style built on it. `use the Ink style` is the first style on it:
+   a cel-shaded cartoon with outlines and cross-hatching, shipped as a STYLE
+   SHEET, which is what makes it structurally unable to move atoms.
+
+   So the estimate above is now true as written for the first time: the
+   remaining painter styles ARE presets on existing machinery, because the
+   machinery exists. What they are not is fifteen presets on the machinery
+   that was there when the estimate was made.
+
+   **Shipped from this item earlier: `frosted`.** molart has `glass` and
    `frosted` as separate looks and GAWP had only the first, so a figure could
    be transparent-and-sharp and not transparent-and-soft. It is a real
    material — transmission 0.45 against glass's 0.75, roughness 0.70, a sheen
@@ -986,10 +999,16 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 | 1 | Colour-blind simulation | **built** — `--simulate` for a file check, and `STYLE.md` §9's live toggle, agreeing to 3/255 |
 | 2 | Style sheets | **built** — `use the Elora style`, the twentieth verb |
 | 3 | Timeline / Sheet | **built** — both were complete behind gates nothing opened |
-| 4 | Quality rendering and raytracing | rendering **built**; raytracing **needs a decision** |
-| 5 | molart styles | **needs a decision** |
-| 6 | Render quality | **built** — cartoons rebuilt from ButtFold's algorithm |
+| 4 | Quality rendering and raytracing | **built** — `with shadows` routes a figure through tier C, and refuses the styles it cannot draw |
+| 5 | molart styles | **the stage is built** — `with hatching`, and `use the Ink style` on it. The remaining painter presets are not written |
+| 6 | Render quality | **built and ACCEPTED by Marc** — cartoons rebuilt from ButtFold's algorithm, the three G4 pairs re-run |
 | 7 | Monochrome not the default | **built** — rainbow N→C, plus two palette bugs |
+
+**Neither of the two "needs a decision" rows needed one.** Ray tracing had its
+syntax named in `STYLE.md` §11 and its answer printed in GAWP's own error
+message; molart's atom-moving question was already settled by §10's
+style-sheet rule. Both were recorded as blocked by me, about my own work.
+**"Blocked on a decision" deserves the same scepticism as any other claim.**
 
 The app runs every committed structure class at ~60 fps, from 660 atoms to
 6VXX's 23,694, GPU 0.10–0.22 ms against §2's 8.3 ms budget.
