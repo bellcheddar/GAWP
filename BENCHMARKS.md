@@ -13420,6 +13420,44 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### ⌘E exported the figure on the app's chrome colour
+
+The export rendered with `theme.viewportGround`: **grey 8% in dark mode**,
+grey 97% in light. So a figure exported from the app came out on the app's
+background — near-black for anyone running dark, which is most people — while
+the same scene through `gawp-cli` comes out on white.
+
+`FigureAppearance` exists for exactly this. Its own documentation calls the
+chrome *"not part of the figure, never exported"*. §7 states the promise,
+*"what you compose is what exports"*, and `FigureAppearance.isWYSIWYG` is that
+promise as a checkable property:
+
+```swift
+public var isWYSIWYG: Bool { exportedBackground == background }
+```
+
+**It was true of the model and false of the app.** That is this project's
+recurring defect in a single line — and the eleventh instance today, in the
+one operation the whole tool exists to perform.
+
+Worse, the viewport's own comment claimed the opposite:
+
+> The figure owns its background (`STYLE.md` §7), so the clear colour comes
+> from the theme rather than being hard-coded — **the viewport shows the
+> figure's ground, not the app's.**
+
+The theme's viewport ground *is* the app's. A comment asserting the rule,
+directly above the line breaking it.
+
+The viewport shows the figure's ground now once there is a figure in it, and
+the chrome colour behind an empty canvas — the only moment when there is no
+figure to be true to. Both read one `FigureAppearance`, because two would be
+the raster-and-vector disagreement one layer up.
+
+**Eleventh `+` concatenation inside `#expect` today**, on the last assertion of
+the guard for this. The memory note's typing order — write `let why =` first —
+is the fix, and I broke it by starting at `#expect(`.
+
 ### molart: the design question was already answered, and my estimate was wrong
 
 Two corrections to v1.1 scope item 5, and the second is to something I wrote.

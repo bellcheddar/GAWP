@@ -951,6 +951,39 @@ struct ViewportLoadTests {
         #expect(declarations == 1, "\(why)")
     }
 
+    /// **⌘E exported the figure on the app's chrome colour.**
+    ///
+    /// The export rendered with `theme.viewportGround` — grey 8% in dark
+    /// mode, grey 97% in light — so a figure exported from the app came out
+    /// on the app's background, near-black in dark mode. The same scene
+    /// through `gawp-cli` comes out on white, because the CLI reads
+    /// `FigureAppearance`, whose own documentation calls the chrome *"not
+    /// part of the figure, never exported"*.
+    ///
+    /// §7 states the promise — *"what you compose is what exports"* — and
+    /// `FigureAppearance.isWYSIWYG` is that promise as a checkable property.
+    /// It was true of the model and false of the app, which is the whole
+    /// shape of this project's recurring defect in one line.
+    @Test("the export and the viewport use the figure's ground, not the app's")
+    func exportUsesTheFiguresGround() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("Self.figureGround(figureAppearance)"),
+                "the export still clears to the app's chrome colour")
+        // TWICE: the viewport and the export, or the preview lies about the
+        // file in the one way a user cannot see until it is too late.
+        let uses = src.components(separatedBy: "Self.figureGround(").count - 1
+        let why = "\(uses) uses of the figure ground; the viewport and the "
+                + "export each need one"
+        #expect(uses >= 2, "\(why)")
+        // And the model's default must still be the journal's.
+        #expect(FigureAppearance().background == "white")
+        #expect(FigureAppearance().isWYSIWYG)
+        let same = "the chrome and the figure ground are the same colour, "
+                 + "so nothing distinguishes them"
+        #expect(FigureAppearance.appChrome != FigureAppearance().background,
+                "\(same)")
+    }
+
     /// **A new user with no PDB file was stuck on the first screen.**
     ///
     /// The app ships every committed fixture in `Resources/fixtures` and

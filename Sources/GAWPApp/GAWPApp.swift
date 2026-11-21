@@ -1265,6 +1265,12 @@ struct CanvasWorkspace: View {
     /// because the one function that makes it visible had no caller. The
     /// eighth of this shape today.
     var onSelection: (String?, String) -> Void = { _, _ in }
+    /// The figure's own appearance — ground, material, lighting.
+    ///
+    /// §7's default is white, and that is what `gawp-cli` writes. Held here
+    /// so the viewport and ⌘E read one answer; two would be the raster and
+    /// vector disagreement one layer up.
+    let figureAppearance = FigureAppearance()
     /// Which dichromacy the VIEWPORT is simulating, if any — `STYLE.md` §9's
     /// toggle. A lens over the viewport, never a change to the figure.
     var colourVision: ColourVision?
@@ -1654,6 +1660,28 @@ struct CanvasWorkspace: View {
     /// The save panel is what makes the destination writable: a sandboxed app
     /// has no path of its own, and the entitlement covers only what the user
     /// picked there.
+    /// **THE FIGURE'S GROUND, NOT THE APP'S** (`STYLE.md` §7).
+    ///
+    /// ⌘E rendered with `theme.viewportGround` — grey 8% in dark mode, grey
+    /// 97% in light — so the figure a user exported from the app came out on
+    /// the app's chrome colour. The same scene through `gawp-cli` comes out
+    /// on white, because the CLI reads `FigureAppearance`, which exists for
+    /// this and whose own documentation calls the chrome *"not part of the
+    /// figure, never exported"*. In dark mode the exported figure was
+    /// near-black: not a background any journal asked for and not one the
+    /// author chose.
+    ///
+    /// §7 states the promise — *"what you compose is what exports"* — and
+    /// `FigureAppearance.isWYSIWYG` is that promise as a checkable property.
+    /// It was true of the model and false of the app. So the VIEWPORT shows
+    /// the same ground once there is a figure in it; the chrome colour is
+    /// what sits behind an empty canvas, which is the only time there is no
+    /// figure to be true to.
+    static func figureGround(_ figure: FigureAppearance) -> Colour {
+        figure.background == "white"
+            ? Palette.grey(percent: 100) : Palette.grey(percent: 5)
+    }
+
     static func write(_ frame: ImpostorRenderer.Frame, to url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -1664,10 +1692,15 @@ struct CanvasWorkspace: View {
     var body: some View {
         if let engine {
             MetalCanvas(host: engine.host, draw: { _, drawable in
-                // The figure owns its background (`STYLE.md` §7), so the clear
-                // colour comes from the theme rather than being hard-coded —
-                // the viewport shows the figure's ground, not the app's.
-                let g = theme.viewportGround
+                // The figure owns its background (`STYLE.md` §7). This
+                // read `theme.viewportGround` under a comment claiming it
+                // showed "the figure's ground, not the app's" — and the
+                // theme's viewport ground IS the app's. Once there is a
+                // figure, the viewport shows what will be exported; before
+                // there is one, the chrome colour is all there is to show.
+                let g = structure == nil
+                    ? theme.viewportGround
+                    : Self.figureGround(figureAppearance)
                 // FRAME COUNTING, so "the viewport draws" is a measurement
                 // rather than a claim. `--frametest <seconds>` reports how
                 // many frames the display link actually produced and what the
@@ -1783,7 +1816,8 @@ struct CanvasWorkspace: View {
                 guard vw > 0, vh > 0 else { return }
                 let height = Int((Double(width) * Double(vh)
                                   / Double(vw)).rounded())
-                let g = theme.viewportGround
+                // The FIGURE's ground. See `figureGround`.
+                let g = Self.figureGround(figureAppearance)
                 guard let frame = try? engine.renderer.render(
                     geometry: engine.geometry, bonds: engine.bonds,
                     ribbon: engine.ribbon, instances: engine.instances,
