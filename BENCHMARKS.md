@@ -13326,3 +13326,210 @@ outside it. A verb added later announces itself the first time someone types
 it, instead of waiting to be noticed by someone asking the right question about
 a bundle. The set is typed against the enum, so **silence has to be chosen, not
 inherited**.
+
+## 2026-11-20 — The nucleic acid, and three things that were built but not wired
+
+Marc, on the first duplex render: **"nucleic acid looks terrible! use a more
+classic pymol style. And why do the spheres have gray dots on them?"**
+
+### The dots are deliberate, and the question is a fair one
+
+`.dotted` is §7's model-honesty texture for `crystallisationAdditive` — "this
+is crystallisation chemistry, not a ligand of interest". The render log says so
+every time: `honesty 80 residue(s) crystallisationAdditive → dotted`. `HOH` is
+in `ModelHonesty.additives` beside glycerol, PEG and sulfate, so every water in
+the figure is stippled.
+
+For a glycerol sitting in a pocket that is exactly right; for bulk water it is
+80 stippled spheres swamping the subject. It is a judgement about the additive
+list rather than a defect, so it is reported and left alone pending his call.
+Worth noting that **he read it as a rendering artefact**, which is the thing an
+honesty texture most needs not to be.
+
+### The base ladder, built twice
+
+A nucleic-acid cartoon was a bare backbone trace. The existing guard —
+`dnaBuildsRibbons`, which asserts 1BNA builds two segments — passed throughout,
+because tracing the backbone was never the part that was missing.
+
+My first attempt fitted a **rectangular slab to each ring's bounding extents**.
+It passed eight new guards and Marc's one-word review was "terrible". He was
+right, and the reason matters: a bounding box is not the shape of a base. A
+purine's outline has a notch where its two rings fuse, and squaring that away
+leaves a playing card floating near a wire.
+
+The rebuild takes its numbers from PyMOL rather than from judgement, the same
+way the protein ribbon's proportions were taken in the morning:
+
+| | first attempt | now | PyMOL |
+|---|---|---|---|
+| base | slab fitted to the bounding box | the ring polygon, filled — 9 sides for a purine, 6 for a pyrimidine | `cartoon_ring_mode 3` |
+| stick | bar to the ring centroid | C1'→N9/N1, the glycosidic bond | `cartoon_ladder_radius 0.25` |
+| backbone | 0.2 Å | 0.5 Å tube | `cartoon_tube_radius` |
+
+The backbone was the quiet one. **DSSP assigns every nucleotide `coil`**, so a
+duplex fell through to `cartoon_loop_radius` — the 0.2 Å thread meant for the
+connecting loops of a protein, two and a half times too thin. `RibbonSample`
+now carries `isNucleic` so the profile can tell the two polymers apart.
+
+### `Camera.orient` existed, was tested, and was called from one place
+
+The fourth fault was the view, and it is the session's recurring shape.
+`Camera.orient` does what PyMOL's `orient` does, has a doc comment naming the
+Drew–Dickerson dodecamer as its reason for existing, and is called from exactly
+**one** site: the one-shot `render` command. Every figure built through a
+SCRIPT — the path the spec is about, the path CI exercises, the path a reader
+regenerates a figure from — framed without ever rotating. So the camera sat
+wherever the depositors left the coordinates, which for 1BNA is straight down
+the helix axis.
+
+Proved by rendering the same structure both ways: `render` gave a horizontal
+duplex, `run` gave two concentric circles. Same orientation code, one caller.
+
+Wiring it in exposed the next layer. Framing read `total = structure.atomCount`
+— **every atom in the file, hidden or not** — while the field's own comment
+said "centre and radius of what is actually visible". `hide water` removed 80
+atoms from the picture and the camera still backed off far enough to cover
+them. It cannot simply read `visible` either: that array means "draw an atom
+impostor", and a cartoon clears it for its own backbone. The snapshot is taken
+after the hides and before any style, which is the only point where the array
+means what the camera needs.
+
+### Guards, and which of them could fail
+
+Nine checks in `NucleicLadderTests`. Three were proved failable by breaking
+what they guard:
+
+| break | what complained |
+|---|---|
+| `drawsLadder` returns false | the mesh triangle count, exactly |
+| fit the plane to C1' and O4' as well as the ring | the helix-axis check, the purine/pyrimidine size check, and the glycosidic bond length |
+| scramble the ring order | **nothing** |
+
+That last row is the useful one. I had written in the source that the ring
+order was load-bearing — that an unordered set would give cancelling cross
+products and a normal near zero. Scrambling the list and running the suite says
+otherwise: for points that are already coplanar, which a base's ring atoms are,
+every cross product lies along the true normal whatever order they are visited
+in. Only the sign and magnitude move. The comment claimed a guarantee the code
+does not provide, and is corrected in place.
+
+The plane check was also too loose. It started at 0.8 with a comment allowing
+the terminal bases of a short duplex to fray. Printing all 24 values showed the
+worst is **0.959** and nothing frays, so the allowance was protecting a failure
+that does not happen while leaving room for one that does — the sugar-contaminated
+fit passed at 0.8 and fails at 0.93.
+
+### The reachability guard refused the type, and it was right
+
+`RibbonRung` went in `public`, and `ReachabilityTests` failed with
+`["GAWPRender.RibbonRung"]` — *"a public type no other module mentions is
+either dead or a feature nothing can reach"*. Here it is neither: both
+consumers, `RibbonMesh` and `VectorExport`, live in `GAWPRender`, and a caller
+outside draws a cartoon by handing the geometry to one of them. So the type is
+internal now. **The fix was to stop advertising it, not to add it to the
+exemption list** — that list is where this test goes to die.
+
+### Two more found by asking whether the PDF agrees with the PNG
+
+§8 says cartoons are vectors, so the ladder had to reach the PDF as well as the
+screen; emitting only the tube would print a duplex as two bare wires, silently,
+in the format a journal actually receives.
+
+Checking that exposed something larger. **The exporter called
+`VectorExport.facets` with no `style:` argument**, taking the `.cartoon`
+default, so the polymer style never reached the PDF at all:
+
+| script says | PNG | PDF, before | PDF, now |
+|---|---|---|---|
+| `as cartoon` | cartoon | 3,364 facets | 3,364 |
+| `as trace` | 0.15 Å thread | **3,364 facets** | 2,816 |
+
+Identical counts, because it was printing the same ribbon either way. That is
+exactly the disagreement the exporter's own comment calls worse than not
+rasterising. The 548-facet gap between the two is now the ladder, and CI
+compares the pair rather than checking one in isolation — a count on its own
+would have passed throughout.
+
+
+## 2026-11-20 — The Developer ID works, and signing it broke the machine's cache
+
+Marc: *"The developer key is on my keychain."* It is:
+`Developer ID Application: Marc Deller (SYNV8TWB5Z)`, one valid identity.
+
+**A Developer ID certificate requires a paid membership**, so the $99 blocker
+recorded all day was already resolved — the membership exists.
+
+### Three failures on the way to a signature
+
+**1. iCloud forbids signing in place.** This repository is under `~/Documents`,
+which is iCloud-synced, and the File Provider stamps every item with
+`com.apple.fileprovider.fpfs#P` and `com.apple.FinderInfo`. `codesign` refuses:
+
+```
+build/GAWP.app: resource fork, Finder information, or similar detritus not allowed
+```
+
+`xattr -cr` does not help — measured, the attributes are back before the next
+command runs. Ad-hoc signing tolerates them, which is why every local build has
+worked and why this appeared the first time a real identity was used.
+`bundle.sh` now signs a staging copy outside the synced tree and copies back;
+the signature survives, verified strict in place.
+
+**2. The signing step swallowed its own errors.** It ran
+`codesign … 2>/dev/null` and carried on, so a failed signature produced an
+UNSIGNED app and no message — the silent failure this project refuses, in the
+step whose entire job is making the app trustworthy.
+
+**3. A signed sandboxed app cannot be run from a terminal.** With a Developer
+ID it hangs forever in `_libsecinit_appsandbox`; sampled, and the stack ends in
+`_xpc_pipe_mach_msg` waiting on `secinitd` to build its container. `open
+build/GAWP.app` starts it fine. That is normal macOS behaviour and only matters
+because `--frametest` executes the binary directly.
+
+### And the signing left the machine in a state I could not undo
+
+After signing `app.gawp.viewer` with the Developer ID, **every** bundle with
+that identifier hangs on direct execution — including ad-hoc ones, including
+the previous `bundle.sh` restored from git. Isolated by elimination:
+
+| test | result |
+|---|---|
+| different bundle ID, any path | **runs** — 183 frames, 60.2 fps |
+| same ID, different path | hangs |
+| container directory moved aside | hangs |
+| container restored | hangs |
+| LaunchServices unregister + re-register | hangs |
+| `open build/GAWP.app` | **runs** |
+
+So the binding is held in a daemon's memory, keyed to the identifier, and
+neither the container on disk nor LaunchServices is where it lives.
+
+**Marc said restart it, and it was `secinitd`, not `containermanagerd`.**
+That distinction is the whole finding, because I had written both names above
+as if they were interchangeable. Killing every user-level `containermanagerd`
+(five processes) and letting launchd respawn them changed nothing — the next
+run still timed out at 60 s. Killing the three `secinitd` instances cleared it
+on the first try afterwards: 182 frames, 60.4 fps.
+
+`killall containermanagerd` printed nothing and killed nothing; the PIDs were
+identical afterwards. `sudo kill -9 <pid>` worked. Signalling those daemons by
+name does not reach them, which is worth knowing before concluding from a
+silent `killall` that a restart was tried.
+
+The order matters for the diagnosis: the hang sampled as `_xpc_pipe_mach_msg`
+inside `_libsecinit_appsandbox`, waiting on `secinitd`, and that is exactly
+where the stale state was. The container manager was a guess by association,
+and the guess was wrong.
+
+**What this costs:** nothing for real use — a user double-clicks, and that
+path works. It breaks `ci.sh`'s frames stage on *this machine only*, which
+caught it correctly: *"frames produced no frames in 60 s — the window never
+appeared"*, the timeout guard added this morning doing exactly its job rather
+than hanging the run.
+
+**Resolved.** After the `secinitd` restart the frames stage runs clean and the
+full suite is green again, with the app still signed `app.gawp.viewer`,
+sandboxed, hardened runtime. Nothing in the build had to change — which is the
+other half of the finding: a red CI that is the machine's fault still has to be
+*proved* to be the machine's fault, and the proof was one daemon away.

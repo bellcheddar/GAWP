@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,197 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,206 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an
@@ -793,6 +793,20 @@ narrowed it to:
    vector exporter — *"a figure whose vector and raster forms disagree is worse
    than one that only rasterises"* — so a rounded profile lands in the PDF and
    the PNG together.
+
+   **Progress, 2026-11-20 (later the same day).** The profile is a superellipse
+   now, the dimensions are PyMOL's own `SettingInfo.h` numbers, the spline is
+   circular-arc rather than Catmull–Rom, and the normals are the gradient of
+   the section's implicit form — four changes that came out of Marc pointing
+   at ButtFold's `cartoon.js`, which had solved the same problems first. Then
+   the nucleic acid, separately: filled base rings, a tube backbone, and a
+   camera that orients before it frames.
+
+   **The three committed GAWP figures predate all of it** and should not be
+   read as current. `g4_gawp_1ubq_cartoon.png` shows the tube-everywhere,
+   no-arrows ribbon that drew the original verdict. Re-running the pairs is
+   the remaining work on this item, and it is now worth doing rather than
+   cosmetic.
 
 7. **Monochrome must stop being the default — added 2026-11-20.** Measured
    first, because it is narrower than it sounds:

@@ -31,9 +31,30 @@ public struct SceneGPUState {
     public var ribbonGeometry: RibbonGeometry?
     /// Residue index → colour, for the same reason.
     public var ribbonResidueColours: [UInt8] = []
+    /// The polymer style the ribbon was built with.
+    ///
+    /// **The PDF exporter was drawing every polymer as a cartoon.** It called
+    /// `VectorExport.facets` without a `style:` argument, taking the default,
+    /// so `show the protein as trace` rasterised as a 0.15 Å thread and
+    /// printed as a full cartoon ribbon — measured as the same 3,364 facets
+    /// for both. That is precisely the disagreement the exporter's own
+    /// comment says is worse than not rasterising at all: *"a figure whose
+    /// vector and raster forms disagree is worse than one that only
+    /// rasterises."*
+    public var ribbonStyle: Style = .cartoon
     /// Centre and radius of what is actually visible, for framing.
     public var centre: SIMD3<Float> = .zero
     public var radius: Float = 1
+    /// The visible atoms' positions, kept so the camera can ORIENT and not
+    /// only centre.
+    ///
+    /// `Camera.orient` existed, was tested, and was called from exactly one
+    /// place: the one-shot `render` command. Every figure built through a
+    /// SCRIPT — which is the path the spec is about, the path CI exercises
+    /// and the path a reader regenerates from — framed without ever rotating,
+    /// so the view was whichever way the coordinates happened to be
+    /// deposited. For 1BNA that is straight down the helix axis.
+    public var visiblePoints: [SIMD3<Float>] = []
     /// Styles the scene asked for that this build cannot draw. Reported, never
     /// substituted — R2's "a missing feature must be LOUD".
     public var undrawable: [String] = []
@@ -281,6 +302,23 @@ public enum SceneRenderer {
             for i in 0..<total where sel.contains(i) { visible[i] = false }
             notify("hide      \(key) → \(n) atoms")
         }
+
+        // WHAT IS IN THE FIGURE, snapshot here and not read from `visible`
+        // later.
+        //
+        // `visible` means "draw an atom impostor for this", and the style
+        // passes below clear it for atoms that are still very much in the
+        // picture — a cartoon suppresses its own backbone impostors, a
+        // surface suppresses the atoms underneath it. So by the end of this
+        // function `visible` is nearly all false for a cartoon figure and
+        // framing on it would frame on the waters.
+        //
+        // Framing on `total` instead, which is what this did, has the
+        // opposite fault: `hide water` removes 80 atoms from the picture and
+        // the camera still backs off far enough to cover them. Right here,
+        // after the hides and before any style, is the only point at which
+        // the array means what the camera needs it to mean.
+        let inFigure = visible
 
         var colours = [UInt8](repeating: 0, count: total)
         // Collected here and attached once `state` exists.
@@ -977,8 +1015,22 @@ public enum SceneRenderer {
                         visible[i] = true
                     }
                 }
+                state.ribbonStyle = polymerStyle
                 notify("\(polymerStyle.rawValue)   \(geo.samples.count) samples, "
                        + "\(geo.segments.count) segments")
+                // THE LADDER SAYS SO IN THE LOG.
+                //
+                // A nucleic-acid figure now makes a second claim — that the
+                // bases are drawn, and drawn from the ring atoms — and a
+                // claim a figure makes should be a claim its own report
+                // states. It is also the only way CI can check the ladder
+                // survived a change, short of comparing pixels.
+                if !geo.rungs.isEmpty {
+                    let purines = geo.rungs.filter { $0.ring.count == 9 }.count
+                    notify("ladder    \(geo.rungs.count) bases filled "
+                           + "(\(purines) purine, "
+                           + "\(geo.rungs.count - purines) pyrimidine)")
+                }
             }
         }
 
@@ -1143,14 +1195,25 @@ public enum SceneRenderer {
         // a protein, which is not a cube.
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
         var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
-        for (i, v) in attrs.positionRadius.enumerated() where i < total {
+        state.visiblePoints.reserveCapacity(total)
+        for (i, v) in attrs.positionRadius.enumerated()
+        where i < total && inFigure[i] {
             let p = SIMD3(v.x, v.y, v.z)
             lo = simd_min(lo, p); hi = simd_max(hi, p)
+            state.visiblePoints.append(p)
+        }
+        // A script that hid everything still has to produce a camera.
+        if state.visiblePoints.isEmpty {
+            for (i, v) in attrs.positionRadius.enumerated() where i < total {
+                let p = SIMD3(v.x, v.y, v.z)
+                lo = simd_min(lo, p); hi = simd_max(hi, p)
+                state.visiblePoints.append(p)
+            }
         }
         state.centre = (lo + hi) * 0.5
         var r2: Float = 0
-        for (i, v) in attrs.positionRadius.enumerated() where i < total {
-            r2 = max(r2, simd_length_squared(SIMD3(v.x, v.y, v.z) - state.centre))
+        for p in state.visiblePoints {
+            r2 = max(r2, simd_length_squared(p - state.centre))
         }
         state.radius = max(r2.squareRoot(), 1)
         return state

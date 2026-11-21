@@ -87,11 +87,79 @@ public enum VectorExport {
                 }
             }
         }
+        // THE BASE LADDER REACHES THE PDF TOO.
+        //
+        // §8 says cartoons are vectors, and a nucleic-acid cartoon is the
+        // backbone AND the bases. Emitting only the tube would print a duplex
+        // as two bare wires — the exact figure the ladder was built to stop —
+        // and it would do it silently, in the format a journal actually
+        // receives.
+        if RibbonMesh.drawsLadder(style) {
+            for rung in ribbon.rungs {
+                let colour = colourFor(rung.residueIndex)
+                ladder(&out, rung, colour, viewProjection, view)
+            }
+        }
+
         // BACK TO FRONT. PDF has no depth buffer; this is the whole of the
         // visibility solution, and it is why interpenetrating geometry is a
         // stated limitation rather than a bug to be found later.
         out.sort { $0.depth > $1.depth }
         return out
+    }
+
+    /// One base: the filled ring, its rim, and the glycosidic stick.
+    ///
+    /// The triangles are the same ones `RibbonMesh.appendPlate` and
+    /// `appendStick` emit, in the same winding, so a printed base and a
+    /// rendered one are the same polygon rather than two descriptions of it.
+    private static func ladder(_ out: inout [Facet], _ rung: RibbonRung,
+                               _ colour: SIMD3<Double>,
+                               _ vp: simd_float4x4, _ view: simd_float4x4) {
+        let n = rung.ring.count
+        guard n >= 3 else { return }
+        let up = rung.planeNormal * rung.halfThickness
+        for side in [Float(1), -1] {
+            let face = up * side
+            for k in 0..<n {
+                let a = rung.ring[k] + face
+                let b = rung.ring[(k + 1) % n] + face
+                // The underside reverses so the winding cull keeps whichever
+                // face the camera is actually looking at.
+                if side > 0 {
+                    add(&out, rung.centre + face, a, b, nil, nil,
+                        colour, vp, view)
+                } else {
+                    add(&out, rung.centre + face, b, a, nil, nil,
+                        colour, vp, view)
+                }
+            }
+        }
+        for k in 0..<n {
+            let a = rung.ring[k], b = rung.ring[(k + 1) % n]
+            add(&out, a + up, b + up, b - up, nil, nil, colour, vp, view)
+            add(&out, a + up, b - up, a - up, nil, nil, colour, vp, view)
+        }
+
+        // The stick, as a prism of the same number of sides the mesh uses.
+        let axis = rung.glycosidic - rung.anchor
+        let length = simd_length(axis)
+        guard length > 1e-4 else { return }
+        let t = axis / length
+        let seed: SIMD3<Float> = abs(t.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
+        let u = simd_normalize(simd_cross(t, seed))
+        let v = simd_cross(t, u)
+        let sides = RibbonMesh.stickSides
+        for k in 0..<sides {
+            let th0 = 2 * Float.pi * Float(k) / Float(sides)
+            let th1 = 2 * Float.pi * Float(k + 1) / Float(sides)
+            let d0 = (u * cos(th0) + v * sin(th0)) * RibbonBuilder.rungHalfWidth
+            let d1 = (u * cos(th1) + v * sin(th1)) * RibbonBuilder.rungHalfWidth
+            add(&out, rung.anchor + d0, rung.glycosidic + d0,
+                rung.glycosidic + d1, nil, nil, colour, vp, view)
+            add(&out, rung.anchor + d0, rung.glycosidic + d1,
+                rung.anchor + d1, nil, nil, colour, vp, view)
+        }
     }
 
     private static func add(_ out: inout [Facet],

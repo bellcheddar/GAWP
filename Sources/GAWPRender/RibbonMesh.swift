@@ -83,12 +83,13 @@ public final class RibbonMesh {
                                     arrows: Bool,
                                     sides: Int = RibbonMesh.defaultSides)
         -> [SIMD3<Float>] {
-        var (halfWidth, halfThickness) = RibbonProfile.dimensions(style: style,
-                                                                  kind: s.kind)
+        var (halfWidth, halfThickness) = RibbonProfile.dimensions(
+            style: style, kind: s.kind, nucleic: s.isNucleic)
         halfWidth *= RibbonProfile.widthScale(kind: s.kind,
                                               runFraction: s.runFraction,
                                               arrows: arrows)
-        let e = RibbonProfile.profileExponent(style: style, kind: s.kind)
+        let e = RibbonProfile.profileExponent(style: style, kind: s.kind,
+                                              nucleic: s.isNucleic)
         let n = max(4, sides)
         var out: [SIMD3<Float>] = []
         out.reserveCapacity(n)
@@ -113,12 +114,13 @@ public final class RibbonMesh {
                              arrows: Bool,
                              sides: Int = RibbonMesh.defaultSides)
         -> [SIMD3<Float>] {
-        var (halfWidth, halfThickness) = RibbonProfile.dimensions(style: style,
-                                                                  kind: s.kind)
+        var (halfWidth, halfThickness) = RibbonProfile.dimensions(
+            style: style, kind: s.kind, nucleic: s.isNucleic)
         halfWidth *= RibbonProfile.widthScale(kind: s.kind,
                                               runFraction: s.runFraction,
                                               arrows: arrows)
-        let e = RibbonProfile.profileExponent(style: style, kind: s.kind)
+        let e = RibbonProfile.profileExponent(style: style, kind: s.kind,
+                                              nucleic: s.isNucleic)
         let n = max(4, sides)
         var out: [SIMD3<Float>] = []
         out.reserveCapacity(n)
@@ -138,6 +140,113 @@ public final class RibbonMesh {
                        + s.normal * (halfThickness * v))
         }
         return out
+    }
+
+    /// Sides of the stick that joins a sugar to its base.
+    static let stickSides = 8
+
+    /// Extrudes a base's ring polygon into a flat plate.
+    ///
+    /// **The polygon, not its bounding box.** A box fitted to the ring's
+    /// extents is the shape this started as, and Marc's one-word review of it
+    /// was "terrible": a purine's outline has a notch where its two rings
+    /// fuse, and squaring that away is exactly the cue that distinguishes a
+    /// base from a card. PyMOL fills the ring itself — `cartoon_ring_mode 3`
+    /// — and so does this.
+    ///
+    /// Each face gets its own vertices so the two flat faces and the rim
+    /// carry three different normals. Sharing them would round the edge in
+    /// the shading and turn a plate into a pillow, which is the same mistake
+    /// as shading a ribbon with its radial direction, one dimension down.
+    static func appendPlate(_ rung: RibbonRung, colour: Float,
+                            into verts: inout [Float],
+                            _ idx: inout [UInt32]) {
+        let n = rung.ring.count
+        guard n >= 3 else { return }
+        let up = rung.planeNormal * rung.halfThickness
+        for side in [1, -1] as [Float] {
+            let face = up * side
+            let normal = rung.planeNormal * side
+            let base = UInt32(verts.count / 8)
+            // Centre first, then the rim: a fan, which a ring outline is
+            // convex enough for.
+            for q in [rung.centre] + rung.ring {
+                let v = q + face
+                verts.append(contentsOf: [v.x, v.y, v.z, colour,
+                                          normal.x, normal.y, normal.z, 0])
+            }
+            for k in 0..<n {
+                let a = base + 1 + UInt32(k)
+                let b = base + 1 + UInt32((k + 1) % n)
+                // The winding reverses on the underside so both faces point
+                // outward.
+                idx.append(contentsOf: side > 0 ? [base, a, b] : [base, b, a])
+            }
+        }
+        // The rim, one quad per ring edge, with the edge's own outward normal.
+        for k in 0..<n {
+            let a = rung.ring[k], b = rung.ring[(k + 1) % n]
+            var outward = simd_cross(b - a, rung.planeNormal)
+            let len = simd_length(outward)
+            outward = len > 1e-6 ? outward / len : rung.planeNormal
+            // Point it away from the centre rather than trusting the ring's
+            // winding, which depends on which way the normal came out.
+            if simd_dot(outward, (a + b) * 0.5 - rung.centre) < 0 {
+                outward = -outward
+            }
+            let base = UInt32(verts.count / 8)
+            for q in [a + up, b + up, b - up, a - up] {
+                verts.append(contentsOf: [q.x, q.y, q.z, colour,
+                                          outward.x, outward.y, outward.z, 0])
+            }
+            idx.append(contentsOf: [base, base + 1, base + 2,
+                                    base, base + 2, base + 3])
+        }
+    }
+
+    /// A round stick between two points, open at both ends.
+    ///
+    /// The ends are hidden inside the sugar and the plate, so capping them
+    /// would add triangles nobody can see.
+    static func appendStick(from a: SIMD3<Float>, to b: SIMD3<Float>,
+                            radius: Float, colour: Float,
+                            into verts: inout [Float],
+                            _ idx: inout [UInt32]) {
+        let axis = b - a
+        let length = simd_length(axis)
+        guard length > 1e-4 else { return }
+        let t = axis / length
+        // Any perpendicular will do; take the world axis least aligned with
+        // the stick so the cross product never collapses.
+        let seed: SIMD3<Float> = abs(t.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
+        let u = simd_normalize(simd_cross(t, seed))
+        let v = simd_cross(t, u)
+        let sides = Self.stickSides
+        let base = UInt32(verts.count / 8)
+        for k in 0..<sides {
+            let th = 2 * Float.pi * Float(k) / Float(sides)
+            let outward = u * cos(th) + v * sin(th)
+            for end in [a, b] {
+                let q = end + outward * radius
+                verts.append(contentsOf: [q.x, q.y, q.z, colour,
+                                          outward.x, outward.y, outward.z, 0])
+            }
+        }
+        for k in 0..<sides {
+            let k0 = base + UInt32(k * 2)
+            let k1 = base + UInt32(((k + 1) % sides) * 2)
+            idx.append(contentsOf: [k0, k0 + 1, k1 + 1,
+                                    k0, k1 + 1, k1])
+        }
+    }
+
+    /// Whether this style draws the base ladder.
+    ///
+    /// `trace`, `tube` and `worm` are deliberately bare paths — a trace is a
+    /// claim about where the backbone runs and nothing else — so only the two
+    /// styles that claim to show structure get the bases.
+    static func drawsLadder(_ style: Style) -> Bool {
+        style == .cartoon || style == .ribbon
     }
 
     /// Builds the mesh. `colourFor` maps a residue index to a palette index, so
@@ -183,6 +292,19 @@ public final class RibbonMesh {
                                                 a + k1, b + k2, a + k2])
                     }
                 }
+            }
+        }
+
+        // THE BASE LADDER. A duplex without it is two ribbons that could be
+        // anything; with it the base pairs, the stacking and the grooves are
+        // all visible, which is the whole reason a nucleic-acid figure exists.
+        if Self.drawsLadder(style) {
+            for rung in ribbon.rungs {
+                let colour = Float(colourFor(rung.residueIndex))
+                Self.appendPlate(rung, colour: colour, into: &verts, &idx)
+                Self.appendStick(from: rung.anchor, to: rung.glycosidic,
+                                 radius: RibbonBuilder.rungHalfWidth,
+                                 colour: colour, into: &verts, &idx)
             }
         }
 

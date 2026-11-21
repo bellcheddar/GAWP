@@ -36,6 +36,68 @@ public struct RibbonSample: Sendable {
     /// 0 at the start of a secondary-structure run, 1 at its end. The arrow on
     /// a strand needs to know where it is along the run.
     public var runFraction: Float
+    /// Whether this sample traces a nucleic-acid backbone.
+    ///
+    /// DSSP calls every nucleotide coil, so without this the duplex was drawn
+    /// with `cartoon_loop_radius` — PyMOL's 0.2 Å thread, meant for the
+    /// connecting loops of a protein. PyMOL draws a nucleic backbone with
+    /// `cartoon_tube_radius`, 0.5, and the difference is most of why the
+    /// strands read as wire rather than backbone.
+    public var isNucleic: Bool = false
+}
+
+/// One base of a nucleic acid, drawn the way PyMOL draws one.
+///
+/// **A nucleic-acid cartoon was a bare backbone trace.** Both strands of 1BNA
+/// came out as two smooth ribbons with nothing between them, which is not what
+/// a reader of a duplex figure is looking at: the bases are *the* visible
+/// feature — the ladder is how you see that it is a duplex at all, where the
+/// base pairs stack, and which way the grooves run.
+///
+/// **The first attempt drew a rectangular slab fitted to the ring's bounding
+/// extents, and Marc's verdict was "terrible".** He was right, and the reason
+/// is worth keeping: a bounding box is not the shape of a base. A purine is a
+/// nine-sided outline with a notch where its two rings fuse, and squaring that
+/// off into a card throws away the one cue that says *base* rather than
+/// *playing card floating near a wire*. PyMOL's `cartoon_ring_mode 3` fills
+/// the ring itself, and so does this now: `ring` holds the ring's own atoms,
+/// in order around the perimeter, and the mesh extrudes exactly that polygon.
+///
+/// Every number here is measured off the residue's own atoms, so a
+/// propeller-twisted or syn base is drawn twisted, not idealised straight.
+///
+/// **Internal on purpose, and the reachability guard is why that was
+/// decided rather than defaulted.** It was `public` first, and
+/// `ReachabilityTests` failed with `["GAWPRender.RibbonRung"]`: a public type
+/// no other module mentions is either dead or a feature nothing can reach.
+/// Here it is neither — both consumers, `RibbonMesh` and `VectorExport`, live
+/// in this module, and a caller outside it draws a cartoon by handing the
+/// geometry to one of them. The fix was to stop advertising it, not to add it
+/// to the exemption list.
+struct RibbonRung: Sendable {
+    /// Where the rung leaves the backbone: C1', the sugar atom the base is
+    /// bonded to.
+    var anchor: SIMD3<Float>
+    /// The glycosidic nitrogen, N9 on a purine and N1 on a pyrimidine. The
+    /// ladder stick is drawn along `anchor`→`glycosidic`, which is a real
+    /// bond rather than a line to the middle of the ring.
+    var glycosidic: SIMD3<Float>
+    /// The ring's atoms, walked around the perimeter. Nine for a purine —
+    /// the outer edge of the fused bicycle, not either ring alone — and six
+    /// for a pyrimidine.
+    var ring: [SIMD3<Float>]
+    /// Centroid of `ring`.
+    var centre: SIMD3<Float>
+    /// Normal of the ring's best-fit plane.
+    var planeNormal: SIMD3<Float>
+    /// Half the plate's thickness.
+    var halfThickness: Float
+    var residueIndex: Int32
+
+    /// Distance from the centroid to the furthest ring atom.
+    var radius: Float {
+        ring.reduce(Float(0)) { max($0, simd_length($1 - centre)) }
+    }
 }
 
 public struct RibbonGeometry: Sendable {
@@ -44,6 +106,20 @@ public struct RibbonGeometry: Sendable {
     /// break, so the renderer draws separate ribbons rather than one that
     /// invents connectivity.
     public let segments: [Range<Int>]
+
+    /// The base ladder. Empty for a protein, which has no bases.
+    let rungs: [RibbonRung]
+
+    public init(samples: [RibbonSample], segments: [Range<Int>]) {
+        self.init(samples: samples, segments: segments, rungs: [])
+    }
+
+    init(samples: [RibbonSample], segments: [Range<Int>],
+         rungs: [RibbonRung]) {
+        self.samples = samples
+        self.segments = segments
+        self.rungs = rungs
+    }
 
     public var isEmpty: Bool { samples.isEmpty }
 }
@@ -103,6 +179,109 @@ public enum RibbonBuilder {
     /// set can expose.
     public static let maximumPLeap: Float = 9.0
 
+    /// The ring perimeter of a purine: the outer edge of the fused bicycle,
+    /// not either ring on its own.
+    ///
+    /// **The order turns out NOT to matter, and I had written that it did.**
+    /// The comment here claimed the summed cross product would cancel to
+    /// nothing if the atoms were taken out of order. Scrambling this list and
+    /// running the suite says otherwise: every guard still passed. For points
+    /// that are already coplanar — which a base's ring atoms are — every cross
+    /// product lies along the true normal whatever order they are visited in,
+    /// so only the sign and the magnitude move, never the direction.
+    ///
+    /// What the fit IS sensitive to is being given the wrong atoms. Adding
+    /// C1' and O4' to the pyrimidine list, so the plane is fitted to the sugar
+    /// as well as the base, tilts it enough to fail the helix-axis check and
+    /// three others. That is the defect worth guarding, and the one the list
+    /// being a ring rather than a set does nothing to prevent.
+    static let purinePerimeter = ["N9", "C8", "N7", "C5", "C6",
+                                  "N1", "C2", "N3", "C4"]
+
+    static let pyrimidinePerimeter = ["N1", "C2", "N3", "C4", "C5", "C6"]
+
+    /// How far past the outermost ring atom the slab's edge sits.
+    ///
+    /// A quarter of a C–C bond, so the plate's edge clears the outermost ring
+    /// atom without slicing through it and without claiming area the ring does
+    /// not occupy.
+    static let slabMargin: Float = 0.35
+
+    /// Half-thickness of a base plate. A base is flat; drawing it thick makes
+    /// a stack of them read as a solid column and hides the 3.4 Å rise.
+    static let slabHalfThickness: Float = 0.20
+
+    /// Radius of the stick joining the sugar to the base.
+    /// PyMOL's `cartoon_ladder_radius` is 0.25.
+    static let rungHalfWidth: Float = 0.25
+
+    /// Fits a slab to each nucleotide's base.
+    ///
+    /// Returns an empty array for a protein, so a caller never has to ask
+    /// which polymer it is holding.
+    static func ladder(_ s: Structure,
+                       residues onlyResidues: Set<Int>? = nil)
+        -> [RibbonRung] {
+        var out: [RibbonRung] = []
+        for (i, r) in s.residues.enumerated() {
+            guard r.isObserved else { continue }
+            if let onlyResidues, !onlyResidues.contains(i) { continue }
+            var byName: [String: Int] = [:]
+            var hasCA = false
+            for a in r.atoms {
+                guard s.atoms.altLoc[a] == 0
+                        || s.atoms.altLoc[a] == UInt8(ascii: "A") else { continue }
+                let name = s.atomName(a)
+                if name == "CA" { hasCA = true }
+                byName[name.replacingOccurrences(of: "*", with: "'")] = a
+            }
+            // A residue with a Cα is an amino acid, whatever else it carries.
+            guard !hasCA, let c1 = byName["C1'"] else { continue }
+            let perimeter = byName["N9"] != nil
+                ? purinePerimeter : pyrimidinePerimeter
+            var ring: [SIMD3<Float>] = []
+            for name in perimeter {
+                guard let a = byName[name] else { continue }
+                ring.append(SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a]))
+            }
+            // Five atoms is the smallest ring worth fitting a plane to; fewer
+            // means the base is partly unmodelled, and a slab across a hole
+            // would draw atoms that are not there.
+            guard ring.count >= 5 else { continue }
+
+            let centre = ring.reduce(SIMD3<Float>.zero, +) / Float(ring.count)
+            var normal = SIMD3<Float>.zero
+            for k in ring.indices {
+                let a = ring[k] - centre
+                let b = ring[(k + 1) % ring.count] - centre
+                normal += simd_cross(a, b)
+            }
+            guard simd_length(normal) > 1e-6 else { continue }
+            normal = simd_normalize(normal)
+
+            let anchor = SIMD3(s.atoms.x[c1], s.atoms.y[c1], s.atoms.z[c1])
+            // The glycosidic nitrogen: the atom C1' is actually bonded to.
+            // Without it the stick would be drawn to the ring's centroid,
+            // which is not a bond and crosses the plate it is joining.
+            let glyName = byName["N9"] != nil ? "N9" : "N1"
+            guard let gly = byName[glyName] else { continue }
+            let glycosidic = SIMD3(s.atoms.x[gly], s.atoms.y[gly],
+                                   s.atoms.z[gly])
+
+            // The plate is grown very slightly outward from the centroid, so
+            // its edge clears the ring atoms rather than cutting through
+            // their centres. Any more and the fill stops being the ring.
+            let grown = ring.map { $0 + simd_normalize($0 - centre) * slabMargin }
+
+            out.append(RibbonRung(
+                anchor: anchor, glycosidic: glycosidic, ring: grown,
+                centre: centre, planeNormal: normal,
+                halfThickness: slabHalfThickness,
+                residueIndex: Int32(i)))
+        }
+        return out
+    }
+
     public static func build(_ s: Structure,
                              secondary: SecondaryStructure? = nil,
                              /// Trace only these residues.
@@ -129,6 +308,7 @@ public enum RibbonBuilder {
             var carbonyl: SIMD3<Float>?
             var kind: SecondaryStructureKind
             var residue: Int32
+            var isNucleic: Bool
         }
         var runs: [[Control]] = []
         var current: [Control] = []
@@ -196,7 +376,8 @@ public enum RibbonBuilder {
                 if simd_length(d) > 1e-5 { carbonyl = simd_normalize(d) }
             }
             current.append(Control(ca: caPos, carbonyl: carbonyl,
-                                   kind: ss.kind(i), residue: Int32(i)))
+                                   kind: ss.kind(i), residue: Int32(i),
+                                   isNucleic: isNucleic))
             previous = (i, r.chainIndex, seq)
         }
         if !current.isEmpty { runs.append(current) }
@@ -441,7 +622,8 @@ public enum RibbonBuilder {
                         position: position, tangent: tangent, normal: normal,
                         binormal: binormal, kind: kind,
                         residueIndex: control(i).residue,
-                        runFraction: fractions[i]))
+                        runFraction: fractions[i],
+                        isNucleic: control(i).isNucleic))
                 }
             }
             // Close on the final control point so the ribbon reaches the last
@@ -451,11 +633,13 @@ public enum RibbonBuilder {
                     position: last.ca, tangent: previousSample.tangent,
                     normal: previousSample.normal, binormal: previousSample.binormal,
                     kind: last.kind, residueIndex: last.residue,
-                    runFraction: fractions[run.count - 1]))
+                    runFraction: fractions[run.count - 1],
+                    isNucleic: last.isNucleic))
             }
             segments.append(start..<samples.count)
         }
-        return RibbonGeometry(samples: samples, segments: segments)
+        return RibbonGeometry(samples: samples, segments: segments,
+                              rungs: ladder(s, residues: onlyResidues))
     }
 
     /// Catmull–Rom INTERPOLATES its control points, which is why it is used
@@ -582,9 +766,18 @@ public enum RibbonBuilder {
 /// Ribbon cross-section per style and secondary structure (`STYLE.md` §2).
 public enum RibbonProfile {
     /// Half-width across the ribbon, and half-thickness through it, in Å.
-    public static func dimensions(style: Style, kind: SecondaryStructureKind)
+    public static func dimensions(style: Style, kind: SecondaryStructureKind,
+                                  nucleic: Bool = false)
         -> (halfWidth: Float, halfThickness: Float) {
-        switch style {
+        // A NUCLEIC BACKBONE IS A TUBE, AND A FATTER ONE THAN A PROTEIN LOOP.
+        //
+        // PyMOL's `cartoon_tube_radius` is 0.5 and its `cartoon_loop_radius`
+        // is 0.2. DSSP assigns every nucleotide `coil`, so a duplex fell
+        // through to the loop case and was drawn at 0.2 — a thread, two and a
+        // half times too thin, which is what made 1BNA read as two bent wires
+        // with cards floating between them.
+        if nucleic, style == .cartoon || style == .ribbon { return (0.5, 0.5) }
+        return switch style {
         case .cartoon:
             // A cartoon distinguishes the three by SHAPE, which is the whole
             // reason it is the default: helix as a broad flat coil, strand as
@@ -636,8 +829,13 @@ public enum RibbonProfile {
     /// a polish setting; it is part of the shape vocabulary, alongside the
     /// width and thickness just above.
     public static func profileExponent(style: Style,
-                                       kind: SecondaryStructureKind) -> Float {
-        switch style {
+                                       kind: SecondaryStructureKind,
+                                       nucleic: Bool = false) -> Float {
+        // Round, because a nucleic backbone is a tube and has no flat face to
+        // orient. e = 2 is a true ellipse; with equal width and thickness,
+        // a circle.
+        if nucleic, style == .cartoon || style == .ribbon { return 2 }
+        return switch style {
         case .cartoon:
             switch kind {
             // A helix and a strand read as flat ribbons with rounded edges.

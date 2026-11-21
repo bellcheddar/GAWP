@@ -1305,10 +1305,28 @@ struct CanvasWorkspace: View {
             // correction the export path needed, for the same reason: a
             // protein is not a cube and half the diagonal over-pads it.
             var r2: Float = 0
+            var points: [SIMD3<Float>] = []
+            points.reserveCapacity(attrs.atomCount)
             for v in attrs.positionRadius {
-                let d = SIMD3(v.x, v.y, v.z) - centre
-                r2 = max(r2, simd_length_squared(d))
+                let p = SIMD3(v.x, v.y, v.z)
+                r2 = max(r2, simd_length_squared(p - centre))
+                points.append(p)
             }
+            // ORIENTED ON LOAD, and only on load.
+            //
+            // `Camera.orient` was called from the one-shot `render` command
+            // and nowhere else, so a structure opened in the app sat at
+            // whatever orientation it was deposited in — 1BNA facing the
+            // camera down its own helix axis.
+            //
+            // On LOAD and not on every `apply`, because `apply` runs for each
+            // statement the user types and re-orienting there would snap the
+            // camera back every time, undoing an orbit they had just made by
+            // hand. §1 exempts the camera from "no state change without a
+            // script line" precisely because orbiting does not change the
+            // figure; that exemption cuts both ways, and an orbit is theirs
+            // to keep.
+            camera.orient(points)
             camera.frame(centre: centre, radius: max(r2.squareRoot(), 1))
         }
 

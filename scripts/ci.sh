@@ -249,6 +249,23 @@ echo "── nucleic ──"
   "show the nucleic acid as cartoon in deep blue" > /tmp/gawp-ci-dna.log 2>&1
 grep -q "2 segments" /tmp/gawp-ci-dna.log \
   || { echo "the DNA duplex did not build two backbone ribbons"; exit 1; }
+# THE BASES, NOT JUST THE BACKBONE. "2 segments" passed all day while the
+# duplex drew as two bare wires with nothing between them — a backbone trace
+# is not a nucleic-acid cartoon, and the check that was here could not tell
+# the difference. 1BNA is CGCGAATTCGCG twice: 12 purines, 12 pyrimidines.
+cat > /tmp/gawp-ci-dna.gawp <<'DNA'
+load "fixtures/cif/1bna.cif"
+hide water
+show the nucleic acid as cartoon
+colour by chain
+DNA
+./.build/release/gawp-cli run /tmp/gawp-ci-dna.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-dna2.png \
+  > /tmp/gawp-ci-dna2.log 2>&1
+grep -q "ladder    24 bases filled (12 purine, 12 pyrimidine)" \
+  /tmp/gawp-ci-dna2.log \
+  || { echo "the duplex drew no base ladder:";
+       grep -E "^(cartoon|ladder)" /tmp/gawp-ci-dna2.log; exit 1; }
 # MULTI-MODEL. Every other fixture has one model, which is why modelNumber sat
 # unused since Phase 1 and DSSP happily formed hydrogen bonds between models.
 echo "── ensemble ──"
@@ -398,6 +415,39 @@ SCRIPT
   || { echo "PDF export failed"; exit 1; }
 grep -q "entirely vector" /tmp/gawp-ci-vec.log \
   || { echo "a cartoon-only figure still carried a raster layer"; exit 1; }
+# THE PDF MUST DRAW THE STYLE THE SCRIPT ASKED FOR, and the bases with it.
+#
+# The exporter called `VectorExport.facets` without a `style:` argument and
+# took the `.cartoon` default, so `as trace` rasterised as a 0.15 A thread and
+# PRINTED as a full cartoon ribbon — 3364 facets either way, measured. A
+# figure whose vector and raster forms disagree is worse than one that only
+# rasterises, which is the exporter's own stated rule.
+#
+# The duplex is the sharpest version of the same question: cartoon carries the
+# base ladder and trace must not, so the two counts have to differ.
+vec_facets() {
+  ./.build/release/gawp-cli run "$1" --export nature-single-column \
+    --out "$2" 2>&1 | grep -oE 'vector: [0-9]+ cartoon facets' \
+    | grep -oE '[0-9]+'
+}
+cat > /tmp/gawp-ci-vec-dna.gawp <<'SCRIPT'
+load "fixtures/cif/1bna.cif"
+hide water
+show the nucleic acid as cartoon
+colour by chain
+SCRIPT
+sed 's/as cartoon/as trace/' /tmp/gawp-ci-vec-dna.gawp \
+  > /tmp/gawp-ci-vec-dna-trace.gawp
+cart=$(vec_facets /tmp/gawp-ci-vec-dna.gawp /tmp/gawp-ci-vec-dna.pdf)
+trac=$(vec_facets /tmp/gawp-ci-vec-dna-trace.gawp /tmp/gawp-ci-vec-dna-trace.pdf)
+if [ -z "$cart" ] || [ -z "$trac" ]; then
+  echo "the duplex produced no vector facet count"; exit 1
+fi
+if [ "$cart" -le "$trac" ]; then
+  echo "the PDF ignores the polymer style: cartoon $cart facets, trace $trac"
+  exit 1
+fi
+echo "vector    duplex cartoon $cart facets, trace $trac — the ladder is in the PDF"
 python3 - <<'PYEOF' || exit 1
 import re, sys, zlib
 d = open('/tmp/gawp-ci-vec.pdf','rb').read()

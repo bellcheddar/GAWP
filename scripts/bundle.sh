@@ -172,9 +172,66 @@ xattr -cr "$APP" 2>/dev/null || true
 # Developer account, which is Marc's to set up — see BUILD.md §6 condition 5.
 IDENTITY="${GAWP_SIGN_IDENTITY:--}"
 ENT="resources/GAWP.entitlements"
-if codesign --force --options runtime --entitlements "$ENT" \
-            --sign "$IDENTITY" "$APP" 2>/dev/null; then
-  if codesign --verify --strict "$APP" 2>/dev/null; then
+
+# A SIGNED SANDBOXED APP MUST BE LAUNCHED THROUGH LaunchServices.
+#
+# Measured: with a Developer ID, running the binary directly hangs forever in
+# `_libsecinit_appsandbox` waiting on `secinitd` to create its container —
+# sampled, and the stack ends in `_xpc_pipe_mach_msg`. `open build/GAWP.app`
+# starts it fine. Ad-hoc signing does not enforce the container, which is why
+# every local build has run from the command line until now.
+#
+# So the two builds are for two purposes and CI keeps the ad-hoc one:
+#
+#   ./scripts/bundle.sh                      ad-hoc; runs from a terminal;
+#                                            what `--frametest` needs
+#   GAWP_SIGN_IDENTITY=… ./scripts/bundle.sh Developer ID; for distribution;
+#                                            launch with `open`
+#
+# A REAL IDENTITY CANNOT SIGN INSIDE iCloud DRIVE.
+#
+# This repository lives under ~/Documents, which is iCloud-synced, and iCloud
+# stamps every item with `com.apple.fileprovider.fpfs#P` and
+# `com.apple.FinderInfo`. `codesign` refuses them outright:
+#
+#     build/GAWP.app: resource fork, Finder information, or similar
+#                     detritus not allowed
+#
+# `xattr -cr` does not help — measured: the attributes are back before the
+# next command runs, because the File Provider re-applies them. Ad-hoc signing
+# tolerates them, which is why every local build has worked and why this only
+# appeared the first time a Developer ID was used.
+#
+# So a real identity signs in a staging copy outside the synced tree and the
+# signed bundle is copied back. The signature survives the copy — verified
+# strict afterwards, in place.
+if [ "$IDENTITY" != "-" ]; then
+  STAGE="${TMPDIR:-/tmp}/gawp-codesign.$$"
+  rm -rf "$STAGE"; mkdir -p "$STAGE"
+  cp -R "$APP" "$STAGE/" || exit 1
+  xattr -cr "$STAGE/$(basename "$APP")" 2>/dev/null || true
+  if ! codesign --force --options runtime --entitlements "$ENT" \
+                --sign "$IDENTITY" "$STAGE/$(basename "$APP")"; then
+    echo "error: signing with '$IDENTITY' failed" >&2
+    rm -rf "$STAGE"
+    exit 1
+  fi
+  rm -rf "$APP"
+  cp -R "$STAGE/$(basename "$APP")" "$APP" || exit 1
+  rm -rf "$STAGE"
+fi
+
+# ERRORS ARE NOT SWALLOWED. This read `codesign … 2>/dev/null` and carried on,
+# so a failed signature produced an UNSIGNED app and no message — the silent
+# failure this project refuses, in the step whose whole job is to make the
+# app trustworthy.
+if [ "$IDENTITY" = "-" ]; then
+  codesign --force --options runtime --entitlements "$ENT" \
+           --sign "$IDENTITY" "$APP" 2>/dev/null || {
+    echo "error: ad-hoc signing failed" >&2; exit 1; }
+fi
+if codesign --verify --strict "$APP" 2>/dev/null; then
+  if true; then
     if [ "$IDENTITY" = "-" ]; then
       echo "signed (ad-hoc, sandboxed, hardened runtime) and verified"
     else

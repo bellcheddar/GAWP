@@ -880,6 +880,10 @@ func executeScript(_ script: Script, to outPath: String,
                                         peers: peerSet(members, alignments: alignments),
                                         notify: { print($0) })
     var camera = Camera(isOrthographic: true)
+    // ORIENT BEFORE FRAMING. The extent a camera must cover does not depend
+    // on the direction it looks from; reading it the other way round would be
+    // a trap to leave for later.
+    camera.orient(state.visiblePoints)
     camera.frame(centre: state.centre, radius: state.radius)
 
     // `look at ATP` — GRAMMAR.md §12.1's WORKED EXAMPLE, which did nothing.
@@ -1534,6 +1538,9 @@ func executeScript(_ script: Script, to outPath: String,
             facets = VectorExport.facets(
                 geo, viewProjection: camera.viewProjection(aspect: aspect),
                 view: camera.viewMatrix,
+                // THE STYLE THE SCENE ACTUALLY BUILT. Omitting this took the
+                // `.cartoon` default, so a trace printed as a cartoon.
+                style: state.ribbonStyle,
                 colourFor: { residue in
                     let r = Int(residue)
                     let slot = r >= 0 && r < indices.count ? indices[r] : 0
