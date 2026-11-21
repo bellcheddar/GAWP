@@ -804,9 +804,32 @@ narrowed it to:
 
    **The three committed GAWP figures predate all of it** and should not be
    read as current. `g4_gawp_1ubq_cartoon.png` shows the tube-everywhere,
-   no-arrows ribbon that drew the original verdict. Re-running the pairs is
-   the remaining work on this item, and it is now worth doing rather than
-   cosmetic.
+   no-arrows ribbon that drew the original verdict.
+
+   **Re-run, 2026-11-20.** The same three scenes at the same preset, committed
+   beside the originals rather than over them — the originals are the evidence
+   of what was judged, and overwriting them would delete the thing this item
+   is measured against:
+
+   | scene | then | now |
+   |---|---|---|
+   | 1UBQ cartoon | `g4_gawp_1ubq_cartoon.png` | `g4_gawp_1ubq_cartoon_v11.png` |
+   | 1ATP spheres | `g4_gawp_1atp_spheres.png` | `g4_gawp_1atp_spheres_v11.png` |
+   | 1UBQ surface | `g4_gawp_1ubq_surface.png` | `g4_gawp_1ubq_surface_v11.png` |
+
+   PyMOL's side is unchanged and still committed, so each pair reads as a
+   pair. Also `g4_1bna_duplex_ladder.png`, which has no PyMOL counterpart yet
+   and is the nucleic-acid work rather than this item.
+
+   **What changed between the two columns:** a superellipse section instead of
+   four corners, PyMOL's own dimensions, circular-arc interpolation instead of
+   Catmull–Rom, implicit-gradient normals, a camera that orients, and framing
+   on the screen extents instead of a bounding sphere. The last of those is
+   most of the visible difference in scale.
+
+   **What has NOT changed is who decides.** "Stands next to PyMOL's without
+   apology" is Marc's judgement and no test can make it. The pairs are ready
+   to look at.
 
 7. **Monochrome must stop being the default — added 2026-11-20.** Measured
    first, because it is narrower than it sounds:

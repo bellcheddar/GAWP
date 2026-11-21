@@ -655,6 +655,51 @@ struct ShellView: View {
         self.structure = structure
         ribbon = Self.ribbon(for: structure)
         ribbonChain = structure.chains.first?.authAsymID ?? "A"
+        applyLoadDefaults(for: structure)
+    }
+
+    /// The opening look, emitted as script lines like any other statement.
+    ///
+    /// **The app opened every structure as uncoloured spheres.** `load` set
+    /// the badge, the ribbon and the viewport and stopped; `Defaults.scriptLines`
+    /// — the lines that decide cartoon-or-spheres, by-chain-or-rainbow, and
+    /// that print as `default   colour the protein by rainbow` in the CLI —
+    /// had exactly one caller, `gawp-cli`'s script runner. So the SAME file
+    /// opened two ways gave two different figures, and the one a user actually
+    /// double-clicks gave the worse of them: a ball of grey spheres, from the
+    /// tool whose argument is that a cartoon coloured by chain is what you
+    /// want to see first.
+    ///
+    /// THROUGH THE COMMAND LAYER, not straight into the scene. §1 allows no
+    /// state change without a script line, and these are not an exception to
+    /// that rule — they are the reason the rule is survivable, because a
+    /// default that writes itself into the script is a default the author can
+    /// read, edit, delete and regenerate from. A default applied behind the
+    /// script would be precisely the silent state change §1 forbids.
+    private func applyLoadDefaults(for s: Structure) {
+        for line in Defaults.scriptLines(
+            chainCount: LoadDefaults.polymerChainCount(s),
+            isPredicted: LoadDefaults.looksPredicted(s),
+            subject: LoadDefaults.polymerSubject(s)) {
+            let echo = CommandLayer.compile(line)
+            guard let card = try? CommandLayer.run(echo, on: &scene) else {
+                continue
+            }
+            cards.append(card)
+            for l in echo.lines {
+                guard let parsed = try? Canon.parse(l) else { continue }
+                _ = script.append(parsed)
+            }
+            // SAID OUT LOUD, exactly as `gawp-cli` says it.
+            //
+            // Not decoration: it is how `--frametest` can be checked for
+            // having applied the defaults at all. The version before this
+            // applied them and the only difference visible from outside was
+            // the GPU time per frame, which is evidence of something but not
+            // of what.
+            FileHandle.standardError.write(Data("default   \(line)\n".utf8))
+        }
+        contents.scriptStatementCount = scene.scene.statementCount
     }
 
     /// Finds a structure by path or by accession.

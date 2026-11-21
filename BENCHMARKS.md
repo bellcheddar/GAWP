@@ -13420,6 +13420,38 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### The app opened every structure as uncoloured spheres
+
+Found by asking the demo question — *does the thing a user double-clicks
+actually work?* — rather than by a test.
+
+`Defaults.scriptLines` decides cartoon-or-spheres, by-chain-or-rainbow, and
+which polymer the defaults name. The CLI prints its output as
+`default   colour the protein by rainbow` on every load. It had **one caller**:
+`gawp-cli`'s script runner. The app's `loadStructure` set the badge, the
+sequence ribbon and the viewport and stopped there, so the same file opened two
+ways gave two different figures — and the route a user actually takes gave the
+worse of them, a ball of grey spheres, from the tool whose whole argument is
+that a cartoon coloured by chain is what you want to see first.
+
+Fourth instance today of the same shape: `use`, `look at`, `Camera.orient`,
+and now this. The pattern is not broken code. It is **correct code wired into
+one path and not the others**, and GAWP has three paths to the same picture.
+
+**Applied through the command layer, not into the scene.** §1 allows no state
+change without a script line, and a default is not an exception to that — it is
+the reason the rule is survivable, because a default that writes itself into
+the script is one the author can read, edit, delete and regenerate from. The
+app now emits them as cards and prints them exactly as the CLI does, which is
+also what makes the CI check possible: the version before this applied the
+defaults correctly and the only externally visible difference was GPU time per
+frame, which is evidence of something but not of what.
+
+Checked on the DUPLEX rather than on a protein, because `the protein` selects
+nothing in B-DNA and a default naming the wrong polymer is the failure that
+hides best. Proved failable by commenting out the call: *"the app opened 1bna
+without its defaults"*.
+
 ### Framing fitted a sphere to a molecule, and a molecule is not one
 
 With the camera finally orienting, the next fault was visible immediately:

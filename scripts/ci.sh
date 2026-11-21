@@ -186,6 +186,27 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   ( cd / && frame_check outside \
       "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" --open 1ubq \
       --frametest 2 )
+  # THE APP AND THE CLI MUST OPEN A FILE THE SAME WAY.
+  #
+  # `Defaults.scriptLines` decides cartoon-or-spheres and by-chain-or-rainbow,
+  # and had ONE caller: `gawp-cli`'s script runner. So the same file opened two
+  # ways gave two different figures, and the route a user actually takes —
+  # double-clicking — gave the worse of them: uncoloured spheres, from a tool
+  # whose argument is that a cartoon is what you want to see first.
+  #
+  # Checked on the DUPLEX, because `the protein` selects nothing in B-DNA and
+  # a default naming the wrong polymer is the failure that hides best.
+  echo "── app defaults ──"
+  timeout 60 ./build/GAWP.app/Contents/MacOS/GAWP --open 1bna --frametest 2 \
+    > /tmp/gawp-ci-appdef.log 2>&1 || true
+  for want in "show the nucleic acid as cartoon" \
+              "colour the nucleic acid by chain"; do
+    grep -q "default   $want" /tmp/gawp-ci-appdef.log || {
+      echo "the app opened 1bna without its defaults: missing '$want'"
+      grep -E "^default" /tmp/gawp-ci-appdef.log || echo "  (no default lines)"
+      exit 1; }
+  done
+  echo "defaults  the app opens a duplex as the CLI does"
 else
   echo "── frames ── skipped: no window server (needs an Aqua session)"
 fi
