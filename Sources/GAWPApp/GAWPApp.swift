@@ -2551,7 +2551,31 @@ struct ProvenanceOverlay: View {
 struct EmptyCanvasHint: View {
     let theme: Theme
 
+    /// The structures shipped inside the bundle, counted rather than stated.
+    ///
+    /// **A new user with no PDB file to hand was stuck on this screen.** The
+    /// app ships every committed fixture in `Resources/fixtures`, reachable
+    /// by typing `load 1ubq` — and nothing anywhere said so, so the only
+    /// routes in were a file the user already had or a trip into the app
+    /// bundle through the open panel. That is the first screen of a tool
+    /// being a dead end for the person most likely to be looking at it.
+    ///
+    /// COUNTED, because the alternative is a number in a string that drifts
+    /// the moment a fixture is added or dropped — the scale bar's mistake in
+    /// a different costume. A build with none says nothing rather than
+    /// offering something that is not there.
+    static var bundledSamples: [String] {
+        guard let res = Bundle.main.resourceURL else { return [] }
+        let dir = res.appendingPathComponent("fixtures/cif")
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "cif" }
+            .map { $0.deletingPathExtension().lastPathComponent }
+            .sorted()
+    }
+
     var body: some View {
+        let samples = Self.bundledSamples
         VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
             Text("Drop a structure here")
                 .font(.system(size: CGFloat(TypeScale.size(.title))))
@@ -2563,6 +2587,13 @@ struct EmptyCanvasHint: View {
                 .font(.system(size: CGFloat(TypeScale.size(.caption)),
                               design: .monospaced))
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
+            if let first = samples.first {
+                Text("\(samples.count) structures are built in — "
+                     + "⌘K, then `load \(first)`")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .padding(.top, CGFloat(IconMetrics.gridUnit))
+            }
         }
         .padding(CGFloat(IconMetrics.gridUnit * 4))
         // No border and no card. A dashed drop-zone rectangle is the kind of

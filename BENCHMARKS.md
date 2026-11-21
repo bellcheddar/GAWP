@@ -13420,6 +13420,31 @@ worst is **0.959** and nothing frays, so the allowance was protecting a failure
 that does not happen while leaving room for one that does — the sugar-contaminated
 fit passed at 0.8 and fails at 0.93.
 
+### The first screen was a dead end
+
+```
+Drop a structure here
+or press ⌘O
+.cif · .mmcif · .pdb
+```
+
+The app ships every committed fixture in `Resources/fixtures` and `load 1ubq`
+opens one. Nothing anywhere said so. A new user with no PDB file to hand had
+two routes in: a file they already had, or a trip into the app bundle through
+the open panel. **That is the first screen of the tool being a dead end for
+exactly the person most likely to be looking at it** — which is the whole
+population of a testing build.
+
+Not found by a spec or a test. Found by asking what someone sees when they
+double-click the thing, which is also how the load defaults, the tool rail and
+the scale bar turned up.
+
+The count and the example name are read from the bundle at display time. A
+number written into the string would drift the moment a fixture is added or
+dropped — the scale bar's mistake in a different costume, one day later — and
+a build that ships none says nothing rather than offering something that is
+not there.
+
 ### The glass inspector never became visible
 
 §2: *"Transient glass inspector, top right: appears on selection, follows what
