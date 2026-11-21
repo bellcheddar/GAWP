@@ -402,10 +402,43 @@ DNA
 ./.build/release/gawp-cli run /tmp/gawp-ci-dna.gawp \
   --export nature-single-column --out /tmp/gawp-ci-dna2.png \
   > /tmp/gawp-ci-dna2.log 2>&1
-grep -q "ladder    24 bases filled (12 purine, 12 pyrimidine)" \
+grep -q "ladder    24 bases as filled rings + 24 ribose (12 purine, 12 pyrimidine)" \
   /tmp/gawp-ci-dna2.log \
   || { echo "the duplex drew no base ladder:";
        grep -E "^(cartoon|ladder)" /tmp/gawp-ci-dna2.log; exit 1; }
+# AND EVERY RUNG REACHES THE STRAND. Marc: "Nucleic acid bases should be
+# connected to the strands." They were not — the only stick drawn was
+# C1'->N9, whose two ends are both off the phosphate path the tube follows,
+# so each base floated beside its strand. The renderer measures the widest
+# distance from a rung's start to the drawn path and prints it; anything but
+# zero means the attachment pass stopped working.
+grep -q "joined to the strand, widest gap 0.000 Å" /tmp/gawp-ci-dna2.log \
+  || { echo "a base ladder rung does not reach its backbone:";
+       grep -E "^ladder" /tmp/gawp-ci-dna2.log; exit 1; }
+# THE FOUR BASE OPTIONS ARE FOUR PICTURES, through the script path that the
+# app and the CLI share. A decoration that parses, maps to a case and then
+# draws the default is this repository's commonest defect.
+for pair in "filled bases|as filled rings" "base blocks|as blocks" \
+            "a base ladder|as rungs"; do
+  opt="${pair%%|*}"; want="${pair##*|}"
+  sed "s/as cartoon/as cartoon with $opt/" /tmp/gawp-ci-dna.gawp \
+    > /tmp/gawp-ci-dna-opt.gawp
+  ./.build/release/gawp-cli run /tmp/gawp-ci-dna-opt.gawp \
+    --export nature-single-column --out /tmp/gawp-ci-dna-opt.png \
+    > /tmp/gawp-ci-dna-opt.log 2>&1
+  grep -q "ladder    24 bases $want" /tmp/gawp-ci-dna-opt.log || {
+    echo "\`with $opt\` did not reach the figure:"
+    grep -E "^(ladder|decoration)" /tmp/gawp-ci-dna-opt.log; exit 1; }
+done
+sed "s/as cartoon/as cartoon without bases/" /tmp/gawp-ci-dna.gawp \
+  > /tmp/gawp-ci-dna-opt.gawp
+./.build/release/gawp-cli run /tmp/gawp-ci-dna-opt.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-dna-opt.png \
+  > /tmp/gawp-ci-dna-opt.log 2>&1
+grep -q "^ladder" /tmp/gawp-ci-dna-opt.log && {
+  echo "\`without bases\` still drew a ladder:"
+  grep -E "^ladder" /tmp/gawp-ci-dna-opt.log; exit 1; }
+echo "bases     four options, four figures — filled, blocks, rungs, none"
 # MULTI-MODEL. Every other fixture has one model, which is why modelNumber sat
 # unused since Phase 1 and DSSP happily formed hydrogen bonds between models.
 echo "── ensemble ──"
@@ -588,6 +621,18 @@ if [ "$cart" -le "$trac" ]; then
   exit 1
 fi
 echo "vector    duplex cartoon $cart facets, trace $trac — the ladder is in the PDF"
+# AND THE PDF FOLLOWS THE BASE OPTION, not only the style word. The exporter
+# took a `.cartoon` default once and printed a trace as a full ribbon; a
+# `with base blocks` figure that printed as filled rings would be that bug
+# one field later, in the format a journal actually receives.
+sed 's/as cartoon/as cartoon with base blocks/' /tmp/gawp-ci-vec-dna.gawp \
+  > /tmp/gawp-ci-vec-dna-blocks.gawp
+blok=$(vec_facets /tmp/gawp-ci-vec-dna-blocks.gawp /tmp/gawp-ci-vec-dna-blocks.pdf)
+if [ -z "$blok" ] || [ "$blok" -ge "$cart" ] || [ "$blok" -le "$trac" ]; then
+  echo "the PDF ignores the base option: filled $cart, blocks $blok, trace $trac"
+  exit 1
+fi
+echo "vector    blocks $blok facets — between a trace and filled rings"
 python3 - <<'PYEOF' || exit 1
 import re, sys, zlib
 d = open('/tmp/gawp-ci-vec.pdf','rb').read()

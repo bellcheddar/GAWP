@@ -72,7 +72,40 @@ with yellow carbons          with outlines            with 2 Å carve
 with hydrogens               with shadows             with a 1.4 Å probe
 60% transparent              with ambient occlusion   with sidechains
 with labels                  with flat sheets         without arrows
+with filled bases            with base blocks         with a base ladder
+without bases
 ```
+
+### The nucleic-acid base options
+
+A cartoon of a duplex has to say what a base looks like, and all three
+reference packages make that a setting rather than a shape. GAWP's four are
+theirs, under plain-English names:
+
+| GAWP | PyMOL | ChimeraX | Mol\* |
+|------|-------|----------|------|
+| `with filled bases` *(default)* | `cartoon_ring_mode 3`, `cartoon_ring_finder 1` | `nucleotides fill` | `nucleotide-ring` |
+| `with base blocks` | — | `nucleotides slab shape box` | `nucleotide-block` |
+| `with a base ladder` | `cartoon_ring_mode 0`, `cartoon_ladder_mode 1` | `nucleotides ladder` | — |
+| `without bases` | both modes `0` | `nucleotides atoms` | — |
+
+`as tube`, `as worm` and `as trace` draw no bases at all, whatever is asked:
+a trace is a claim about where the backbone runs and nothing else.
+
+**All three join the base to the backbone, and none of them joins it at C1'.**
+PyMOL's rung starts on the phosphate-to-phosphate line; Mol\*'s
+`nucleotide-block-mesh` and `nucleotide-ring-mesh` both run a cylinder from the
+base's own N9 (purine) or N1 (pyrimidine) to the residue's **trace atom**;
+ChimeraX attaches its rungs and stubs "at the C3' tether position". Three
+different points on the backbone, and not one of them is the sugar atom the
+base is bonded to.
+
+The numbers are theirs too, and they are small enough that getting them wrong
+is invisible in a figure: a filled ring is **0.125 Å thick** with a rim
+cylinder of radius **0.1875 Å** (`cartoon_ring_width`, halved by PyMOL's own
+code, and `ring_width * 3`); a block is **0.5 Å** thick (ChimeraX's
+`thickness`); a bare rung is **0.25 Å** in radius (`cartoon_ladder_radius`,
+which PyMOL overrides with the rim radius whenever a ring is filled).
 
 Two are load-bearing and painful today:
 
@@ -249,6 +282,8 @@ material    := matte | glossy | metallic | glass | waxy | clay | toon
 lighting    := "three point" | flat | rim | dramatic | "ambient only"
 decoration  := "with" (carbons | outlines | shadows | carve | probe
             |  hydrogens | sidechains | labels | arrows | …)
+            |  "with" ("filled bases" | "base blocks" | "a base ladder")
+            |  "without" (arrows | bases)
 verbs       += "use" style-sheet
 ```
 
@@ -292,3 +327,5 @@ the whole list**, because they fix published-figure errors rather than appearanc
 | 2026-11-20 | **`with shadows` applies, instead of naming a CLI flag.** §11's `decoration` production has listed `shadows` since the spec was written and the implementation answered it with *"shadows need the tier C path; use --trace"* — a decoration the grammar accepts, pointing at something the grammar cannot say. It now routes the figure through tier C, and refuses loudly for the styles tier C cannot draw rather than substituting spheres for a ribbon. The v1 decoration list in §12 is unchanged: this is v1.1's "everything needed to make a *beautiful* figure", alongside materials and lighting. |
 | 2026-11-20 | **`frosted` is the eighth material, and the grammar kept a second copy of the list.** molart ships `glass` and `frosted` as separate looks; GAWP had only the first, so a figure could be transparent-and-sharp and not transparent-and-soft. Transmission 0.45 against glass's 0.75, roughness 0.70, a sheen rather than a highlight — and not reachable by any combination of the other seven, which `MaterialVocabularyTests` asserts rather than assumes. Adding it exposed a duplication: `GAWPGrammar` sits below `GAWPStyle` and cannot import it, so `Vocab.materials` is a hand-written copy of `Material.allCases` — and it stayed at seven, leaving the material present in the renderer and `in frosted white` unparseable. The two lists are now compared in the one test target that imports both modules. |
 | 2026-11-20 | **`with hatching` is the first real stylisation stage, and it had to exist before any artist preset.** v1.1 scope item 5 estimated molart's fifteen painter styles as presets on existing machinery, from counting words in the source — and `posterise` is a boolean on the `toon` material while `hatch` is `HonestyTexture.hatched`, the texture for alternate conformations. There was no post-process stage at all. Hatching rather than a brush or swirl effect because it **cannot move anything**: it re-expresses luminance the renderer already computed, and an effect with nowhere to hide a lie is the cheapest guard against the beautiful-and-quietly-dishonest style this item exists to avoid. Line DENSITY carries the tone — the first version varied only stroke darkness and inked identical pixel counts at luma 200 and 140, which is a screen over the figure rather than hatching. Spacing is physical, scaling with dpi, or a 300 dpi figure hatches four times as finely as a screen-resolution one: the scale bar's mistake in another costume. Ink is the local colour darkened rather than black, so a figure coloured by chain stays coloured by chain and its legend still means something. `with outlines` is applied after, because an outline is the subject's edge and hatching drawn over it would break the line into dashes. |
+| 2026-11-21 | **`without arrows` is in §3's list and the grammar could not say it.** Three words into the decoration table and the parser answered *Expected end of statement, found "without"* — `without` was claimed only by the selection filter (`without hydrogens`, GRAMMAR.md §5.4). So `Decoration.withoutArrows` existed, was mapped in `Scene.decorations`, had a test asserting how it spells itself, and named a phrase nobody could type. It was worse than unwired: `RibbonMesh.build` took `arrows: Bool = true` and **all five of its call sites used the default**, so even a statement that could be said would have changed nothing. Both halves are fixed by one mechanism — `RibbonOptions`, a single value carried from the script to the mesh, so that a new cartoon option cannot be half-wired. The `without` ambiguity resolves exactly as `with` already does: the filter claims the word first, and the decoration takes it only when no filter wants it. |
+| 2026-11-21 | **The four nucleic-acid base options are decorations, not styles.** §2's set stays closed at fourteen. A base shape is not a representation of the polymer — it is a setting on the cartoon, which is how PyMOL (`cartoon_ring_mode`), ChimeraX (`nucleotides`) and Mol\* all factor it too. Adding `ladder` or `slab` as a fifteenth and sixteenth style would have reopened a set whose whole justification is that PyMOL's representations accumulated and overlap. |

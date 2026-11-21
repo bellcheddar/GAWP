@@ -14291,3 +14291,169 @@ full suite is green again, with the app still signed `app.gawp.viewer`,
 sandboxed, hardened runtime. Nothing in the build had to change — which is the
 other half of the finding: a red CI that is the machine's fault still has to be
 *proved* to be the machine's fault, and the proof was one daemon away.
+
+## 2026-11-21 — The bases were not attached to anything
+
+Marc: *"Nucleic acid bases should be connected to the strands, see how the
+other 3 packages do it and match the style options."*
+
+He was right, and the second clause is the one that mattered: I had already
+been told once this week to go and read PyMOL's source instead of guessing at
+helices, and had written down that **reading it first would have saved most of
+a day**. I had then drawn the nucleic ladder from first principles anyway.
+
+### What was wrong
+
+GAWP drew one stick per nucleotide, C1' → N9. That is a real glycosidic bond,
+the right length, between two atoms that are **both off the backbone path** —
+the tube is splined through phosphorus, and C1' is about 4 Å away from it. So
+every base hung beside its strand with a gap, and the figure read as plates
+scattered near a wire.
+
+`RepCartoon.cpp` does not start there:
+
+```c
+if(ring_mode) { scale3f(p5, 0.333333F, outer); scale3f(p3, 0.666667F, tmp); }
+else          { scale3f(p3, 0.5F, outer);      scale3f(p5, 0.5F, tmp); }
+add3f(tmp, outer, outer); v_outer = outer;
+subtract3f(bas, v_outer, axis);        /* -> N1 / N9 */
+```
+
+The rung starts at a point **on the phosphate-to-phosphate line**, which is the
+line the tube follows. The C1'→base stick PyMOL also draws is a *second*
+cylinder, drawn only when a ring is filled. **GAWP had been drawing the second
+one and not the first.** One missing cylinder, and it was the one that does the
+joining.
+
+### Two more things the source said that I had not guessed
+
+**The ribose is filled too.** `cartoon_ring_finder` defaults to 1, and its
+condition is a ring containing an atom named `C4` **or `C4'`** — so PyMOL fills
+the sugar as well as the base. ChimeraX says the same in words: `nucleotides
+fill` is documented as "filled rings (base and ribose)". Two of the three
+packages fill it, and it is not decoration: the ribose is the ring that
+physically bridges backbone and base. With it filled, the figure reads as
+tube → rung → pentagon → bond → base, a continuous object.
+
+**A filled ring is thin, and its body is a rim tube.** `cartoon_ring_width` is
+0.125 and `RepCartoon.cpp` halves it before use, so the slab is 0.125 Å thick —
+a third of the 0.40 GAWP was drawing. What makes it read as solid is ring mode
+3's rim: a cylinder along every ring edge at `ring_width * 3`, 0.1875 Å. The
+same line overrides `cartoon_ladder_radius` with that radius, so the rung and
+the rim are one thickness. That is why PyMOL's bases look attached rather than
+pinned on, and it is a setting rather than an opinion.
+
+### Matching the start point is necessary and not sufficient
+
+PyMOL's point is on the straight chord between two phosphates; the tube follows
+a spline through them. On a gentle duplex the chord is inside the 0.5 Å tube
+and the join looks perfect — which is exactly the kind of "fine on the fixture"
+that this repository has been bitten by all week. So the point is additionally
+projected onto the sampled path, the tube's own axis. The gap is then **zero by
+construction**, and the figure's report prints the widest gap it measured, so
+CI can check the claim instead of trusting it.
+
+### The style options
+
+All three packages make the base shape a setting, so GAWP does too — as
+decorations, because `STYLE.md` §2's style set is closed at fourteen and a base
+shape is not a representation of the polymer:
+
+| GAWP | PyMOL | ChimeraX | Mol\* |
+|---|---|---|---|
+| `with filled bases` *(default)* | `cartoon_ring_mode 3` + `ring_finder 1` | `nucleotides fill` | nucleotide ring |
+| `with base blocks` | — | `nucleotides slab shape box` | nucleotide block |
+| `with a base ladder` | `ring_mode 0` + `ladder_mode 1` | `nucleotides ladder` | — |
+| `without bases` | both modes `0` | `nucleotides atoms` | — |
+
+The rectangular block is the shape Marc called "terrible" in November. It is
+back **as an option and not as the only answer**, which is the distinction I got
+wrong the first time: squaring off a purine's notch is wrong when it is the only
+way to draw a base, and right when a figure wants a clean read at thumbnail
+size — which is why two of the three packages ship it.
+
+### Three decorations were parsed and none of them reached the mesh
+
+Chasing the wiring turned up the same defect twice more, in its purest form:
+
+- **`without arrows` is in `STYLE.md` §3's own list and the grammar could not
+  say it.** `show the protein as cartoon without arrows` answered *Expected end
+  of statement, found "without"* — the word was claimed only by the selection
+  filter. So `Decoration.withoutArrows` existed, was mapped in
+  `Scene.decorations`, had a test asserting how it spells itself, and named a
+  phrase nobody could type.
+- **Even if it could be typed, nothing read it.** `RibbonMesh.build` took
+  `arrows: Bool = true` and **all five call sites used the default**.
+- **`with flat sheets` printed "not applied in v1"**, which was false: sheets
+  are smoothed at 0.55 on every cartoon, as PyMOL's `cartoon_flat_sheets` is on
+  by default. It now says so.
+
+The fix is deliberately not another parameter beside `arrows:`. It is one
+`RibbonOptions` value carried from the script to the mesh, so a cartoon option
+either travels in it or does not exist. `flatSheets` is **not** a field on it:
+the decoration asks for what it already gets, §3 gives no `without flat sheets`
+to make it a real switch, and a field nothing reads is the dead weight the type
+exists to delete.
+
+### The `without` ambiguity, and the half of it I nearly shipped
+
+`without` now heads a decoration as well as a filter, resolved exactly as `with`
+already resolves it: the **filter claims the word first**, because selecting
+atoms is the older reading. My first version stopped there — and made
+`select sidechains without bananas` **parse**, a typo quietly becoming a
+modifier on the one verb with no `with` clause to catch it. The corpus test for
+`without hydrogens` caught it within a minute, because it had an assertion for
+precisely that: *"and the thing after it has to be an entity"*. Both branches
+now require what they name.
+
+### Found, not fixed
+
+**`hide residues from 5 to 24` does not restrict the cartoon.** The ribbon is
+built with `residues:` only when `restrictTo` or `excluding` is set; a plain
+`hide` sets atom visibility, which the ribbon no longer reads. So the duplex
+still reported 24 bases with 20 residues hidden, in either statement order. It
+is the same shape as the defect this day was about and it is two lines to
+change — but it changes what every existing figure draws, on a day whose CI is
+green for a different reason, so it is written down here rather than slipped in
+beside an unrelated fix.
+
+### Twelfth
+
+`+` inside `#expect`, again, while writing the rim-count assertion. The memory
+note's rule — write `let why = ` first, then the sentence — is correct and I
+reached for `+` before recalling it. The trigger is unchanged: a message that
+will not fit on one line.
+
+### Mol\* read last, and it settles the point
+
+The first three fetches of Mol\*'s source 404'd — wrong repository paths — and
+I wrote the comparison table from memory, which is a citation of something I
+had not read. Refetching the published package (`unpkg.com/molstar@4.9.0`)
+got the real files, and they make the finding unanimous:
+
+```js
+// nucleotide-block-mesh.js — idx5 is N9 for a purine, N1 for a pyrimidine
+c.invariantPosition(idx5, p5); c.invariantPosition(idx.trace, pt);
+addCylinder(builderState, p5, pt, 1, cylinderProps);
+```
+
+**Mol\* connects the base to `idx.trace` — the residue's backbone trace atom.**
+PyMOL connects it to a point interpolated between two phosphates. ChimeraX
+attaches "at the C3' tether position". Three packages, three different points
+on the backbone, and **not one of them starts at C1'**, which is what GAWP was
+doing. The one thing all three agree on is the other end: the glycosidic
+nitrogen, N9 or N1.
+
+Two more details worth keeping, since they are the numbers behind the options:
+
+- Mol\*'s block is a **fixed-size** box — width 4.5, height 4.5 for a purine
+  and 3.0 for a pyrimidine, oriented by N1→C4 against C2→C6 — where GAWP fits
+  the rectangle to the ring's own atoms. ChimeraX does the same thing with its
+  named `dimensions` sets. Fitting is the more honest of the two: a base that
+  is modelled unusually is drawn unusually rather than replaced by a standard
+  card, which is the same reason the filled ring uses the ring's own atoms.
+- Mol\*'s slab is `thicknessFactor * sizeFactor` either side of the plane,
+  0.2 at defaults, so 0.4 Å thick; its block depth is the same doubled, 0.4.
+  ChimeraX's slab is 0.5. PyMOL's filled ring is 0.125 with a rim tube. GAWP
+  uses PyMOL's pair for `filled` and ChimeraX's 0.5 for `blocks`, which brackets
+  Mol\*'s number rather than averaging the three into one nobody ships.

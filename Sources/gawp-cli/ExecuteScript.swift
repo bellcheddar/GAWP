@@ -1500,6 +1500,53 @@ func executeScript(_ script: Script, to outPath: String,
             why = "strand arrows are drawn by the cartoon itself"
         case "sidechains":
             why = "use `show sidechains … as sticks`, which draws them"
+        case "flat sheets":
+            // TRUE, where "not applied in v1" was not. Sheets are smoothed
+            // at 0.55 on every cartoon, which is PyMOL's own
+            // `cartoon_flat_sheets` being on by default.
+            why = "sheets are already flattened on every cartoon — smoothing "
+                + "0.55, as PyMOL's `cartoon_flat_sheets` is on by default"
+        case let w where Decoration(decorationWord: w) != nil:
+            // THESE ONES ARE DRAWN, so the line that used to say "not
+            // applied in v1" would now be the plausible wrong answer R2
+            // forbids — a true-sounding note that the figure contradicts.
+            // DOES IT APPLY TO THE STYLE THAT WAS ACTUALLY DRAWN?
+            //
+            // `Decoration.applies(to:)` and `inapplicableDecorations` have
+            // existed since Phase 2, with a doc comment promising a mismatch
+            // is "reported rather than dropped, so a statement that cannot
+            // mean what it says is caught" — and **nothing in `Sources`
+            // called either one**. Three tests asserted the answer and no
+            // user ever saw it. `show the protein as spheres with filled
+            // bases` is exactly a statement that cannot mean what it says.
+            //
+            // `state.ribbonStyle` is only meaningful when a ribbon was built:
+            // it defaults to `.cartoon`, so reading it for a figure drawn as
+            // spheres would report the style the figure does NOT have.
+            let decoration = Decoration(decorationWord: w)
+            if w.hasPrefix("without base") {
+                why = "no bases drawn — PyMOL's two zeroes, ChimeraX's "
+                    + "`nucleotides atoms`"
+            } else if let geo = state.ribbonGeometry {
+                let style = state.ribbonStyle
+                if let decoration, !decoration.applies(to: style) {
+                    why = "`\(decoration.describing)` applies to `as cartoon` "
+                        + "and `as ribbon`; this figure is drawn `as "
+                        + "\(style.rawValue)`, which draws no bases at all"
+                } else if geo.baseCount == 0 {
+                    why = "this structure has no nucleic acid, so there are "
+                        + "no bases to draw"
+                } else {
+                    why = "applied — the `ladder` line above says which "
+                        + "shape, how many bases, and the widest gap to the "
+                        + "strand"
+                }
+            } else if w.contains("base") || w.contains("ring fill") {
+                why = "this figure draws no cartoon, so it has no bases — a "
+                    + "base option applies to `as cartoon` and `as ribbon`"
+            } else {
+                why = "applied to the cartoon"
+            }
         case let w where w.hasSuffix("probe"):
             // NOT in §10's v1 list, and the reason matters: the probe radius
             // changes what the surface IS, not how it looks. 1.4 Å is water,
@@ -1513,7 +1560,10 @@ func executeScript(_ script: Script, to outPath: String,
         default:
             why = "not applied in v1"
         }
-        print("decoration with \(word): \(why)", to: &stdErr)
+        // `without arrows` IS the phrase; prefixing it with `with` printed
+        // "decoration with without bases", which is not a thing anyone said.
+        let phrase = word.hasPrefix("without ") ? word : "with \(word)"
+        print("decoration \(phrase): \(why)", to: &stdErr)
     }
 
     if let legend = state.legend {
@@ -1623,6 +1673,9 @@ func executeScript(_ script: Script, to outPath: String,
                 // THE STYLE THE SCENE ACTUALLY BUILT. Omitting this took the
                 // `.cartoon` default, so a trace printed as a cartoon.
                 style: state.ribbonStyle,
+                // AND THE OPTIONS IT BUILT WITH, for the same reason. The
+                // base shape is part of the drawing, not of the renderer.
+                options: state.ribbonOptions,
                 colourFor: { residue in
                     let r = Int(residue)
                     let slot = r >= 0 && r < indices.count ? indices[r] : 0

@@ -209,8 +209,8 @@ struct RibbonMeshTests {
         let ribbon = RibbonBuilder.build(s)
         let withArrows = try RibbonMesh()
         let without = try RibbonMesh()
-        #expect(try withArrows.build(ribbon, style: .cartoon, arrows: true))
-        #expect(try without.build(ribbon, style: .cartoon, arrows: false))
+        #expect(try withArrows.build(ribbon, style: .cartoon, options: RibbonOptions(arrows: true)))
+        #expect(try without.build(ribbon, style: .cartoon, options: RibbonOptions(arrows: false)))
         // Same topology either way — only the widths differ.
         #expect(withArrows.vertexCount == without.vertexCount)
         #expect(withArrows.indexCount == without.indexCount)

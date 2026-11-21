@@ -58,8 +58,9 @@ public enum VectorExport {
                        viewProjection: simd_float4x4,
                        view: simd_float4x4,
                        style: GAWPStyle.Style = .cartoon,
-                       arrows: Bool = true,
+                       options: RibbonOptions = RibbonOptions(),
                        colourFor: (Int32) -> SIMD3<Double>) -> [Facet] {
+        let arrows = options.arrows
         var out: [Facet] = []
         for segment in ribbon.segments where segment.count >= 2 {
             var previous: [SIMD3<Float>]?
@@ -94,10 +95,11 @@ public enum VectorExport {
         // as two bare wires — the exact figure the ladder was built to stop —
         // and it would do it silently, in the format a journal actually
         // receives.
-        if RibbonMesh.drawsLadder(style) {
+        if RibbonMesh.drawsLadder(style), options.bases != .hidden {
             for rung in ribbon.rungs {
                 let colour = colourFor(rung.residueIndex)
-                ladder(&out, rung, colour, viewProjection, view)
+                ladder(&out, rung, ribbon.attachment(rung, bases: options.bases),
+                       options.bases, colour, viewProjection, view)
             }
         }
 
@@ -108,43 +110,94 @@ public enum VectorExport {
         return out
     }
 
-    /// One base: the filled ring, its rim, and the glycosidic stick.
+    /// One nucleotide: the rung from the strand, and whatever fill the base
+    /// option asks for.
     ///
     /// The triangles are the same ones `RibbonMesh.appendPlate` and
-    /// `appendStick` emit, in the same winding, so a printed base and a
-    /// rendered one are the same polygon rather than two descriptions of it.
+    /// `appendStick` emit, in the same winding and the same ORDER, so a
+    /// printed base and a rendered one are the same polygon rather than two
+    /// descriptions of it. The order matters because this function and that
+    /// one are the two places a base exists, and the previous pair had
+    /// already drifted: the mesh grew a rim and the exporter kept flat quads.
     private static func ladder(_ out: inout [Facet], _ rung: RibbonRung,
+                               _ attachment: SIMD3<Float>,
+                               _ bases: BaseStyle,
                                _ colour: SIMD3<Double>,
                                _ vp: simd_float4x4, _ view: simd_float4x4) {
-        let n = rung.ring.count
+        // ① The rung, from the drawn strand to the glycosidic nitrogen.
+        stick(&out, attachment, rung.glycosidic, bases.rungRadius,
+              colour, vp, view)
+        guard bases.fillsRings else { return }
+        switch bases {
+        case .filled:
+            plate(&out, rung.base.ring, rung.base.centre,
+                  rung.base.planeNormal, bases.halfThickness,
+                  bases.rungRadius, colour, vp, view)
+            if let sugar = rung.sugar {
+                plate(&out, sugar.ring, sugar.centre, sugar.planeNormal,
+                      bases.halfThickness, bases.rungRadius, colour, vp, view)
+            }
+            // ② The glycosidic bond itself.
+            stick(&out, rung.anchor, rung.glycosidic, bases.rungRadius,
+                  colour, vp, view)
+        case .blocks:
+            plate(&out, rung.base.blockOutline(), rung.base.centre,
+                  rung.base.planeNormal, bases.halfThickness, 0,
+                  colour, vp, view)
+        case .ladder, .hidden:
+            break
+        }
+    }
+
+    /// A filled polygon with either a rim of tubes or a rim of quads, exactly
+    /// as `RibbonMesh.appendPlate` chooses between them.
+    private static func plate(_ out: inout [Facet],
+                              _ outline: [SIMD3<Float>],
+                              _ centre: SIMD3<Float>,
+                              _ planeNormal: SIMD3<Float>,
+                              _ halfThickness: Float, _ rim: Float,
+                              _ colour: SIMD3<Double>,
+                              _ vp: simd_float4x4, _ view: simd_float4x4) {
+        let n = outline.count
         guard n >= 3 else { return }
-        let up = rung.planeNormal * rung.halfThickness
+        let up = planeNormal * halfThickness
         for side in [Float(1), -1] {
             let face = up * side
             for k in 0..<n {
-                let a = rung.ring[k] + face
-                let b = rung.ring[(k + 1) % n] + face
+                let a = outline[k] + face
+                let b = outline[(k + 1) % n] + face
                 // The underside reverses so the winding cull keeps whichever
                 // face the camera is actually looking at.
                 if side > 0 {
-                    add(&out, rung.centre + face, a, b, nil, nil,
-                        colour, vp, view)
+                    add(&out, centre + face, a, b, nil, nil, colour, vp, view)
                 } else {
-                    add(&out, rung.centre + face, b, a, nil, nil,
-                        colour, vp, view)
+                    add(&out, centre + face, b, a, nil, nil, colour, vp, view)
                 }
             }
         }
+        if rim > 0 {
+            for k in 0..<n {
+                stick(&out, outline[k], outline[(k + 1) % n], rim,
+                      colour, vp, view)
+            }
+            return
+        }
         for k in 0..<n {
-            let a = rung.ring[k], b = rung.ring[(k + 1) % n]
+            let a = outline[k], b = outline[(k + 1) % n]
             add(&out, a + up, b + up, b - up, nil, nil, colour, vp, view)
             add(&out, a + up, b - up, a - up, nil, nil, colour, vp, view)
         }
+    }
 
-        // The stick, as a prism of the same number of sides the mesh uses.
-        let axis = rung.glycosidic - rung.anchor
+    /// A prism of the same number of sides the mesh uses.
+    private static func stick(_ out: inout [Facet],
+                              _ from: SIMD3<Float>, _ to: SIMD3<Float>,
+                              _ radius: Float,
+                              _ colour: SIMD3<Double>,
+                              _ vp: simd_float4x4, _ view: simd_float4x4) {
+        let axis = to - from
         let length = simd_length(axis)
-        guard length > 1e-4 else { return }
+        guard length > 1e-4, radius > 0 else { return }
         let t = axis / length
         let seed: SIMD3<Float> = abs(t.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
         let u = simd_normalize(simd_cross(t, seed))
@@ -153,12 +206,10 @@ public enum VectorExport {
         for k in 0..<sides {
             let th0 = 2 * Float.pi * Float(k) / Float(sides)
             let th1 = 2 * Float.pi * Float(k + 1) / Float(sides)
-            let d0 = (u * cos(th0) + v * sin(th0)) * RibbonBuilder.rungHalfWidth
-            let d1 = (u * cos(th1) + v * sin(th1)) * RibbonBuilder.rungHalfWidth
-            add(&out, rung.anchor + d0, rung.glycosidic + d0,
-                rung.glycosidic + d1, nil, nil, colour, vp, view)
-            add(&out, rung.anchor + d0, rung.glycosidic + d1,
-                rung.anchor + d1, nil, nil, colour, vp, view)
+            let d0 = (u * cos(th0) + v * sin(th0)) * radius
+            let d1 = (u * cos(th1) + v * sin(th1)) * radius
+            add(&out, from + d0, to + d0, to + d1, nil, nil, colour, vp, view)
+            add(&out, from + d0, to + d1, from + d1, nil, nil, colour, vp, view)
         }
     }
 

@@ -212,6 +212,26 @@ public enum Decoration: Sendable, Equatable, Hashable {
     case ambientOcclusion
     case flatSheets
     case withoutArrows
+    // THE NUCLEIC-ACID BASE OPTIONS, which all three reference packages
+    // offer and GAWP offered as one hard-coded shape.
+    //
+    // Marc: *"Nucleic acid bases should be connected to the strands, see how
+    // the other 3 packages do it and match the style options."* The style
+    // options are these, and each one is a setting somebody else shipped:
+    //
+    // | GAWP | PyMOL | ChimeraX | Mol* |
+    // |---|---|---|---|
+    // | `with filled bases` | `cartoon_ring_mode 3` + `cartoon_ring_finder 1` | `nucleotides fill` | nucleotide-ring |
+    // | `with base blocks` | — | `nucleotides slab shape box` | nucleotide-block |
+    // | `with a base ladder` | `cartoon_ring_mode 0` + `cartoon_ladder_mode 1` | `nucleotides ladder` | — |
+    // | `without bases` | both modes `0` | `nucleotides atoms` | — |
+    //
+    // Filled is the default because it is PyMOL's and ChimeraX's own
+    // filled-ring drawing, and because it is the one that reads as a duplex.
+    case filledBases
+    case baseBlocks
+    case baseLadder
+    case withoutBases
     case carve(Float)             // Å
     case probe(Float)             // Å
     case transparency(Float)      // 0–1
@@ -228,6 +248,10 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .ambientOcclusion: "with ambient occlusion"
         case .flatSheets: "with flat sheets"
         case .withoutArrows: "without arrows"
+        case .filledBases: "with filled bases"
+        case .baseBlocks: "with base blocks"
+        case .baseLadder: "with a base ladder"
+        case .withoutBases: "without bases"
         case .carve(let d): String(format: "with %g Å carve", d)
         case .probe(let d): String(format: "with a %g Å probe", d)
         case .transparency(let t): String(format: "%g%% transparent", t * 100)
@@ -243,6 +267,12 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .hydrogens: style.group == .atomic
         case .sidechains: style.group == .polymer
         case .flatSheets, .withoutArrows: style == .cartoon
+        // The same two styles that draw the ladder at all. `as tube` on a
+        // duplex is already a bare backbone — which is what PyMOL's two
+        // zeroes and ChimeraX's `atoms` produce — so asking for a base
+        // option there is a user error worth catching.
+        case .filledBases, .baseBlocks, .baseLadder, .withoutBases:
+            style == .cartoon || style == .ribbon
         case .carve, .probe: style.group == .surface
         // Hatching is a screen-space pass over whatever was drawn, so it
         // applies to every style for the same reason `with outlines` does:

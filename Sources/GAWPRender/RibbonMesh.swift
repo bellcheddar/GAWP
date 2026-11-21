@@ -158,19 +158,36 @@ public final class RibbonMesh {
     /// carry three different normals. Sharing them would round the edge in
     /// the shading and turn a plate into a pillow, which is the same mistake
     /// as shading a ribbon with its radial direction, one dimension down.
-    static func appendPlate(_ rung: RibbonRung, colour: Float,
+    /// **The fill is THIN and the rim is a tube, which is one setting and not
+    /// a judgement.** `cartoon_ring_width` is 0.125 and `RepCartoon.cpp`
+    /// halves it before use, so PyMOL's filled ring is a 0.125 Å slab — a
+    /// third of what GAWP was drawing. What gives it body is the rim: ring
+    /// mode 3 draws a cylinder along every ring edge at `3 * ring_width`,
+    /// 0.1875 Å radius. A base is therefore a thin pane with a rounded frame,
+    /// and that frame is why PyMOL's bases read as solid objects from
+    /// edge-on while a uniform plate reads as a card.
+    ///
+    /// `rim` of 0 draws flat quads around the edge instead, which is what a
+    /// thick block wants — a cylinder along the edge of a 0.5 Å slab would
+    /// bulge past its own faces.
+    static func appendPlate(_ outline: [SIMD3<Float>],
+                            centre: SIMD3<Float>,
+                            planeNormal: SIMD3<Float>,
+                            halfThickness: Float,
+                            rim: Float,
+                            colour: Float,
                             into verts: inout [Float],
                             _ idx: inout [UInt32]) {
-        let n = rung.ring.count
+        let n = outline.count
         guard n >= 3 else { return }
-        let up = rung.planeNormal * rung.halfThickness
+        let up = planeNormal * halfThickness
         for side in [1, -1] as [Float] {
             let face = up * side
-            let normal = rung.planeNormal * side
+            let normal = planeNormal * side
             let base = UInt32(verts.count / 8)
             // Centre first, then the rim: a fan, which a ring outline is
             // convex enough for.
-            for q in [rung.centre] + rung.ring {
+            for q in [centre] + outline {
                 let v = q + face
                 verts.append(contentsOf: [v.x, v.y, v.z, colour,
                                           normal.x, normal.y, normal.z, 0])
@@ -183,15 +200,24 @@ public final class RibbonMesh {
                 idx.append(contentsOf: side > 0 ? [base, a, b] : [base, b, a])
             }
         }
+        // A tube along every ring edge — PyMOL's ring-mode-3 frame.
+        if rim > 0 {
+            for k in 0..<n {
+                Self.appendStick(from: outline[k], to: outline[(k + 1) % n],
+                                 radius: rim, colour: colour,
+                                 into: &verts, &idx)
+            }
+            return
+        }
         // The rim, one quad per ring edge, with the edge's own outward normal.
         for k in 0..<n {
-            let a = rung.ring[k], b = rung.ring[(k + 1) % n]
-            var outward = simd_cross(b - a, rung.planeNormal)
+            let a = outline[k], b = outline[(k + 1) % n]
+            var outward = simd_cross(b - a, planeNormal)
             let len = simd_length(outward)
-            outward = len > 1e-6 ? outward / len : rung.planeNormal
+            outward = len > 1e-6 ? outward / len : planeNormal
             // Point it away from the centre rather than trusting the ring's
             // winding, which depends on which way the normal came out.
-            if simd_dot(outward, (a + b) * 0.5 - rung.centre) < 0 {
+            if simd_dot(outward, (a + b) * 0.5 - centre) < 0 {
                 outward = -outward
             }
             let base = UInt32(verts.count / 8)
@@ -254,8 +280,9 @@ public final class RibbonMesh {
     /// recolour — acceptable because a ribbon is small, unlike the atom buffer.
     @discardableResult
     public func build(_ ribbon: RibbonGeometry, style: Style = .cartoon,
-                      arrows: Bool = true,
+                      options: RibbonOptions = RibbonOptions(),
                       colourFor: (Int32) -> UInt8 = { _ in 0 }) throws -> Bool {
+        let arrows = options.arrows
         var verts: [Float] = []
         var idx: [UInt32] = []
         let sides = Self.defaultSides
@@ -298,13 +325,55 @@ public final class RibbonMesh {
         // THE BASE LADDER. A duplex without it is two ribbons that could be
         // anything; with it the base pairs, the stacking and the grooves are
         // all visible, which is the whole reason a nucleic-acid figure exists.
-        if Self.drawsLadder(style) {
+        if Self.drawsLadder(style), options.bases != .hidden {
+            let bases = options.bases
             for rung in ribbon.rungs {
                 let colour = Float(colourFor(rung.residueIndex))
-                Self.appendPlate(rung, colour: colour, into: &verts, &idx)
-                Self.appendStick(from: rung.anchor, to: rung.glycosidic,
-                                 radius: RibbonBuilder.rungHalfWidth,
+                // ① THE RUNG, FROM THE STRAND. Every base option draws this
+                // one, which is the half that was missing: the rung starts on
+                // the drawn backbone, so there is nothing for a gap to open
+                // in. Before this, the only stick was ② — a real bond
+                // between two atoms, both of them off the tube.
+                Self.appendStick(from: ribbon.attachment(rung, bases: bases),
+                                 to: rung.glycosidic,
+                                 radius: bases.rungRadius,
                                  colour: colour, into: &verts, &idx)
+                guard bases.fillsRings else { continue }
+                switch bases {
+                case .filled:
+                    Self.appendPlate(rung.base.ring, centre: rung.base.centre,
+                                     planeNormal: rung.base.planeNormal,
+                                     halfThickness: bases.halfThickness,
+                                     rim: bases.rungRadius, colour: colour,
+                                     into: &verts, &idx)
+                    // The ribose, which PyMOL's default finder fills and
+                    // ChimeraX's `fill` names outright. It is the piece that
+                    // physically joins the two.
+                    if let sugar = rung.sugar {
+                        Self.appendPlate(sugar.ring, centre: sugar.centre,
+                                         planeNormal: sugar.planeNormal,
+                                         halfThickness: bases.halfThickness,
+                                         rim: bases.rungRadius, colour: colour,
+                                         into: &verts, &idx)
+                    }
+                    // ② PyMOL's SECOND cylinder, C1'→base: the glycosidic
+                    // bond itself, drawn only when a ring is filled.
+                    Self.appendStick(from: rung.anchor, to: rung.glycosidic,
+                                     radius: bases.rungRadius,
+                                     colour: colour, into: &verts, &idx)
+                case .blocks:
+                    // ChimeraX's box slab: one rectangle, thick, no rim
+                    // tube and no ribose fill — its `slab` mode leaves the
+                    // sugar as atoms and its `tube/slab` draws it as a tube.
+                    Self.appendPlate(rung.base.blockOutline(),
+                                     centre: rung.base.centre,
+                                     planeNormal: rung.base.planeNormal,
+                                     halfThickness: bases.halfThickness,
+                                     rim: 0, colour: colour,
+                                     into: &verts, &idx)
+                case .ladder, .hidden:
+                    break
+                }
             }
         }
 

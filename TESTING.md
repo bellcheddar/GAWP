@@ -40,6 +40,12 @@ GAWP_SIGN_IDENTITY="Developer ID Application: …" scripts/bundle.sh
    the script embedded in the PNG. `gawp-cli regenerate figure.png` rebuilds
    it from the file alone.
 8. **⌘K, `load 1bna`.** A B-DNA duplex with filled base rings, not two wires.
+   Every base should be visibly **joined to its strand** — a rung leaving the
+   tube, the ribose ring filled, then the base. Then try the other three
+   shapes, which are the ones PyMOL, ChimeraX and Mol\* offer:
+   `show the nucleic acid as cartoon with base blocks`,
+   `show the nucleic acid as cartoon with a base ladder`,
+   `show the nucleic acid as cartoon without bases`.
 9. **⌘K, `use the Ink style`.** Cross-hatched shading with cel outlines — and
    the rainbow legend from step 2 disappears, because the sheet repaints every
    atom one colour and a legend over a flat figure describes nothing.
@@ -56,7 +62,7 @@ Each of these is a decision or a known gap, not a defect:
 | Artist styles (molart) | **one of them.** `use the Ink style` gives a cel-shaded cartoon with outlines and cross-hatched shading. The post-process stage it needs now exists (`with hatching`); the remaining painter styles are presets on it and are not written. |
 | Tier C / `with shadows` | traces **spheres only**. A cartoon or surface asking for shadows is refused with the reason, because tracing the atoms under a ribbon would hand back a space-filling model under the name of one. |
 | Timeline over MD | NMR models are frames and work (try `1d3z`). A `.xtc` trajectory reader does not exist. |
-| Nucleic acid cartoons | base ladder and backbone tube are there. Base **pairing** is not detected, so nothing distinguishes a paired base from an unpaired one. |
+| Nucleic acid cartoons | all four base shapes are there and each one is joined to the backbone. Base **pairing** is not detected, so nothing distinguishes a paired base from an unpaired one — which also means `with a base ladder` draws one rung per base, PyMOL's and ChimeraX's `stubs` behaviour, rather than a rung spanning a Watson–Crick pair. |
 | Network | there is none, by design. No entitlement, no fetch. `gawp-cli fetch` is the audited path and is not in the app. |
 
 ## What to report, and what it needs

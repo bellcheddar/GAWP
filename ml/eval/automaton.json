@@ -1242,6 +1242,34 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "filled bases",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "base blocks",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "base slabs",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "base ladder",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ladder rungs",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ring fill",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bases",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "hydrogen bonds",
           "to" : "afterEntity"
         },
@@ -1568,6 +1596,34 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "filled bases",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "base blocks",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "base slabs",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "base ladder",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ladder rungs",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ring fill",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bases",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "hydrogen bonds",
           "to" : "afterEntity"
         },
@@ -1708,6 +1764,13 @@
       "flat sheets",
       "their names",
       "names",
+      "filled bases",
+      "base blocks",
+      "base slabs",
+      "base ladder",
+      "ladder rungs",
+      "ring fill",
+      "bases",
       "hydrogen bonds",
       "contacts",
       "clashes"

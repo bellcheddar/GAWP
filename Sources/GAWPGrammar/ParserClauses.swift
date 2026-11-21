@@ -156,6 +156,32 @@ extension Parser {
             return nil
         case "in": return colourAhead(1) != nil ? "in" : nil
         case "with": return filterHead() == nil ? "with" : nil
+        // `without arrows` IS IN `STYLE.md` §3 AND DID NOT PARSE.
+        //
+        // §3's decoration list ends `with labels · with flat sheets ·
+        // without arrows`, and the grammar had no `without` modifier at all:
+        // the word was claimed only by `filterHead` for `without hydrogens`
+        // (GRAMMAR.md §5.4), so `show the protein as cartoon without arrows`
+        // came back *Expected end of statement, found "without"*. The
+        // decoration existed in `Style.swift`, was mapped in
+        // `Scene.decorations`, and named a phrase nobody could say.
+        //
+        // The discrimination is the one `with` already uses on the line
+        // above, and the one `from` needs for `from the front`: the FILTER
+        // claims the word first, because `without hydrogens` selecting atoms
+        // is the older and more load-bearing reading, and the decoration
+        // takes it only when no filter wants it.
+        // AND THE WORD AFTER IT HAS TO BE A DECORATION, exactly as the
+        // filter's own `without` requires an entity after it. Claiming the
+        // word unconditionally made `select sidechains without bananas`
+        // PARSE — a typo quietly becoming a modifier, which is the defect
+        // `isKnownDecoration` was written to stop on `show` and which `select`
+        // has no `with` clause to catch at all.
+        case "without":
+            guard filterHead() == nil, let n = peek(1) else { return nil }
+            return Vocab.decorations.contains(where: {
+                $0 == n.lower || $0.hasPrefix(n.lower + " ")
+            }) ? "without-decoration" : nil
         case "at":
             // `show the difference map at 3 sigma` (SYMMETRY_MAPS.md §2.2):
             // a number followed by `sigma` is a contour level.
@@ -589,6 +615,12 @@ extension Parser {
                     let kind: Modifier.Kind = dec.contains(".") ? .withFile : .withDecoration
                     out.append(Modifier(kind: kind, canonical: "with \(dec)", operands: [dec]))
                 }
+            case "without-decoration":
+                i += 1
+                let dec = try consumeName()
+                out.append(Modifier(kind: .withDecoration,
+                                    canonical: "without \(dec)",
+                                    operands: [dec]))
             case "to":
                 i += 1
                 let target = try consumeName()

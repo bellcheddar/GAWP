@@ -74,29 +74,135 @@ public struct RibbonSample: Sendable {
 /// in this module, and a caller outside it draws a cartoon by handing the
 /// geometry to one of them. The fix was to stop advertising it, not to add it
 /// to the exemption list.
-struct RibbonRung: Sendable {
-    /// Where the rung leaves the backbone: C1', the sugar atom the base is
-    /// bonded to.
-    var anchor: SIMD3<Float>
-    /// The glycosidic nitrogen, N9 on a purine and N1 on a pyrimidine. The
-    /// ladder stick is drawn along `anchor`→`glycosidic`, which is a real
-    /// bond rather than a line to the middle of the ring.
-    var glycosidic: SIMD3<Float>
-    /// The ring's atoms, walked around the perimeter. Nine for a purine —
-    /// the outer edge of the fused bicycle, not either ring alone — and six
-    /// for a pyrimidine.
+/// One filled ring: the polygon and the plane it lies in.
+///
+/// A nucleotide has TWO of these, and that is the half of PyMOL's drawing I
+/// had left out. `cartoon_ring_finder` defaults to 1, whose condition in
+/// `RepCartoon.cpp` is a ring containing an atom named `C4` **or `C4'`** — so
+/// PyMOL fills the ribose as well as the base, and ChimeraX's `nucleotides
+/// fill` says the same in words: "filled rings (base and ribose)".
+///
+/// Two of the three packages therefore fill the sugar, and it is not a
+/// flourish: the sugar ring is the piece that physically bridges the backbone
+/// and the base. Without it a reader sees a tube, a gap, and a plate.
+struct RingPlate: Sendable {
+    /// The ring's own atoms, walked around the perimeter.
     var ring: [SIMD3<Float>]
-    /// Centroid of `ring`.
     var centre: SIMD3<Float>
     /// Normal of the ring's best-fit plane.
     var planeNormal: SIMD3<Float>
-    /// Half the plate's thickness.
-    var halfThickness: Float
-    var residueIndex: Int32
 
     /// Distance from the centroid to the furthest ring atom.
     var radius: Float {
         ring.reduce(Float(0)) { max($0, simd_length($1 - centre)) }
+    }
+
+    /// The four corners of the smallest rectangle in the ring's own plane
+    /// that contains it — ChimeraX's `nucleotides slab shape box`, and Mol*'s
+    /// nucleotide block.
+    ///
+    /// **This is the shape Marc called "terrible", and it is here on purpose.**
+    /// It was terrible as the ONLY way to draw a base, because squaring off a
+    /// purine's notch throws away the one cue that says *base*. It is not
+    /// terrible as a named option that two of the three packages ship and
+    /// some figures want — a block reads cleanly at thumbnail size where a
+    /// nine-sided outline turns to mush. The default is `filled`; this is
+    /// what `with base blocks` asks for.
+    ///
+    /// The axes are the ring's own principal directions in plane, not the
+    /// world axes, so the rectangle lies along the base rather than across
+    /// it. The first attempt used a WORLD-axis bounding box, which is why it
+    /// was not even square to the thing it enclosed.
+    func blockOutline() -> [SIMD3<Float>] {
+        guard ring.count >= 3 else { return ring }
+        // An in-plane frame. The seed is the longest spoke from the centroid,
+        // which for both a purine and a pyrimidine runs along the base.
+        var long = SIMD3<Float>.zero
+        var best: Float = -1
+        for q in ring {
+            let d = q - centre
+            let l = simd_length(d - planeNormal * simd_dot(d, planeNormal))
+            if l > best { best = l; long = d }
+        }
+        var u = long - planeNormal * simd_dot(long, planeNormal)
+        guard simd_length(u) > 1e-6 else { return ring }
+        u = simd_normalize(u)
+        let v = simd_cross(planeNormal, u)
+        var uMin = Float.greatestFiniteMagnitude, uMax = -uMin
+        var vMin = Float.greatestFiniteMagnitude, vMax = -vMin
+        for q in ring {
+            let d = q - centre
+            let a = simd_dot(d, u), b = simd_dot(d, v)
+            uMin = min(uMin, a); uMax = max(uMax, a)
+            vMin = min(vMin, b); vMax = max(vMax, b)
+        }
+        return [centre + u * uMin + v * vMin,
+                centre + u * uMax + v * vMin,
+                centre + u * uMax + v * vMax,
+                centre + u * uMin + v * vMax]
+    }
+}
+
+struct RibbonRung: Sendable {
+    /// This nucleotide's own phosphorus, PyMOL's `phos5_at`.
+    var phosphate5: SIMD3<Float>?
+    /// The phosphorus on the 3' side — the next residue's P, or this
+    /// residue's O3' where the phosphate is not modelled, which is the
+    /// substitution `RepCartoon.cpp` makes itself:
+    /// `if((o3_at >= 0) && (phos3_at < 0)) phos3_at = o3_at;`
+    var phosphate3: SIMD3<Float>?
+    /// C3'. PyMOL's `v_outer` falls back to the sugar atom when a phosphate
+    /// is missing, which is what a terminal residue needs.
+    var sugarAtom: SIMD3<Float>
+    /// Where the rung leaves the backbone: C1', the sugar atom the base is
+    /// bonded to.
+    var anchor: SIMD3<Float>
+    /// The glycosidic nitrogen, N9 on a purine and N1 on a pyrimidine.
+    var glycosidic: SIMD3<Float>
+    /// The base ring.
+    var base: RingPlate
+    /// The ribose, when enough of it is modelled to fit a plane to.
+    var sugar: RingPlate?
+    var residueIndex: Int32
+
+    var ring: [SIMD3<Float>] { base.ring }
+    var centre: SIMD3<Float> { base.centre }
+    var planeNormal: SIMD3<Float> { base.planeNormal }
+    var radius: Float { base.radius }
+
+    /// PyMOL's `v_outer`: where the rung MEETS THE BACKBONE.
+    ///
+    /// **This one line is the defect Marc reported.** GAWP drew the rung from
+    /// C1' to the glycosidic nitrogen — a real bond, and the right length,
+    /// but C1' is a sugar atom roughly 4 Å off the phosphate path the tube is
+    /// splined through. So the whole assembly floated beside the strand with
+    /// nothing joining the two, and the bases read as detached.
+    ///
+    /// PyMOL does not start there. `RepCartoon.cpp`, verbatim:
+    ///
+    ///     if(ring_mode) { scale3f(p5, 0.333333F, outer);
+    ///                     scale3f(p3, 0.666667F, tmp); }
+    ///     else          { scale3f(p3, 0.5F, outer);
+    ///                     scale3f(p5, 0.5F, tmp); }
+    ///     add3f(tmp, outer, outer); v_outer = outer;
+    ///     subtract3f(bas, v_outer, axis);
+    ///
+    /// — a point ON THE PHOSPHATE-TO-PHOSPHATE LINE, which is the line the
+    /// backbone tube follows. The C1'→base stick PyMOL also draws is a
+    /// SECOND cylinder, drawn only when a ring is filled; GAWP had been
+    /// drawing the second one and not the first.
+    ///
+    /// The weighting differs by mode because PyMOL's rung has to clear a
+    /// filled ring, and the bias moves it along the strand to do so.
+    func backbonePoint(filled: Bool) -> SIMD3<Float> {
+        guard let p5 = phosphate5, let p3 = phosphate3 else {
+            // A terminal nucleotide with no phosphate on one side. PyMOL
+            // falls back to the sugar atom here, and so does this — the
+            // attachment pass below then puts it on the drawn path.
+            return sugarAtom
+        }
+        return filled ? p5 * 0.333333 + p3 * 0.666667
+                      : (p5 + p3) * 0.5
     }
 }
 
@@ -122,6 +228,75 @@ public struct RibbonGeometry: Sendable {
     }
 
     public var isEmpty: Bool { samples.isEmpty }
+
+    /// How many nucleotide bases the ladder holds.
+    ///
+    /// `rungs` itself stays internal — a public type no other module mentions
+    /// is either dead or unreachable, and `ReachabilityTests` says so — but
+    /// the COUNT is something a caller outside this module legitimately
+    /// reports: the CLI uses it to answer "there is no nucleic acid here" for
+    /// a base option asked on a protein, rather than filing it under "not
+    /// applied in v1".
+    public var baseCount: Int { rungs.count }
+
+    /// The point on the DRAWN backbone closest to `p`.
+    ///
+    /// **Matching PyMOL's start point is necessary and not sufficient.** Its
+    /// point lies on the straight chord between two phosphates while the tube
+    /// follows a spline through them, so a curved strand leaves a sliver of
+    /// daylight between the rung and the tube it is supposed to come out of.
+    /// PyMOL can afford that: at `cartoon_tube_radius` 0.5 the chord is
+    /// inside the tube for all but the sharpest turns. Relying on "all but"
+    /// is how the first version of this looked fine on the fixture and wrong
+    /// on a bent duplex.
+    ///
+    /// So the point is projected onto the sampled path — the tube's own axis,
+    /// the exact curve the mesh extrudes — and the rung starts there. The gap
+    /// is then not small but ZERO, by construction, and `NucleicLadderTests`
+    /// measures it rather than trusting it.
+    ///
+    /// Samples of the SAME residue and its neighbours are preferred, so that
+    /// a rung can never attach to the other strand of a duplex across a
+    /// groove. Falling back to every sample matters for a nucleotide whose
+    /// own residues were filtered out of the trace.
+    func onBackbone(_ p: SIMD3<Float>, residue: Int32) -> SIMD3<Float> {
+        guard !samples.isEmpty else { return p }
+        var candidates = samples.indices.filter {
+            abs(samples[$0].residueIndex - residue) <= 1
+        }
+        if candidates.isEmpty { candidates = Array(samples.indices) }
+        var bestIndex = candidates[0]
+        var bestDistance = Float.greatestFiniteMagnitude
+        for j in candidates {
+            let d = simd_distance_squared(samples[j].position, p)
+            if d < bestDistance { bestDistance = d; bestIndex = j }
+        }
+        // Then slide along the two adjoining segments, which turns a nearest
+        // SAMPLE into a nearest POINT — the samples are ~0.8 Å apart, so
+        // stopping at the vertex would leave a visible step in the rung's
+        // origin as the base rotates.
+        var best = samples[bestIndex].position
+        var bestD = simd_distance(best, p)
+        guard let run = segments.first(where: { $0.contains(bestIndex) })
+        else { return best }
+        for other in [bestIndex - 1, bestIndex + 1] where run.contains(other) {
+            let a = samples[bestIndex].position, b = samples[other].position
+            let ab = b - a
+            let len2 = simd_length_squared(ab)
+            guard len2 > 1e-12 else { continue }
+            let t = max(0, min(1, simd_dot(p - a, ab) / len2))
+            let q = a + ab * t
+            let d = simd_distance(q, p)
+            if d < bestD { bestD = d; best = q }
+        }
+        return best
+    }
+
+    /// Where a rung starts, on the drawn strand, for the chosen base option.
+    func attachment(_ rung: RibbonRung, bases: BaseStyle) -> SIMD3<Float> {
+        onBackbone(rung.backbonePoint(filled: bases.fillsRings),
+                   residue: rung.residueIndex)
+    }
 }
 
 public enum RibbonBuilder {
@@ -200,28 +375,65 @@ public enum RibbonBuilder {
 
     static let pyrimidinePerimeter = ["N1", "C2", "N3", "C4", "C5", "C6"]
 
-    /// How far past the outermost ring atom the slab's edge sits.
+    /// The ribose perimeter — the furanose, five atoms.
     ///
-    /// A quarter of a C–C bond, so the plate's edge clears the outermost ring
-    /// atom without slicing through it and without claiming area the ring does
-    /// not occupy.
-    static let slabMargin: Float = 0.35
+    /// PyMOL's default `cartoon_ring_finder` of 1 fills any ring containing
+    /// `C4` or `C4'`, which is the base ring and this one; ChimeraX's `fill`
+    /// is documented as "base and ribose". Filling it is most of what makes
+    /// the base look attached, because this ring is the physical bridge: C3'
+    /// and C4' sit on the backbone path, C1' carries the glycosidic bond.
+    static let sugarPerimeter = ["C1'", "C2'", "C3'", "C4'", "O4'"]
 
-    /// Half-thickness of a base plate. A base is flat; drawing it thick makes
-    /// a stack of them read as a solid column and hides the 3.4 Å rise.
-    static let slabHalfThickness: Float = 0.20
-
-    /// Radius of the stick joining the sugar to the base.
-    /// PyMOL's `cartoon_ladder_radius` is 0.25.
+    /// Radius of the stick joining the sugar to the base, when no ring is
+    /// filled. PyMOL's `cartoon_ladder_radius` is 0.25 — and with a filled
+    /// ring PyMOL overrides its own setting, which `BaseStyle.rungRadius`
+    /// records.
     static let rungHalfWidth: Float = 0.25
 
-    /// Fits a slab to each nucleotide's base.
+    /// Fits the rings of each nucleotide and finds its backbone attachment.
     ///
     /// Returns an empty array for a protein, so a caller never has to ask
     /// which polymer it is holding.
     static func ladder(_ s: Structure,
                        residues onlyResidues: Set<Int>? = nil)
         -> [RibbonRung] {
+        // The 3'-side phosphate belongs to the NEXT residue, so the whole
+        // chain's phosphates are needed before any one rung can be built.
+        var phosphorus: [Int: SIMD3<Float>] = [:]
+        for (i, r) in s.residues.enumerated() where r.isObserved {
+            for a in r.atoms where s.atomName(a) == "P" {
+                guard s.atoms.altLoc[a] == 0
+                        || s.atoms.altLoc[a] == UInt8(ascii: "A") else { continue }
+                phosphorus[i] = SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
+            }
+        }
+
+        /// Fits a plane to a named ring and returns it, or nil if too little
+        /// of it is modelled.
+        func plate(_ names: [String], _ byName: [String: Int])
+            -> RingPlate? {
+            var ring: [SIMD3<Float>] = []
+            for name in names {
+                guard let a = byName[name] else { continue }
+                ring.append(SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a]))
+            }
+            // Five atoms is the smallest ring worth fitting a plane to; fewer
+            // means the ring is partly unmodelled, and a slab across a hole
+            // would draw atoms that are not there. A furanose has exactly
+            // five, so a sugar missing one atom is not filled at all.
+            guard ring.count >= 5 else { return nil }
+            let centre = ring.reduce(SIMD3<Float>.zero, +) / Float(ring.count)
+            var normal = SIMD3<Float>.zero
+            for k in ring.indices {
+                let a = ring[k] - centre
+                let b = ring[(k + 1) % ring.count] - centre
+                normal += simd_cross(a, b)
+            }
+            guard simd_length(normal) > 1e-6 else { return nil }
+            return RingPlate(ring: ring, centre: centre,
+                             planeNormal: simd_normalize(normal))
+        }
+
         var out: [RibbonRung] = []
         for (i, r) in s.residues.enumerated() {
             guard r.isObserved else { continue }
@@ -239,44 +451,42 @@ public enum RibbonBuilder {
             guard !hasCA, let c1 = byName["C1'"] else { continue }
             let perimeter = byName["N9"] != nil
                 ? purinePerimeter : pyrimidinePerimeter
-            var ring: [SIMD3<Float>] = []
-            for name in perimeter {
-                guard let a = byName[name] else { continue }
-                ring.append(SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a]))
-            }
-            // Five atoms is the smallest ring worth fitting a plane to; fewer
-            // means the base is partly unmodelled, and a slab across a hole
-            // would draw atoms that are not there.
-            guard ring.count >= 5 else { continue }
+            guard let base = plate(perimeter, byName) else { continue }
 
-            let centre = ring.reduce(SIMD3<Float>.zero, +) / Float(ring.count)
-            var normal = SIMD3<Float>.zero
-            for k in ring.indices {
-                let a = ring[k] - centre
-                let b = ring[(k + 1) % ring.count] - centre
-                normal += simd_cross(a, b)
+            func position(_ name: String) -> SIMD3<Float>? {
+                guard let a = byName[name] else { return nil }
+                return SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
             }
-            guard simd_length(normal) > 1e-6 else { continue }
-            normal = simd_normalize(normal)
-
             let anchor = SIMD3(s.atoms.x[c1], s.atoms.y[c1], s.atoms.z[c1])
             // The glycosidic nitrogen: the atom C1' is actually bonded to.
             // Without it the stick would be drawn to the ring's centroid,
             // which is not a bond and crosses the plate it is joining.
             let glyName = byName["N9"] != nil ? "N9" : "N1"
-            guard let gly = byName[glyName] else { continue }
-            let glycosidic = SIMD3(s.atoms.x[gly], s.atoms.y[gly],
-                                   s.atoms.z[gly])
+            guard let glycosidic = position(glyName) else { continue }
 
-            // The plate is grown very slightly outward from the centroid, so
-            // its edge clears the ring atoms rather than cutting through
-            // their centres. Any more and the fill stops being the ring.
-            let grown = ring.map { $0 + simd_normalize($0 - centre) * slabMargin }
+            // The next residue's phosphate, and only when it really is the
+            // next residue: same chain, next number. Reaching across a chain
+            // break would aim the rung at a different strand.
+            var p3: SIMD3<Float>? = nil
+            if i + 1 < s.residues.count {
+                let n = s.residues[i + 1]
+                let here = r.labelSeqID ?? r.authSeqID ?? 0
+                let there = n.labelSeqID ?? n.authSeqID ?? 0
+                if n.chainIndex == r.chainIndex, there == here + 1 {
+                    p3 = phosphorus[i + 1]
+                }
+            }
+            // `if((o3_at >= 0) && (phos3_at < 0)) phos3_at = o3_at;`
+            if p3 == nil { p3 = position("O3'") }
 
             out.append(RibbonRung(
-                anchor: anchor, glycosidic: glycosidic, ring: grown,
-                centre: centre, planeNormal: normal,
-                halfThickness: slabHalfThickness,
+                phosphate5: phosphorus[i],
+                phosphate3: p3,
+                sugarAtom: position("C3'") ?? anchor,
+                anchor: anchor,
+                glycosidic: glycosidic,
+                base: base,
+                sugar: plate(sugarPerimeter, byName),
                 residueIndex: Int32(i)))
         }
         return out

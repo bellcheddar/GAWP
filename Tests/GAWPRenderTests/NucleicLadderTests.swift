@@ -198,17 +198,127 @@ struct NucleicLadderTests {
         #expect(try bare.build(geo, style: .trace))
         let withoutLadder = bare.indexCount
 
-        // Per base: two fans of n triangles, a rim of n quads, and a stick of
-        // `stickSides` quads.
-        var expected = 0
-        for rung in geo.rungs {
-            let n = rung.ring.count
-            expected += (n * 2 + n * 2 + RibbonMesh.stickSides * 2) * 3
+        // `with a base ladder` is the one option whose triangle count is
+        // arithmetic rather than a sum of shapes: one stick per base and
+        // nothing else. Counted exactly, because an exact count is what
+        // catches a plate quietly reappearing in a mode that must not have
+        // one.
+        let rungsOnly = try RibbonMesh(device: device)
+        #expect(try rungsOnly.build(geo, style: .cartoon,
+                                    options: RibbonOptions(bases: .ladder)))
+        let oneStick = RibbonMesh.stickSides * 2 * 3
+        let expected = geo.rungs.count * oneStick
+        let counted = rungsOnly.indexCount - withoutLadder
+        #expect(counted == expected,
+                "\(counted) ladder indices, expected \(expected)")
+
+        // THE FOUR OPTIONS MUST BE FOUR PICTURES.
+        //
+        // A decoration that parses, maps to a case, reaches the mesh and then
+        // draws the same triangles as the default is the defect this whole
+        // file exists to catch — `use` shipped exactly that way with five
+        // green guards around it. Ordering them by how much each one draws is
+        // a claim that cannot be satisfied by accident.
+        var counts: [BaseStyle: Int] = [:]
+        for option in BaseStyle.allCases {
+            let m = try RibbonMesh(device: device)
+            #expect(try m.build(geo, style: .cartoon,
+                                options: RibbonOptions(bases: option)))
+            counts[option] = m.indexCount
         }
+        let order = "hidden \(counts[.hidden]!), ladder \(counts[.ladder]!), "
+            + "blocks \(counts[.blocks]!), filled \(counts[.filled]!)"
+        #expect(counts[.hidden]! == withoutLadder, "\(order)")
+        #expect(counts[.hidden]! < counts[.ladder]!, "\(order)")
+        #expect(counts[.ladder]! < counts[.blocks]!, "\(order)")
+        #expect(counts[.blocks]! < counts[.filled]!, "\(order)")
         let message = "cartoon \(withLadder) indices, trace \(withoutLadder)"
         #expect(withLadder > withoutLadder, "\(message)")
-        #expect(withLadder - withoutLadder == expected,
-                "\(message), expected a difference of \(expected)")
+        #expect(withLadder == counts[.filled]!,
+                "\(message) — the default is not `filled`")
+    }
+
+    /// **THE DEFECT MARC REPORTED, MEASURED.**
+    ///
+    /// *"Nucleic acid bases should be connected to the strands."* They were
+    /// not: the only stick GAWP drew ran C1'→N9, a real bond between two
+    /// atoms that are both off the backbone path, so the whole base assembly
+    /// floated beside the strand with a visible gap.
+    ///
+    /// This asserts both halves, and the second half is what makes it a guard
+    /// rather than a tautology: the rung's start is ON the drawn path to
+    /// within a thousandth of an Ångström, AND the old start — C1' — is
+    /// further from that path than the tube's own radius, so a revert would
+    /// fail here rather than merely look worse.
+    @Test("every rung starts on the drawn backbone")
+    func rungsStartOnTheBackbone() throws {
+        let dna = try NucleicLadderTests.fixture("1bna")
+        let geo = RibbonBuilder.build(dna)
+        #expect(!geo.rungs.isEmpty, "no rungs to check")
+        let tube = RibbonProfile.dimensions(style: .cartoon, kind: .coil,
+                                            nucleic: true).halfWidth
+        var worstGap: Float = 0
+        var closestOldAnchor = Float.greatestFiniteMagnitude
+        for rung in geo.rungs {
+            for option in [BaseStyle.filled, .blocks, .ladder] {
+                let start = geo.attachment(rung, bases: option)
+                let onPath = geo.onBackbone(start, residue: rung.residueIndex)
+                worstGap = max(worstGap, simd_distance(start, onPath))
+            }
+            // What the rung used to start from.
+            let old = geo.onBackbone(rung.anchor, residue: rung.residueIndex)
+            closestOldAnchor = min(closestOldAnchor,
+                                   simd_distance(rung.anchor, old))
+        }
+        let why = "widest gap \(worstGap) Å; C1' is \(closestOldAnchor) Å "
+            + "off the path, tube radius \(tube) Å"
+        #expect(worstGap < 0.001, "\(why)")
+        #expect(closestOldAnchor > tube, "\(why)")
+    }
+
+    /// The ribose is filled too, which is PyMOL's default and ChimeraX's
+    /// wording, and is the piece that physically bridges backbone and base.
+    @Test("the sugar ring is filled as well as the base")
+    func sugarRingIsFilled() throws {
+        let dna = try NucleicLadderTests.fixture("1bna")
+        let rungs = RibbonBuilder.ladder(dna)
+        let filled = rungs.filter { $0.sugar != nil }
+        #expect(filled.count == rungs.count,
+                "\(filled.count) of \(rungs.count) nucleotides filled a sugar")
+        for rung in rungs {
+            guard let sugar = rung.sugar else { continue }
+            let n = sugar.ring.count
+            #expect(n == 5, "a furanose with \(n) atoms")
+            // It is the SUGAR, not a second copy of the base: the two
+            // centroids are a bond apart, not on top of each other.
+            let apart = simd_distance(sugar.centre, rung.base.centre)
+            #expect(apart > 1.5 && apart < 6,
+                    "sugar and base centroids \(apart) Å apart")
+        }
+    }
+
+    /// PyMOL's `v_outer` is on the line between the two phosphates. A point
+    /// that is not on that line is not PyMOL's rung, whatever it looks like.
+    @Test("the rung's backbone end lies between the phosphates")
+    func backbonePointIsOnThePhosphateLine() throws {
+        let dna = try NucleicLadderTests.fixture("1bna")
+        var checked = 0
+        for rung in RibbonBuilder.ladder(dna) {
+            guard let p5 = rung.phosphate5, let p3 = rung.phosphate3 else {
+                continue
+            }
+            checked += 1
+            let p = rung.backbonePoint(filled: true)
+            // On the segment: the two part-lengths sum to the whole.
+            let whole = simd_distance(p5, p3)
+            let parts = simd_distance(p5, p) + simd_distance(p, p3)
+            #expect(abs(parts - whole) < 1e-3,
+                    "\(parts) Å along a \(whole) Å span")
+            // And two thirds of the way along, as `ring_mode` asks.
+            let f = simd_distance(p5, p) / whole
+            #expect(abs(f - 0.666667) < 1e-3, "\(f) of the way along")
+        }
+        #expect(checked > 15, "only \(checked) rungs had both phosphates")
     }
 
     /// A plate's two faces and its rim must carry different normals. Sharing
@@ -222,12 +332,13 @@ struct NucleicLadderTests {
             let th = 2 * Float.pi * Float(k) / 6
             ring.append(SIMD3(cos(th), sin(th), 0))
         }
-        let rung = RibbonRung(anchor: SIMD3(2, 0, 0),
-                              glycosidic: SIMD3(1, 0, 0), ring: ring,
-                              centre: .zero, planeNormal: SIMD3(0, 0, 1),
-                              halfThickness: 0.2, residueIndex: 0)
         var verts: [Float] = [], idx: [UInt32] = []
-        RibbonMesh.appendPlate(rung, colour: 3, into: &verts, &idx)
+        // `rim: 0` is the block's flat-quad edge, where the normal count is
+        // the thing being asserted.
+        RibbonMesh.appendPlate(ring, centre: .zero,
+                               planeNormal: SIMD3(0, 0, 1),
+                               halfThickness: 0.25, rim: 0, colour: 3,
+                               into: &verts, &idx)
         var normals = Set<String>()
         for v in stride(from: 0, to: verts.count, by: 8) {
             normals.insert("\(verts[v + 4]),\(verts[v + 5]),\(verts[v + 6])")
@@ -237,5 +348,58 @@ struct NucleicLadderTests {
         #expect(normals.count == 8, "\(message)")
         #expect(idx.count == (6 * 2 + 6 * 2) * 3,
                 "\(idx.count) indices for a hexagonal plate")
+
+        // And the filled ring's rim is a TUBE, not a quad — PyMOL's ring
+        // mode 3 draws a cylinder along every ring edge at three times the
+        // halved ring width. A rim that stayed flat here would be the same
+        // plate under a new name.
+        var tubed: [Float] = [], tubedIdx: [UInt32] = []
+        RibbonMesh.appendPlate(ring, centre: .zero,
+                               planeNormal: SIMD3(0, 0, 1),
+                               halfThickness: BaseStyle.filled.halfThickness,
+                               rim: BaseStyle.filled.rungRadius, colour: 3,
+                               into: &tubed, &tubedIdx)
+        let rimmed = (6 * 2 + 6 * RibbonMesh.stickSides * 2) * 3
+        let why = "\(tubedIdx.count) indices for a tube-rimmed plate, "
+            + "expected \(rimmed)"
+        #expect(tubedIdx.count == rimmed, "\(why)")
+    }
+
+    /// The numbers are PyMOL's own, and they are small enough that a drift
+    /// would be invisible in a figure and obvious here.
+    @Test("the base options carry PyMOL's and ChimeraX's numbers")
+    func optionNumbersAreTheirs() {
+        // cartoon_ring_width 0.125, halved by RepCartoon.cpp itself.
+        #expect(BaseStyle.filled.halfThickness == 0.0625)
+        // ring_mode 3 overrides cartoon_ladder_radius with ring_width * 3.
+        #expect(BaseStyle.filled.rungRadius == 0.1875)
+        // ChimeraX `nucleotides … thickness` defaults to 0.5 Å.
+        #expect(BaseStyle.blocks.halfThickness == 0.25)
+        // cartoon_ladder_radius 0.25, used where no ring is filled.
+        #expect(BaseStyle.ladder.rungRadius == 0.25)
+        #expect(BaseStyle.ladder.halfThickness == 0)
+        #expect(BaseStyle.hidden.rungRadius == 0)
+        #expect(!BaseStyle.ladder.fillsRings)
+        #expect(!BaseStyle.hidden.fillsRings)
+        #expect(BaseStyle.filled.fillsRings && BaseStyle.blocks.fillsRings)
+    }
+
+    /// A block is a rectangle in the base's OWN plane, not a world-axis box.
+    @Test("a block is a rectangle in the base's plane")
+    func blockLiesInThePlane() throws {
+        let dna = try NucleicLadderTests.fixture("1bna")
+        for rung in RibbonBuilder.ladder(dna) {
+            let corners = rung.base.blockOutline()
+            #expect(corners.count == 4, "\(corners.count) corners")
+            for c in corners {
+                let offPlane = abs(simd_dot(c - rung.base.centre,
+                                            rung.base.planeNormal))
+                #expect(offPlane < 1e-3, "a corner \(offPlane) Å off plane")
+            }
+            // It contains the ring it stands for.
+            let diagonal = simd_distance(corners[0], corners[2])
+            #expect(diagonal > rung.base.radius,
+                    "a \(diagonal) Å block around a \(rung.base.radius) Å ring")
+        }
     }
 }

@@ -265,7 +265,7 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # has. That is the one gate §6 calls a decoder property rather than a model
 # property, so a stale file would be invisible in exactly the wrong place.
 check 1.14 "the automaton exports with states and transitions" \
-  "8 states, 410 transitions" \
+  "8 states, 424 transitions" \
   $G automaton "$T/automaton.json"
 
 # AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.

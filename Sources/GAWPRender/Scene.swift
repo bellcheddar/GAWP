@@ -241,6 +241,14 @@ public struct Scene: Sendable {
 
     static func decorations(_ m: Modifier) -> [Decoration] {
         let text = m.canonical.lowercased()
+        // ONE MAPPING FOR THE CARTOON OPTIONS, not a second copy here.
+        //
+        // `Decoration(decorationWord:)` is where `with filled bases` and
+        // `without arrows` are spelled, because `CommandLayer` keeps
+        // decorations as WORDS and this keeps them as cases, and two tables
+        // of the same phrases is exactly how `additives` drifted until
+        // structural water was being stippled as crystallisation chemistry.
+        if let d = Decoration(decorationWord: text) { return [d] }
         if text.contains("carbons") {
             // "with yellow carbons" — the hue is the first operand word.
             let hue = m.operands.first.map {

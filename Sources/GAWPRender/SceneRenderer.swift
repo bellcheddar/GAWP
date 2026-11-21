@@ -42,6 +42,15 @@ public struct SceneGPUState {
     /// vector and raster forms disagree is worse than one that only
     /// rasterises."*
     public var ribbonStyle: Style = .cartoon
+    /// The cartoon options the ribbon was built with.
+    ///
+    /// **Here for exactly the reason `ribbonStyle` is here**, one field
+    /// later: the PDF exporter takes a default when it is not told, and a
+    /// default that disagrees with the screen is the §1 failure in the format
+    /// a journal receives. `with base blocks` rendering as blocks and
+    /// printing as filled rings would be that bug again, so the options
+    /// travel with the geometry rather than being re-derived.
+    public var ribbonOptions = RibbonOptions()
     /// Centre and radius of what is actually visible, for framing.
     public var centre: SIMD3<Float> = .zero
     public var radius: Float = 1
@@ -993,6 +1002,19 @@ public enum SceneRenderer {
         var polymerStyle: Style?
         var styledResidues: Set<Int>?
         var emptyPolymerStyles: [String] = []
+        // THE DECORATIONS BELONG TO THE STATEMENT THAT SET THE STYLE.
+        //
+        // Not to the scene as a whole: `show the protein as cartoon` and
+        // `show the nucleic acid as cartoon with base blocks` are two
+        // statements, and the rule one line down is that the last polymer
+        // style wins. Its decorations have to win with it, or a base option
+        // would outlive the statement that asked for it.
+        var polymerOptions = RibbonOptions()
+        func cartoonOptions(_ st: Statement) -> RibbonOptions {
+            RibbonOptions(decorations: st.modifiers
+                .filter { $0.kind == .withDecoration }
+                .compactMap { Decoration(decorationWord: $0.canonical) })
+        }
         for line in scene.script.reversed() {
             guard let st = try? Canon.parse(line), st.verb == .show,
                   let name = st.modifiers
@@ -1016,11 +1038,13 @@ public enum SceneRenderer {
                     // if nothing earlier matches either.
                     polymerStyle = style
                     styledResidues = residues
+                    polymerOptions = cartoonOptions(st)
                 }
                 continue
             }
             polymerStyle = style
             styledResidues = residues
+            polymerOptions = cartoonOptions(st)
             break
         }
         for name in emptyPolymerStyles where styledResidues?.isEmpty == false {
@@ -1071,7 +1095,9 @@ public enum SceneRenderer {
                 if residueColour[r] == 0 { residueColour[r] = colours[i] }
             }
             if let m = try? RibbonMesh(device: device),
-               (try? m.build(geo, style: polymerStyle, colourFor: { residue in
+               (try? m.build(geo, style: polymerStyle,
+                             options: polymerOptions,
+                             colourFor: { residue in
                    let r = Int(residue)
                    return r >= 0 && r < residueColour.count
                        ? residueColour[r] : 0
@@ -1104,6 +1130,7 @@ public enum SceneRenderer {
                     }
                 }
                 state.ribbonStyle = polymerStyle
+                state.ribbonOptions = polymerOptions
                 notify("\(polymerStyle.rawValue)   \(geo.samples.count) samples, "
                        + "\(geo.segments.count) segments")
                 // THE LADDER SAYS SO IN THE LOG.
@@ -1113,11 +1140,34 @@ public enum SceneRenderer {
                 // claim a figure makes should be a claim its own report
                 // states. It is also the only way CI can check the ladder
                 // survived a change, short of comparing pixels.
-                if !geo.rungs.isEmpty {
+                if !geo.rungs.isEmpty, polymerOptions.bases != .hidden {
                     let purines = geo.rungs.filter { $0.ring.count == 9 }.count
-                    notify("ladder    \(geo.rungs.count) bases filled "
-                           + "(\(purines) purine, "
-                           + "\(geo.rungs.count - purines) pyrimidine)")
+                    let sugars = geo.rungs.filter { $0.sugar != nil }.count
+                    // THE GAP, REPORTED. A rung that does not reach its
+                    // strand is the defect Marc saw, and the figure's own
+                    // report is where a claim like "attached" belongs — it
+                    // is also the only way CI can check it without comparing
+                    // pixels. Measured as the distance from each rung's
+                    // start to the nearest point on the drawn path, which is
+                    // zero by construction and therefore worth printing: if
+                    // it is ever not zero, the construction broke.
+                    var gap: Float = 0
+                    for rung in geo.rungs {
+                        let start = geo.attachment(rung,
+                                                   bases: polymerOptions.bases)
+                        gap = max(gap, simd_distance(
+                            start, geo.onBackbone(start,
+                                                  residue: rung.residueIndex)))
+                    }
+                    // The ribose is only filled in the one mode that
+                    // fills it, so only that mode claims it.
+                    let ribose = polymerOptions.bases == .filled
+                        ? " + \(sugars) ribose" : ""
+                    notify(String(format:
+                        "ladder    %d bases %@%@ (%d purine, %d pyrimidine), "
+                        + "joined to the strand, widest gap %.3f Å",
+                        geo.rungs.count, polymerOptions.bases.describing,
+                        ribose, purines, geo.rungs.count - purines, gap))
                 }
             }
         }

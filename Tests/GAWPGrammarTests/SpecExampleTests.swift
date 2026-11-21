@@ -49,6 +49,10 @@ struct SpecExampleTests {
             "GRAMMAR.md §5.2: nested boolean logic is not part of the grammar",
         "show the protein as banana":
             "a deliberate NEGATIVE example — the §5.2 refusal message is tested on it",
+        "select sidechains without bananas":
+            "a deliberate NEGATIVE example — GRAMMAR.md's log cites it as the "
+            + "statement that WRONGLY parsed when `without` claimed any noun, "
+            + "and PymolCorpusTests asserts it still throws",
         "show residues , spheres in pale lime":
             "LLM.md log: an adversarial eval mangling, `as cartoon` → `, cartoon`",
         // FOUND BY THIS TEST, not by the hand sweep that preceded it. My

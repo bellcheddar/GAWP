@@ -247,6 +247,8 @@ enum Vocab {
         "yellow carbons", "cyan carbons", "carbons", "outlines", "shadows",
         "ambient occlusion", "carve", "probe", "hydrogens", "sidechains",
         "labels", "arrows", "flat sheets", "their names", "names",
+        "filled bases", "base blocks", "base slabs", "base ladder",
+        "ladder rungs", "ring fill", "bases",
         "hydrogen bonds", "contacts", "clashes",
     ]
 
@@ -292,6 +294,12 @@ enum Vocab {
         // v1.1 scope item 5. `with outlines` is the precedent: a decoration
         // that names a screen-space pass rather than a thing in the scene.
         "hatching",
+        // THE NUCLEIC-ACID BASE OPTIONS, one per shape the three reference
+        // packages draw. `bases` on its own is for the negative form,
+        // `without bases` — §3's `without arrows` is the precedent for a
+        // decoration spelled as a removal.
+        "bases", "filled bases", "base blocks", "base slabs",
+        "base ladder", "ladder rungs", "ring fill",
     ]
 
     static let measureKinds: [String] = [

@@ -1658,8 +1658,19 @@ do {
             }
         } else if let polymerStyle {
             let geo = RibbonBuilder.build(structure)
+            // THE SECOND PATH THAT DRAWS A CARTOON, and it had to be told.
+            //
+            // `gawp-cli render` parses one statement and draws it; the script
+            // path goes through `SceneRenderer`. Both reach `RibbonMesh`, and
+            // a base option wired into one of them is the defect this whole
+            // day has been about — correct code reachable from one of the
+            // paths that produce the same picture.
+            let options = RibbonOptions(decorations: statement.modifiers
+                .filter { $0.kind == .withDecoration }
+                .compactMap { Decoration(decorationWord: $0.canonical) })
             if let m = try? RibbonMesh(device: renderer.device),
-               (try? m.build(geo, style: polymerStyle, colourFor: { atom in
+               (try? m.build(geo, style: polymerStyle, options: options,
+                             colourFor: { atom in
                    let i = Int(atom)
                    return i >= 0 && i < colours.count ? colours[i] : 0
                })) == true {
