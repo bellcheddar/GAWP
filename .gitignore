@@ -26,3 +26,20 @@ ml/wandb/
 __pycache__/
 *.pyc
 .cache/
+# SIGNING MATERIAL MUST NEVER BE COMMITTABLE.
+#
+# An App Store Connect API private key downloads exactly once, cannot be
+# re-downloaded, and authorises uploads and notarization on the whole account.
+# A provisioning profile and a .p12 export are less severe but still not
+# source. These patterns exist BEFORE the key does, because the window in
+# which a key sits in the Downloads-to-project shuffle is the window in which
+# `git add .` catches it, and `git rm` does not remove it from history.
+#
+# Keys live outside this tree and reach the build as environment variables.
+*.p8
+AuthKey_*
+*.p12
+*.mobileprovision
+*.provisionprofile
+embedded.provisionprofile
+*.certSigningRequest

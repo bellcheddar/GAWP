@@ -4,6 +4,30 @@
 # CommandLineTools on this host, so DEVELOPER_DIR is set here rather than changing
 # system state with `xcode-select -s`. Decision logged in BUILD.md.
 set -euo pipefail
+
+# RE-EXEC UNDER `caffeinate` SO THE FRAME CHECKS CAN ACTUALLY RUN.
+#
+# Four stages below need a window server that is drawing. A sleeping display
+# has no vsync, so CADisplayLink never fires, and they skip aloud with
+# "DISPLAY ASLEEP". Skipping aloud is right, and it was working as designed.
+#
+# What was wrong was leaving it to chance. Those four stages skipped on every
+# run for a whole session, the app went visually unverified, and the skip was
+# reported as an environmental limit rather than as something the script could
+# fix. It can: `-u` asserts user activity, which WAKES the display; `-dims`
+# keeps it and the system awake for the rest of the run. With them, the same
+# four stages pass at 60 fps, including the 500,000-atom budget stage.
+#
+# The guard is `GAWP_CAFFEINATED` rather than a check on caffeinate itself, so
+# this re-execs exactly once and `exec` keeps the exit status honest.
+if [ -z "${GAWP_CAFFEINATED-}" ] && command -v caffeinate >/dev/null 2>&1; then
+  export GAWP_CAFFEINATED=1
+  # Through the interpreter, NOT `exec caffeinate … "$0"`: that form runs the
+  # script as a program and needs the execute bit, so `bash scripts/ci.sh`
+  # on a copy without it dies with 126 before a single test runs.
+  exec caffeinate -dimsu "${BASH:-bash}" "$0" "$@"
+fi
+
 cd "$(dirname "$0")/.."
 PWD_SAVE="$PWD"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
@@ -110,6 +134,87 @@ fi
 echo "      release build collected"
 
 echo "── bundle ──"; ./scripts/bundle.sh "$@"
+
+# THE APP STORE BUILD NUMBER IS SETTABLE, AND A BAD ONE IS REFUSED.
+#
+# `CFBundleVersion` was hard-coded to 1. That uploads exactly once: App Store
+# Connect requires a unique, increasing build number per marketing version and
+# will not take 1 twice, not even after the first is deleted. The failure
+# surfaces at upload, after signing, packaging and a wait in processing.
+#
+# So the version pair is env-settable and every rejection App Store Connect
+# would make is made here instead. This stage asserts BOTH halves: that an
+# override reaches the plist, and that each malformed value is refused. The
+# second half is the one that matters, because a guard that cannot fail is not
+# a guard, and the first version of this one could not see an empty string.
+echo "── versions ──"
+GAWP_VERSION=9.9 GAWP_BUILD_NUMBER=42 ./scripts/bundle.sh "$@" >/dev/null 2>&1
+got_v=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/GAWP.app/Contents/Info.plist)
+got_b=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" build/GAWP.app/Contents/Info.plist)
+if [ "$got_v" != "9.9" ] || [ "$got_b" != "42" ]; then
+  echo "versions  OVERRIDE IGNORED: plist says $got_v/$got_b, asked for 9.9/42" >&2
+  exit 1
+fi
+refused=0
+for bad in GAWP_BUILD_NUMBER= GAWP_BUILD_NUMBER=1.0 GAWP_BUILD_NUMBER=01 GAWP_BUILD_NUMBER=x            GAWP_VERSION= GAWP_VERSION=1.0.0.0 GAWP_VERSION=1..0 GAWP_VERSION=abc; do
+  if env "$bad" ./scripts/bundle.sh "$@" >/dev/null 2>&1; then
+    echo "versions  ACCEPTED A VALUE THE APP STORE REFUSES: $bad" >&2
+    exit 1
+  fi
+  refused=$((refused + 1))
+done
+./scripts/bundle.sh "$@" >/dev/null 2>&1   # leave the default bundle in place
+echo "versions  override reaches the plist, $refused malformed values refused"
+
+# THE APP STORE PACKAGE BUILDS, AND THE WRONG CERTIFICATE IS REFUSED HERE.
+#
+# An App Store build and a Developer ID build are mutually exclusive, and the
+# only certificate on this machine is the Developer ID one. Used for a store
+# upload it is rejected after signing, packaging, uploading and processing: the
+# first feedback is an email, hours later.
+#
+# So `appstore.sh` refuses it by name, and this stage proves the refusal works
+# rather than trusting that it is written. The dry run also proves the
+# entitlements STICK to the signed bundle, read back from the artefact, because
+# a bundle signed with the Developer ID entitlements looks fine until upload.
+echo "── appstore ──"
+pkg=$(./scripts/appstore.sh 2>/dev/null | sed -n 's/^appstore  wrote //p')
+if [ -z "$pkg" ] || [ ! -f "$pkg" ]; then
+  echo "appstore  DRY RUN PRODUCED NO PACKAGE" >&2
+  exit 1
+fi
+case "$pkg" in
+  *DRYRUN.pkg) : ;;
+  *) echo "appstore  a dry run must be named DRYRUN, got $pkg" >&2; exit 1 ;;
+esac
+if ! pkgutil --payload-files "$pkg" 2>/dev/null | grep -q "^./GAWP.app$"; then
+  echo "appstore  $pkg does not contain GAWP.app" >&2
+  exit 1
+fi
+refused=0
+try_refuse() {   # a description, then the environment that must be refused
+  desc="$1"; shift
+  if env "$@" ./scripts/appstore.sh >/dev/null 2>&1; then
+    echo "appstore  ACCEPTED WHAT THE STORE REFUSES: $desc" >&2
+    exit 1
+  fi
+  refused=$((refused + 1))
+}
+try_refuse "Developer ID as the app identity" \
+  GAWP_SIGN_IDENTITY="Developer ID Application: x" GAWP_INSTALLER_IDENTITY=y
+try_refuse "Developer ID as the installer identity" \
+  GAWP_SIGN_IDENTITY="Apple Distribution: x" GAWP_INSTALLER_IDENTITY="Developer ID Installer: y"
+try_refuse "a real submission with no profile" \
+  GAWP_SIGN_IDENTITY="Apple Distribution: x" GAWP_INSTALLER_IDENTITY="Mac Installer Distribution: y"
+try_refuse "a profile path that does not exist" \
+  GAWP_SIGN_IDENTITY="Apple Distribution: x" GAWP_INSTALLER_IDENTITY="Mac Installer Distribution: y" \
+  GAWP_PROFILE=/nope.provisionprofile
+try_refuse "the Developer ID entitlements file" \
+  GAWP_APPSTORE_ENTITLEMENTS=resources/GAWP.entitlements
+try_refuse "an entitlements file that is not there" \
+  GAWP_APPSTORE_ENTITLEMENTS=resources/nope.entitlements
+rm -f "$pkg"
+echo "appstore  dry-run pkg built and verified, $refused wrong configurations refused"
 
 # THE VIEWPORT ACTUALLY DRAWS. Not a source-level assertion that the wiring
 # exists — a measurement of frames and atoms from the launched application.

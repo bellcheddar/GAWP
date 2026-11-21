@@ -12,6 +12,43 @@ cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
 CONFIG="${1:-release}"
+
+# VERSION and BUILD_NUMBER are env-settable because the App Store demands it.
+# CFBundleVersion must be UNIQUE AND INCREASING across every upload for a given
+# CFBundleShortVersionString: App Store Connect rejects a second build numbered
+# 1 with "The bundle version must be higher than the previously uploaded
+# version", and the build is gone — you cannot re-upload the same number even
+# after deleting it. Hard-coding 1 therefore works exactly once, and the second
+# TestFlight build of the same marketing version is a dead end discovered at
+# upload time rather than build time.
+#
+# Defaults are the previous literals, so a plain `./scripts/bundle.sh` is
+# unchanged and CI keeps its reproducible bundle.
+#
+# `${VAR-default}` and NOT `${VAR:-default}`: the colon form substitutes the
+# default for an EMPTY value as well as an unset one, so `GAWP_BUILD_NUMBER=`
+# from a CI variable that failed to interpolate would silently build build 1
+# and the guard below could never see it. Unset means "the default"; empty
+# means "something upstream went wrong", and those are different answers.
+VERSION="${GAWP_VERSION-0.1}"
+BUILD_NUMBER="${GAWP_BUILD_NUMBER-1}"
+
+# A build number that is not a positive integer is rejected by App Store
+# Connect, not by this script, so it is caught here instead: `1.0`, `01` and an
+# empty string all pass a naive check and fail the upload.
+case "$BUILD_NUMBER" in
+  ''|*[!0-9]*) echo "GAWP_BUILD_NUMBER must be a positive integer, got '$BUILD_NUMBER'" >&2; exit 1 ;;
+  0*)          echo "GAWP_BUILD_NUMBER must not have a leading zero, got '$BUILD_NUMBER'" >&2; exit 1 ;;
+esac
+
+# A marketing version must be one to three dot-separated integers. App Store
+# Connect rejects anything else, including the four-component `1.0.0.0` that
+# looks reasonable and the empty string that a mis-set variable produces.
+case "$VERSION" in
+  ''|*[!0-9.]*) echo "GAWP_VERSION must be digits and dots, got '$VERSION'" >&2; exit 1 ;;
+  *.*.*.*)      echo "GAWP_VERSION takes at most three components, got '$VERSION'" >&2; exit 1 ;;
+  .*|*.|*..*)   echo "GAWP_VERSION has an empty component, got '$VERSION'" >&2; exit 1 ;;
+esac
 swift build -c "$CONFIG" --product GAWPApp
 BIN=".build/$CONFIG/GAWPApp"
 APP="build/GAWP.app"
@@ -31,8 +68,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>app.gawp.viewer</string>
   <key>CFBundleExecutable</key><string>GAWP</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+  <key>CFBundleVersion</key><string>${BUILD_NUMBER}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <!-- A regular app: it owns a window and appears in the Dock. Without this
        the executable runs as a background process and never shows a window. -->

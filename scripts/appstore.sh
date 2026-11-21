@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Package GAWP.app as a .pkg for App Store Connect.
+#
+# This is NOT `bundle.sh` with different flags, and the difference is not
+# cosmetic. A Developer ID build and an App Store build are mutually exclusive:
+#
+#   Developer ID          notarized, stapled, distributed by download,
+#                         entitlements MUST NOT carry an application-identifier
+#   App Store             sandboxed, provisioned, packaged as a .pkg,
+#                         entitlements MUST carry an application-identifier
+#
+# Signing one with the other's entitlements fails, and it fails late. A
+# Developer ID certificate used for a store upload is rejected by App Store
+# Connect after signing, packaging, uploading and processing: the first
+# feedback is an email. So each half of the pair is checked here, by name,
+# before anything is built.
+#
+# DRY RUN IS THE DEFAULT, and it is loud about being one. With no identities in
+# the environment the script signs ad-hoc, builds an unsigned package and names
+# the output `-DRYRUN.pkg`, because a file called `GAWP.pkg` sitting in a
+# directory is indistinguishable from a submittable one three days later.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+
+APP="build/GAWP.app"
+# Overridable so the "wrong entitlements file" guard below can be TESTED by
+# pointing it at the Developer ID file. A guard whose failure path cannot be
+# reached from outside is a guard nobody has run.
+ENT="${GAWP_APPSTORE_ENTITLEMENTS-resources/GAWP-appstore.entitlements}"
+VERSION="${GAWP_VERSION-0.1}"
+BUILD_NUMBER="${GAWP_BUILD_NUMBER-1}"
+
+# The app identity signs the bundle; the installer identity signs the package.
+# They are different certificates and neither substitutes for the other.
+APP_IDENTITY="${GAWP_SIGN_IDENTITY-}"
+INSTALLER_IDENTITY="${GAWP_INSTALLER_IDENTITY-}"
+PROFILE="${GAWP_PROFILE-}"
+
+DRY=0
+if [ -z "$APP_IDENTITY" ] || [ -z "$INSTALLER_IDENTITY" ]; then
+  DRY=1
+fi
+
+# A DEVELOPER ID CERTIFICATE IS THE WRONG ONE, and it is the one most likely to
+# be sitting in the keychain, because it is what notarization uses. Caught here
+# rather than by an email from App Store Connect.
+case "$APP_IDENTITY" in
+  *"Developer ID"*)
+    echo "appstore  REFUSED: '$APP_IDENTITY' is a Developer ID certificate." >&2
+    echo "appstore  An App Store upload needs 'Apple Distribution'. See GATE_OPEN.md." >&2
+    exit 1 ;;
+esac
+case "$INSTALLER_IDENTITY" in
+  *"Developer ID"*)
+    echo "appstore  REFUSED: '$INSTALLER_IDENTITY' is a Developer ID certificate." >&2
+    echo "appstore  A .pkg needs 'Mac Installer Distribution'. See GATE_OPEN.md." >&2
+    exit 1 ;;
+esac
+
+# The entitlements must be the App Store pair, not the Developer ID pair. The
+# two files differ by two keys and are otherwise identical, so picking the
+# wrong one is easy and the resulting error names the provisioning profile
+# instead of the file that is actually wrong.
+test -f "$ENT" || { echo "appstore  missing $ENT" >&2; exit 1; }
+grep -q "com.apple.application-identifier" "$ENT" || {
+  echo "appstore  $ENT has no application-identifier: that is the Developer ID file" >&2
+  exit 1
+}
+
+# A real submission needs a profile, and this is settled BEFORE the build
+# rather than after it. Checking it later made it unreachable: `bundle.sh`
+# fails first on an unknown identity, so this branch could never be shown to
+# fire, and a branch that cannot be reached in a test is one nobody has run.
+# It is also simply cheaper to refuse before a release build than after one.
+if [ -z "$PROFILE" ] && [ "$DRY" -eq 0 ]; then
+  echo "appstore  REFUSED: a real submission needs GAWP_PROFILE. See GATE_OPEN.md." >&2
+  exit 1
+fi
+if [ -n "$PROFILE" ] && [ ! -f "$PROFILE" ]; then
+  echo "appstore  no profile at $PROFILE" >&2
+  exit 1
+fi
+
+GAWP_VERSION="$VERSION" GAWP_BUILD_NUMBER="$BUILD_NUMBER" ./scripts/bundle.sh release >/dev/null
+test -d "$APP" || { echo "appstore  bundle.sh produced no $APP" >&2; exit 1; }
+
+# `bundle.sh` documents why signing happens in a staging copy: iCloud puts
+# extended attributes on files inside Documents, and codesign refuses them.
+# The same applies here, and productbuild is just as fussy.
+STAGE="${TMPDIR:-/tmp}/gawp-appstore.$$"
+trap 'rm -rf "$STAGE"' EXIT
+mkdir -p "$STAGE"
+cp -R "$APP" "$STAGE/" || exit 1
+STAGED="$STAGE/$(basename "$APP")"
+xattr -cr "$STAGED" 2>/dev/null || true
+
+# THE PROFILE GOES IN BEFORE SIGNING. It lives inside the bundle, so the
+# signature seals it; adding it afterwards invalidates the signature, and the
+# upload then reports a profile problem that is really an ordering problem.
+if [ -n "$PROFILE" ]; then
+  cp "$PROFILE" "$STAGED/Contents/embedded.provisionprofile"
+  echo "appstore  embedded $(basename "$PROFILE")"
+else
+  echo "appstore  no profile (dry run); a real upload requires one"
+fi
+
+if [ "$DRY" -eq 1 ]; then
+  codesign --force --options runtime --entitlements "$ENT" --sign - "$STAGED"
+  OUT="${GAWP_DIST_DIR:-${TMPDIR:-/tmp}}/GAWP-$VERSION-$BUILD_NUMBER-DRYRUN.pkg"
+  productbuild --component "$STAGED" /Applications "$OUT" >/dev/null
+else
+  codesign --force --options runtime --entitlements "$ENT" \
+           --sign "$APP_IDENTITY" "$STAGED"
+  codesign --verify --strict "$STAGED"
+  OUT="${GAWP_DIST_DIR:-${TMPDIR:-/tmp}}/GAWP-$VERSION-$BUILD_NUMBER.pkg"
+  productbuild --component "$STAGED" /Applications \
+               --sign "$INSTALLER_IDENTITY" "$OUT" >/dev/null
+fi
+
+# WHAT WAS ACTUALLY SIGNED, read back from the artefact rather than assumed.
+# The entitlements are printed because the one failure this script exists to
+# prevent is a bundle signed with the wrong pair, and that is invisible in a
+# success message that only says "signed".
+echo "appstore  version $VERSION build $BUILD_NUMBER"
+if codesign -d --entitlements - --xml "$STAGED" 2>/dev/null \
+   | plutil -convert xml1 -o - - 2>/dev/null \
+   | grep -q "com.apple.application-identifier"; then
+  echo "appstore  entitlements carry the application-identifier"
+else
+  echo "appstore  ENTITLEMENTS DID NOT STICK: the upload would be refused" >&2
+  exit 1
+fi
+if [ "$DRY" -eq 1 ]; then
+  echo "appstore  DRY RUN — ad-hoc signed, unsigned package, NOT submittable"
+  echo "appstore  wrote $OUT"
+  echo "appstore  for a real build: GAWP_SIGN_IDENTITY, GAWP_INSTALLER_IDENTITY, GAWP_PROFILE"
+else
+  echo "appstore  signed with: $APP_IDENTITY"
+  echo "appstore  package signed with: $INSTALLER_IDENTITY"
+  echo "appstore  wrote $OUT — upload with Transporter or xcrun altool"
+fi

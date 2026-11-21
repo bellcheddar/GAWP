@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- MAC APP STORE entitlements. `GAWP.entitlements` stays as it is: it is the
+     Developer ID and ad-hoc file, and it is CORRECT for those, because a
+     Developer ID build must NOT carry an application-identifier.
+
+     Two extra keys are what the App Store needs and direct distribution
+     forbids:
+
+       com.apple.application-identifier    <TeamID>.<BundleID>
+       com.apple.developer.team-identifier <TeamID>
+
+     Without them the upload is refused with a provisioning-profile mismatch
+     (ITMS-90889 and relatives), and the message names the profile rather than
+     the entitlements, so it reads as a profile problem and is not one.
+
+     THE SANDBOX IS NOT OPTIONAL HERE. Every Mac App Store app must be
+     sandboxed, and the two keys below are deliberately the whole list:
+
+       app-sandbox                        required by the store
+       files.user-selected.read-write     the open and save panels
+
+     There is NO network entitlement, and that is a design property rather than
+     an omission: the app never opens a connection, which is why
+     `ITSAppUsesNonExemptEncryption` is truthfully false and why the App Store
+     privacy answers are "no data collected". The structure downloader lives in
+     `gawp-cli`, outside the bundle. If a future version fetches a structure in
+     the app, this file, the plist's encryption answer and the privacy answers
+     all change together, and a reviewer will ask about all three. -->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key>              <true/>
+  <key>com.apple.security.files.user-selected.read-write</key> <true/>
+  <key>com.apple.application-identifier</key>            <string>SYNV8TWB5Z.app.gawp.viewer</string>
+  <key>com.apple.developer.team-identifier</key>         <string>SYNV8TWB5Z</string>
+</dict>
+</plist>
