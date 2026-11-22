@@ -230,3 +230,60 @@ struct RibbonSelectionTests {
                 "a selection matching no residue flagged \(b.selectedVertices) vertices")
     }
 }
+
+/// **`show the map` with no map open was silent in both binaries.**
+///
+/// `scene.mapShown` with `map == nil` fell straight through the drawing
+/// branch and said nothing: the CLI wrote the figure without a word and the
+/// app showed no card. The rail's own `map` tool emits exactly this
+/// statement, so the most likely way to produce it was a button that then
+/// appeared to do nothing at all.
+@Suite("asking for density that is not there")
+struct MissingMapTests {
+    @Test("the scene says so when a map is asked for and none is open")
+    func saysSo() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/1ubq.cif")
+        let s = try MMCIFReader().read(contentsOf: url)
+        var scene = SceneState()
+        for line in ["load 1ubq", "show the protein as cartoon", "show the map"] {
+            guard let p = try? Canon.parse(line) else {
+                Issue.record("could not parse \(line)"); continue
+            }
+            _ = scene.apply(p)
+        }
+        var said: [String] = []
+        _ = try SceneRenderer.build(scene: scene, structure: s, device: device,
+                                    surfaces: .mesh, notify: { said.append($0) })
+        #expect(said.contains { $0.contains("none is open") },
+                "nothing was said about the missing map: \(said)")
+        #expect(said.contains { $0.contains("CCP4") },
+                "the message does not say what to open: \(said)")
+    }
+
+    /// NEGATIVE CONTROL: a scene that does not ask for a map must not be
+    /// told one is missing, or the message fires on every figure anyone
+    /// makes.
+    @Test("a scene that asks for no map is not told one is missing")
+    func silentWhenNotAsked() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/1ubq.cif")
+        let s = try MMCIFReader().read(contentsOf: url)
+        var scene = SceneState()
+        for line in ["load 1ubq", "show the protein as cartoon"] {
+            guard let p = try? Canon.parse(line) else { continue }
+            _ = scene.apply(p)
+        }
+        var said: [String] = []
+        _ = try SceneRenderer.build(scene: scene, structure: s, device: device,
+                                    surfaces: .mesh, notify: { said.append($0) })
+        #expect(!said.contains { $0.contains("none is open") },
+                "a figure with no map statement was told a map is missing")
+    }
+}

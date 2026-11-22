@@ -816,6 +816,22 @@ public enum SceneRenderer {
             }
         }
 
+        // **`show the map` WITH NO MAP OPEN WAS SILENT IN BOTH BINARIES.**
+        //
+        // `scene.mapShown` with `map == nil` fell through this `if` and said
+        // nothing: the CLI wrote the figure without a word and the app showed
+        // no card. The rail's own `map` tool emits exactly this statement, so
+        // the most likely way to produce it was a button that then appeared
+        // to do nothing at all.
+        //
+        // Reported here rather than in either caller, because both already
+        // wire `notify` — the CLI prints it and the app makes it a card — and
+        // a rule kept in one of them is the divergence this whole audit is
+        // about.
+        if scene.mapShown, map == nil {
+            notify("map       `show the map` asked for density and none is "
+                   + "open. Open a CCP4, MRC or MTZ file first.")
+        }
         if scene.mapShown, let map {
             if let (m, contour) = MapIsosurface.mesh(from: map,
                                                      sigmaLevel: mapSigma) {
