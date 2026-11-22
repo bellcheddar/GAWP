@@ -93,13 +93,9 @@ PREDICTIONS ARE FIRST CLASS
 
 Colour by pLDDT, PAE, ipTM or pTM. A predicted structure is read and coloured on its own confidence, rather than being treated as though it were measured.
 
-EXPORT A JOURNAL WILL ACCEPT
+EXPORT
 
-Vector PDF and SVG with a real cartoon layer, not a bitmap with a traced outline. PNG and TIFF where a raster is wanted.
-
-Twelve presets with the column width and resolution already right: Nature, Science, Cell, PNAS, eLife, ACS and IUCr, plus slide, poster and thesis. The preset wins over a conflicting size in the script, because the preset is what the journal requires.
-
-Type that is too small to read is caught before submission rather than after, and the exporter says which label failed.
+PNG at 300 dpi, with the legend drawn into the figure and the script embedded in the file itself, so a reviewer can regenerate the figure from the figure.
 
 READS WHAT YOU ALREADY HAVE
 
@@ -113,6 +109,31 @@ Twelve structures ship inside the app, so it draws something the moment it opens
 
 Requires macOS 14 or later.
 ```
+
+### Corrected 2026-11-22: the export section described the CLI, not the app
+
+The paragraph above used to claim **"Vector PDF and SVG with a real cartoon
+layer … PNG and TIFF where a raster is wanted"** and **"Twelve presets with
+the column width and resolution already right"**. Read against the code before
+publishing it:
+
+| claim | what the app does |
+|---|---|
+| Vector PDF | `VectorExport.writePDF` exists and is called from `gawp-cli` (`ExecuteScript.swift:1740`). The app never calls it |
+| SVG | not implemented anywhere. `gawp-cli` refuses `as svg` rather than writing a PNG under an `.svg` name |
+| TIFF | `PNGExport` writes it; the app does not offer it |
+| Twelve presets | twelve exist in `GrammarVocabulary.journalPresets`; the app's export hard-codes `JournalPreset.natureSingle.minimumDPI` |
+
+`GAWPApp.swift:1988` takes the dpi from one preset and calls
+`RasterExport.writePNG` with no branch on format. So the store app exports PNG
+at 300 dpi, full stop, and the published description now says that.
+
+**This is the `built-but-not-wired` defect wearing marketing copy.** The
+features are real and the file they live in was checked, but they were checked
+in `gawp-cli` and claimed for the app. A store listing is the one place where
+that distinction is a false statement rather than a roadmap. Wiring the app's
+export to the formats and presets it already links is a v1.3 task; until then
+the listing describes the app.
 
 ### What is deliberately absent
 
@@ -504,3 +525,52 @@ exist as URLs, only as draft text in this file.
 **Contact Information** under App Review is Marc's to enter. A phone number and
 an email address are personal data and do not go into an outbound form from
 here.
+
+---
+
+## Live listing state, 2026-11-22
+
+App id `6837992059`, read back from the API rather than from the success
+messages of the calls that wrote it.
+
+| Field | Value | How |
+|---|---|---|
+| Name | `GAWP: Protein Viewer` | Marc, at creation |
+| Bundle ID / SKU | `com.mdeller.gawp` / `GAWP-MACOS-001` | Marc |
+| Primary language | en-GB | Marc |
+| Subtitle | `Figures you can regenerate` | API |
+| Categories | Graphics & Design / Education | API |
+| Content rights | `DOES_NOT_USE_THIRD_PARTY_CONTENT` | API |
+| Age rating | every category `NONE`, every boolean `false`, giving 4+ | API |
+| Version | `1.2`, `PREPARE_FOR_SUBMISSION` | API |
+| Copyright | `2026 Marc Deller` | API |
+| Keywords | 86 of 100 characters | API |
+| Description | 2,032 of 4,000 characters, corrected as above | API |
+| Price | Free, base territory GBR | API |
+| Build | `1.2 (1)`, `VALID`, delivery `a7191864-7414-4030-b100-e61464cc2fea` | `upload.sh` |
+
+**Still empty, and deliberately.** Support URL and privacy policy URL, because
+neither exists as a URL yet. Screenshots. App Review contact information,
+which is Marc's to enter: a phone number and an email address do not go into an
+outbound request from a build script. Territory availability, which Apple
+creates when the version is configured for release.
+
+**Not done, because it emails people.** No beta group exists. Creating one and
+adding internal testers sends invitations, so that is Marc's to approve.
+
+### Two API notes worth keeping
+
+`GET /ageRatingDeclarations/{id}` is forbidden: the resource allows `UPDATE`
+only. The field names and their types therefore have to be learned from the
+409s, which name one problem at a time and distinguish
+`ENTITY_ERROR.ATTRIBUTE.REQUIRED`, `.UNKNOWN` and `.TYPE` with the expected
+type in the message. A loop that reads the error's `source.pointer` and `code`
+converges in a couple of passes. `seventeenPlus` no longer exists;
+`ageAssurance`, `messagingAndChat`, `socialMedia`, `advertising`,
+`parentalControls`, `healthOrWellnessTopics` and `userGeneratedContent` are
+booleans, not frequency enums.
+
+`GET /apps/{id}/appInfos` returns relationship blocks with `data: null` for the
+categories **even when they are set**. Add `?include=primaryCategory,
+secondaryCategory`, or fetch `/appInfos/{id}/primaryCategory`. A read-back that
+does not do this reports a successful write as a failure.

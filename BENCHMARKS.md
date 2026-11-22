@@ -15300,3 +15300,61 @@ And when a guard's failure path cannot be reached from outside, it cannot be
 shown to work. `GAWP_ENTITLEMENTS` is now overridable for exactly the reason
 `GAWP_APPSTORE_ENTITLEMENTS` already was: CI points it at a malformed file and
 asserts codesign's own words appear in the output.
+
+## The store listing described a program nobody is listing
+
+The drafted App Store description was checked against the code when it was
+written, and it was still wrong. Its export section read:
+
+> Vector PDF and SVG with a real cartoon layer, not a bitmap with a traced
+> outline. PNG and TIFF where a raster is wanted. Twelve presets with the
+> column width and resolution already right.
+
+Every one of those features exists. `VectorExport.writePDF` is real, the
+twelve journal presets are real, `PNGExport` writes TIFF. They are reached
+from `gawp-cli`. The thing being listed is the app, and `GAWPApp.swift:1988`
+takes the dpi from a single hard-coded preset and calls
+`RasterExport.writePNG` with **no branch on format at all**. SVG is not
+implemented anywhere, and the CLI refuses it rather than writing a PNG under
+an `.svg` name, which is the honest behaviour and also the proof that nothing
+downstream can produce one.
+
+So the listing would have claimed four export formats and twelve presets for a
+program that writes one format at one preset. This is `built-but-not-wired`
+wearing marketing copy, and the earlier note that "every claim above was
+checked against the code" is exactly how it survived: the claims were checked
+in the wrong binary.
+
+**How to apply.** When copy describes a product, name the artefact the reader
+will get and check the claim against *that* artefact's call graph, not against
+the repository. "Does the code contain this" and "can the thing I am shipping
+reach it" are different questions, and a monorepo with a CLI and an app makes
+the first one easy and misleading. The published description now says PNG at
+300 dpi, which is what the app does.
+
+## Three instruments wrong in one hour
+
+Worth recording together, because the failure is the same each time and it is
+never in the thing being measured.
+
+**A probe with no credentials.** `asc.call("GET", "/v1/apps")` returned 401, as
+did every other endpoint, including three that had worked an hour earlier. The
+conclusion drawn was that Apple had revoked the key, and the user was asked to
+go and check it. Both faults were in the four lines of the probe: `BASE`
+already ends in `/v1`, so the request went to `/v1/v1/apps`, and `call()` takes
+`auth` as a keyword argument that was never passed, so the header was literally
+`Bearer None`. The key was fine. **A credential that fails on every endpoint at
+once is evidence about the caller, not the credential** — the one hypothesis
+not entertained was the one where the new code was wrong.
+
+**A loop that swallowed its own error.** The age-rating convergence loop
+printed "still rejected after 40 attempts" and nothing else, having caught and
+discarded 40 of Apple's replies, each of which named the exact field and the
+expected type. This is the same defect as the `2>/dev/null` fixed in
+`bundle.sh` ninety minutes earlier, written fresh.
+
+**A read-back that could not see a success.** After writing the categories,
+`GET /apps/{id}/appInfos` returned `data: null` for both category
+relationships, so the write was reported as failed. It had succeeded;
+relationship data is omitted unless `?include=` asks for it. Reading a value
+back is only a check if the read can actually see the value.
