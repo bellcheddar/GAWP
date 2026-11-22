@@ -1126,10 +1126,21 @@ struct ShellView: View {
                     .appendingPathComponent("\(lower).gawp")
                 if fm.fileExists(atPath: script.path) { return script }
             }
+            // EVERY EXTENSION THE READER HANDLES, not just `.cif`.
+            //
+            // `StructureFile.read` dispatches `.bcif` to `BinaryCIFReader`,
+            // and this looked for `.cif` alone — so a structure shipped only
+            // as BinaryCIF could be opened with ⌘O and never found by
+            // `load`. It does not bite today because `1ubq` ships as both,
+            // which is exactly the kind of coincidence that hides a gap.
+            // mmCIF first: where both exist, the text one is the one a user
+            // can read beside the figure.
             for sub in ["fixtures/cif", "fixtures/pdb", "fixtures", ""] {
-                let u = root.appendingPathComponent(sub)
-                    .appendingPathComponent("\(lower).cif")
-                if fm.fileExists(atPath: u.path) { return u }
+                for ext in StructureFile.readableExtensions {
+                    let u = root.appendingPathComponent(sub)
+                        .appendingPathComponent("\(lower).\(ext)")
+                    if fm.fileExists(atPath: u.path) { return u }
+                }
             }
         }
         return nil
