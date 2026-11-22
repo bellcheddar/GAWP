@@ -586,6 +586,27 @@ struct ShellView: View {
             VStack(spacing: 0) {
                 WorkspaceTabs(available: Shell.availableWorkspaces(contents),
                               selection: $workspace, theme: theme)
+                // **THE CONTEXT BAR** — interface concept C, chosen
+                // 2026-11-22. One row that changes with the selection and
+                // the active tool, rather than the five floating overlays
+                // that used to fight for the viewport's corners.
+                //
+                // It also takes over the structure badge, which was an
+                // overlay in the top trailing corner with nothing arbitrating
+                // space between it and the labels drawn wherever residues
+                // happened to project.
+                ContextBarView(
+                    model: ContextBar.model(
+                        structure: structureName,
+                        polymerSubject: structure.map {
+                            LoadDefaults.polymerSubject($0)
+                        } ?? "the protein",
+                        selection: scene.scene.selected,
+                        selectionDetail: selectionDetail,
+                        pendingMeasurement: pendingMeasurement,
+                        provenance: structure.map(ContextBar.provenance)),
+                    theme: theme,
+                    onStatement: submit)
                 ZStack(alignment: .topLeading) {
                     swiftUIColour(theme.viewportGround).ignoresSafeArea()
                     switch workspace {
@@ -615,8 +636,11 @@ struct ShellView: View {
                                             inspector.selectionChanged(
                                                 subject: subject,
                                                 detail: detail)
+                                            selectionSubject = subject
+                                            selectionDetail = detail
                                         },
                                         tool: toolMode,
+                                        onMeasurePending: { pendingMeasurement = $0 },
                                         colourVision: requests.colourVision)
                     case .script:
                         ScriptWorkspaceView(workspace: $script, theme: theme,
@@ -637,8 +661,17 @@ struct ShellView: View {
 
                     // §2's furniture, drawn over the viewport rather than
                     // docked beside it: "no docked panel stack".
+                    //
+                    // **THE STRUCTURE BADGE IS GONE.** §2 asks for one "top
+                    // left" and it was there, naming 1UBQ while the
+                    // provenance overlay named 1UBQ in the top right and the
+                    // context bar named it again above both — three places
+                    // for one fact, which a chrome render on 2026-11-22 made
+                    // impossible to argue with. Concept C puts the identity
+                    // in the bar, so the badge is a duplicate rather than
+                    // furniture, and the deviation from §2 is recorded in
+                    // V1_2.md rather than left for someone to notice.
                     if workspace == .canvas {
-                        StructureBadge(name: structureName, theme: theme)
                         if inspector.isVisible {
                             InspectorView(state: inspector, theme: theme) {
                                 inspector.dismiss()
@@ -788,6 +821,11 @@ struct ShellView: View {
     /// The rail's mode tool. `select` is what a click in the viewport
     /// already does, so it is the one in force at launch.
     @State private var toolMode: Shell.Tool = .select
+    /// What the context bar says, kept here because the bar sits beside the
+    /// workspace rather than inside it.
+    @State private var selectionSubject: String?
+    @State private var selectionDetail: String?
+    @State private var pendingMeasurement: String?
 
     /// **A tool click is a way of typing, not a way around typing.**
     ///
@@ -1926,6 +1964,10 @@ struct CanvasWorkspace: View {
     /// button's own highlight colour, so clicking `lasso` highlighted the
     /// lasso button and changed nothing else.
     var tool: Shell.Tool = .select
+    /// Reports a half-finished measurement upward, so the context bar can
+    /// say so. A tool that silently waits for a second click is
+    /// indistinguishable from one that ignored the first.
+    var onMeasurePending: (String?) -> Void = { _ in }
     /// The first pick of a measurement, waiting for its partner.
     @State private var measureFrom: Int?
     /// The lasso's path, in view coordinates, while the drag is in progress.
@@ -2702,6 +2744,7 @@ struct CanvasWorkspace: View {
                     // measurement too, or the next pick in any mode would be
                     // silently paired with a residue chosen minutes ago.
                     measureFrom = nil
+                    onMeasurePending(nil)
                     clickSelect(nil)
                     return
                 }
@@ -2724,11 +2767,11 @@ struct CanvasWorkspace: View {
                 if tool == .measure {
                     guard let from = measureFrom else {
                         measureFrom = r
-                        onSelection(ViewportLabels.label(of: r, in: s),
-                                    "measuring from here")
+                        onMeasurePending(ViewportLabels.label(of: r, in: s))
                         return
                     }
                     measureFrom = nil
+                    onMeasurePending(nil)
                     guard let a = Self.residuePhrase(from, in: s),
                           let b = Self.residuePhrase(r, in: s) else { return }
                     onStatement("measure distance between \(a) and \(b)")
@@ -2929,12 +2972,15 @@ struct CanvasWorkspace: View {
             }
             // WHAT IS LOADED, AND WHAT IS WRONG WITH IT.
             // Its own view, because inlining it defeated the type checker.
-            .overlay(alignment: .topTrailing) {
-                if let structure {
-                    ProvenanceOverlay(structure: structure, theme: theme,
-                                      colourVision: requests.colourVision)
-                }
-            }
+            // THE PROVENANCE OVERLAY IS GONE; the context bar carries it.
+            //
+            // It named the structure, the method and the extent in the top
+            // right while the badge named the structure in the top left and
+            // the bar now names it again above both. Three places for one
+            // fact, with nothing arbitrating the space between them and the
+            // residue labels, which are drawn wherever residues project.
+            // §9's model honesty is unchanged: the same facts are in the bar,
+            // which is always visible rather than competing for a corner.
             // THE LEGEND IS CONTENT, so it takes the corner the exported
             // figure puts it in — and with the chip gone it has that corner
             // to itself.
@@ -4010,5 +4056,78 @@ struct ViewportLegendOverlay: View {
             RoundedRectangle(cornerRadius: unit / 2)
                 .fill(swiftUIColour(theme.chromeGround).opacity(0.9)))
         .padding(unit * 1.5)
+    }
+}
+
+/// **One row that changes with the selection** — interface concept C.
+///
+/// §2 bans "menu bar furniture, docked panel stack, object list, modal
+/// dialogs" INSIDE the window, and this is in-window chrome, so it earns its
+/// place only by staying one row and by writing statements rather than
+/// setting state. §7.3's first Python tell is "toolbars of 16px icons stacked
+/// three rows deep"; the model's `maximumMenus` is what keeps this from
+/// becoming that, one useful addition at a time.
+struct ContextBarView: View {
+    let model: ContextBar.Model
+    let theme: Theme
+    let onStatement: (String) -> Void
+
+    var body: some View {
+        // NOTHING LOADED DRAWS NOTHING. An empty bar is a strip of chrome
+        // that says the app is busy when it is waiting.
+        if model.isEmpty {
+            EmptyView()
+        } else {
+            HStack(spacing: CGFloat(IconMetrics.gridUnit * 2)) {
+                if let subject = model.subject {
+                    Text(subject)
+                        .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                      weight: .semibold))
+                        .foregroundStyle(swiftUIColour(theme.text))
+                        .textSelection(.enabled)
+                }
+                if let detail = model.detail {
+                    Text(detail)
+                        .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                        .monospacedDigit()
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                }
+                if let note = model.note {
+                    Text(note)
+                        .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                        .foregroundStyle(swiftUIColour(theme.accent))
+                }
+                // §9's MODEL HONESTY: the method and the extent, which used
+                // to be a floating overlay naming the structure a second
+                // time. Monospaced digits so the counts do not jitter as the
+                // scene changes.
+                if let provenance = model.provenance {
+                    Text(provenance)
+                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                      design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        .textSelection(.enabled)
+                }
+                Spacer(minLength: 0)
+                ForEach(model.menus, id: \.label) { menu in
+                    Menu(menu.label) {
+                        ForEach(menu.options, id: \.statement) { option in
+                            // §1: the click is a way of TYPING. The line this
+                            // writes is the line the user could have written,
+                            // and it goes through the command layer like any
+                            // other.
+                            Button(option.label) { onStatement(option.statement) }
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                }
+            }
+            .padding(.horizontal, CGFloat(IconMetrics.gridUnit * 2))
+            .padding(.vertical, CGFloat(IconMetrics.gridUnit))
+            .background(swiftUIColour(theme.chromeGround))
+        }
     }
 }

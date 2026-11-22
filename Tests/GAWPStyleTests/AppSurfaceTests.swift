@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import GAWPGrammar
+import GAWPData
 @testable import GAWPStyle
 
 @Suite("The app's own surface · INTERFACE.md §7.3 tells 2 and 4")
@@ -477,7 +478,13 @@ struct CanvasFurnitureTests {
     func furnitureExists() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(src.contains("struct InspectorView"), "no transient inspector")
-        #expect(src.contains("struct StructureBadge"), "no structure badge")
+        // THE BADGE IS GONE, and §2's "structure badge top left" with it.
+        // It named the structure while the provenance overlay named it again
+        // top right and the context bar named it a third time above both —
+        // visible all at once in a chrome render on 2026-11-22. Concept C
+        // puts the identity in the bar; the deviation is recorded in V1_2.md.
+        #expect(src.contains("ContextBarView("),
+                "nothing names the structure at all")
         #expect(src.contains("struct ScaleBar"), "no scale bar")
         // Drawn over the viewport, not docked beside it — §2: "no docked panel
         // stack".
@@ -1977,8 +1984,13 @@ struct ToolModeTests {
                 "the measure mode changes nothing about a click")
         #expect(src.contains("measure distance between"),
                 "measuring writes no statement")
-        #expect(src.contains("measuring from here"),
+        // The first pick is REPORTED UPWARD and the context bar says it;
+        // the wording moved there when the bar took over the structure
+        // badge's corner. `ContextBarTests` asserts the sentence itself.
+        #expect(src.contains("onMeasurePending(ViewportLabels.label(of: r, in: s))"),
                 "the first pick of a measurement is silent")
+        #expect(src.contains("onMeasurePending(nil)"),
+                "a finished or abandoned measurement never clears the note")
         #expect(src.contains("measureFrom = nil"),
                 "a half-finished measurement is never cleared")
     }
@@ -2088,5 +2100,172 @@ struct RenderPassWiringTests {
         let outline = try #require(src.range(of: "OutlinePass.apply("))
         #expect(hatch.lowerBound < outline.lowerBound,
                 "outlines are drawn before hatching, which breaks the edge into dashes")
+    }
+}
+
+/// **The context bar, interface concept C.**
+///
+/// Marc, 2026-11-22: "the GUI is a mess, screen overlays overlapping … more
+/// intuitive and context sensitive menus at the top". He chose concept C: a
+/// slim bar under the title bar whose contents change with the selection and
+/// the active tool.
+///
+/// Every assertion here is about one of two rules. §1: a control writes a
+/// STATEMENT, and the line it writes is the line the user could have typed —
+/// which is what makes a menu legitimate in an app whose whole claim is that
+/// the script is the state. §7.3 tell 1: the bar is one row that changes, and
+/// stays one row only if the model refuses to grow.
+@Suite("the context bar follows the selection")
+struct ContextBarTests {
+
+    func bar(structure: String? = "1UBQ", subject: String = "the protein",
+             selection: String? = nil, detail: String? = nil,
+             pending: String? = nil) -> ContextBar.Model {
+        ContextBar.model(structure: structure, polymerSubject: subject,
+                         selection: selection, selectionDetail: detail,
+                         pendingMeasurement: pending)
+    }
+
+    /// NOTHING LOADED IS NOT AN EMPTY BAR WITH MENUS IN IT. Offering "show as
+    /// cartoon" with no structure writes a statement that selects nothing and
+    /// reports success, which is the failure this project refuses everywhere.
+    @Test("with nothing loaded the bar is empty")
+    func emptyWithNoStructure() {
+        let m = bar(structure: nil)
+        #expect(m.isEmpty, "the bar offered \(m.menus.count) menus with nothing loaded")
+    }
+
+    @Test("with a structure the bar names it and offers the figure's verbs")
+    func structureLevel() {
+        let m = bar()
+        #expect(m.subject == "1UBQ", "subject: \(String(describing: m.subject))")
+        #expect(m.menus.map(\.label) == ["Show as", "Colour by"],
+                "menus: \(m.menus.map(\.label))")
+    }
+
+    /// THE POINT OF THE WHOLE THING: the same menu means something different
+    /// depending on what is selected.
+    @Test("a selection retargets every statement in the bar")
+    func selectionRetargets() {
+        let m = bar(selection: "residues 10 to 20 of chain A",
+                    detail: "11 residues")
+        #expect(m.subject == "residues 10 to 20 of chain A",
+                "subject: \(String(describing: m.subject))")
+        #expect(m.detail == "11 residues", "detail was dropped")
+        let show = m.menus.first { $0.label == "Show as" }
+        #expect(show?.options.first?.statement
+                == "show residues 10 to 20 of chain A as cartoon",
+                "statement: \(String(describing: show?.options.first?.statement))")
+    }
+
+    /// Without a selection the statements are about the polymer the structure
+    /// actually contains — "the protein" on a protein and "the nucleic acid"
+    /// on a duplex. Naming the wrong one writes a statement that selects
+    /// nothing, which is the defect `Defaults` already records for the
+    /// Drew-Dickerson dodecamer.
+    @Test("with no selection the statements name the polymer that is there")
+    func polymerSubject() {
+        let dna = bar(structure: "1BNA", subject: "the nucleic acid")
+        let show = dna.menus.first { $0.label == "Show as" }
+        #expect(show?.options.first?.statement
+                == "show the nucleic acid as cartoon",
+                "statement: \(String(describing: show?.options.first?.statement))")
+    }
+
+    @Test("a half-finished measurement is shown, not silently held")
+    func pendingMeasurement() {
+        let m = bar(pending: "LYS48/A")
+        #expect(m.note == "measuring from LYS48/A",
+                "note: \(String(describing: m.note))")
+        #expect(bar().note == nil, "a note appeared with nothing pending")
+    }
+
+    /// §7.3 TELL 1 IS A TOOLBAR THAT GROWS. The cap is asserted rather than
+    /// intended: this is exactly the kind of limit that erodes one useful
+    /// addition at a time.
+    @Test("the bar stays one row")
+    func staysOneRow() {
+        #expect(bar().menus.count <= ContextBar.maximumMenus,
+                "the bar carries \(bar().menus.count) menus")
+        #expect(ContextBar.maximumMenus <= 3,
+                "the cap itself has grown to \(ContextBar.maximumMenus)")
+        // And no menu is a list nobody reads.
+        for menu in bar().menus {
+            #expect(menu.options.count <= 8,
+                    "\(menu.label) offers \(menu.options.count) options")
+        }
+    }
+
+    /// EVERY OPTION IS A LEGAL STATEMENT. A menu that writes a line the
+    /// parser refuses is worse than no menu: the click appears to work and
+    /// the script carries a line that cannot run.
+    @Test("every option the bar offers parses")
+    func everyOptionParses() {
+        for selection in [nil, "residues 10 to 20 of chain A"] {
+            let m = bar(selection: selection)
+            for menu in m.menus {
+                for option in menu.options {
+                    #expect((try? Canon.parse(option.statement)) != nil,
+                            "the bar offers an unparseable statement: \(option.statement)")
+                }
+            }
+        }
+    }
+}
+
+/// **"2 chains · 134 residues" for ubiquitin.**
+///
+/// That is what the context bar said on its first render, and it is wrong
+/// about the molecule while being true of the file: 1UBQ is one protein chain
+/// of 76 residues plus 58 waters, which the mmCIF carries as a second LABEL
+/// chain under the same AUTHOR chain. A structural biologist reads "2 chains"
+/// as a dimer.
+///
+/// Caught by taking a screenshot of the chrome and looking at it, which is
+/// the only instrument that would have: every test passed, and the number was
+/// plausible.
+@Suite("the provenance line counts the molecule, not the file")
+struct ProvenanceLineTests {
+    static func structure(_ name: String) throws -> Structure {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/\(name)")
+        return try MMCIFReader().read(contentsOf: url)
+    }
+
+    @Test("ubiquitin is one chain of 76 residues, with its waters named apart")
+    func ubiquitin() throws {
+        let line = ContextBar.provenance(try Self.structure("1ubq.cif"))
+        #expect(line.contains("1 chain"), "line: \(line)")
+        #expect(line.contains("76 residues"), "line: \(line)")
+        #expect(line.contains("58 waters"), "line: \(line)")
+        #expect(!line.contains("134 residues"),
+                "the waters are being counted as residues again: \(line)")
+        #expect(!line.contains("2 chains"),
+                "the water chain is being counted as a chain again: \(line)")
+    }
+
+    /// The Drew-Dickerson dodecamer really is two chains: 12 bases each.
+    @Test("a real two-chain structure says two chains")
+    func duplex() throws {
+        let line = ContextBar.provenance(try Self.structure("1bna.cif"))
+        #expect(line.contains("2 chains"), "line: \(line)")
+        #expect(line.contains("24 residues"), "line: \(line)")
+    }
+
+    /// NO WATERS, NO WATER CLAUSE. A line reading "0 waters" is noise, and
+    /// absence has to be distinguishable from zero.
+    @Test("a structure with no waters does not mention them")
+    func noWaters() throws {
+        let line = ContextBar.provenance(try Self.structure("synth-pred.cif"))
+        #expect(!line.contains("waters"),
+                "a structure with no waters mentioned them: \(line)")
+    }
+
+    @Test("the method is named first, because it is the honesty claim")
+    func methodFirst() throws {
+        let line = ContextBar.provenance(try Self.structure("1ubq.cif"))
+        #expect(line.hasPrefix("X-ray"), "line: \(line)")
     }
 }

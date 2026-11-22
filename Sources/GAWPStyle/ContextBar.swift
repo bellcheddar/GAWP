@@ -1,0 +1,164 @@
+// ContextBar.swift — what the bar under the title bar offers, right now.
+//
+// Marc chose interface concept C on 2026-11-22: "a slim bar under the title
+// bar whose contents change with the active tool and selection". His words
+// for the problem were "the GUI is a mess, screen overlays overlapping" and
+// "more intuitive and context sensitive menus at the top".
+//
+// TWO RULES SHAPE EVERY ITEM HERE.
+//
+// §1: no state change without a script line. So a control does not "set the
+// style" — it WRITES A STATEMENT, and the line it writes is the line the user
+// could have typed. That is also what makes a menu legitimate in this app at
+// all: the click is a way of typing, not a way around typing.
+//
+// §7.3 tell 1: "toolbars of 16px icons stacked three rows deep". A context
+// bar is one row that changes, which is the opposite of that tell, and it
+// stays one row only if the model refuses to grow. Hence a hard cap below,
+// asserted by a test rather than left to judgement.
+//
+// The model is here and not in the view because `GAWPApp` is an executable
+// target no test bundle can import — the defect this entire v1.2 audit is
+// about, and the reason three other rules moved out of the view this week.
+import Foundation
+import GAWPData
+
+public enum ContextBar {
+
+    /// One menu: a label and the statements its options write.
+    public struct Menu: Sendable, Equatable {
+        public struct Option: Sendable, Equatable {
+            public let label: String
+            /// The statement this option writes, verbatim.
+            public let statement: String
+            public init(label: String, statement: String) {
+                self.label = label
+                self.statement = statement
+            }
+        }
+        public let label: String
+        public let options: [Option]
+        public init(label: String, options: [Option]) {
+            self.label = label
+            self.options = options
+        }
+    }
+
+    public struct Model: Sendable, Equatable {
+        /// What the bar is about: the selection if there is one, otherwise
+        /// the structure. Nil when nothing is loaded.
+        public let subject: String?
+        /// A short count beside it, or nil.
+        public let detail: String?
+        /// A note from the active tool — a half-finished measurement, say.
+        public let note: String?
+        /// **Where the figure came from**, which §9's model honesty requires
+        /// be visible: the method, the extent, and anything unobserved.
+        ///
+        /// It lives in the bar because it used to be a floating overlay in
+        /// the top-right corner, naming the structure a SECOND time while a
+        /// badge in the top-left named it a third. Seen in a chrome render on
+        /// 2026-11-22, which is what "the GUI is a mess, screen overlays
+        /// overlapping" looks like when you finally take a picture of it.
+        public let provenance: String?
+        public let menus: [Menu]
+
+        public var isEmpty: Bool {
+            subject == nil && note == nil && provenance == nil && menus.isEmpty
+        }
+    }
+
+    /// §2 keeps the rail to eight icons because "a rail that accepts a ninth
+    /// item has already started down that road". The same argument applies
+    /// here, so the bar carries at most this many menus.
+    public static let maximumMenus = 3
+
+    /// The styles offered in the bar: the ones a figure actually starts from.
+    ///
+    /// NOT all fourteen. The full set is in the language and in ⌘K; a menu
+    /// listing fourteen items is a menu nobody reads, and §7.3's first tell
+    /// is precisely the interface that offers everything at once.
+    public static let offeredStyles = ["cartoon", "sticks", "spheres",
+                                       "surface", "ribbon", "trace"]
+
+    /// The colourings offered. Same argument: the common ones, not the
+    /// eleven properties `colour by` accepts.
+    public static let offeredColourings = ["chain", "element",
+                                           "secondary structure", "rainbow",
+                                           "B-factor"]
+
+    /// Builds the bar.
+    ///
+    /// - `structure`: what is loaded, or nil.
+    /// - `polymerSubject`: the noun this structure's figure is about — "the
+    ///   protein" or "the nucleic acid". Passing the wrong one produces
+    ///   statements that select nothing, which is the defect `Defaults`
+    ///   already records for the Drew-Dickerson duplex.
+    /// - `selection`: the phrase the user selected, if any.
+    /// - `selectionDetail`: "76 residues", say.
+    /// - `pendingMeasurement`: the first pick of a two-pick measurement.
+    public static func model(structure: String?,
+                             polymerSubject: String,
+                             selection: String?,
+                             selectionDetail: String?,
+                             pendingMeasurement: String?,
+                             provenance: String? = nil) -> Model {
+        guard let structure else {
+            // NOTHING LOADED IS NOT AN EMPTY BAR WITH MENUS IN IT. Offering
+            // "show as cartoon" with no structure writes a statement that
+            // selects nothing and reports success.
+            return Model(subject: nil, detail: nil, note: nil,
+                         provenance: nil, menus: [])
+        }
+        // The statements apply to the SELECTION when there is one, which is
+        // the whole point of a context bar: the same menu means "the protein"
+        // or "residues 10 to 20 of chain A" depending on what you picked.
+        let target = selection ?? polymerSubject
+        let menus = [
+            Menu(label: "Show as", options: offeredStyles.map {
+                Menu.Option(label: $0, statement: "show \(target) as \($0)")
+            }),
+            Menu(label: "Colour by", options: offeredColourings.map {
+                Menu.Option(label: $0, statement: "colour \(target) by \($0)")
+            }),
+        ]
+        return Model(subject: selection ?? structure,
+                     detail: selectionDetail,
+                     note: pendingMeasurement.map { "measuring from \($0)" },
+                     // SHOWN ONLY WHEN THE BAR IS ABOUT THE STRUCTURE. With
+                     // a selection the bar is about the selection, and the
+                     // method of the whole file beside it is noise.
+                     provenance: selection == nil ? provenance : nil,
+                     menus: Array(menus.prefix(maximumMenus)))
+    }
+}
+
+public extension ContextBar {
+    /// **Where the figure came from, in one line.**
+    ///
+    /// §9's model honesty asks that the method and the extent be visible.
+    ///
+    /// AUTHOR CHAINS, AND WATERS COUNTED SEPARATELY. The first version of
+    /// this used the label-chain count and the raw residue count, and a
+    /// chrome render of 1UBQ read "2 chains · 134 residues". 1UBQ is
+    /// ubiquitin: ONE protein chain of 76 residues, plus 58 waters the file
+    /// carries as a second label chain under the same author chain. Both
+    /// numbers were true of the file and both were wrong about the molecule.
+    ///
+    /// It is in `GAWPStyle` because arithmetic a reader will believe needs a
+    /// test, and `GAWPApp` is an executable target no test bundle can import.
+    static func provenance(_ s: Structure) -> String {
+        var parts = [s.method.displayLabel]
+        let chains = Set(s.chains.map(\.authAsymID)).count
+        parts.append(chains == 1 ? "1 chain" : "\(chains) chains")
+        let waters = s.residues.lazy
+            .filter { ["HOH", "DOD", "WAT"].contains($0.compID) }.count
+        parts.append("\(s.residueCount - waters) residues")
+        if waters > 0 { parts.append("\(waters) waters") }
+        parts.append("\(s.atomCount) atoms")
+        let unobserved = s.residues.filter { !$0.isObserved }.count
+        if unobserved > 0 { parts.append("\(unobserved) unobserved") }
+        return parts.joined(separator: " · ")
+    }
+}
+

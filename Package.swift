@@ -75,7 +75,11 @@ let package = Package(
         .testTarget(name: "GAWPMigrateTests", dependencies: ["GAWPMigrate"]),
         .testTarget(name: "GAWPDataTests", dependencies: ["GAWPData"]),
         .testTarget(name: "GAWPStyleTests",
-                    dependencies: ["GAWPStyle", "GAWPGrammar"]),
+                    // GAWPData so the context bar's provenance arithmetic can
+                    // be checked against real fixtures: "2 chains · 134
+                    // residues" for 1UBQ is true of the file and wrong about
+                    // the molecule, and only a fixture catches that.
+                    dependencies: ["GAWPStyle", "GAWPGrammar", "GAWPData"]),
         .testTarget(name: "GAWPRenderTests", dependencies: ["GAWPRender"]),
         .testTarget(name: "GAWPCorpusTests", dependencies: ["GAWPCorpus"]),
         .testTarget(name: "GAWPEvalTests", dependencies: ["GAWPEval", "GAWPCorpus"]),
