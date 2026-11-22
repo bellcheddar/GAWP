@@ -2598,3 +2598,58 @@ struct FixedViewportTests {
                 "the status overlay covers more of the figure than it needs")
     }
 }
+
+/// **The app denied doing something it had just done.**
+///
+/// `annotate` applies in the viewport — `recordAssertions` freezes it and the
+/// ribbon draws it in layer ④'s own lane — and it was missing from
+/// `runnableVerbs`, so `reportUnrunVerbs` said "annotate is not applied in
+/// the viewport" immediately afterwards. A user watching the lane appear is
+/// told it did not.
+///
+/// Found by reading the grammar's verb list against what the app handles,
+/// which is the same instrument that found the rest of this audit: compare
+/// the declaration with the behaviour rather than trusting either.
+@Suite("the app reports what it did and did not run")
+struct VerbReportingTests {
+    @Test("every verb the app applies is listed as runnable")
+    func appliedVerbsAreListed() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // The app applies these; each must be in the list or it will be
+        // denied after being done.
+        for applied in [".annotate", ".measure", ".label", ".use", ".select"] {
+            #expect(src.contains("        \(applied),")
+                    || src.contains("\(applied), "),
+                    "\(applied) is applied by the app and not listed as runnable")
+        }
+        #expect(src.contains("recordAssertions(echo)"),
+                "the app no longer applies annotate at all")
+    }
+
+    /// `export` IS NOT UNAPPLIED, IT IS DEFERRED. Its clause chooses the
+    /// preset and format that ⌘E uses, so "it runs in a script" would send a
+    /// user looking for a route that does not exist.
+    @Test("export is described as deferred, not as unapplied")
+    func exportIsDeferred() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("does not write a file by itself"),
+                "export is reported with the generic unapplied message")
+        #expect(src.contains("⌘E writes the figure"),
+                "the app does not say which route writes the file")
+    }
+
+    /// AND THE VERBS THE APP GENUINELY CANNOT RUN still say so. Without this
+    /// the suite passes for an app that lists every verb as runnable and
+    /// silently drops the ones it cannot do — which is the defect being
+    /// fixed, inverted.
+    @Test("verbs the app cannot run are still reported")
+    func unrunVerbsStillReported() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("is not applied in the viewport"),
+                "the app no longer says anything about verbs it cannot run")
+        for notRun in [".spin", ".align", ".compare"] {
+            #expect(!src.contains("        \(notRun),"),
+                    "\(notRun) is listed as runnable and the app cannot run it")
+        }
+    }
+}

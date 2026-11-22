@@ -1385,6 +1385,14 @@ struct ShellView: View {
     static let runnableVerbs: Set<Verb> = [
         .show, .hide, .colour, .select, .label, .call, .sharpen, .slice,
         .load, .measure, .use, .lookAt,
+        // `annotate` APPLIES IN THE VIEWPORT and was missing from this list,
+        // so the app recorded the assertion, drew it in the ribbon's own
+        // lane, and then said "annotate is not applied in the viewport".
+        // Denying something it had just done is worse than either answer
+        // alone: a user watching the lane appear is told it did not.
+        // Added when layer ④ was wired, found by reading the verb list
+        // against what the app actually handles.
+        .annotate,
     ]
 
     /// SAYS WHEN A STATEMENT PARSED AND CHANGED NOTHING.
@@ -1403,8 +1411,17 @@ struct ShellView: View {
         for line in echo.lines {
             guard let st = try? Canon.parse(line),
                   !Self.runnableVerbs.contains(st.verb) else { continue }
-            note("`\(st.verb.rawValue)` is not applied in the viewport — "
-                 + "it runs in a script.")
+            // `export` IS NOT UNAPPLIED, it is DEFERRED. The script's
+            // export clause chooses the preset and the format that ⌘E will
+            // use, so telling the user it "runs in a script" is wrong in a
+            // way that matters: they would go looking for another route.
+            if st.verb == .export {
+                note("`export` does not write a file by itself. It sets the "
+                     + "preset and format; ⌘E writes the figure.")
+            } else {
+                note("`\(st.verb.rawValue)` is not applied in the viewport — "
+                     + "it runs in a script.")
+            }
             return
         }
     }
