@@ -605,3 +605,35 @@ what that page is actually reading.
 `upload.sh` delivers the build and stops there, which is right (a delivered
 build is not automatically the one you want shipped), so attaching it stays a
 deliberate step.
+
+### TestFlight said "No Build Available", and the build was ready
+
+Second instance of the same shape as the missing icon, an hour apart: every
+object existed and one link between them did not.
+
+```
+build                    1.2 (1), VALID, internalBuildState READY_FOR_BETA_TESTING
+individual testers       1, correctly linked to app 6837992059 AND to the build
+that tester's state      NOT_INVITED        <- the whole problem
+```
+
+A tester record can be created, attached to the app and attached to the build
+while never having been invited, and TestFlight lists only builds the tester
+has an invitation for. Nothing in the App Store Connect UI reads as an error
+in that state; the tester simply appears in the list.
+
+```
+POST /v1/betaTesterInvitations
+  relationships: app -> {app id}, betaTester -> {tester id}
+```
+
+The tester then reads `state: INVITED`. Note the state field is **per app
+context**: `GET /betaTesters/{id}` returns `state: null` even straight after a
+successful invitation, while `GET /builds/{id}/individualTesters` shows it.
+That is the second read-back on this listing that cannot see the value it is
+checking, after the category relationships.
+
+No beta group was ever created. Individual testers attached to a build are
+enough for internal testing; a group is the alternative route, not a
+requirement.
+
