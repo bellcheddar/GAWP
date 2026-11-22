@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# Upload a signed Mac App Store package to App Store Connect.
+#
+# WHAT THIS IS NOT: notarization. `notarize.sh` signs with Developer ID and
+# asks Apple to notarize a zip anyone can download. This sends a .pkg signed
+# with Apple Distribution to App Store Connect, where it becomes a build you
+# can put in TestFlight or submit for review. Different certificate,
+# different destination, and a build that passes one can fail the other.
+#
+# THE APP RECORD MUST EXIST FIRST. Apple refuses POST /v1/apps for every key
+# at every role, so it is created once in the web UI; APPSTORE.md has every
+# field. A delivery with no record behind it fails after the upload, not
+# before, which is slow and reads like a signing problem.
+#
+# WHY EVERY CHECK BELOW IS LOCAL: an upload takes minutes and reports back by
+# email. Each refusal here is a mistake that otherwise costs a round trip and
+# arrives described as something else.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+DRY=0
+VALIDATE_ONLY=0
+PKG=""
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run)       DRY=1 ;;
+        --validate-only) VALIDATE_ONLY=1 ;;
+        -h|--help)
+            echo "usage: upload.sh [package.pkg] [--validate-only] [--dry-run]"
+            exit 0 ;;
+        --*)
+            echo "upload    unknown flag '$arg'" >&2
+            echo "upload    flags: --validate-only, --dry-run" >&2
+            exit 1 ;;
+        *)  PKG="$arg" ;;
+    esac
+done
+
+# THE DEFAULT MUST NOT PICK THE DRY-RUN PACKAGE. `appstore.sh` writes
+# GAWP-<v>-<b>-DRYRUN.pkg for its unsigned rehearsal and GAWP-<v>-<b>.pkg for
+# the real thing, into the same directory. Globbing for the newest .pkg would
+# find whichever ran last, and the unsigned one uploads far enough to fail.
+if [ -z "$PKG" ]; then
+    PKG=$(ls -t build/dist/*.pkg 2>/dev/null | grep -v DRYRUN | head -1 || true)
+    if [ -z "$PKG" ]; then
+        echo "upload    no signed package in build/dist/." >&2
+        echo "upload    build one with:" >&2
+        echo "            GAWP_SIGN_IDENTITY=\"Apple Distribution: …\" \\" >&2
+        echo "            GAWP_INSTALLER_IDENTITY=\"3rd Party Mac Developer Installer: …\" \\" >&2
+        echo "            GAWP_PROFILE=~/.gawp-signing/GAWP-macOS-App-Store.provisionprofile \\" >&2
+        echo "            ./scripts/appstore.sh" >&2
+        exit 1
+    fi
+fi
+
+[ -f "$PKG" ] || { echo "upload    no package at $PKG" >&2; exit 1; }
+case "$PKG" in
+  *DRYRUN*)
+    echo "upload    REFUSED: $PKG is the dry-run package." >&2
+    echo "upload    It is ad-hoc signed and the store will reject it, after" >&2
+    echo "upload    the upload rather than before. Build the real one." >&2
+    exit 1 ;;
+esac
+
+# THE PACKAGE SIGNATURE, read rather than assumed.
+sig=$(pkgutil --check-signature "$PKG" 2>&1 || true)
+case "$sig" in
+  *"3rd Party Mac Developer Installer"*) : ;;
+  *) echo "upload    REFUSED: $PKG is not signed for the store." >&2
+     echo "upload    It needs '3rd Party Mac Developer Installer'. pkgutil says:" >&2
+     printf '%s\n' "$sig" | head -4 | sed 's/^/upload      /' >&2
+     exit 1 ;;
+esac
+
+# AND THE APP INSIDE IT, which is a different certificate and a different
+# mistake: a store package can be correctly signed around an app signed with
+# Developer ID, and that combination fails review, not upload.
+work=$(mktemp -d "${TMPDIR:-/tmp}/gawp-upload.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+pkgutil --expand-full "$PKG" "$work/x" >/dev/null 2>&1 || {
+    echo "upload    could not expand $PKG" >&2; exit 1; }
+app=$(find "$work/x" -maxdepth 4 -name "*.app" -type d | head -1)
+[ -n "$app" ] || { echo "upload    $PKG contains no .app" >&2; exit 1; }
+appsig=$(codesign -dv --verbose=2 "$app" 2>&1 || true)
+case "$appsig" in
+  *"Authority=Apple Distribution"*) : ;;
+  *) echo "upload    REFUSED: the app inside is not signed with Apple" >&2
+     echo "upload    Distribution. codesign says:" >&2
+     printf '%s\n' "$appsig" | grep -E "^Authority" | sed 's/^/upload      /' >&2
+     exit 1 ;;
+esac
+test -f "$app/Contents/embedded.provisionprofile" || {
+    echo "upload    REFUSED: no embedded.provisionprofile in the app." >&2
+    echo "upload    A store build carries the profile inside the bundle." >&2
+    exit 1; }
+version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
+          "$app/Contents/Info.plist" 2>/dev/null || echo "?")
+build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" \
+        "$app/Contents/Info.plist" 2>/dev/null || echo "?")
+ident=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" \
+        "$app/Contents/Info.plist" 2>/dev/null || echo "?")
+echo "upload    $PKG"
+echo "upload    $ident  version $version  build $build"
+echo "upload    app: Apple Distribution, package: 3rd Party Mac Developer Installer"
+
+# CREDENTIALS. `altool` will not take a key path: it looks for
+# AuthKey_<id>.p8 in ./private_keys, ~/private_keys, ~/.private_keys and
+# ~/.appstoreconnect/private_keys, or in $API_PRIVATE_KEYS_DIR. The key stays
+# where Marc put it and that variable points at it, so no copy is made into a
+# directory some other tool owns, which is the mistake that lost the last set.
+. ./scripts/credentials.sh
+API_PRIVATE_KEYS_DIR=$(dirname "$ASC_KEY_PATH")
+export API_PRIVATE_KEYS_DIR
+expected="$API_PRIVATE_KEYS_DIR/AuthKey_$ASC_KEY_ID.p8"
+[ -f "$expected" ] || {
+    echo "upload    altool looks for the key by name and will not find it:" >&2
+    echo "            $expected" >&2
+    echo "          ASC_KEY_PATH is $ASC_KEY_PATH" >&2
+    echo "          Rename the file to AuthKey_<key id>.p8, or point" >&2
+    echo "          ASC_KEY_PATH at one that is named that way." >&2
+    exit 1; }
+
+# altool is not in CommandLineTools, which is what xcode-select points at on
+# this host, so DEVELOPER_DIR is set here as it is in ci.sh.
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+xcrun --find altool >/dev/null 2>&1 || {
+    echo "upload    altool is not available under $DEVELOPER_DIR" >&2; exit 1; }
+
+run_altool() {   # the action, for the message
+    what="$1"; shift
+    echo "upload    xcrun altool --$what -f $PKG -t macos --apiKey <key id> --apiIssuer <issuer>"
+    if [ "$DRY" -eq 1 ]; then
+        echo "upload    DRY RUN, nothing sent"
+        return 0
+    fi
+    xcrun altool "--$what" -f "$PKG" -t macos \
+        --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+}
+
+run_altool validate-app || {
+    echo "upload    VALIDATION FAILED. Nothing was uploaded." >&2
+    echo "upload    'No suitable application records were found' means the" >&2
+    echo "upload    app record does not exist yet: create it once in the web" >&2
+    echo "upload    UI, fields in APPSTORE.md." >&2
+    exit 1; }
+
+# A DRY RUN MUST NOT REPORT WHAT IT DID NOT DO. The first version printed
+# "validated" and then "delivered" after a dry run, because the dry branch
+# returns 0 and the success lines follow the call. Every claim about Apple's
+# answer now sits behind the same condition as the request itself, and the
+# dry run says exactly what it checked: everything local, and nothing else.
+if [ "$DRY" -eq 1 ]; then
+    echo "upload    DRY RUN. The package passed every local check above."
+    echo "upload    Apple was not contacted, so the package is NOT validated"
+    echo "upload    and NOT delivered. Re-run without --dry-run to send it."
+    exit 0
+fi
+echo "upload    validated by Apple"
+
+if [ "$VALIDATE_ONLY" -eq 1 ]; then
+    echo "upload    --validate-only, so it stops here"
+    exit 0
+fi
+
+run_altool upload-app
+echo "upload    delivered. The build appears in App Store Connect after"
+echo "upload    processing, usually within the hour, and TestFlight takes"
+echo "upload    internal testers with no review."

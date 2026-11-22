@@ -169,6 +169,56 @@ use there than a certificate in the portal.
 **Everything Apple permits over the API is now done.** What is left is the app
 record, which only the web UI can create, and the listing decisions below.
 
+### A real signed package exists, and it is verified
+
+Not a dry run. `appstore.sh` with the real identities produced
+`build/dist/GAWP-0.1-1.pkg`, 3.0 MB, and every part of it was read back
+rather than assumed:
+
+```
+package   3rd Party Mac Developer Installer: Marc Deller (SYNV8TWB5Z)
+            → Apple Worldwide Developer Relations CA → Apple Root CA
+app       Authority=Apple Distribution: Marc Deller (SYNV8TWB5Z)
+            → Apple Worldwide Developer Relations CA → Apple Root CA
+          flags=0x10000(runtime), TeamIdentifier=SYNV8TWB5Z
+entitlements  com.apple.application-identifier = SYNV8TWB5Z.com.mdeller.gawp
+profile   Contents/embedded.provisionprofile, 12,202 bytes
+payload   ./GAWP.app
+```
+
+**macOS asked for the key, and that is the correct route.** `security import
+-T /usr/bin/codesign` sets the key's access-control list, which is half of
+it: macOS also keeps a *partition list* per key, and the only tool that
+writes it, `security set-key-partition-list`, takes the login keychain
+password on its command line. That is a password this project does not
+handle, so the first signing raised the system's own dialog, Marc answered
+it, and the grant is permanent per key. A one-time prompt in Apple's UI is
+the right trade for never passing a login password through a script.
+
+### `scripts/upload.sh`, ready for the app record
+
+`xcrun altool --validate-app` then `--upload-app`, with every check that can
+be made locally made locally, because an upload takes minutes and answers by
+email. It refuses: an unknown flag, a missing package, the DRYRUN package
+(the default would otherwise pick whichever `.pkg` was newest), a package not
+signed by the installer certificate, an app inside not signed with Apple
+Distribution, and a bundle with no embedded profile. Four of those are
+asserted by the `── upload ──` CI stage against a package built by `pkgbuild`
+on the spot, and both directions are proved.
+
+`altool` will not take a key path: it looks for `AuthKey_<id>.p8` by name in
+four fixed directories or in `$API_PRIVATE_KEYS_DIR`. The script sets that
+variable to wherever `ASC_KEY_PATH` already is, so no copy of the key is made
+into a directory another tool owns, which is the mistake that lost the last
+set. The search for the credentials themselves moved into
+`scripts/credentials.sh`, sourced by both `asc-env.sh` and `upload.sh`, in
+preference to a second copy of the order that would drift.
+
+**The dry run says what it did not do.** The first version printed
+"validated" and "delivered" after `--dry-run`, because the dry branch returns
+0 and the success lines followed the call. Both claims now sit behind the same
+condition as the request.
+
 ### One piece of litter
 
 Proving the mismatch guard (by removing it and checking CI complained)

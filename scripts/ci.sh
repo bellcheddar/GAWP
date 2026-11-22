@@ -399,6 +399,49 @@ echo "asc       dry run asks for the three Apple allows, never /apps, $refused r
 # missing is whether a certificate was issued against a key we hold, which is
 # a question about public keys, so these are the two directions of that
 # comparison plus the unreadable case.
+# upload.sh TALKS TO APPLE, SO EVERY CHECK IT CAN MAKE LOCALLY IS TESTED
+# LOCALLY. An upload takes minutes and reports by email, so a package that
+# was never going to be accepted should be refused here, by name, before the
+# first byte leaves. The pass case needs a real Apple Distribution identity
+# and cannot run in CI; these are the refusals, which are what protect a
+# round trip.
+echo "── upload ──"
+ud="${TMPDIR:-/tmp}/gawp-ci-upload.$$"
+rm -rf "$ud"; mkdir -p "$ud"
+up_refused=0
+up_try() {   # a description, the text stderr must contain, then the arguments
+  desc="$1"; want="$2"; shift 2
+  if out=$(./scripts/upload.sh "$@" 2>&1); then
+    echo "upload    ACCEPTED WHAT THE STORE REFUSES: $desc" >&2
+    printf '%s\n' "$out" | tail -3 >&2
+    exit 1
+  fi
+  case "$out" in
+    *"$want"*) : ;;
+    *) echo "upload    refused '$desc' without saying why." >&2
+       echo "upload    wanted: $want" >&2
+       printf '%s\n' "$out" | tail -3 | sed 's/^/upload      /' >&2
+       exit 1 ;;
+  esac
+  up_refused=$((up_refused + 1))
+}
+up_try "an unknown flag" "unknown flag" --frobnicate
+up_try "a package that is not there" "no package at" "$ud/absent.pkg"
+: > "$ud/GAWP-9.9-1-DRYRUN.pkg"
+up_try "the dry-run package" "is the dry-run package" "$ud/GAWP-9.9-1-DRYRUN.pkg"
+# An unsigned package, built here rather than faked, so the refusal is reading
+# a real pkgutil verdict.
+mkdir -p "$ud/root"
+: > "$ud/root/placeholder"
+pkgbuild --quiet --root "$ud/root" --identifier com.mdeller.gawp.citest \
+         --version 9.9 "$ud/unsigned.pkg" 2>/dev/null
+test -f "$ud/unsigned.pkg" || {
+  echo "upload    pkgbuild produced nothing, so the signature refusal is untested" >&2
+  exit 1; }
+up_try "a package signed by nobody" "is not signed for the store" "$ud/unsigned.pkg"
+rm -rf "$ud"
+echo "upload    refuses $up_refused packages the store would reject"
+
 # THE LOCK, TESTED FROM INSIDE THE RUN THAT HOLDS IT. A second invocation
 # while this one is live must refuse and must change nothing: the refusal path
 # runs before the pid file is written and before the EXIT trap is armed, so a

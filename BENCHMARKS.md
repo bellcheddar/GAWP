@@ -15213,3 +15213,28 @@ Two lessons, neither new, which is why they are written down again. **A
 pipeline assignment under `pipefail` is an invisible exit.** And **a stage
 whose stderr goes to `/dev/null` cannot be debugged after the fact** — only
 after it happens twice, and only if the second time is lucky.
+
+### The signing path, end to end, read back rather than assumed
+
+`appstore.sh` with the real identities produced `build/dist/GAWP-0.1-1.pkg`.
+Everything in it was verified from the artefact: the package signed by *3rd
+Party Mac Developer Installer*, the app inside by *Apple Distribution*, both
+chaining through WWDR to the Apple Root CA, hardened runtime, entitlements
+carrying `com.apple.application-identifier`, and a 12 KB
+`embedded.provisionprofile` in the bundle. That is the whole store signing
+path working, with no app record needed to prove it.
+
+macOS raised its own dialog for the key on first use, which is worth
+recording as a deliberate trade rather than a nuisance. `security import -T
+/usr/bin/codesign` sets the key's ACL; macOS also keeps a per-key *partition
+list*, and `security set-key-partition-list` takes the login keychain
+password on its command line. A project that never handles that password
+takes the one-time prompt instead.
+
+**And the new upload script lied about a dry run on its first draft**, which
+is the oldest defect in this file wearing new clothes. `--dry-run` printed
+"validated" and then "delivered", because the dry branch returns 0 and the
+success lines came after the call rather than inside the condition. A claim
+about what a remote system answered belongs behind the same test as the
+request. It now says plainly: every local check passed, Apple was not
+contacted, the package is not validated and not delivered.
