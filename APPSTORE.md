@@ -637,3 +637,36 @@ No beta group was ever created. Individual testers attached to a build are
 enough for internal testing; a group is the alternative route, not a
 requirement.
 
+### "Could not install" was a build that was ready but not in testing
+
+Third link-not-object problem in a row, and the state machine names it exactly:
+
+```
+with individual testers only   internalBuildState = READY_FOR_BETA_TESTING
+after an internal group        internalBuildState = IN_BETA_TESTING
+```
+
+An individual tester can be attached to a build, invited and accepted, and
+TestFlight will still refuse the install, because `READY_FOR_BETA_TESTING`
+means the build is eligible, not that it is being distributed. A build enters
+`IN_BETA_TESTING` when a group carries it.
+
+The group to create is internal, with access to all builds:
+
+```
+POST /betaGroups
+  attributes: name "Internal Testing", isInternalGroup true,
+              hasAccessToAllBuilds true
+  relationships: app -> {app id}
+POST /betaGroups/{group id}/relationships/betaTesters
+```
+
+Do **not** then post to `/betaGroups/{id}/relationships/builds`. With
+`hasAccessToAllBuilds: true` Apple answers 422 *"Builds cannot be assigned to
+this internal group"*, which is correct rather than an error: every build is
+already included, so there is nothing to assign.
+
+Earlier conclusion corrected: the note above saying a group is "the
+alternative route, not a requirement" was wrong. Individual testers are
+sufficient to *see* a build and not to install one.
+
