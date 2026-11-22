@@ -310,3 +310,32 @@ public enum LassoPath {
     }
 }
 
+
+public extension Shell {
+    /// **The viewer panel is the whole area; everything floats inside it.**
+    ///
+    /// Marc, 2026-11-22: "All status overlays should be on screen and main
+    /// viewer panel should always stay the same full size", and again after
+    /// seeing it: "I still see overlays outside of the viewer panel at the
+    /// bottom … all overlays inside the main panel."
+    ///
+    /// The track ribbon and the command bar were SIBLINGS of the viewport in
+    /// a vertical stack, so they did not overlap it — they took space from
+    /// it. Making the ribbon's strip a constant height stopped the viewport
+    /// CHANGING size, which was the first complaint, and left it permanently
+    /// smaller than the panel, which was the second.
+    ///
+    /// They float over the bottom of the panel now. The height they claim is
+    /// MEASURED by `BottomStripHeightKey` and handed to the legend and the
+    /// scale bar, rather than computed here: the first version of this was a
+    /// constant that added up the ribbon, the spacing and a guess at the
+    /// command bar, and it was short enough to slice the last line off the
+    /// legend.
+    ///
+    /// What remains here is the rule a test can hold: the figure's own
+    /// furniture must clear the strip, whatever the strip measures.
+    static func figureFurnitureClears(inset: Double,
+                                      stripHeight: Double) -> Bool {
+        inset >= stripHeight
+    }
+}

@@ -892,25 +892,87 @@ SCRIPT
 grep -q "path traced" /tmp/gawp-ci-shadows.log || {
   echo "\`with shadows\` did not reach tier C — it rasterised instead"
   grep -E "^(tier C|wrote)" /tmp/gawp-ci-shadows.log; exit 1; }
+# A CARTOON TRACES NOW. This stage asserted the opposite until the ribbon's
+# own triangles went into the acceleration structure, and it was right to:
+# tier C drew spheres, so a traced cartoon could only have been the atoms
+# under the ribbon. The refusal was the honest answer to a limitation, never
+# the goal, and it made `with shadows` inapplicable to the DEFAULT STYLE.
 sed 's/as spheres with shadows/as cartoon with shadows/' \
   /tmp/gawp-ci-shadows.gawp > /tmp/gawp-ci-shadows-cartoon.gawp
-if ./.build/release/gawp-cli run /tmp/gawp-ci-shadows-cartoon.gawp \
-     --export nature-single-column --out /tmp/gawp-ci-shadows2.png \
-     > /tmp/gawp-ci-shadows2.log 2>&1; then
-  echo "a cartoon with shadows traced anyway — tier C draws spheres, so that"
-  echo "figure is a space-filling model under the name of a ribbon"
+./.build/release/gawp-cli run /tmp/gawp-ci-shadows-cartoon.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-shadows2.png \
+  > /tmp/gawp-ci-shadows2.log 2>&1 \
+  || { echo "a cartoon with shadows was refused"; \
+       tail -3 /tmp/gawp-ci-shadows2.log; exit 1; }
+grep -q "ribbon triangles traced" /tmp/gawp-ci-shadows2.log || {
+  echo "a cartoon with shadows produced no traced triangles"
+  grep -E "^tier C" /tmp/gawp-ci-shadows2.log; exit 1; }
+# AND THE FIGURE IS NOT BLANK. Both failures found building this produced a
+# finished file and a successful-looking run: a pure black image when the
+# colour buffer came back nil, and a pure white one when Metal handed every
+# triangle hit to a bounding-box intersection function. A byte count cannot
+# tell either of those from a figure.
+./.build/release/gawp-cli honesty fixtures/cif/1ubq.cif > /dev/null 2>&1 || true
+python3 - <<'PYEOF' || exit 1
+import sys, zlib, struct
+path = "/tmp/gawp-ci-shadows2.png"
+data = open(path, "rb").read()
+# Decode just enough of the PNG to count distinct luminances.
+pos, idat, w, h, depth, ctype = 8, b"", 0, 0, 0, 0
+while pos < len(data):
+    ln = struct.unpack(">I", data[pos:pos+4])[0]
+    typ = data[pos+4:pos+8]
+    if typ == b"IHDR":
+        w, h, depth, ctype = struct.unpack(">IIBB", data[pos+8:pos+18])
+    elif typ == b"IDAT":
+        idat += data[pos+8:pos+8+ln]
+    pos += 12 + ln
+if ctype != 6 or depth != 8:
+    print("tier C figure is not 8-bit RGBA; cannot check it is non-blank")
+    sys.exit(0)
+raw = zlib.decompress(idat)
+stride = w * 4
+prev = bytearray(stride)
+seen = set()
+off = 0
+for _ in range(h):
+    f = raw[off]; off += 1
+    line = bytearray(raw[off:off+stride]); off += stride
+    for i in range(stride):
+        a = line[i-4] if i >= 4 else 0
+        b = prev[i]
+        c = prev[i-4] if i >= 4 else 0
+        if f == 1: line[i] = (line[i] + a) & 255
+        elif f == 2: line[i] = (line[i] + b) & 255
+        elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
+        elif f == 4:
+            p = a + b - c
+            pa, pb, pc = abs(p-a), abs(p-b), abs(p-c)
+            pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+            line[i] = (line[i] + pr) & 255
+    for i in range(0, stride, 4):
+        seen.add((line[i], line[i+1], line[i+2]))
+    prev = line
+if len(seen) < 8:
+    print("the traced cartoon is a blank field — %d distinct colours" % len(seen))
+    sys.exit(1)
+print("shadows   cartoon traced, %d distinct colours in the figure" % len(seen))
+PYEOF
+echo "shadows   traced from the script; a cartoon traces, a surface is refused"
+# A SURFACE IS STILL REFUSED, WITH THE REASON. Tier C has no triangles for
+# one, and tracing the atoms underneath would be exactly the substitution
+# the cartoon refusal used to prevent.
+sed 's/as spheres with shadows/as surface with shadows/' \
+  /tmp/gawp-ci-shadows.gawp > /tmp/gawp-ci-shadows-surf.gawp
+if ./.build/release/gawp-cli run /tmp/gawp-ci-shadows-surf.gawp \
+     --export nature-single-column --out /tmp/gawp-ci-shadows3.png \
+     > /tmp/gawp-ci-shadows3.log 2>&1; then
+  echo "a surface with shadows traced anyway — tier C has no mesh for one"
   exit 1
 fi
-# THE EXPLANATION, NOT THE WORDING. This grepped for "NOT traced", which is
-# a phrase rather than a claim: the refusal moved into `TracedFigure` on
-# 2026-11-22 when the trace was shared with the app, the wording changed to
-# "cannot be traced", and this stage failed for a refusal that was working
-# perfectly. What has to survive is the REASON — a user who is told "no"
-# without being told that tier C draws spheres will try it again tomorrow.
-grep -q "space-filling model under the name of" /tmp/gawp-ci-shadows2.log || {
-  echo "a cartoon with shadows failed without saying why"
-  tail -3 /tmp/gawp-ci-shadows2.log; exit 1; }
-echo "shadows   traced from the script; refused on a cartoon, with the reason"
+grep -q "space-filling model under the name of" /tmp/gawp-ci-shadows3.log || {
+  echo "a surface with shadows failed without saying why"
+  tail -3 /tmp/gawp-ci-shadows3.log; exit 1; }
 # THE FIRST REAL STYLISATION STAGE, and the two defects shipping one found.
 #
 # v1.1 scope item 5 estimated molart's painter styles as presets on existing

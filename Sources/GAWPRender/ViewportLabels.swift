@@ -118,3 +118,67 @@ public enum ViewportLabels {
         return sum / Float(res.atoms.count)
     }
 }
+
+public extension ViewportLabels {
+
+    /// **Annotations, drawn ON THE MOLECULE.**
+    ///
+    /// `annotate residues 44 to 50 of chain A as the hydrophobic patch`
+    /// recorded a frozen assertion, added a lane to the sequence ribbon, and
+    /// DREW NOTHING IN THE VIEWPORT. The annotation is the user's own claim
+    /// about the structure — `ANNOTATION.md` §2 calls these the most valuable
+    /// annotations a figure carries — and it appeared only as a coloured
+    /// stripe under the molecule, 1,200 pixels from the thing it names.
+    ///
+    /// ONE LABEL PER ANNOTATION, not one per residue. A seven-residue patch
+    /// is one claim; seven copies of "the hydrophobic patch" stacked on top
+    /// of each other is the overlapping clutter §7.3 exists to prevent.
+    ///
+    /// The anchor is the residue NEAREST THE GROUP'S CENTROID rather than the
+    /// centroid itself, so the label sits on the molecule instead of floating
+    /// in the solvent in front of it — which is what a mean position does for
+    /// anything curved, and a patch on a globular protein always is.
+    static func placeAnnotations(
+        _ annotations: [(text: String, residues: [Int])],
+        in s: Structure, camera: Camera, aspect: Float) -> [Placed] {
+        let caID = s.atomNames.firstIndex(of: "CA").map { Int32($0) }
+        let vp = camera.viewProjection(aspect: aspect)
+        var out: [Placed] = []
+        for a in annotations {
+            let valid = a.residues.filter { $0 >= 0 && $0 < s.residueCount }
+            guard !valid.isEmpty else { continue }
+            var points: [(Int, SIMD3<Float>)] = []
+            for r in valid {
+                if let p = anchor(of: r, in: s, caID: caID) {
+                    points.append((r, p))
+                }
+            }
+            guard !points.isEmpty else { continue }
+            var mean = SIMD3<Float>(repeating: 0)
+            for (_, p) in points { mean += p }
+            mean /= Float(points.count)
+            var best = points[0]
+            var bestD = Float.greatestFiniteMagnitude
+            for (r, p) in points {
+                let d = simd_length_squared(p - mean)
+                if d < bestD { bestD = d; best = (r, p) }
+            }
+            let clip = vp * SIMD4<Float>(best.1, 1)
+            guard clip.w > 0 else { continue }
+            let ndc = SIMD3<Float>(clip.x, clip.y, clip.z) / clip.w
+            let x = Double((ndc.x + 1) / 2)
+            let y = Double((1 - ndc.y) / 2)
+            // OFF SCREEN IS NOT DRAWN. An annotation whose anchor has been
+            // rotated behind the molecule or out of frame would otherwise
+            // pin its pill to the window edge, naming something the reader
+            // cannot see — seen for real at y = -0.72, a pill sitting above
+            // the top of the viewport.
+            guard x > -0.02, x < 1.02, y > -0.02, y < 1.02 else { continue }
+            out.append(Placed(text: a.text, x: x, y: y,
+                              depth: Double(ndc.z),
+                              residue: best.0))
+        }
+        // Nearest last, so a nearer annotation draws over a farther one.
+        return out.sorted { $0.depth > $1.depth }
+    }
+}

@@ -34,6 +34,8 @@ public enum TracedFigure {
         /// Styles tier C cannot draw, named.
         case untraceableStyles([String])
         case nothingVisible
+        /// A cartoon was asked for and no ribbon mesh reached the tracer.
+        case ribbonNotBuilt
 
         public var description: String {
             switch self {
@@ -47,6 +49,10 @@ public enum TracedFigure {
             case .nothingVisible:
                 "nothing visible to trace — the script hides everything, or "
                 + "asks only for a representation tier C cannot draw"
+            case .ribbonNotBuilt:
+                "the figure asks for a cartoon and no ribbon mesh was built, "
+                + "so there is nothing to trace but the atoms underneath it "
+                + "— which would be a different figure under the same name"
             }
         }
     }
@@ -72,18 +78,40 @@ public enum TracedFigure {
                               samples: Int = 64,
                               bounces: Int = 3,
                               denoise: Bool = true)
-        throws -> (frame: ImpostorRenderer.Frame, atoms: Int) {
+        throws -> (frame: ImpostorRenderer.Frame, atoms: Int, triangles: Int) {
         guard let tracer = try? RayTracedTierC(device: renderer.device) else {
             // Reported, never worked around. Falling back to the raster path
             // would hand back a different image under the same request.
             throw Refusal.deviceCannotTrace
         }
+        // **CARTOONS ARE TRACED NOW, and surfaces still are not.**
+        //
+        // This used to refuse `.polymer` as well, on the true premise that
+        // tier C drew only spheres. That made `with shadows` inapplicable to
+        // the DEFAULT STYLE and therefore to most figures anyone draws. The
+        // acceleration structure now carries the ribbon's own triangles, so
+        // a traced cartoon is the cartoon on screen rather than the
+        // space-filling substitute the comment at the top of this file
+        // forbids.
+        //
+        // A surface is still refused: it is raymarched or meshed by a
+        // different path, and there is no triangle buffer here to hand the
+        // tracer. Refused with its name rather than traced as the atoms
+        // underneath it, which would be that same substitution.
         let untraceable = scene.styles.filter {
             guard let st = Style(rawValue: $0.value) else { return false }
-            return st.group == .polymer || st.group == .surface
+            return st.group == .surface
         }
         guard untraceable.isEmpty else {
             throw Refusal.untraceableStyles(Array(Set(untraceable.values)))
+        }
+        // A polymer style with no ribbon mesh would trace as bare atoms,
+        // so it is refused rather than silently substituted.
+        let wantsPolymer = scene.styles.contains {
+            Style(rawValue: $0.value)?.group == .polymer
+        }
+        if wantsPolymer, (state.ribbon?.indexCount ?? 0) < 3 {
+            throw Refusal.ribbonNotBuilt
         }
         var spheres: [SIMD4<Float>] = []
         var indices: [UInt8] = []
@@ -97,7 +125,12 @@ public enum TracedFigure {
                                  pr[i * 4 + 3]))
             indices.append(col[i])
         }
-        guard !spheres.isEmpty else { throw Refusal.nothingVisible }
+        // A CARTOON HAS NO VISIBLE SPHERES, and that is not "nothing
+        // visible" — the ribbon is the figure. Only an empty scene with no
+        // ribbon either is actually empty.
+        guard !spheres.isEmpty || (state.ribbon?.indexCount ?? 0) >= 3 else {
+            throw Refusal.nothingVisible
+        }
 
         // Palette index 0 is the renderer's default grey; 1...n are
         // `Palette.all`, so index i is `Palette.all[i - 1]`.
@@ -107,13 +140,25 @@ public enum TracedFigure {
             rgb.append(SIMD4(c.r, c.g, c.b, 1))
         }
         try tracer.build(positionRadius: spheres, colourIndices: indices,
-                         palette: rgb)
+                         palette: rgb, ribbon: state.ribbon)
         var traceCam = camera
         traceCam.isOrthographic = false
-        traceCam.frame(points: state.visiblePoints, aspect: 4.0 / 3.0)
+        // FRAMED ON THE RIBBON WHEN THERE ARE NO VISIBLE ATOMS. A cartoon's
+        // `visiblePoints` is empty, and framing on an empty set points the
+        // camera at the origin with nothing in shot.
+        let framingPoints = state.visiblePoints.isEmpty
+            ? (state.ribbonGeometry?.samples.map {
+                   SIMD4($0.position.x, $0.position.y, $0.position.z, 1)
+               } ?? [])
+            : state.visiblePoints
+        traceCam.frame(points: framingPoints, aspect: 4.0 / 3.0)
         let traced = try renderer.renderTraced(
             tracer, camera: traceCam, width: width, height: height,
             samples: samples, bounces: bounces, denoise: denoise)
-        return (traced, spheres.count)
+        // THE TRIANGLES ARE REPORTED TOO. A traced cartoon has no visible
+        // atoms, so the run said "0 atoms traced" beside a finished figure —
+        // true, and an exact description of the pure-white image the same
+        // line described an hour earlier.
+        return (traced, spheres.count, (state.ribbon?.indexCount ?? 0) / 3)
     }
 }

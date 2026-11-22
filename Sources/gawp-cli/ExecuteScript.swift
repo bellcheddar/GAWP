@@ -992,8 +992,17 @@ func executeScript(_ script: Script, to outPath: String,
                 bounces: Int(flagValue("--bounces") ?? "") ?? 3,
                 denoise: !rest.contains("--no-denoise"))
             traced = out.frame
-            print(String(format: "tier C    %d atoms traced in %.2fs",
-                         out.atoms, Date().timeIntervalSince(t0)))
+            // BOTH COUNTS, because a cartoon traces zero atoms and a
+            // space-filling figure traces zero triangles, and each of those
+            // zeroes is also what a failed trace reports.
+            var what = "\(out.atoms) atoms"
+            if out.triangles > 0 {
+                what = out.atoms > 0
+                    ? "\(out.atoms) atoms and \(out.triangles) ribbon triangles"
+                    : "\(out.triangles) ribbon triangles"
+            }
+            print(String(format: "tier C    %@ traced in %.2fs",
+                         what, Date().timeIntervalSince(t0)))
         } catch let refusal as TracedFigure.Refusal {
             print("tier C    \(refusal.description)", to: &stdErr)
             exit(1)

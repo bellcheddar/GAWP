@@ -40,7 +40,14 @@ public final class RayTracedTierC {
     private var spheres: MTLBuffer?
     private var colours: MTLBuffer?
     private var paletteBuffer: MTLBuffer?
+    private var ribbonVertices: MTLBuffer?
+    private var ribbonIndices: MTLBuffer?
+    /// Which geometry index the ribbon occupies, so the kernel can tell a
+    /// triangle hit on the ribbon from anything else in the structure.
+    private var ribbonGeometryIndex = 0
     public private(set) var atomCount = 0
+    /// Traced ribbon triangles, for the caller to report alongside atoms.
+    public private(set) var ribbonTriangles = 0
 
     public var isAvailable: Bool { structure != nil }
 
@@ -86,11 +93,31 @@ public final class RayTracedTierC {
     /// renderer already has — so there is no second copy of the geometry to
     /// drift from the first. §2's "identical scene data" is a consequence of
     /// the signature rather than a promise in prose.
+    /// **The ribbon is traced too, as triangles.**
+    ///
+    /// Tier C built its acceleration structure from bounding boxes alone, so
+    /// it drew spheres and nothing else, and `TracedFigure` therefore REFUSED
+    /// every cartoon. Cartoon is the default style and the commonest figure
+    /// in the tool, which made `with shadows` a modifier that could not be
+    /// applied to the thing people actually draw.
+    ///
+    /// Metal allows one primitive acceleration structure to hold both
+    /// bounding-box and triangle geometry, and `RibbonMesh` already owns a
+    /// vertex buffer and a `UInt32` index buffer in exactly the layout a
+    /// triangle geometry descriptor wants. So the mesh ON SCREEN is the mesh
+    /// that is traced — not a second tessellation that could disagree with
+    /// it, which is the same argument `positionRadius` is taken directly for.
     public func build(positionRadius: [SIMD4<Float>],
                       colourIndices: [UInt8],
-                      palette: [SIMD4<Float>] = []) throws {
+                      palette: [SIMD4<Float>] = [],
+                      ribbon: RibbonMesh? = nil) throws {
         atomCount = positionRadius.count
-        guard atomCount > 0 else { structure = nil; return }
+        // The ribbon alone is enough to trace. A cartoon hides its atom
+        // impostors, so a cartoon scene reaches here with NO spheres at all,
+        // and the old early return made that an empty structure.
+        let rib = (ribbon?.indexCount ?? 0) >= 3 ? ribbon : nil
+        ribbonTriangles = (rib?.indexCount ?? 0) / 3
+        guard atomCount > 0 || rib != nil else { structure = nil; return }
 
         var boxes = [Float](repeating: 0, count: atomCount * 6)
         for (i, s) in positionRadius.enumerated() {
@@ -102,14 +129,26 @@ public final class RayTracedTierC {
             boxes[i * 6 + 4] = s.y + r
             boxes[i * 6 + 5] = s.z + r
         }
+        // A ZERO-LENGTH BUFFER IS NOT ALLOCATABLE, and a cartoon has no
+        // spheres. One float4 of padding keeps the binding valid; nothing
+        // reads it, because the geometry descriptor is omitted below.
+        let boxBytes = max(boxes.count * 4, MemoryLayout<SIMD4<Float>>.stride)
         guard let boxBuffer = device.makeBuffer(
-                bytes: boxes, length: boxes.count * 4,
-                options: .storageModeShared),
+                length: boxBytes, options: .storageModeShared),
               let sphereBuffer = device.makeBuffer(
-                bytes: positionRadius,
-                length: positionRadius.count * MemoryLayout<SIMD4<Float>>.stride,
+                length: max(positionRadius.count
+                            * MemoryLayout<SIMD4<Float>>.stride,
+                            MemoryLayout<SIMD4<Float>>.stride),
                 options: .storageModeShared)
         else { throw RayTraceError.allocation }
+        if !boxes.isEmpty {
+            boxBuffer.contents().copyMemory(from: boxes, byteCount: boxes.count * 4)
+        }
+        if !positionRadius.isEmpty {
+            sphereBuffer.contents().copyMemory(
+                from: positionRadius,
+                byteCount: positionRadius.count * MemoryLayout<SIMD4<Float>>.stride)
+        }
         spheres = sphereBuffer
         // THE INTERSECTION FUNCTION READS FROM THE TABLE, NOT THE ENCODER.
         //
@@ -125,6 +164,13 @@ public final class RayTracedTierC {
         if cols.count < atomCount {
             cols += [UInt8](repeating: 0, count: atomCount - cols.count)
         }
+        // NEVER ZERO-LENGTH. A cartoon has no spheres, so this array is
+        // empty, and `makeBuffer(bytes:length:0)` RETURNS NIL — which left
+        // `colours` nil, tripped the guard at the top of `trace`, and
+        // dispatched nothing at all. The figure came out pure black and the
+        // run still reported a successful path trace, because every step
+        // after the silent return behaved normally.
+        if cols.isEmpty { cols = [0] }
         colours = device.makeBuffer(bytes: cols, length: cols.count,
                                     options: .storageModeShared)
 
@@ -145,13 +191,50 @@ public final class RayTracedTierC {
             bytes: rgb, length: 256 * MemoryLayout<SIMD4<Float>>.stride,
             options: .storageModeShared)
 
-        let geometry = MTLAccelerationStructureBoundingBoxGeometryDescriptor()
-        geometry.boundingBoxBuffer = boxBuffer
-        geometry.boundingBoxCount = atomCount
-        geometry.intersectionFunctionTableOffset = 0
+        var descriptors: [MTLAccelerationStructureGeometryDescriptor] = []
+        if atomCount > 0 {
+            let geometry = MTLAccelerationStructureBoundingBoxGeometryDescriptor()
+            geometry.boundingBoxBuffer = boxBuffer
+            geometry.boundingBoxCount = atomCount
+            geometry.intersectionFunctionTableOffset = 0
+            descriptors.append(geometry)
+        }
+        // THE RIBBON, as triangles. Triangle geometry needs no intersection
+        // function — Metal intersects it natively — so it carries no table
+        // offset and the sphere intersector stays at offset 0 whether or not
+        // the spheres are there.
+        if let rib, let rv = rib.vertices, let ri = rib.indices {
+            let tri = MTLAccelerationStructureTriangleGeometryDescriptor()
+            tri.vertexBuffer = rv
+            tri.vertexStride = RibbonMesh.bytesPerVertex
+            tri.vertexFormat = .float3
+            tri.indexBuffer = ri
+            tri.indexType = .uint32
+            tri.triangleCount = rib.indexCount / 3
+            // **OPAQUE, STATED RATHER THAN DEFAULTED.**
+            //
+            // A non-opaque geometry makes the intersector call the function
+            // at its table offset, and offset 0 holds `sphereIntersection`,
+            // which is a BOUNDING-BOX function. Every triangle hit was
+            // handed to it and rejected, so the acceleration structure built
+            // with 19,200 triangles in it and the figure came out pure
+            // white — not one non-white pixel — while every count in the
+            // run reported success.
+            tri.opaque = true
+            descriptors.append(tri)
+            ribbonVertices = rv
+            ribbonIndices = ri
+        } else {
+            ribbonVertices = nil
+            ribbonIndices = nil
+        }
+        // GEOMETRY INDEX, recorded for the shader. With no spheres the
+        // ribbon is geometry 0, not geometry 1, and a hardcoded 1 would read
+        // the sphere branch for every cartoon hit.
+        ribbonGeometryIndex = (atomCount > 0 && rib != nil) ? 1 : 0
 
         let accelDesc = MTLPrimitiveAccelerationStructureDescriptor()
-        accelDesc.geometryDescriptors = [geometry]
+        accelDesc.geometryDescriptors = descriptors
 
         let sizes = device.accelerationStructureSizes(descriptor: accelDesc)
         guard let accel = device.makeAccelerationStructure(
@@ -189,7 +272,11 @@ public final class RayTracedTierC {
                       background: SIMD3<Float> = SIMD3(1, 1, 1),
                       guides: (normal: MTLTexture, albedo: MTLTexture)? = nil,
                       in buffer: MTLCommandBuffer) {
-        guard let structure, let spheres, let colours, atomCount > 0 else {
+        // NOT `atomCount > 0`. A cartoon hides every atom impostor and is
+        // traced entirely from ribbon triangles, so requiring spheres here
+        // made the whole feature a no-op for the default style.
+        guard let structure, let spheres, let colours,
+              atomCount > 0 || ribbonTriangles > 0 else {
             return
         }
         let aspect = Float(target.width) / Float(max(target.height, 1))
@@ -219,6 +306,15 @@ public final class RayTracedTierC {
         }
         var writeGuides = guides != nil
         enc.setBytes(&writeGuides, length: MemoryLayout<Bool>.stride, index: 5)
+        // The ribbon, and which geometry index it is. Bound even when absent,
+        // because a Metal kernel argument may not be left unbound; the index
+        // is set to -1 so the kernel never takes the triangle branch.
+        enc.setBuffer(ribbonVertices ?? spheres, offset: 0, index: 7)
+        enc.setBuffer(ribbonIndices ?? spheres, offset: 0, index: 8)
+        var ribGeom = Int32(ribbonVertices == nil ? -1 : ribbonGeometryIndex)
+        enc.setBytes(&ribGeom, length: MemoryLayout<Int32>.stride, index: 9)
+        if let ribbonVertices { enc.useResource(ribbonVertices, usage: .read) }
+        if let ribbonIndices { enc.useResource(ribbonIndices, usage: .read) }
         enc.setAccelerationStructure(structure, bufferIndex: 3)
         enc.setIntersectionFunctionTable(functionTable, bufferIndex: 4)
         // The acceleration structure must be resident for the intersector.
@@ -312,7 +408,10 @@ public final class RayTracedTierC {
                       acceleration_structure<> accel [[buffer(3)]],
                       intersection_function_table<> table [[buffer(4)]],
                       constant bool &writeGuides [[buffer(5)]],
-                      device const float4 *palette [[buffer(6)]]) {
+                      device const float4 *palette [[buffer(6)]],
+                      device const float4 *ribVerts [[buffer(7)]],
+                      device const uint *ribIdx [[buffer(8)]],
+                      constant int &ribGeometry [[buffer(9)]]) {
         uint w = out.get_width(), h = out.get_height();
         if (tid.x >= w || tid.y >= h) { return; }
 
@@ -331,8 +430,11 @@ public final class RayTracedTierC {
         float3 origin = nearH.xyz / nearH.w;
         float3 dir = normalize(farH.xyz / farH.w - origin);
 
+        // NO `assume_geometry_type`. The structure now holds bounding boxes
+        // (atoms) AND triangles (the ribbon); assuming either one makes the
+        // other invisible, which is a silent wrong figure rather than an
+        // error — the exact substitution R2 forbids.
         intersector<> isect;
-        isect.assume_geometry_type(geometry_type::bounding_box);
 
         float3 radiance = float3(0.0);
         float3 throughput = float3(1.0);
@@ -354,14 +456,38 @@ public final class RayTracedTierC {
                 break;
             }
             float3 p = origin + dir * hit.distance;
-            float4 s = spheres[hit.primitive_id];
-            float3 n = normalize(p - s.xyz);
-
-            // Albedo from the SAME palette index tier A uses, so a traced
-            // figure is the same colours as the one on screen.
-            // Straight from the palette the raster path uses, so a traced
-            // figure is the same colours as the one it was approved from.
-            uint idx = uint(colours[hit.primitive_id]);
+            float3 n;
+            uint idx;
+            if (hit.type == intersection_type::triangle
+                && ribGeometry >= 0 && int(hit.geometry_id) == ribGeometry) {
+                // THE RIBBON. Its vertices are eight floats — xyz, palette
+                // index, then the normal and the selection flag — so one
+                // vertex is two float4s.
+                uint t = hit.primitive_id * 3u;
+                uint i0 = ribIdx[t], i1 = ribIdx[t + 1u], i2 = ribIdx[t + 2u];
+                float3 p0 = ribVerts[i0 * 2u].xyz;
+                float3 p1 = ribVerts[i1 * 2u].xyz;
+                float3 p2 = ribVerts[i2 * 2u].xyz;
+                // THE GEOMETRIC NORMAL, not an interpolated one. It is exact
+                // for the triangle actually hit, and it needs no barycentric
+                // coordinates — which would mean tagging the intersector and
+                // the function table with `triangle_data` throughout.
+                n = normalize(cross(p1 - p0, p2 - p0));
+                // A ribbon is two-sided: a sheet lit from behind would come
+                // back black without this.
+                if (dot(n, dir) > 0.0) { n = -n; }
+                // THE PALETTE INDEX IS NOT INTERPOLATED. Index 3.5 is not a
+                // colour, and blending two indices picks an unrelated third
+                // entry. Colour is constant along a ribbon segment, so the
+                // first vertex of the triangle is the right one.
+                idx = uint(ribVerts[i0 * 2u].w);
+            } else {
+                float4 s = spheres[hit.primitive_id];
+                n = normalize(p - s.xyz);
+                // Albedo from the SAME palette index tier A uses, so a traced
+                // figure is the same colours as the one it was approved from.
+                idx = uint(colours[hit.primitive_id]);
+            }
             float3 albedo = palette[idx].rgb;
 
             // Written from the FIRST hit only. Later bounces are where the

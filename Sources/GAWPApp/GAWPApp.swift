@@ -195,6 +195,21 @@ struct GAWPApp: App {
                 .frame(width: size.width, height: size.height)
                 .environment(\.colorScheme, scheme))
         renderer.scale = 2
+        // **TWO PASSES, because one shows the app before its own script.**
+        //
+        // `ImageRenderer` takes a synchronous snapshot. The launch script
+        // runs from `onAppear`, so the first image is the view as it was
+        // BEFORE the script's state reached it: the annotation overlay drew
+        // nothing while the sequence ribbon's asserted lane showed both
+        // annotations, because the lane's data had been baked into state
+        // and the overlay's had not yet been handed down.
+        //
+        // A screenshot that shows a stale frame is worse than no screenshot,
+        // because it is read as evidence. Spinning the run loop between the
+        // two passes lets the state settle and makes the second image what
+        // the app actually looks like.
+        _ = renderer.cgImage
+        RunLoop.current.run(until: Date().addingTimeInterval(0.75))
         guard let image = renderer.cgImage else {
             FileHandle.standardError.write(Data("render failed\n".utf8))
             return
@@ -616,7 +631,10 @@ struct ShellView: View {
                     switch workspace {
                     case .canvas:
                         CanvasWorkspace(structure: structure,
-                                        sceneState: scene.scene, theme: theme,
+                                        sceneState: scene.scene,
+                                        assertions: assertions,
+                                        bottomInset: bottomStrip,
+                                        theme: theme,
                                         onRendererNotice: { lines in
                                             for line in lines {
                                                 cards.append(CommandLayer.Card(
@@ -678,7 +696,13 @@ struct ShellView: View {
                     // V1_2.md rather than left for someone to notice.
                     if workspace == .canvas {
                         if inspector.isVisible {
-                            InspectorView(state: inspector, theme: theme) {
+                            InspectorView(
+                                state: inspector, theme: theme,
+                                // The bar's own subject and detail, so the
+                                // corner can tell what is already said.
+                                barSubject: scene.scene.selected
+                                            ?? structureName,
+                                barDetail: selectionDetail) {
                                 inspector.dismiss()
                             }
                         }
@@ -698,37 +722,64 @@ struct ShellView: View {
                                   theme: theme, onRun: run,
                                   completions: completions, onAccept: accept)
                 }
-                // §9: "a genome-browser-style track ribbon UNDER THE
-                // VIEWPORT, linked bidirectionally to the 3D view." Under the
-                // viewport and above the command layer, which §6 says never
-                // moves.
-                // **THE RIBBON'S STRIP IS ALWAYS THERE.**
+                // **INSIDE THE PANEL, NOT BELOW IT.**
                 //
-                // It appeared with the structure and grew a row when an
-                // annotation added the `asserted` track, so the viewport
-                // shrank twice: once on load and again the first time anyone
-                // annotated anything. Marc, 2026-11-22: the viewer panel
-                // stays the same size. Four tracks is the most §9 can show
-                // from the coordinates alone, so four is the height.
-                Group {
-                    if let ribbon, workspace == .canvas {
-                        RibbonView(ribbon: ribbon, theme: theme,
-                                   onGesture: handleRibbon,
-                                   selected: selectedSpan)
-                    } else {
-                        Color.clear
+                // §9 asks for the track ribbon "under the viewport" and §6
+                // says the command layer never moves, and both were built as
+                // SIBLINGS of the viewport in a vertical stack — so they did
+                // not overlap the figure, they took space from it. Giving
+                // the ribbon a constant height stopped the viewport changing
+                // size; it left it permanently smaller than the panel.
+                //
+                // Marc, twice: the viewer panel stays the same full size and
+                // every overlay goes inside it. So the panel is the whole
+                // area and these float over the bottom of it, which is also
+                // what makes the figure the thing the window is mostly made
+                // of. `Shell.floatingBottomStrip` is the height they claim,
+                // read by the legend and the scale bar so the figure's own
+                // corner furniture clears them.
+                .overlay(alignment: .bottom) {
+                    VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                        if let ribbon, workspace == .canvas {
+                            RibbonView(ribbon: ribbon, theme: theme,
+                                       onGesture: handleRibbon,
+                                       selected: selectedSpan)
+                                .frame(height:
+                                        CGFloat(IconMetrics.gridUnit * 10))
+                                .background(swiftUIColour(theme.chromeGround)
+                                                .opacity(0.92))
+                                .clipShape(RoundedRectangle(
+                                    cornerRadius:
+                                        CGFloat(IconMetrics.gridUnit) / 2))
+                        }
+                        CommandBar(utterance: $utterance, cards: cards,
+                                   pending: pending,
+                                   workspace: workspace, theme: theme,
+                                   focused: $commandFocused,
+                                   onCompile: submitLine, onRun: run,
+                                   completions: completions, onAccept: accept)
+                            .background(swiftUIColour(theme.chromeGround)
+                                            .opacity(0.92))
+                            .clipShape(RoundedRectangle(
+                                cornerRadius:
+                                    CGFloat(IconMetrics.gridUnit) / 2))
+                            // Typing is what asks for completions. Not
+                            // `onChange` of the compiled echo: the list has
+                            // to keep up with the characters, and compiling
+                            // happens on Return.
+                            .onChange(of: utterance) { _, _ in
+                                updateCompletions()
+                            }
                     }
+                    .padding(CGFloat(IconMetrics.gridUnit))
+                    .background(GeometryReader { g in
+                        Color.clear.preference(key: BottomStripHeightKey.self,
+                                               value: g.size.height)
+                    })
                 }
-                .frame(height: CGFloat(IconMetrics.gridUnit * 10))
-                CommandBar(utterance: $utterance, cards: cards, pending: pending,
-                           workspace: workspace, theme: theme,
-                           focused: $commandFocused,
-                           onCompile: submitLine, onRun: run,
-                           completions: completions, onAccept: accept)
-                    // Typing is what asks for completions. Not `onChange` of
-                    // the compiled echo: the list has to keep up with the
-                    // characters, and compiling happens on Return.
-                    .onChange(of: utterance) { _, _ in updateCompletions() }
+                .onPreferenceChange(BottomStripHeightKey.self) { h in
+                    bottomStrip = h
+                }
             }
         }
         .background(swiftUIColour(theme.chromeGround))
@@ -857,6 +908,8 @@ struct ShellView: View {
     /// workspace rather than inside it.
     @State private var selectionSubject: String?
     @State private var selectionDetail: String?
+    /// Measured, not assumed. See `BottomStripHeightKey`.
+    @State private var bottomStrip: CGFloat = 0
     @State private var pendingMeasurement: String?
     /// The density map, opened like a structure and passed to the canvas.
     @State private var volumeMap: VolumeMap?
@@ -1617,7 +1670,19 @@ struct ShellView: View {
     /// the `expectedCompID` that makes a renumbering detectable are one copy,
     /// not two.
     private func recordAssertions(_ echo: CommandLayer.Echo) {
-        guard let s = structure else { return }
+        // **THE SILENT GUARD.** `annotate` with no structure loaded recorded
+        // nothing and said nothing, so a script whose `load` had not yet
+        // produced a structure lost every annotation in it without a word.
+        // R2: a missing feature must be loud.
+        guard let s = structure else {
+            let asked = echo.lines.filter {
+                (try? Canon.parse($0))?.verb == .annotate
+            }
+            for line in asked {
+                note("`\(line)` could not be recorded: no structure is loaded")
+            }
+            return
+        }
         for line in echo.lines {
             guard let st = try? Canon.parse(line), st.verb == .annotate,
                   let object = st.object,
@@ -2131,6 +2196,13 @@ struct CanvasWorkspace: View {
     /// `hide water` updated `SceneState` and the image did not change, because
     /// nothing read the styles, colours or hidden set back out.
     let sceneState: SceneState
+    /// The user's own frozen claims, drawn ON the molecule rather than only
+    /// as a lane under it. Passed in because they are recorded by the shell,
+    /// which owns the script, and drawn here, which owns the camera.
+    var assertions: [AssertedAnnotation] = []
+    /// How much of the bottom of the panel the floating strip occupies,
+    /// MEASURED from the strip itself rather than recomputed here.
+    var bottomInset: CGFloat = 0
     let theme: Theme
     /// What the renderer said while drawing, handed up to the transcript.
     ///
@@ -3155,8 +3227,17 @@ struct CanvasWorkspace: View {
                                 camera: engine.camera,
                                 width: width, height: height)
                             frame = traced.frame
-                            onExportRefused("Path traced: \(traced.atoms) "
-                                            + "atoms with shadows.")
+                            // Both counts, for the reason the CLI states:
+                            // a traced cartoon has no atoms in it.
+                            var what = "\(traced.atoms) atoms"
+                            if traced.triangles > 0 {
+                                what = traced.atoms > 0
+                                    ? "\(traced.atoms) atoms and "
+                                      + "\(traced.triangles) ribbon triangles"
+                                    : "\(traced.triangles) ribbon triangles"
+                            }
+                            onExportRefused("Path traced: \(what) "
+                                            + "with shadows.")
                         } catch {
                             // REFUSED WITH THE REASON, and the figure is
                             // still written — without shadows, which is what
@@ -3288,6 +3369,20 @@ struct CanvasWorkspace: View {
                                          theme: theme)
                 }
             }
+            // **THE ANNOTATIONS, ON THE MOLECULE.** They recorded a frozen
+            // assertion and added a lane to the sequence ribbon, and drew
+            // nothing in the viewport — so the user's own claim about the
+            // structure appeared only as a stripe a thousand pixels from the
+            // thing it names. "annotations not displaying", exactly.
+            .overlay {
+                if let structure, !assertions.isEmpty {
+                    ViewportAnnotationOverlay(
+                        structure: structure,
+                        annotations: assertions,
+                        camera: { engine.camera },
+                        theme: theme)
+                }
+            }
             .onChange(of: sceneState.script.count) { _, _ in
                 labelled = Self.labelledResidues(sceneState, structure)
                 applySelection()
@@ -3299,12 +3394,17 @@ struct CanvasWorkspace: View {
             // §2's scale bar, HERE rather than in the shell, because this is
             // the only view that holds a camera — and a scale bar without one
             // is the constant it used to be.
+            // CLEARS THE FLOATING STRIP. The ribbon and the command bar
+            // are drawn over the bottom of the panel now, so the figure's
+            // own furniture sits above them rather than behind them — the
+            // overlap that started this whole pass, in the other direction.
             .overlay(alignment: .bottomTrailing) {
                 GeometryReader { geo in
                     ScaleBar(theme: theme,
                              pointsPerAngstrom: Self.pointsPerAngstrom(
                                 engine.camera, height: geo.size.height))
                 }
+                .padding(.bottom, bottomInset)
             }
             // WHAT IS LOADED, AND WHAT IS WRONG WITH IT.
             // Its own view, because inlining it defeated the type checker.
@@ -3323,6 +3423,7 @@ struct CanvasWorkspace: View {
             .overlay(alignment: .bottomLeading) {
                 if let legend = engine.legend, !legend.entries.isEmpty {
                     ViewportLegendOverlay(legend: legend, theme: theme)
+                        .padding(.bottom, bottomInset)
                 }
             }
             // THE CHIP IS GONE; §2 NAMES THE INSPECTOR.
@@ -3658,25 +3759,42 @@ struct Placeholder: View {
 struct InspectorView: View {
     let state: InspectorState
     let theme: Theme
+    /// What the context bar is already saying, so this does not say it
+    /// again. See `ContextBar.inspectorDetail`.
+    var barSubject: String? = nil
+    var barDetail: String? = nil
     let onDismiss: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-            if let subject = state.subject {
-                Text(subject)
+        // THE BAR HAS FIRST CLAIM. A chrome render showed `54 atoms` in the
+        // context bar and `54 atoms` again in this corner — one fact, twice,
+        // at opposite ends of the window.
+        let detail: String? = {
+            if case .showing(_, let d) = state.presentation, !d.isEmpty {
+                return d
+            }
+            return nil
+        }()
+        let kept = ContextBar.inspectorDetail(
+            subject: state.subject, detail: detail,
+            barSubject: barSubject, barDetail: barDetail)
+        return VStack(alignment: .leading,
+                      spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            if let kept {
+                Text(kept.subject)
                     .font(.system(size: CGFloat(TypeScale.size(.emphasis)),
                                   weight: .semibold))
                     .foregroundStyle(swiftUIColour(theme.text))
-            }
-            if case .showing(_, let detail) = state.presentation,
-               !detail.isEmpty {
-                Text(detail)
-                    .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                                  design: .monospaced))
-                    .monospacedDigit()
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                if let d = kept.detail {
+                    Text(d)
+                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                      design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                }
             }
         }
+        .opacity(kept == nil ? 0 : 1)
         .padding(CGFloat(IconMetrics.gridUnit * 2))
         // Glass: §7.1's "translucent inspectors that sample what sits behind
         // them", which is also tell 2's replacement for a bevelled header.
@@ -4185,6 +4303,81 @@ struct ViewportLabelOverlay: View {
         // The labels name things; they must never swallow a click meant for
         // the molecule underneath them.
         .allowsHitTesting(false)
+    }
+}
+
+/// **An annotation drawn where the thing it names is.**
+///
+/// Distinct from `ViewportLabelOverlay` on purpose. A residue label is a FACT
+/// about the file — `LYS48/A` is in the coordinates. An annotation is the
+/// user's own CLAIM, and `ANNOTATION.md` §2 turns on that difference: a
+/// reader has to be able to tell which marks on a figure came from the data
+/// and which came from a person. So an annotation carries the accent colour
+/// and a dot on its anchor; a label is plain chrome.
+/// **How tall the floating bottom strip actually is.**
+///
+/// The legend and the scale bar have to clear it, and the first version of
+/// that clearance was a constant — `gridUnit * 17` — arrived at by adding up
+/// the ribbon, the spacing and a guess at the command bar. It was short, and
+/// the legend came out with its last line sliced off by the ribbon panel.
+///
+/// A number that has to agree with a layout it cannot see is a number that
+/// drifts the first time either side is edited. This measures the strip and
+/// hands the figure's furniture the real height.
+struct BottomStripHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+struct ViewportAnnotationOverlay: View {
+    let structure: Structure
+    let annotations: [AssertedAnnotation]
+    let camera: () -> Camera
+    let theme: Theme
+
+    var body: some View {
+        GeometryReader { geo in
+            TimelineView(.animation) { _ in
+                let aspect = Float(geo.size.width / max(geo.size.height, 1))
+                let groups = annotations.map {
+                    (text: $0.text,
+                     residues: Array($0.residueIndices(in: structure)))
+                }
+                let placed = ViewportLabels.placeAnnotations(
+                    groups, in: structure, camera: camera(), aspect: aspect)
+                ForEach(Array(placed.enumerated()), id: \.offset) { _, p in
+                    annotation(p, in: geo.size)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func annotation(_ p: ViewportLabels.Placed,
+                            in size: CGSize) -> some View {
+        let accent = Palette.colour(hue: "amber", step: .base) ?? theme.text
+        return VStack(spacing: CGFloat(IconMetrics.gridUnit) / 4) {
+            Text(p.text)
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.chromeGround))
+                .padding(.horizontal, CGFloat(IconMetrics.gridUnit) / 2)
+                .padding(.vertical, CGFloat(IconMetrics.gridUnit) / 4)
+                .background(
+                    Capsule().fill(swiftUIColour(accent)))
+            // THE DOT IS WHAT MAKES IT POINT AT SOMETHING. Without it the
+            // pill floats over the molecule naming nothing in particular,
+            // which is how a caption becomes decoration.
+            Circle()
+                .fill(swiftUIColour(accent))
+                .frame(width: CGFloat(IconMetrics.gridUnit) / 2,
+                       height: CGFloat(IconMetrics.gridUnit) / 2)
+        }
+        .position(x: size.width * p.x,
+                  y: size.height * p.y
+                     - CGFloat(IconMetrics.gridUnit) * 1.5)
     }
 }
 

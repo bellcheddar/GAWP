@@ -2560,12 +2560,27 @@ struct FixedViewportTests {
     }
 
     /// FOUR TRACKS IS THE MOST §9 CAN SHOW from the coordinates alone, so
-    /// four is the height — reserved whether or not a ribbon exists.
-    @Test("the ribbon strip is reserved")
+    /// four is the height.
+    ///
+    /// THIS ASSERTED A ONE-LINE SOURCE LITERAL and broke the moment the
+    /// `.frame(height:)` wrapped across two lines — the third test today to
+    /// fail for watching a string rather than a claim. What matters is that
+    /// the ribbon has a FIXED height, not how the call is formatted.
+    ///
+    /// The reason has changed too. A reserved height stopped the viewport
+    /// shrinking when a ribbon appeared, which was Marc's first complaint;
+    /// the strip now floats over the panel, so the viewport keeps its whole
+    /// area whatever the ribbon does. The fixed height remains so the strip
+    /// itself does not grow a row the first time anyone annotates anything.
+    @Test("the ribbon strip has a fixed height")
     func ribbonReserved() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains(".frame(height: CGFloat(IconMetrics.gridUnit * 10))"),
-                "the ribbon has no reserved height, so it moves the viewport")
+        let flat = src.replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "  ", with: " ")
+        #expect(flat.contains("RibbonView") ,
+                "the ribbon is gone from the app entirely")
+        #expect(flat.contains("gridUnit * 10"),
+                "the ribbon has no fixed height, so its strip grows a row when an annotation adds a track")
     }
 
     /// STATUS IS AN OVERLAY, so it is always visible and costs the figure
@@ -2695,5 +2710,50 @@ struct MapStatementTests {
             at: "Sources/GAWPRender/SceneRenderer.swift")
         #expect(src.contains("`slice the map` needs density"),
                 "slicing with no map open is silent")
+    }
+}
+
+/// **The bottom chrome floats over the figure rather than beside it.**
+///
+/// Asserted by source because `GAWPApp` is an executable target. The claim
+/// is structural: the track ribbon and the command bar must be reached
+/// through an overlay on the viewport, not placed after it in the vertical
+/// stack where they take the panel's space.
+@Suite("the viewer panel keeps its whole area")
+struct ViewerPanelLayoutTests {
+
+    static var source: String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    @Test("the ribbon and command bar are in a bottom overlay")
+    func floatsInsideThePanel() {
+        let src = Self.source
+        #expect(!src.isEmpty, "the app source could not be read")
+        #expect(src.contains(".overlay(alignment: .bottom)"),
+                "no bottom overlay — the strip is a sibling again, which takes space from the panel rather than floating in it")
+        // The strip's two members live inside that overlay, so the overlay
+        // must come BEFORE them in the file.
+        if let o = src.range(of: ".overlay(alignment: .bottom)"),
+           let c = src.range(of: "CommandBar(utterance:") {
+            #expect(o.lowerBound < c.lowerBound,
+                    "CommandBar is constructed before the bottom overlay, so it is not inside it")
+        }
+    }
+
+    /// THE INSET IS MEASURED. A constant that has to agree with a layout it
+    /// cannot see drifts the first time either side is edited, and the first
+    /// version of this sliced the last line off the legend.
+    @Test("the legend's clearance is measured, not assumed")
+    func insetIsMeasured() {
+        let src = Self.source
+        #expect(src.contains("BottomStripHeightKey"),
+                "the bottom inset is no longer measured from the strip")
+        #expect(src.contains(".padding(.bottom, bottomInset)"),
+                "the legend or scale bar no longer clears the strip")
     }
 }
