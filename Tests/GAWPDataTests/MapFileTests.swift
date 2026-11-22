@@ -12,7 +12,7 @@ import Foundation
 @Suite("opening a density map")
 struct MapFileTests {
 
-    static func fixture(_ name: String) -> URL {
+    nonisolated static func fixture(_ name: String) -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -68,5 +68,38 @@ struct MapFileTests {
             .appendingPathComponent("fixtures/cif/1ubq.cif")
         #expect((try? MapFile.read(contentsOf: cif)) == nil,
                 "an mmCIF was read as a map")
+    }
+}
+
+/// **Sharpening happens during the FFT, not afterwards.**
+///
+/// `sharpen the map by −50 Å²` was ignored by the app: it opened every map at
+/// 0 and said nothing. Honouring it means transforming the reflections again,
+/// which is why it needs the file the map came from — and why a CCP4, which
+/// carries no reflections, cannot be sharpened at all.
+@Suite("sharpening a map")
+struct MapSharpeningTests {
+    @Test("a sharpened transform differs from an unsharpened one")
+    func sharpeningChangesTheMap() throws {
+        let url = MapFileTests.fixture("synthetic.mtz")
+        let plain = try MapFile.read(contentsOf: url)
+        let sharp = try MapFile.read(contentsOf: url, sharpenB: -50)
+        #expect(plain.map.samples.count == sharp.map.samples.count,
+                "the grid changed as well as the sharpening")
+        #expect(plain.map.samples != sharp.map.samples,
+                "sharpening by -50 Å² produced an identical map")
+        #expect(sharp.note.contains("sharpened"),
+                "the note does not record that it was sharpened: \(sharp.note)")
+        #expect(!plain.note.contains("sharpened"),
+                "an unsharpened map claims to be sharpened: \(plain.note)")
+    }
+
+    /// NEGATIVE CONTROL: zero is not sharpening, and must not be announced
+    /// as if it were.
+    @Test("zero sharpening is not reported as sharpening")
+    func zeroIsNotSharpening() throws {
+        let note = try MapFile.read(contentsOf: MapFileTests.fixture("synthetic.mtz"),
+                                    sharpenB: 0).note
+        #expect(!note.contains("sharpened"), "note: \(note)")
     }
 }

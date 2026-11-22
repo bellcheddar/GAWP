@@ -2339,7 +2339,11 @@ struct MapWiringTests {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(src.contains("MapFile.canRead(url)"),
                 "opening a file never considers that it might be a map")
-        #expect(src.contains("MapFile.read(contentsOf: url)"),
+        // THE CALL, not its exact arguments. This asserted
+        // `MapFile.read(contentsOf: url)` verbatim and failed the moment
+        // sharpening was passed in — a test watching a string rather than a
+        // claim, which is the mistake this suite keeps catching elsewhere.
+        #expect(src.contains("MapFile.read(contentsOf: url"),
                 "nothing reads a map")
         #expect(src.contains("map: map"),
                 "the map never reaches SceneRenderer.build")
@@ -2651,5 +2655,45 @@ struct VerbReportingTests {
             #expect(!src.contains("        \(notRun),"),
                     "\(notRun) is listed as runnable and the app cannot run it")
         }
+    }
+}
+
+/// **Three map statements the app accepted and ignored.**
+///
+/// `sharpen the map by −50 Å²` did nothing: the app opened every map at 0
+/// sharpening, because sharpening is applied during the FFT and honouring it
+/// means transforming the reflections again — which needs the file the map
+/// came from, and the app did not keep it.
+@Suite("the app honours the map statements it accepts")
+struct MapStatementTests {
+    @Test("the app keeps the map's source so it can re-transform")
+    func keepsTheSource() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("var mapURL: URL?"),
+                "the app forgets where the map came from, so sharpening cannot apply")
+        #expect(src.contains("sharpenB: sharpen"),
+                "a map is opened without the script's sharpening")
+        #expect(src.contains("reapplySharpening()"),
+                "a later sharpen statement never re-transforms")
+    }
+
+    /// A CCP4 CARRIES NO REFLECTIONS, so it cannot be sharpened — said
+    /// rather than silently ignored, which is the whole point of this pass.
+    @Test("sharpening a map with no reflections says why it cannot")
+    func ccp4CannotSharpen() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("needs structure factors"),
+                "sharpening a CCP4 is ignored in silence")
+    }
+
+    /// AND `slice` WITH NO MAP SAYS SO, which was the same silence as
+    /// `show the map` one statement along — found by looking for the
+    /// pattern rather than waiting for the next report.
+    @Test("slice with no density reports it")
+    func sliceReportsMissingDensity() throws {
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/SceneRenderer.swift")
+        #expect(src.contains("`slice the map` needs density"),
+                "slicing with no map open is silent")
     }
 }

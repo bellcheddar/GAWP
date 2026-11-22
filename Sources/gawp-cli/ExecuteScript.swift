@@ -1804,40 +1804,16 @@ func describeMap(at url: URL, ext: String) throws -> String {
 /// TASK 4.4'S OTHER HALF. The column detection reached `load` and said so,
 /// and then I printed *"v1 does not run the FFT from a script"* — which was
 /// true and need not have been. Every piece was already in
-/// `gawp-cli mtz`: `MTZReader.reflections` reads the rows,
-/// `StructureFactors.reflections` pairs them with the detected columns, and
-/// `StructureFactors.transform` returns a `VolumeMap` outright.
+/// **The MTZ transform moved to `MapFile.read` in `GAWPData`.**
 ///
-/// It existed in a subcommand and nowhere a script could reach, which is the
-/// third time today that exact sentence has been the finding.
-///
-/// `grid` is the sampling along *a*; the other two follow the cell so voxels
-/// stay roughly cubic. 24 is enough to see a contour and cheap enough to run
-/// in a figure script — `StructureFactors` refuses a transform whose term
-/// count would take minutes rather than guessing a coarser grid.
+/// It lived here as `mapFromMTZ`, and when the app learned to open maps the
+/// transform was extracted — leaving this copy behind, unnoticed, for the few
+/// hours between. Two implementations of an FFT whose grid choice and column
+/// pairing a figure's provenance depends on is exactly the duplication this
+/// project keeps paying for.
 func mapFromMTZ(at url: URL, kind: MapKind = .twoFoFc,
                 grid: Int = 24,
                 sharpenB: Float = 0) throws -> (map: VolumeMap, note: String) {
-    let data = try Data(contentsOf: url)
-    let mtz = try MTZReader().read(data)
-    let pairing = try MTZColumnDetector.detect(in: mtz, wanting: kind)
-    let rows = try MTZReader().reflections(
-        data, columns: mtz.columns.count, count: mtz.reflectionCount)
-    let reflections = StructureFactors.reflections(
-        from: rows, columns: mtz.columns, pairing: pairing)
-    let sampling = (x: grid,
-                    y: max(4, Int(Float(grid) * mtz.cellLengths.b
-                                  / mtz.cellLengths.a)),
-                    z: max(4, Int(Float(grid) * mtz.cellLengths.c
-                                  / mtz.cellLengths.a)))
-    let map = try StructureFactors.transform(
-        reflections: reflections, cell: mtz.cellLengths,
-        sampling: sampling, spaceGroup: mtz.spaceGroupNumber,
-        sharpenB: sharpenB)
-    let note = "\(pairing.describe(resolution: mtz.resolutionRange.high, gridSpacing: nil))"
-        + " · FFT \(sampling.x)×\(sampling.y)×\(sampling.z) from "
-        + "\(reflections.count) reflections"
-        + (sharpenB != 0 ? " · sharpened \(sharpenB) Å²" : "")
-        + "   [frozen]"
-    return (map, note)
+    try MapFile.read(contentsOf: url, kind: kind, grid: grid,
+                     sharpenB: sharpenB)
 }

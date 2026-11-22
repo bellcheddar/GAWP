@@ -773,6 +773,16 @@ public enum SceneRenderer {
         // which is the only reading of "through ATP" that does not need a
         // normal they did not give. Face-on to the camera's z, because a
         // slice edge-on is a line.
+        // THE SAME SILENCE AS `show the map`, one statement along.
+        //
+        // `slice the map through ATP` with no density open fell through this
+        // `if` exactly as `show the map` did. Found by looking for the
+        // pattern rather than waiting for the next report: `map` is optional
+        // and every branch that needs it had the same shape.
+        if scene.mapSliceThrough != nil, map == nil {
+            notify("map       `slice the map` needs density, and none is "
+                   + "open. Open a CCP4, MRC or MTZ file first.")
+        }
         if let through = scene.mapSliceThrough, let map {
             if let sel = atoms(of: through) {
                 var centre = SIMD3<Float>(repeating: 0)

@@ -860,6 +860,15 @@ struct ShellView: View {
     @State private var pendingMeasurement: String?
     /// The density map, opened like a structure and passed to the canvas.
     @State private var volumeMap: VolumeMap?
+    /// Where the open map came from, and the sharpening it was built with.
+    ///
+    /// **`sharpen the map by −50 Å²` was ignored by the app.** Sharpening is
+    /// applied during the FFT, not afterwards, so honouring it means
+    /// transforming the reflections again — which needs the file the map came
+    /// from. The CLI has always passed `scene.mapSharpenB` into the
+    /// transform; the app opened every map at 0 and said nothing.
+    @State private var mapURL: URL?
+    @State private var mapSharpenB: Float = 0
 
     /// **A tool click is a way of typing, not a way around typing.**
     ///
@@ -1315,8 +1324,12 @@ struct ShellView: View {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            let (map, how) = try MapFile.read(contentsOf: url)
+            let sharpen = scene.scene.mapSharpenB
+            let (map, how) = try MapFile.read(contentsOf: url,
+                                              sharpenB: sharpen)
             volumeMap = map
+            mapURL = url
+            mapSharpenB = sharpen
             note("Map: \(how)")
             // §1: the figure says what it is showing. `show the map` is the
             // statement the rail's map tool already emits, and it now has
@@ -1569,6 +1582,34 @@ struct ShellView: View {
         completions = []
     }
 
+    /// **Re-transforms the map when the script changes the sharpening.**
+    ///
+    /// Sharpening happens during the FFT, so it cannot be applied to a map
+    /// that already exists: the reflections have to go through again. That is
+    /// why this needs the file the map came from, and why a map opened from
+    /// a CCP4 — which carries no reflections — cannot be sharpened at all,
+    /// which is said rather than ignored.
+    private func reapplySharpening() {
+        let wanted = scene.scene.mapSharpenB
+        guard wanted != mapSharpenB, let url = mapURL else { return }
+        guard url.pathExtension.lowercased() == "mtz" else {
+            note("`sharpen` needs structure factors. "
+                 + "\(url.lastPathComponent) is a map, not reflections, so "
+                 + "there is nothing to transform again.")
+            mapSharpenB = wanted
+            return
+        }
+        do {
+            let (map, how) = try MapFile.read(contentsOf: url,
+                                              sharpenB: wanted)
+            volumeMap = map
+            mapSharpenB = wanted
+            note("Re-transformed at \(wanted) Å²: \(how)")
+        } catch {
+            note("Could not re-transform \(url.lastPathComponent): \(error)")
+        }
+    }
+
     /// Freezes any `annotate` statement in this echo into residues.
     ///
     /// Through `AssertedAnnotation.freeze`, which `gawp-cli` also calls: the
@@ -1668,6 +1709,7 @@ struct ShellView: View {
         }
 
         applyStyleSheets(echo)
+        reapplySharpening()
         reportUnrunVerbs(echo)
         recordMeasurements(echo)
         recordAssertions(echo)
