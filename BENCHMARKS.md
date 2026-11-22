@@ -15358,3 +15358,36 @@ expected type. This is the same defect as the `2>/dev/null` fixed in
 relationships, so the write was reported as failed. It had succeeded;
 relationship data is omitted unless `?include=` asks for it. Reading a value
 back is only a check if the read can actually see the value.
+
+## The first real working demo is installed from TestFlight
+
+2026-11-22. `GAWP 1.2 (1)`, signed with Apple Distribution, packaged with the
+Mac App Store installer certificate, delivered by `scripts/upload.sh`,
+processed to `VALID`, attached to version 1.2, distributed through an internal
+group, and installed on Marc's Mac from TestFlight. That closes the goal this
+run was started for: a demo that exists as an installed application rather
+than as a build directory.
+
+**Four failures on the way, and not one of them was in the artefact.** The
+package was correct the first time it was built. What failed was always a link
+between two records that both existed:
+
+| symptom | actual cause |
+|---|---|
+| 401 on every API endpoint | my probe: `BASE` already ends in `/v1`, and no token was passed |
+| no icon on the Apps page | build not attached to the version |
+| "No Build Available" | tester record `NOT_INVITED` |
+| "Could not install" | build `READY_FOR_BETA_TESTING`, never `IN_BETA_TESTING` |
+
+The shape is worth naming because it cost four rounds: **in a system of
+records, "X is missing" is usually "X exists and nothing points at it".** Each
+of these presents as an absence in a user interface and is a relationship in
+the data. The diagnostic that worked every time was to ask the API for the
+object and then for the thing that should reference it, rather than to rebuild
+the object.
+
+And the one that cost the most, the 401, was the only one where I asked Marc
+to go and check something: I sent him to inspect a key that was working,
+because I trusted four lines of new code over three endpoints that had
+succeeded an hour earlier. A credential failing everywhere at once is evidence
+about the caller.

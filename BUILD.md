@@ -390,6 +390,21 @@ NMR models and not MD; nucleic-acid base **pairing** is not detected; and the
 fourteen painter presets beyond `Ink` are not written, though the machinery
 they need now exists.
 
+**Mac App Store: delivered and installed, 2026-11-22.** `com.mdeller.gawp`
+version 1.2 build 1, app id `6837992059`, signed with Apple Distribution and
+packaged with the Mac App Store installer certificate, delivered by
+`scripts/upload.sh` (delivery `a7191864-7414-4030-b100-e61464cc2fea`),
+processed to `VALID`, attached to version 1.2, distributed through an internal
+TestFlight group, and **installed and running on Marc's Mac from TestFlight**.
+The listing is filled except for the items that need a URL that exists
+(support, privacy policy), screenshots, and App Review contact details, which
+are Marc's. `APPSTORE.md` carries the live state and the four diagnostics it
+took to get there, none of which was a fault in the artefact.
+
+**The next task is `4b` below**, and it comes from the store listing: writing
+the description forced a claim-by-claim check against the code and the app
+turned out to export one format at one preset.
+
 **Notarization: done, 2026-11-21.** `com.mdeller.gawp`, version 0.1 build 1,
 submission `333dd313-f2a5-488a-b0b7-88c264482556`, accepted and stapled, and
 `build/dist/GAWP-0.1-1-notarized.zip` passes Gatekeeper after a zip
