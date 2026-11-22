@@ -2455,6 +2455,20 @@ struct CanvasWorkspace: View {
     /// the same ground once there is a figure in it; the chrome colour is
     /// what sits behind an empty canvas, which is the only time there is no
     /// figure to be true to.
+    /// **The material the script asked for**, or §6's default.
+    ///
+    /// One material per figure in v1 and the LAST wins, which is exactly what
+    /// `gawp-cli` does — a per-selection material needs a per-draw uniform.
+    /// The app passed none at all, so `use the Glass style` and all eight
+    /// materials parsed, wrote a card, and left the viewport matte.
+    static func figureMaterial(_ scene: SceneState) -> GAWPStyle.Material {
+        // `GAWPStyle.Material` in full: SwiftUI has a `Material`
+        // of its own (the blur effects), and the bare name is
+        // ambiguous in any file that imports both.
+        scene.inOrder(scene.materials).last
+            .flatMap { GAWPStyle.Material(rawValue: $0.value) } ?? .matte
+    }
+
     static func figureGround(_ figure: FigureAppearance) -> Colour {
         figure.background == "white"
             ? Palette.grey(percent: 100) : Palette.grey(percent: 5)
@@ -2528,13 +2542,52 @@ struct CanvasWorkspace: View {
         }
     }
 
+    /// Returns what the pen passes drew, so the caller can say it. A figure
+    /// that silently gained 40,000 inked pixels is a figure the user cannot
+    /// tell apart from one where `with hatching` did nothing.
+    @discardableResult
     static func write(_ frame: ImpostorRenderer.Frame, legend: Legend?,
                       script: [String], preset: JournalPreset,
-                      container: RasterExport.Container, to url: URL) {
+                      container: RasterExport.Container, to url: URL)
+        -> (inked: Int, edged: Int) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let dpi = preset.minimumDPI
         var pixels = frame.colour
+        // **§3'S PEN PASSES, which the app never ran.**
+        //
+        // `with outlines` and `with hatching` parsed, round-tripped and wrote
+        // a card, and `OutlinePass` and `HatchPass` were referenced by
+        // `gawp-cli` and by nothing in the app — two of v1.1's seven
+        // headline items, delivered and accepted on the strength of the CLI.
+        //
+        // They run HERE rather than per frame because both read the depth
+        // buffer back on the CPU, which the live path never does: it draws
+        // straight into a `CAMetalDrawable` and reading it back every frame
+        // would cost the 120 Hz §7.1 asks for. So the figure that leaves the
+        // app carries them and the viewport does not, which is a real gap in
+        // §7's "what you compose is what exports" and is stated rather than
+        // hidden — the card below says so every time it happens.
+        //
+        // ORDER MATTERS AND IS THE CLI'S: hatching, then outlines. An
+        // outline is the subject's edge, and hatching drawn over it would
+        // break the line into dashes. It is also how the idiom works on
+        // paper: the pen goes round the shape, then fills it.
+        let decorations = Set(script.compactMap { line -> [String]? in
+            guard let st = try? Canon.parse(line) else { return nil }
+            return st.modifiers.filter { $0.kind == .withDecoration }
+                .compactMap { $0.operands.first }
+        }.flatMap { $0 })
+        var inked = 0, edged = 0
+        if decorations.contains("hatching") {
+            inked = HatchPass.apply(to: &pixels, depth: frame.depth,
+                                    width: frame.width, height: frame.height,
+                                    dpi: dpi)
+        }
+        if decorations.contains("outlines") {
+            edged = OutlinePass.apply(to: &pixels, depth: frame.depth,
+                                      width: frame.width, height: frame.height)
+        }
         if let legend, !legend.entries.isEmpty {
             // 7 pt, the figure's own minimum — the same number the CLI
             // passes, because a legend below the legibility floor is a scale
@@ -2562,6 +2615,7 @@ struct CanvasWorkspace: View {
                 ? record : nil,
             container: container,
             to: url.path)
+        return (inked, edged)
     }
 
     var body: some View {
@@ -2591,6 +2645,11 @@ struct CanvasWorkspace: View {
                 // Carrying on past the sample target spends GPU time on an
                 // image that has stopped changing — §2 budgets ~250 ms for
                 // this, not the rest of the session.
+                // HOISTED out of the draw call below: inlined, the
+                // expression put the body past what the Swift type checker
+                // will attempt, which is the same limit this file already
+                // hit when the export was inlined into the view.
+                let liveMaterial = Self.figureMaterial(sceneState)
                 let settling = engine.tier == .settled
                     && engine.accumulation?.hasSettled() == false
                 FrameCounter.shared.settledSamples =
@@ -2607,7 +2666,8 @@ struct CanvasWorkspace: View {
                     surface: engine.surface?.field == nil ? nil
                                                           : engine.surface,
                     surfaceUniforms: engine.surfaceUniforms,
-                    colourVision: colourVision)
+                    colourVision: colourVision,
+                    material: liveMaterial)
             }, onClick: { px, py in
                 // PICK BY RENDERING ONE OFFSCREEN FRAME.
                 //
@@ -2773,12 +2833,18 @@ struct CanvasWorkspace: View {
                 // forbids wearing a better disguise.
                 var frame: ImpostorRenderer.Frame?
                 if container != nil {
+                    // THE MATERIAL REACHES THE EXPORT TOO. It took the
+                    // `.matte` default here as well, so a figure composed
+                    // with `use the Glass style` exported matte from the app
+                    // and glossy from the CLI — the same scene, two pictures.
                     frame = try? engine.renderer.render(
                         geometry: engine.geometry, bonds: engine.bonds,
                         ribbon: engine.ribbon, instances: engine.instances,
                         camera: engine.camera, width: width, height: height,
                         clear: MTLClearColorMake(Double(g.r), Double(g.g),
-                                                 Double(g.b), 1))
+                                                 Double(g.b), 1),
+                        samples: 1,
+                        material: Self.figureMaterial(sceneState))
                     guard frame != nil else { return }
                 }
                 let panel = NSSavePanel()
@@ -2798,9 +2864,22 @@ struct CanvasWorkspace: View {
                 // sandboxed app has no path of its own, and the entitlement
                 // covers only what the user picked here.
                 if let container, let frame {
-                    Self.write(frame, legend: engine.legend,
-                               script: sceneState.script, preset: asked.preset,
-                               container: container, to: url)
+                    let pen = Self.write(frame, legend: engine.legend,
+                                         script: sceneState.script,
+                                         preset: asked.preset,
+                                         container: container, to: url)
+                    // SAID OUT LOUD, because these run on export only: the
+                    // live path never reads its depth buffer back, so the
+                    // viewport cannot show them and a user comparing the two
+                    // deserves to know why they differ.
+                    if pen.inked > 0 || pen.edged > 0 {
+                        onExportRefused(
+                            "Pen passes applied to the exported figure: "
+                            + (pen.inked > 0 ? "\(pen.inked) hatched " : "")
+                            + (pen.edged > 0 ? "\(pen.edged) outlined " : "")
+                            + "pixels. These run at export; the viewport does "
+                            + "not show them.")
+                    }
                 } else {
                     Self.writeVector(engine: engine, script: sceneState.script,
                                      preset: asked.preset, ground: g,

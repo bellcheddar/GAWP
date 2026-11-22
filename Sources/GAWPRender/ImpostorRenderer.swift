@@ -867,7 +867,21 @@ public final class ImpostorRenderer {
                      surfaceUniforms: SurfaceRaymarch.Uniforms = .init(),
                      /// Shows the viewport as a colour-blind reader sees it.
                      /// A LENS, not a change to the figure — see the pass.
-                     colourVision: ColourVision? = nil)
+                     colourVision: ColourVision? = nil,
+                     /// **§6's named material and light rig, on the LIVE path.**
+                     ///
+                     /// The offscreen `render` has taken both since task 4.14
+                     /// and this one took neither, so the eight materials and
+                     /// the light rigs worked in `gawp-cli` and did nothing in
+                     /// the viewport: `use the Glass style` parsed, round
+                     /// tripped, wrote a card, and the picture on screen was
+                     /// matte with a three-point rig whatever anyone asked.
+                     ///
+                     /// §7's promise is "what you compose is what exports",
+                     /// and it was false for every material in the language:
+                     /// the export honoured them and the screen did not.
+                     material: Material = .matte,
+                     lighting: Lighting = .threePoint)
         throws {
         let width = drawable.texture.width, height = drawable.texture.height
         let instanceCount = instances?.count ?? 1
@@ -909,7 +923,10 @@ public final class ImpostorRenderer {
                                       height: height,
                                       atomCount: geometry.atomCount,
                                       instanceCount: instanceCount,
-                                      jitter: jitter)
+                                      jitter: jitter,
+                                      material: TierAAppearance(
+                                          approximating: material),
+                                      lighting: lighting)
 
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {

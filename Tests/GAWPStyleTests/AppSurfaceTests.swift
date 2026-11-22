@@ -2022,3 +2022,71 @@ struct ToolModeTests {
                 "a two-point path contained a point")
     }
 }
+
+/// **v1.1's headline items were inert in the app.**
+///
+/// `with shadows`, `with outlines`, `with hatching`, the Ink style, the eight
+/// materials and the light rigs were all delivered and accepted in November
+/// on the strength of `gawp-cli`. In the app every one of them parsed,
+/// round-tripped, wrote a card and changed nothing: `OutlinePass`,
+/// `HatchPass`, `SSAOPass`, `TransparencyPass` and `RayTracedTierC` were
+/// referenced by the CLI and by nothing in `GAWPApp`, and the live `draw`
+/// took no material or lighting parameters at all.
+@Suite("the render passes reach the app")
+struct RenderPassWiringTests {
+
+    @Test("the live path takes a material and a light rig")
+    func liveDrawTakesThem() throws {
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/ImpostorRenderer.swift")
+        // The draw signature, which had neither.
+        let draw = try #require(src.range(of: "public func draw(into drawable"))
+        let body = String(src[draw.lowerBound...].prefix(3000))
+        #expect(body.contains("material: Material = .matte"),
+                "the live path still cannot be given a material")
+        #expect(body.contains("lighting: Lighting = .threePoint"),
+                "the live path still cannot be given a light rig")
+        #expect(body.contains("material: TierAAppearance("),
+                "the material never reaches the uniforms")
+    }
+
+    /// ONE MATERIAL PER FIGURE AND THE LAST WINS, which is what gawp-cli
+    /// does. A second rule here would be a second answer to the same script.
+    @Test("the app derives the material from the script")
+    func appDerivesMaterial() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("static func figureMaterial(_ scene: SceneState)"),
+                "the app has no material rule")
+        #expect(src.contains("scene.inOrder(scene.materials).last"),
+                "the app does not take the last material, as the CLI does")
+        #expect(src.contains("material: liveMaterial"),
+                "the viewport is drawn without the script's material")
+    }
+
+    /// THE PEN PASSES RUN ON EXPORT, and the app says so. They read the depth
+    /// buffer back on the CPU, which the live path never does — it draws
+    /// straight into a drawable, and reading it back every frame would cost
+    /// the 120 Hz §7.1 asks for.
+    @Test("outlines and hatching reach the exported figure, and are announced")
+    func penPassesOnExport() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("OutlinePass.apply("),
+                "with outlines does nothing to an exported figure")
+        #expect(src.contains("HatchPass.apply("),
+                "with hatching does nothing to an exported figure")
+        #expect(src.contains("Pen passes applied to the exported figure"),
+                "the pen passes run silently, so a user cannot tell them from nothing")
+    }
+
+    /// HATCHING FIRST, THEN OUTLINES. An outline is the subject's edge, and
+    /// hatching drawn over it would break the line into dashes — the CLI's
+    /// own rule, and the only ordering question here.
+    @Test("hatching runs before outlines")
+    func penOrder() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let hatch = try #require(src.range(of: "HatchPass.apply("))
+        let outline = try #require(src.range(of: "OutlinePass.apply("))
+        #expect(hatch.lowerBound < outline.lowerBound,
+                "outlines are drawn before hatching, which breaks the edge into dashes")
+    }
+}
