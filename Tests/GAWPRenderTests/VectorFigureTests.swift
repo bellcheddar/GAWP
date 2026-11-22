@@ -125,3 +125,108 @@ struct VectorFigureTests {
                 "cartoon \(cartoon.layers.cartoonFacets) facets, trace \(trace.layers.cartoonFacets)")
     }
 }
+
+/// **A selection has to be visible in the representation people actually use.**
+///
+/// Marc, 2026-11-22: "selection not working". It was working. A click picked
+/// the atom, wrote `select residue 10 of chain A` through the command layer,
+/// set `lastSelection` and lit the halo — in the impostor shader, which draws
+/// ATOMS, while the default view after a load is a cartoon. The highlight was
+/// lit on geometry nobody was drawing and every stage reported success.
+///
+/// These tests assert the flag reaches the mesh, because the shading itself
+/// is a fragment program no test can read. What is checkable is that selected
+/// and unselected builds differ, and that they differ ONLY where they should.
+@Suite("the cartoon shows what is selected")
+struct RibbonSelectionTests {
+
+    static func structure(_ name: String) throws -> Structure {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/\(name)")
+        return try MMCIFReader().read(contentsOf: url)
+    }
+
+    /// Builds the scene a script describes and reports which residues the
+    /// ribbon was told are selected, by reading the vertex buffer back.
+    static func built(_ script: [String], _ name: String = "1ubq.cif")
+        throws -> (selectedVertices: Int, totalVertices: Int)? {
+        guard let device = MTLCreateSystemDefaultDevice() else { return nil }
+        let s = try structure(name)
+        var scene = SceneState()
+        for line in script {
+            guard let parsed = try? Canon.parse(line) else {
+                Issue.record("could not parse \(line)")
+                return nil
+            }
+            _ = scene.apply(parsed)
+        }
+        let state = try SceneRenderer.build(
+            scene: scene, structure: s, device: device,
+            surfaces: .mesh, selfName: nil, peers: nil, notify: { _ in })
+        guard let mesh = state.ribbon, let buf = mesh.vertices else {
+            return nil
+        }
+        // Eight floats per vertex; the eighth is the selection flag.
+        let count = buf.length / (8 * MemoryLayout<Float>.size)
+        let p = buf.contents().bindMemory(to: Float.self, capacity: count * 8)
+        var selected = 0
+        for v in 0..<count where p[v * 8 + 7] > 0.5 { selected += 1 }
+        return (selected, count)
+    }
+
+    @Test("nothing is selected until something is")
+    func noSelectionNoFlag() throws {
+        guard let b = try Self.built([
+            "load 1ubq", "hide water", "show the protein as cartoon",
+        ]) else { return }
+        #expect(b.totalVertices > 0, "the cartoon built no vertices")
+        #expect(b.selectedVertices == 0,
+                "\(b.selectedVertices) vertices were flagged with no selection")
+    }
+
+    /// THE POSITIVE CONTROL, and the one that matters: a `select` statement
+    /// must reach the cartoon's vertices.
+    @Test("a select statement flags residues in the cartoon")
+    func selectionReachesTheRibbon() throws {
+        guard let b = try Self.built([
+            "load 1ubq", "hide water", "show the protein as cartoon",
+            "select residue 10 of chain A",
+        ]) else { return }
+        #expect(b.selectedVertices > 0,
+                "a select statement flagged no cartoon vertices at all")
+        // AND NOT EVERYTHING. A highlight on the whole chain is the failure
+        // `GPUGeometry` already warns about for the atom halo: "no halo
+        // rather than every halo".
+        #expect(b.selectedVertices < b.totalVertices / 4,
+                "\(b.selectedVertices) of \(b.totalVertices) vertices were flagged for one residue")
+    }
+
+    /// A bigger selection flags more. Without this, the test above passes for
+    /// an implementation that flags a fixed arbitrary slab.
+    @Test("a larger selection flags more of the cartoon")
+    func largerSelectionFlagsMore() throws {
+        guard let one = try Self.built([
+            "load 1ubq", "hide water", "show the protein as cartoon",
+            "select residue 10 of chain A",
+        ]), let many = try Self.built([
+            "load 1ubq", "hide water", "show the protein as cartoon",
+            "select residues from 10 to 30 of chain A",
+        ]) else { return }
+        #expect(many.selectedVertices > one.selectedVertices,
+                "one residue flagged \(one.selectedVertices), twenty-one flagged \(many.selectedVertices)")
+    }
+
+    /// A selection that resolves to nothing highlights nothing, rather than
+    /// everything.
+    @Test("an unresolvable selection flags nothing")
+    func unresolvableFlagsNothing() throws {
+        guard let b = try Self.built([
+            "load 1ubq", "hide water", "show the protein as cartoon",
+            "select residue 9999 of chain A",
+        ]) else { return }
+        #expect(b.selectedVertices == 0,
+                "a selection matching no residue flagged \(b.selectedVertices) vertices")
+    }
+}

@@ -390,6 +390,14 @@ struct ShellView: View {
     /// Every outbound request this session made or refused. §1.2's panel is
     /// built on it; for now it is what the fetch receipts are drawn from.
     @State private var ledger = EgressLedger()
+    /// **Layer ④ — what the user asserted**, in order.
+    ///
+    /// `ANNOTATION.md` §2 calls these the most valuable annotations a
+    /// structural biologist has, because nobody else can recompute them. The
+    /// verb, the model and the freezing rules all existed and the app built
+    /// none of them, so `annotate the triad as the nucleophile elbow` wrote a
+    /// card and was invisible everywhere else.
+    @State private var assertions: [AssertedAnnotation] = []
     /// Accession completions for whatever is being typed after `load`.
     @State private var completions: [AccessionSuggester.Suggestion] = []
     /// The in-flight remote lookup, cancelled the moment another key lands.
@@ -608,6 +616,7 @@ struct ShellView: View {
                                                 subject: subject,
                                                 detail: detail)
                                         },
+                                        tool: toolMode,
                                         colourVision: requests.colourVision)
                     case .script:
                         ScriptWorkspaceView(workspace: $script, theme: theme,
@@ -1089,21 +1098,47 @@ struct ShellView: View {
     }
 
     /// The first chain's sequence, as the ribbon's columns.
-    static func ribbon(for s: Structure) -> AnnotationRibbon? {
+    static func ribbon(for s: Structure,
+                       asserting assertions: [AssertedAnnotation] = [])
+        -> AnnotationRibbon? {
         guard let chain = s.chains.first else { return nil }
+        // **THE SECONDARY-STRUCTURE TRACK WAS FED `nil` FOR EVERY RESIDUE.**
+        //
+        // `AnnotationRibbon` has carried a `.secondary` track since §9 was
+        // built, `RibbonColumn` has a `secondary` field, and the app passed
+        // `nil` into every one of them — so the track existed, drew nothing,
+        // and looked like a feature that had not been written. DSSP has been
+        // in `GAWPData` the whole time, and `SecondaryStructure.segments` is
+        // documented as being "for drawing and for the annotation ribbon".
+        //
+        // This runs DSSP a second time: the cartoon's build runs it too. That
+        // is real work on a large structure and is worth sharing later, but
+        // sharing it means threading the scene build's result back out to a
+        // function that runs at load, before any scene exists. Correct first.
+        let dssp = DSSP.assign(s)
         var entries: [ChainSequence.Entry] = []
         for (i, r) in s.residues.enumerated()
         where r.chainIndex == 0 && Aligner.oneLetter(r.compID) != nil {
             entries.append(.init(
                 residueIndex: r.isObserved ? i : nil,
                 oneLetter: Aligner.oneLetter(r.compID) ?? "X",
-                secondary: nil,
+                // Unobserved residues are coil by construction in `DSSP`:
+                // nothing was modelled, so nothing can be asserted.
+                secondary: r.isObserved ? dssp.kind(i).rawValue : nil,
                 isObserved: r.isObserved,
                 authorNumber: r.authSeqID))
         }
         guard !entries.isEmpty else { return nil }
+        // LATEST ASSERTION WINS where two cover the same residue, which is
+        // the same rule the rest of the language uses: a later line is the
+        // author changing their mind.
+        var asserted: [Int: String] = [:]
+        for a in assertions {
+            for i in a.residueIndices(in: s) { asserted[i] = a.text }
+        }
         return AnnotationRibbon.build(
-            ChainSequence(chain: chain.authAsymID, residues: entries))
+            ChainSequence(chain: chain.authAsymID, residues: entries),
+            asserted: asserted)
     }
 
     /// COMPILE ONLY. §6: "the compiled canonical script echoed **before
@@ -1382,6 +1417,48 @@ struct ShellView: View {
         completions = []
     }
 
+    /// Freezes any `annotate` statement in this echo into residues.
+    ///
+    /// Through `AssertedAnnotation.freeze`, which `gawp-cli` also calls: the
+    /// author-numbering rule, the skipped-and-counted unnumbered residue and
+    /// the `expectedCompID` that makes a renumbering detectable are one copy,
+    /// not two.
+    private func recordAssertions(_ echo: CommandLayer.Echo) {
+        guard let s = structure else { return }
+        for line in echo.lines {
+            guard let st = try? Canon.parse(line), st.verb == .annotate,
+                  let object = st.object,
+                  let name = st.modifiers
+                      .first(where: { $0.kind == .asName })?.operands.first
+            else { continue }
+            let engine = SelectionEngine(structure: s)
+            let selection = (try? engine.resolve(object))
+                ?? Selection(universe: s.atomCount, atoms: [])
+            let frozen = AssertedAnnotation.freeze(
+                selection: selection, text: name, in: s,
+                // An annotation with no subject is a claim about nothing;
+                // `?` is what `gawp-cli` records when it has no identifier
+                // either, so the two agree rather than one inventing a name.
+                structureID: structureName ?? "?")
+            // LOUD WHEN IT RESOLVED TO NOTHING. R2: the user believes they
+            // have recorded something, and an empty assertion that says
+            // nothing is the one case where silence actively misleads.
+            if frozen.annotation.residues.isEmpty {
+                note("`\(name)` resolved to no residues — nothing was recorded")
+                continue
+            }
+            assertions.append(frozen.annotation)
+            var said = "\(name): \(frozen.annotation.residues.count) residue(s)"
+            if frozen.unnumbered > 0 {
+                said += ", \(frozen.unnumbered) with no author number and "
+                      + "therefore not frozen"
+            }
+            note(said)
+            // The ribbon redraws with the new lane.
+            ribbon = Self.ribbon(for: s, asserting: assertions)
+        }
+    }
+
     private func compile() {
         pending = CommandLayer.compile(utterance)
     }
@@ -1441,6 +1518,7 @@ struct ShellView: View {
         applyStyleSheets(echo)
         reportUnrunVerbs(echo)
         recordMeasurements(echo)
+        recordAssertions(echo)
         guard let card = try? CommandLayer.run(echo, on: &scene) else { return }
         cards.append(card)
         // The workspace holds the same statements as cards, which is what §3's
@@ -1839,6 +1917,25 @@ struct CanvasWorkspace: View {
     /// because the one function that makes it visible had no caller. The
     /// eighth of this shape today.
     var onSelection: (String?, String) -> Void = { _, _ in }
+    /// **Which rail mode is active.**
+    ///
+    /// `select`, `lasso` and `measure` are declared modes whose
+    /// `statement(subject:)` returns nil, because they change what a DRAG
+    /// does rather than what the figure is. Nothing read this until
+    /// 2026-11-22: the rail's only two references to the active tool set the
+    /// button's own highlight colour, so clicking `lasso` highlighted the
+    /// lasso button and changed nothing else.
+    var tool: Shell.Tool = .select
+    /// The first pick of a measurement, waiting for its partner.
+    @State private var measureFrom: Int?
+    /// The lasso's path, in view coordinates, while the drag is in progress.
+    @State private var lasso: [CGPoint] = []
+    /// The viewport's size in POINTS, which is the space a gesture reports
+    /// in. `drawableSize` is in pixels and differs by the backing scale, so
+    /// normalising a gesture by it would halve every coordinate on a Retina
+    /// display — and be exactly right on a 1x one, which is the kind of bug
+    /// that ships.
+    @State private var viewSize: CGSize = .zero
     /// The figure's own appearance — ground, material, lighting.
     ///
     /// §7's default is white, and that is what `gawp-cli` writes. Held here
@@ -2122,20 +2219,29 @@ struct CanvasWorkspace: View {
     /// like any other, so the halo is lit by `applySelection` reading the
     /// script back — never by this writing the bitmask directly. One route in,
     /// one route out, and the script always accounts for what is highlighted.
+    /// One residue as the grammar spells it, or nil when it has no author
+    /// number — the frame §9.1 makes load-bearing, and inventing a
+    /// label-sequence number in its place would produce a statement that
+    /// picks a DIFFERENT residue when anyone else runs it.
+    static func residuePhrase(_ r: Int, in s: Structure) -> String? {
+        guard r >= 0, r < s.residueCount else { return nil }
+        let res = s.residues[r]
+        guard let n = res.authSeqID else { return nil }
+        let chain = s.chains[Int(res.chainIndex)].authAsymID
+        return "residue \(n) of chain \(chain)"
+    }
+
     private func clickSelect(_ residue: Int?) {
         guard let s = structure else { return }
         guard let r = residue else {
             onStatement("select nothing")
             return
         }
-        let res = s.residues[r]
-        let chain = s.chains[Int(res.chainIndex)].authAsymID
         // AUTHOR NUMBERING, because that is what the grammar's `residue N`
-        // means and what §9.1 makes load-bearing. A residue selected under the
-        // wrong frame is a script line that picks a DIFFERENT residue when
-        // anyone else runs it.
-        guard let n = res.authSeqID else { return }
-        onStatement("select residue \(n) of chain \(chain)")
+        // means and what §9.1 makes load-bearing. One copy of that rule, in
+        // `residuePhrase`, shared with the measure tool.
+        guard let phrase = Self.residuePhrase(r, in: s) else { return }
+        onStatement("select \(phrase)")
     }
 
     /// A `look at X` STATEMENT MOVES THE CAMERA.
@@ -2200,9 +2306,63 @@ struct CanvasWorkspace: View {
     /// now the halo could be lit only by clicking the viewport — a route that
     /// writes no script line, and so the one route §1 would not have allowed
     /// to be the only one.
+    /// **Turns the lasso's path into the `select` statement it means.**
+    ///
+    /// Every residue is projected through the same `ViewportLabels.place`
+    /// the labels use, so the lasso and the labels can never disagree about
+    /// where a residue is on screen. Residues whose anchor falls inside the
+    /// path are collected and written as one statement — §1 allows no state
+    /// change without a script line, which is what makes a drag legal here:
+    /// it is a way of typing.
+    ///
+    /// An empty lasso selects nothing and says nothing, rather than clearing
+    /// the selection: a stray click-drag of two pixels should not silently
+    /// discard what the user had.
+    private func finishLasso() {
+        defer { lasso = [] }
+        guard let engine, let s = structure, lasso.count >= 3 else { return }
+        let (vw, vh) = engine.host.drawableSize
+        guard vw > 0, vh > 0 else { return }
+        // The gesture is in view points and the projection is 0...1, so the
+        // path is normalised by the view's own size rather than the
+        // drawable's, which differ by the backing scale.
+        let size = viewSize
+        guard size.width > 1, size.height > 1 else { return }
+        let path = lasso.map {
+            (x: Double($0.x / size.width), y: Double($0.y / size.height))
+        }
+        let placed = ViewportLabels.place(
+            residues: Array(0..<s.residueCount), in: s,
+            camera: engine.camera,
+            aspect: Float(vw) / Float(vh))
+        var numbers: [Int] = []
+        var chain: String?
+        for p in placed
+        where LassoPath.contains(path, x: p.x, y: p.y) {
+            let res = s.residues[p.residue]
+            guard let n = res.authSeqID else { continue }
+            let c = s.chains[Int(res.chainIndex)].authAsymID
+            // ONE CHAIN. The grammar's phrase names a chain, and a lasso
+            // across two of them would need two statements; taking the first
+            // and saying so beats writing a line that means something else.
+            if chain == nil { chain = c }
+            guard c == chain else { continue }
+            numbers.append(n)
+        }
+        guard let chain, let phrase = SelectionPhrase.residues(numbers,
+                                                              chain: chain)
+        else { return }
+        onStatement("select \(phrase)")
+    }
+
     private func applySelection() {
         guard let engine, let s = structure else { return }
-        guard let key = sceneState.lastSelection,
+        // `selected`, NOT `lastSelection`: the latter is the antecedent a
+        // pronoun refers back to and is set by every show, colour and hide,
+        // so the halo lit the whole protein after `show the protein as
+        // cartoon`. Measured 2026-11-22 while giving the cartoon its own
+        // highlight, which made the same bug visible for the first time.
+        guard let key = sceneState.selected,
               let sel = Self.resolveKey(key, sceneState, s)
         else {
             engine.geometry.write(selectedIndices: [Int]())
@@ -2478,6 +2638,10 @@ struct CanvasWorkspace: View {
                 // hunting for a menu.
                 guard let atom = frame.pick(x: px, y: py),
                       let s = structure, atom < s.atomCount else {
+                    // A click on the background clears a half-finished
+                    // measurement too, or the next pick in any mode would be
+                    // silently paired with a residue chosen minutes ago.
+                    measureFrom = nil
                     clickSelect(nil)
                     return
                 }
@@ -2486,9 +2650,38 @@ struct CanvasWorkspace: View {
                 // and chains, and one atom of a sidechain is almost never
                 // what the click meant.
                 let r = Int(s.atoms.residueIndex[atom])
-                clickSelect(r >= 0 && r < s.residueCount ? r : nil)
+                guard r >= 0, r < s.residueCount else {
+                    clickSelect(nil)
+                    return
+                }
+                // **THE MEASURE TOOL, which until now did nothing at all.**
+                //
+                // Two picks make a statement. The first is remembered and
+                // said out loud, because a tool that silently waits for a
+                // second click is indistinguishable from one that ignored the
+                // first — which is exactly how this read when the mode
+                // existed and no gesture was behind it.
+                if tool == .measure {
+                    guard let from = measureFrom else {
+                        measureFrom = r
+                        onSelection(ViewportLabels.label(of: r, in: s),
+                                    "measuring from here")
+                        return
+                    }
+                    measureFrom = nil
+                    guard let a = Self.residuePhrase(from, in: s),
+                          let b = Self.residuePhrase(r, in: s) else { return }
+                    onStatement("measure distance between \(a) and \(b)")
+                    return
+                }
+                clickSelect(r)
             })
             .ignoresSafeArea()
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear { viewSize = geo.size }
+                    .onChange(of: geo.size) { _, new in viewSize = new }
+            })
             // AN EMPTY VIEWPORT SAYS WHAT TO DO WITH IT.
             //
             // Launched with nothing loaded, GAWP showed a bare ground and a
@@ -2709,6 +2902,18 @@ struct CanvasWorkspace: View {
             .gesture(
                 DragGesture()
                     .onChanged { v in
+                        // **THE LASSO, which until now did nothing at all.**
+                        //
+                        // §2 groups it with select and measure as a mode that
+                        // "changes what a drag DOES", and no drag did anything
+                        // different: the rail's only use of the active tool
+                        // was the button's own highlight. In lasso mode the
+                        // drag draws a path instead of orbiting the camera.
+                        if tool == .lasso {
+                            lasso.append(CGPoint(
+                                x: v.location.x, y: v.location.y))
+                            return
+                        }
                         // Drop to the interactive tier on the FIRST change,
                         // not on a separate began event: SwiftUI drags have no
                         // began, and waiting for the second frame is one frame
@@ -2721,6 +2926,10 @@ struct CanvasWorkspace: View {
                         lastDrag = v.translation
                     }
                     .onEnded { _ in
+                        if tool == .lasso {
+                            finishLasso()
+                            return
+                        }
                         lastDrag = .zero
                         engine.settle()
                     }
@@ -3258,6 +3467,18 @@ struct TrackRow: View {
                 Palette.colour(hue: "yellow", step: .base) ?? theme.text)
             default: return swiftUIColour(theme.secondaryText)
             }
+        // LAYER ④, drawn where the user asserted something and left as the
+        // ground everywhere else. A lane that filled the whole width in the
+        // accent would claim the entire chain had been annotated, which is
+        // the opposite of what an assertion is for.
+        case .asserted:
+            return column.assertedAs == nil
+                ? swiftUIColour(theme.chip)
+                : swiftUIColour(theme.accent)
+        case .observed:
+            return column.isObserved
+                ? swiftUIColour(theme.accent)
+                : swiftUIColour(theme.chip)
         default:
             return swiftUIColour(theme.accent)
         }

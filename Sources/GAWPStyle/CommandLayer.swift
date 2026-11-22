@@ -134,7 +134,26 @@ public struct SceneState: Sendable {
     public private(set) var names: [String: String] = [:]
     /// The most recent selection phrase, which `call that …` names and a
     /// pronoun refers back to.
+    ///
+    /// **THIS IS AN ANTECEDENT, NOT A SELECTION.** `show`, `colour` and
+    /// `hide` all set it, because `colour it blue` has to know what "it"
+    /// meant. Using it to drive a HIGHLIGHT means the whole protein lights up
+    /// the moment anyone types `show the protein as cartoon`, which is what
+    /// the atom halo did until 2026-11-22 and what the cartoon highlight
+    /// would have done on its first day. Use `selected` for that.
     public private(set) var lastSelection: String?
+
+    /// **What the user actually selected**, or nil.
+    ///
+    /// Set only by the `select` verb, which is §5's way of saying "this is my
+    /// selection", and cleared by `select nothing`. Everything that draws a
+    /// highlight reads this: the atom halo, the cartoon's rim, and the
+    /// inspector that names what was picked.
+    ///
+    /// Separate from `lastSelection` because the two answer different
+    /// questions and happened to agree only while nothing drew a highlight
+    /// from either.
+    public private(set) var selected: String?
 
     /// Selections the script asked to label, in order, already resolved.
     ///
@@ -304,6 +323,16 @@ public struct SceneState: Sendable {
                [.show, .colour, .hide, .select].contains(s.verb),
                !Self.pronouns.contains(object.text.lowercased()) {
                 lastSelection = object.text
+            }
+            // THE EXPLICIT SELECTION, which only `select` sets.
+            //
+            // `select nothing` clears it — that is the statement a click on
+            // the background produces, and the one that makes a highlight
+            // dismissable without hunting for a menu.
+            if s.verb == .select {
+                let text = s.object?.text.lowercased()
+                selected = (text == nil || text == "nothing"
+                            || text == "none") ? nil : s.object?.text
             }
         }
 

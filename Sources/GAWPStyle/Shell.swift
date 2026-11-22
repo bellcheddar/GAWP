@@ -234,3 +234,79 @@ public struct InspectorState: Sendable, Equatable {
         return nil
     }
 }
+
+/// **The shortest legal phrase naming a set of residues.**
+///
+/// §1 allows no state change without a script line, so every gesture has to
+/// produce a statement a user could have typed. A lasso selects an arbitrary
+/// set, and the grammar accepts `residues 10 to 20` and `residues 10 and 12`,
+/// so the set has to be compressed into those two forms.
+///
+/// Runs become ranges and singles are joined with `and`, because `residues 10
+/// and 11 and 12 and 13` is a line nobody would write by hand and §1's
+/// promise is that the script is readable, not merely replayable.
+public enum SelectionPhrase {
+
+    /// `numbers` are author numbers; `chain` is the author chain id.
+    /// Returns nil for an empty set — there is no phrase for nothing, and
+    /// `select nothing` is a different statement with a different meaning.
+    public static func residues(_ numbers: [Int], chain: String) -> String? {
+        let sorted = Array(Set(numbers)).sorted()
+        guard let first = sorted.first else { return nil }
+        if sorted.count == 1 {
+            return "residue \(first) of chain \(chain)"
+        }
+        // Contiguous runs of three or more are worth a range; two in a row is
+        // the same length either way and reads better as `and`.
+        var parts: [String] = []
+        var runStart = first
+        var previous = first
+        func close() {
+            let length = previous - runStart + 1
+            if length >= 3 {
+                parts.append("\(runStart) to \(previous)")
+            } else {
+                for n in runStart...previous { parts.append("\(n)") }
+            }
+        }
+        for n in sorted.dropFirst() {
+            if n == previous + 1 { previous = n; continue }
+            close()
+            runStart = n
+            previous = n
+        }
+        close()
+        return "residues \(parts.joined(separator: " and ")) of chain \(chain)"
+    }
+}
+
+/// **Is a projected residue inside the lasso?**
+///
+/// Even-odd, because a freehand path is not convex: a half-plane test is
+/// wrong for any shape with a hook in it, and freehand paths have hooks
+/// constantly.
+///
+/// In `GAWPStyle` rather than in the view for the reason this whole v1.2
+/// audit keeps finding: `GAWPApp` is an executable target and no test bundle
+/// can import it, so geometry kept there is geometry nothing checks.
+public enum LassoPath {
+    /// `path` and `point` must share a coordinate space; the caller
+    /// normalises both. Fewer than three points contains nothing — a
+    /// two-pixel stray drag must not select anything.
+    public static func contains(_ path: [(x: Double, y: Double)],
+                                x: Double, y: Double) -> Bool {
+        guard path.count >= 3 else { return false }
+        var inside = false
+        var j = path.count - 1
+        for i in 0..<path.count {
+            let a = path[i], b = path[j]
+            if (a.y > y) != (b.y > y),
+               x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x {
+                inside.toggle()
+            }
+            j = i
+        }
+        return inside
+    }
+}
+

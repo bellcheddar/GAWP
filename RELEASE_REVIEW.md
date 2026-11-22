@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,296 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,324 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an

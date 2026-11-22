@@ -831,12 +831,26 @@ struct StructureLoadingTests {
         let writes = src.components(separatedBy: "write(selectedIndices:").count - 1
         #expect(writes <= 2,
                 "\(writes) places write the selection; it should be applySelection alone")
-        // The click emits a statement.
-        #expect(src.contains("select residue \\(n) of chain"),
+        // The click emits a statement. The phrase itself moved into
+        // `residuePhrase` on 2026-11-22 so the measure tool shares the
+        // author-numbering rule rather than keeping a second copy of it.
+        #expect(src.contains("onStatement(\"select \\(phrase)\")"),
                 "a viewport click does not write a select statement")
+        #expect(src.contains("residue \\(n) of chain \\(chain)"),
+                "the selection phrase no longer uses author numbering")
         // And the script is read back, which is the half that did not exist.
-        #expect(src.contains("sceneState.lastSelection"),
+        //
+        // `selected`, NOT `lastSelection`. 2026-11-22: `lastSelection` is the
+        // antecedent a pronoun refers back to — `colour it blue` needs it —
+        // and `show`, `colour` and `hide` all set it. The halo read it, so
+        // `show the protein as cartoon` selected the entire protein and lit
+        // every atom. Invisible for months because the halo only draws on
+        // atoms and the default view is a cartoon; it surfaced the moment the
+        // cartoon got a highlight of its own.
+        #expect(src.contains("sceneState.selected"),
                 "nothing reads the script's selection back into the view")
+        #expect(!src.contains("sceneState.lastSelection"),
+                "the view highlights the pronoun antecedent, so any show or colour selects everything")
     }
 
     /// THE FRAME TEST MUST BE SCHEDULED ON APPEAR, not from some other hook.
@@ -991,7 +1005,8 @@ struct StructureLoadingTests {
     func ribbonFollowsTheStructure() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(src.contains("ribbon = Self.ribbon(for: structure)"))
-        #expect(src.contains("static func ribbon(for s: Structure)"))
+        // The signature gained `asserting:` on 2026-11-22, for layer ④.
+        #expect(src.contains("static func ribbon(for s: Structure,"))
     }
 }
 
@@ -1772,3 +1787,238 @@ struct V12WiringTests {
     }
 }
 
+
+/// **An antecedent is not a selection.**
+///
+/// `lastSelection` exists so `colour it blue` knows what "it" meant, and
+/// `show`, `colour` and `hide` all set it. Both highlights in this app read
+/// it, so the halo lit the WHOLE PROTEIN the moment anyone typed `show the
+/// protein as cartoon` — invisible until 2026-11-22, when the cartoon got a
+/// highlight of its own and the bug finally had somewhere to show.
+@Suite("the explicit selection is separate from the pronoun antecedent")
+struct ExplicitSelectionTests {
+
+    func scene(_ lines: [String]) -> SceneState {
+        var s = SceneState()
+        for l in lines {
+            guard let parsed = try? Canon.parse(l) else {
+                Issue.record("could not parse \(l)")
+                continue
+            }
+            _ = s.apply(parsed)
+        }
+        return s
+    }
+
+    @Test("show sets the antecedent and selects nothing")
+    func showIsNotASelection() {
+        let s = scene(["show the protein as cartoon"])
+        #expect(s.lastSelection != nil, "the antecedent was not set")
+        #expect(s.selected == nil,
+                "showing the protein selected it: \(String(describing: s.selected))")
+    }
+
+    @Test("colour and hide do not select either")
+    func colourAndHideAreNotSelections() {
+        #expect(scene(["colour the protein by chain"]).selected == nil,
+                "colouring selected something")
+        #expect(scene(["hide water"]).selected == nil, "hiding selected something")
+    }
+
+    @Test("select selects")
+    func selectSelects() {
+        let s = scene(["select residue 10 of chain A"])
+        #expect(s.selected != nil, "a select statement selected nothing")
+    }
+
+    /// Clicking the background emits this, and it is what makes a highlight
+    /// dismissable without hunting for a menu.
+    @Test("select nothing clears the selection")
+    func selectNothingClears() {
+        let s = scene(["select residue 10 of chain A", "select nothing"])
+        #expect(s.selected == nil,
+                "select nothing left \(String(describing: s.selected)) selected")
+    }
+
+    /// A later show must not resurrect a cleared selection.
+    @Test("showing after selecting does not re-select")
+    func showAfterSelectDoesNotReselect() {
+        let s = scene(["select residue 10 of chain A", "select nothing",
+                       "show the protein as spheres"])
+        #expect(s.selected == nil,
+                "a show statement re-selected: \(String(describing: s.selected))")
+    }
+
+    @Test("both highlights read the explicit selection")
+    func bothHighlightsUseIt() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("guard let key = sceneState.selected"),
+                "the atom halo reads the antecedent again")
+        let renderer = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/SceneRenderer.swift")
+        #expect(renderer.contains("if let key = scene.selected"),
+                "the cartoon highlight reads the antecedent again")
+    }
+}
+
+/// **The annotation ribbon's secondary track was fed `nil` for every residue.**
+///
+/// Marc, 2026-11-22: "annotations not displaying". The track existed, the
+/// column had a `secondary` field, `AnnotationRibbon` listed `.secondary`
+/// among its available tracks, and the app passed `nil` into all of them — so
+/// the row drew nothing and read as a feature nobody had written. DSSP has
+/// been in `GAWPData` since Phase 1 and `SecondaryStructure.segments` is
+/// documented as existing "for drawing and for the annotation ribbon".
+///
+/// The assignment itself is checked in `GAWPDataTests`, which is the bundle
+/// that can import DSSP; this is the half that matters for the defect, since
+/// a correct assignment is worth nothing while the builder still passes nil.
+@Suite("the secondary-structure track has something in it")
+struct RibbonSecondaryTrackTests {
+    @Test("the app fills the track rather than passing nil")
+    func theAppFillsIt() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("let dssp = DSSP.assign(s)"),
+                "the app does not compute secondary structure for the ribbon")
+        #expect(src.contains("secondary: r.isObserved ? dssp.kind(i).rawValue : nil"),
+                "the ribbon is still fed a constant for its secondary track")
+    }
+}
+
+/// **Every gesture has to write a line a user could have typed.**
+///
+/// §1 allows no state change without a script line, which is what makes a
+/// lasso legal in this app at all: the drag is a way of typing. The grammar
+/// accepts `residues 10 to 20` and `residues 10 and 12`, so an arbitrary set
+/// has to compress into those.
+@Suite("a residue set becomes a phrase")
+struct SelectionPhraseTests {
+    @Test("one residue is singular")
+    func one() {
+        #expect(SelectionPhrase.residues([10], chain: "A")
+                == "residue 10 of chain A",
+                "got \(String(describing: SelectionPhrase.residues([10], chain: "A")))")
+    }
+
+    @Test("a run of three or more becomes a range")
+    func runs() {
+        #expect(SelectionPhrase.residues([10, 11, 12], chain: "A")
+                == "residues 10 to 12 of chain A",
+                "got \(String(describing: SelectionPhrase.residues([10, 11, 12], chain: "A")))")
+    }
+
+    /// Two in a row is the same length either way and reads better as `and`.
+    @Test("two adjacent residues are joined, not ranged")
+    func pairs() {
+        #expect(SelectionPhrase.residues([10, 11], chain: "B")
+                == "residues 10 and 11 of chain B",
+                "got \(String(describing: SelectionPhrase.residues([10, 11], chain: "B")))")
+    }
+
+    @Test("scattered residues are joined")
+    func scattered() {
+        #expect(SelectionPhrase.residues([15, 10, 12], chain: "A")
+                == "residues 10 and 12 and 15 of chain A",
+                "got \(String(describing: SelectionPhrase.residues([15, 10, 12], chain: "A")))")
+    }
+
+    @Test("runs and singles mix")
+    func mixed() {
+        #expect(SelectionPhrase.residues([1, 2, 3, 7, 20, 21, 22], chain: "A")
+                == "residues 1 to 3 and 7 and 20 to 22 of chain A",
+                "got \(String(describing: SelectionPhrase.residues([1, 2, 3, 7, 20, 21, 22], chain: "A")))")
+    }
+
+    /// There is no phrase for nothing. `select nothing` is a different
+    /// statement with a different meaning, and returning it from here would
+    /// make an empty lasso clear the selection silently.
+    @Test("an empty set has no phrase")
+    func empty() {
+        #expect(SelectionPhrase.residues([], chain: "A") == nil,
+                "an empty set produced a phrase")
+    }
+
+    /// DUPLICATES COLLAPSE. A lasso collects residues atom by atom, so the
+    /// same residue arrives many times.
+    @Test("duplicates collapse")
+    func duplicates() {
+        #expect(SelectionPhrase.residues([10, 10, 10, 11, 11], chain: "A")
+                == "residues 10 and 11 of chain A",
+                "got \(String(describing: SelectionPhrase.residues([10, 10, 10, 11, 11], chain: "A")))")
+    }
+}
+
+/// **The rail's three modes now change what a gesture does.**
+///
+/// `select`, `lasso` and `measure` are declared modes whose
+/// `statement(subject:)` returns nil, because §2 says they "change what a
+/// drag DOES" rather than what the figure is. Nothing read the active tool
+/// until 2026-11-22: its only two references in the app set the button's own
+/// highlight colour, so clicking `lasso` highlighted the lasso button and
+/// changed nothing else. Marc's words were "lasso not working, measure not
+/// working".
+@Suite("the rail's modes are wired to gestures")
+struct ToolModeTests {
+    @Test("the canvas knows which mode is active")
+    func canvasKnowsTheMode() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("tool: toolMode"),
+                "the rail's mode never reaches the canvas")
+        #expect(src.contains("var tool: Shell.Tool = .select"),
+                "the canvas has no mode to branch on")
+    }
+
+    /// Two picks, and each one writes a line. A tool that silently waits for
+    /// a second click is indistinguishable from one that ignored the first.
+    @Test("measure takes two picks and writes a statement")
+    func measureIsTwoPicks() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("if tool == .measure"),
+                "the measure mode changes nothing about a click")
+        #expect(src.contains("measure distance between"),
+                "measuring writes no statement")
+        #expect(src.contains("measuring from here"),
+                "the first pick of a measurement is silent")
+        #expect(src.contains("measureFrom = nil"),
+                "a half-finished measurement is never cleared")
+    }
+
+    @Test("the lasso draws a path and writes one select statement")
+    func lassoWritesAStatement() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("if tool == .lasso"),
+                "a drag in lasso mode still orbits the camera")
+        #expect(src.contains("SelectionPhrase.residues"),
+                "the lasso does not write a legal selection phrase")
+        #expect(src.contains("LassoPath.contains("),
+                "the lasso hit test is not the shared one")
+        #expect(src.contains("ViewportLabels.place("),
+                "the lasso projects residues by some other route than the labels")
+    }
+
+    /// EVEN-ODD, because a freehand path is not convex. A half-plane test is
+    /// wrong for any shape with a hook in it, which freehand paths have
+    /// constantly.
+    @Test("point-in-polygon handles a non-convex path")
+    func nonConvexPath() {
+        // An L shape: the notch must be outside.
+        let l: [(x: Double, y: Double)] = [(0, 0), (10, 0), (10, 4),
+                                           (4, 4), (4, 10), (0, 10)]
+        #expect(LassoPath.contains(l, x: 2, y: 2),
+                "a point in the corner of an L read as outside")
+        #expect(LassoPath.contains(l, x: 8, y: 2),
+                "a point in the foot of an L read as outside")
+        #expect(!LassoPath.contains(l, x: 8, y: 8),
+                "the notch of an L read as inside")
+        #expect(!LassoPath.contains(l, x: 20, y: 20),
+                "a point far outside read as inside")
+    }
+
+    @Test("a path with fewer than three points contains nothing")
+    func degeneratePath() {
+        #expect(!LassoPath.contains([], x: 1, y: 1),
+                "an empty path contained a point")
+        #expect(!LassoPath.contains([(0, 0), (1, 1)], x: 0.5, y: 0.5),
+                "a two-point path contained a point")
+    }
+}

@@ -34,12 +34,24 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
     case conservation
     case observed
     case variants
+    /// **Layer ④ — what the user asserted themselves.**
+    ///
+    /// `ANNOTATION.md` §2: "A structural biologist's most valuable
+    /// annotations are the ones they worked out themselves, and no existing
+    /// tool gives them anywhere to live except a lab-book photo." The verb
+    /// existed, the model existed, and there was no lane to draw them in, so
+    /// `annotate the catalytic triad as the nucleophile elbow` was invisible
+    /// everywhere in the app.
+    ///
+    /// Intrinsic, because it needs no outside source: the assertion is in
+    /// the script.
+    case asserted
 
     /// Whether this track can be built from the coordinates alone
     /// (`ANNOTATION.md` §1 layer ①) or needs an outside source.
     public var isIntrinsic: Bool {
         switch self {
-        case .sequence, .secondary, .observed: true
+        case .sequence, .secondary, .observed, .asserted: true
         case .domains, .motifs, .conservation, .variants: false
         }
     }
@@ -53,7 +65,7 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
         case .motifs: "a motif resolver (ANNOTATION.md §3)"
         case .conservation: "an alignment or a ConSurf run"
         case .variants: "a variant source"
-        case .sequence, .secondary, .observed: nil
+        case .sequence, .secondary, .observed, .asserted: nil
         }
     }
 }
@@ -72,15 +84,24 @@ public struct RibbonColumn: Sendable, Equatable {
     public let isObserved: Bool
     /// Author numbering, for a tooltip — the number a paper would quote.
     public let authorNumber: Int?
+    /// **What the user called this residue**, if they asserted anything about
+    /// it — `ANNOTATION.md` layer ④. Nil where they did not.
+    ///
+    /// The text rather than a flag, because the lane shows the NAME: "the
+    /// nucleophile elbow" is the annotation, and a coloured block that does
+    /// not say what it is would be a worse answer than no lane.
+    public let assertedAs: String?
 
     public init(column: Int, residueIndex: Int?, oneLetter: Character,
-                secondary: Character?, isObserved: Bool, authorNumber: Int?) {
+                secondary: Character?, isObserved: Bool, authorNumber: Int?,
+                assertedAs: String? = nil) {
         self.column = column
         self.residueIndex = residueIndex
         self.oneLetter = oneLetter
         self.secondary = secondary
         self.isObserved = isObserved
         self.authorNumber = authorNumber
+        self.assertedAs = assertedAs
     }
 }
 
@@ -119,7 +140,13 @@ public struct AnnotationRibbon: Sendable {
     /// One chain, not the whole structure: §9's figure is a single sequence
     /// with tracks under it, and concatenating chains would make a drag across
     /// a boundary select residues in two different proteins.
-    public static func build(_ s: ChainSequence) -> AnnotationRibbon {
+    /// `asserted` maps a residue index to what the user called it, so layer
+    /// ④ gets a lane. Empty by default, and an empty map means the track is
+    /// not offered at all rather than offered blank — §9's own rule, since
+    /// "a track that renders empty is indistinguishable from a track with
+    /// nothing to show".
+    public static func build(_ s: ChainSequence,
+                             asserted: [Int: String] = [:]) -> AnnotationRibbon {
         var columns: [RibbonColumn] = []
         for (i, r) in s.residues.enumerated() {
             columns.append(RibbonColumn(
@@ -128,9 +155,14 @@ public struct AnnotationRibbon: Sendable {
                 oneLetter: r.oneLetter,
                 secondary: r.secondary,
                 isObserved: r.isObserved,
-                authorNumber: r.authorNumber))
+                authorNumber: r.authorNumber,
+                assertedAs: r.residueIndex.flatMap { asserted[$0] }))
         }
-        return AnnotationRibbon(columns: columns)
+        var tracks: Set<RibbonTrack> = [.sequence, .secondary, .observed]
+        if columns.contains(where: { $0.assertedAs != nil }) {
+            tracks.insert(.asserted)
+        }
+        return AnnotationRibbon(columns: columns, availableTracks: tracks)
     }
 
     // MARK: the one mapping all three gestures share

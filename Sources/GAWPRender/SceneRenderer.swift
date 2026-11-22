@@ -216,6 +216,31 @@ public enum SceneRenderer {
         engine.peers = peers
         let total = structure.atomCount
 
+        // **WHAT IS SELECTED, AS RESIDUES.**
+        //
+        // Resolved here, through the same `SelectionEngine` every other
+        // statement goes through, so the highlight and the figure can never
+        // disagree about what the selection meant. Resolved ONCE rather than
+        // inside the ribbon builder's per-residue closure, which runs for
+        // every sample.
+        //
+        // A selection that will not resolve selects nothing, and nothing is
+        // highlighted. That is the same answer `applySelection` gives, and
+        // the alternative — highlighting everything when the phrase is
+        // unreadable — is the failure mode `GPUGeometry` already warns about
+        // for the atom halo: "no halo rather than every halo".
+        var selectedResidues = Set<Int>()
+        if let key = scene.selected {
+            let text = scene.names[key] ?? key
+            if let object = try? Canon.parse("show \(text)").object,
+               let sel = try? engine.resolve(object) {
+                for i in 0..<total where sel.contains(i) {
+                    let r = Int(structure.atoms.residueIndex[i])
+                    if r >= 0 { selectedResidues.insert(r) }
+                }
+            }
+        }
+
         /// Why a selection could not be resolved, for the caller to report.
         ///
         /// `atoms(of:)` returned nil for both "this selects nothing" and
@@ -1192,6 +1217,14 @@ public enum SceneRenderer {
                    let r = Int(residue)
                    return r >= 0 && r < residueColour.count
                        ? residueColour[r] : 0
+               },
+                             // THE CARTOON SHOWS WHAT IS SELECTED. Until now
+                             // only the atom impostors did, and the default
+                             // view is a cartoon, so a click highlighted
+                             // geometry nobody was drawing.
+                             selectedResidue: { residue in
+                   let r = Int(residue)
+                   return r >= 0 && selectedResidues.contains(r)
                })) == true {
                 state.ribbon = m
                 state.ribbonGeometry = geo

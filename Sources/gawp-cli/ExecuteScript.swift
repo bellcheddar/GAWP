@@ -427,33 +427,22 @@ func executeScript(_ script: Script, to outPath: String,
             // execution were missing. **Deleted — the sixth duplication of
             // this session, and I had written a comment warning against
             // exactly this two commits earlier.**
+            // THE FREEZING RULES ARE IN `GAWPData`, SHARED WITH THE APP.
+            //
+            // They lived here and nowhere else, which is why `annotate …`
+            // parsed, canonicalised, wrote a card and was invisible in the
+            // app: author numbering, the skipped-and-counted unnumbered
+            // residue, and `expectedCompID` on every entry so a renumbering
+            // is detectable rather than silent. One copy, both callers.
             let engine = SelectionEngine(structure: s)
-            var residues: [AssertedResidue] = []
-            var unnumbered = 0
-            if let selection = try? engine.resolve(object) {
-                var seen = Set<Int>()
-                for atom in selection.atomIndices {
-                    let r = Int(s.atoms.residueIndex[atom])
-                    guard r >= 0, r < s.residues.count, seen.insert(r).inserted
-                    else { continue }
-                    let res = s.residues[r]
-                    let chain = s.chains[Int(res.chainIndex)].authAsymID
-                    // A residue with no author number cannot be frozen to
-                    // one, and inventing a label-sequence number in its place
-                    // would make the record look author-framed when it is
-                    // not. Skipped and counted, never fabricated.
-                    guard let number = res.authSeqID else {
-                        unnumbered += 1
-                        continue
-                    }
-                    residues.append(AssertedResidue(
-                        chain: chain, number: number,
-                        expectedCompID: res.compID))
-                }
-            }
-            let note = AssertedAnnotation(
-                structureID: loadedIdentifier ?? "?",
-                text: name, residues: residues)
+            let selection = (try? engine.resolve(object))
+                ?? Selection(universe: s.atomCount, atoms: [])
+            let frozenNote = AssertedAnnotation.freeze(
+                selection: selection, text: name, in: s,
+                structureID: loadedIdentifier ?? "?")
+            let note = frozenNote.annotation
+            let residues = note.residues
+            let unnumbered = frozenNote.unnumbered
             annotations.append(note)
             // §3's worked form: the statement, then its frozen line indented.
             let record = residues.isEmpty

@@ -149,3 +149,46 @@ struct AccessionRoutingTests {
         #expect(path.contains("model_v6"), "AlphaFold path is now: \(path)")
     }
 }
+
+/// The assignment behind the annotation ribbon's secondary track, which the
+/// app fed `nil` into for every residue until 2026-11-22.
+@Suite("secondary structure for the annotation ribbon")
+struct RibbonSecondaryAssignmentTests {
+    static func structure(_ name: String) throws -> Structure {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/\(name)")
+        return try MMCIFReader().read(contentsOf: url)
+    }
+
+    /// 1UBQ is a beta-grasp fold: one long helix and a five-stranded sheet.
+    /// Both codes have to appear, or the track would be a flat line that
+    /// looks like it is working.
+    @Test("ubiquitin's helix and sheet are both assigned")
+    func ubiquitinHasBoth() throws {
+        let s = try Self.structure("1ubq.cif")
+        let dssp = DSSP.assign(s)
+        var codes = Set<Character>()
+        for (i, r) in s.residues.enumerated()
+        where r.chainIndex == 0 && r.isObserved {
+            codes.insert(dssp.kind(i).rawValue)
+        }
+        #expect(codes.contains("H"), "no helix in ubiquitin: \(codes.sorted())")
+        #expect(codes.contains("E"), "no strand in ubiquitin: \(codes.sorted())")
+    }
+
+    /// NEGATIVE CONTROL: a pure B-DNA duplex has no protein secondary
+    /// structure, so the track must not invent any.
+    @Test("a DNA duplex gets no helix or strand codes")
+    func duplexHasNeither() throws {
+        let s = try Self.structure("1bna.cif")
+        let dssp = DSSP.assign(s)
+        var codes = Set<Character>()
+        for (i, r) in s.residues.enumerated() where r.isObserved {
+            codes.insert(dssp.kind(i).rawValue)
+        }
+        #expect(!codes.contains("H"), "DSSP found a protein helix in B-DNA")
+        #expect(!codes.contains("E"), "DSSP found a beta strand in B-DNA")
+    }
+}

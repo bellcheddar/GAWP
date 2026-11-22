@@ -226,3 +226,69 @@ extension AssertedAnnotation {
         return f.string(from: Date())
     }
 }
+
+public extension AssertedAnnotation {
+    /// **Freezes an `annotate` statement into residues, once, for both callers.**
+    ///
+    /// This lived inline in `gawp-cli` and nowhere else, which is why
+    /// `annotate the catalytic triad as the nucleophile elbow` parsed,
+    /// canonicalised, wrote a card and was then invisible everywhere in the
+    /// app: `AssertedAnnotations.swift` was an entire file no other file in
+    /// `Sources/` referenced.
+    ///
+    /// The freezing rules are the part worth sharing, and each exists because
+    /// of a way this goes wrong:
+    ///
+    /// - **Author numbering**, because that is the frame a reader of the
+    ///   paper has. A residue with no author number is SKIPPED AND COUNTED,
+    ///   never given a label-sequence number instead: that would make the
+    ///   record look author-framed when it is not.
+    /// - **`expectedCompID` on every residue**, so that reopening the
+    ///   annotation against a renumbered construct is detectable rather than
+    ///   silently pointing at the wrong residues.
+    /// - **An empty result is returned, not hidden.** An assertion over
+    ///   nothing is the one case where silence is actively harmful: the user
+    ///   believes they have recorded something and have not.
+    static func freeze(selection: Selection, text: String,
+                       in s: Structure, structureID: String)
+        -> (annotation: AssertedAnnotation, unnumbered: Int) {
+        var residues: [AssertedResidue] = []
+        var unnumbered = 0
+        var seen = Set<Int>()
+        for atom in selection.atomIndices {
+            let r = Int(s.atoms.residueIndex[atom])
+            guard r >= 0, r < s.residues.count, seen.insert(r).inserted
+            else { continue }
+            let res = s.residues[r]
+            let chain = s.chains[Int(res.chainIndex)].authAsymID
+            guard let number = res.authSeqID else {
+                unnumbered += 1
+                continue
+            }
+            residues.append(AssertedResidue(chain: chain, number: number,
+                                            expectedCompID: res.compID))
+        }
+        return (AssertedAnnotation(structureID: structureID, text: text,
+                                   residues: residues), unnumbered)
+    }
+
+    /// Which residue indices of `s` this annotation covers, for the ribbon.
+    ///
+    /// Matched on chain and author number, which is what the annotation
+    /// froze. A residue whose composition no longer matches what was frozen
+    /// is still returned: the annotation points there, and saying so is how
+    /// a renumbering becomes visible rather than silent.
+    func residueIndices(in s: Structure) -> Set<Int> {
+        var byKey: [String: Int] = [:]
+        for (i, r) in s.residues.enumerated() {
+            guard let n = r.authSeqID else { continue }
+            let chain = s.chains[Int(r.chainIndex)].authAsymID
+            byKey["\(chain)/\(n)"] = i
+        }
+        var out = Set<Int>()
+        for r in residues {
+            if let i = byKey["\(r.chain)/\(r.number)"] { out.insert(i) }
+        }
+        return out
+    }
+}

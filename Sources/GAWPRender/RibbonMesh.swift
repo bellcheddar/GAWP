@@ -279,9 +279,24 @@ public final class RibbonMesh {
     /// `colour by` on a cartoon is a mesh rebuild rather than a per-vertex
     /// recolour — acceptable because a ribbon is small, unlike the atom buffer.
     @discardableResult
+    /// **A SELECTION HAS TO BE VISIBLE IN THE REPRESENTATION PEOPLE USE.**
+    ///
+    /// Marc, 2026-11-22: "selection not working". It was working: a click
+    /// picked the atom, wrote `select residue 10 of chain A` through the
+    /// command layer, set `lastSelection`, and lit the halo — in
+    /// `ImpostorShaders`, which draws ATOMS. The default view after a load is
+    /// a cartoon, so the highlight was lit on geometry nobody was drawing and
+    /// the user saw nothing. Every stage reported success.
+    ///
+    /// `selectedResidue` is the fix, and it costs no vertex format change:
+    /// the eighth float of each vertex has been a literal `0` since this mesh
+    /// was written. It carries the flag, the shader reads `normal.w`, and a
+    /// selected residue brightens and takes a rim.
     public func build(_ ribbon: RibbonGeometry, style: Style = .cartoon,
                       options: RibbonOptions = RibbonOptions(),
-                      colourFor: (Int32) -> UInt8 = { _ in 0 }) throws -> Bool {
+                      colourFor: (Int32) -> UInt8 = { _ in 0 },
+                      selectedResidue: (Int32) -> Bool = { _ in false })
+        throws -> Bool {
         let arrows = options.arrows
         var verts: [Float] = []
         var idx: [UInt32] = []
@@ -295,6 +310,7 @@ public final class RibbonMesh {
                 let sample = ribbon.samples[i]
                 let corners = Self.crossSection(sample, style: style, arrows: arrows)
                 let colour = Float(colourFor(sample.residueIndex))
+                let chosen: Float = selectedResidue(sample.residueIndex) ? 1 : 0
                 let normals = Self.crossSectionNormals(
                     sample, style: style, arrows: arrows)
                 for (k, c) in corners.enumerated() {
@@ -302,7 +318,7 @@ public final class RibbonMesh {
                     // direction shades a flat slab as a tube — the sausage.
                     let out = k < normals.count ? normals[k] : sample.normal
                     verts.append(contentsOf: [c.x, c.y, c.z, colour,
-                                              out.x, out.y, out.z, 0])
+                                              out.x, out.y, out.z, chosen])
                     _ = k
                 }
                 // Stitch this ring to the previous one: four quads, eight
@@ -475,6 +491,12 @@ public enum RibbonShaders {
         float4 position [[position]];
         float3 normalView;
         float  colourIndex;
+        // 1 where the residue is selected. Interpolates across the ring, but
+        // every vertex of a residue carries the same value, so the only
+        // blending is at the boundary between a selected residue and its
+        // neighbour — which is a soft edge rather than a stair, and is what
+        // you want there anyway.
+        float  selected;
     };
 
     vertex RibbonOut ribbon_vertex(
@@ -525,6 +547,7 @@ public enum RibbonShaders {
         // transpose is unnecessary.
         out.normalView = normalize((cam.view * float4(v.normal.xyz, 0.0)).xyz);
         out.colourIndex = v.positionColour.w;
+        out.selected = v.normal.w;
         return out;
     }
 
@@ -620,6 +643,28 @@ public enum RibbonShaders {
         }
         if (cam.material.z > 0.5) {
             lit = floor(lit * 4.0 + 0.5) / 4.0;
+        }
+        // **THE SELECTION, WHERE IT CAN BE SEEN.**
+        //
+        // Applied AFTER the posterise above, because a selection is chrome
+        // and not part of the figure: it must not be quantised into the Ink
+        // style's bands, and it must not survive into an export, which it
+        // does not — the exporter builds its own mesh with no selection.
+        //
+        // TWO CUES, NOT ONE. A brightness lift alone is invisible on a pale
+        // residue and a tint alone is invisible on a residue already that
+        // hue, so a selected residue is both lifted towards white and given
+        // a rim where the surface turns away from the eye. The rim is what
+        // reads at a glance, the lift is what reads on a dark ground, and the
+        // pair survives any `colour by` the figure is carrying.
+        //
+        // ~8% of men have red-green CVD, which is why this is not "make it
+        // green": luminance and silhouette carry the signal, hue does not.
+        if (in.selected > 0.5) {
+            float facing = abs(dot(n, float3(0.0, 0.0, 1.0)));
+            float rim = pow(1.0 - facing, 2.0);
+            lit = mix(lit, float3(1.0), 0.28);
+            lit += float3(rim * 0.55);
         }
         out.colour = float4(lit, 1.0);
         // Not a pickable atom and not a bond: ribbons map back to residues, and

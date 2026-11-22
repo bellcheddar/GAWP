@@ -159,3 +159,74 @@ struct AssertedAnnotationTests {
         #expect(a.text == "t")
     }
 }
+
+/// **The freezing rules, which lived in `gawp-cli` and nowhere else.**
+///
+/// The model above was complete and tested from the day it was written. What
+/// did not exist outside the CLI was the step that turns a selection into
+/// one: author numbering, the unnumbered residue skipped and counted rather
+/// than given a label-sequence number, and `expectedCompID` on every entry.
+/// So `annotate the catalytic triad as the nucleophile elbow` worked in a
+/// script and was invisible in the app — the model was reachable and the rule
+/// was not.
+@Suite("freezing a selection into an assertion")
+struct AssertionFreezingTests {
+
+    static func structure() throws -> Structure {
+        try MMCIFReader().read(contentsOf:
+            AssertedAnnotationTests.fixtureURL("1ubq.cif"))
+    }
+
+    /// Atoms of one residue, picked without the grammar — this bundle has no
+    /// parser, and the rule under test is about freezing, not selecting.
+    static func atoms(ofResidue r: Int, in s: Structure) -> [Int] {
+        (0..<s.atomCount).filter { Int(s.atoms.residueIndex[$0]) == r }
+    }
+
+    @Test("a selection freezes to author-numbered residues with their types")
+    func freezesToAuthorNumbers() throws {
+        let s = try Self.structure()
+        let sel = Selection(universe: s.atomCount,
+                            atoms: Self.atoms(ofResidue: 9, in: s))
+        let frozen = AssertedAnnotation.freeze(
+            selection: sel, text: "the beta turn", in: s, structureID: "1UBQ")
+        #expect(frozen.annotation.residues.count == 1,
+                "froze \(frozen.annotation.residues.count) residues for one")
+        #expect(frozen.annotation.residues.first?.number == s.residues[9].authSeqID,
+                "the author number was not carried")
+        #expect(frozen.annotation.residues.first?.expectedCompID == s.residues[9].compID,
+                "no expected composition, so a renumbering would be silent")
+        #expect(frozen.annotation.text == "the beta turn", "the text was lost")
+        #expect(frozen.unnumbered == 0,
+                "\(frozen.unnumbered) residues were reported unnumbered")
+    }
+
+    /// AND IT RESOLVES BACK. Freezing is half the job: the ribbon has to find
+    /// the residues again to draw layer ④'s lane.
+    @Test("a frozen annotation finds its residues again")
+    func resolvesBack() throws {
+        let s = try Self.structure()
+        var atoms: [Int] = []
+        for r in 9...13 { atoms += Self.atoms(ofResidue: r, in: s) }
+        let a = AssertedAnnotation.freeze(
+            selection: Selection(universe: s.atomCount, atoms: atoms),
+            text: "the loop", in: s, structureID: "1UBQ").annotation
+        #expect(a.residueIndices(in: s) == Set(9...13),
+                "five residues froze, \(a.residueIndices(in: s).sorted()) came back")
+    }
+
+    /// AN ASSERTION OVER NOTHING IS RETURNED EMPTY, NOT HIDDEN. R2: the user
+    /// believes they have recorded something and have not, and the caller has
+    /// to be able to say so.
+    @Test("an empty selection freezes to nothing")
+    func emptyIsEmpty() throws {
+        let s = try Self.structure()
+        let frozen = AssertedAnnotation.freeze(
+            selection: Selection(universe: s.atomCount, atoms: []),
+            text: "nothing at all", in: s, structureID: "1UBQ")
+        #expect(frozen.annotation.residues.isEmpty,
+                "an empty selection froze \(frozen.annotation.residues.count) residues")
+        #expect(frozen.annotation.residueIndices(in: s).isEmpty,
+                "an empty annotation resolved to residues")
+    }
+}
