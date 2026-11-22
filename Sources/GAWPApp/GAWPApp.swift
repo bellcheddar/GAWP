@@ -1584,6 +1584,15 @@ struct CanvasWorkspace: View {
         /// when the scene changes, never when contour or carve move.
         var surface: SurfaceRaymarch?
         var surfaceUniforms = SurfaceRaymarch.Uniforms()
+        /// **The whole scene state, not the four fields the viewport draws.**
+        ///
+        /// Task 4b.5: a vector PDF needs `ribbonGeometry`, `ribbonStyle`,
+        /// `ribbonOptions`, `surfaceMesh` and `surfaceField` — the fields
+        /// `SceneGPUState` carries precisely so an exporter does not rebuild
+        /// and disagree with the screen. `apply` copied four fields out and
+        /// dropped the rest, so the app could not have written a PDF even
+        /// with a writer in front of it.
+        var scene: SceneGPUState?
 
         /// The user is interacting: tier A at 0.7×.
         func beginInteraction() {
@@ -1769,6 +1778,7 @@ struct CanvasWorkspace: View {
                 scene: state, structure: s, device: renderer.device,
                 notify: { [weak self] line in self?.notices.append(line) })
             else { return }
+            scene = built
             geometry = built.geometry
             bonds = built.bonds
             ribbon = built.ribbon
@@ -1992,6 +2002,62 @@ struct CanvasWorkspace: View {
     ///
     /// Both come from the same places the CLI takes them, so the two exports
     /// carry the same claims about the same scene.
+    /// **The hybrid PDF, through the same writer `gawp-cli` uses.**
+    ///
+    /// Task 4b.5. `VectorFigure.write` is shared deliberately: this logic
+    /// lived in the CLI and nowhere else, which is why the app exported PNG
+    /// only and why the store description claimed a format the app could not
+    /// produce. A second copy here would have been that defect again, and
+    /// the two copies would have drifted exactly as the two exporters did.
+    ///
+    /// The engine keeps the whole `SceneGPUState` for this: a vector cartoon
+    /// needs the ribbon's SAMPLES, and `RibbonMesh` has handed those to a
+    /// `MTLBuffer` by the time anyone asks.
+    ///
+    /// ONE SAMPLE, because that is what the app's own raster export uses.
+    /// Taking more here would make the PDF's raster layer quieter than the
+    /// PNG beside it from the same scene, which is a difference no one asked
+    /// for and nothing would have announced.
+    static func writeVector(engine: Engine, script: [String],
+                            preset: JournalPreset, ground: Colour,
+                            pixelWidth: Int, pixelHeight: Int, to url: URL,
+                            say: (String) -> Void) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let state = engine.scene else {
+            say("There is no scene to export yet.")
+            return
+        }
+        let record = script.isEmpty ? nil : FigureProvenance(
+            script: script.joined(separator: "\n"),
+            stamp: ScriptStamp(locale: .enGB, authoredWith: nil),
+            application: "GAWP", created: Date())
+        do {
+            let layers = try VectorFigure.write(
+                state: state, camera: engine.camera,
+                renderer: engine.renderer,
+                pixelWidth: pixelWidth, pixelHeight: pixelHeight,
+                widthMillimetres: Double(preset.widthMillimetres),
+                ground: SIMD3<Float>(ground.r, ground.g, ground.b),
+                samples: 1, provenance: record, to: url.path)
+            // WHAT THE FIGURE IS MADE OF, said out loud, because "vector" is
+            // the claim a journal is being given and the honest answer is
+            // sometimes "mostly". The CLI prints this same count.
+            say("Wrote \(layers.cartoonFacets) cartoon facets"
+                + (layers.surfaceFacets == 0 ? ""
+                   : ", \(layers.surfaceFacets) surface facets")
+                + (layers.legendText ? ", legend text" : "")
+                + (layers.rasterAtoms.map {
+                      " · raster layer: \($0) atoms"
+                   } ?? " · no raster layer: this figure is entirely vector"))
+        } catch {
+            // A FAILED EXPORT IS NOT A SILENT ONE. The raster path above
+            // uses `try?` and that is already one swallowed error too many
+            // in this file's history.
+            say("The PDF could not be written: \(error)")
+        }
+    }
+
     static func write(_ frame: ImpostorRenderer.Frame, legend: Legend?,
                       script: [String], preset: JournalPreset,
                       container: RasterExport.Container, to url: URL) {
@@ -2166,17 +2232,28 @@ struct CanvasWorkspace: View {
                 // stack with every other thing the app has to say, where it
                 // can be read twice and copied, not in a dialog that has to
                 // be dismissed before the script can be edited.
-                guard let container =
-                        RasterExport.Container(rawValue: asked.format) else {
+                // SVG IS STILL REFUSED, BY NAME, ON THE APP'S OWN SURFACE.
+                //
+                // There is no SVG container anywhere in GAWP — the vector
+                // writer emits PDF — so a raster under an `.svg` name would
+                // send a journal that asked for vector a bitmap instead.
+                // That is the silent wrong answer R2 forbids, and it is the
+                // claim the store description had to be corrected for.
+                //
+                // An earlier version raised an `NSAlert`, which
+                // INTERFACE.md §7.3 bans outright and
+                // `AppSurfaceTests.noModals` catches by name. The ban is
+                // right: a refusal belongs in the card stack where it can be
+                // read twice and copied, not in a dialog that must be
+                // dismissed before the script that caused it can be edited.
+                let container = RasterExport.Container(rawValue: asked.format)
+                guard container != nil || asked.format == "pdf" else {
                     onExportRefused(
-                        asked.format == "pdf"
-                        ? "`export as pdf` is not written by the app. The "
-                          + "vector writer exists and gawp-cli reaches it "
-                          + "(`--out figure.pdf`). Export png or tiff here."
-                        : "`export as \(asked.format)` has no container in "
-                          + "GAWP. A raster under that name would send a "
-                          + "journal asking for vector a bitmap instead. "
-                          + "Use `export as pdf` with gawp-cli.")
+                        "`export as \(asked.format)` has no container in "
+                        + "GAWP. A raster under that name would send a "
+                        + "journal asking for vector a bitmap instead. "
+                        + "Use `export as pdf`, which is vector for the "
+                        + "cartoon and label layers.")
                     return
                 }
                 let width = asked.preset.pixelWidth()
@@ -2186,18 +2263,28 @@ struct CanvasWorkspace: View {
                                   / Double(vw)).rounded())
                 // The FIGURE's ground. See `figureGround`.
                 let g = Self.figureGround(figureAppearance)
-                guard let frame = try? engine.renderer.render(
-                    geometry: engine.geometry, bonds: engine.bonds,
-                    ribbon: engine.ribbon, instances: engine.instances,
-                    camera: engine.camera, width: width, height: height,
-                    clear: MTLClearColorMake(Double(g.r), Double(g.g),
-                                             Double(g.b), 1))
-                else { return }
+                // The raster frame is for the RASTER containers only. A PDF
+                // re-renders its own raster layer without the ribbon, inside
+                // `VectorFigure`, because a hybrid figure that carried a
+                // raster of its own vector cartoon would be the claim R2
+                // forbids wearing a better disguise.
+                var frame: ImpostorRenderer.Frame?
+                if container != nil {
+                    frame = try? engine.renderer.render(
+                        geometry: engine.geometry, bonds: engine.bonds,
+                        ribbon: engine.ribbon, instances: engine.instances,
+                        camera: engine.camera, width: width, height: height,
+                        clear: MTLClearColorMake(Double(g.r), Double(g.g),
+                                                 Double(g.b), 1))
+                    guard frame != nil else { return }
+                }
                 let panel = NSSavePanel()
-                panel.allowedContentTypes =
-                    container == .png ? [.png] : [.tiff]
+                panel.allowedContentTypes = container.map {
+                    $0 == .png ? [UTType.png] : [UTType.tiff]
+                } ?? [UTType.pdf]
                 panel.nameFieldStringValue =
-                    (structure?.id ?? "figure") + "." + container.rawValue
+                    (structure?.id ?? "figure") + "."
+                    + (container?.rawValue ?? "pdf")
                 panel.message = "Export at \(width) px, "
                     + "\(asked.preset.minimumDPI) dpi — "
                     + asked.preset.rawValue
@@ -2207,9 +2294,16 @@ struct CanvasWorkspace: View {
                 // The SAVE PANEL is what makes the destination writable: a
                 // sandboxed app has no path of its own, and the entitlement
                 // covers only what the user picked here.
-                Self.write(frame, legend: engine.legend,
-                           script: sceneState.script, preset: asked.preset,
-                           container: container, to: url)
+                if let container, let frame {
+                    Self.write(frame, legend: engine.legend,
+                               script: sceneState.script, preset: asked.preset,
+                               container: container, to: url)
+                } else {
+                    Self.writeVector(engine: engine, script: sceneState.script,
+                                     preset: asked.preset, ground: g,
+                                     pixelWidth: width, pixelHeight: height,
+                                     to: url, say: onExportRefused)
+                }
             }
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 guard let p = providers.first else { return false }

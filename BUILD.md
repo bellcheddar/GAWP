@@ -463,12 +463,16 @@ twelve presets and `gawp-cli` wrote three of the four.
 | 4b.2 | ⌘E uses the preset's width and dpi | no hard-coded `natureSingle`; the save panel states the preset and dpi it will use | **done** |
 | 4b.3 | TIFF from the app | written through `RasterExport.Container.tiff`, with provenance withheld because TIFF cannot carry it | **done** |
 | 4b.4 | `pdf` and `svg` refused by name | a card on the app's own surface naming the route that works, never a PNG under the asked-for name | **done** |
-| 4b.5 | Vector PDF from the app | `VectorExport.writePDF` reachable from ⌘E, building facets as `gawp-cli` does | open |
+| 4b.5 | Vector PDF from the app | `VectorExport.writePDF` reachable from ⌘E, building facets as `gawp-cli` does | **done**, via a shared `VectorFigure` both callers use |
 | 4b.6 | An SVG container | §14 names the format and nothing writes it; the vector writer exists and has no SVG serialiser | open |
 
-**4b.5 and 4b.6 are the honest remainder.** Until they are done the store
-description says PNG at 300 dpi, because that plus TIFF is what the app does.
-The description is not a roadmap.
+**4b.6 is the honest remainder**, and the store description still says PNG at
+300 dpi. That is deliberate and will stay until a build carrying 4b.5 is
+uploaded: **the listing describes the uploaded build, not the working tree.**
+The build in App Store Connect is `1.2 (1)`, which predates all of 4b, so a
+description claiming vector PDF today would be false about the binary a
+reader can actually install. The description is not a roadmap and it is not a
+changelog either.
 
 **Two guards earned their keep closing 4b.1 to 4b.4**, both catching real
 faults of mine rather than hypothetical ones: `AppSurfaceTests.noModals`

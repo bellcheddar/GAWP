@@ -15439,3 +15439,48 @@ floor. A document is a claim and deserves a test like any other.
 produced 21 issues across the suite, and the negative control — unrelated
 statements must change nothing — correctly kept passing, which is what a
 negative control is for.
+
+## The vector exporter was in one of the two binaries
+
+Task 4b.5, and the second half of what the App Store description exposed. The
+hybrid-PDF builder — cartoon facets, surface facets, a raster layer carrying
+only what has no path to emit — lived inside `gawp-cli`'s `ExecuteScript.swift`
+and nowhere else. The app could not have written a PDF with a writer placed in
+front of it, because its engine copied four fields out of `SceneGPUState` and
+dropped the rest, and a vector cartoon needs the ribbon's SAMPLES, which
+`RibbonMesh` has already handed to a `MTLBuffer` by the time anyone asks.
+
+**The obvious fix was the original defect.** Copying eighty lines into the app
+would have produced two copies of a rule that had already drifted once: the
+exporter took a `.cartoon` default and printed a trace as a full ribbon, which
+is why `SceneGPUState` carries `ribbonStyle` and `ribbonOptions` at all. So the
+builder moved to `GAWPRender` as `VectorFigure.write`, both callers reach the
+one copy, and only the REPORTING differs — the CLI prints a `layers` line, the
+app shows a card, and the shared code returns the counts rather than deciding
+which.
+
+**Verified by output, not by compilation.** After the extraction the CLI
+produced the same figures: 9,599 facets and "entirely vector" for 1ubq, and
+the duplex ordering CI demands, cartoon 5,900 > base blocks 3,200 > trace
+2,816. Four new tests cover the shared builder, including the control that
+matters: a figure containing spheres MUST rasterise, or "entirely vector"
+would pass for a builder that never rasterises anything.
+
+**Two mistakes of mine worth recording.**
+
+A `str.index(anchor)` cut in the wrong place, because the anchor I chose
+appeared twice in the file and the first occurrence was in the PNG path. The
+build failed with "cannot find 'pixels' in scope" at a line number ABOVE my
+edit, which is the tell: a compile error upstream of a change means the change
+removed something upstream. Fixed by anchoring inside the `pdf` branch and
+counting the occurrences first.
+
+And a `#expect` comment written as `"…" + "…"`, which this project's own
+memory file names explicitly: interpolate, never concatenate. Swift Testing
+takes a `Comment`, not a `String`, so the concatenation does not compile.
+
+**And one thing deliberately NOT done.** The store description still says PNG
+at 300 dpi. The listing describes the UPLOADED BUILD, which is `1.2 (1)` and
+predates all of 4b, so claiming vector PDF today would be false about the
+binary a reader can install. A description is not a roadmap and not a
+changelog.

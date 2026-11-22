@@ -1,0 +1,127 @@
+import Testing
+import Metal
+import Foundation
+import simd
+import GAWPGrammar
+@testable import GAWPRender
+@testable import GAWPStyle
+@testable import GAWPData
+
+/// **The hybrid PDF builder, which until task 4b.5 lived inside `gawp-cli`.**
+///
+/// The App Store description claimed vector PDF export for the app. The app
+/// could not write one: `VectorExport.writePDF` was reachable from the CLI
+/// and from nothing else, so the claim was false for the binary being
+/// listed. Copying the CLI's eighty lines into the app would have reproduced
+/// the exact divergence that caused it, so the builder moved to `GAWPRender`
+/// and both callers reach the one copy.
+///
+/// These tests exist because that move is only worth anything if the shared
+/// copy is checked. The app's own glue around it cannot be tested — `GAWPApp`
+/// is an executable target that no test bundle can import — which is the
+/// second reason as little as possible lives there.
+@Suite("the shared vector figure")
+struct VectorFigureTests {
+
+    static func structure(_ name: String) throws -> Structure {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/\(name)")
+        return try MMCIFReader().read(contentsOf: url)
+    }
+
+    /// Builds a scene the way a script does and writes it as a PDF, returning
+    /// what the figure turned out to be made of.
+    static func figure(_ script: [String], _ name: String = "1ubq.cif")
+        throws -> (layers: VectorFigure.Layers, bytes: Data)? {
+        guard let device = MTLCreateSystemDefaultDevice() else { return nil }
+        let s = try structure(name)
+        var scene = SceneState()
+        for line in script {
+            guard let parsed = try? Canon.parse(line) else {
+                Issue.record("could not parse \(line)")
+                return nil
+            }
+            _ = scene.apply(parsed)
+        }
+        let state = try SceneRenderer.build(
+            scene: scene, structure: s, device: device,
+            surfaces: .mesh, selfName: nil, peers: nil, notify: { _ in })
+        let renderer = try ImpostorRenderer(device: device)
+        var camera = Camera(isOrthographic: false)
+        _ = camera.frame(on: Array(0..<s.atomCount), in: s)
+        let path = NSTemporaryDirectory()
+            + "gawp-vectorfigure-\(UUID().uuidString).pdf"
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let layers = try VectorFigure.write(
+            state: state, camera: camera, renderer: renderer,
+            pixelWidth: 600, pixelHeight: 450,
+            widthMillimetres: 89, ground: SIMD3<Float>(repeating: 1),
+            samples: 1, provenance: nil, to: path)
+        guard let bytes = FileManager.default.contents(atPath: path) else {
+            Issue.record("no file at \(path)")
+            return nil
+        }
+        return (layers, bytes)
+    }
+
+    @Test("a cartoon writes a real PDF made of paths")
+    func cartoonIsVector() throws {
+        guard let f = try Self.figure([
+            "load 1ubq", "hide water", "show the protein as cartoon",
+        ]) else { return }
+        // A PDF, not a PNG under a .pdf name — the exact substitution this
+        // whole path exists to refuse.
+        #expect(f.bytes.starts(with: Array("%PDF".utf8)),
+                "the file does not begin %PDF: \(f.bytes.prefix(8))")
+        #expect(f.layers.cartoonFacets > 0,
+                "a cartoon produced \(f.layers.cartoonFacets) facets")
+    }
+
+    /// THE CLAIM THAT MATTERS. "Vector" is what a journal is being promised,
+    /// and a figure showing only a cartoon must carry no raster layer at all,
+    /// or the promise is "mostly" and nothing says so.
+    @Test("a cartoon-only figure carries no raster layer")
+    func cartoonOnlyIsPureVector() throws {
+        guard let f = try Self.figure([
+            "load 1ubq", "hide water", "show the protein as cartoon",
+        ]) else { return }
+        #expect(f.layers.isPureVector,
+                "raster atoms: \(String(describing: f.layers.rasterAtoms))")
+    }
+
+    /// NEGATIVE CONTROL, and the other half of the hybrid rule: spheres have
+    /// no path to emit, so a figure containing them MUST rasterise. Without
+    /// this the test above passes for a builder that never rasterises
+    /// anything, which would be a worse defect than the one being fixed.
+    @Test("visible atoms force a raster layer")
+    func atomsRasterise() throws {
+        guard let f = try Self.figure([
+            "load 1ubq", "hide water", "show the protein as spheres",
+        ]) else { return }
+        #expect(!f.layers.isPureVector,
+                "spheres produced a figure claiming to be entirely vector")
+        #expect((f.layers.rasterAtoms ?? 0) > 0,
+                "raster atoms: \(String(describing: f.layers.rasterAtoms))")
+    }
+
+    /// The style the scene built is the style that prints. This is the defect
+    /// `SceneGPUState.ribbonStyle` was added for: the exporter took a
+    /// `.cartoon` default, so `as trace` rasterised as a thread and printed
+    /// as a full ribbon — 3,364 facets either way, measured. Moving the
+    /// builder between modules is exactly when that would come back.
+    @Test("trace and cartoon do not print the same figure")
+    func styleReachesThePDF() throws {
+        guard let cartoon = try Self.figure([
+            "load \"fixtures/cif/1bna.cif\"", "hide water",
+            "show the nucleic acid as cartoon",
+        ], "1bna.cif") else { return }
+        guard let trace = try Self.figure([
+            "load \"fixtures/cif/1bna.cif\"", "hide water",
+            "show the nucleic acid as trace",
+        ], "1bna.cif") else { return }
+        #expect(cartoon.layers.cartoonFacets > trace.layers.cartoonFacets,
+                "cartoon \(cartoon.layers.cartoonFacets) facets, trace \(trace.layers.cartoonFacets)")
+    }
+}

@@ -1071,6 +1071,17 @@ struct ViewportLoadTests {
                 "a TIFF export is offered provenance the container cannot keep")
         #expect(src.contains("container: container"),
                 "the export hard-codes its container again")
+        // AND THE PDF GOES THROUGH THE SHARED WRITER, not a second copy.
+        //
+        // Task 4b.5: the hybrid-PDF builder lived in `gawp-cli` and nowhere
+        // else, which is why the app could not write one and why the store
+        // description claimed a format the listed binary could not produce.
+        // A copy of it here would be that divergence again, so the app must
+        // call `VectorFigure` and must not hold `writePDF` itself.
+        #expect(src.contains("VectorFigure.write("),
+                "the app does not reach the shared vector writer")
+        #expect(!src.contains("VectorExport.writePDF("),
+                "the app has its own copy of the PDF builder")
         // A figure with no statements must carry no provenance rather than a
         // block claiming it came from nothing.
         #expect(src.contains("script.isEmpty ? nil : FigureProvenance("),

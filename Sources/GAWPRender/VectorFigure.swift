@@ -1,0 +1,144 @@
+// VectorFigure.swift — the hybrid PDF, written once for both callers.
+//
+// TASK 4b.5. This logic lived inside `gawp-cli`'s `ExecuteScript.swift` and
+// nowhere else, which is why the app exported PNG only and why the App Store
+// description had to be corrected: it claimed vector PDF for a binary that
+// could not write one.
+//
+// COPYING IT INTO THE APP WOULD HAVE BEEN THE BUG AGAIN. The divergence this
+// task exists to close was caused by one of two callers holding a rule the
+// other could not reach, and this file's whole purpose is that there is now
+// one copy. `SceneGPUState` already carries `ribbonStyle` and `ribbonOptions`
+// for the same reason, each added after the exporter took a default that
+// disagreed with the screen.
+//
+// The comments below are the CLI's own, moved rather than rewritten: each
+// records a measurement or a defect, and paraphrasing them would lose the
+// evidence.
+import Foundation
+import Metal
+import simd
+import GAWPStyle
+
+public enum VectorFigure {
+
+    /// What the figure turned out to be made of.
+    ///
+    /// Returned rather than printed, because the CLI prints a `layers` line
+    /// and the app shows a card: the shared code must not decide which. It is
+    /// the honest answer to "is this really vector?", which is the question
+    /// the whole hybrid path exists to be able to answer.
+    public struct Layers: Sendable, Equatable {
+        public let cartoonFacets: Int
+        public let surfaceFacets: Int
+        public let legendText: Bool
+        /// `nil` when there is no raster layer at all.
+        public let rasterAtoms: Int?
+        public let rasterIncludesSurface: Bool
+
+        public var isPureVector: Bool { rasterAtoms == nil }
+    }
+
+    /// Writes STYLE.md §8's hybrid figure: vector where there are paths to
+    /// emit, raster only for what has none.
+    public static func write(state: SceneGPUState,
+                             camera: Camera,
+                             renderer: ImpostorRenderer,
+                             pixelWidth: Int,
+                             pixelHeight: Int,
+                             widthMillimetres: Double,
+                             ground: SIMD3<Float>,
+                             samples: Int,
+                             provenance: FigureProvenance?,
+                             to path: String) throws -> Layers {
+        let aspect = Float(pixelWidth) / Float(pixelHeight)
+        var facets: [VectorExport.Facet] = []
+        if let geo = state.ribbonGeometry, !geo.isEmpty {
+            // THE SAME TABLE THE GPU SAMPLES, not a reconstruction of it.
+            // `PaletteTexture.indices()` is what the shader reads through its
+            // 1D texture, index 0 reserved for "the style's default colour" —
+            // so the PDF's colours are the raster's colours by construction
+            // rather than by coincidence.
+            let palette = PaletteTexture.indices()
+            let indices = state.ribbonResidueColours
+            facets = VectorExport.facets(
+                geo, viewProjection: camera.viewProjection(aspect: aspect),
+                view: camera.viewMatrix,
+                // THE STYLE THE SCENE ACTUALLY BUILT. Omitting this took the
+                // `.cartoon` default, so a trace printed as a cartoon.
+                style: state.ribbonStyle,
+                // AND THE OPTIONS IT BUILT WITH, for the same reason. The
+                // base shape is part of the drawing, not of the renderer.
+                options: state.ribbonOptions,
+                colourFor: { residue in
+                    let r = Int(residue)
+                    let slot = r >= 0 && r < indices.count ? indices[r] : 0
+                    let c = palette[min(Int(slot), palette.count - 1)]
+                    return SIMD3<Double>(Double(c.r), Double(c.g), Double(c.b))
+                })
+        }
+
+        // TASK 4.2 — MARCHING CUBES, ON EXPORT ONLY.
+        //
+        // The interactive renderer raymarches the surface and never builds a
+        // mesh, because it does not need one. A vector figure does: a
+        // raymarched surface has no path to emit. The mesh the scene ALREADY
+        // built is used here; meshing a second time risks two surfaces that
+        // disagree.
+        var surfaceFacets: [VectorExport.Facet] = []
+        if let mesh = state.surfaceMesh, !mesh.indices.isEmpty {
+            let palette = PaletteTexture.indices()
+            let c = palette[min(Int(state.surfacePaletteIndex),
+                                palette.count - 1)]
+            surfaceFacets = VectorExport.facets(
+                interleaved: mesh,
+                viewProjection: camera.viewProjection(aspect: aspect),
+                view: camera.viewMatrix,
+                colour: SIMD3<Double>(Double(c.r), Double(c.g), Double(c.b)))
+        }
+
+        // THE RASTER LAYER CARRIES ONLY WHAT HAS NO PATH TO EMIT.
+        //
+        // The first version embedded the FULL rendered frame underneath the
+        // vector cartoon — so the cartoon was in the file twice, once as
+        // paths and once as pixels of itself. A PDF that claims a vector
+        // cartoon while carrying a raster of the same cartoon is the claim
+        // R2 forbids, just better hidden than the missing writer was.
+        //
+        // So the raster layer is re-rendered WITHOUT the ribbon. If nothing
+        // else is visible, there is no raster layer at all and the figure is
+        // pure vector.
+        let visibleAtoms = state.geometry.visibleCount
+        // A SURFACE IS NO LONGER A REASON TO RASTERISE. It was, until
+        // marching cubes ran at export — which is the whole of task 4.2.
+        let needsRaster = visibleAtoms > 0
+            || (state.surfaceField != nil && state.surfaceMesh == nil)
+        var rasterPixels: [UInt8] = []
+        if needsRaster {
+            let bare = try renderer.render(
+                geometry: state.geometry, bonds: state.bonds, ribbon: nil,
+                instances: state.instances, camera: camera,
+                width: pixelWidth, height: pixelHeight,
+                clear: MTLClearColorMake(Double(ground.x), Double(ground.y),
+                                         Double(ground.z), 1),
+                samples: samples)
+            rasterPixels = bare.colour
+        }
+
+        try VectorExport.writePDF(
+            raster: needsRaster ? rasterPixels : nil,
+            rasterWidth: needsRaster ? pixelWidth : 0,
+            rasterHeight: needsRaster ? pixelHeight : 0,
+            facets: surfaceFacets + facets, legend: state.legend,
+            widthMillimetres: widthMillimetres,
+            heightMillimetres: widthMillimetres
+                * Double(pixelHeight) / Double(pixelWidth),
+            provenance: provenance, to: path)
+
+        return Layers(cartoonFacets: facets.count,
+                      surfaceFacets: surfaceFacets.count,
+                      legendText: state.legend != nil,
+                      rasterAtoms: needsRaster ? visibleAtoms : nil,
+                      rasterIncludesSurface: state.surfaceField != nil)
+    }
+}
