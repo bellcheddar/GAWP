@@ -286,15 +286,33 @@ public enum Exporter {
 /// in the first place.
 public struct ExportClause: Sendable, Equatable {
     public let preset: JournalPreset
+    /// **The size the script asked for, if it named one.**
+    ///
+    /// `export at 1200x900` is `GRAMMAR.md` §12.1's own worked example. The
+    /// PRESET still wins — it is what a journal requires — but §1 makes the
+    /// script the state, so a script saying one size and a file being another
+    /// has to be STATED. `gawp-cli` says it; the app ignored the clause
+    /// entirely and wrote the preset's size in silence.
+    public let askedSize: String?
     /// Lower-cased, one of §14's `png | pdf | svg | tiff`. Deliberately a
     /// `String` rather than a raster container: `pdf` and `svg` are things a
     /// script may legally ASK for and this layer must not pretend they are
     /// writable. Who can write what is answered by the caller, loudly.
     public let format: String
 
-    public init(preset: JournalPreset = .natureSingle, format: String = "png") {
+    public init(preset: JournalPreset = .natureSingle, format: String = "png",
+                askedSize: String? = nil) {
         self.preset = preset
         self.format = format
+        self.askedSize = askedSize
+    }
+
+    /// Whether the figure will come out at a different size from the one the
+    /// script names. False when no size was named, which is the common case.
+    public var sizeDiffersFromPreset: Bool {
+        guard let askedSize else { return false }
+        return !askedSize.lowercased()
+            .hasPrefix("\(preset.pixelWidth())x")
     }
 
     /// The LAST `export` statement wins, as `look at` already does: a second
@@ -307,6 +325,7 @@ public struct ExportClause: Sendable, Equatable {
     public static func read(_ script: [String]) -> ExportClause {
         var preset = JournalPreset.natureSingle
         var format = "png"
+        var askedSize: String?
         let formats: Set<String> = ["png", "pdf", "svg", "tiff"]
         for line in script {
             guard let st = try? Canon.parse(line), st.verb == .export else {
@@ -316,6 +335,10 @@ public struct ExportClause: Sendable, Equatable {
             // through the same `as` branch, so they are told apart here by
             // which vocabulary the operand belongs to, exactly as the parser
             // told them apart on the way in.
+            if let size = st.modifiers.first(where: { $0.kind == .atSize })?
+                .operands.first {
+                askedSize = size
+            }
             for m in st.modifiers where m.kind == .asName {
                 guard let operand = m.operands.first else { continue }
                 if let p = JournalPreset(rawValue: operand) {
@@ -325,6 +348,7 @@ public struct ExportClause: Sendable, Equatable {
                 }
             }
         }
-        return ExportClause(preset: preset, format: format)
+        return ExportClause(preset: preset, format: format,
+                            askedSize: askedSize)
     }
 }

@@ -2942,6 +2942,17 @@ struct CanvasWorkspace: View {
                         + "cartoon and label layers.")
                     return
                 }
+                // THE PRESET WINS, AND THE APP SAYS SO. `export at
+                // 1200x900` is §12.1's own worked example; the preset is the
+                // right winner because it is what a journal requires, and §1
+                // makes the script the state — so a script saying one size
+                // and a file being another has to be stated. The CLI states
+                // it; the app wrote the preset's size in silence.
+                if asked.sizeDiffersFromPreset, let size = asked.askedSize {
+                    onExportRefused(
+                        "The script asks for \(size); \(asked.preset.rawValue) "
+                        + "wins, because it is what the journal requires.")
+                }
                 let width = asked.preset.pixelWidth()
                 let (vw, vh) = engine.host.drawableSize
                 guard vw > 0, vh > 0 else { return }

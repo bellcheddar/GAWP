@@ -2424,3 +2424,50 @@ struct ContourControlTests {
                 "the bar never learns that a map is open")
     }
 }
+
+/// **`export at 1200x900` was ignored in silence.**
+///
+/// It is `GRAMMAR.md` §12.1's own worked example. The preset is the right
+/// winner — it is what a journal requires — but §1 makes the script the
+/// state, so a script saying one size and a file being another has to be
+/// said. `gawp-cli` says it; the app wrote the preset's size and said
+/// nothing.
+@Suite("an overridden export size is stated")
+struct ExportSizeTests {
+    @Test("the clause carries the size the script asked for")
+    func clauseReadsIt() {
+        let c = ExportClause.read(["export at 1200x900 as png"])
+        #expect(c.askedSize == "1200x900", "read: \(String(describing: c.askedSize))")
+        #expect(c.sizeDiffersFromPreset,
+                "1200x900 under Nature single column was not flagged as different")
+    }
+
+    /// A SCRIPT THAT NAMES NO SIZE MUST NOT BE WARNED AT. Without this the
+    /// warning fires on every export anyone ever does.
+    @Test("no size named, nothing to state")
+    func silentWhenNotAsked() {
+        let c = ExportClause.read(["export as png"])
+        #expect(c.askedSize == nil, "a size appeared from nowhere")
+        #expect(!c.sizeDiffersFromPreset, "an unasked size was flagged")
+    }
+
+    /// AND A SIZE THAT MATCHES THE PRESET IS NOT A CONFLICT. Nature single
+    /// column at 300 dpi is 1051 px wide, so asking for exactly that is the
+    /// user agreeing with the preset, not fighting it.
+    @Test("asking for the preset's own width is not a conflict")
+    func matchingSizeIsSilent() {
+        let width = JournalPreset.natureSingle.pixelWidth()
+        let c = ExportClause.read(["export at \(width)x788 as png"])
+        #expect(!c.sizeDiffersFromPreset,
+                "asking for the preset's own width (\(width)) was flagged as a conflict")
+    }
+
+    @Test("the app states the override rather than writing in silence")
+    func appStatesIt() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("asked.sizeDiffersFromPreset"),
+                "the app ignores an explicit export size silently")
+        #expect(src.contains("wins, because it is what the journal requires"),
+                "the app does not say which size won")
+    }
+}
