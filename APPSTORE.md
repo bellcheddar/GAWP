@@ -670,3 +670,36 @@ Earlier conclusion corrected: the note above saying a group is "the
 alternative route, not a requirement" was wrong. Individual testers are
 sufficient to *see* a build and not to install one.
 
+---
+
+## Release 1.2 (2), delivered 2026-11-22
+
+The v1.2 build: everything in `V1_2.md`'s "closed" table. Delivery
+`27338c34-3a0f-4b4b-a868-6d156dc7f6c6`, 3,090,386 bytes, validated by Apple
+before upload.
+
+**The listing was corrected BEFORE the build was sent**, not after. This build
+carries `com.apple.security.network.client`, which makes the old privacy
+paragraph false:
+
+> "GAWP has no network entitlement. It cannot open a connection, so nothing
+> about your structures or your sequences leaves your Mac."
+
+The replacement is `DATASOURCES.md` §1.2's own position, and it is weaker
+because the truth is weaker: GAWP opens and works fully offline, fetches one
+named accession when it does not have it, sends nothing else, records every
+request in a readable ledger, and refuses all of them under Air-Gap Mode. The
+new text was read back from the API rather than trusted, checking both that
+the old sentence is gone and that the air-gap switch is named.
+
+The export paragraph was also restored to claim vector PDF, the twelve
+presets and the script travelling inside the PNG — the claims that had to be
+stripped that morning because they described `gawp-cli` rather than the app,
+and that the app can now honestly make.
+
+**Order matters here and is worth stating as a rule.** A listing describes the
+build a reader can install. Correcting it after an upload leaves a window in
+which the store is wrong about the product, and correcting it before leaves a
+window in which the store undersells. The second is the honest direction to
+be wrong in.
+
