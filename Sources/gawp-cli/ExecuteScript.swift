@@ -976,103 +976,28 @@ func executeScript(_ script: Script, to outPath: String,
             print("tier C    `with shadows` — tracing, because shadows are "
                   + "what tier C is for")
         }
-        guard let tracer = try? RayTracedTierC(device: renderer.device) else {
-            // Reported, never worked around. Falling back to the raster path
-            // would hand back a different image under the same flag.
-            print("this device cannot ray trace", to: &stdErr)
+        // THE TRACE IS IN `TracedFigure`, SHARED WITH THE APP.
+        //
+        // It lived here and nowhere else, so `with shadows` worked in the CLI
+        // and was accepted and dropped in the app, silently. Every rule it
+        // carries was paid for — the scene's own visible geometry rather than
+        // the whole file, bit-packed visibility, and a cartoon refused rather
+        // than traced — and they are now in one place for both callers.
+        let traced: ImpostorRenderer.Frame
+        do {
+            let out = try TracedFigure.render(
+                scene: scene, state: state, renderer: renderer,
+                camera: camera, width: plan.pixelWidth, height: height,
+                samples: Int(flagValue("--samples") ?? "") ?? 64,
+                bounces: Int(flagValue("--bounces") ?? "") ?? 3,
+                denoise: !rest.contains("--no-denoise"))
+            traced = out.frame
+            print(String(format: "tier C    %d atoms traced in %.2fs",
+                         out.atoms, Date().timeIntervalSince(t0)))
+        } catch let refusal as TracedFigure.Refusal {
+            print("tier C    \(refusal.description)", to: &stdErr)
             exit(1)
         }
-        // THE TRACED FIGURE MUST MATCH THE SCRIPT.
-        //
-        // The first version built the tracer from `renderAttributes()` — every
-        // atom in the file — so a script saying `hide water` and
-        // `show the protein as cartoon` traced a space-filling model WITH the
-        // waters in it. It looked like a fine figure and was not the one the
-        // script described, which is the only failure this project cannot
-        // tolerate. Caught by looking at the output, not by any test.
-        //
-        // `SceneGPUState` already carries what is visible, in the geometry
-        // tier A would draw, so the tracer reads it from there.
-        var spheres: [SIMD4<Float>] = []
-        var indices: [UInt8] = []
-        let pr = state.geometry.positionRadius.contents()
-            .bindMemory(to: Float.self, capacity: state.geometry.atomCount * 4)
-        let col = state.geometry.colourIndex.contents()
-            .bindMemory(to: UInt8.self, capacity: state.geometry.atomCount)
-        // `isVisible`, not a byte read: visibility is BIT-PACKED. Reading it
-        // as bytes compiled, ran, and traced 76 atoms of 602 — the first 76,
-        // not the visible ones. The count happened to equal ubiquitin's
-        // residue count, which is the kind of coincidence that sends you
-        // looking for a selection bug that is not there.
-        for i in 0..<state.geometry.atomCount
-        where state.geometry.isVisible(i) {
-            spheres.append(SIMD4(pr[i * 4], pr[i * 4 + 1], pr[i * 4 + 2],
-                                 pr[i * 4 + 3]))
-            indices.append(col[i])
-        }
-        // LOUD about what tier C cannot represent. It traces spheres; a
-        // cartoon or a surface is a different geometry, and tracing the atoms
-        // underneath one would hand back a space-filling model under the name
-        // of a ribbon — the same substitution as `as surface` drawing spheres.
-        let untraceable = scene.styles.filter {
-            guard let st = Style(rawValue: $0.value) else { return false }
-            return st.group == .polymer || st.group == .surface
-        }
-        // REFUSED, not warned.
-        //
-        // This printed the warning and then traced anyway, handing back a
-        // space-filling model under the name of a ribbon — the same
-        // substitution as `as surface` drawing spheres, which R2 forbids and
-        // which this project removed everywhere else. A warning above a wrong
-        // figure is still a wrong figure, and it is the one a reader keeps.
-        //
-        // It mattered more once `with shadows` reached here: a cartoon is the
-        // commonest figure in the tool, so the commonest way to ask for
-        // shadows would have been the one that silently changed what the
-        // picture claims.
-        if !untraceable.isEmpty {
-            let names = Set(untraceable.values).sorted().joined(separator: ", ")
-            print("tier C    \(names) NOT traced — tier C draws spheres, and "
-                  + "tracing the atoms under a ribbon would hand back a "
-                  + "space-filling model under the name of one. Export "
-                  + "without shadows for those.", to: &stdErr)
-            exit(1)
-        }
-        guard !spheres.isEmpty else {
-            print("nothing visible to trace — the script hides everything, "
-                  + "or asks only for a representation tier C cannot draw",
-                  to: &stdErr)
-            exit(1)
-        }
-        // Palette index 0 is the renderer's default grey; 1...n are
-        // `Palette.all`, so index i is `Palette.all[i - 1]`.
-        var rgb: [SIMD4<Float>] = [SIMD4(0.70, 0.71, 0.74, 1)]
-        for entry in Palette.all.prefix(255) {
-            let c = entry.colour
-            rgb.append(SIMD4(c.r, c.g, c.b, 1))
-        }
-        try tracer.build(positionRadius: spheres, colourIndices: indices,
-                         palette: rgb)
-        // THE SAME VIEW THE RASTER PATH WOULD HAVE DRAWN.
-        //
-        // This built a fresh camera, so a traced figure was framed on a
-        // bounding sphere and pointed down whichever axis the coordinates
-        // were deposited in, while the raster figure from the SAME SCRIPT was
-        // oriented and framed on its screen extents. Two images of one script
-        // that do not even agree about where the camera is.
-        //
-        // The orientation carries over; only the projection changes, because
-        // tier C is a perspective tracer.
-        var traceCam = camera
-        traceCam.isOrthographic = false
-        traceCam.frame(points: state.visiblePoints, aspect: 4.0 / 3.0)
-        let traced = try renderer.renderTraced(
-            tracer, camera: traceCam, width: plan.pixelWidth, height: height,
-            samples: Int(flagValue("--samples") ?? "") ?? 64,
-            bounces: Int(flagValue("--bounces") ?? "") ?? 3,
-            denoise: !rest.contains("--no-denoise"))
-        print(String(format: "tier C    %d atoms traced in %.2fs",
-                     spheres.count, Date().timeIntervalSince(t0)))
         try RasterExport.writePNG(traced, dpi: plan.dpi, to: outPath)
         print("wrote     \(outPath)  \(plan.pixelWidth)×\(height) "
               + "at \(plan.dpi) dpi · spec \(stamp.version) · path traced")

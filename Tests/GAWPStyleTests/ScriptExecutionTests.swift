@@ -83,13 +83,21 @@ struct TracedFigureTests {
     /// tolerate.
     @Test("the tracer reads the scene, not the file")
     func tracerReadsTheScene() throws {
+        // MOVED with the trace into `TracedFigure`, shared with the app.
         let src = try TracedFigureTests.code(
-            "Sources/gawp-cli/ExecuteScript.swift")
+            "Sources/GAWPRender/TracedFigure.swift")
         #expect(src.contains("state.geometry.isVisible(i)"),
                 "the tracer traces atoms the script hid")
-        #expect(!src.contains("let attrs = structure.renderAttributes()\n"
-                              + "        for (i, v) in attrs"),
-                "the tracer still builds from the whole file")
+        #expect(src.contains("state.geometry.positionRadius"),
+                "the tracer no longer reads the scene's own geometry")
+        // AND NEITHER CALLER REBUILDS IT FROM THE WHOLE FILE.
+        for file in ["Sources/gawp-cli/ExecuteScript.swift",
+                     "Sources/GAWPRender/TracedFigure.swift",
+                     "Sources/GAWPApp/GAWPApp.swift"] {
+            let other = try TracedFigureTests.code(file)
+            #expect(!other.contains("tracer.build(positionRadius: structure"),
+                    "\(file) builds the tracer from the whole file")
+        }
     }
 
     /// **Visibility is BIT-PACKED.** Reading it as bytes compiles, runs, and
@@ -100,24 +108,43 @@ struct TracedFigureTests {
     /// there.
     @Test("visibility is read through the accessor")
     func visibilityUsesTheAccessor() throws {
-        let src = try TracedFigureTests.code(
-            "Sources/gawp-cli/ExecuteScript.swift")
-        #expect(!src.contains("state.geometry.visibility.contents()"),
-                "the bit-packed visibility buffer is read as bytes")
+        for file in ["Sources/gawp-cli/ExecuteScript.swift",
+                     "Sources/GAWPRender/TracedFigure.swift"] {
+            let src = try TracedFigureTests.code(file)
+            #expect(!src.contains("state.geometry.visibility.contents()"),
+                    "\(file) reads the bit-packed visibility buffer as bytes")
+        }
+        // And the accessor IS used where the trace now lives.
+        let shared = try TracedFigureTests.code(
+            "Sources/GAWPRender/TracedFigure.swift")
+        #expect(shared.contains("state.geometry.isVisible(i)"),
+                "the tracer no longer reads visibility through the accessor")
     }
 
     /// **Tier C draws spheres.** A cartoon or a surface is different
     /// geometry, and tracing the atoms underneath one would hand back a
     /// space-filling model under the name of a ribbon — the same substitution
     /// as `as surface` drawing spheres, which R2 forbids.
+    ///
+    /// MOVED 2026-11-22 into `TracedFigure`, shared with the app: the trace
+    /// lived in the CLI and nowhere else, so `with shadows` worked there and
+    /// was accepted and dropped in the app. These assertions follow the rules
+    /// to their new home and add the one that keeps them there — the CLI must
+    /// NOT grow a second copy.
     @Test("styles tier C cannot trace are reported")
     func untraceableStylesAreLoud() throws {
         let src = try TracedFigureTests.code(
-            "Sources/gawp-cli/ExecuteScript.swift")
-        #expect(src.contains("NOT traced"),
+            "Sources/GAWPRender/TracedFigure.swift")
+        #expect(src.contains("cannot be traced"),
                 "an untraceable style is silently traced as spheres")
         #expect(src.contains("nothing visible to trace"),
                 "a fully hidden scene traces an empty image without saying so")
+        #expect(src.contains("space-filling model under the name of"),
+                "the refusal no longer says what would have gone wrong")
+        let cli = try TracedFigureTests.code(
+            "Sources/gawp-cli/ExecuteScript.swift")
+        #expect(!cli.contains("RayTracedTierC(device:"),
+                "the CLI has its own copy of the tracer again")
     }
 
     /// The traced figure must use the SAME palette the raster path draws
@@ -133,10 +160,11 @@ struct TracedFigureTests {
                 "the shader still derives colour from the index")
         #expect(!tracer.contains("fract(idx * 0.17)"),
                 "the colour hash is still there")
-        let cli = try TracedFigureTests.code(
-            "Sources/gawp-cli/ExecuteScript.swift")
-        #expect(cli.contains("Palette.all.prefix(255)"),
-                "the CLI does not supply the real palette")
+        // The palette moved with the trace; it is supplied in one place now.
+        let shared = try TracedFigureTests.code(
+            "Sources/GAWPRender/TracedFigure.swift")
+        #expect(shared.contains("Palette.all.prefix(255)"),
+                "the tracer is not given the real palette")
     }
 
     static func code(_ path: String) throws -> String {

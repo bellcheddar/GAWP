@@ -15484,3 +15484,56 @@ at 300 dpi. The listing describes the UPLOADED BUILD, which is `1.2 (1)` and
 predates all of 4b, so claiming vector PDF today would be false about the
 binary a reader can install. A description is not a roadmap and not a
 changelog.
+
+## A grep that finds nothing kills CI, silently
+
+Third appearance of a shape this file already records twice, and the most
+expensive version of it.
+
+`scripts/ci.sh` runs `set -euo pipefail`. Two of its document checks were
+written as command substitutions containing a pipeline:
+
+```bash
+stated=$(grep -oE "…" RELEASE_REVIEW.md | grep -oE "…" | tr -d ',')
+```
+
+When the pattern matches nothing, `grep` exits 1, `pipefail` propagates it,
+and `set -e` aborts the script — with no message, in the middle of a check
+whose entire job is to shout. CI printed the test count and stopped. Three
+runs were spent looking for a failing test that did not exist.
+
+**Two defects stacked, and either alone would have been visible.** A shell
+substitution of mine wrote `**0 tests**` into the release table; the check's
+own pattern was `[0-9],?[0-9]{3}`, which cannot match `0`, so the guard could
+not express the failure it existed to catch; and the script then died rather
+than reporting that it could not. A guard whose pattern cannot match the
+failure mode is not a guard, and a script that dies rather than reports turns
+a wrong document into a mystery.
+
+Fixed with `|| true` on both substitutions, so the variable is EMPTY rather
+than fatal, and the emptiness is then checked:
+
+```
+**0 tests**      -> "RELEASE_REVIEW §1 states 0 tests; the run reported 1356"
+no count at all  -> "RELEASE_REVIEW §1 states no test count at all"
+```
+
+Both perturbations were run. The `README` check had the identical shape and
+was fixed with it, before it could bite.
+
+**An absent number is worse than a stale one**, because nothing contradicts
+it. The release table said zero through a full CI pass that reported green.
+
+### And the stage it was hiding
+
+With the silent exit fixed, CI reached stage 22 and named its failure: a stage
+grepping for the literal `NOT traced` in the cartoon-with-shadows refusal.
+That refusal had moved into `TracedFigure` when the trace was shared with the
+app, and the wording changed to "cannot be traced" — so the stage failed for a
+refusal that was working perfectly, exiting non-zero and explaining itself.
+
+It now greps for `space-filling model under the name of`: the REASON rather
+than the phrasing. A user told "no" without being told that tier C draws
+spheres will try the same thing tomorrow, and the reason is what the check is
+for. The same lesson as the two guards fixed earlier the same day — assert the
+claim, not the string that currently expresses it.

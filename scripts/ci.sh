@@ -120,8 +120,21 @@ actual=$(sed 's/\x1b\[[0-9;]*m//g' /tmp/gawp-ci-test.log \
 echo "      $actual tests ran"
 
 # README: "Over 1,100 tests green" — a floor, so the real count must clear it.
+# **A GREP THAT FINDS NOTHING KILLS THIS SCRIPT, SILENTLY.**
+#
+# `set -euo pipefail` plus a command substitution containing a pipeline is the
+# combination BENCHMARKS.md already records twice: when `grep` matches nothing
+# it exits 1, `pipefail` propagates that, and `set -e` aborts — with no
+# message, in the middle of a check whose whole job is to shout.
+#
+# Measured on 2026-11-22: the release table read "**0 tests**", the pattern
+# below could not match it, and CI exited 1 after printing the test count and
+# nothing else. Three runs were spent looking for a failing test.
+#
+# `|| true` makes the variable empty instead, and the emptiness is then
+# CHECKED rather than skipped over.
 claimed=$(grep -oE "Over [0-9],?[0-9]{3} tests green" README.md \
-          | grep -oE "[0-9],?[0-9]{3}" | tr -d ',')
+          | grep -oE "[0-9],?[0-9]{3}" | tr -d ',' || true)
 if [ -n "$claimed" ] && [ "$actual" -lt "$claimed" ]; then
   echo "error: README claims over $claimed tests; the run reported $actual" >&2
   echo "       a floor the suite no longer clears is a false claim, not a stale one." >&2
@@ -129,9 +142,27 @@ if [ -n "$claimed" ] && [ "$actual" -lt "$claimed" ]; then
 fi
 
 # RELEASE_REVIEW §1's benchmark table states an exact figure, not a floor.
-stated=$(grep -oE "\*\*[0-9],?[0-9]{3} tests, 0 failures" RELEASE_REVIEW.md \
-         | grep -oE "[0-9],?[0-9]{3}" | tr -d ',')
-if [ -n "$stated" ] && [ "$stated" -ne "$actual" ]; then
+# **THE PATTERN USED TO REQUIRE FOUR DIGITS, SO "0 tests" SLIPPED THROUGH.**
+#
+# `[0-9],?[0-9]{3}` cannot match `0`, so a table reading "**0 tests, 0
+# failures**" left `stated` empty and this check skipped itself — silently,
+# while the document claimed the suite was empty. That happened on
+# 2026-11-22 from a shell substitution that produced no number, and the
+# release table then said zero through a full CI pass that reported green.
+#
+# A guard that cannot fail for the value a broken substitution produces is
+# not a guard. The pattern now matches any count, and a table with NO count
+# at all is itself a failure rather than a skip.
+stated=$(grep -oE "\*\*[0-9][0-9,]* tests, 0 failures" RELEASE_REVIEW.md \
+         | grep -oE "[0-9][0-9,]*" | tr -d ',' | head -1 || true)
+if [ -z "$stated" ]; then
+  echo "error: RELEASE_REVIEW §1 states no test count at all" >&2
+  echo "       the run reported $actual. That table is what a release" >&2
+  echo "       signer reads first, and an absent number is worse than a" >&2
+  echo "       stale one: nothing contradicts it." >&2
+  exit 1
+fi
+if [ "$stated" -ne "$actual" ]; then
   echo "error: RELEASE_REVIEW §1 states $stated tests; the run reported $actual" >&2
   echo "       that table is what a release signer reads first." >&2
   # HOW TO GET THE NUMBER WITHOUT ANOTHER FAILED RUN.
@@ -870,7 +901,13 @@ if ./.build/release/gawp-cli run /tmp/gawp-ci-shadows-cartoon.gawp \
   echo "figure is a space-filling model under the name of a ribbon"
   exit 1
 fi
-grep -q "NOT traced" /tmp/gawp-ci-shadows2.log || {
+# THE EXPLANATION, NOT THE WORDING. This grepped for "NOT traced", which is
+# a phrase rather than a claim: the refusal moved into `TracedFigure` on
+# 2026-11-22 when the trace was shared with the app, the wording changed to
+# "cannot be traced", and this stage failed for a refusal that was working
+# perfectly. What has to survive is the REASON — a user who is told "no"
+# without being told that tier C draws spheres will try it again tomorrow.
+grep -q "space-filling model under the name of" /tmp/gawp-ci-shadows2.log || {
   echo "a cartoon with shadows failed without saying why"
   tail -3 /tmp/gawp-ci-shadows2.log; exit 1; }
 echo "shadows   traced from the script; refused on a cartoon, with the reason"

@@ -2969,6 +2969,38 @@ struct CanvasWorkspace: View {
                         samples: 1,
                         material: Self.figureMaterial(sceneState))
                     guard frame != nil else { return }
+                    // **`with shadows`, which the app accepted and dropped.**
+                    //
+                    // It routes to tier C, which path-traces, and the app had
+                    // no tier C at all: `reportUnrunVerbs` covers VERBS, and
+                    // `show … with shadows` is a `show`, so nothing noticed
+                    // the modifier it could not honour. The figure came out
+                    // without shadows and said nothing — v1.1 item 4,
+                    // delivered and accepted on the strength of the CLI.
+                    //
+                    // On the export, like the other passes: a path trace is
+                    // seconds of work, not a frame of it.
+                    if TracedFigure.wanted(sceneState), let st = engine.scene {
+                        do {
+                            let traced = try TracedFigure.render(
+                                scene: sceneState, state: st,
+                                renderer: engine.renderer,
+                                camera: engine.camera,
+                                width: width, height: height)
+                            frame = traced.frame
+                            onExportRefused("Path traced: \(traced.atoms) "
+                                            + "atoms with shadows.")
+                        } catch {
+                            // REFUSED WITH THE REASON, and the figure is
+                            // still written — without shadows, which is what
+                            // the user gets and therefore what they must be
+                            // told. A cartoon is the commonest figure in the
+                            // tool, so the commonest way to ask for shadows
+                            // is the one tier C cannot draw.
+                            onExportRefused("Shadows not applied: \(error)")
+                        }
+                    }
+
                     // **TRANSPARENCY, which the app never composed.**
                     //
                     // `show the protein as cartoon in light grey, 60%
