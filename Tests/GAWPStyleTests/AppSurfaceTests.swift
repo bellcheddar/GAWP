@@ -1059,8 +1059,18 @@ struct ViewportLoadTests {
         #expect(src.contains("FigureProvenance("),
                 "the app's figures cannot be regenerated from themselves")
         // THE RGBA OVERLOAD, because the Frame one cannot carry provenance.
-        #expect(src.contains("provenance: (record?.keysFit(.png) ?? false)"),
+        #expect(src.contains("record?.keysFit(.png) ?? false"),
                 "the export takes the overload that drops provenance")
+        // AND NOT FOR TIFF. 2026-11-22: the app learned to write the other
+        // raster container, and TIFF has no `iTXt` chunk, so
+        // `Container.carriesProvenance` is false for it. Passing the record
+        // anyway would let the writer drop it in silence, which is §7's
+        // promise failing without saying so — the figure would simply not
+        // regenerate, with nothing anywhere having said it would not.
+        #expect(src.contains("container == .png && (record?.keysFit(.png)"),
+                "a TIFF export is offered provenance the container cannot keep")
+        #expect(src.contains("container: container"),
+                "the export hard-codes its container again")
         // A figure with no statements must carry no provenance rather than a
         // block claiming it came from nothing.
         #expect(src.contains("script.isEmpty ? nil : FigureProvenance("),

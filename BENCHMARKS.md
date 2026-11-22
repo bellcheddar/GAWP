@@ -15391,3 +15391,51 @@ to go and check something: I sent him to inspect a key that was working,
 because I trusted four lines of new code over three endpoints that had
 succeeded an hour earlier. A credential failing everywhere at once is evidence
 about the caller.
+
+## The app learned to read its own export clause
+
+Task 4b.1 to 4b.4, opened by the store listing rather than by a test: the
+description had to be corrected because the app exported PNG at Nature single
+column whatever the script said, while twelve presets and four formats parsed
+and `gawp-cli` wrote three of the four.
+
+`ExportClause.read(script)` now returns the preset and format the script asked
+for, the last `export` statement winning, as `look at` already does. ⌘E uses
+`preset.pixelWidth()` and `preset.minimumDPI`, the save panel offers the right
+extension and states the preset and dpi before writing, TIFF is written
+through the container the raster writer already had, and provenance is
+attached only when the container can keep it: TIFF has no `iTXt`, so offering
+it the record would let the writer drop it in silence and §7's regenerable
+figure would quietly stop being true.
+
+`pdf` and `svg` are refused by name. That refusal is the point of the task.
+Writing a PNG under an asked-for `.pdf` is the silent wrong answer R2 forbids,
+and it is precisely the claim the App Store description had to be corrected
+for.
+
+**Three findings worth keeping.**
+
+**Where a rule lives decides whether it can be checked.** The first version
+put `exportClause` in the view. `GAWPApp` is an executable target, so no test
+bundle can import it, and the rule would have been untestable in exactly the
+way that let the app and the CLI diverge in the first place. It moved to
+`GAWPStyle`, which `Package.swift` had already designated for this: "the app
+holds no behaviour of its own". Eight tests followed immediately, covering all
+twelve presets rather than a sample, because the parser's own bug in this area
+was that four matched and eight did not.
+
+**Two source-text checks were load-bearing.** Normally the weakest kind of
+test, and here both caught real faults in the same hour.
+`AppSurfaceTests.noModals` scans for `.alert(`, `.sheet(`, `NSAlert` and
+refused the modal I first used for the refusal message, which `INTERFACE.md`
+§7.3 bans; the ban is right, since a refusal belongs in the card stack where
+it can be read twice and copied rather than in a dialog that must be dismissed
+before the script that caused it can be edited. And `ci.sh` refused
+`RELEASE_REVIEW.md` §1 still stating 1,252 tests once there were 1,260,
+because that table is an exact figure a release signer reads first, not a
+floor. A document is a claim and deserves a test like any other.
+
+**The perturbation was run.** Reverting `read` to the old hard-coded answer
+produced 21 issues across the suite, and the negative control — unrelated
+statements must change nothing — correctly kept passing, which is what a
+negative control is for.

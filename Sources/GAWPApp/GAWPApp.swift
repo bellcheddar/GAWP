@@ -543,6 +543,14 @@ struct ShellView: View {
                                                         detail: "renderer")]))
                                             }
                                         },
+                                        onExportRefused: { line in
+                                            cards.append(CommandLayer.Card(
+                                                title: "Export",
+                                                body: .note(line),
+                                                chips: [CommandLayer.Chip(
+                                                    source: .computed,
+                                                    detail: "export")]))
+                                        },
                                         onStatement: submit,
                                         onSelection: { subject, detail in
                                             inspector.selectionChanged(
@@ -1501,6 +1509,9 @@ struct CanvasWorkspace: View {
     /// The CLI prints all of them, which made the viewer the quieter of two
     /// programs whose whole claim is that they agree.
     var onRendererNotice: ([String]) -> Void = { _ in }
+    /// A format the app cannot write, said on the app's own surface rather
+    /// than in a modal. See the ⌘E handler for why this is not an `NSAlert`.
+    var onExportRefused: (String) -> Void = { _ in }
     @State private var engine: Engine? = Engine()
     /// Drag and magnify report CUMULATIVE values, so each change has to be
     /// differenced against the last or the camera accelerates away.
@@ -1982,10 +1993,11 @@ struct CanvasWorkspace: View {
     /// Both come from the same places the CLI takes them, so the two exports
     /// carry the same claims about the same scene.
     static func write(_ frame: ImpostorRenderer.Frame, legend: Legend?,
-                      script: [String], to url: URL) {
+                      script: [String], preset: JournalPreset,
+                      container: RasterExport.Container, to url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let dpi = JournalPreset.natureSingle.minimumDPI
+        let dpi = preset.minimumDPI
         var pixels = frame.colour
         if let legend, !legend.entries.isEmpty {
             // 7 pt, the figure's own minimum — the same number the CLI
@@ -2002,10 +2014,17 @@ struct CanvasWorkspace: View {
             script: script.joined(separator: "\n"),
             stamp: ScriptStamp(locale: .enGB, authoredWith: nil),
             application: "GAWP", created: Date())
+        // PROVENANCE ONLY WHERE THE CONTAINER CARRIES IT. TIFF has no
+        // `iTXt`, so `Container.carriesProvenance` is false for it and a
+        // TIFF figure is NOT regenerable. Passing the record anyway would
+        // make the writer silently drop it, which is §7's promise failing
+        // without saying so.
         try? RasterExport.writePNG(
             rgba: pixels, width: frame.width, height: frame.height,
             dpi: dpi, order: .bgra,
-            provenance: (record?.keysFit(.png) ?? false) ? record : nil,
+            provenance: (container == .png && (record?.keysFit(.png) ?? false))
+                ? record : nil,
+            container: container,
             to: url.path)
     }
 
@@ -2131,7 +2150,36 @@ struct CanvasWorkspace: View {
             .onChange(of: requests.exportRequested) { _, wanted in
                 guard wanted else { return }
                 requests.exportRequested = false
-                let width = JournalPreset.natureSingle.pixelWidth()
+                let asked = ExportClause.read(sceneState.script)
+                // A FORMAT THE APP CANNOT WRITE IS REFUSED BY NAME,
+                // ON THE APP'S OWN SURFACE.
+                //
+                // `VectorExport.writePDF` exists and is wired into
+                // `gawp-cli` only; SVG has no container anywhere. Writing a
+                // PNG under either name is the silent wrong answer R2
+                // forbids, and it is the exact claim the store description
+                // had to be corrected for.
+                //
+                // My first version raised an `NSAlert`, which INTERFACE.md
+                // §7.3 bans outright and `AppSurfaceTests.noModals` catches
+                // by name. The ban is right: a refusal belongs in the card
+                // stack with every other thing the app has to say, where it
+                // can be read twice and copied, not in a dialog that has to
+                // be dismissed before the script can be edited.
+                guard let container =
+                        RasterExport.Container(rawValue: asked.format) else {
+                    onExportRefused(
+                        asked.format == "pdf"
+                        ? "`export as pdf` is not written by the app. The "
+                          + "vector writer exists and gawp-cli reaches it "
+                          + "(`--out figure.pdf`). Export png or tiff here."
+                        : "`export as \(asked.format)` has no container in "
+                          + "GAWP. A raster under that name would send a "
+                          + "journal asking for vector a bitmap instead. "
+                          + "Use `export as pdf` with gawp-cli.")
+                    return
+                }
+                let width = asked.preset.pixelWidth()
                 let (vw, vh) = engine.host.drawableSize
                 guard vw > 0, vh > 0 else { return }
                 let height = Int((Double(width) * Double(vh)
@@ -2146,11 +2194,13 @@ struct CanvasWorkspace: View {
                                              Double(g.b), 1))
                 else { return }
                 let panel = NSSavePanel()
-                panel.allowedContentTypes = [.png]
+                panel.allowedContentTypes =
+                    container == .png ? [.png] : [.tiff]
                 panel.nameFieldStringValue =
-                    (structure?.id ?? "figure") + ".png"
-                panel.message = "Export at \(width) px — "
-                    + JournalPreset.natureSingle.rawValue
+                    (structure?.id ?? "figure") + "." + container.rawValue
+                panel.message = "Export at \(width) px, "
+                    + "\(asked.preset.minimumDPI) dpi — "
+                    + asked.preset.rawValue
                 guard panel.runModal() == .OK, let url = panel.url else {
                     return
                 }
@@ -2158,7 +2208,8 @@ struct CanvasWorkspace: View {
                 // sandboxed app has no path of its own, and the entitlement
                 // covers only what the user picked here.
                 Self.write(frame, legend: engine.legend,
-                           script: sceneState.script, to: url)
+                           script: sceneState.script, preset: asked.preset,
+                           container: container, to: url)
             }
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 guard let p = providers.first else { return false }

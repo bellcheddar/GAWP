@@ -21,6 +21,7 @@
 // layer is which is therefore a property of the content, not a user setting.
 
 import Foundation
+import GAWPGrammar
 
 /// §8's shipping set: "Nature · Science · Cell · PNAS · eLife · ACS/JACS ·
 /// IUCr · slide · poster · thesis."
@@ -265,5 +266,65 @@ public enum Exporter {
         return ExportPlan(pixelWidth: request.preset.pixelWidth(dpi: dpi),
                           dpi: dpi, vectorContents: vector,
                           rasterContents: raster, warnings: problems)
+    }
+}
+
+/// **What an `export` clause in a script actually asks for.**
+///
+/// All twelve presets parse (`export as a Cell double column`) and §14's four
+/// formats parse, and the APP honoured neither: ⌘E hard-coded `natureSingle`
+/// and wrote PNG whatever the script said. That is this project's recurring
+/// finding — reachable from `gawp-cli` and from no script — reaching the one
+/// binary a user is given, and it was found by checking the App Store
+/// description's claims against the app rather than against the repository.
+///
+/// It lives in `GAWPStyle` and not in the app because `Package.swift` says
+/// the app "holds no behaviour of its own", and because a function in an
+/// executable target cannot be tested: there is no way for a test bundle to
+/// import `GAWPApp`. A rule that cannot be tested where it lives is a rule
+/// that will drift from the CLI's copy of it, which is how the two diverged
+/// in the first place.
+public struct ExportClause: Sendable, Equatable {
+    public let preset: JournalPreset
+    /// Lower-cased, one of §14's `png | pdf | svg | tiff`. Deliberately a
+    /// `String` rather than a raster container: `pdf` and `svg` are things a
+    /// script may legally ASK for and this layer must not pretend they are
+    /// writable. Who can write what is answered by the caller, loudly.
+    public let format: String
+
+    public init(preset: JournalPreset = .natureSingle, format: String = "png") {
+        self.preset = preset
+        self.format = format
+    }
+
+    /// The LAST `export` statement wins, as `look at` already does: a second
+    /// clause is the user changing their mind, not adding a second figure.
+    ///
+    /// A line that does not parse is skipped rather than raising. This reads
+    /// a live editor buffer, where half-typed lines are normal, and a figure
+    /// that refuses to export because line 3 is mid-word would be a worse
+    /// answer than one that exports what the finished lines asked for.
+    public static func read(_ script: [String]) -> ExportClause {
+        var preset = JournalPreset.natureSingle
+        var format = "png"
+        let formats: Set<String> = ["png", "pdf", "svg", "tiff"]
+        for line in script {
+            guard let st = try? Canon.parse(line), st.verb == .export else {
+                continue
+            }
+            // Both arrive as `.asName`: the parser puts a preset and a format
+            // through the same `as` branch, so they are told apart here by
+            // which vocabulary the operand belongs to, exactly as the parser
+            // told them apart on the way in.
+            for m in st.modifiers where m.kind == .asName {
+                guard let operand = m.operands.first else { continue }
+                if let p = JournalPreset(rawValue: operand) {
+                    preset = p
+                } else if formats.contains(operand.lowercased()) {
+                    format = operand.lowercased()
+                }
+            }
+        }
+        return ExportClause(preset: preset, format: format)
     }
 }

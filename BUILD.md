@@ -449,6 +449,41 @@ which Apple's API refuses to create (`POST /v1/apps` → 403, *"the resource
 
 ---
 
+
+# 4b. v1.2 — the app's own export
+
+Opened 2026-11-22, from the App Store listing. Writing the description forced
+a claim-by-claim check of the copy against the code, and the app turned out to
+export one format at one preset while the grammar parsed four formats and
+twelve presets and `gawp-cli` wrote three of the four.
+
+| # | Task | Acceptance criteria | Status |
+|---|---|---|---|
+| 4b.1 | The script's `export` clause reaches the app | all twelve presets and all four formats read from the script; last clause wins | **done** |
+| 4b.2 | ⌘E uses the preset's width and dpi | no hard-coded `natureSingle`; the save panel states the preset and dpi it will use | **done** |
+| 4b.3 | TIFF from the app | written through `RasterExport.Container.tiff`, with provenance withheld because TIFF cannot carry it | **done** |
+| 4b.4 | `pdf` and `svg` refused by name | a card on the app's own surface naming the route that works, never a PNG under the asked-for name | **done** |
+| 4b.5 | Vector PDF from the app | `VectorExport.writePDF` reachable from ⌘E, building facets as `gawp-cli` does | open |
+| 4b.6 | An SVG container | §14 names the format and nothing writes it; the vector writer exists and has no SVG serialiser | open |
+
+**4b.5 and 4b.6 are the honest remainder.** Until they are done the store
+description says PNG at 300 dpi, because that plus TIFF is what the app does.
+The description is not a roadmap.
+
+**Two guards earned their keep closing 4b.1 to 4b.4**, both catching real
+faults of mine rather than hypothetical ones: `AppSurfaceTests.noModals`
+refused the `NSAlert` I first used for 4b.4, which `INTERFACE.md` §7.3 bans
+outright; and `ci.sh`'s release-table check refused `RELEASE_REVIEW.md` §1
+still claiming 1,252 tests after eight were added. Both are source-text
+checks, normally the weakest kind, and both were load-bearing here because
+`GAWPApp` is an executable target that no test bundle can import.
+
+**Where the rule lives, and why that is not a detail.** `ExportClause` is in
+`GAWPStyle`, not in the view. `Package.swift` already said the app "holds no
+behaviour of its own", and the practical reason is sharper: a rule kept in an
+executable target cannot be tested, and a rule that cannot be tested drifts
+from the CLI's copy of it. That drift is exactly what produced this task.
+
 # 5. Phase dependency and effort
 
 Phases are strictly sequential; each depends on the prior one's artifacts.
