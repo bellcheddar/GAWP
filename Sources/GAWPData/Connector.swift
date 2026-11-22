@@ -284,13 +284,28 @@ public enum Connectors {
         licence: "CC-BY 4.0", version: "2026_05",
         hasLocalEquivalent: true)      // bundle MMseqs2 instead
 
+    /// **MEASURED 2026-11-22: AlphaFold DB serves `model_v6`.**
+    ///
+    /// This said `v4`, which is what the database served when the manifest
+    /// was written. Checked against the live host while wiring fetch into the
+    /// app: `AF-P69905-F1-model_v1` through `v5` all return 404 and `v6`
+    /// returns 137,559 bytes. P69905 is human haemoglobin alpha and is
+    /// certainly in the database, so this was not a missing entry — the path
+    /// was stale, and AlphaFold fetching would have failed for EVERY
+    /// accession the first time anyone used it.
+    ///
+    /// It will go stale again. The failure is therefore made explicit at the
+    /// call site rather than reported as "not found", because "AlphaFold has
+    /// no model for P69905" and "we are asking for a file version that no
+    /// longer exists" are different problems and only one of them is the
+    /// user's.
     public static let alphafold = ConnectorManifest(
         id: "afdb", name: "AlphaFold DB", host: "alphafold.ebi.ac.uk",
         endpoints: [
-            Endpoint(id: "prediction", path: "/files/AF-{accession}-F1-model_v4.cif",
+            Endpoint(id: "prediction", path: "/files/AF-{accession}-F1-model_v6.cif",
                      kind: "mmcif", egress: .accession),
         ],
-        licence: "CC-BY 4.0", version: "v4")
+        licence: "CC-BY 4.0", version: "v6")
 
     /// The Chemical Component Dictionary — what a three-letter code means.
     ///
