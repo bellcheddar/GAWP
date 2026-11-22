@@ -2371,3 +2371,56 @@ struct MapWiringTests {
                 "the panel still says structures only")
     }
 }
+
+/// **The contour control, which density work cannot do without.**
+///
+/// `show the map at 1.5 sigma` has parsed and worked since Phase 4, and there
+/// was no way to change the level without retyping the line. Nobody works
+/// with density that way: you turn the level up and down while looking at it.
+@Suite("the bar contours a map that is open")
+struct ContourControlTests {
+    func bar(hasMap: Bool) -> ContextBar.Model {
+        ContextBar.model(structure: "1UBQ", polymerSubject: "the protein",
+                         selection: nil, selectionDetail: nil,
+                         pendingMeasurement: nil, hasMap: hasMap)
+    }
+
+    /// A SIGMA MENU WITH NO DENSITY BEHIND IT writes a statement about a map
+    /// that is not there — which is exactly what the rail's `map` tool did
+    /// for an entire release.
+    @Test("no map, no contour menu")
+    func absentWithoutAMap() {
+        #expect(!bar(hasMap: false).menus.contains { $0.label == "Contour" },
+                "a contour menu appeared with no map open")
+    }
+
+    @Test("with a map, the levels are offered and each one parses")
+    func presentWithAMap() throws {
+        let menu = try #require(
+            bar(hasMap: true).menus.first { $0.label == "Contour" })
+        #expect(menu.options.count == ContextBar.offeredContours.count,
+                "offered \(menu.options.count) levels")
+        for option in menu.options {
+            #expect((try? Canon.parse(option.statement)) != nil,
+                    "the contour menu offers an unparseable statement: \(option.statement)")
+        }
+        #expect(menu.options.contains { $0.statement.contains("1.5 sigma") },
+                "1.5 sigma is not offered: \(menu.options.map(\.statement))")
+    }
+
+    /// AND THE BAR STAYS ONE ROW. Three menus is the cap, and the map case is
+    /// the one that reaches it.
+    @Test("a map fills the bar to its cap and no further")
+    func stillOneRow() {
+        let m = bar(hasMap: true)
+        #expect(m.menus.count == ContextBar.maximumMenus,
+                "with a map the bar carries \(m.menus.count) menus")
+    }
+
+    @Test("the app tells the bar whether a map is open")
+    func appPassesIt() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("hasMap: volumeMap != nil"),
+                "the bar never learns that a map is open")
+    }
+}

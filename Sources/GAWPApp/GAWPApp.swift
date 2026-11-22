@@ -607,7 +607,8 @@ struct ShellView: View {
                         selection: scene.scene.selected,
                         selectionDetail: selectionDetail,
                         pendingMeasurement: pendingMeasurement,
-                        provenance: structure.map(ContextBar.provenance)),
+                        provenance: structure.map(ContextBar.provenance),
+                        hasMap: volumeMap != nil),
                     theme: theme,
                     onStatement: submit)
                 ZStack(alignment: .topLeading) {

@@ -87,6 +87,19 @@ public enum ContextBar {
                                            "secondary structure", "rainbow",
                                            "B-factor"]
 
+    /// **Contour levels, in sigma.**
+    ///
+    /// `show the map at 1.5 sigma` has parsed and worked since Phase 4 and
+    /// there was no way to change the level without retyping the line.
+    /// Nobody works with density that way: you turn the level up and down
+    /// while looking at it, which is the one interaction a density viewer
+    /// must have.
+    ///
+    /// 1.0 is noise on most maps and 3.0 is where a difference peak has to
+    /// be taken seriously, so the set spans the range anyone actually uses
+    /// rather than offering a continuum nobody reads.
+    public static let offeredContours: [Double] = [1.0, 1.5, 2.0, 2.5, 3.0]
+
     /// Builds the bar.
     ///
     /// - `structure`: what is loaded, or nil.
@@ -102,7 +115,10 @@ public enum ContextBar {
                              selection: String?,
                              selectionDetail: String?,
                              pendingMeasurement: String?,
-                             provenance: String? = nil) -> Model {
+                             provenance: String? = nil,
+                             /// True once a density map is open, which is
+                             /// when a contour control means anything.
+                             hasMap: Bool = false) -> Model {
         guard let structure else {
             // NOTHING LOADED IS NOT AN EMPTY BAR WITH MENUS IN IT. Offering
             // "show as cartoon" with no structure writes a statement that
@@ -114,7 +130,7 @@ public enum ContextBar {
         // the whole point of a context bar: the same menu means "the protein"
         // or "residues 10 to 20 of chain A" depending on what you picked.
         let target = selection ?? polymerSubject
-        let menus = [
+        var menus = [
             Menu(label: "Show as", options: offeredStyles.map {
                 Menu.Option(label: $0, statement: "show \(target) as \($0)")
             }),
@@ -122,6 +138,16 @@ public enum ContextBar {
                 Menu.Option(label: $0, statement: "colour \(target) by \($0)")
             }),
         ]
+        // THE CONTOUR CONTROL APPEARS WITH THE MAP AND NOT BEFORE. A sigma
+        // menu with no density behind it writes a statement about a map that
+        // is not there, which `show the map` already did for the rail's tool
+        // for an entire release.
+        if hasMap {
+            menus.append(Menu(label: "Contour", options: offeredContours.map {
+                Menu.Option(label: String(format: "%.1f σ", $0),
+                            statement: String(format: "show the map at %.1f sigma", $0))
+            }))
+        }
         return Model(subject: selection ?? structure,
                      detail: selectionDetail,
                      note: pendingMeasurement.map { "measuring from \($0)" },
