@@ -225,7 +225,26 @@ echo "versions  override reaches the plist, $refused malformed values refused"
 # entitlements STICK to the signed bundle, read back from the artefact, because
 # a bundle signed with the Developer ID entitlements looks fine until upload.
 echo "── appstore ──"
-pkg=$(./scripts/appstore.sh 2>/dev/null | sed -n 's/^appstore  wrote //p')
+# `set -o pipefail` IS ON, SO AN ASSIGNMENT FROM A PIPELINE CAN END THE RUN
+# WITH NOTHING PRINTED. This line used to be
+#
+#     pkg=$(./scripts/appstore.sh 2>/dev/null | sed -n 's/^appstore  wrote //p')
+#
+# and when `appstore.sh` failed, pipefail made the pipeline fail, `set -e`
+# killed the script inside the command substitution, and the stage's own
+# error message below was never reached: CI printed `── appstore ──` and
+# exited 1. That is the same defect as the silent `── versions ──` stage,
+# in the same file, three stages later, and `2>/dev/null` threw away the one
+# thing that would have explained it.
+appstore_log="${TMPDIR:-/tmp}/gawp-ci-appstore.$$.log"
+if ! ./scripts/appstore.sh > "$appstore_log" 2>&1; then
+  echo "appstore  THE DRY RUN FAILED:" >&2
+  tail -20 "$appstore_log" >&2
+  rm -f "$appstore_log"
+  exit 1
+fi
+pkg=$(sed -n 's/^appstore  wrote //p' "$appstore_log")
+rm -f "$appstore_log"
 if [ -z "$pkg" ] || [ ! -f "$pkg" ]; then
   echo "appstore  DRY RUN PRODUCED NO PACKAGE" >&2
   exit 1
@@ -472,7 +491,7 @@ echo "cert      install refuses a mismatched pair and a missing certificate"
 # cases below are reuse, replace, and create. No network: `call` is swapped
 # for a recorder, which is also the only way to see that the replace path
 # sends DELETE before POST rather than instead of it.
-profile=$(python3 - <<'PY'
+profile=$(GAWP_SIGNING_DIR="$kd" python3 - <<'PY'
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("asc", "scripts/asc.py")
 asc = importlib.util.module_from_spec(spec); spec.loader.exec_module(asc)

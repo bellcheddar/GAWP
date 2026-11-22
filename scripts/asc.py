@@ -266,6 +266,30 @@ def ensure_certificates(auth):
     return ids
 
 
+def save_profile(profile: dict) -> None:
+    """Write the profile where `bundle.sh` can embed it.
+
+    A Mac App Store build carries the profile inside the bundle as
+    `Contents/embedded.provisionprofile`, so having one in the portal is not
+    enough either: it has to be on disk. It is not a secret (it holds the
+    public certificates and the entitlements, no private key), but it is
+    account-specific, so it goes beside the keys rather than into the
+    repository.
+    """
+    content = profile.get("attributes", {}).get("profileContent")
+    if not content:
+        print("asc       the profile carried no content, so nothing was "
+              "saved. Download it from the portal if a build needs it.")
+        return
+    out = SIGNING_DIR / "GAWP-macOS-App-Store.provisionprofile"
+    try:
+        out.write_bytes(base64.b64decode(content))
+    except OSError as error:
+        print(f"asc       could not write {out}: {error}")
+        return
+    print(f"asc       wrote {out}")
+
+
 def ensure_profile(auth, bundle_ref, cert_ids):
     """A profile for this App ID that lists the certificate we can sign with.
 
@@ -293,6 +317,9 @@ def ensure_profile(auth, bundle_ref, cert_ids):
         if want in listed:
             print(f"asc       profile '{PROFILE_NAME}' already lists this "
                   f"machine's certificate")
+            if not DRY:
+                save_profile(call("GET", f"/profiles/{found['id']}", auth=auth)
+                             .get("data", {}))
             return found["id"]
         print(f"asc       profile '{PROFILE_NAME}' exists but lists "
               f"{len(listed)} certificate(s), none of them the one this "
@@ -313,6 +340,8 @@ def ensure_profile(auth, bundle_ref, cert_ids):
                          {"type": "certificates", "id": want}]}}}},
         auth=auth)
     print(f"asc       created profile '{PROFILE_NAME}'")
+    if not DRY:
+        save_profile(created.get("data", {}))
     return created["data"]["id"]
 
 

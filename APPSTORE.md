@@ -400,17 +400,23 @@ Read back from the live API rather than assumed.
 |---|---|
 | App ID | `com.mdeller.gawp`, id `32378H2B4G`, registered |
 | Profile | `GAWP macOS App Store`, MAC_APP_STORE, ACTIVE |
-| Apple Distribution | **not yet issued against a key on this machine** |
+| Apple Distribution | issued against this machine's key, valid identity |
 | 3rd Party Mac Developer Installer | the same |
-| App record | does not exist, and the API cannot create it |
+| Profile on disk | `~/.gawp-signing/GAWP-macOS-App-Store.provisionprofile` |
+| App record | **does not exist, and the API cannot create it** |
 
-Two certificates of the right types do exist in the account, issued in August.
-Their private keys are elsewhere, so they cannot sign here, and the profile
-above is bound to one of them and wants replacing once a usable certificate
-exists. `GATE_OPEN.md` has the two commands that finish it.
+`security find-identity -v` lists three valid identities: the Developer ID
+certificate that notarizes the direct-download build, and the two the store
+needs. Getting there needed Apple's WWDR G3 intermediate, which was not
+installed: the only one here was the G1, expired February 2023, with the same
+common name. `GATE_OPEN.md` has that story.
 
-The App Store Connect key works: `./scripts/asc-env.sh status` reaches Apple
-and answers truthfully that there is no app record.
+The profile is bound to this machine's certificate, read back from the API
+rather than assumed, and saved to disk because a store build embeds it at
+`Contents/embedded.provisionprofile`.
+
+**The app record is the only Apple-side thing left**, and it is web-UI only
+for any key at any role.
 
 ---
 

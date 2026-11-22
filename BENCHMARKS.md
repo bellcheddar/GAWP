@@ -15146,3 +15146,70 @@ One more trap of the ordinary kind: the credentials stage already had
 lock's cleanup early and then setting that one would have silently stopped the
 lock being released, so every subsequent run would report a stale lock. Both
 paths are in the one trap.
+
+### A guard an expired certificate satisfies
+
+The certificate guard worked on its first live run: it refused the August
+DISTRIBUTION certificate, said whose key it was issued against, and asked
+Apple for one this machine could use. Apple issued both. Then the keychain
+import produced no identity, and the message blamed Keychain Access.
+
+Two defects behind that one line. `security import -f openssl` means OpenSSL
+**DER**, and `make-csr.sh` writes PEM-armoured PKCS#8, so the key import had
+never once worked; and it was written `|| true`, so the failure was invisible
+and the script's own diagnosis pointed somewhere else entirely. **An error
+path that says `|| true` is a decision to lie later.** The pair now goes in as
+a PKCS#12, which is the only form that makes the keychain join them into an
+identity, and the import's output is printed.
+
+What was actually missing was the issuing intermediate. Both certificates are
+signed by *Apple Worldwide Developer Relations Certification Authority, G3*.
+This Mac had only the **G1, expired 7 February 2023** — and it carries the
+*same common name*. So the certificate imported, paired with its key, and was
+still not a valid identity.
+
+The obvious fix was a pre-flight check: is the issuer's common name in a
+keychain? **It passed, on a Mac where the identity was invalid.** A test an
+expired certificate satisfies is worse than no test, because it looks like
+diligence. It was deleted rather than patched, and the question is now asked
+the only way that cannot be fooled: `find-identity -v` against
+`find-identity`, the keychain's own verdict on validity, with the failure
+message listing every installed intermediate of that name and its dates.
+
+Same shape one layer up, and the new guard caught this one in production: the
+provisioning profile existed, was ACTIVE, had the right name, and listed a
+certificate this machine cannot sign with. It was replaced, because profiles
+cannot be edited, and the replacement was read back from the API rather than
+assumed.
+
+**The pattern, three times in one task:** a portal entry, an imported
+certificate and a profile each existed and each signed nothing. Existence is
+the easy question. Every one of these needed a second, local half — a private
+key, an issuing chain, a matching certificate — and the check that mattered
+was always about the join, never about the entry.
+
+### The same silent stage, three stages along
+
+CI came back `ci=1` having printed `── appstore ──` and nothing else. The
+cause was the shape fixed earlier for `── versions ──`, in the same file:
+
+```
+pkg=$(./scripts/appstore.sh 2>/dev/null | sed -n 's/^appstore  wrote //p')
+```
+
+`set -o pipefail` is on, so a failure in `appstore.sh` fails the pipeline,
+`set -e` ends the script inside the command substitution, and the stage's own
+`DRY RUN PRODUCED NO PACKAGE` message is never reached. `2>/dev/null` had
+already thrown away the only evidence.
+
+**I cannot say what failed, and that is the finding.** `appstore.sh` run by
+hand immediately afterwards exits 0, and the next full run is green, so it was
+transient. The stage now captures both streams, checks the exit status on its
+own, and prints the last twenty lines when it fails: proved with a stub
+`appstore.sh` that exits 3, and green again with the real one. A recurrence
+will arrive with its reason attached.
+
+Two lessons, neither new, which is why they are written down again. **A
+pipeline assignment under `pipefail` is an invisible exit.** And **a stage
+whose stderr goes to `/dev/null` cannot be debugged after the fact** — only
+after it happens twice, and only if the second time is lucky.

@@ -88,31 +88,86 @@ Both guards were proved in both directions: with the subject broken each one
 fails, and the CI stage now points the install test at a keychain path that
 does not exist, so a future regression cannot reach the login keychain.
 
-### The one command left that only Marc can run
+### DONE: both certificates are issued, installed and valid
 
-Creating the certificates writes to Marc's Apple account, and the sandbox
-classifier refuses it from here. It is one command:
-
-```
-! ./scripts/asc-env.sh certificates
-```
-
-That asks Apple for an Apple Distribution and a 3rd Party Mac Developer
-Installer certificate against the CSRs already in `~/.gawp-signing`, and
-writes each issued certificate next to its key. Then:
+Marc ran the two commands. What happened is worth keeping, because the first
+answer was wrong in a way that looked like success:
 
 ```
-! ./scripts/install-cert.sh
+asc       Apple Distribution: 1 already issued, NONE against a key in ~/.gawp-signing.
+asc       those belong to another machine and cannot sign here. Asking Apple for one that can.
+asc       created Apple Distribution
+asc       wrote ~/.gawp-signing/apple-distribution.cer
 ```
 
-puts both in the login keychain, and `security find-identity -v` should go
-from one identity to three. If Apple refuses for having reached a certificate
-limit, the error body says so in full and the choice of which old certificate
-to revoke is Marc's, not something to guess at: those August certificates may
-belong to another machine that is still using them.
+The new guard did its job on its first live run: it refused to accept the
+August certificate and asked for one against this machine's key. Apple issued
+both without complaint, so there was no certificate limit to argue about and
+nothing to revoke.
 
-Afterwards the profile wants recreating, because the one created today is
-bound to the August certificate rather than the new one.
+**Then the import produced no identity**, and two further defects came out of
+that one message.
+
+**`security import -f openssl` cannot read these keys.** That format means
+OpenSSL *DER*; `make-csr.sh` writes PEM-armoured PKCS#8. The import failed on
+every run. It was also written `|| true`, so the failure was swallowed and the
+script blamed Keychain Access for something it had done itself. The certificate
+and key are now bundled into a PKCS#12, which is the only form that makes the
+keychain pair them into an identity, and the import's own error is printed.
+
+**The missing piece was the issuing intermediate.** Both certificates are
+signed by *Apple Worldwide Developer Relations Certification Authority, G3*.
+The only WWDR intermediate on this Mac was the **G1, which expired on 7
+February 2023** and carries the *same common name*. So the certificate
+imported, paired with its key, and was still not a valid identity, because
+nothing could chain it to the Apple Root CA.
+
+That same-name detail killed the obvious fix. A pre-flight check for "is the
+issuer's common name in a keychain" **passed** while the identity was invalid,
+which is a guard an expired certificate satisfies. It was written, caught in
+the act and deleted; the question is now asked the one way that cannot be
+fooled, which is the keychain's own verdict, and the failure message prints
+every installed intermediate of that name with its dates.
+
+`AppleWWDRCAG3.cer` (1,109 bytes, from www.apple.com/certificateauthority/,
+subject *WWDR CA G3*, issuer *Apple Root CA*, valid to February 2030) was
+verified against the Apple Root CA already in the system roots, then imported
+into the **login** keychain only. No trust settings changed, no `sudo`, and
+nothing written to the System keychain. The leaf certificates themselves
+cannot be checked with `openssl verify`, which reports *unhandled critical
+extension* on Apple's own code-signing extension; the intermediate verifies
+`OK` against that root, and macOS's verdict is the one that matters:
+
+```
+1) Developer ID Application: Marc Deller (SYNV8TWB5Z)
+2) Apple Distribution: Marc Deller (SYNV8TWB5Z)
+3) 3rd Party Mac Developer Installer: Marc Deller (SYNV8TWB5Z)
+   3 valid identities found
+```
+
+### The profile was wrong too, and said so itself
+
+With a usable certificate in hand, `./scripts/asc-env.sh all` printed:
+
+```
+asc       profile 'GAWP macOS App Store' exists but lists 1 certificate(s),
+          none of them the one this machine can sign with.
+asc       a profile cannot be edited, so it is replaced:
+asc       deleted the old 'GAWP macOS App Store'
+asc       created profile 'GAWP macOS App Store'
+```
+
+Read back from the API: MAC_APP_STORE, ACTIVE, bound to `com.mdeller.gawp`,
+listing the DISTRIBUTION certificate whose key is in `~/.gawp-signing`,
+expiring 22 November 2027. The profile is also saved to
+`~/.gawp-signing/GAWP-macOS-App-Store.provisionprofile` (12 KB, team
+SYNV8TWB5Z, platform OSX, `application-identifier
+SYNV8TWB5Z.com.mdeller.gawp`), because a store build embeds it at
+`Contents/embedded.provisionprofile` and a profile in the portal is no more
+use there than a certificate in the portal.
+
+**Everything Apple permits over the API is now done.** What is left is the app
+record, which only the web UI can create, and the listing decisions below.
 
 ### One piece of litter
 
