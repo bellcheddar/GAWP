@@ -548,6 +548,7 @@ messages of the calls that wrote it.
 | Description | 2,032 of 4,000 characters, corrected as above | API |
 | Price | Free, base territory GBR | API |
 | Build | `1.2 (1)`, `VALID`, delivery `a7191864-7414-4030-b100-e61464cc2fea` | `upload.sh` |
+| Build attached to the version | yes, by `PATCH /appStoreVersions/{id}/relationships/build` | API |
 
 **Still empty, and deliberately.** Support URL and privacy policy URL, because
 neither exists as a URL yet. Screenshots. App Review contact information,
@@ -574,3 +575,33 @@ booleans, not frequency enums.
 categories **even when they are set**. Add `?include=primaryCategory,
 secondaryCategory`, or fetch `/appInfos/{id}/primaryCategory`. A read-back that
 does not do this reports a successful write as a failure.
+
+### The Apps page showed no icon, and the icon was fine
+
+Uploading a build does not attach it to a version. The App Store Connect Apps
+list draws its icon from the build **selected for the version**, so with
+`GET /appStoreVersions/{id}/build` returning `None` the listing had no icon to
+draw, while the build record itself already carried one:
+
+```
+iconAssetToken  https://is1-ssl.mzstatic.com/.../AppIcon.png  1024x1024
+```
+
+The bundle was never at fault: `CFBundleIconFile = AppIcon`, a 114 KB
+`AppIcon.icns` carrying every representation from 16 through 1024, and real
+artwork in it. The fix is one call:
+
+```
+PATCH /appStoreVersions/{version id}/relationships/build
+  {"data": {"type": "builds", "id": "<build id>"}}
+```
+
+**Worth remembering as a shape:** "the icon is missing" was a statement about a
+page, and the icon, the bundle, the plist and Apple's own extracted asset were
+all correct. The missing thing was a relationship between two records that both
+existed. Before rebuilding an artefact to fix what a web page displays, check
+what that page is actually reading.
+
+`upload.sh` delivers the build and stops there, which is right (a delivered
+build is not automatically the one you want shipped), so attaching it stays a
+deliberate step.
