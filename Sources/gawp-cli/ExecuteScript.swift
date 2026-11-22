@@ -1284,43 +1284,38 @@ func executeScript(_ script: Script, to outPath: String,
     // order-independent blending, which `TransparencyPass` implements and
     // this does not — said in the output rather than left for someone whose
     // figure has two.
-    for (key, fraction) in scene.inOrder(scene.transparency)
-    where fraction > 0 {
-        guard let object = try? Canon.parse("show \(key)").object,
-              let sel = try? SelectionEngine(structure: structure)
-                  .resolve(object), sel.count > 0 else {
-            print("transparent \(key): selects nothing", to: &stdErr)
-            continue
+    // THE COMPOSITION IS IN `TransparentFigure`, SHARED WITH THE APP.
+    //
+    // It lived here, in this loop, and nowhere else — so `60% transparent`,
+    // which is the first example in the App Store description, worked in the
+    // CLI and produced a byte-identical figure in the app. One copy now, and
+    // only the REPORTING differs: the CLI prints, the app shows cards.
+    let composed = TransparentFigure.compose(
+        frame, scene: scene, structure: structure,
+        device: renderer.device, renderer: renderer, camera: camera,
+        width: plan.pixelWidth, height: height,
+        clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+        samples: samples, material: figureMaterial, lighting: figureLighting,
+        surfaces: .mesh, selfName: memberOrder.first,
+        peers: peerSet(members, alignments: alignments))
+    frame = composed.frame
+    for layer in composed.layers {
+        switch layer.outcome {
+        case .selectsNothing:
+            print(String(format: "transparent %@ at %.0f%%: selects nothing",
+                         layer.selection, layer.fraction * 100), to: &stdErr)
+        case .couldNotRender:
+            print(String(format: "transparent %@ at %.0f%%: the layers could "
+                         + "not be rendered, so the figure is OPAQUE there",
+                         layer.selection, layer.fraction * 100), to: &stdErr)
+        case .blended:
+            print(String(format: "transparent %@ at %.0f%% · %d pixels blended",
+                         layer.selection, layer.fraction * 100,
+                         layer.blendedPixels)
+                  + (layer.needsOIT
+                     ? " (overlapping transparent selections would need OIT)"
+                     : ""))
         }
-        guard let behind = try? SceneRenderer.build(
-                scene: scene, structure: structure, device: renderer.device,
-                surfaces: .mesh, selfName: memberOrder.first,
-                peers: peerSet(members, alignments: alignments),
-                excluding: sel, notify: { _ in }),
-              let front = try? SceneRenderer.build(
-                scene: scene, structure: structure, device: renderer.device,
-                surfaces: .mesh, selfName: memberOrder.first,
-                peers: peerSet(members, alignments: alignments),
-                restrictTo: sel, notify: { _ in })
-        else { continue }
-
-        let clear = MTLClearColorMake(Double(g), Double(g), Double(g), 1)
-        let base = try renderer.render(
-            geometry: behind.geometry, bonds: behind.bonds,
-            ribbon: behind.ribbon, instances: behind.instances,
-            camera: camera, width: plan.pixelWidth, height: height,
-            clear: clear, samples: samples)
-        let over = try renderer.render(
-            geometry: front.geometry, bonds: front.bonds,
-            ribbon: front.ribbon, instances: front.instances,
-            camera: camera, width: plan.pixelWidth, height: height,
-            clear: clear, samples: samples)
-        let blend = ImpostorRenderer.Frame.blended(base, with: over,
-                                                   alpha: 1 - fraction)
-        frame = blend.frame
-        print(String(format: "transparent %@ at %.0f%% · %d pixels blended"
-                     + " (overlapping transparent selections would need OIT)",
-                     key, fraction * 100, blend.pixels))
     }
 
     // `spin` IN A STILL EXPORT. Correct to do nothing; wrong to say nothing.

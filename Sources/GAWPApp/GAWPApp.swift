@@ -2954,6 +2954,7 @@ struct CanvasWorkspace: View {
                 // raster of its own vector cartoon would be the claim R2
                 // forbids wearing a better disguise.
                 var frame: ImpostorRenderer.Frame?
+                var transparentLayers: [TransparentFigure.Layer] = []
                 if container != nil {
                     // THE MATERIAL REACHES THE EXPORT TOO. It took the
                     // `.matte` default here as well, so a figure composed
@@ -2968,6 +2969,32 @@ struct CanvasWorkspace: View {
                         samples: 1,
                         material: Self.figureMaterial(sceneState))
                     guard frame != nil else { return }
+                    // **TRANSPARENCY, which the app never composed.**
+                    //
+                    // `show the protein as cartoon in light grey, 60%
+                    // transparent` is the first example in the App Store
+                    // description. It parsed, round-tripped, wrote a card,
+                    // and the figure came out byte-identical with and
+                    // without it. `gawp-cli` has composed it since task 4.12
+                    // and the composition lived in a loop no other caller
+                    // could reach.
+                    //
+                    // On the export and not the viewport, for the same
+                    // reason as the pen passes: it renders TWO more scenes
+                    // and blends them, which is work a 120 Hz drawable path
+                    // cannot do per frame.
+                    if let f = frame, let s = structure {
+                        let composed = TransparentFigure.compose(
+                            f, scene: sceneState, structure: s,
+                            device: engine.renderer.device,
+                            renderer: engine.renderer, camera: engine.camera,
+                            width: width, height: height,
+                            clear: MTLClearColorMake(Double(g.r), Double(g.g),
+                                                     Double(g.b), 1),
+                            material: Self.figureMaterial(sceneState))
+                        frame = composed.frame
+                        transparentLayers = composed.layers
+                    }
                 }
                 let panel = NSSavePanel()
                 panel.allowedContentTypes = container.map {
@@ -3004,6 +3031,26 @@ struct CanvasWorkspace: View {
                             + "will not be readable at %@ width.",
                             pt, TypeLegibility.minimumPoints,
                             asked.preset.rawValue))
+                    }
+                    // WHAT WAS BLENDED, AND WHAT COULD NOT BE. A selection
+                    // that resolved to nothing, and the case this
+                    // composition cannot do correctly, both say so.
+                    for layer in transparentLayers {
+                        if layer.blendedPixels == 0 {
+                            onExportRefused(String(
+                                format: "`%@` at %.0f%% transparent selects "
+                                + "nothing, so nothing was blended.",
+                                layer.selection, layer.fraction * 100))
+                        } else if layer.needsOIT {
+                            onExportRefused(String(
+                                format: "`%@` blended at %.0f%% over %d "
+                                + "pixels. More than one transparent "
+                                + "selection needs order-independent "
+                                + "blending, which this does not do: the "
+                                + "result is correct for one layer only.",
+                                layer.selection, layer.fraction * 100,
+                                layer.blendedPixels))
+                        }
                     }
                     if pen.inked > 0 || pen.edged > 0 {
                         onExportRefused(
