@@ -742,3 +742,15 @@ for them, with a table of what each field gates: uploading a build needs the
 record and nothing else, internal TestFlight needs no review, and only
 external testing or a public listing need the privacy policy URL, support URL
 and screenshots that do not exist yet.
+
+**Corrected the same day: the version is `1.2`, not `1.0`.** Marc's call, to
+keep the store listing in step with the Claude build numbering rather than
+starting a second version history beside it. `1.0` is not required for a first
+submission; App Store Connect creates the version page as `1.0` and the field
+is editable. The package is `build/dist/GAWP-1.2-1.pkg`, verified the same way
+(`1.2`/`1`, both signing chains, the entitlement, the 12202-byte profile), and
+`1.2` is now the default in `bundle.sh` and `appstore.sh` too, because a
+default of `0.1` would have put the inconsistency straight back on the next
+plain build. Nothing in CI asserted `0.1`; the `── versions ──` stage uses
+`9.9/42`, so the change is only a default. The superseded `1.0` package was
+deleted.

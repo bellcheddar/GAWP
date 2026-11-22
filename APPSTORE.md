@@ -33,7 +33,7 @@ refused here instead of there.
 | **Copyright** | `2026 Marc Deller` |
 | **Platform** | macOS only |
 | **Minimum macOS** | 14.0 |
-| **Version** | `1.0`, and the package on disk is `1.0 (1)` as of 2026-11-22 |
+| **Version** | `1.2`, matching the Claude build numbering; the package on disk is `1.2 (1)` as of 2026-11-22. It is also the default in `bundle.sh` and `appstore.sh`, so a plain build agrees |
 | **Build** | set with `GAWP_BUILD_NUMBER`, start at `1` and never reuse |
 
 On the name: `GAWP` is four characters and quite likely taken. The longer form
@@ -425,7 +425,7 @@ for any key at any role.
 There is no Xcode project, so the build is `scripts/bundle.sh` and the upload
 is by Transporter or by API key.
 
-1. `GAWP_VERSION=1.0 GAWP_BUILD_NUMBER=1 GAWP_SIGN_IDENTITY="Apple Distribution: …" ./scripts/bundle.sh`
+1. `GAWP_BUILD_NUMBER=1 GAWP_SIGN_IDENTITY="Apple Distribution: …" ./scripts/bundle.sh` (1.2 is the default now)
 2. Embed the downloaded profile as `GAWP.app/Contents/embedded.provisionprofile`
 3. Sign with `resources/GAWP-appstore.entitlements`, not `GAWP.entitlements`
 4. `productbuild --component … --sign "3rd Party Mac Developer Installer: …"`
@@ -477,7 +477,12 @@ gets to make.
 
 **Pricing and Availability**: Free, all countries, Mac App Store ticked.
 
-**The `1.0` version page**: version `1.0`, copyright `2026 Marc Deller`.
+**The `1.2` version page**: version `1.2`, copyright `2026 Marc Deller`.
+
+App Store Connect creates the first version as `1.0`; edit the Version field
+to `1.2` on that page. `1.2` is not a first-version requirement anywhere, and
+it keeps the store listing in step with the Claude build numbering rather than
+starting a second, competing version history.
 
 ### What each field actually gates
 

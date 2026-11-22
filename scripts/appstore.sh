@@ -28,7 +28,7 @@ APP="build/GAWP.app"
 # pointing it at the Developer ID file. A guard whose failure path cannot be
 # reached from outside is a guard nobody has run.
 ENT="${GAWP_APPSTORE_ENTITLEMENTS-resources/GAWP-appstore.entitlements}"
-VERSION="${GAWP_VERSION-0.1}"
+VERSION="${GAWP_VERSION-1.2}"
 BUILD_NUMBER="${GAWP_BUILD_NUMBER-1}"
 
 # The app identity signs the bundle; the installer identity signs the package.
