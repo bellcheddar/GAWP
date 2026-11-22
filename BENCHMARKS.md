@@ -15238,3 +15238,65 @@ success lines came after the call rather than inside the condition. A claim
 about what a remote system answered belongs behind the same test as the
 request. It now says plainly: every local check passed, Apple was not
 contacted, the package is not validated and not delivered.
+
+## A green notification over a red run, and four words instead of a cause
+
+Two defects in one failure, neither of them in the thing that was changed.
+
+The change was trivial: the default version in `bundle.sh` and `appstore.sh`
+moved from `0.1` to `1.2`. CI was run to confirm nothing broke, as
+`./scripts/ci.sh > log 2>&1; echo "ci=$?"`.
+
+**The notification said exit code 0.** The shell's status was the `echo`'s, not
+CI's. `ci=1` was sitting in the output the whole time, one line above the
+harness's own "[exited with code 0]". This is the same mistake as reading `$?`
+after a pipe, which this file already records twice, in a new costume: any
+command appended after the one being measured becomes the thing measured. The
+run was red and the only automatic signal said green. Nothing downstream would
+have caught it, because the next thing to consult would have been the
+notification.
+
+**Then the failure itself said `error: ad-hoc signing failed` and nothing
+else**, under a comment reading "ERRORS ARE NOT SWALLOWED. This read `codesign
+… 2>/dev/null` and carried on". The line below that comment still ended in
+`2>/dev/null`. The comment described the fix; the code was the bug. The reason
+had to be recovered by typing the codesign command out by hand:
+
+```
+build/GAWP.app: resource fork, Finder information, or similar detritus not allowed
+```
+
+iCloud stamps `com.apple.FinderInfo` and `com.apple.fileprovider.fpfs#P` on
+anything inside `Documents`, and codesign refuses a bundle carrying them. The
+real-identity path already knew this and signs a staging copy outside the
+synced tree. The ad-hoc path signs in place and did not clear them.
+
+**It is a race, and that is why it survived a whole session.** The identical
+command succeeded by hand about an hour before CI tripped on it. A race
+reproduced only by waiting is a race nobody tests, so the stamp is now applied
+deliberately in CI before the build. The first version of that test stamped an
+all-zero `FinderInfo`, which macOS **drops rather than stores**: the test
+passed while proving nothing. It now stamps a non-zero value and asserts a
+positive control first, that the stamp really does break `codesign`, because
+otherwise a later macOS that tolerates the stamp would turn the test green for
+the wrong reason.
+
+The version default was never implicated. Changing it was what caused CI to be
+run at all.
+
+**Lessons.**
+
+Never append anything after the command whose exit status matters. Not an
+`echo`, not a `tail`, not a pipe. The measurement instrument has to be the
+last thing in the line, or it is measuring itself.
+
+A comment claiming a defect was fixed is not evidence that it was. Three of
+this project's comments now describe a fix the code does not implement, and
+each read as reassurance on the way past. Grep for the mechanism, not the
+prose: `2>/dev/null` next to a line that reports a failure is worth looking at
+every time.
+
+And when a guard's failure path cannot be reached from outside, it cannot be
+shown to work. `GAWP_ENTITLEMENTS` is now overridable for exactly the reason
+`GAWP_APPSTORE_ENTITLEMENTS` already was: CI points it at a malformed file and
+asserts codesign's own words appear in the output.

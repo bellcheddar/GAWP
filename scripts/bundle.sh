@@ -222,7 +222,11 @@ xattr -cr "$APP" 2>/dev/null || true
 # build needs. A Developer ID or App Store identity requires an Apple
 # Developer account, which is Marc's to set up — see BUILD.md §6 condition 5.
 IDENTITY="${GAWP_SIGN_IDENTITY:--}"
-ENT="resources/GAWP.entitlements"
+# Overridable so the ad-hoc signing failure below can be TESTED by pointing it
+# at a malformed file. `appstore.sh` does the same with the same reasoning: a
+# guard whose failure path cannot be reached from outside is a guard nobody has
+# run, and this one printed four words and threw away codesign's reason.
+ENT="${GAWP_ENTITLEMENTS-resources/GAWP.entitlements}"
 
 # A SIGNED SANDBOXED APP MUST BE LAUNCHED THROUGH LaunchServices.
 #
@@ -303,14 +307,36 @@ if [ "$IDENTITY" != "-" ]; then
   rm -rf "$STAGE"
 fi
 
-# ERRORS ARE NOT SWALLOWED. This read `codesign … 2>/dev/null` and carried on,
-# so a failed signature produced an UNSIGNED app and no message — the silent
-# failure this project refuses, in the step whose whole job is to make the
-# app trustworthy.
+# ERRORS ARE NOT SWALLOWED, AND THIS TIME THE CODE AGREES WITH THE COMMENT.
+#
+# The comment said errors are not swallowed. The line below it ended in
+# `2>/dev/null`, so a failure printed "error: ad-hoc signing failed" and
+# nothing else, which is four words and no cause. CI hit it on 2026-11-22 and
+# the reason had to be recovered by running codesign by hand.
+#
+# TWO SEPARATE DEFECTS, both fixed here:
+#
+# 1. The cause. iCloud stamps `com.apple.FinderInfo` and
+#    `com.apple.fileprovider.fpfs#P` on anything inside Documents, and
+#    codesign refuses a bundle carrying them: "resource fork, Finder
+#    information, or similar detritus not allowed". The real-identity path
+#    above dodges this by signing a staging copy outside the synced tree.
+#    This path signs in place, so it has to clear them first. It is a RACE:
+#    the same command succeeded by hand an hour before CI failed on it, which
+#    is why it went unnoticed.
+# 2. The message. codesign's stderr is captured and printed, indented, rather
+#    than discarded.
 if [ "$IDENTITY" = "-" ]; then
-  codesign --force --options runtime --entitlements "$ENT" \
-           --sign "$IDENTITY" "$APP" 2>/dev/null || {
-    echo "error: ad-hoc signing failed" >&2; exit 1; }
+  xattr -cr "$APP" 2>/dev/null || true
+  sign_log="${TMPDIR:-/tmp}/gawp-adhoc-sign.$$.log"
+  if ! codesign --force --options runtime --entitlements "$ENT" \
+                --sign "$IDENTITY" "$APP" > "$sign_log" 2>&1; then
+    echo "error: ad-hoc signing failed" >&2
+    sed 's/^/       /' "$sign_log" >&2
+    rm -f "$sign_log"
+    exit 1
+  fi
+  rm -f "$sign_log"
 fi
 # A FAILED VERIFICATION IS AN ERROR, NOT A NOTE.
 #

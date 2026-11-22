@@ -168,6 +168,57 @@ echo "      release build collected"
 
 echo "── bundle ──"; ./scripts/bundle.sh "$@"
 
+# SIGNING SURVIVES THE iCloud STAMPS, AND SAYS WHY WHEN IT DOES NOT.
+#
+# 2026-11-22: CI failed here with "error: ad-hoc signing failed" and no cause,
+# because the line ended in `2>/dev/null`. The cause was
+# `com.apple.FinderInfo` and `com.apple.fileprovider.fpfs#P`, which iCloud
+# puts on anything inside Documents and which codesign refuses as "resource
+# fork, Finder information, or similar detritus". The real-identity path signs
+# a staging copy outside the tree; the ad-hoc path signs in place.
+#
+# It is a RACE, which is why it survived a session: the same command succeeded
+# by hand an hour before CI tripped on it. A race that is reproduced only by
+# waiting is a race nobody tests, so the stamp is applied deliberately here.
+# An all-zero FinderInfo is DROPPED rather than stored, so the value below is
+# non-zero: the first version of this test stamped zeros, proved nothing, and
+# passed.
+stamp="54455854 74747874 00000000 00000000 00000000 00000000 00000000 00000000"
+xattr -wx com.apple.FinderInfo "$stamp" build/GAWP.app
+# Positive control: the stamp must really break signing, or the test below
+# passes for no reason.
+if codesign --force --options runtime --entitlements resources/GAWP.entitlements \
+            --sign - build/GAWP.app >/dev/null 2>&1; then
+  echo "bundle    THE STAMP NO LONGER BREAKS SIGNING, so the test below" >&2
+  echo "          proves nothing. Re-derive it before trusting this stage." >&2
+  exit 1
+fi
+xattr -wx com.apple.FinderInfo "$stamp" build/GAWP.app
+if ! ./scripts/bundle.sh "$@" > "${TMPDIR:-/tmp}/gawp-ci-stamp.log" 2>&1; then
+  echo "bundle    A STAMPED BUNDLE BROKE THE BUILD:" >&2
+  tail -10 "${TMPDIR:-/tmp}/gawp-ci-stamp.log" >&2; exit 1
+fi
+# And the failure path names codesign's own reason rather than four words.
+ent_bad="${TMPDIR:-/tmp}/gawp-ci-bad.entitlements"
+printf 'not a plist at all\n' > "$ent_bad"
+if GAWP_ENTITLEMENTS="$ent_bad" ./scripts/bundle.sh "$@" \
+     > "${TMPDIR:-/tmp}/gawp-ci-ent.log" 2>&1; then
+  echo "bundle    A MALFORMED ENTITLEMENTS FILE WAS ACCEPTED" >&2
+  rm -f "$ent_bad"; exit 1
+fi
+if ! grep -q "entitlement blob" "${TMPDIR:-/tmp}/gawp-ci-ent.log"; then
+  echo "bundle    the signing failure did not report codesign's reason:" >&2
+  tail -5 "${TMPDIR:-/tmp}/gawp-ci-ent.log" >&2
+  rm -f "$ent_bad"; exit 1
+fi
+rm -f "$ent_bad"
+# Leave a correctly signed default bundle for every stage after this one.
+./scripts/bundle.sh "$@" > "${TMPDIR:-/tmp}/gawp-ci-stamp.log" 2>&1 || {
+  echo "bundle    the restore build failed, so later stages would run" >&2
+  echo "          against the malformed-entitlements bundle:" >&2
+  tail -10 "${TMPDIR:-/tmp}/gawp-ci-stamp.log" >&2; exit 1; }
+echo "bundle    signs through the iCloud stamps, names codesign's reason on failure"
+
 # THE APP STORE BUILD NUMBER IS SETTABLE, AND A BAD ONE IS REFUSED.
 #
 # `CFBundleVersion` was hard-coded to 1. That uploads exactly once: App Store
