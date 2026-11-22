@@ -322,3 +322,65 @@ public struct MapReader {
             sigma: sigma, spaceGroup: ispg)
     }
 }
+
+/// **Opening a map file, for both binaries.**
+///
+/// `MapReader` reads CCP4/MRC and `StructureFactors.transform` turns MTZ
+/// reflections into a `VolumeMap`, and the function that chose between them
+/// lived inside `gawp-cli` and nowhere else. `SceneRenderer.build` has taken
+/// a `map:` parameter since Phase 4, so the app could have shown density all
+/// along: it simply had no way to open one, and the rail's `map` tool emitted
+/// `show the map` with nothing to show.
+public enum MapFile {
+    /// Extensions this opens, for the open panel and the document types.
+    public static let readableExtensions = ["ccp4", "map", "mrc", "mtz"]
+
+    public static func canRead(_ url: URL) -> Bool {
+        readableExtensions.contains(url.pathExtension.lowercased())
+    }
+
+    /// Reads a map, returning it with a sentence describing what was done.
+    ///
+    /// The sentence is not decoration. An MTZ is not a map: it is structure
+    /// factors, and turning it into one involves a column pairing and an FFT
+    /// on a grid somebody chose. A density figure whose provenance is "it
+    /// appeared" is the kind of figure this project exists to refuse.
+    ///
+    /// `grid` is the sampling along *a*; the other two follow the cell so
+    /// voxels stay roughly cubic. 24 is enough to see a contour and cheap
+    /// enough to run while someone waits — `StructureFactors` refuses a
+    /// transform whose term count would take minutes rather than silently
+    /// choosing a coarser grid.
+    public static func read(contentsOf url: URL, kind: MapKind = .twoFoFc,
+                            grid: Int = 24, sharpenB: Float = 0)
+        throws -> (map: VolumeMap, note: String) {
+        guard url.pathExtension.lowercased() == "mtz" else {
+            let v = try MapReader().read(contentsOf: url)
+            return (v, "\(url.lastPathComponent) · "
+                       + "\(v.columns)×\(v.rows)×\(v.sections) grid")
+        }
+        let data = try Data(contentsOf: url)
+        let mtz = try MTZReader().read(data)
+        let pairing = try MTZColumnDetector.detect(in: mtz, wanting: kind)
+        let rows = try MTZReader().reflections(
+            data, columns: mtz.columns.count, count: mtz.reflectionCount)
+        let reflections = StructureFactors.reflections(
+            from: rows, columns: mtz.columns, pairing: pairing)
+        let sampling = (x: grid,
+                        y: max(4, Int(Float(grid) * mtz.cellLengths.b
+                                      / mtz.cellLengths.a)),
+                        z: max(4, Int(Float(grid) * mtz.cellLengths.c
+                                      / mtz.cellLengths.a)))
+        let map = try StructureFactors.transform(
+            reflections: reflections, cell: mtz.cellLengths,
+            sampling: sampling, spaceGroup: mtz.spaceGroupNumber,
+            sharpenB: sharpenB)
+        let note = pairing.describe(resolution: mtz.resolutionRange.high,
+                                    gridSpacing: nil)
+            + " · FFT \(sampling.x)×\(sampling.y)×\(sampling.z) from "
+            + "\(reflections.count) reflections"
+            + (sharpenB != 0 ? " · sharpened \(sharpenB) Å²" : "")
+            + "   [frozen]"
+        return (map, note)
+    }
+}

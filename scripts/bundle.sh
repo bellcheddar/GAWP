@@ -113,6 +113,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
       <key>LSHandlerRank</key><string>Owner</string>
       <key>CFBundleTypeExtensions</key><array><string>gawp</string></array>
     </dict>
+    <!-- DENSITY MAPS. Declared only now that `MapFile` can read them:
+         claiming a type the app cannot honour is a false statement made to
+         the operating system, which is the defect the structure types
+         already carried once. `Alternate` rather than `Owner` because
+         CCP4 and the rest are shared formats and GAWP does not own them. -->
+    <dict>
+      <key>CFBundleTypeName</key><string>Density map</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>CFBundleTypeExtensions</key>
+      <array><string>ccp4</string><string>map</string><string>mrc</string><string>mtz</string></array>
+    </dict>
   </array>
 </dict>
 </plist>

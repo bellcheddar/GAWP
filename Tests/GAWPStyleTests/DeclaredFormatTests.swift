@@ -69,7 +69,12 @@ struct DeclaredFormatTests {
         // here. A second copy of the formats is precisely the drift this
         // suite exists to catch, and writing one inside the test that catches
         // drift would be the joke version of the bug.
+        //
+        // TWO readable sets since 2026-11-22: the app opens density maps as
+        // well as structures, and `MapFile.readableExtensions` is the second
+        // one. Still no list restated here — both come from the readers.
         let readable = Set(StructureFile.readableExtensions)
+            .union(MapFile.readableExtensions)
         let unsupported = declared.map { $0.lowercased() }.filter {
             // `gawp` is the grammar's own script format, not a structure.
             $0 != "gawp" && !readable.contains($0)

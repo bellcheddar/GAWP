@@ -315,12 +315,15 @@ struct GAWPApp: App {
         // CIF. Not `.pdb`: there is no legacy-PDB reader in GAWP, and
         // offering the extension in the panel would be the Info.plist's
         // false claim repeated at the one moment the user is choosing.
-        panel.allowedContentTypes = [.init(filenameExtension: "cif"),
-                                     .init(filenameExtension: "bcif"),
-                                     .init(filenameExtension: "mmcif")]
-            .compactMap { $0 }
+        // STRUCTURES AND MAPS. The panel offered structures only, which was
+        // honest while the app could not open a map and became a false claim
+        // the moment it could — the same shape as the Info.plist declaring
+        // `.cif` before any handler existed.
+        panel.allowedContentTypes =
+            (["cif", "bcif", "mmcif"] + MapFile.readableExtensions)
+            .compactMap { UTType(filenameExtension: $0) }
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a structure to open"
+        panel.message = "Choose a structure or a map to open"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         FileRequests.shared.toOpen = url
     }
@@ -640,6 +643,7 @@ struct ShellView: View {
                                             selectionDetail = detail
                                         },
                                         tool: toolMode,
+                                        map: volumeMap,
                                         onMeasurePending: { pendingMeasurement = $0 },
                                         colourVision: requests.colourVision)
                     case .script:
@@ -826,6 +830,8 @@ struct ShellView: View {
     @State private var selectionSubject: String?
     @State private var selectionDetail: String?
     @State private var pendingMeasurement: String?
+    /// The density map, opened like a structure and passed to the canvas.
+    @State private var volumeMap: VolumeMap?
 
     /// **A tool click is a way of typing, not a way around typing.**
     ///
@@ -1225,6 +1231,17 @@ struct ShellView: View {
     /// had never done.
     private func open(_ url: URL) {
         defer { requests.toOpen = nil }
+        // **A MAP IS A FILE THE APP CAN OPEN NOW.**
+        //
+        // `MapFile` reads CCP4/MRC directly and turns an MTZ's structure
+        // factors into a map through an FFT, and it reports what it did:
+        // an MTZ is not a map, it is reflections plus a column pairing plus
+        // a grid somebody chose, and a density figure whose provenance is
+        // "it appeared" is the kind this project refuses.
+        if MapFile.canRead(url) {
+            openMap(at: url)
+            return
+        }
         guard url.pathExtension.lowercased() == "gawp" else {
             utterance = "load \"\(url.path)\""
             compile()
@@ -1243,6 +1260,26 @@ struct ShellView: View {
     /// then submitted one at a time so each becomes a card: §3's panel is
     /// the script, and a file that arrived without passing through the
     /// command layer would be state with no lines behind it.
+    /// Opens a density map and rebuilds the scene with it.
+    private func openMap(at url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let (map, how) = try MapFile.read(contentsOf: url)
+            volumeMap = map
+            note("Map: \(how)")
+            // §1: the figure says what it is showing. `show the map` is the
+            // statement the rail's map tool already emits, and it now has
+            // something to show. Submitting it also rebuilds the scene, so
+            // the map cannot sit in the app while the picture carries on
+            // without it — this project's commonest defect, in the feature
+            // that was most thoroughly missing.
+            submit("show the map")
+        } catch {
+            note("\(url.lastPathComponent) could not be read as a map: \(error)")
+        }
+    }
+
     private func openScript(at url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -1975,6 +2012,8 @@ struct CanvasWorkspace: View {
     /// button's own highlight colour, so clicking `lasso` highlighted the
     /// lasso button and changed nothing else.
     var tool: Shell.Tool = .select
+    /// The density map the shell opened, if any.
+    var map: VolumeMap?
     /// Reports a half-finished measurement upward, so the context bar can
     /// say so. A tool that silently waits for a second click is
     /// indistinguishable from one that ignored the first.
@@ -2053,6 +2092,18 @@ struct CanvasWorkspace: View {
         /// dropped the rest, so the app could not have written a PDF even
         /// with a writer in front of it.
         var scene: SceneGPUState?
+        /// **The density map, if one has been opened.**
+        ///
+        /// `SceneRenderer.build` has taken a `map:` parameter since Phase 4
+        /// and the app passed nil, so the rail's `map` tool emitted `show the
+        /// map` with nothing to show and the whole crystallographic half of
+        /// the language was inert. Opening one was the only missing piece.
+        var map: VolumeMap?
+
+        func apply(_ state: SceneState, to s: Structure, map: VolumeMap?) {
+            self.map = map
+            apply(state, to: s)
+        }
 
         /// The user is interacting: tier A at 0.7×.
         func beginInteraction() {
@@ -2236,6 +2287,7 @@ struct CanvasWorkspace: View {
             notices.removeAll()
             guard let built = try? SceneRenderer.build(
                 scene: state, structure: s, device: renderer.device,
+                map: map,
                 notify: { [weak self] line in self?.notices.append(line) })
             else { return }
             scene = built
@@ -2602,7 +2654,7 @@ struct CanvasWorkspace: View {
     static func write(_ frame: ImpostorRenderer.Frame, legend: Legend?,
                       script: [String], preset: JournalPreset,
                       container: RasterExport.Container, to url: URL)
-        -> (inked: Int, edged: Int) {
+        -> (inked: Int, edged: Int, illegiblePoints: Double?) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let dpi = preset.minimumDPI
@@ -2632,6 +2684,7 @@ struct CanvasWorkspace: View {
                 .compactMap { $0.operands.first }
         }.flatMap { $0 })
         var inked = 0, edged = 0
+        var illegiblePoints: Double?
         if decorations.contains("hatching") {
             inked = HatchPass.apply(to: &pixels, depth: frame.depth,
                                     width: frame.width, height: frame.height,
@@ -2642,6 +2695,21 @@ struct CanvasWorkspace: View {
                                       width: frame.width, height: frame.height)
         }
         if let legend, !legend.entries.isEmpty {
+            // **AND IS THE TYPE ACTUALLY READABLE AT THAT SIZE?**
+            //
+            // `TypeLegibility` has answered this for `gawp-cli` since Phase 4
+            // and was referenced by nothing in the app, so the app would
+            // write a figure whose legend is below the 5 pt floor and say
+            // nothing. That is the most expensive silent failure this
+            // exporter can produce: the author finds out at proof stage, or
+            // a referee does.
+            //
+            // Checked here rather than refused: the user asked for a figure
+            // and gets one. What they also get is the sentence.
+            let legibility = TypeLegibility(
+                labelPoints: 7, preset: preset,
+                composedWidthMillimetres: Double(preset.widthMillimetres))
+            illegiblePoints = legibility.isLegible ? nil : legibility.finalPoints
             // 7 pt, the figure's own minimum — the same number the CLI
             // passes, because a legend below the legibility floor is a scale
             // a reader cannot read.
@@ -2668,7 +2736,7 @@ struct CanvasWorkspace: View {
                 ? record : nil,
             container: container,
             to: url.path)
-        return (inked, edged)
+        return (inked, edged, illegiblePoints)
     }
 
     var body: some View {
@@ -2926,6 +2994,17 @@ struct CanvasWorkspace: View {
                     // live path never reads its depth buffer back, so the
                     // viewport cannot show them and a user comparing the two
                     // deserves to know why they differ.
+                    // THE LEGIBILITY WARNING COMES FIRST, because it is the
+                    // one that costs money to ignore.
+                    if let pt = pen.illegiblePoints {
+                        onExportRefused(String(
+                            format: "The legend prints at %.1f pt in this "
+                            + "preset, below the %.1f pt floor a reader can "
+                            + "resolve. The figure was written; its labels "
+                            + "will not be readable at %@ width.",
+                            pt, TypeLegibility.minimumPoints,
+                            asked.preset.rawValue))
+                    }
                     if pen.inked > 0 || pen.edged > 0 {
                         onExportRefused(
                             "Pen passes applied to the exported figure: "
@@ -3092,7 +3171,7 @@ struct CanvasWorkspace: View {
             .onChange(of: structure.map(\.id) ?? "") { _, _ in
                 if let structure {
                     engine.show(structure)
-                    engine.apply(sceneState, to: structure)
+                    engine.apply(sceneState, to: structure, map: map)
                     onRendererNotice(engine.drainNotices())
                     // The scene changed, so what was accumulated is of a
                     // different molecule.
@@ -3105,7 +3184,7 @@ struct CanvasWorkspace: View {
             // than the live state.
             .onChange(of: sceneState.script.count) { _, _ in
                 if let structure {
-                    engine.apply(sceneState, to: structure)
+                    engine.apply(sceneState, to: structure, map: map)
                     onRendererNotice(engine.drainNotices())
                     engine.accumulation?.reset()
                 }
@@ -3115,7 +3194,7 @@ struct CanvasWorkspace: View {
                     engine.stress(atoms: n)
                 } else if let structure {
                     engine.show(structure)
-                    engine.apply(sceneState, to: structure)
+                    engine.apply(sceneState, to: structure, map: map)
                     onRendererNotice(engine.drainNotices())
                 }
             }

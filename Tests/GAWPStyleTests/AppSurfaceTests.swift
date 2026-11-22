@@ -1453,9 +1453,16 @@ struct ViewportLoadTests {
                 "the app frames on a radius rather than on what it covers")
         // On LOAD and not on every statement: re-orienting inside `apply`
         // would undo an orbit the user had just made by hand.
+        //
+        // EVERY `apply`, not the first one. A second overload arrived on
+        // 2026-11-22 when the density map had to travel with the scene, and
+        // asserting "there is exactly one" would have meant deleting the
+        // check or weakening it. What matters is that NONE of them
+        // re-orients, which is what this now says.
         let applyBody = src.components(separatedBy: "func apply(_ state:")
-        #expect(applyBody.count == 2, "`apply` is no longer where it was")
-        let reorients = applyBody[1].prefix(2000).contains("camera.orient(")
+        #expect(applyBody.count >= 2, "`apply` is no longer where it was")
+        let reorients = applyBody.dropFirst()
+            .contains { $0.prefix(2000).contains("camera.orient(") }
         let why = "`apply` re-orients, which snaps the camera back on "
                 + "every statement the user types"
         #expect(!reorients, "\(why)")
@@ -2267,5 +2274,100 @@ struct ProvenanceLineTests {
     func methodFirst() throws {
         let line = ContextBar.provenance(try Self.structure("1ubq.cif"))
         #expect(line.hasPrefix("X-ray"), "line: \(line)")
+    }
+}
+
+/// **Would anyone be able to read this figure's labels?**
+///
+/// `TypeLegibility` has answered that for `gawp-cli` since Phase 4 and was
+/// referenced by nothing in the app, so the app would write a figure whose
+/// legend prints below the 5 pt floor and say nothing about it. That is the
+/// most expensive silent failure an exporter can produce: the author finds
+/// out at proof stage, or a referee does.
+@Suite("the export says when its type is too small")
+struct LegibilityWiringTests {
+    @Test("the app runs the check and reports it")
+    func appChecksLegibility() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("TypeLegibility("),
+                "the app exports without checking whether its type is readable")
+        #expect(src.contains("below the %.1f pt floor"),
+                "an illegible figure is written silently")
+        #expect(src.contains("illegiblePoints"),
+                "the check's result never reaches the caller")
+    }
+
+    /// THE CHECK ITSELF, on the two cases that matter. A poster is wide, so
+    /// 7 pt composed into it survives; a Nature single column is 89 mm and
+    /// the same type shrinks.
+    @Test("a wide preset keeps type legible and a narrow one may not")
+    func scaleChangesLegibility() {
+        let poster = TypeLegibility(labelPoints: 7, preset: .poster,
+                                    composedWidthMillimetres: 841)
+        #expect(poster.isLegible,
+                "7 pt at poster width read as illegible: \(poster.finalPoints) pt")
+        // Composed at poster width and then printed into a Nature column:
+        // the same marks, scaled down by the ratio of the widths.
+        let squeezed = TypeLegibility(labelPoints: 7, preset: .natureSingle,
+                                      composedWidthMillimetres: 841)
+        #expect(!squeezed.isLegible,
+                "type composed at 841 mm and printed at 89 mm read as legible: \(squeezed.finalPoints) pt")
+    }
+
+    /// NEGATIVE CONTROL: a figure composed at its own preset's width is not
+    /// scaled at all, so it must pass. Without this the test above passes for
+    /// a checker that calls everything illegible.
+    @Test("type composed at the preset's own width passes")
+    func noScaleNoProblem() {
+        let honest = TypeLegibility(labelPoints: 7, preset: .natureSingle,
+                                    composedWidthMillimetres: 89)
+        #expect(honest.isLegible,
+                "7 pt at its own composed width read as illegible: \(honest.finalPoints) pt")
+    }
+}
+
+/// **The app can open a density map.**
+///
+/// The largest single gap in the first audit: `SceneRenderer.build` has taken
+/// a `map:` parameter since Phase 4 and the app passed nil, so the rail's
+/// `map` tool emitted `show the map` with nothing to show. The readers all
+/// existed; what did not was a way to open one.
+@Suite("maps reach the app")
+struct MapWiringTests {
+    @Test("the app opens maps and passes them to the scene")
+    func mapsAreWired() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("MapFile.canRead(url)"),
+                "opening a file never considers that it might be a map")
+        #expect(src.contains("MapFile.read(contentsOf: url)"),
+                "nothing reads a map")
+        #expect(src.contains("map: map"),
+                "the map never reaches SceneRenderer.build")
+        // AND EVERY REBUILD CARRIES IT, or the map sits in the app while the
+        // picture carries on without it.
+        #expect(!src.contains("engine.apply(sceneState, to: structure)"),
+                "a rebuild drops the map")
+        #expect(src.contains("engine.apply(sceneState, to: structure, map: map)"),
+                "rebuilds do not carry the map")
+    }
+
+    /// A TYPE IS ONLY DECLARED ONCE IT CAN BE HONOURED. The Info.plist
+    /// claimed `.cif` before any handler existed, which is a false statement
+    /// made to the operating system; the map types are declared now and not
+    /// before.
+    @Test("the bundle declares map types and the panel offers them")
+    func mapTypesDeclared() throws {
+        let script = try AppSurfaceTests.code(at: "scripts/bundle.sh")
+        #expect(script.contains("Density map"),
+                "the bundle does not declare the map types it can open")
+        for ext in ["ccp4", "mrc", "mtz"] {
+            #expect(script.contains("<string>\(ext)</string>"),
+                    "\(ext) is not declared")
+        }
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("MapFile.readableExtensions"),
+                "the open panel does not offer maps")
+        #expect(src.contains("a structure or a map to open"),
+                "the panel still says structures only")
     }
 }
