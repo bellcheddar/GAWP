@@ -699,3 +699,46 @@ ad-hoc identity before a real certificate exists.
 
 Blocked and waiting: everything in the four numbered steps, the screenshots,
 and the record itself.
+
+---
+
+## 2026-11-22: the package is `1.0 (1)`, and the fields are written down
+
+The store package was rebuilt as `1.0 (1)` and verified by reading the
+artefact, not the script's success message:
+
+```
+CFBundleShortVersionString  1.0
+CFBundleVersion             1
+CFBundleIdentifier          com.mdeller.gawp
+ITSAppUsesNonExemptEncryption  false
+app        Apple Distribution: Marc Deller (SYNV8TWB5Z) -> WWDR -> Apple Root CA
+package    3rd Party Mac Developer Installer: Marc Deller (SYNV8TWB5Z)
+entitle    com.apple.application-identifier = SYNV8TWB5Z.com.mdeller.gawp
+profile    Contents/embedded.provisionprofile, 12202 bytes
+```
+
+**Why 1.0 rather than 0.1.** The version string in the App Store Connect
+record and `CFBundleShortVersionString` in the build must be equal, or the
+build does not appear under that version. The record is being created as `1.0`,
+so the package had to be `1.0` too. Rebuilding costs a minute; discovering the
+mismatch costs a processing cycle and a wasted build number, because build
+numbers cannot be reused within a version.
+
+`./scripts/upload.sh --dry-run build/dist/GAWP-1.0-1.pkg` passes every local
+check against this package, which it had never seen.
+
+The superseded `GAWP-0.1-1.pkg` was deleted. A submittable-looking package
+with the wrong version in a directory is the exact failure `appstore.sh`'s
+header warns about, and it was regenerable in one command.
+
+One reading that looks alarming and is not: `pkgutil --check-signature` says
+*"signed by a developer certificate issued by Apple (Development)"* for a Mac
+App Store installer certificate, because its only two categories are Developer
+ID and everything else. The certificate it then names is the right one.
+
+`APPSTORE.md` now carries the record's fields arranged by the screen that asks
+for them, with a table of what each field gates: uploading a build needs the
+record and nothing else, internal TestFlight needs no review, and only
+external testing or a public listing need the privacy policy URL, support URL
+and screenshots that do not exist yet.

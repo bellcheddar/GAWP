@@ -33,7 +33,7 @@ refused here instead of there.
 | **Copyright** | `2026 Marc Deller` |
 | **Platform** | macOS only |
 | **Minimum macOS** | 14.0 |
-| **Version** | `1.0` for a public listing; the build says `0.1` today |
+| **Version** | `1.0`, and the package on disk is `1.0 (1)` as of 2026-11-22 |
 | **Build** | set with `GAWP_BUILD_NUMBER`, start at `1` and never reuse |
 
 On the name: `GAWP` is four characters and quite likely taken. The longer form
@@ -435,8 +435,67 @@ is by Transporter or by API key.
 Steps 1 to 4 are mine and are **not** blocked by the gate: they can be written
 and dry-run against the ad-hoc identity before a real certificate exists.
 
-Step 5 needs two things that are now separable. The key exists, so
-authentication is no longer the question. What is missing is an app record,
-which only the web UI can create, and an Apple Distribution certificate whose
-private key is on this machine. Neither is guesswork: both are single steps
-listed in `GATE_OPEN.md`.
+Step 5 needed two things. Both are now one. The key exists and the
+certificates are issued against keys this machine holds, so authentication and
+signing are settled. **The app record is all that is left**, and only the web
+UI can create it. `scripts/upload.sh` does steps 1 to 5 and refuses, by name,
+six ways of being wrong before a byte leaves.
+
+---
+
+## The app record, field by field, 2026-11-22
+
+Creation order, as App Store Connect asks. Everything here is already decided
+above; this is the same data arranged by screen so it can be typed once.
+
+**Apps → + → New App**
+
+| Field | Value |
+|---|---|
+| Platforms | macOS only |
+| Name | `GAWP: Protein Figures` |
+| Primary Language | English (U.K.) |
+| Bundle ID | `com.mdeller.gawp` (App ID `32378H2B4G`) |
+| SKU | `GAWP-MACOS-001` |
+| User Access | Full Access |
+
+The bundle ID cannot be changed after this screen.
+
+**App Information**
+
+| Field | Value |
+|---|---|
+| Subtitle | `Figures you can regenerate` |
+| Primary / Secondary Category | Graphics & Design / Education |
+| Content Rights | does not contain third-party content |
+| Age Rating | None to every question, giving 4+ |
+| Licence Agreement | Apple's standard EULA |
+
+Apple's standard EULA, not a custom one, because this repository has no
+`LICENSE` file and inventing licence terms is not a decision a build script
+gets to make.
+
+**Pricing and Availability**: Free, all countries, Mac App Store ticked.
+
+**The `1.0` version page**: version `1.0`, copyright `2026 Marc Deller`.
+
+### What each field actually gates
+
+This is the distinction worth keeping, because it is the difference between
+testing this week and testing after a round of writing:
+
+| | needs |
+|---|---|
+| Uploading a build | the app record, nothing else |
+| Internal TestFlight (up to 100 of your own devices) | the record and a processed build, **no review** |
+| External TestFlight | beta review, privacy policy URL, description |
+| Public release | all of the above plus screenshots, support URL, App Privacy |
+
+So Description, Keywords, Screenshots, Support URL, Privacy Policy URL and the
+App Privacy questionnaire are deliberately left empty at this stage. Two of
+them cannot be filled honestly yet: the privacy policy and support URLs do not
+exist as URLs, only as draft text in this file.
+
+**Contact Information** under App Review is Marc's to enter. A phone number and
+an email address are personal data and do not go into an outbound form from
+here.
