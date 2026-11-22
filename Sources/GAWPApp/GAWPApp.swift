@@ -57,6 +57,15 @@ final class FileRequests: ObservableObject {
     /// Which dichromacy the viewport simulates, if any. Lives here with the
     /// other menu-driven state; it is a lens, not part of the figure.
     @Published var colourVision: ColourVision?
+    /// **Which palette to draw the chrome in, or `nil` to follow macOS.**
+    ///
+    /// §7.2 builds two palettes independently and selects between them,
+    /// which was implemented — against `@Environment(\.colorScheme)` alone.
+    /// Both palettes were therefore complete and only one of them was
+    /// reachable, by changing the appearance of the user's whole Mac. A
+    /// preference that exists in the model and has no control is the same
+    /// not-wired defect as the rest of v1.2, wearing a smaller hat.
+    @Published var appearance: Theme.Appearance?
 }
 
 /// Receives files opened from the Finder, the Dock and `open(1)`.
@@ -250,6 +259,23 @@ struct GAWPApp: App {
             //
             // ~8% of men have red–green CVD, and the author cannot tell by
             // looking, because the colours look fine to them.
+            // APPEARANCE, IN THE VIEW MENU, where macOS users look for it.
+            //
+            // Both palettes were complete and only the system's choice could
+            // reach them. Three states rather than two: "System" has to be
+            // nameable, or a user who switches to Light can never get back to
+            // following their Mac without quitting.
+            CommandGroup(after: .toolbar) {
+                Divider()
+                Button("Appearance: System") {
+                    FileRequests.shared.appearance = nil
+                }
+                ForEach(Theme.Appearance.allCases, id: \.rawValue) { a in
+                    Button("Appearance: \(a.rawValue.capitalized)") {
+                        FileRequests.shared.appearance = a
+                    }
+                }
+            }
             CommandGroup(after: .toolbar) {
                 Divider()
                 Button("Normal Colour Vision") {
@@ -516,7 +542,10 @@ struct ShellView: View {
 
     private var theme: Theme {
         // §7.2: two palettes built independently, selected — never inverted.
-        Theme.of(colorScheme == .dark ? .dark : .light)
+        // The user's choice wins; `nil` follows macOS, which is the default
+        // and the only behaviour this had before.
+        Theme.of(preference: requests.appearance,
+                 system: colorScheme == .dark ? .dark : .light)
     }
 
     var body: some View {
@@ -598,7 +627,7 @@ struct ShellView: View {
                 CommandBar(utterance: $utterance, cards: cards, pending: pending,
                            workspace: workspace, theme: theme,
                            focused: $commandFocused,
-                           onCompile: compile, onRun: run)
+                           onCompile: submitLine, onRun: run)
             }
         }
         .background(swiftUIColour(theme.chromeGround))
@@ -1157,6 +1186,34 @@ struct ShellView: View {
         pending = CommandLayer.compile(utterance)
     }
 
+    /// **Return runs a line that needed no interpreting.**
+    ///
+    /// §6's contract is "the compiled canonical script echoed *before
+    /// anything runs*", and Return did exactly that: it compiled, showed the
+    /// echo, and waited for ⌘Return or a click on `Run`. The contract is
+    /// right when a MODEL normalised freeform English, because that is when
+    /// the user genuinely needs to see what their words became and to refuse
+    /// it before it touches the figure.
+    ///
+    /// It is friction with nothing behind it when the input was already
+    /// canonical English that parsed exactly — which is every `load 1ubq`
+    /// anyone will ever type. Marc's words were "loading a structure should
+    /// not require a separate run click", and he is right: there is nothing
+    /// to review.
+    ///
+    /// So the review step survives exactly where it earns its keep.
+    /// `authoredWith` is non-nil only when a model produced the canonical
+    /// form, and a `problem` means there is something to read rather than
+    /// something to run. Opening a file already behaved this way — `open(_:)`
+    /// compiles and runs — so this also removes a difference between two
+    /// routes that should feel the same.
+    private func submitLine() {
+        compile()
+        guard let echo = pending, echo.isRunnable,
+              echo.authoredWith == nil else { return }
+        run()
+    }
+
     /// RUN the echo the user has now seen. The one place the app changes the
     /// scene, so §1's invariant holds by construction rather than by care.
     private func run() {
@@ -1294,6 +1351,8 @@ struct CommandBar: View {
     let workspace: Workspace
     let theme: Theme
     @FocusState.Binding var focused: Bool
+    /// Return. Named for what the key means, not for one of the two things
+    /// it may do: see `submitLine` for why it sometimes runs.
     let onCompile: () -> Void
     let onRun: () -> Void
 
@@ -1343,6 +1402,7 @@ struct EchoView: View {
                     .font(.system(size: CGFloat(TypeScale.size(.body)),
                                   design: .monospaced))
                     .foregroundStyle(swiftUIColour(theme.text))
+                    .textSelection(.enabled)
             }
             if let problem = echo.problem {
                 // A question or a refusal is an ANSWER, not an error, and must
@@ -2617,6 +2677,18 @@ struct CardView: View {
                     .foregroundStyle(swiftUIColour(
                         card.enabled ? theme.text : theme.secondaryText))
                     .strikethrough(!card.enabled)
+                    // SELECTABLE. Every line in this app was a plain `Text`,
+                    // so a statement, a measurement, an error and a
+                    // provenance stamp were all things a user could read and
+                    // not copy. For an app whose entire claim is that the
+                    // figure is a text file someone else can re-run, a script
+                    // you cannot copy out is the claim failing at the last
+                    // step.
+                    //
+                    // On the `Text` and not on the window: `.textSelection`
+                    // makes text hit-testable, and the canvas overlays sit on
+                    // top of the viewport's drag gestures.
+                    .textSelection(.enabled)
                     .onTapGesture(count: 2, perform: onBeginEdit)
             }
 

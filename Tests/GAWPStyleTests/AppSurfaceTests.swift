@@ -1630,3 +1630,67 @@ struct AppTierTests {
         }
     }
 }
+
+/// **v1.2's first four wiring fixes, from Marc's review of TestFlight 1.2 (1).**
+///
+/// Each of these was a complete model with no route to it: both palettes
+/// built and only the system's choice able to pick one; a review step that
+/// fired for lines with nothing to review; and every line in the app a plain
+/// `Text` that could be read and not copied.
+@Suite("v1.2 — the app reaches what was already built")
+struct V12WiringTests {
+
+    /// THE RULE ITSELF, not the menu that drives it. This is why it moved out
+    /// of the view: `GAWPApp` is an executable target and no test bundle can
+    /// import it, so a rule kept there is a rule nothing checks.
+    @Test("a chosen appearance beats the system, and nil follows it")
+    func appearancePreference() {
+        #expect(Theme.of(preference: .light, system: .dark).appearance == .light,
+                "a Light preference did not win over a dark system")
+        #expect(Theme.of(preference: .dark, system: .light).appearance == .dark,
+                "a Dark preference did not win over a light system")
+        #expect(Theme.of(preference: nil, system: .dark).appearance == .dark,
+                "nil did not follow a dark system")
+        #expect(Theme.of(preference: nil, system: .light).appearance == .light,
+                "nil did not follow a light system")
+    }
+
+    /// RETURN RUNS A LINE THAT NEEDED NO INTERPRETING, and still does not run
+    /// one a model wrote. The condition is asserted against the echo model
+    /// here; the app's use of it is checked by source below.
+    @Test("a canonical line is runnable with no model behind it")
+    func canonicalLinesNeedNoReview() {
+        let echo = CommandLayer.compile("show the protein as cartoon")
+        #expect(echo.isRunnable, "a canonical statement did not compile runnable")
+        #expect(echo.authoredWith == nil,
+                "a canonical statement claimed a model wrote it: \(String(describing: echo.authoredWith))")
+    }
+
+    /// A line that cannot run must still not run on Return.
+    @Test("nonsense is not runnable")
+    func nonsenseIsNotRunnable() {
+        let echo = CommandLayer.compile("zzzz qqq")
+        #expect(!echo.isRunnable, "nonsense compiled as runnable")
+    }
+
+    @Test("the app wires Return, the appearance menu and text selection")
+    func theAppUsesThem() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // Return goes through `submitLine`, which runs only an unauthored,
+        // runnable echo.
+        #expect(src.contains("onCompile: submitLine"),
+                "Return still only compiles")
+        #expect(src.contains("echo.authoredWith == nil"),
+                "Return would run a line a model wrote, with nothing reviewed")
+        // The appearance menu drives the preference, and the view asks the
+        // shared rule rather than carrying its own.
+        #expect(src.contains("Theme.of(preference: requests.appearance"),
+                "the view selects a palette by itself again")
+        #expect(src.contains("Appearance: System"),
+                "there is no way back to following macOS")
+        // Statements and echo lines can be copied.
+        #expect(src.contains(".textSelection(.enabled)"),
+                "nothing in the app can be selected")
+    }
+}
+

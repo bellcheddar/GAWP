@@ -108,6 +108,23 @@ public struct Theme: Sendable, Equatable {
         appearance == .dark ? .dark : .light
     }
 
+    /// **The palette to draw, given what the user chose and what macOS says.**
+    ///
+    /// §7.2 builds two palettes independently and selects between them. That
+    /// was implemented against the system appearance ALONE, so one of the two
+    /// finished palettes could only be reached by changing the appearance of
+    /// the user's entire Mac. `nil` means follow the system, which is the
+    /// default and the behaviour that existed before; anything else is the
+    /// user overriding it.
+    ///
+    /// A function rather than a computed property on the view, because a rule
+    /// kept in `GAWPApp` cannot be tested: it is an executable target and no
+    /// test bundle can import it.
+    public static func of(preference: Appearance?,
+                          system: Appearance) -> Theme {
+        of(preference ?? system)
+    }
+
     public init(appearance: Appearance, viewportGround: Colour,
                 chromeGround: Colour, glass: Colour, chip: Colour,
                 border: Colour, text: Colour, secondaryText: Colour,
