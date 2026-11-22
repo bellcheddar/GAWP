@@ -684,15 +684,42 @@ struct ShellView: View {
                         }
                     }
                 }
+                // THE STATUS OVERLAY, over the figure rather than beside it.
+                //
+                // TOP-LEADING, and the corner matters. The first version put
+                // it bottom-leading, where it landed on top of the LEGEND —
+                // the precise complaint that started this work. The legend
+                // and the scale bar are figure CONTENT: they appear in the
+                // exported figure and own the bottom corners. The inspector
+                // holds the top-trailing one. Top-leading is the corner the
+                // structure badge vacated, and chrome belongs there.
+                .overlay(alignment: .topLeading) {
+                    StatusOverlay(cards: cards, pending: pending,
+                                  theme: theme, onRun: run,
+                                  completions: completions, onAccept: accept)
+                }
                 // §9: "a genome-browser-style track ribbon UNDER THE
                 // VIEWPORT, linked bidirectionally to the 3D view." Under the
                 // viewport and above the command layer, which §6 says never
                 // moves.
-                if let ribbon, workspace == .canvas {
-                    RibbonView(ribbon: ribbon, theme: theme,
-                               onGesture: handleRibbon,
-                               selected: selectedSpan)
+                // **THE RIBBON'S STRIP IS ALWAYS THERE.**
+                //
+                // It appeared with the structure and grew a row when an
+                // annotation added the `asserted` track, so the viewport
+                // shrank twice: once on load and again the first time anyone
+                // annotated anything. Marc, 2026-11-22: the viewer panel
+                // stays the same size. Four tracks is the most §9 can show
+                // from the coordinates alone, so four is the height.
+                Group {
+                    if let ribbon, workspace == .canvas {
+                        RibbonView(ribbon: ribbon, theme: theme,
+                                   onGesture: handleRibbon,
+                                   selected: selectedSpan)
+                    } else {
+                        Color.clear
+                    }
                 }
+                .frame(height: CGFloat(IconMetrics.gridUnit * 10))
                 CommandBar(utterance: $utterance, cards: cards, pending: pending,
                            workspace: workspace, theme: theme,
                            focused: $commandFocused,
@@ -851,18 +878,26 @@ struct ShellView: View {
             // what a viewport click already does; the other two are named in
             // §2's rail and have no gesture behind them yet, and a tool that
             // looks armed and is not is worse than one that says so.
+            // SAYS WHAT THE MODE DOES, now that both do something.
+            //
+            // These read "lasso: not built" and "measure: not built on the
+            // rail" until 2026-11-22, which was true and is no longer: both
+            // are wired to gestures. A message that was honest when written
+            // and is now false is worse than none, because a tester believes
+            // it and stops trying.
             switch tool {
             case .lasso:
-                structureName = "lasso: not built — click an atom to select, "
-                    + "or type a selection"
+                note("Lasso: drag a loop round the residues you want. It "
+                     + "writes a `select` line you could have typed.")
             case .measure:
                 // `between … and …`, NOT `from … to …`. The first version
                 // of this line told the user a form the grammar refuses, so
                 // the one place the app volunteers syntax was the one place
-                // it was wrong — and a tester following it would have
-                // concluded `measure` does not work.
-                structureName = "measure: not built on the rail — type "
-                    + "`measure the distance between … and …`"
+                // it was wrong.
+                note("Measure: click two residues. It writes "
+                     + "`measure the distance between … and …`.")
+            case .select:
+                note("Select: click a residue, or the background to clear.")
             default: break
             }
             return
@@ -922,9 +957,9 @@ struct ShellView: View {
         // round trip that ends in a 404 someone has to interpret.
         switch Accession.classify(accession) {
         case .failure(let why):
-            structureName = "\(accession): \(why)"
+            note("\(accession): \(why)")
         case .success(let a):
-            structureName = "\(a.normalised) is not on this Mac"
+            note("\(a.normalised) is not on this Mac; fetching it.")
             Task { await fetchStructure(a) }
         }
     }
@@ -947,7 +982,7 @@ struct ShellView: View {
             standingConsent: [.accession],
             allowedHosts: [manifest.host])
         guard let cache = Self.structureCache() else {
-            structureName = "no cache directory, so nothing can be fetched"
+            note("No cache directory, so nothing can be fetched.")
             return
         }
         let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
@@ -967,10 +1002,10 @@ struct ShellView: View {
         } catch {
             // THE AIR-GAP REFUSAL IS NOT A FAILURE, and must not read as one.
             if requests.airGapped {
-                structureName = "\(accession.normalised) needs the network, "
-                    + "and air-gap mode is on"
+                note("\(accession.normalised) needs the network, and "
+                     + "air-gap mode is on.")
             } else {
-                structureName = "\(accession.normalised) could not be fetched"
+                note("\(accession.normalised) could not be fetched.")
                 note("\(manifest.name) could not supply "
                      + "\(accession.normalised): \(error)")
             }
@@ -1003,7 +1038,7 @@ struct ShellView: View {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let structure = Self.readStructure(at: url) else {
-            structureName = "\(label) could not be read"
+            note("\(label) could not be read.")
             return
         }
         adopt(structure, named: url.deletingPathExtension()
@@ -1026,6 +1061,20 @@ struct ShellView: View {
     }
 
     private func adopt(_ structure: Structure, named name: String) {
+        // **THE STRUCTURE'S NAME, AND NOTHING ELSE.**
+        //
+        // This was also the app's error channel: twelve failures wrote their
+        // message here, because it used to be the structure BADGE and the
+        // badge was always on screen. The badge went when the context bar
+        // took over the identity on 2026-11-22, and the bar shows this only
+        // when nothing is SELECTED — so "no style sheet called Glass" and
+        // "spin is not applied in the viewport" became invisible the moment
+        // a user had something selected, which is most of the time.
+        //
+        // Found by running one script through both binaries and comparing
+        // what each said: the CLI reported eleven things, the app three.
+        // Every failure now goes to `note`, which is a card, which is the
+        // surface the app already uses for everything else it has to say.
         structureName = name
         contents.hasStructure = true
         // AN NMR ENSEMBLE IS FRAMES. `INTERFACE.md` §8's Timeline workspace
@@ -1293,15 +1342,14 @@ struct ShellView: View {
                     + "— a sandboxed app reaches only files you picked or "
                     + "files inside it\n"
             FileHandle.standardError.write(Data(why.utf8))
-            structureName = "\(url.lastPathComponent) could not be read"
+            note("\(url.lastPathComponent) could not be read.")
             return
         }
         guard let parsed = try? Script.parse(text) else {
             // LOUD. A script that will not parse is not a structure to fall
             // back on; saying which file and that it is a script is the
             // difference between a bug report and a shrug.
-            structureName = "\(url.lastPathComponent) is not a valid "
-                + "GAWP script"
+            note("\(url.lastPathComponent) is not a valid GAWP script.")
             return
         }
         // SAID OUT LOUD, as `gawp-cli run` says it. Without this the only
@@ -1355,8 +1403,8 @@ struct ShellView: View {
         for line in echo.lines {
             guard let st = try? Canon.parse(line),
                   !Self.runnableVerbs.contains(st.verb) else { continue }
-            structureName = "\(st.verb.rawValue) is not applied in the "
-                + "viewport — it runs in a script"
+            note("`\(st.verb.rawValue)` is not applied in the viewport — "
+                 + "it runs in a script.")
             return
         }
     }
@@ -1388,7 +1436,7 @@ struct ShellView: View {
                       (try? Canon.parse(l))?.verb.rawValue
                   })) != nil
             else {
-                structureName = "no style sheet called \(wanted)"
+                note("No style sheet called \(wanted).")
                 continue
             }
             for statement in sheet.statements {
@@ -1709,21 +1757,47 @@ struct WorkspaceTabs: View {
 /// §6: docked bottom-centre, expands upward, **the compiled canonical script
 /// echoed before anything runs**, and results as inspectable cards carrying
 /// provenance chips — never chat prose.
-struct CommandBar: View {
-    @Binding var utterance: String
+/// **THE STATUS STACK, DRAWN OVER THE VIEWPORT.**
+///
+/// Cards, the echo and the completions used to sit INSIDE the command layer's
+/// own stack, so every card the app had something to say about made the layer
+/// taller and the viewport shorter. Marc, 2026-11-22: "All status overlays
+/// should be on screen and main viewer panel should always stay the same full
+/// size." Those are one requirement, not two — status that takes space from
+/// the figure is space the figure pays for.
+///
+/// ITS OWN VIEW, not a property on `CommandBar`. Reaching into the command
+/// bar for it meant the type appeared twice in the layout, which broke a test
+/// that locates the command layer by source order — and that test was right
+/// to complain: two instantiations of a view that owns a text field, to draw
+/// something that is not a text field, is a worse shape than one more type.
+struct StatusOverlay: View {
+    /// Named rather than coloured: a user who cannot tell the two blues apart
+    /// still needs to know whether opening this costs a download.
+    static func label(for source: AccessionSuggester.Source) -> String {
+        switch source {
+        case .bundled: "in the app"
+        case .cached:  "downloaded"
+        case .remote:  "RCSB"
+        }
+    }
+
     let cards: [CommandLayer.Card]
     let pending: CommandLayer.Echo?
-    let workspace: Workspace
     let theme: Theme
-    @FocusState.Binding var focused: Bool
-    /// Return. Named for what the key means, not for one of the two things
-    /// it may do: see `submitLine` for why it sometimes runs.
-    let onCompile: () -> Void
     let onRun: () -> Void
-    /// Accession completions for what is being typed, local ones first.
     var completions: [AccessionSuggester.Suggestion] = []
     var onAccept: (AccessionSuggester.Suggestion) -> Void = { _ in }
 
+    ///
+    /// Cards, the echo and the completions used to sit INSIDE the command
+    /// layer's own stack, so every card the app had something to say about
+    /// made the layer taller and the viewport shorter. Marc, 2026-11-22:
+    /// "All status overlays should be on screen and main viewer panel should
+    /// always stay the same full size." Those are one requirement, not two —
+    /// status that takes space from the figure is status the figure pays for.
+    ///
+    /// Over the viewport they are always visible and cost it nothing.
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit)) {
             // Expands UPWARD: oldest card furthest from the field.
@@ -1778,30 +1852,52 @@ struct CommandBar: View {
                 .background(swiftUIColour(theme.glass))
             }
 
-            TextField(CommandLayer.placeholder(for: workspace),
-                      text: $utterance)
-                .textFieldStyle(.plain)
-                .font(.system(size: CGFloat(TypeScale.size(.body))))
-                .foregroundStyle(swiftUIColour(theme.text))
-                .focused($focused)
-                .onSubmit(onCompile)
-                .padding(CGFloat(IconMetrics.gridUnit))
-                .background(swiftUIColour(theme.glass))
         }
         .padding(CGFloat(IconMetrics.gridUnit * 2))
-        .frame(maxWidth: 720)
-        .background(swiftUIColour(theme.chromeGround))
+        // NARROWER THAN THE COMMAND FIELD. This is chrome lying over someone's
+        // figure, so it takes as little of it as it can and still be read.
+        .frame(maxWidth: 420, alignment: .leading)
     }
 
-    /// Named rather than coloured: a user who cannot tell the two blues apart
-    /// still needs to know whether opening this costs a download.
-    static func label(for source: AccessionSuggester.Source) -> String {
-        switch source {
-        case .bundled: "in the app"
-        case .cached:  "downloaded"
-        case .remote:  "RCSB"
-        }
+
+}
+
+struct CommandBar: View {
+    @Binding var utterance: String
+    let cards: [CommandLayer.Card]
+    let pending: CommandLayer.Echo?
+    let workspace: Workspace
+    let theme: Theme
+    @FocusState.Binding var focused: Bool
+    /// Return. Named for what the key means, not for one of the two things
+    /// it may do: see `submitLine` for why it sometimes runs.
+    let onCompile: () -> Void
+    let onRun: () -> Void
+    /// Accession completions for what is being typed, local ones first.
+    var completions: [AccessionSuggester.Suggestion] = []
+    var onAccept: (AccessionSuggester.Suggestion) -> Void = { _ in }
+
+    /// **The command layer itself: one field, one height, never moves.**
+    ///
+    /// §6 says the layer "never moves", which was true of its position and
+    /// not of its size: the cards above the field grew it. The field is all
+    /// that remains here, so the layer is exactly as tall with twenty cards
+    /// as with none.
+    var body: some View {
+        TextField(CommandLayer.placeholder(for: workspace), text: $utterance)
+            .textFieldStyle(.plain)
+            .font(.system(size: CGFloat(TypeScale.size(.body))))
+            .foregroundStyle(swiftUIColour(theme.text))
+            .focused($focused)
+            .onSubmit(onCompile)
+            .padding(CGFloat(IconMetrics.gridUnit))
+            .background(swiftUIColour(theme.glass))
+            .padding(CGFloat(IconMetrics.gridUnit * 2))
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+            .background(swiftUIColour(theme.chromeGround))
     }
+
 }
 
 /// What the utterance compiled to, shown for review. Nothing has run yet.
@@ -4254,11 +4350,16 @@ struct ContextBarView: View {
     let onStatement: (String) -> Void
 
     var body: some View {
-        // NOTHING LOADED DRAWS NOTHING. An empty bar is a strip of chrome
-        // that says the app is busy when it is waiting.
-        if model.isEmpty {
-            EmptyView()
-        } else {
+        // **THE BAR ALWAYS OCCUPIES ITS ROW**, even with nothing in it.
+        //
+        // It collapsed to `EmptyView` when empty, so the viewport was one row
+        // taller with nothing loaded and shrank the moment a structure
+        // arrived. Marc's rule, 2026-11-22: "main viewer panel should always
+        // stay the same full size". A figure that reflows while you are
+        // looking at it cannot be compared with the last one, and in an app
+        // whose output is a published image that matters more than the row of
+        // chrome it would save.
+        Group {
             HStack(spacing: CGFloat(IconMetrics.gridUnit * 2)) {
                 if let subject = model.subject {
                     Text(subject)
@@ -4308,7 +4409,11 @@ struct ContextBarView: View {
             }
             .padding(.horizontal, CGFloat(IconMetrics.gridUnit * 2))
             .padding(.vertical, CGFloat(IconMetrics.gridUnit))
-            .background(swiftUIColour(theme.chromeGround))
         }
+        // ONE HEIGHT, WHATEVER IS IN IT. Naming the row's height here rather
+        // than letting the content decide is what keeps the viewport still.
+        .frame(height: CGFloat(IconMetrics.gridUnit * 5))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(swiftUIColour(theme.chromeGround))
     }
 }

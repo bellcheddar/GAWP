@@ -2471,3 +2471,130 @@ struct ExportSizeTests {
                 "the app does not say which size won")
     }
 }
+
+/// **The app had twelve failures on a channel that stopped being visible.**
+///
+/// `structureName` was the structure BADGE's text, and the badge was always
+/// on screen, so writing errors there was reasonable. The badge went when the
+/// context bar took over the identity, and the bar shows `structureName` only
+/// when nothing is SELECTED — so "no style sheet called Glass" and "spin is
+/// not applied in the viewport" became invisible the moment a user had
+/// something selected, which is most of the time.
+///
+/// Found by running one script through both binaries and comparing what each
+/// said: the CLI reported eleven things and the app three. Neither a test nor
+/// a screenshot would have caught it — a screenshot shows three cards, and
+/// three cards is what the stack shows by design.
+@Suite("every failure reaches a surface the user can see")
+struct FailureChannelTests {
+    @Test("structureName carries the name and nothing else")
+    func nameOnly() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let assignments = src.components(separatedBy: "structureName = ").count - 1
+        #expect(assignments == 1,
+                "\(assignments) places assign structureName; it is the name, and errors belong on cards")
+    }
+
+    /// THE FAILURES THEMSELVES, each named. A regression here is a message
+    /// that exists and cannot be seen, which is the hardest kind to notice.
+    @Test("the failures that used to be invisible are on the card channel")
+    func failuresAreCards() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        for message in ["No style sheet called",
+                        "is not applied in the viewport",
+                        "could not be fetched",
+                        "air-gap mode is on",
+                        "is not a valid GAWP script",
+                        "could not be read"] {
+            #expect(src.contains(message),
+                    "the app no longer says: \(message)")
+        }
+    }
+
+    /// AND THE RAIL'S MODES DO NOT CLAIM TO BE UNBUILT. These read "lasso:
+    /// not built" and "measure: not built on the rail", which was true when
+    /// written and false since both were wired. A message that was honest
+    /// when written and is now wrong is worse than none: a tester believes it
+    /// and stops trying.
+    @Test("the rail no longer says its tools are unbuilt")
+    func railIsNotStale() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(!src.contains("not built"),
+                "the rail still tells the user a built tool does not exist")
+        #expect(src.contains("drag a loop round the residues"),
+                "the lasso does not say what it does")
+        #expect(src.contains("click two residues"),
+                "measure does not say what it does")
+    }
+}
+
+/// **The viewer panel stays the same size, and status is always on screen.**
+///
+/// Marc, 2026-11-22: "All status overlays should be on screen and main viewer
+/// panel should always stay the same full size." Those are one requirement
+/// rather than two — status that takes space from the figure is status the
+/// figure pays for.
+///
+/// Three things used to move it. The context bar collapsed to `EmptyView`
+/// with nothing loaded, so the viewport was a row taller before a structure
+/// arrived. The ribbon appeared on load and grew a fourth track the first
+/// time anyone annotated anything. And the card stack lived inside the
+/// command layer, so every card the app had something to say about made the
+/// layer taller and the figure shorter.
+///
+/// Measured after the fix: the viewport occupies the same rows, 138 to 1751,
+/// in both the empty and the loaded chrome render.
+@Suite("the viewer panel does not move")
+struct FixedViewportTests {
+    @Test("the context bar holds its row whether or not it has content")
+    func barHoldsItsRow() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(!src.contains("if model.isEmpty {\n            EmptyView()"),
+                "the context bar collapses when empty, moving the viewport")
+        #expect(src.contains(".frame(height: CGFloat(IconMetrics.gridUnit * 5))"),
+                "the context bar has no fixed height")
+    }
+
+    /// FOUR TRACKS IS THE MOST §9 CAN SHOW from the coordinates alone, so
+    /// four is the height — reserved whether or not a ribbon exists.
+    @Test("the ribbon strip is reserved")
+    func ribbonReserved() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains(".frame(height: CGFloat(IconMetrics.gridUnit * 10))"),
+                "the ribbon has no reserved height, so it moves the viewport")
+    }
+
+    /// STATUS IS AN OVERLAY, so it is always visible and costs the figure
+    /// nothing.
+    @Test("status is drawn over the viewport, not inside the command layer")
+    func statusOverlays() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // ITS OWN VIEW. It began as a property on `CommandBar`, which put
+        // that type in the layout twice and broke a test locating the
+        // command layer by source order. The test was right: two
+        // instantiations of a view that owns a text field, to draw something
+        // that is not a text field, is a worse shape than one more type.
+        #expect(src.contains("struct StatusOverlay: View"),
+                "the status stack is not a view of its own")
+        #expect(!src.contains("CommandBar(utterance: $utterance, cards: cards,\n                               pending:"),
+                "the command bar is instantiated twice again")
+        #expect(src.contains(".overlay(alignment: .topLeading)"),
+                "status is not overlaid on the viewport")
+    }
+
+    /// AND IT TAKES THE CORNER THE BADGE VACATED. The first attempt put it
+    /// bottom-leading, on top of the LEGEND — the exact complaint that
+    /// started this. The legend and the scale bar are figure CONTENT and own
+    /// the bottom corners; the inspector holds the top-trailing one.
+    @Test("status does not land on the legend")
+    func statusClearOfTheLegend() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // The legend keeps bottom-leading.
+        #expect(src.contains(".overlay(alignment: .bottomLeading)"),
+                "the legend no longer has its corner")
+        // And the status stack is narrower than the command field, because
+        // it lies over someone's figure.
+        #expect(src.contains(".frame(maxWidth: 420, alignment: .leading)"),
+                "the status overlay covers more of the figure than it needs")
+    }
+}
