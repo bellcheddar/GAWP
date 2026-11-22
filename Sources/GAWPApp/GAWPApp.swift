@@ -66,6 +66,13 @@ final class FileRequests: ObservableObject {
     /// preference that exists in the model and has no control is the same
     /// not-wired defect as the rest of v1.2, wearing a smaller hat.
     @Published var appearance: Theme.Appearance?
+    /// **Nothing leaves this Mac while this is on.**
+    ///
+    /// `DATASOURCES.md` §1.2. Off by default, because the app now fetches
+    /// what it does not have and a user who types an accession has asked for
+    /// it. On, every connector refuses and says so in the ledger — a blocked
+    /// request is as interesting to an auditor as one that was made.
+    @Published var airGapped = false
 }
 
 /// Receives files opened from the Finder, the Dock and `open(1)`.
@@ -275,6 +282,14 @@ struct GAWPApp: App {
                         FileRequests.shared.appearance = a
                     }
                 }
+                Divider()
+                // §1.2's switch, where a user can find it rather than in a
+                // preferences sheet the app is not allowed to have.
+                Button(FileRequests.shared.airGapped
+                       ? "Air-Gap Mode: On — nothing leaves this Mac"
+                       : "Air-Gap Mode: Off") {
+                    FileRequests.shared.airGapped.toggle()
+                }
             }
             CommandGroup(after: .toolbar) {
                 Divider()
@@ -372,6 +387,13 @@ struct ShellView: View {
     /// statement into a number — lived inside `gawp-cli`, an executable no
     /// other target can import.
     @State private var measurements: [MeasureResult] = []
+    /// Every outbound request this session made or refused. §1.2's panel is
+    /// built on it; for now it is what the fetch receipts are drawn from.
+    @State private var ledger = EgressLedger()
+    /// Accession completions for whatever is being typed after `load`.
+    @State private var completions: [AccessionSuggester.Suggestion] = []
+    /// The in-flight remote lookup, cancelled the moment another key lands.
+    @State private var completionTask: Task<Void, Never>?
     /// Which model the Timeline is showing, 1-based as the file numbers them.
     @State private var currentModel = 1
     /// Which dichromacy the VIEWPORT is simulating, if any.
@@ -627,7 +649,12 @@ struct ShellView: View {
                 CommandBar(utterance: $utterance, cards: cards, pending: pending,
                            workspace: workspace, theme: theme,
                            focused: $commandFocused,
-                           onCompile: submitLine, onRun: run)
+                           onCompile: submitLine, onRun: run,
+                           completions: completions, onAccept: accept)
+                    // Typing is what asks for completions. Not `onChange` of
+                    // the compiled echo: the list has to keep up with the
+                    // characters, and compiling happens on Return.
+                    .onChange(of: utterance) { _, _ in updateCompletions() }
             }
         }
         .background(swiftUIColour(theme.chromeGround))
@@ -819,12 +846,90 @@ struct ShellView: View {
     /// `Fetcher` path with its ledger — a view reaching for the network would
     /// be exactly the unclassified egress the connector work spent today
     /// closing.
+    /// **The bundle, then the cache, then the network — in that order.**
+    ///
+    /// `DATASOURCES.md` §1.1: "The app must open and work fully with the
+    /// network off, degrading only to what is cached." So a local hit never
+    /// touches the network, and this method is unchanged for every structure
+    /// that ships inside the app.
+    ///
+    /// Until now there was no fourth step. `locate` searched the bundle and
+    /// the working directory, and `load 4HHB` answered "4HHB not found" while
+    /// the identical line in `gawp-cli` fetched it from RCSB — the connectors,
+    /// the cache, the ledger and the policy have all existed since Phase 1,
+    /// reachable from one of the two binaries.
     private func loadStructure(named accession: String) {
-        guard let url = Self.locate(accession) else {
-            structureName = "\(accession) not found"
+        if let url = Self.locate(accession) {
+            loadStructure(at: url, failing: accession)
             return
         }
-        loadStructure(at: url, failing: accession)
+        // SHAPE FIRST, BECAUSE IT COSTS NOTHING. A request for `hello` is
+        // refused here with a sentence that says why, rather than becoming a
+        // round trip that ends in a 404 someone has to interpret.
+        switch Accession.classify(accession) {
+        case .failure(let why):
+            structureName = "\(accession): \(why)"
+        case .success(let a):
+            structureName = "\(a.normalised) is not on this Mac"
+            Task { await fetchStructure(a) }
+        }
+    }
+
+    /// Fetches one accession and loads it, or says precisely why not.
+    ///
+    /// NOTHING SHOWS A SPINNER (§7.1). The structure badge names what is
+    /// happening and the card stack gets the outcome, because a fetch is a
+    /// thing the user asked for and is entitled to a receipt for — including
+    /// which host answered and how many bytes arrived.
+    @MainActor
+    private func fetchStructure(_ accession: Accession) async {
+        let (manifest, endpoint) = accession.connector
+        let policy = NetworkPolicy(
+            airGapped: requests.airGapped,
+            // §1.2: an accession is the only class with standing consent. A
+            // sequence or a set of coordinates needs asking, every time, and
+            // `NetworkPolicy` drops any standing consent for those rather
+            // than trusting this call site not to set one.
+            standingConsent: [.accession],
+            allowedHosts: [manifest.host])
+        guard let cache = Self.structureCache() else {
+            structureName = "no cache directory, so nothing can be fetched"
+            return
+        }
+        let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
+                              transport: URLSessionTransport())
+        do {
+            let data = try await fetcher.fetch(
+                manifest, endpointID: endpoint,
+                accession: accession.normalised,
+                reason: "load \(accession.normalised)")
+            let structure = try MMCIFReader().read(data,
+                                                   id: accession.normalised)
+            adopt(structure, named: accession.normalised)
+            if let r = ledger.all.last {
+                note("Fetched \(accession.normalised) from \(manifest.name) "
+                     + "· \(data.count) bytes · \(r.decision.rawValue)")
+            }
+        } catch {
+            // THE AIR-GAP REFUSAL IS NOT A FAILURE, and must not read as one.
+            if requests.airGapped {
+                structureName = "\(accession.normalised) needs the network, "
+                    + "and air-gap mode is on"
+            } else {
+                structureName = "\(accession.normalised) could not be fetched"
+                note("\(manifest.name) could not supply "
+                     + "\(accession.normalised): \(error)")
+            }
+        }
+    }
+
+    /// The cache lives in the sandbox container, which is the only writable
+    /// place a store build has without asking.
+    static func structureCache() -> ContentCache? {
+        guard let root = FileManager.default.urls(
+            for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        return try? ContentCache(
+            root: root.appendingPathComponent("gawp-structures"))
     }
 
     /// Loads a file the USER chose, rather than one `locate` found.
@@ -847,8 +952,27 @@ struct ShellView: View {
             structureName = "\(label) could not be read"
             return
         }
-        structureName = url.deletingPathExtension()
-            .lastPathComponent.uppercased()
+        adopt(structure, named: url.deletingPathExtension()
+                                  .lastPathComponent.uppercased())
+    }
+
+    /// Everything that has to happen once a structure exists, from wherever
+    /// it came. A second copy of this is how a fetched structure would come
+    /// to have no annotation ribbon while a loaded one did.
+    /// Says something on the app's own surface, as a card.
+    ///
+    /// A fetch is a thing the user asked for and is entitled to a receipt
+    /// for: which host answered, how many bytes arrived, and whether the
+    /// request left the machine at all. §7.1 bans modals and §2 bans panel
+    /// furniture, so it goes where everything else the app has to say goes.
+    private func note(_ line: String) {
+        cards.append(CommandLayer.Card(
+            title: "Data", body: .note(line),
+            chips: [CommandLayer.Chip(source: .computed, detail: "network")]))
+    }
+
+    private func adopt(_ structure: Structure, named name: String) {
+        structureName = name
         contents.hasStructure = true
         // AN NMR ENSEMBLE IS FRAMES. `INTERFACE.md` §8's Timeline workspace
         // is gated on `frameCount > 1`, and nothing ever set it — so the tab
@@ -1182,6 +1306,82 @@ struct ShellView: View {
         contents.tableRowCount = measurements.count
     }
 
+    /// **What is being typed after `load`, if anything.**
+    ///
+    /// Completions are offered for one verb because one verb takes an
+    /// accession. Offering them everywhere would mean a list under the
+    /// cursor while someone types `colour the protein by B-factor`, which is
+    /// the "helpful" autocomplete everyone turns off.
+    static func loadPrefix(_ utterance: String) -> String? {
+        let t = utterance.trimmingCharacters(in: .whitespaces)
+        guard t.lowercased().hasPrefix("load") else { return nil }
+        let rest = t.dropFirst(4).trimmingCharacters(in: .whitespaces)
+        // A path is not an accession and must not be completed as one.
+        guard !rest.contains("/"), !rest.contains("\"") else { return nil }
+        return rest
+    }
+
+    /// The accessions that ship inside the app, for offline completion.
+    ///
+    /// Read from the bundle rather than listed in code, so a fixture added
+    /// to `fixtures/cif` is completable without anyone remembering to put it
+    /// in a second place.
+    static func bundledAccessions() -> [String] {
+        guard let res = Bundle.main.resourceURL else { return [] }
+        let dir = res.appendingPathComponent("fixtures/cif")
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []
+        return Array(Set(files
+            .filter { ["cif", "bcif"].contains($0.pathExtension.lowercased()) }
+            .map { $0.deletingPathExtension().lastPathComponent.uppercased() }))
+    }
+
+    /// **Local completions now; remote ones shortly, if allowed.**
+    ///
+    /// The local half is synchronous and unconditional: `DATASOURCES.md`
+    /// §1.1 says the app works fully with the network off, so what is on
+    /// this Mac is never gated on what is not.
+    ///
+    /// The remote half is debounced because it is a request per keystroke
+    /// otherwise, and §1.2 counts every one of those. 250 ms is long enough
+    /// that typing `1ubq` makes one request rather than four, and short
+    /// enough to feel like the list is keeping up.
+    private func updateCompletions() {
+        completionTask?.cancel()
+        guard let prefix = Self.loadPrefix(utterance) else {
+            completions = []
+            return
+        }
+        let suggester = AccessionSuggester(
+            bundled: Self.bundledAccessions(),
+            cached: Self.structureCache()?.accessions ?? [])
+        completions = suggester.local(matching: prefix)
+        // Nothing to look up, and nothing worth a round trip for one letter.
+        guard prefix.count >= 2, !requests.airGapped else { return }
+        completionTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            let policy = NetworkPolicy(
+                airGapped: requests.airGapped,
+                standingConsent: [.accession],
+                allowedHosts: ["search.rcsb.org"])
+            let remote = await suggester.remote(
+                matching: prefix, policy: policy, ledger: ledger,
+                transport: URLSessionTransport())
+            guard !Task.isCancelled,
+                  Self.loadPrefix(utterance) == prefix else { return }
+            // Local first, always: a structure already on this Mac opens
+            // instantly and a remote one does not.
+            completions = suggester.local(matching: prefix) + remote
+        }
+    }
+
+    /// Accepts a completion, leaving the caret after a finished statement.
+    private func accept(_ s: AccessionSuggester.Suggestion) {
+        utterance = "load \(s.accession)"
+        completions = []
+    }
+
     private func compile() {
         pending = CommandLayer.compile(utterance)
     }
@@ -1355,6 +1555,9 @@ struct CommandBar: View {
     /// it may do: see `submitLine` for why it sometimes runs.
     let onCompile: () -> Void
     let onRun: () -> Void
+    /// Accession completions for what is being typed, local ones first.
+    var completions: [AccessionSuggester.Suggestion] = []
+    var onAccept: (AccessionSuggester.Suggestion) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit)) {
@@ -1373,6 +1576,43 @@ struct CommandBar: View {
             // never moves." The prompt comes from the model, which already
             // knows it — a hard-coded string here was a second place deciding
             // what each workspace asks for.
+            // ACCESSIONS THAT EXIST, OFFERED BEFORE THEY ARE TYPED WRONG.
+            //
+            // Marc: "make it so the accession ID autocomplete so only valid
+            // entries can be fetched". The list is the answer to that: every
+            // row is a real entry, either on this Mac already or returned by
+            // a search of RCSB, so accepting one cannot produce a 404.
+            //
+            // Each row says where it came from, because "this is on your
+            // disk" and "this exists somewhere on the internet" are different
+            // promises and opening them costs different amounts.
+            if !completions.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(completions, id: \.self) { hit in
+                        Button { onAccept(hit) } label: {
+                            HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                                Text(hit.accession)
+                                    .font(.system(
+                                        size: CGFloat(TypeScale.size(.body)),
+                                        design: .monospaced))
+                                    .foregroundStyle(swiftUIColour(theme.text))
+                                Spacer(minLength: 0)
+                                Text(Self.label(for: hit.source))
+                                    .font(.system(size: CGFloat(
+                                        TypeScale.size(.secondary))))
+                                    .foregroundStyle(swiftUIColour(
+                                        theme.secondaryText))
+                            }
+                            .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
+                            .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .background(swiftUIColour(theme.glass))
+            }
+
             TextField(CommandLayer.placeholder(for: workspace),
                       text: $utterance)
                 .textFieldStyle(.plain)
@@ -1386,6 +1626,16 @@ struct CommandBar: View {
         .padding(CGFloat(IconMetrics.gridUnit * 2))
         .frame(maxWidth: 720)
         .background(swiftUIColour(theme.chromeGround))
+    }
+
+    /// Named rather than coloured: a user who cannot tell the two blues apart
+    /// still needs to know whether opening this costs a download.
+    static func label(for source: AccessionSuggester.Source) -> String {
+        switch source {
+        case .bundled: "in the app"
+        case .cached:  "downloaded"
+        case .remote:  "RCSB"
+        }
     }
 }
 

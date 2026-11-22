@@ -327,16 +327,36 @@ fi
 # 2. The message. codesign's stderr is captured and printed, indented, rather
 #    than discarded.
 if [ "$IDENTITY" = "-" ]; then
-  xattr -cr "$APP" 2>/dev/null || true
+  # SIGNED OUTSIDE THE SYNCED TREE, like the real-identity path above.
+  #
+  # Clearing the xattrs in place and signing in place was a NARROWER RACE,
+  # not a fix: iCloud re-stamps `com.apple.fileprovider.fpfs#P` whenever it
+  # likes, including between the `xattr -cr` and the `codesign` on the next
+  # line. Measured twice on 2026-11-22, once in CI and once by hand, with the
+  # same command succeeding on retry — which is what a race looks like and
+  # why the first fix read as working.
+  #
+  # Signing a copy in TMPDIR cannot race, because nothing syncs TMPDIR. The
+  # signed bundle is copied back for local running; the copy re-stamps, which
+  # is why the verification below separates "the signature is bad" from "the
+  # directory is stamped" and says which.
+  stage="${TMPDIR:-/tmp}/gawp-adhoc.$$"
+  rm -rf "$stage"; mkdir -p "$stage"
+  cp -R "$APP" "$stage/" || exit 1
+  staged="$stage/$(basename "$APP")"
+  xattr -cr "$staged" 2>/dev/null || true
   sign_log="${TMPDIR:-/tmp}/gawp-adhoc-sign.$$.log"
   if ! codesign --force --options runtime --entitlements "$ENT" \
-                --sign "$IDENTITY" "$APP" > "$sign_log" 2>&1; then
+                --sign "$IDENTITY" "$staged" > "$sign_log" 2>&1; then
     echo "error: ad-hoc signing failed" >&2
     sed 's/^/       /' "$sign_log" >&2
-    rm -f "$sign_log"
+    rm -rf "$stage"; rm -f "$sign_log"
     exit 1
   fi
   rm -f "$sign_log"
+  rm -rf "$APP"
+  cp -R "$staged" "$APP" || exit 1
+  rm -rf "$stage"
 fi
 # A FAILED VERIFICATION IS AN ERROR, NOT A NOTE.
 #

@@ -32,6 +32,24 @@
 <dict>
   <key>com.apple.security.app-sandbox</key>              <true/>
   <key>com.apple.security.files.user-selected.read-write</key> <true/>
+  <!-- OUTBOUND ONLY, AND ONLY WHEN ASKED.
+
+       DATASOURCES.md puts RCSB and AlphaFold DB in tier 0 and the connectors
+       for both have existed since Phase 1, reachable from `gawp-cli` and from
+       nothing in the app: `load 4HHB` in the app answered "not found" while
+       the same line in the CLI fetched it.
+
+       This is a client entitlement, not a server one: the app can make
+       requests and cannot accept them. Everything it reaches is named in a
+       ConnectorManifest, every request is written to the egress ledger with
+       what was sent and why, air-gap mode refuses all of it, and the bundle
+       and the cache are always consulted first, so the app still opens and
+       works with the network off.
+
+       The App Store description says GAWP has no network entitlement. That
+       stops being true in the build that carries this, and the listing has to
+       be corrected in the same release, not after it. -->
+  <key>com.apple.security.network.client</key>           <true/>
   <key>com.apple.application-identifier</key>            <string>SYNV8TWB5Z.com.mdeller.gawp</string>
   <key>com.apple.developer.team-identifier</key>         <string>SYNV8TWB5Z</string>
 </dict>

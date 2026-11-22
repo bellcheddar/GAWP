@@ -128,3 +128,21 @@ public enum Accession: Sendable, Equatable {
         return false
     }
 }
+
+public extension Accession {
+    /// **Which connector answers for this accession, and from which endpoint.**
+    ///
+    /// In `GAWPData` and not in the app, for the reason this whole v1.2 audit
+    /// is about: a rule kept in `GAWPApp` cannot be tested, because it is an
+    /// executable target no test bundle can import, and an untestable rule is
+    /// how the app and the CLI came to disagree about everything else.
+    ///
+    /// A PDB id goes to RCSB for mmCIF. A UniProt accession goes to AlphaFold
+    /// DB, which is the only tier-0 source that predicts from one.
+    var connector: (manifest: ConnectorManifest, endpointID: String) {
+        switch self {
+        case .pdb, .extendedPDB: (Connectors.rcsb, "mmcif")
+        case .uniProt:           (Connectors.alphafold, "prediction")
+        }
+    }
+}

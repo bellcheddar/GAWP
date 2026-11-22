@@ -882,19 +882,85 @@ struct StructureLoadingTests {
                 "--surface is not applied on appear; it will do nothing")
     }
 
-    /// `DATASOURCES.md`: "the app must open and work fully with the network
-    /// off." Loading resolves against committed fixtures; anything remote
-    /// belongs to the audited `Fetcher` with its ledger. A view reaching for
-    /// the network would be exactly the unclassified egress closed earlier
-    /// today.
-    @Test("loading is local and never reaches the network")
-    func loadingIsOffline() throws {
+    /// `DATASOURCES.md` §1.1: "the app must open and work fully with the
+    /// network off", and §1.2: nothing leaves unclassified.
+    ///
+    /// **The rule here is NOT "the app never fetches".** It was, until
+    /// 2026-11-22, because the app could not fetch at all: `load 4HHB`
+    /// answered "not found" while the same line in `gawp-cli` pulled it from
+    /// RCSB. Marc asked for that gap to be closed, so the app now fetches —
+    /// and the invariant the original test was protecting is unchanged and
+    /// now has teeth it did not need before.
+    ///
+    /// The invariant is: **a view never reaches the network directly.**
+    /// Everything remote goes through the audited `Fetcher`, which consults
+    /// the cache first, asks `NetworkPolicy`, and writes every request and
+    /// every refusal to the `EgressLedger`. A raw `URLSession.shared` call or
+    /// a literal `https://` in a view is unclassified egress and stays
+    /// banned.
+    ///
+    /// `URLSessionTransport` is the audited transport and is spelled with
+    /// "URLSession" inside it, which is why the ban below names the bare
+    /// forms rather than the substring.
+    @Test("the app reaches the network only through the audited fetcher")
+    func egressIsAudited() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        for networky in ["URLSession", "Fetcher(", "dataTask", "https://"] {
-            #expect(!src.contains(networky),
-                    "the app reaches the network directly via \(networky)")
+        for unaudited in ["URLSession.shared", "URLSession(configuration",
+                          "dataTask", "https://", "http://"] {
+            #expect(!src.contains(unaudited),
+                    "the app reaches the network directly via \(unaudited)")
         }
-        #expect(src.contains("fixtures/"))
+        // The local half still answers first, and still exists.
+        #expect(src.contains("fixtures/"),
+                "the app no longer resolves against the committed fixtures")
+        #expect(src.contains("if let url = Self.locate(accession)"),
+                "a load no longer tries the bundle before the network")
+        // And the audited path is the one that is used.
+        #expect(src.contains("Fetcher(cache:"),
+                "fetching does not go through the audited Fetcher")
+        #expect(src.contains("ledger: ledger"),
+                "a fetch is made without a ledger to record it")
+        #expect(src.contains("NetworkPolicy("),
+                "a fetch is made with no policy to refuse it")
+        #expect(src.contains("airGapped: requests.airGapped"),
+                "air-gap mode cannot reach the fetch path")
+    }
+
+    /// AND THE SHAPE IS CHECKED BEFORE ANY ROUND TRIP. `load hello` must cost
+    /// nothing and say why; turning it into a request that ends in a 404 is
+    /// both slower and a worse answer.
+    @Test("a malformed accession is refused without asking anyone")
+    func malformedAccessionIsLocal() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("Accession.classify(accession)"),
+                "the app fetches without checking the shape first")
+    }
+
+    /// **Completions, and the three rules that keep them honest.**
+    ///
+    /// Marc asked for accession autocomplete so that only valid entries can
+    /// be fetched. Every row in the list is a real entry — local, or returned
+    /// by a search — so accepting one cannot produce a 404.
+    @Test("the command bar offers accession completions")
+    func completionsAreWired() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("AccessionSuggester("),
+                "nothing builds a suggester")
+        #expect(src.contains("completions: completions"),
+                "the command bar is never given the completions")
+        #expect(src.contains(".onChange(of: utterance)"),
+                "the list does not keep up with what is typed")
+        // Local first, and never gated on the network.
+        #expect(src.contains("completions = suggester.local(matching: prefix)"),
+                "local completions wait for the remote lookup")
+        // Debounced, or it is a request per keystroke.
+        #expect(src.contains("Task.sleep(for: .milliseconds(250))"),
+                "remote completion is not debounced")
+        #expect(src.contains("completionTask?.cancel()"),
+                "an in-flight lookup is not cancelled when another key lands")
+        // And air-gap stops it.
+        #expect(src.contains("!requests.airGapped"),
+                "completions would reach the network in air-gap mode")
     }
 
     /// R2: a load that finds nothing says so, rather than leaving the previous
@@ -904,7 +970,19 @@ struct StructureLoadingTests {
     @Test("a failed load is loud")
     func failedLoadIsLoud() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("not found"))
+        // Three different failures, three different sentences. "Not found"
+        // was the only one when nothing could be fetched; now a load can fail
+        // because the string is not an accession, because the entry is not on
+        // this Mac and air-gap is on, or because the service would not supply
+        // it, and telling a user the wrong one of those wastes their time.
+        #expect(src.contains("could not be read"),
+                "an unreadable file no longer says so")
+        #expect(src.contains("is not on this Mac"),
+                "a structure that must be fetched says nothing")
+        #expect(src.contains("air-gap mode is on"),
+                "an air-gapped refusal reads as a failure")
+        #expect(src.contains("could not be fetched"),
+                "a failed fetch says nothing")
     }
 
     /// The ribbon is built from the structure that was actually loaded, so it

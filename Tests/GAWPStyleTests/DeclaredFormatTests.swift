@@ -141,10 +141,28 @@ struct DeclaredFormatTests {
     /// connection to encrypt, and it uses no cryptography of its own. Nothing
     /// here is exempt; there is nothing here.
     ///
-    /// Asserted together with the absence of the network entitlement, because
-    /// the declaration is only true while that stays absent. If GAWP ever
-    /// gains network access, this test should fail and make someone answer
-    /// the question again rather than let a stale `false` through.
+    /// **The question was answered again on 2026-11-22, and the answer is
+    /// still `false`.**
+    ///
+    /// This test used to assert the absence of `network.client`, with the
+    /// note: "If GAWP ever gains network access, this test should fail and
+    /// make someone answer the question again rather than let a stale `false`
+    /// through." GAWP gained network access that day, for RCSB and AlphaFold
+    /// fetching, and this failed exactly as intended. That is the test
+    /// working, not the test being in the way.
+    ///
+    /// **The determination.** `ITSAppUsesNonExemptEncryption = false` means
+    /// the app uses no NON-EXEMPT encryption. HTTPS through the system's own
+    /// TLS is exempt, and GAWP's only other cryptography is CryptoKit's
+    /// SHA-256, used to content-address the cache: a hash for integrity, not
+    /// a cipher for confidentiality. There is no AES, no `SecKey`, no
+    /// keychain use, no bundled or custom cryptography, and no third-party
+    /// dependency that could bring any — `Package.swift` has no external
+    /// packages at all.
+    ///
+    /// So the assertions below are now the CONDITIONS that make `false` true,
+    /// rather than a proxy that stopped tracking them. If any of these
+    /// changes, the question must be answered a third time.
     @Test("the export compliance answer is declared and still true")
     func exportComplianceDeclared() throws {
         let script = try Self.text("scripts/bundle.sh")
@@ -152,11 +170,34 @@ struct DeclaredFormatTests {
                 "every App Store upload will stop for a questionnaire")
         #expect(script.contains("<key>ITSAppUsesNonExemptEncryption</key><false/>"),
                 "the declaration is present but not false")
+
+        // Outbound only. A listening socket is a different product and a
+        // different answer.
         let ents = try Self.text("resources/GAWP.entitlements")
-        #expect(!ents.contains("network.client"),
-                "GAWP has network access; the encryption answer needs revisiting")
         #expect(!ents.contains("network.server"),
                 "GAWP serves on the network; revisit the encryption answer")
+
+        // No cryptography beyond the system's. `SHA256` from CryptoKit is
+        // permitted by name because it is hashing, and the cache is built on
+        // it; anything that encrypts is not.
+        let root = DeclaredFormatTests.root
+        var sources = ""
+        if let e = FileManager.default.enumerator(
+            at: root.appendingPathComponent("Sources"),
+            includingPropertiesForKeys: nil) {
+            for case let f as URL in e where f.pathExtension == "swift" {
+                sources += (try? String(contentsOf: f, encoding: .utf8)) ?? ""
+            }
+        }
+        for cipher in ["import CommonCrypto", "CCCrypt", "AES.", "SecKeyCreate",
+                       "kSecAttrKeyType", "ChaChaPoly", "AES.GCM"] {
+            #expect(!sources.contains(cipher),
+                    "GAWP now ships cryptography (\(cipher)); the export compliance answer must be determined again")
+        }
+        // And nothing third-party can bring any in.
+        let manifest = try Self.text("Package.swift")
+        #expect(!manifest.contains(".package(url:"),
+                "a third-party dependency was added; audit it for cryptography before trusting the export compliance declaration")
     }
 
     /// AND THE APP HAS A WAY IN that is not the command line.

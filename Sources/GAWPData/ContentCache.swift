@@ -146,6 +146,19 @@ public final class ContentCache: @unchecked Sendable {
         return index.count
     }
 
+    /// **Every accession held, for completions.**
+    ///
+    /// A user who has fetched something should be offered it again offline,
+    /// and §1.1's "work fully with the network off" is hollow if the app
+    /// cannot say what it already has. Accessions only: the kind and the
+    /// version are the cache's business, and a completion list showing
+    /// `1UBQ` three times because three endpoints hold it would be worse
+    /// than none.
+    public var accessions: [String] {
+        lock.lock(); defer { lock.unlock() }
+        return Array(Set(index.values.map(\.key.accession))).sorted()
+    }
+
     /// Every version of an accession the cache holds, newest first. This is
     /// what `re-resolve` diffs against (`DATASOURCES.md` §1.3).
     public func versions(source: String, accession: String, kind: String) -> [CacheEntry] {

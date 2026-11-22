@@ -111,3 +111,41 @@ struct AccessionTests {
         }
     }
 }
+
+/// **Which service is asked for which accession.**
+///
+/// Separate from the shapes because it is a separate decision, and because
+/// this routing spent its first hour inside `GAWPApp`, where no test could
+/// reach it — the very defect v1.2 exists to undo.
+@Suite("accession routing")
+struct AccessionRoutingTests {
+    @Test("a PDB id goes to RCSB for mmCIF")
+    func pdbGoesToRCSB() throws {
+        let a = try #require(try? Accession.classify("1UBQ").get())
+        #expect(a.connector.manifest.id == "rcsb",
+                "1UBQ routed to \(a.connector.manifest.id)")
+        #expect(a.connector.endpointID == "mmcif",
+                "endpoint: \(a.connector.endpointID)")
+    }
+
+    @Test("a UniProt accession goes to AlphaFold")
+    func uniProtGoesToAlphaFold() throws {
+        let a = try #require(try? Accession.classify("P69905").get())
+        #expect(a.connector.manifest.id == "afdb",
+                "P69905 routed to \(a.connector.manifest.id)")
+    }
+
+    /// THE VERSION IN THE PATH IS A LIVE DEPENDENCY. It said `v4`, which the
+    /// service stopped serving: every AlphaFold fetch would have 404'd the
+    /// first time anyone tried. Measured against the live host 2026-11-22,
+    /// `v6` is what answers. This asserts the path has a version in it and
+    /// which one, so the next move is a test failure rather than a user's
+    /// problem.
+    @Test("the AlphaFold path names the model version it was checked against")
+    func alphaFoldVersion() throws {
+        let a = try #require(try? Accession.classify("P69905").get())
+        let path = try #require(a.connector.manifest
+            .endpoint(a.connector.endpointID)?.path)
+        #expect(path.contains("model_v6"), "AlphaFold path is now: \(path)")
+    }
+}
