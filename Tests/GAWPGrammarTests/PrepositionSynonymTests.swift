@@ -148,6 +148,26 @@ struct NaturalPhrasingTests {
                 == "spin the protein about x")
     }
 
+    /// **`around` BELONGS TO `carve` TOO, and I took it globally.**
+    ///
+    /// The first version of the `around`→`about` mapping claimed the word
+    /// for every verb, which broke `show the protein as surface with 6 Å
+    /// carve around the ligand` -- `STYLE.md` §3's "most common surface
+    /// idiom in med-chem figures". It came back "Expected end of statement,
+    /// found ligand".
+    ///
+    /// Caught by the Phase 4 ACCEPTANCE SUITE and by no unit test, which is
+    /// the lesson: I applied the per-verb discipline carefully to `with` and
+    /// `from`, then took a word globally two edits later. The guard belongs
+    /// where the mistake is cheap to make.
+    @Test("carve keeps around")
+    func carveKeepsAround() throws {
+        let r = try Self.render(
+            "show the protein as surface with 6 Å carve around the ligand")
+        #expect(r == "show the protein as surface with 6 Å carve around the ligand",
+                "rendered: \(r)")
+    }
+
     @Test("label by is label with")
     func labelBy() throws {
         let r = try Self.render("label the protein by residue name")

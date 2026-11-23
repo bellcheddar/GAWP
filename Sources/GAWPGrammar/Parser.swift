@@ -21,6 +21,10 @@ struct Parser {
     /// operands without `from` losing its other meanings elsewhere.
     var verbIsMeasure = false
 
+    /// True while parsing a `spin`, so `around` can mean `about` without
+    /// being taken from `carve around the ligand`.
+    var verbIsSpin = false
+
     init(_ tokens: [Token]) { self.t = tokens }
 
     // MARK: cursor
@@ -124,6 +128,7 @@ struct Parser {
         // modifiers are parsed the preposition has already been eaten.
         verbTakesTarget = Vocab.takesTarget.contains(verb)
         verbIsMeasure = verb == .measure
+        verbIsSpin = verb == .spin
 
         // `call that <name>` / `re-resolve <name>` / `unalign <name>` take a bare name.
         // `use the Elora style` names a SHEET, not a selection. The name is

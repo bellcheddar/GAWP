@@ -178,7 +178,15 @@ extension Parser {
         // not recognise as `nothing` so it fell through to the default y --
         // and `spin the protein around y` was refused outright. One spelling
         // worked by luck and the other did not work at all.
-        case "around": return "about"
+        //
+        // **SPIN ONLY.** The first version claimed `around` for every verb
+        // and broke `show the protein as surface with 6 Å carve AROUND the
+        // ligand` -- §3's "most common surface idiom in med-chem figures" --
+        // which came back "Expected end of statement, found ligand". Caught
+        // by the Phase 4 acceptance suite, not by any unit test: I applied
+        // the per-verb discipline to `with` and `from` and then took a word
+        // globally two edits later.
+        case "around": return verbIsSpin ? "about" : nil
         // `slice the map through ATP` (SYMMETRY_MAPS.md §2.3).
         case "through": return "through"
         // `look at ATP from the front` (GRAMMAR.md §4). `from` already
