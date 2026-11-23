@@ -186,16 +186,137 @@ struct Parser {
         }
 
         let save = i
-        if let np = try parseNounPhrase() { return .noun(np) }
+        if let np = try parseNounPhrase() {
+            return try conjoin(.noun(np))
+        }
         i = save
-        return .literal(try consumeName())
+        return try conjoin(.literal(try consumeName()))
+    }
+
+    /// **`<noun phrase> and <noun phrase>`, GRAMMAR.md §5 as amended.**
+    ///
+    /// §9's own worked example needs this and §5 did not define it; the gap
+    /// was carried as an open item for the author from 2026-11-19 and
+    /// authorised on 2026-11-23.
+    ///
+    /// THE CONJUNCTION IS TRIED AND ROLLED BACK. `and` is load-bearing
+    /// elsewhere — `measure the distance between X and Y` joins a modifier's
+    /// operands, and §5's `list` production uses it inside a single noun
+    /// phrase (`chains A and B`). Both are parsed before this is reached, so
+    /// what arrives here is an `and` that no narrower rule claimed. If what
+    /// follows is not a noun phrase, the position is restored and the `and`
+    /// is left for whoever wants it.
+
+    /// **Does this `and` begin a second noun phrase, or join two filters?**
+    ///
+    /// §5.2 forbids `and` joining FILTERS and that is unchanged. What the
+    /// 2026-11-23 amendment adds is `and` joining NOUN PHRASES, and the two
+    /// look identical until you read what follows:
+    ///
+    ///     show residues within 5 Å of ATP and buried      ← filters, refused
+    ///     show residue 238 of the mutant and the equivalent residue of wild type
+    ///                                                     ← noun phrases, legal
+    ///
+    /// So the question is answered by TRYING to parse a noun phrase and
+    /// rolling back. Deciding it by keyword lists instead would mean a second
+    /// definition of what a noun phrase is, which is the divergence this
+    /// project keeps paying for one layer down.
+    mutating func andBeginsNounPhrase() -> Bool {
+        let save = i
+        defer { i = save }
+        guard let c = cur, c.lower == "and" else { return false }
+        i += 1
+        guard let np = (try? parseNounPhrase()) ?? nil else { return false }
+        // A noun phrase that consumed nothing is not one: `and buried` parses
+        // `buried` as an adjective with no entity after it, and accepting
+        // that would quietly turn a refused filter conjunction into a union
+        // over an entity nobody named.
+        _ = np
+        return true
+    }
+
+    mutating func conjoin(_ first: ObjectPhrase) throws -> ObjectPhrase {
+        var parts = [first]
+        while let c = cur, c.lower == "and" {
+            let save = i
+            i += 1
+            guard let next = (try? parseNounPhrase()) ?? nil else {
+                i = save
+                break
+            }
+            parts.append(.noun(next))
+        }
+        return parts.count == 1 ? first : .conjunction(parts)
     }
 
     /// `the top 5 predictions`, `chains A and B`, `residues within 5 Å of ATP`
+
+    /// `the equivalent <entity> of <structure-ref>` as a complete phrase.
+    ///
+    /// Returns nil when the input does not start that way, having consumed
+    /// nothing. The filter form in `ParserClauses` is unchanged and still
+    /// reachable; this reads the same words into a noun phrase that carries
+    /// the filter, so one spelling cannot mean two things.
+    mutating func parseEquivalentHead() throws -> NounPhrase? {
+        let save = i
+        var sawArticle = false
+        if let c = cur, c.lower == "the", peek(1)?.lower == "equivalent" {
+            i += 1
+            sawArticle = true
+        }
+        guard let c = cur, c.lower == "equivalent" else {
+            i = save
+            return nil
+        }
+        i += 1
+        guard let what = try? consumeName(), !what.isEmpty,
+              (try? expect("of")) != nil,
+              let ref = try? consumeName(), !ref.isEmpty else {
+            i = save
+            return nil
+        }
+        // THE SAME TABLE THE REST OF THE PARSER USES. A second mapping from
+        // word to entity would be a second answer to "what is a residue".
+        let key = what.lowercased()
+        let resolved = Vocab.entityPhrases.first { $0.0 == key }?.1
+            ?? Vocab.entityPhrases.first { $0.0 == "the \(key)" }?.1
+            ?? Vocab.entitySynonyms[key].flatMap { syn in
+                Vocab.entityPhrases.first { $0.0 == syn }?.1
+            }
+        guard let entity = resolved else { i = save; return nil }
+        var np = NounPhrase(entity: entity)
+        // THE ENTITY AS WRITTEN. `the equivalent residue` reads as ONE
+        // residue because it is one, and §9's example says exactly that.
+        np.plural = what.hasSuffix("s")
+        np.definite = sawArticle
+        np.postFilters = [Filter(kind: .equivalent, negated: false,
+                                 canonical: "the equivalent \(what) of \(ref)",
+                                 operands: [what, ref])]
+        return np
+    }
+
     mutating func parseNounPhrase() throws -> NounPhrase? {
         var count: CountSpec?
 
         let save = i
+        // **`the equivalent <entity> of <structure>` IS A NOUN PHRASE.**
+        //
+        // §5.1 lists it among the FILTERS, and as a filter it can only
+        // modify some other entity — but it names its own entity inside
+        // itself, and §9's worked example uses it as a thing to show:
+        //
+        //     show residue 238 of the mutant and the equivalent residue of wild type
+        //
+        // Read as a filter the second half has no head, which is why that
+        // example could not parse even once the filter itself was built.
+        // Read as a noun phrase it is "the residue of wild type equivalent
+        // to the one just named", which is what §9 says it means.
+        //
+        // Done HERE rather than inside `conjoin`, so the phrase also stands
+        // on its own: a user who types it alone gets the same reading as one
+        // who types it after `and`, and two readings of one phrase is the
+        // divergence this grammar exists to prevent.
+        if let eq = try parseEquivalentHead() { return eq }
         var definite = skipArticles()
         if let sup = matchPhrase(["top", "best", "worst", "first", "last"]) {
             var c = CountSpec(superlative: "the " + sup, number: nil)
@@ -369,7 +490,12 @@ struct Parser {
         np.postFilters = (bareNumber.map { [$0] } ?? []) + (try parseFilters())
         if !np.postFilters.isEmpty || !np.adjectives.isEmpty {
             if let c = cur, c.lower == "and" || c.lower == "or" {
-                throw GrammarError.nestedBoolean("\(c.raw) joining filters")
+                // `and` MAY begin a second noun phrase since 2026-11-23.
+                // `or` may not: no disjunction of noun phrases was added,
+                // and inventing one here would be the app writing grammar.
+                if !(c.lower == "and" && andBeginsNounPhrase()) {
+                    throw GrammarError.nestedBoolean("\(c.raw) joining filters")
+                }
             }
         }
         return np

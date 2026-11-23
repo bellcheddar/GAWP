@@ -206,9 +206,16 @@ extension Parser {
             guard let f = try parseOneFilter(negated: negated) else { break }
             out.append(f)
         }
-        // GRAMMAR.md §5.2 — `and`/`or` never joins filters.
+        // GRAMMAR.md §5.2 — `and`/`or` never joins FILTERS. Unchanged.
+        //
+        // Since 2026-11-23 `and` may join NOUN PHRASES, so an `and` that
+        // begins one is left for `conjoin` rather than refused here. The two
+        // are told apart by trying to parse what follows; see
+        // `andBeginsNounPhrase`.
         if !out.isEmpty, let c = cur, c.lower == "and" || c.lower == "or" {
-            throw GrammarError.nestedBoolean("\(c.raw) joining filters")
+            if !(c.lower == "and" && andBeginsNounPhrase()) {
+                throw GrammarError.nestedBoolean("\(c.raw) joining filters")
+            }
         }
         return out
     }

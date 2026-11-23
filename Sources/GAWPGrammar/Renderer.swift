@@ -1,7 +1,32 @@
 /// Canonical rendering. GRAMMAR.md §2 — prose on output.
 enum Renderer {
 
+    /// Whether a filter's entity word names the phrase's own entity, so the
+    /// filter already says what the head would say.
+    static func entityMatches(_ e: Entity, _ word: String) -> Bool {
+        let w = word.lowercased()
+        return w == e.canonical || w == e.singular
+            || "the \(w)" == e.canonical
+    }
+
     static func noun(_ n: NounPhrase) -> String {
+        // **`the equivalent <entity> of <structure>` RENDERS AS ITSELF.**
+        //
+        // §5.1 writes it as a filter and it names its own entity inside its
+        // own text, so a noun phrase headed by it would otherwise render the
+        // entity twice:
+        //
+        //     show the residue the equivalent residue of wild type
+        //
+        // which is not what anyone typed and does not parse back. §9's
+        // example is the phrase in full, so the phrase in full is the canon.
+        if n.postFilters.count == 1, n.adjectives.isEmpty, n.list.isEmpty,
+           n.count == nil, let only = n.postFilters.first,
+           only.kind == .equivalent, !only.negated,
+           only.operands.count == 2,
+           entityMatches(n.entity, only.operands[0]) {
+            return only.render()
+        }
         var parts: [String] = []
         if let c = n.count {
             if let s = c.superlative { parts.append(s) }

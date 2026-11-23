@@ -292,6 +292,20 @@ public struct SelectionEngine {
         case .reference(let r), .literal(let r):
             if let s = named[r.lowercased()] { return s }
             return try reference(r, hint: nil)
+        case .conjunction(let parts):
+            // **THE UNION, AND EVERY PART MUST RESOLVE.**
+            //
+            // A conjunction whose second half names nothing is a mistake the
+            // user wants to hear about: `show the ligand and the cofactor`
+            // on a structure with no cofactor would otherwise draw the
+            // ligand and report success, which is a figure that answers a
+            // question nobody asked. So a failing part throws rather than
+            // being skipped — the same rule §5's `list` already follows.
+            var union = Selection(universe: structure.atomCount, atoms: [])
+            for part in parts {
+                union = union.union(try resolve(part))
+            }
+            return union
         }
     }
 

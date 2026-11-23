@@ -133,6 +133,7 @@ Input-only, never written to script: **`work on STRUCTURE`** (see §7).
 ## 5. Noun phrases
 
 ```ebnf
+object        := noun-phrase ("and" noun-phrase)*
 noun-phrase   := [count] entity list? filter*
 
 entity        := "atoms" | "everything" | "all"
@@ -551,6 +552,7 @@ verbs         += "use" style-sheet | "sharpen" | "slice" | "unalign"
 
 | Date | Decision |
 |------|----------|
+| 2026-11-23 | **`and` joins NOUN PHRASES — §5 amended, closing the open item of 2026-11-19.** That entry recorded §9's own worked example, `show residue 238 of the mutant and the equivalent residue of wild type`, as unparseable and left the conjunction to the author: §5 gives `noun-phrase := [count] entity list? filter*` with no conjunction of noun phrases, so the example sat outside the grammar by one production. Marc authorised the addition, and §5 now reads `object := noun-phrase ("and" noun-phrase)*`. **It binds at the noun phrase and never at the filter.** §5.2 is unchanged and `and` still never joins filters, so `show residues within 5 Å of ATP and buried` is refused exactly as before, and `select residues from 44 to 50 of chain A and chain B` is the UNION of two phrases rather than "of chain A and chain B". That reading is forced by §5.2 rather than chosen here; a user who wants the other meaning writes two statements, which also makes the script say which they meant. The two are told apart by TRYING to parse a noun phrase after the `and` and rolling back, because deciding it from a keyword list would be a second definition of what a noun phrase is. **`or` was NOT added**: no disjunction was authorised and inventing one would be the parser writing grammar. **`the equivalent <entity> of <structure-ref>` now also heads a noun phrase.** §5.1 lists it among the filters and it names its own entity inside its own text, so read as a filter the second half of §9's example has no head — which is why that example still would not parse once the conjunction existed. It renders as itself rather than as `the residue the equivalent residue of wild type`, and round-trips. A conjunction resolves as the union of its parts, and a part that cannot be resolved AS A PHRASE throws rather than being skipped — so a mistyped half is heard about instead of silently halving the figure. A part that resolves to NO ATOMS contributes none, which is what a single phrase already does: `show the metals` on a structure with none selects nothing and is reported as such, and the conjunction must not invent a different rule for the same words. **I had written the opposite here** and the R1 sweep caught it inside a minute, because the example I chose to illustrate it did not parse either. |
 | 2026-11-17 | Two-tier architecture; LLM out of the parse path |
 | 2026-11-17 | Implicit AND + named steps only; unary negation legal; no parens |
 | 2026-11-17 | `and` joins list items only, never filters |

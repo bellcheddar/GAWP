@@ -140,19 +140,54 @@ public struct NounPhrase: Equatable, Sendable {
     public var filters: [Filter] { adjectives + postFilters }
 }
 
-public enum ObjectPhrase: Equatable, Sendable {
+public indirect enum ObjectPhrase: Equatable, Sendable {
     case noun(NounPhrase)
     case reference(String)
     case literal(String)
+    /// **TWO OR MORE NOUN PHRASES, JOINED BY `and`.**
+    ///
+    /// GRAMMAR.md §588 carried this as an open item for the author from
+    /// 2026-11-19: §9's own worked example —
+    ///
+    ///     show residue 238 of the mutant and the equivalent residue of wild type
+    ///
+    /// could not parse, because §5 gives `noun-phrase := [count] entity
+    /// list? filter*` with **no conjunction of noun phrases**. The
+    /// `equivalent` filter it needs was built; the `and` joining two clauses
+    /// sat outside the grammar by one production. Marc authorised the
+    /// addition on 2026-11-23.
+    ///
+    /// **IT BINDS AT THE NOUN PHRASE, NEVER AT THE FILTER.** §5.2 is explicit
+    /// that `and`/`or` never joins filters, so
+    ///
+    ///     select residues from 44 to 50 of chain A and chain B
+    ///
+    /// is the union of "residues 44 to 50 of chain A" with "chain B" —
+    /// NOT "of chain A and chain B". That reading is forced by §5.2 and is
+    /// not a choice made here; a user who wants the other meaning writes two
+    /// statements, which is also what makes the figure's script say which
+    /// they meant.
+    case conjunction([ObjectPhrase])
 
     public var nounPhrase: NounPhrase? {
         if case .noun(let n) = self { return n }
         return nil
     }
+    /// The parts of a conjunction, or this phrase alone.
+    ///
+    /// Callers that resolve or inspect an object want "every phrase in it",
+    /// and writing that as a switch at each site is how one of them ends up
+    /// handling only the first.
+    public var parts: [ObjectPhrase] {
+        if case .conjunction(let list) = self { return list }
+        return [self]
+    }
     public var text: String {
         switch self {
         case .noun(let n): return Renderer.noun(n)
         case .reference(let r), .literal(let r): return r
+        case .conjunction(let list):
+            return list.map(\.text).joined(separator: " and ")
         }
     }
 }

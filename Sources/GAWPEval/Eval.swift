@@ -133,6 +133,11 @@ public struct Eval {
         switch object {
         case .noun(let np):
             return try? engine.resolve(np)
+        case .conjunction:
+            // The union of the parts, which is what the conjunction means —
+            // resolved through the engine so this cannot disagree with what
+            // the figure drew.
+            return try? engine.resolve(object)
         case .literal, .reference:
             // A bare name or a pronoun has no footprint without the register,
             // which lives in the session rather than here.

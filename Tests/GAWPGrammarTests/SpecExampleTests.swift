@@ -43,10 +43,6 @@ struct SpecExampleTests {
             "GRAMMAR.md log: `the interface` and `the pocket` accept no scope",
         "show the interface in chain A as surface":
             "GRAMMAR.md log: `the interface` and `the pocket` accept no scope",
-        "show water and the ligand":
-            "GRAMMAR.md log: open item — §9's example needs two things §5 does not define",
-        "show residue 238 of the mutant and the equivalent residue of wild type":
-            "GRAMMAR.md §5.2: nested boolean logic is not part of the grammar",
         "show the protein as banana":
             "a deliberate NEGATIVE example — the §5.2 refusal message is tested on it",
         "select sidechains without bananas":
