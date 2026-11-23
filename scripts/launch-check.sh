@@ -147,13 +147,18 @@ case "$real" in
           started from the SAME BYTES, so the bundle is sound and the
           difference is the identifier '$real_id', whose sandbox
           initialisation this machine's secinitd is not answering.
-          LOG OUT AND BACK IN, or reboot. `launchctl kickstart -k
-          user/\$UID/com.apple.secinitd` does NOT work: SIP refuses it with
-          "Operation not permitted while System Integrity Protection is
-          engaged". If a fresh login still fails, remove the container at
-          ~/Library/Containers/$real_id and try once more. Until then every artefact built
-          under this identifier will pass codesign, notarization and
-          Gatekeeper and still not open." ;;
+          KILL THE DAEMON: \`pkill -9 -f secinitd\`. It runs as YOU, not as
+          root, so no sudo is needed, and launchd restarts it immediately;
+          the next launch succeeds. This message used to say to log out or
+          reboot, which works and is far more disruptive than the problem
+          deserves -- measured on 2026-11-23, a SIGKILL cleared it in under
+          a second. SIGTERM is ignored, so -9 is not impatience.
+          \`launchctl kickstart -k user/\$UID/com.apple.secinitd\` does NOT
+          work: SIP refuses it with "Operation not permitted while System
+          Integrity Protection is engaged". If killing it twice still fails,
+          remove the container at ~/Library/Containers/$real_id and try once
+          more. Until then every artefact built under this identifier will
+          pass codesign, notarization and Gatekeeper and still not open." ;;
   *)       keep="$ROOT/build/launch-failure.sample"
            cp "$STAGE/real.sample" "$keep" 2>/dev/null
            die "THE APP DOES NOT START ($real), and the control did, so the
