@@ -995,6 +995,10 @@ struct ShellView: View {
     /// inside the module of the same name, so `GAWPData.Alignment` resolves
     /// to a member of the enum. The alias lives beside the type.
     @State private var alignments: [String: StructureAlignment] = [:]
+    /// Subjects a loaded script asked to recompute. See `FrozenRecords`:
+    /// collected in a PRE-PASS because `re-resolve` comes after the line it
+    /// refers to, and the app runs statements one at a time.
+    @State private var reResolved: Set<String> = []
 
     @State private var pendingMeasurement: String?
     /// The density map, opened like a structure and passed to the canvas.
@@ -1570,6 +1574,10 @@ struct ShellView: View {
         // SAID OUT LOUD, as `gawp-cli run` says it. Without this the only
         // evidence a script had run at all was the picture, which is no
         // evidence at a terminal and none in CI.
+        // THE PRE-PASS, before a single statement runs. A `re-resolve` line
+        // sits AFTER the statement it refers to, so gathering these as we go
+        // would leave the earlier line's stale binding in the figure.
+        reResolved = FrozenRecords.reResolved(in: parsed.statements)
         let note = "script    \(url.lastPathComponent) · "
                  + "\(parsed.statements.count) statements\n"
         FileHandle.standardError.write(Data(note.utf8))
@@ -1628,6 +1636,11 @@ struct ShellView: View {
         // been in `GAWPData` since task 1.11 and `gawp-cli` has composed
         // multi-structure figures for as long.
         .align, .unalign, .compare,
+        // `re-resolve` IS the verb §6 gives for updating a frozen binding,
+        // and it was listed as unrunnable while the app ignored frozen
+        // bindings entirely — so the app refused the remedy for a problem
+        // it did not have, and had the problem the remedy exists for.
+        .reResolve,
     ]
 
     /// SAYS WHEN A STATEMENT PARSED AND CHANGED NOTHING.
@@ -1712,6 +1725,12 @@ struct ShellView: View {
         guard let s = structure else { return }
         for line in echo.lines {
             guard let st = try? Canon.parse(line), st.verb == .measure else {
+                continue
+            }
+            // The same rule as an annotation: a measurement's frozen number
+            // is a dated claim, and numbers are what people copy.
+            if FrozenRecords.isFrozen(st, reResolved: reResolved) {
+                note(FrozenRecords.note(for: st))
                 continue
             }
             guard let result = LoadDefaults.evaluate(
@@ -1897,6 +1916,10 @@ struct ShellView: View {
                 note("Unaligned \(name) — its coordinates were never moved, "
                      + "so this is exact.")
                 rebuildFromScript()
+            case .reResolve:
+                let subject = (st.object?.text ?? "")
+                note("Re-resolving \(subject) against the structure as it is "
+                     + "now; its frozen value is replaced.")
             case .compare:
                 runComparison(st)
             default:
@@ -2004,6 +2027,15 @@ struct ShellView: View {
                   let name = st.modifiers
                       .first(where: { $0.kind == .asName })?.operands.first
             else { continue }
+            // **A FROZEN RECORD STANDS.** §6 gives `re-resolve` as the one
+            // way to update one, and the app used to recompute every
+            // annotation from the current structure — so a script carrying
+            // a frozen resolution showed a different answer beside the line
+            // that stated it, with nothing saying which was which.
+            if FrozenRecords.isFrozen(st, reResolved: reResolved) {
+                note(FrozenRecords.note(for: st))
+                continue
+            }
             let engine = SelectionEngine(structure: s)
             let selection = (try? engine.resolve(object))
                 ?? Selection(universe: s.atomCount, atoms: [])

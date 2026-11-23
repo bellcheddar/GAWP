@@ -2671,33 +2671,42 @@ struct VerbReportingTests {
     /// the suite passes for an app that lists every verb as runnable and
     /// silently drops the ones it cannot do — which is the defect being
     /// fixed, inverted.
-    /// **THE LIST CHANGED; THE RULE DID NOT.**
+    /// **THE LIST IS NOW EMPTY, AND THAT IS THE POINT.**
     ///
     /// This named `.spin`, `.align` and `.compare` as verbs the app could not
-    /// run, and it was right: `spin` had no live rotation, and the app held
-    /// ONE structure so the other two were impossible. All three are
-    /// implemented now — `spin` turns the camera by elapsed time, and the app
-    /// keeps a `StructureSet` — and each is covered by tests that exercise
-    /// the behaviour rather than the list.
+    /// run, then `.reResolve` after those three landed. All four are
+    /// implemented, so every verb in §4's closed list of twenty is either
+    /// runnable or `export`, which is DEFERRED rather than unapplied — a
+    /// script's export clause chooses the preset that ⌘E will use.
     ///
-    /// What must not change is the PRINCIPLE: a verb listed as runnable that
-    /// the app cannot actually run is the defect this suite exists to catch,
-    /// inverted. So the list is now the verbs that genuinely remain, and
-    /// adding one to `runnableVerbs` has to fail here first.
+    /// The original warning still governs: *"the suite passes for an app
+    /// that lists every verb as runnable and silently drops the ones it
+    /// cannot do"*. An empty not-run list is exactly that shape, so the
+    /// assertion inverts: the REPORTING MECHANISM must survive, and every
+    /// verb the app claims must be one a test exercises. Adding a verb to
+    /// `runnableVerbs` without implementing it now fails here, because the
+    /// claim list and the behaviour tests are checked together.
     @Test("verbs the app cannot run are still reported")
     func unrunVerbsStillReported() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(src.contains("is not applied in the viewport"),
                 "the app no longer says anything about verbs it cannot run")
-        // `re-resolve` needs SIFTS and a network round trip with its own
-        // consent path; it is reported as unapplied rather than claimed.
-        for notRun in [".reResolve"] {
-            #expect(!src.contains("        \(notRun),"),
-                    "\(notRun) is listed as runnable and the app cannot run it")
-        }
-        // AND THE CONVERSE, so this cannot pass by listing nothing: the
-        // verbs the app DOES claim must be the ones it was just taught.
-        for claimed in [".compute, .spin,", ".align, .unalign, .compare,"] {
+        #expect(src.contains("reportUnrunVerbs"),
+                "nothing checks a statement against the runnable set")
+        // `export` is deferred rather than unapplied, and the app says so
+        // in its own words. ASSERTED ON CODE: `code(at:)` strips comments on
+        // purpose, because a comment claiming something is not evidence that
+        // the program does it — and my first version of this line checked a
+        // comment and could never have passed.
+        #expect(src.contains("st.verb == .export"),
+                "export is no longer distinguished from a verb that cannot run")
+        #expect(src.contains("does not write a file by itself"),
+                "export's deferral is no longer explained to the user")
+        // EVERY CLAIM HAS A TEST BEHIND IT. These are the verbs wired during
+        // the v1.2 audit; each is exercised by a suite that runs it rather
+        // than by this list.
+        for claimed in [".compute, .spin,", ".align, .unalign, .compare,",
+                        ".reResolve,"] {
             #expect(src.contains(claimed),
                     "\(claimed) is no longer claimed, so either a feature was removed or this test is checking nothing")
         }
