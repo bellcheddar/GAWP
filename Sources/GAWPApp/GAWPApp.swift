@@ -131,6 +131,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct GAWPApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
+    /// A figure rendered offscreen, shown in place of the Metal canvas while
+    /// a `--storeshot` snapshot is taken. Nil in every normal run.
+    ///
+    /// Static because `ImageRenderer` builds a fresh `ShellView()` with no
+    /// way to pass state in, and the alternative -- threading an optional
+    /// through every view between here and the canvas -- would put snapshot
+    /// plumbing in the signature of code that has nothing to do with it.
+    @MainActor static var snapshotFigure: CGImage?
+
+    /// The command line to draw as TEXT during a snapshot, since a
+    /// `TextField` is a representable `ImageRenderer` cannot draw either.
+    /// Nil in every normal run; empty string means "show the placeholder".
+    @MainActor static var snapshotUtterance: String?
+
     init() {
         // `--screenshot <path> [light|dark] [WxH]` renders the chrome to a
         // PNG and exits, with NO WINDOW SERVER INVOLVED.
@@ -150,7 +164,15 @@ struct GAWPApp: App {
         // (gradients and bevels) and 4 (modal dialogs) actually ask for, and
         // what a source-level assertion can only approximate.
         let args = CommandLine.arguments
-        guard let i = args.firstIndex(of: "--screenshot"),
+        // `--storeshot` IS `--screenshot` WITH A FIGURE IN IT.
+        //
+        // Same renderer, same chrome, same sizes. The difference is that a
+        // real figure is rendered offscreen first and shown where the Metal
+        // canvas would be, and the command line is drawn as text -- the two
+        // places `ImageRenderer` paints a placeholder. See `storeFigure`.
+        let wantsStore = args.contains("--storeshot")
+        guard let i = args.firstIndex(of: wantsStore ? "--storeshot"
+                                                     : "--screenshot"),
               i + 1 < args.count else { return }
         let path = args[i + 1]
         let scheme: ColorScheme =
@@ -173,6 +195,22 @@ struct GAWPApp: App {
             }
             size = parsed
         }
+        if wantsStore {
+            // THE FIGURE FIRST, because the chrome render reads the static.
+            // A failure here is reported and NOT papered over: a store
+            // screenshot with a placeholder in it is exactly what this flag
+            // exists to stop, so it must not be written at all.
+            do {
+                GAWPApp.snapshotFigure = try GAWPApp.storeFigure(
+                    size: size, scheme: scheme)
+                GAWPApp.snapshotUtterance = GAWPApp.storeShotScript.last ?? ""
+            } catch {
+                FileHandle.standardError.write(Data((
+                    "could not render the figure for the store shot: "
+                    + "\(error)\n").utf8))
+                exit(1)
+            }
+        }
         GAWPApp.renderChrome(to: path, scheme: scheme, size: size)
         exit(0)
     }
@@ -189,6 +227,93 @@ struct GAWPApp: App {
     }
 
     @MainActor
+    /// Renders a real figure offscreen, for `--storeshot` to show where the
+    /// Metal canvas would be.
+    ///
+    /// **THIS IS THE APP'S OWN RENDERER, not a stand-in.** It loads a
+    /// bundled structure, applies the same load defaults the app applies,
+    /// builds the scene through `SceneRenderer` and draws it with
+    /// `ImpostorRenderer` at the export sampling. The result is the figure
+    /// the app would show, which is what makes compositing it into the
+    /// chrome an accurate picture rather than a mock-up.
+    static func storeFigure(size: CGSize, scheme: ColorScheme) throws -> CGImage {
+        let fixtures = Bundle.main.resourceURL?
+            .appendingPathComponent("fixtures/cif") 
+        let candidates = [
+            fixtures?.appendingPathComponent("1ubq.cif"),
+            URL(fileURLWithPath: "fixtures/cif/1ubq.cif"),
+        ].compactMap { $0 }
+        guard let url = candidates.first(where: {
+            FileManager.default.fileExists(atPath: $0.path) }) else {
+            throw StoreShotFailure.noStructure
+        }
+        let structure = try MMCIFReader().read(contentsOf: url)
+        // THE SAME DEFAULTS THE APP APPLIES ON LOAD, so the screenshot shows
+        // what someone actually sees on opening this file.
+        var scene = SceneState()
+        // **A SCRIPT SOMEONE WOULD ACTUALLY TYPE**, run through the real
+        // parser and the real scene, not a hand-set state.
+        //
+        // The load defaults alone leave the ordered waters on, as spheres at
+        // full van der Waals radius, and that IS the app's honest default:
+        // `GRAMMAR.md` §11's decision log says "a house style cannot quietly
+        // hide waters in every figure of a paper", and Marc's own correction
+        // in `ANNOTATION.md` is that waters "are structural". Hiding them by
+        // default would be the silent substitution this project forbids.
+        //
+        // So the screenshot shows a user HIDING THEM BY TYPING, which is
+        // what a structural biologist does, and the command bar below shows
+        // the line that did it. Every statement here parses; if one stopped
+        // parsing the figure would change and this would need updating,
+        // which `StoreShotTests` asserts rather than leaving to chance.
+        for line in Self.storeShotScript {
+            guard let parsed = try? Canon.parse(line) else {
+                throw StoreShotFailure.scriptNoLongerParses(line)
+            }
+            _ = scene.apply(parsed)
+        }
+        let renderer = try ImpostorRenderer()
+        let built = try SceneRenderer.build(
+            scene: scene, structure: structure, device: renderer.device,
+            surfaces: .mesh, notify: { _ in })
+        var camera = Camera()
+        camera.frame(points: built.visiblePoints, aspect: Float(size.width / size.height))
+        // Scale 2, matching `renderChrome`, so the figure is not soft beside
+        // chrome drawn at twice the point size.
+        let w = Int(size.width) * 2, h = Int(size.height) * 2
+        let frame = try renderer.render(
+            geometry: built.geometry, bonds: built.bonds,
+            ribbon: built.ribbon, instances: built.instances,
+            camera: camera, width: w, height: h,
+            clear: MTLClearColor(red: 0.04, green: 0.04, blue: 0.045, alpha: 1),
+            samples: ExportSampling.settle)
+        return try FigureImage.make(rgba: frame.colour, width: w, height: h)
+    }
+
+    /// The script the store screenshot depicts, in the order a person types
+    /// it. Public so a test can run every line through the parser.
+    static let storeShotScript = [
+        "show the protein as cartoon",
+        "colour the protein by rainbow",
+        "hide water",
+    ]
+
+    enum StoreShotFailure: Error, CustomStringConvertible {
+        case noStructure
+        case scriptNoLongerParses(String)
+        var description: String {
+            switch self {
+            case .noStructure:
+                "no bundled structure to draw: looked for fixtures/cif/"
+                + "1ubq.cif in the bundle and beside the working directory"
+            case .scriptNoLongerParses(let line):
+                "the store screenshot's own script no longer parses: "
+                + "\(line). The picture would silently change, so it is "
+                + "refused rather than written."
+            }
+        }
+    }
+
     static func renderChrome(to path: String, scheme: ColorScheme,
                              size: CGSize = CGSize(width: 1100, height: 720)) {
         let renderer = ImageRenderer(content:
@@ -2487,12 +2612,29 @@ struct CommandBar: View {
     /// that remains here, so the layer is exactly as tall with twenty cards
     /// as with none.
     var body: some View {
-        TextField(CommandLayer.placeholder(for: workspace), text: $utterance)
-            .textFieldStyle(.plain)
-            .font(.system(size: CGFloat(TypeScale.size(.body))))
-            .foregroundStyle(swiftUIColour(theme.text))
-            .focused($focused)
-            .onSubmit(onCompile)
+        // A `TextField` IS AN NSViewRepresentable TOO, and `ImageRenderer`
+        // paints it as the same yellow-and-prohibition-sign placeholder as
+        // the Metal canvas -- which is why the bottom strip was a yellow bar
+        // in every chrome render. In a snapshot it is drawn as text: the
+        // same string, the same font, the same colour, with no caret.
+        Group {
+            if let line = GAWPApp.snapshotUtterance {
+                Text(line.isEmpty
+                     ? CommandLayer.placeholder(for: workspace) : line)
+                    .font(.system(size: CGFloat(TypeScale.size(.body))))
+                    .foregroundStyle(swiftUIColour(
+                        line.isEmpty ? theme.secondaryText : theme.text))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                TextField(CommandLayer.placeholder(for: workspace),
+                          text: $utterance)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: CGFloat(TypeScale.size(.body))))
+                    .foregroundStyle(swiftUIColour(theme.text))
+                    .focused($focused)
+                    .onSubmit(onCompile)
+            }
+        }
             .padding(CGFloat(IconMetrics.gridUnit))
             .background(swiftUIColour(theme.glass))
             .padding(CGFloat(IconMetrics.gridUnit * 2))
@@ -3657,8 +3799,61 @@ struct CanvasWorkspace: View {
     }
 
     var body: some View {
+        // **THE SNAPSHOT SUBSTITUTION, and why it is not a mock-up.**
+        //
+        // `ImageRenderer` cannot draw an `NSViewRepresentable`, so in a
+        // `--storeshot` render the Metal canvas below comes out as macOS's
+        // yellow field with a red prohibition sign. The app therefore had NO
+        // WAY TO PRODUCE AN APP STORE SCREENSHOT, and the live listing has
+        // none -- a macOS app cannot pass review that way.
+        //
+        // The image shown here is the REAL RENDERER'S OUTPUT, produced
+        // moments earlier by the same `ImpostorRenderer` at the same
+        // sampling the export path uses, on the same structure, with the
+        // same load defaults. Compositing it into the real chrome gives a
+        // picture of what the app looks like, not a drawing of what it
+        // might. Nothing here is hand-made.
         if let engine {
-            MetalCanvas(host: engine.host, draw: { _, drawable in
+            // THE SUBSTITUTION IS THE BASE OF THE CHAIN, NOT A BRANCH AROUND
+            // IT. My first version returned a bare `Image` from its own
+            // branch, which bypassed every `.overlay` attached below --
+            // the status card, the legend, the scale bar, the Ramachandran
+            // -- so the screenshot showed a figure in an empty window and
+            // none of the furniture that makes it GAWP. Replacing only the
+            // canvas keeps every modifier that follows.
+            Group {
+                if let shot = GAWPApp.snapshotFigure {
+                    // `.fit`, NOT `.fill`. Filling scales the figure up
+                    // until it covers its frame and the overflow spread over
+                    // the workspace tab bar, so the store screenshot had no
+                    // "Canvas" tab in it. The figure is rendered at the
+                    // window's own aspect, so fitting crops nothing; the
+                    // letterbox, where there is one, is the same near-black
+                    // as the figure's ground.
+                    // GROUND BEHIND IT, then the figure fitted on top.
+                    //
+                    // `.fill` covers the whole canvas but overflows, and the
+                    // overflow spread across the workspace tab bar -- the
+                    // store screenshot had no "Canvas" tab in it. `.fit`
+                    // keeps it inside and letterboxes instead, which exposed
+                    // the yellow placeholder at the left and right edges,
+                    // because whatever sits behind the canvas is itself a
+                    // representable `ImageRenderer` will not draw.
+                    //
+                    // So the letterbox is filled with the figure's OWN
+                    // ground -- the same clear colour `storeFigure` renders
+                    // against -- and the two edges become one continuous
+                    // background rather than a seam.
+                    ZStack {
+                        Color(.sRGB, red: 10 / 255, green: 10 / 255,
+                              blue: 11 / 255)
+                        Image(decorative: shot, scale: 2)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                    }
+                    .clipped()
+                } else {
+                    MetalCanvas(host: engine.host, draw: { _, drawable in
                 // The figure owns its background (`STYLE.md` §7). This
                 // read `theme.viewportGround` under a comment claiming it
                 // showed "the figure's ground, not the app's" — and the
@@ -3828,8 +4023,15 @@ struct CanvasWorkspace: View {
                     return
                 }
                 clickSelect(r)
-            })
-            .ignoresSafeArea()
+                    })
+                }
+            }
+            // THE SNAPSHOT IMAGE STAYS INSIDE THE CANVAS. `.ignoresSafeArea()`
+            // lets the Metal layer run under the window chrome, which is
+            // right for the live viewport and wrong for a flat image: it
+            // spread over the workspace tab bar, so the store screenshot had
+            // no "Canvas" tab in it and did not look like the app.
+            .ignoresSafeArea(edges: GAWPApp.snapshotFigure == nil ? .all : [])
             .background(GeometryReader { geo in
                 Color.clear
                     .onAppear { viewSize = geo.size }
@@ -3847,7 +4049,12 @@ struct CanvasWorkspace: View {
             // "nothing ever shows a spinner" is about not narrating work;
             // this narrates nothing, it just says where to start.
             .overlay {
-                if structure == nil {
+                // NOT OVER A SNAPSHOT'S FIGURE. The hint is keyed on
+                // `structure == nil`, and a `--storeshot` render has a
+                // figure without a loaded `Structure` in view state -- so
+                // "Drop a structure here" was printed across the middle of
+                // the ubiquitin cartoon in the first store screenshot.
+                if structure == nil, GAWPApp.snapshotFigure == nil {
                     EmptyCanvasHint(theme: theme)
                 }
             }

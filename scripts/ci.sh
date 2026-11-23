@@ -753,12 +753,24 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   echo "── launch ──"
   ./scripts/launch-check.sh || exit 1
 
-  # THE STORE SCREENSHOT PATH, which nothing exercised until now.
+  # THE CHROME RENDER, which nothing exercised until now.
   #
-  # `--screenshot` has existed for a while, is documented in a long comment,
-  # and had no test of any kind. It also rendered at 1100x720 points, which is
-  # 2200x1440 pixels and not one of the four sizes the App Store accepts, so
-  # the first upload would have been rejected.
+  # **NOT THE STORE SCREENSHOT PATH**, whatever this comment used to say. It
+  # read "THE STORE SCREENSHOT PATH" and contradicted `GAWPApp.swift`, which
+  # states plainly that `ImageRenderer` cannot draw an `NSViewRepresentable`
+  # over a Metal layer, so the viewport and the command bar come out as
+  # macOS's yellow-and-prohibition-sign placeholder -- and that these images
+  # therefore CANNOT be App Store screenshots. Those need `screencapture` and
+  # the Screen Recording permission, which a headless run does not have.
+  #
+  # The contradiction cost an hour: a render measured at 66% rgb(255,204,0)
+  # was read as a defect, and a check written to reject it would have failed
+  # every CI run for behaviour working exactly as designed. Two comments
+  # disagreeing is worse than one being wrong, because each looks
+  # authoritative on its own.
+  #
+  # The store SIZES are still honoured so the chrome is inspected at the
+  # proportions the store uses. `--screenshot` had no test of any kind.
   #
   # Writes INTO THE CONTAINER because the app is sandboxed and may not write
   # anywhere else. The container exists by now: the launch stage above ran the
@@ -774,6 +786,35 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     echo "the chrome render did not produce a store-sized PNG. Its output:" >&2
     cat /tmp/gawp-ci-shot.log >&2
     exit 1; }
+  # ── AND THE STORE SCREENSHOT, which the chrome render cannot be ──────
+  #
+  # `--storeshot` renders a real figure offscreen and shows it where the
+  # canvas would be, so the image has no placeholder in it and CAN be
+  # uploaded. The content check below is the point: this asset exists to be
+  # looked at by strangers, and the chrome render taught us that a size check
+  # passes a picture that is 83% "could not render".
+  store="$HOME/Library/Containers/$shot_id/Data/gawp-ci-store.png"
+  rm -f "$store"
+  timeout 180 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
+    --storeshot "$store" dark 1440x900 > /tmp/gawp-ci-store.log 2>&1 || true
+  ./scripts/shot-check.sh "$store" 2880x1800 || {
+    echo "the store screenshot did not render. Its output:" >&2
+    cat /tmp/gawp-ci-store.log >&2
+    exit 1; }
+  # NO PLACEHOLDER AT ALL, which is the difference from the chrome render.
+  # systemYellow and systemRed are macOS's "cannot draw this view" pair and
+  # GAWP's palettes contain neither, so any of it is a regression.
+  ph=$(python3 scripts/png-stats.py "$store" 10 | awk '
+    ($2>=250 && $3>=199 && $3<=209 && $4<=6) { s += $1 }
+    ($2>=250 && $3>=51 && $3<=61 && $4>=55 && $4<=65) { s += $1 }
+    END { printf "%.4f", s+0 }')
+  if awk "BEGIN{exit !($ph > 0.005)}"; then
+    echo "store     the store screenshot is $(printf '%.1f%%' "$(awk "BEGIN{print $ph*100}")") render placeholder;" >&2
+    echo "          the figure or the command line did not draw." >&2
+    exit 1
+  fi
+  echo "store     screenshot has no render placeholder in it"
+
   # REFUSES A BAD SIZE rather than rendering something unusable.
   if timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
        --screenshot "$shot" dark 1440 >/dev/null 2>&1; then
