@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import GAWPMigrate
 import GAWPData
 
 /// THE APP MUST BE ABLE TO OPEN WHAT ITS Info.plist CLAIMS.
@@ -73,8 +74,13 @@ struct DeclaredFormatTests {
         // TWO readable sets since 2026-11-22: the app opens density maps as
         // well as structures, and `MapFile.readableExtensions` is the second
         // one. Still no list restated here — both come from the readers.
+        // THREE readable sets since 2026-11-22 night: the app translates
+        // PyMOL scripts as well, and `PymolReader.readableExtensions` is the
+        // third. Still no list restated here — all three come from the
+        // readers themselves.
         let readable = Set(StructureFile.readableExtensions)
             .union(MapFile.readableExtensions)
+            .union(PymolReader.readableExtensions)
         let unsupported = declared.map { $0.lowercased() }.filter {
             // `gawp` is the grammar's own script format, not a structure.
             $0 != "gawp" && !readable.contains($0)

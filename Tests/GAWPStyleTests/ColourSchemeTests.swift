@@ -380,3 +380,55 @@ struct RampConsolidationTests {
                           encoding: .utf8)
     }
 }
+
+/// **An unknown colouring is not an unavailable one.**
+///
+/// `colour the protein by unicorn` was answered with "needs data a coordinate
+/// file does not carry" — the `default` branch, which treated every
+/// unrecognised word as a real property awaiting data. A reader is then sent
+/// looking for the file that would supply it, which is the plausible wrong
+/// answer R2 forbids.
+@Suite("unknown colourings say so")
+struct UnknownColouringTests {
+
+    @Test("a word GAWP has never heard of is named as unknown")
+    func unknownIsUnknown() {
+        let r = MissingInput.reason(for: "unicorn")
+        #expect(r.contains("not a colouring GAWP knows"),
+                "an unknown colouring was explained as missing data: \(r)")
+        #expect(!r.contains("needs data"),
+                "an unknown colouring still claims to need data: \(r)")
+    }
+
+    /// AND IT SAYS WHAT IS AVAILABLE, because a refusal that does not point
+    /// anywhere is a dead end.
+    @Test("the refusal lists the colourings that do exist")
+    func listsWhatExists() {
+        let r = MissingInput.reason(for: "unicorn")
+        #expect(r.contains("chain"), "the list omits chain: \(r)")
+        #expect(r.contains("B-factor"), "the list omits B-factor: \(r)")
+    }
+
+    /// POSITIVE CONTROL: a property that genuinely exists but cannot be
+    /// computed keeps its own explanation, which is the useful one.
+    @Test("an unavailable property still explains what it needs")
+    func unavailableStillExplains() {
+        let pae = MissingInput.reason(for: "pae")
+        #expect(pae.contains("PAE"), "PAE lost its explanation: \(pae)")
+        #expect(!pae.contains("not a colouring GAWP knows"),
+                "a real property was called unknown: \(pae)")
+        let cons = MissingInput.reason(for: "conservation")
+        #expect(cons.contains("alignment"),
+                "conservation lost its explanation: \(cons)")
+    }
+
+    /// Every drawable colouring is in the list the refusal offers, or the
+    /// advice points at something that does not work.
+    @Test("the advertised list matches what the renderer draws")
+    func listIsHonest() {
+        for name in ["chain", "element", "rainbow", "hydrophobicity"] {
+            #expect(MissingInput.known.contains(name),
+                    "\(name) is drawable but not offered in the list")
+        }
+    }
+}

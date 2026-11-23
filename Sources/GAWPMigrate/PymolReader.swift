@@ -14,6 +14,16 @@ import GAWPGrammar
 /// `with X carbons`.
 public struct PymolReader {
 
+    /// **The extensions this translator reads**, so nothing restates them.
+    ///
+    /// `DeclaredFormatTests` checks every type the bundle offers macOS
+    /// against what the readers can actually open, and refuses to hold its
+    /// own list because "a second copy of the formats is precisely the drift
+    /// this suite exists to catch". The app's open dispatch asks here too, so
+    /// the declaration, the dispatch and the test have ONE source.
+    public static let readableExtensions = ["pml"]
+
+
     /// An emitted statement, still mergeable.
     struct Emitted {
         var verb: String

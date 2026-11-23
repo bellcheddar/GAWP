@@ -2757,3 +2757,89 @@ struct ViewerPanelLayoutTests {
                 "the legend or scale bar no longer clears the strip")
     }
 }
+
+/// **The inbuilt items the v1.2 audit found, and the wiring that completes
+/// them.**
+///
+/// `GAWPApp` is an executable target no test bundle can import, so these are
+/// source assertions. Each names a capability that existed in a library the
+/// app already linked, or in `gawp-cli`, and was unreachable from the app.
+@Suite("inbuilt items are wired into the app")
+struct InbuiltWiringTests {
+
+    static var source: String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    /// `compute` was not in `runnableVerbs`, so the app reported arithmetic
+    /// it already linked as "not applied in the viewport".
+    @Test("compute and spin are runnable")
+    func verbsAreRunnable() {
+        let src = Self.source
+        #expect(!src.isEmpty, "the app source could not be read")
+        #expect(src.contains(".compute, .spin,"),
+                "compute and spin are not in the app's runnable verb set")
+        #expect(src.contains("ComputeDispatch.evaluate"),
+                "the app does not call the shared compute dispatch")
+        #expect(src.contains("Spin.axis"),
+                "the app does not read the spin axis")
+    }
+
+    /// THE SPIN RATE COMES FROM ELAPSED TIME. A fixed step per frame turns at
+    /// whatever rate the renderer achieves.
+    @Test("the spin advances by elapsed time")
+    func spinUsesElapsedTime() {
+        let src = Self.source
+        #expect(src.contains("Spin.radians(forFrameOf:"),
+                "the spin does not advance by elapsed time")
+        #expect(src.contains("lastSpinTick"),
+                "nothing records when the spin last advanced")
+    }
+
+    /// **ONE DISPATCH FOR BOTH ROUTES.** `--open` tested for `gawp` and sent
+    /// everything else to `loadStructure`, so `open(_:)` — which knows about
+    /// scripts, maps and PyMOL — was reachable by double-click and not from
+    /// the command line. Adding `.pml` to `open(_:)` did nothing until this
+    /// was unified.
+    @Test("the launch path and the file-open path agree")
+    func oneOpenDispatch() {
+        let src = Self.source
+        #expect(src.contains("FileManager.default.fileExists(atPath: url.path)"),
+                "the launch path still has its own list of extensions")
+        #expect(src.contains("openPymolScript"),
+                "the app cannot open a PyMOL script")
+    }
+
+    /// The app must LINK the translator, which it did not for three phases.
+    @Test("the app links the PyMOL translator")
+    func linksMigrate() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Package.swift")
+        let pkg = try String(contentsOf: url, encoding: .utf8)
+        guard let appRange = pkg.range(of: "name: \"GAWPApp\"") else {
+            Issue.record("the GAWPApp target is not in Package.swift")
+            return
+        }
+        let tail = String(pkg[appRange.lowerBound...].prefix(600))
+        #expect(tail.contains("GAWPMigrate"),
+                "GAWPApp does not depend on GAWPMigrate, so it cannot translate a .pml")
+    }
+
+    /// WHAT COULD NOT BE TRANSLATED IS NAMED. `PymolReader` refuses to guess,
+    /// so a .pml usually converts PARTLY — and a user whose selection
+    /// silently vanished would believe the figure matches their script.
+    @Test("untranslated PyMOL lines are reported individually")
+    func skippedLinesAreNamed() {
+        let src = Self.source
+        #expect(src.contains("not translated:"),
+                "lines PyMOL conversion skipped are not reported")
+        #expect(src.contains("result.skipped"),
+                "the skipped list is never read")
+    }
+}

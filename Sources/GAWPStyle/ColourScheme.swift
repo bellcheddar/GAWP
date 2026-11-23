@@ -659,6 +659,18 @@ public enum ColourScheme {
 /// §4 rule ②: a missing feature must be loud. Loud about the wrong reason is
 /// its own kind of quiet — the user believes they have been told why.
 public enum MissingInput {
+    /// Every colouring `colour … by …` understands, drawable or not.
+    ///
+    /// The drawable ones are the cases `indices(for:)` handles; the rest are
+    /// named in `reason(for:)` with the data each would need. Together they
+    /// are what the tool KNOWS, which is what lets an unknown word be told
+    /// apart from an unavailable one.
+    public static let known = [
+        "chain", "element", "B-factor", "occupancy", "charge", "rainbow",
+        "hydrophobicity", "secondary structure", "pLDDT", "RMSF",
+        "PAE", "conservation", "electrostatics", "local resolution",
+    ]
+
     public static func reason(for property: String) -> String {
         switch property.lowercased() {
         case "pae":
@@ -686,7 +698,19 @@ public enum MissingInput {
             return "needs a local-resolution map from cryo-EM processing, "
                  + "a separate volume from the one being displayed"
         default:
-            return "needs data a coordinate file does not carry"
+            // **A TYPO IS NOT A FEATURE AWAITING DATA.**
+            //
+            // This branch answered every unrecognised word with "needs data
+            // a coordinate file does not carry", so `colour the protein by
+            // unicorn` was told it had asked for a real property that v1
+            // cannot compute yet. That is a plausible wrong answer: the
+            // reader goes looking for the file that would supply it.
+            //
+            // The ones this tool genuinely cannot compute are named above
+            // and each says WHY. Anything else it has simply never heard of,
+            // and the useful reply is the list of what it does know.
+            return "is not a colouring GAWP knows. Try: "
+                + known.joined(separator: ", ")
         }
     }
 }

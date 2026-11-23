@@ -1,0 +1,189 @@
+import Testing
+import Foundation
+import GAWPData
+import GAWPGrammar
+@testable import GAWPStyle
+
+/// **`compute` moved out of `gawp-cli` so the app can run it.**
+///
+/// `ShrakeRupley`, `DSSP` and `Ramachandran` all live in `GAWPData`, which
+/// the app already links — and `compute` was not even in the app's runnable
+/// verb set, so the app said "not applied in the viewport" about arithmetic
+/// sitting one dispatch away.
+///
+/// The numbers below are the CLI's, measured before the move. If the two ever
+/// disagree about what a `compute` line means, a figure and a terminal print
+/// different numbers for the same script.
+@Suite("compute, shared by both binaries")
+struct ComputeDispatchTests {
+
+    static func ubiquitin() throws -> Structure {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/1ubq.cif")
+        return try MMCIFReader().read(contentsOf: url)
+    }
+
+    static func run(_ line: String) throws -> ComputeDispatch.Result? {
+        let st = try Canon.parse(line)
+        return ComputeDispatch.evaluate(st, in: try ubiquitin())
+    }
+
+    /// 4873 Å² is what `gawp-cli` printed before the extraction.
+    @Test("SASA matches what the CLI computed")
+    func sasa() throws {
+        let r = try #require(try Self.run("compute the solvent accessible surface"))
+        #expect(r.summary.contains("4873"), "SASA changed: \(r.summary)")
+        #expect(r.method.contains("Shrake–Rupley"),
+                "the method is not stated: \(r.method)")
+        // §9: the method travels WITH the number, because 4873 Å² means
+        // nothing without the probe radius beside it.
+        #expect(r.method.contains("1.4"), "the probe radius is missing: \(r.method)")
+    }
+
+    @Test("secondary structure matches what the CLI computed")
+    func secondary() throws {
+        let r = try #require(try Self.run("compute the secondary structure"))
+        #expect(r.summary.contains("11 helix"), "\(r.summary)")
+        #expect(r.summary.contains("24 strand"), "\(r.summary)")
+        #expect(r.method.contains("DSSP"), "the method is not stated: \(r.method)")
+    }
+
+    @Test("Ramachandran is computed and summarised")
+    func ramachandran() throws {
+        let r = try #require(try Self.run("compute the ramachandran"))
+        #expect(r.summary.contains("favoured"), "\(r.summary)")
+        #expect(r.summary.contains("outlier"), "\(r.summary)")
+    }
+
+    /// A KIND v1 HAS NO ANSWER FOR RETURNS NIL, so the caller can say so.
+    /// Returning an empty result instead would print a blank line where a
+    /// number should be, which reads as a computation that came out zero.
+    @Test("an unsupported kind returns nothing, with a reason available")
+    func unsupported() throws {
+        #expect(try Self.run("compute hydrogens") == nil,
+                "an unsupported kind produced a result")
+        let why = ComputeDispatch.unsupported("compute hydrogens",
+                                              kind: "hydrogens")
+        #expect(why.contains("NOT RUN"), "\(why)")
+        #expect(why.contains("measure"),
+                "it does not point at the verb that does freeze criteria: \(why)")
+    }
+
+    /// `for <noun>` ARRIVES AS A DURATION, the same modifier kind that
+    /// `spin for 2 seconds` gets. Reading only `.forTarget` finds nothing and
+    /// reports "over everything" while the user has named a scope — the
+    /// number right, the scope silently wrong, which is the most quotable
+    /// kind of error this tool can make.
+    @Test("a named scope is honoured, not silently widened")
+    func scopeIsRead() throws {
+        let r = try #require(try Self.run(
+            "compute the solvent accessible surface for chain A"))
+        #expect(r.scope == "chain A", "scope: \(String(describing: r.scope))")
+        #expect(!r.summary.contains("over everything"),
+                "a named scope was reported as everything: \(r.summary)")
+    }
+}
+
+/// **`spin` is the verb only the app can honour.**
+///
+/// `gawp-cli` refuses it with "a still figure cannot spin" — true of a PNG,
+/// false of a viewport. The app held the camera and repeated the other
+/// binary's refusal.
+@Suite("spin")
+struct SpinTests {
+
+    static func parse(_ s: String) throws -> Statement { try Canon.parse(s) }
+
+    @Test("y is the default axis")
+    func defaultAxis() throws {
+        let a = try #require(Spin.axis(of: try Self.parse("spin the protein")))
+        #expect(a == SIMD3<Float>(0, 1, 0), "axis: \(a)")
+        #expect(Spin.name(of: a) == "y")
+    }
+
+    @Test("an axis can be named")
+    func namedAxis() throws {
+        let x = try #require(Spin.axis(of: try Self.parse("spin the protein about x")))
+        #expect(x == SIMD3<Float>(1, 0, 0), "x gave \(x)")
+        let z = try #require(Spin.axis(of: try Self.parse("spin the protein about z")))
+        #expect(z == SIMD3<Float>(0, 0, 1), "z gave \(z)")
+    }
+
+    /// `spin nothing` STOPS IT, because `select nothing` already clears a
+    /// selection. A second spelling would be a word §4's closed verb list
+    /// does not have.
+    @Test("spin nothing stops")
+    func stop() throws {
+        #expect(Spin.axis(of: try Self.parse("spin nothing")) == nil,
+                "`spin nothing` did not stop the spin")
+    }
+
+    @Test("a statement that is not a spin is ignored")
+    func notASpin() throws {
+        #expect(Spin.axis(of: try Self.parse("show the protein as cartoon")) == nil,
+                "a show statement was read as a spin")
+    }
+
+    /// THE RATE IS PER SECOND, not per frame. A fixed step per frame turns at
+    /// whatever rate the renderer achieves, so the same script spins at one
+    /// speed on a cartoon and another on a capsid, and a caption describing
+    /// the rotation is unreproducible.
+    @Test("the rate is per second, not per frame")
+    func ratePerSecond() {
+        let oneSecond = Double(Spin.radians(forFrameOf: 1.0)) * 180 / .pi
+        #expect(abs(oneSecond - Spin.degreesPerSecond) < 0.001,
+                "one second of spin turned \(oneSecond)°")
+        let half = Double(Spin.radians(forFrameOf: 0.5)) * 180 / .pi
+        #expect(abs(half - Spin.degreesPerSecond / 2) < 0.001,
+                "half a second turned \(half)°")
+    }
+}
+
+/// **The status overlay keeps answers over commentary.**
+@Suite("what a glance lands on")
+struct OverlayCardTests {
+
+    struct C: Equatable { let title: String; let n: Int }
+    static func notice(_ c: C) -> Bool { c.title == "Renderer" }
+
+    /// THE CASE THAT WAS WRONG: three renderer notices after a computed
+    /// answer pushed the answer off the panel entirely.
+    @Test("an answer survives three notices after it")
+    func answerSurvives() {
+        let cards = [C(title: "Data", n: 1), C(title: "Renderer", n: 2),
+                     C(title: "Renderer", n: 3), C(title: "Renderer", n: 4)]
+        let kept = Shell.overlayCards(cards, limit: 3, isNotice: Self.notice)
+        #expect(kept.count == 3, "kept \(kept.count)")
+        #expect(kept.contains(C(title: "Data", n: 1)),
+                "the answer was buried by commentary: \(kept)")
+    }
+
+    /// ORDER IS PRESERVED, so the panel still reads the way the script ran.
+    @Test("script order survives the ranking")
+    func orderPreserved() {
+        let cards = [C(title: "Data", n: 1), C(title: "Renderer", n: 2),
+                     C(title: "Renderer", n: 3), C(title: "Data", n: 4)]
+        let kept = Shell.overlayCards(cards, limit: 3, isNotice: Self.notice)
+        #expect(kept.map(\.n) == kept.map(\.n).sorted(),
+                "cards came back out of order: \(kept.map(\.n))")
+    }
+
+    /// POSITIVE CONTROL: with room for everything nothing is dropped, so the
+    /// rule is not quietly hiding the renderer's notices.
+    @Test("nothing is dropped when everything fits")
+    func nothingDropped() {
+        let cards = [C(title: "Renderer", n: 1), C(title: "Renderer", n: 2)]
+        #expect(Shell.overlayCards(cards, limit: 3, isNotice: Self.notice).count == 2,
+                "cards were dropped although they fit")
+    }
+
+    /// More answers than room: the most recent ones win.
+    @Test("with only answers, recency decides")
+    func recencyAmongAnswers() {
+        let cards = (1...5).map { C(title: "Data", n: $0) }
+        let kept = Shell.overlayCards(cards, limit: 3, isNotice: Self.notice)
+        #expect(kept.map(\.n) == [3, 4, 5], "kept \(kept.map(\.n))")
+    }
+}

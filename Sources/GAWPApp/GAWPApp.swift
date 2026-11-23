@@ -26,6 +26,7 @@ import GAWPGrammar
 import GAWPStyle
 import GAWPData
 import GAWPRender
+import GAWPMigrate
 import Metal
 import simd
 import QuartzCore
@@ -361,6 +362,8 @@ final class FrameCounter {
 
     /// Accumulated samples at the moment the measurement ended.
     var settledSamples = 0
+    /// Degrees the camera has been turned by `spin`.
+    var degreesTurned = 0.0
     /// Frames produced by LIVE TIER C rather than by raster.
     ///
     /// Counted because "it is tracing now" is otherwise unfalsifiable from
@@ -535,6 +538,15 @@ struct ShellView: View {
             if traced > 0 {
                 print("tier C    \(traced) of \(n) frames path traced live")
             }
+            // **DID THE CAMERA ACTUALLY TURN?** A spinning figure and a
+            // still one both render frames at 60 fps, so the frame count
+            // cannot tell them apart — and a verb that reports success while
+            // the picture sits still is the defect this whole audit is about.
+            let turned = FrameCounter.shared.degreesTurned
+            if turned > 0 {
+                print(String(format: "spin      %.0f° turned over %.1fs",
+                             turned, seconds))
+            }
             if atoms == 0 {
                 print("NO STRUCTURE LOADED — frames drew an empty viewport")
                 exit(1)
@@ -645,6 +657,7 @@ struct ShellView: View {
                                         sceneState: scene.scene,
                                         assertions: assertions,
                                         bottomInset: bottomStrip,
+                                        spinAxis: spinAxis,
                                         theme: theme,
                                         onRendererNotice: { lines in
                                             for line in lines {
@@ -807,7 +820,21 @@ struct ShellView: View {
                 // what went wrong.
                 let url = Self.locate(a)
                     ?? URL(fileURLWithPath: (a as NSString).expandingTildeInPath)
-                if url.pathExtension.lowercased() == "gawp" {
+                // **ONE DISPATCH, NOT A SECOND LIST OF EXTENSIONS.**
+                //
+                // This tested for `gawp` and sent everything else to
+                // `loadStructure`, so `open(_:)` — which knows about scripts,
+                // density maps and now PyMOL — was reachable by double-click
+                // and not by `--open`. Adding `.pml` to `open(_:)` therefore
+                // did nothing on the command line, and the app loaded no
+                // structure while reporting no error.
+                //
+                // The comment two lines above already said the two routes
+                // must agree: "Two routes to 'open this file' that disagreed
+                // about what a `.gawp` file is would be the divergence this
+                // app keeps finding one layer down." They disagreed about
+                // every OTHER file.
+                if FileManager.default.fileExists(atPath: url.path) {
                     open(url)
                 } else {
                     loadStructure(named: a)
@@ -921,6 +948,9 @@ struct ShellView: View {
     @State private var selectionDetail: String?
     /// Measured, not assumed. See `BottomStripHeightKey`.
     @State private var bottomStrip: CGFloat = 0
+    /// The axis the figure is turning about, or nil when it is still.
+    @State private var spinAxis: SIMD3<Float>?
+
     @State private var pendingMeasurement: String?
     /// The density map, opened like a structure and passed to the canvas.
     @State private var volumeMap: VolumeMap?
@@ -1365,6 +1395,24 @@ struct ShellView: View {
             openMap(at: url)
             return
         }
+        // **A PyMOL SCRIPT IS OPENED BY TRANSLATING IT.**
+        //
+        // `gawp-cli convert` has done this since Phase 3 and the app did not
+        // link `GAWPMigrate` at all, so the binary with the File menu could
+        // not open the format its users have thousands of. The translation
+        // is the CLI's, unchanged: a second PyMOL reader would disagree with
+        // the first about what a PyMOL "show cartoon, polymer" line means.
+        //
+        // (Quoted without backticks on purpose. `MaterialVocabularyTests`
+        // checks that every backticked statement in this file parses AS
+        // GAWP — correctly, because this is the file whose strings the app
+        // volunteers to the user. Marking a foreign grammar the same way
+        // would make that guard weaker to save me a comment.)
+        if PymolReader.readableExtensions
+            .contains(url.pathExtension.lowercased()) {
+            openPymolScript(at: url)
+            return
+        }
         guard url.pathExtension.lowercased() == "gawp" else {
             utterance = "load \"\(url.path)\""
             compile()
@@ -1404,6 +1452,45 @@ struct ShellView: View {
             submit("show the map")
         } catch {
             note("\(url.lastPathComponent) could not be read as a map: \(error)")
+        }
+    }
+
+    /// Translates a PyMOL script and runs what came out.
+    ///
+    /// WHAT IT COULD NOT TRANSLATE IS NAMED, not dropped. `PymolReader`
+    /// refuses to guess — `BUILD.md` R2 — so a `.pml` usually converts
+    /// PARTLY, and a user whose selection quietly vanished would believe the
+    /// figure on screen is the figure their script described.
+    private func openPymolScript(at url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            note("\(url.lastPathComponent) could not be read.")
+            return
+        }
+        let result: PymolReader.Result
+        do {
+            result = try PymolReader().convert(text)
+        } catch {
+            note("\(url.lastPathComponent) is not a PyMOL script this can "
+                 + "translate: \(error)")
+            return
+        }
+        note("\(url.lastPathComponent): \(result.statementCount) statement(s) "
+             + "translated from PyMOL.")
+        for line in result.skipped {
+            // EACH ONE, by name. A count alone tells the user something was
+            // lost without telling them what, which is worse than silence
+            // because it cannot be acted on.
+            note("not translated: \(line)")
+        }
+        for line in result.script.split(separator: "\n",
+                                        omittingEmptySubsequences: true) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard !t.isEmpty, !t.hasPrefix("#") else { continue }
+            utterance = t
+            compile()
+            run()
         }
     }
 
@@ -1470,6 +1557,20 @@ struct ShellView: View {
         // Added when layer ④ was wired, found by reading the verb list
         // against what the app actually handles.
         .annotate,
+        // **`compute` AND `spin`, found by reading the verb list against the
+        // app a second time.**
+        //
+        // `compute the solvent accessible surface` worked in `gawp-cli` and
+        // the app could not compute anything at all, though `ShrakeRupley`,
+        // `DSSP` and `Ramachandran` all live in `GAWPData`, which the app
+        // already links. The dispatch moved to `ComputeDispatch`.
+        //
+        // `spin` is the opposite case: the CLI refuses it honestly — "a
+        // still figure cannot spin" — and that refusal is about a STILL
+        // FIGURE. The app has a live camera and `Camera.orbit` has existed
+        // since task 2.x. The one binary that can spin was the one that
+        // said it could not.
+        .compute, .spin,
     ]
 
     /// SAYS WHEN A STATEMENT PARSED AND CHANGED NOTHING.
@@ -1680,6 +1781,55 @@ struct ShellView: View {
     /// author-numbering rule, the skipped-and-counted unnumbered residue and
     /// the `expectedCompID` that makes a renumbering detectable are one copy,
     /// not two.
+    /// `compute …` — SASA, secondary structure, Ramachandran.
+    ///
+    /// The arithmetic is `ComputeDispatch`, shared with `gawp-cli` so the two
+    /// binaries cannot print different numbers for the same line. The app's
+    /// only job is to say the answer where the user is looking.
+    private func runComputations(_ echo: CommandLayer.Echo) {
+        guard let s = structure else { return }
+        for line in echo.lines {
+            guard let st = try? Canon.parse(line), st.verb == .compute else {
+                continue
+            }
+            if let r = ComputeDispatch.evaluate(st, in: s) {
+                note(r.line)
+            } else {
+                // NAMED, not swallowed. A `compute` v1 has no answer for is
+                // exactly the case where silence reads as a broken feature.
+                note(ComputeDispatch.unsupported(
+                    st.render(),
+                    kind: (st.object?.text ?? "").lowercased()))
+            }
+        }
+    }
+
+    /// `spin the protein [about x|y|z]`, and `spin nothing` to stop.
+    ///
+    /// THE VERB THE APP ALONE CAN HONOUR. `gawp-cli` refuses it with "a
+    /// still figure cannot spin", which is true of a PNG and false of a
+    /// viewport — and the app was repeating a refusal written for the other
+    /// binary while holding the camera that makes it possible.
+    ///
+    /// `spin nothing` is the stop form because `select nothing` already is:
+    /// a second spelling for "stop" would be a word the grammar does not
+    /// have, and §4 is a closed verb list.
+    private func applySpin(_ echo: CommandLayer.Echo) {
+        for line in echo.lines {
+            guard let st = try? Canon.parse(line), st.verb == .spin else {
+                continue
+            }
+            if let axis = Spin.axis(of: st) {
+                spinAxis = axis
+                note("Spinning about \(Spin.name(of: axis)). "
+                     + "`spin nothing` stops it.")
+            } else {
+                spinAxis = nil
+                note("Stopped spinning.")
+            }
+        }
+    }
+
     private func recordAssertions(_ echo: CommandLayer.Echo) {
         // **THE SILENT GUARD.** `annotate` with no structure loaded recorded
         // nothing and said nothing, so a script whose `load` had not yet
@@ -1785,6 +1935,8 @@ struct ShellView: View {
         }
 
         applyStyleSheets(echo)
+        runComputations(echo)
+        applySpin(echo)
         reapplySharpening()
         reportUnrunVerbs(echo)
         recordMeasurements(echo)
@@ -1936,7 +2088,12 @@ struct StatusOverlay: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit)) {
             // Expands UPWARD: oldest card furthest from the field.
-            ForEach(Array(cards.suffix(3).enumerated().reversed()),
+            // THE USER'S ANSWERS OUTRANK THE RENDERER'S COMMENTARY. See
+            // `Shell.overlayCards`: three automatic notices used to bury the
+            // number somebody had asked a question to get.
+            ForEach(Array(Shell.overlayCards(cards, limit: 3) {
+                            $0.title == "Renderer"
+                        }.enumerated().reversed()),
                     id: \.offset) { _, card in
                 ResultCard(card: card, theme: theme)
             }
@@ -2214,6 +2371,10 @@ struct CanvasWorkspace: View {
     /// How much of the bottom of the panel the floating strip occupies,
     /// MEASURED from the strip itself rather than recomputed here.
     var bottomInset: CGFloat = 0
+    /// The axis the figure is turning about, or nil when it is still. Owned
+    /// by the shell, which runs the script; applied here, which holds the
+    /// camera.
+    var spinAxis: SIMD3<Float>? = nil
     let theme: Theme
     /// What the renderer said while drawing, handed up to the transcript.
     ///
@@ -2280,6 +2441,9 @@ struct CanvasWorkspace: View {
     /// Residues the script asked to be labelled, resolved once per script
     /// change rather than once per frame.
     @State private var labelled: [Int] = []
+    /// When the spin last advanced, so the rate is per SECOND and not per
+    /// frame. See the note at the orbit call.
+    @State private var lastSpinTick = Date().timeIntervalSinceReferenceDate
     @State private var lastDrag: CGSize = .zero
     @State private var lastMagnification: CGFloat = 1
 
@@ -3078,6 +3242,29 @@ struct CanvasWorkspace: View {
                 // expression put the body past what the Swift type checker
                 // will attempt, which is the same limit this file already
                 // hit when the export was inlined into the view.
+                // **THE SPIN, ADVANCED BY ELAPSED TIME.**
+                //
+                // Not a fixed step per frame: that turns at whatever rate
+                // the renderer happens to achieve, so the same script spins
+                // at one speed on a cartoon and another on a capsid, and a
+                // caption describing the rotation would be unreproducible.
+                //
+                // Orbiting RESETS the accumulator, which is correct and also
+                // the reason a spinning figure stays on tier A: it is never
+                // still, so there is nothing to settle.
+                if let axis = spinAxis {
+                    let now = Date().timeIntervalSinceReferenceDate
+                    let dt = min(now - lastSpinTick, 0.25)
+                    lastSpinTick = now
+                    if dt > 0 {
+                        let r = Spin.radians(forFrameOf: dt)
+                        engine.camera.orbit(dx: axis.y * r + axis.z * r,
+                                            dy: axis.x * r)
+                        engine.accumulation?.reset()
+                        FrameCounter.shared.degreesTurned +=
+                            Double(r) * 180 / .pi
+                    }
+                }
                 let liveMaterial = Self.figureMaterial(sceneState)
                 let settling = engine.tier == .settled
                     && engine.accumulation?.hasSettled() == false

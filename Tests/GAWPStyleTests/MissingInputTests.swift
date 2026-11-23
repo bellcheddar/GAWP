@@ -53,10 +53,28 @@ struct MissingInputTests {
     }
 
     /// A scheme that WORKS must not acquire a refusal, and one nobody has
-    /// thought about still gets the honest generic answer rather than silence.
+    /// thought about still gets an honest answer rather than silence.
+    ///
+    /// THE FALLBACK USED TO CLAIM TOO MUCH. It said every unrecognised word
+    /// "needs data a coordinate file does not carry", so `colour the protein
+    /// by unicorn` was told it had named a real property that v1 cannot
+    /// compute yet — and the reader goes looking for the file that would
+    /// supply it. The properties this tool genuinely cannot compute are each
+    /// named above with what they need; anything else it has simply never
+    /// heard of.
+    ///
+    /// This test asserted the old sentence verbatim. Its INTENT — the
+    /// fallback answers rather than going silent — is unchanged, so it
+    /// asserts that intent now instead of the wording.
     @Test("the fallback is still honest")
     func fallbackIsHonest() {
         let r = MissingInput.reason(for: "something nobody implemented")
-        #expect(r == "needs data a coordinate file does not carry", "\(r)")
+        #expect(!r.isEmpty, "the fallback went silent")
+        #expect(r.contains("not a colouring GAWP knows"),
+                "an unknown word is not named as unknown: \(r)")
+        #expect(!r.contains("needs data a coordinate file does not carry"),
+                "the fallback still claims a typo is a feature awaiting data: \(r)")
+        // AND IT POINTS SOMEWHERE. A refusal with no next step is a dead end.
+        #expect(r.contains("chain"), "the fallback lists nothing usable: \(r)")
     }
 }

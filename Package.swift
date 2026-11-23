@@ -65,8 +65,15 @@ let package = Package(
         // in GAWPStyle, and this target reads those models and draws them.
         .executableTarget(
             name: "GAWPApp",
+            // **GAWPMigrate, so the app can open a PyMOL script.**
+            //
+            // `gawp-cli convert` has translated `.pml` since Phase 3 and the
+            // app did not link the target at all, so the one binary with a
+            // File menu could not open the format its users already have
+            // thousands of. Found by the v1.2 audit sweep: the library was
+            // reachable from the CLI and from nothing else.
             dependencies: ["GAWPGrammar", "GAWPStyle", "GAWPRender",
-                           "GAWPData"]
+                           "GAWPData", "GAWPMigrate"]
         ),
 
         .testTarget(name: "GAWPGrammarTests", dependencies: ["GAWPGrammar"]),
@@ -79,7 +86,11 @@ let package = Package(
                     // be checked against real fixtures: "2 chains · 134
                     // residues" for 1UBQ is true of the file and wrong about
                     // the molecule, and only a fixture catches that.
-                    dependencies: ["GAWPStyle", "GAWPGrammar", "GAWPData"]),
+                    // GAWPMigrate so `DeclaredFormatTests` can ask the
+                    // PyMOL translator which extensions it reads, rather
+                    // than restating the list it exists to police.
+                    dependencies: ["GAWPStyle", "GAWPGrammar", "GAWPData",
+                                   "GAWPMigrate"]),
         .testTarget(name: "GAWPRenderTests", dependencies: ["GAWPRender"]),
         .testTarget(name: "GAWPCorpusTests", dependencies: ["GAWPCorpus"]),
         .testTarget(name: "GAWPEvalTests", dependencies: ["GAWPEval", "GAWPCorpus"]),

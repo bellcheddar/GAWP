@@ -614,74 +614,24 @@ func executeScript(_ script: Script, to outPath: String,
                       + "`load 1ubi as the mutant` names one.", to: &stdErr)
             }
         case .compute:
-            // §4's form is `compute KIND for NOUN [over FRAME-SCOPE]`, and I
-            // had tested it WITHOUT the `for` clause and concluded there was
-            // nothing for it to produce. The form the spec writes is a
-            // perfectly good analysis statement, and every kind in
-            // ANNOTATION.md §57's layer ① is already computed somewhere.
+            // THE DISPATCH IS IN `ComputeDispatch`, SHARED WITH THE APP.
             //
-            // The frame scope is out of v1 — that needs a trajectory — so
-            // only the per-structure form runs.
-            let kind = (statement.object?.text ?? "").lowercased()
-            // `for the protein` PARSES AS A DURATION.
-            //
-            // The parser gives `for X` the kind `.forDuration`, the same one
-            // `spin for 2 seconds` gets — so my first version read
-            // `.forTarget`, found nothing, and reported "over everything"
-            // while the user had named a scope. The NUMBER was right (SASA
-            // 4873 Å² matches `gawp-cli sasa`) and the scope was silently
-            // the whole structure.
-            //
-            // Both kinds are read here, and the mis-labelling is recorded in
-            // GRAMMAR.md §14 rather than fixed in the parser: `for N
-            // seconds` and `for <noun>` are distinguishable on whether the
-            // operand is a quantity, but changing the kind moves the
-            // automaton and is the author's call, not a silent repair.
-            let forNoun = statement.modifiers
-                .first { $0.kind == .forTarget || $0.kind == .forDuration }?
-                .operands.first
+            // It lived here, inside an executable no other target can
+            // import, so `compute` worked in the CLI and the app could not
+            // compute anything — the same shape as `measure` before
+            // `LoadDefaults.evaluate` moved, and as the MTZ transform before
+            // `MapFile.read` moved. Extracting it and leaving a copy here
+            // would be the duplicate FFT I created and deleted on the same
+            // afternoon, so this delegates rather than duplicates.
             guard let s = loaded else { break }
-            let engine = SelectionEngine(structure: s)
-            let sel: Selection? = forNoun.flatMap { noun in
-                (try? Canon.parse("select \(noun)"))
-                    .flatMap(\.object)
-                    .flatMap { try? engine.resolve($0) }
-            }
-            switch kind {
-            case let k where k.contains("sasa")
-                              || k.contains("accessib"):
-                let area = ShrakeRupley.compute(s)
-                let total = sel.map { picked in
-                    (0..<s.atomCount).filter(picked.contains)
-                        .reduce(Float(0)) { $0 + area.perAtom[$1] }
-                } ?? area.total
-                let text = String(format: "%.0f", total)
-                print("compute   SASA \(text) Å² over "
-                      + "\(forNoun ?? "everything") · Shrake–Rupley, "
-                      + "1.4 Å probe (water)")
-            case let k where k.contains("secondary"):
-                // `codes` is the per-residue array; the TYPE is not a
-                // collection, which is what my first version assumed.
-                let codes = DSSP.assign(s).codes
-                let h = codes.filter { $0 == .alphaHelix }.count
-                let e = codes.filter { $0 == .betaStrand }.count
-                print("compute   secondary structure over "
-                      + "\(forNoun ?? "everything") · \(h) helix, "
-                      + "\(e) strand, \(codes.count - h - e) other "
-                      + "(DSSP, hydrogen-bond energy)")
-            case let k where k.contains("ramachandran"):
-                let r = Ramachandran.summarise(Ramachandran.analyse(s))
-                print("compute   Ramachandran over "
-                      + "\(forNoun ?? "everything") · \(r.favoured) "
-                      + "favoured, \(r.allowed) allowed, \(r.outliers) "
-                      + "outlier of \(r.total)")
-            default:
-                print("compute   \(statement.render()) NOT RUN — v1 computes "
-                      + "SASA, secondary structure and Ramachandran from a "
-                      + "`compute` statement; contacts, clashes and hydrogen "
-                      + "bonds come from `measure`, which freezes its "
-                      + "criteria into the script. `\(kind)` is none of "
-                      + "those.", to: &stdErr)
+            if let r = ComputeDispatch.evaluate(statement, in: s) {
+                print("compute   \(r.line)")
+            } else {
+                let kind = (statement.object?.text ?? "").lowercased()
+                print("compute   "
+                      + ComputeDispatch.unsupported(statement.render(),
+                                                    kind: kind),
+                      to: &stdErr)
             }
         case .sharpen:
             // APPLIED NOW, for an MTZ. The refusal that used to live here

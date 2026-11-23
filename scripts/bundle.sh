@@ -118,6 +118,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
          the operating system, which is the defect the structure types
          already carried once. `Alternate` rather than `Owner` because
          CCP4 and the rest are shared formats and GAWP does not own them. -->
+    <!-- PyMOL SCRIPTS. Declared only now that the app links `GAWPMigrate`
+         and can translate one: the CLI has converted `.pml` since Phase 3
+         and the app did not link the target at all, so the binary with the
+         File menu could not open the format its users already have
+         thousands of. `Alternate` because PyMOL owns the extension. -->
+    <dict>
+      <key>CFBundleTypeName</key><string>PyMOL script</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>CFBundleTypeExtensions</key><array><string>pml</string></array>
+    </dict>
     <dict>
       <key>CFBundleTypeName</key><string>Density map</string>
       <key>CFBundleTypeRole</key><string>Viewer</string>

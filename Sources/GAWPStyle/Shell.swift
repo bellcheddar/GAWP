@@ -339,3 +339,41 @@ public extension Shell {
         inset >= stripHeight
     }
 }
+
+public extension Shell {
+    /// **Which cards the status overlay keeps when it cannot show them all.**
+    ///
+    /// The overlay shows the last three, and the renderer narrates every
+    /// statement it draws — so a script ending in `show … as cartoon` buries
+    /// whatever came before it under three automatic notices. `compute the
+    /// solvent accessible surface` therefore produced its answer, wrote it to
+    /// a card, and the user never saw the number they had asked for.
+    ///
+    /// An ANSWER outranks a NOTICE. Both are true and only one was requested:
+    /// the renderer's running commentary is there to be glanced at, and a
+    /// figure's SASA is a number somebody asked a question to get.
+    ///
+    /// Recency decides within each group and SCRIPT ORDER is preserved in
+    /// what comes back, so the panel still reads top to bottom the way the
+    /// script ran. The full record is in the Script workspace either way;
+    /// this is only about what a glance lands on.
+    static func overlayCards<Card>(_ cards: [Card], limit: Int = 3,
+                                   isNotice: (Card) -> Bool) -> [Card] {
+        guard limit > 0 else { return [] }
+        guard cards.count > limit else { return cards }
+        var keep = Set<Int>()
+        // Most recent answers first.
+        for (i, c) in cards.enumerated().reversed() where !isNotice(c) {
+            if keep.count == limit { break }
+            keep.insert(i)
+        }
+        // Then fill any room left with the most recent notices.
+        for (i, c) in cards.enumerated().reversed() where isNotice(c) {
+            if keep.count == limit { break }
+            keep.insert(i)
+        }
+        return cards.enumerated()
+            .filter { keep.contains($0.offset) }
+            .map(\.element)
+    }
+}
