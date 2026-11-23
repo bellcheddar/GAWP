@@ -264,8 +264,14 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # grammar-validity gate is then measured against a grammar GAWP no longer
 # has. That is the one gate §6 calls a decoder property rather than a model
 # property, so a stale file would be invisible in exactly the wrong place.
+# THE TRANSITION COUNT MOVES WHEN THE GRAMMAR DOES, and that is the point of
+# stating it: adding a noun or a verb has to be a deliberate act that fails
+# here first. 424 -> 432 on 2026-11-23, when `the ramachandran` was added to
+# §5 as an entity. The check that actually guards the decoder is the
+# byte-for-byte comparison below; this one guards against an EMPTY export,
+# which is what a broken builder produces.
 check 1.14 "the automaton exports with states and transitions" \
-  "8 states, 424 transitions" \
+  "8 states, 432 transitions" \
   $G automaton "$T/automaton.json"
 
 # AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.

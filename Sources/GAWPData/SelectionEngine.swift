@@ -337,6 +337,16 @@ public struct SelectionEngine {
             // INTERFACE.md §0 lists exactly that silence as PyMOL tell 7.
             throw SelectionError.notAnAtomSelection("the map")
 
+        case .ramachandran:
+            // A PLOT HAS NO ATOMS EITHER, for the same reason and with the
+            // same consequence if it returned an empty selection instead:
+            // `show the ramachandran` would draw nothing and report success.
+            //
+            // The plot's POINTS do map back to residues, and clicking one
+            // writes a `select` line — but that is the overlay turning a
+            // click into a statement, not this engine resolving a noun.
+            throw SelectionError.notAnAtomSelection("the ramachandran")
+
         case .protein:
             return s.selection { isPolymerAminoAcid(s.residue(ofAtom: $0)) }
 

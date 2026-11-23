@@ -300,6 +300,22 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the ramachandran",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ramachandran",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ramachandran plot",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ramachandran plot",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "it",
           "to" : "afterEntity"
         },
@@ -643,6 +659,22 @@
         },
         {
           "symbol" : "maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ramachandran",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ramachandran",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ramachandran plot",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ramachandran plot",
           "to" : "afterEntity"
         },
         {
@@ -1820,7 +1852,11 @@
       "the difference map",
       "difference map",
       "map",
-      "maps"
+      "maps",
+      "the ramachandran",
+      "ramachandran",
+      "the ramachandran plot",
+      "ramachandran plot"
     ],
     "flags" : [
       "aromatic",

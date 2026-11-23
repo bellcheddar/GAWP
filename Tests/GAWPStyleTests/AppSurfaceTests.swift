@@ -2939,3 +2939,56 @@ struct MultiStructureWiringTests {
                 "the live draw ignores the current member's alignment")
     }
 }
+
+/// **The Ramachandran overlay is wired both ways.**
+///
+/// Marc asked for the points to be "interactive with the protein selection
+/// in the viewer", which is two directions: a click on a point selects a
+/// residue, and a selection made anywhere fills the matching points.
+@Suite("the Ramachandran overlay")
+struct RamachandranWiringTests {
+
+    static var source: String { InbuiltWiringTests.source }
+
+    @Test("the overlay is drawn, and only when the script asks")
+    func drawnWhenAsked() {
+        let src = Self.source
+        #expect(src.contains("RamachandranOverlay("),
+                "nothing draws the plot")
+        #expect(src.contains("sceneState.ramachandranShown"),
+                "the overlay is not gated on the script's own state")
+    }
+
+    /// §1: A CLICK WRITES A LINE, exactly as the lasso does. An overlay that
+    /// reached into the scene would be state with no script behind it, and
+    /// the figure would not regenerate from its own provenance.
+    @Test("a click writes a statement rather than selecting directly")
+    func clickWritesAStatement() {
+        let src = Self.source
+        #expect(src.contains("RamachandranPlot.statement(for:"),
+                "a click does not write a statement")
+        #expect(src.contains("onStatement: onStatement"),
+                "the overlay is not given the statement channel")
+    }
+
+    /// THE OTHER DIRECTION. Resolved through `SelectionEngine` so the plot
+    /// and the halo in the viewport cannot disagree about what is selected —
+    /// two answers to that question is how the pronoun antecedent and the
+    /// halo diverged earlier in this release.
+    @Test("the viewer's selection reaches the points")
+    func selectionReachesThePlot() {
+        let src = Self.source
+        #expect(src.contains("refreshRamachandranSelection"),
+                "nothing maps the selection onto the plot")
+        #expect(src.contains("selected: selectedResidueIndices"),
+                "the overlay is not told what is selected")
+    }
+
+    /// The points come from the COORDINATES, so they are recomputed with the
+    /// structure and never per frame.
+    @Test("the points are computed with the structure")
+    func pointsFollowTheStructure() {
+        #expect(Self.source.contains("RamachandranPlot.place"),
+                "nothing places the points")
+    }
+}

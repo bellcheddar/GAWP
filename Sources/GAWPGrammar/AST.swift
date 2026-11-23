@@ -49,6 +49,20 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// that accepts filters and property ramps — which only an entity can be.
     /// As a bare literal it could take neither.
     case map
+    /// **The Ramachandran plot, as a noun.**
+    ///
+    /// Marc asked for it on 2026-11-23: "Add the ramachandran to grammar and
+    /// as an overlay on the workspace". Added as an ENTITY rather than as a
+    /// 21st verb, following `the map` exactly — §4's verb list is closed and
+    /// a plot is a thing you show, not a new thing you do. `show the
+    /// ramachandran` and `hide the ramachandran` then come free, and so does
+    /// `colour the ramachandran by …` if a ramp is ever wanted.
+    ///
+    /// It is NOT a selection of atoms, and the selection engine says so
+    /// rather than returning an empty one: a plot has no atoms, and an empty
+    /// selection would make `show the ramachandran` draw nothing and report
+    /// success.
+    case ramachandran
 
     public var canonical: String {
         switch self {
@@ -57,6 +71,7 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .interface: return "the interface"
         case .pocket: return "the pocket"
         case .map: return "the map"
+        case .ramachandran: return "the ramachandran"
         default: return rawValue
         }
     }

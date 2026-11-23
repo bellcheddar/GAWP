@@ -81,6 +81,13 @@ public struct SceneState: Sendable {
     /// §2.2 decision 3: σ is the unit a crystallographer thinks in, so that
     /// is what a script says; the absolute value it resolves to is reported.
     public private(set) var mapShown = false
+    /// **Whether the Ramachandran overlay is on.**
+    ///
+    /// `show the ramachandran` / `hide the ramachandran`. State lives here
+    /// rather than in the view because §1 makes the SCRIPT the state: an
+    /// overlay toggled by a click with no line behind it would be state the
+    /// script cannot reproduce, and the figure would not regenerate.
+    public private(set) var ramachandranShown = false
     public private(set) var mapSigma: Float = 1.5
     /// B-factor sharpening in Å², from `sharpen the map by −50 Å²`.
     ///
@@ -396,6 +403,9 @@ public struct SceneState: Sendable {
             // Showing a map IS asking for its contour, so no `as mesh` is
             // needed — the style is implied by the noun, the way `show the
             // protein` implies a polymer style.
+            if key.lowercased().contains("ramachandran") {
+                ramachandranShown = true
+            }
             if key.lowercased().contains("map") {
                 mapShown = true
                 if let m = s.modifiers.first(where: { $0.kind == .atSigma }) {
@@ -452,6 +462,12 @@ public struct SceneState: Sendable {
                 if let material { materials[key] = material }
             }
         case .hide:
+            // `hide the ramachandran` turns the overlay off. It is not an
+            // atom selection, so adding it to `hidden` alone would hide
+            // nothing and leave the plot on screen.
+            if key.lowercased().contains("ramachandran") {
+                ramachandranShown = false
+            }
             hidden.insert(key)
         case .colour:
             if let m = s.modifiers.first(where: { $0.kind == .inColour }) {

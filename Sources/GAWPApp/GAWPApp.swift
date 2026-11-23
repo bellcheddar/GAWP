@@ -2645,6 +2645,14 @@ struct CanvasWorkspace: View {
     /// Residues the script asked to be labelled, resolved once per script
     /// change rather than once per frame.
     @State private var labelled: [Int] = []
+    /// The plot's points, computed when the STRUCTURE changes rather than
+    /// per frame: φ and ψ come from the coordinates and cannot change while
+    /// the camera moves.
+    @State private var ramaPoints: [RamachandranPlot.Placed] = []
+    /// Residues selected in the viewer, so their points draw filled. This is
+    /// the half of "interactive with the protein selection" that runs from
+    /// the molecule TO the plot.
+    @State private var selectedResidueIndices: Set<Int> = []
     /// When the spin last advanced, so the rate is per SECOND and not per
     /// frame. See the note at the orbit call.
     @State private var lastSpinTick = Date().timeIntervalSinceReferenceDate
@@ -3177,6 +3185,31 @@ struct CanvasWorkspace: View {
     /// now the halo could be lit only by clicking the viewport — a route that
     /// writes no script line, and so the one route §1 would not have allowed
     /// to be the only one.
+    /// Which residues the script's current selection covers, for the plot.
+    ///
+    /// Resolved through `SelectionEngine` rather than by reading the scene's
+    /// atom set directly, so the plot and the halo in the viewport agree
+    /// about what is selected — two answers to that question is how the
+    /// pronoun antecedent and the halo disagreed earlier in this release.
+    private func refreshRamachandranSelection() {
+        guard let structure, let phrase = sceneState.selected else {
+            selectedResidueIndices = []
+            return
+        }
+        guard let object = try? Canon.parse("show \(phrase)").object,
+              let sel = try? SelectionEngine(structure: structure)
+                  .resolve(object) else {
+            selectedResidueIndices = []
+            return
+        }
+        var out = Set<Int>()
+        for atom in 0..<structure.atomCount where sel.contains(atom) {
+            let r = Int(structure.atoms.residueIndex[atom])
+            if r >= 0 { out.insert(r) }
+        }
+        selectedResidueIndices = out
+    }
+
     /// **Turns the lasso's path into the `select` statement it means.**
     ///
     /// Every residue is projected through the same `ViewportLabels.place`
@@ -3961,6 +3994,25 @@ struct CanvasWorkspace: View {
                                          theme: theme)
                 }
             }
+            // **THE RAMACHANDRAN, BESIDE THE MOLECULE.**
+            //
+            // Top-trailing, under the inspector: the bottom corners belong
+            // to the figure's own furniture (legend, scale bar) and the
+            // top-leading corner to the status overlay. A plot that landed
+            // on the legend would recreate the complaint that started the
+            // v1.2 interface pass.
+            .overlay(alignment: .topTrailing) {
+                if let structure, sceneState.ramachandranShown {
+                    RamachandranOverlay(
+                        structure: structure,
+                        placed: ramaPoints,
+                        selected: selectedResidueIndices,
+                        theme: theme,
+                        onStatement: onStatement)
+                        .padding(CGFloat(IconMetrics.gridUnit) * 2)
+                        .padding(.top, CGFloat(IconMetrics.gridUnit) * 9)
+                }
+            }
             // **THE ANNOTATIONS, ON THE MOLECULE.** They recorded a frozen
             // assertion and added a lane to the sequence ribbon, and drew
             // nothing in the viewport — so the user's own claim about the
@@ -3979,9 +4031,17 @@ struct CanvasWorkspace: View {
                 labelled = Self.labelledResidues(sceneState, structure)
                 applySelection()
                 applyLookAt()
+                // THE OTHER HALF OF THE INTERACTION. A click on the plot
+                // writes a `select` line; a `select` line — however it was
+                // written — fills the matching points. Both directions go
+                // through the script, so neither can show a selection the
+                // script does not have.
+                refreshRamachandranSelection()
             }
             .onAppear {
                 labelled = Self.labelledResidues(sceneState, structure)
+                ramaPoints = structure.map(RamachandranPlot.place) ?? []
+                refreshRamachandranSelection()
             }
             // §2's scale bar, HERE rather than in the shell, because this is
             // the only view that holds a camera — and a scale bar without one
@@ -4108,6 +4168,10 @@ struct CanvasWorkspace: View {
             // in the chain, and invisible for the same reason as the rest: the
             // models were all correct.
             .onChange(of: structure.map(\.id) ?? "") { _, _ in
+                // φ and ψ come from the coordinates, so the points change
+                // with the STRUCTURE and never with the camera.
+                ramaPoints = structure.map(RamachandranPlot.place) ?? []
+                refreshRamachandranSelection()
                 if let structure {
                     engine.show(structure)
                     engine.peers = peers
@@ -4910,6 +4974,131 @@ struct ViewportLabelOverlay: View {
         // The labels name things; they must never swallow a click meant for
         // the molecule underneath them.
         .allowsHitTesting(false)
+    }
+}
+
+/// **The Ramachandran plot, over the figure.**
+///
+/// Marc, 2026-11-23: "add the ramachandran ... as an overlay on the
+/// workspace, make the data points interactive with the protein selection in
+/// the viewer."
+///
+/// AN OVERLAY RATHER THAN A FIFTH WORKSPACE. `INTERFACE.md` §1 gives ⌘1–4
+/// and four workspaces; adding a fifth would be an interface change, and the
+/// plot is something you look at BESIDE the molecule rather than instead of
+/// it — which is also what makes the two-way interaction worth having.
+///
+/// It decides nothing: `RamachandranPlot` places the points, finds the one
+/// under a click and writes the statement, so every rule here is reachable
+/// by a test. This view draws and reports.
+struct RamachandranOverlay: View {
+    let structure: Structure
+    let placed: [RamachandranPlot.Placed]
+    /// Residue indices currently selected in the viewer, drawn filled.
+    let selected: Set<Int>
+    let theme: Theme
+    /// §1: a click WRITES A LINE. It does not reach into the scene.
+    let onStatement: (String) -> Void
+
+    /// The plot is square and sized so it reads at a glance without taking
+    /// the figure's space. §2's grid unit keeps it on the same rhythm as
+    /// every other panel.
+    private var side: CGFloat { CGFloat(IconMetrics.gridUnit) * 26 }
+    private var hitRadius: Double { 0.035 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit) / 2) {
+            Text("Ramachandran")
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.text))
+            plot
+            // §9 MODEL HONESTY: the plot says what its regions are from.
+            // `Ramachandran.isMolProbityEquivalent` is false, and a reader
+            // who took these for MolProbity contours would report an outlier
+            // count nobody else can reproduce.
+            Text(RamachandranPlot.caption(placed))
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: side)
+        }
+        .padding(CGFloat(IconMetrics.gridUnit))
+        .background(swiftUIColour(theme.chromeGround).opacity(0.92))
+        .clipShape(RoundedRectangle(
+            cornerRadius: CGFloat(IconMetrics.gridUnit) / 2))
+    }
+
+    private var plot: some View {
+        Canvas { context, size in
+            // The square, and the axes through 0°, which is where a reader
+            // looks first to orient themselves.
+            let frame = Path(CGRect(origin: .zero, size: size))
+            context.stroke(frame, with: .color(swiftUIColour(theme.secondaryText)
+                                                .opacity(0.5)), lineWidth: 1)
+            var axes = Path()
+            axes.move(to: CGPoint(x: size.width / 2, y: 0))
+            axes.addLine(to: CGPoint(x: size.width / 2, y: size.height))
+            axes.move(to: CGPoint(x: 0, y: size.height / 2))
+            axes.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+            context.stroke(axes, with: .color(swiftUIColour(theme.secondaryText)
+                                               .opacity(0.25)), lineWidth: 1)
+            for p in placed {
+                // **Y IS FLIPPED ONCE, HERE.** `RamachandranPlot` returns
+                // unit coordinates with the origin at the bottom left, as a
+                // reader expects a plot to have; a view's origin is at the
+                // top left. Flipping in both places is the sign error that
+                // cancels in one of them only.
+                let point = CGPoint(x: CGFloat(p.x) * size.width,
+                                    y: (1 - CGFloat(p.y)) * size.height)
+                let isSelected = selected.contains(p.residueIndex)
+                let r: CGFloat = isSelected ? 4 : 2.5
+                let dot = Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r,
+                                                 width: r * 2, height: r * 2))
+                let colour = Self.colour(for: p, selected: isSelected,
+                                         theme: theme)
+                context.fill(dot, with: .color(colour))
+                if isSelected {
+                    // A ring, so a selected point is legible on any ground
+                    // and for a reader who cannot rely on hue.
+                    context.stroke(Path(ellipseIn: CGRect(
+                        x: point.x - r - 2, y: point.y - r - 2,
+                        width: (r + 2) * 2, height: (r + 2) * 2)),
+                        with: .color(swiftUIColour(theme.text)), lineWidth: 1.5)
+                }
+            }
+        }
+        .frame(width: side, height: side)
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+            let x = Double(value.location.x / side)
+            // Back to the reader's orientation before hit-testing, so the
+            // model never sees a view's coordinate system.
+            let y = 1 - Double(value.location.y / side)
+            guard let p = RamachandranPlot.hit(x: x, y: y, in: placed,
+                                               radius: hitRadius),
+                  let line = RamachandranPlot.statement(for: p, in: structure)
+            else { return }
+            onStatement(line)
+        })
+    }
+
+    /// Outliers are marked by SHAPE and LUMINANCE as well as hue — about 8%
+    /// of men have red-green colour vision deficiency, and an outlier a
+    /// reader cannot see is the one finding this plot exists to show.
+    static func colour(for p: RamachandranPlot.Placed, selected: Bool,
+                       theme: Theme) -> Color {
+        if selected { return swiftUIColour(theme.text) }
+        switch p.region {
+        case .outlier:
+            return swiftUIColour(Palette.colour(hue: "red", step: .base)
+                                 ?? theme.text)
+        case .allowed:
+            return swiftUIColour(Palette.colour(hue: "amber", step: .base)
+                                 ?? theme.secondaryText)
+        case .favoured:
+            return swiftUIColour(theme.secondaryText)
+        }
     }
 }
 

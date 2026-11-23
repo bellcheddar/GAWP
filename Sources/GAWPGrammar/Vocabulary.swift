@@ -76,6 +76,10 @@ enum Vocab {
         // which is why every other entity here is also listed bare.
         ("the map", .map), ("the difference map", .map),
         ("difference map", .map), ("map", .map), ("maps", .map),
+        // Bare as well as articled, for the reason stated above.
+        ("the ramachandran", .ramachandran), ("ramachandran", .ramachandran),
+        ("the ramachandran plot", .ramachandran),
+        ("ramachandran plot", .ramachandran),
     ]
 
     static let entitySynonyms: [String: String] = [
