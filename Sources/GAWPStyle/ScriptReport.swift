@@ -166,18 +166,34 @@ public extension ScriptReport {
         public let visible: Int
         public let ribbonTriangles: Int
         public let colours: Int
+        /// Atoms contributed by COMPOSED PEERS — the other structures a
+        /// multi-structure script draws beside the primary one.
+        ///
+        /// Without this the comparison reads only the primary geometry, and
+        /// the two binaries disagree about WHICH structure that is after a
+        /// second `load`: the app makes the new one primary, the CLI keeps
+        /// the first and composes the rest. Reporting only the primary says
+        /// "app 683, cli 660" for a figure that may contain the same 1343
+        /// atoms either way — a divergence in bookkeeping reported as one in
+        /// what was drawn.
+        public let composedAtoms: Int
 
         public init(atoms: Int, visible: Int, ribbonTriangles: Int,
-                    colours: Int) {
+                    colours: Int, composedAtoms: Int = 0) {
             self.atoms = atoms
             self.visible = visible
             self.ribbonTriangles = ribbonTriangles
             self.colours = colours
+            self.composedAtoms = composedAtoms
         }
+
+        /// Every atom the figure contains, whichever structure is primary.
+        public var totalAtoms: Int { atoms + composedAtoms }
 
         public var rendered: String {
             "geometry atoms=\(atoms) visible=\(visible) "
-            + "ribbon=\(ribbonTriangles) colours=\(colours)"
+            + "ribbon=\(ribbonTriangles) colours=\(colours) "
+            + "composed=\(composedAtoms)"
         }
 
         public static func parse(_ text: String) -> Geometry? {
@@ -194,7 +210,7 @@ public extension ScriptReport {
                   let r = field("ribbon"), let c = field("colours")
             else { return nil }
             return Geometry(atoms: a, visible: v, ribbonTriangles: r,
-                            colours: c)
+                            colours: c, composedAtoms: field("composed") ?? 0)
         }
     }
 
@@ -207,8 +223,13 @@ public extension ScriptReport {
             return ["only one binary reported its geometry"]
         }
         var out: [String] = []
-        if app.atoms != cli.atoms {
-            out.append("atoms: app \(app.atoms), cli \(cli.atoms)")
+        // **THE TOTAL, not the primary.** Which structure a binary calls
+        // primary is bookkeeping; what the figure CONTAINS is the question.
+        if app.totalAtoms != cli.totalAtoms {
+            out.append("atoms in the figure: app \(app.totalAtoms) "
+                       + "(\(app.atoms) + \(app.composedAtoms) composed), "
+                       + "cli \(cli.totalAtoms) "
+                       + "(\(cli.atoms) + \(cli.composedAtoms) composed)")
         }
         if app.visible != cli.visible {
             out.append("visible atoms: app \(app.visible), cli \(cli.visible)")

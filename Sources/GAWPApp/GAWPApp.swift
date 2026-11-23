@@ -826,10 +826,48 @@ struct ShellView: View {
             visible += 1
             seen.insert(col[i])
         }
+        // THE PEERS TOO, mirroring `composePeers`: which structure is
+        // primary differs between the binaries, so the figure's TOTAL is
+        // the comparable number.
+        var composed = 0
+        var ribbon = (built.ribbon?.indexCount ?? 0) / 3
+        let currentKey = (structureName ?? "").lowercased()
+        for name in memberOrder where name.lowercased() != currentKey {
+            // `.structure` on the PlacedStructure: the set stores each
+            // member with its placement, and the geometry is built from the
+            // structure inside it.
+            guard let peer = structures.structure(name)?.structure,
+                  // THE SAME ARGUMENTS THE CLI'S PEER BUILD USES. Passing
+                  // `peers:` here and not there made the peer resolve its
+                  // styles differently, so the app counted 0 visible atoms
+                  // where the CLI counted 683 -- a difference in my two
+                  // call sites reported as a difference between the
+                  // binaries.
+                  let peerBuilt = try? SceneRenderer.build(
+                    scene: scene.scene, structure: peer,
+                    device: renderer.device, surfaces: .mesh,
+                    selfName: name, notify: { _ in })
+            else { continue }
+            // EVERY NUMBER IS A TOTAL over primary AND peers. The two
+            // binaries disagree about which member is primary after a
+            // second `load`, so a per-primary count compares different
+            // structures and reports bookkeeping as a difference in what
+            // was drawn: the multi-structure script said "visible: app 81,
+            // cli 58" for two figures containing the same atoms.
+            let pn = peerBuilt.geometry.atomCount
+            composed += pn
+            ribbon += (peerBuilt.ribbon?.indexCount ?? 0) / 3
+            let pc = peerBuilt.geometry.colourIndex.contents()
+                .bindMemory(to: UInt8.self, capacity: max(pn, 1))
+            for i in 0..<pn where peerBuilt.geometry.isVisible(i) {
+                visible += 1
+                seen.insert(pc[i])
+            }
+        }
         return ScriptReport.Geometry(
             atoms: n, visible: visible,
-            ribbonTriangles: (built.ribbon?.indexCount ?? 0) / 3,
-            colours: seen.count)
+            ribbonTriangles: ribbon,
+            colours: seen.count, composedAtoms: composed)
     }
 
     /// Renders the script's figure the way ⌘E would, for parity.

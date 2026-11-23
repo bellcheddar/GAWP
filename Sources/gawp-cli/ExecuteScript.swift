@@ -854,16 +854,41 @@ func executeScript(_ script: Script, to outPath: String,
         let n = state.geometry.atomCount
         var visible = 0
         var seen = Set<UInt8>()
+        var ribbonTotal = (state.ribbon?.indexCount ?? 0) / 3
         let col = state.geometry.colourIndex.contents()
             .bindMemory(to: UInt8.self, capacity: max(n, 1))
         for i in 0..<n where state.geometry.isVisible(i) {
             visible += 1
             seen.insert(col[i])
         }
+        // THE PEERS TOO. `memberOrder.dropFirst()` is exactly what the
+        // compose loop below iterates, so this counts the atoms that loop
+        // will draw -- the figure's total, which is comparable between the
+        // binaries even though they disagree about which member is primary.
+        // EVERY NUMBER IS A TOTAL, for the reason given in the app's copy:
+        // the two binaries disagree about which member is primary, so a
+        // per-primary count compares different structures.
+        var composed = 0
+        for name in memberOrder.dropFirst() {
+            guard let other = members[name],
+                  let built = try? SceneRenderer.build(
+                    scene: scene, structure: other, device: renderer.device,
+                    surfaces: .mesh, selfName: name, notify: { _ in })
+            else { continue }
+            let pn = built.geometry.atomCount
+            composed += pn
+            ribbonTotal += (built.ribbon?.indexCount ?? 0) / 3
+            let pc = built.geometry.colourIndex.contents()
+                .bindMemory(to: UInt8.self, capacity: max(pn, 1))
+            for i in 0..<pn where built.geometry.isVisible(i) {
+                visible += 1
+                seen.insert(pc[i])
+            }
+        }
         print(ScriptReport.Geometry(
             atoms: n, visible: visible,
-            ribbonTriangles: (state.ribbon?.indexCount ?? 0) / 3,
-            colours: seen.count).rendered)
+            ribbonTriangles: ribbonTotal,
+            colours: seen.count, composedAtoms: composed).rendered)
     }
     // ORIENT BEFORE FRAMING. The extent a camera must cover does not depend
     // on the direction it looks from; reading it the other way round would be

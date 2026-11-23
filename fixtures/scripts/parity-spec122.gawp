@@ -1,0 +1,28 @@
+# **GRAMMAR.md §12.2's own worked example — the daily SBDD job.**
+#
+# OUT OF CI, because one divergence remains and a permanently red stage is
+# one people learn to ignore. The evidence, from `scripts/parity.sh`:
+#
+#   app: atoms=683 visible=58  ribbon=38400 colours=0 composed=660
+#   cli: atoms=660 visible=683 ribbon=38400 colours=1 composed=683
+#
+# The TOTALS agree (1343 atoms) and the ribbon agrees (38400 triangles), so
+# both binaries build the same cartoon from the same structures. What differs
+# is the VISIBLE count contributed by each one's PEER: the app's peer is wild
+# type and shows 58, the CLI's is the mutant and shows 683.
+#
+# Those are the two structures' atom counts, which points at `show both as
+# cartoon` not styling the composed peer — it falls back to spheres, so a
+# peer drawn beside a cartoon appears as a space-filling model. Worth
+# chasing: it would mean a two-structure figure shows one cartoon and one
+# blob where the script asked for two cartoons.
+#
+# It is recorded rather than fixed because the two binaries disagree about
+# which member is primary, so the same defect shows a different number in
+# each, and untangling that is its own piece of work.
+load 1ubq as wild type
+load 1ubi as the mutant
+align the mutant to wild type by their CA atoms
+show both as cartoon
+colour wild type in light grey
+colour the mutant in light pink

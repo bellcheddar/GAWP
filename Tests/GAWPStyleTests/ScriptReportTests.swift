@@ -121,15 +121,42 @@ struct GeometryReportTests {
                 "identical geometries diverged")
     }
 
-    /// **The divergence this found on its first real run**: after a second
-    /// `load`, the app makes the new structure primary and the CLI keeps the
-    /// first, so the two draw different molecules from one script.
-    @Test("a different structure is a divergence")
-    func differentStructure() {
-        let app = ScriptReport.Geometry(atoms: 683, visible: 81,
-                                        ribbonTriangles: 19200, colours: 9)
-        let d = ScriptReport.divergences(app: app, cli: Self.same)
-        #expect(d.contains { $0.contains("atoms: app 683, cli 660") },
+    /// **A DIFFERENT PRIMARY IS NOT A DIFFERENT FIGURE, and I asserted the
+    /// opposite here first.**
+    ///
+    /// The sweep reported "app 683 atoms, cli 660" and I recorded it as the
+    /// two binaries drawing different molecules. They were not: after a
+    /// second `load` the app makes the new structure primary and the CLI
+    /// keeps the first, and each composes the other as a peer — so both
+    /// figures contain the same 1343 atoms. The count was bookkeeping and
+    /// the comparison was reading one half of it.
+    ///
+    /// Every number is a total over primary AND peers now, and this test
+    /// asserts the correction rather than the claim it replaced.
+    @Test("a different primary with the same total does not diverge")
+    func differentPrimarySameFigure() {
+        let app = ScriptReport.Geometry(atoms: 683, visible: 0,
+                                        ribbonTriangles: 38400, colours: 0,
+                                        composedAtoms: 660)
+        let cli = ScriptReport.Geometry(atoms: 660, visible: 0,
+                                        ribbonTriangles: 38400, colours: 0,
+                                        composedAtoms: 683)
+        #expect(ScriptReport.divergences(app: app, cli: cli).isEmpty,
+                "two figures of the same 1343 atoms were reported as different")
+    }
+
+    /// **And a genuinely different figure still is one.** Without this the
+    /// correction above would read as "totals never diverge".
+    @Test("a different total is a divergence")
+    func differentTotal() {
+        let app = ScriptReport.Geometry(atoms: 683, visible: 0,
+                                        ribbonTriangles: 38400, colours: 0,
+                                        composedAtoms: 0)
+        let cli = ScriptReport.Geometry(atoms: 660, visible: 0,
+                                        ribbonTriangles: 38400, colours: 0,
+                                        composedAtoms: 683)
+        let d = ScriptReport.divergences(app: app, cli: cli)
+        #expect(d.contains { $0.contains("atoms in the figure") },
                 "divergences: \(d)")
     }
 
