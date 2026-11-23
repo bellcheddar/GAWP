@@ -56,7 +56,8 @@ let knownFlags: Set<String> = [
     "--simulate",
     "--material", "--max-findings", "--model", "--offline", "--open",
     "--out", "--outliers", "--preset", "--print", "--probe", "--quiet",
-    "--resolution", "--sample", "--samples", "--seed", "--sigma",
+    "--report", "--resolution", "--sample", "--samples", "--seed",
+    "--sigma",
     "--trace", "--verbose", "--version", "--width",
 ]
 
@@ -147,6 +148,7 @@ func usage() -> Never {
       fetch <src> <accession>  fetch through the audited path (--air-gap, --out)
       plan "<request>"         plan a multi-step figure (needs the planner model)
       translate "<English>"    freeform English to a canonical statement, run nothing
+      parity <app> <cli>       compare two script reports, fail on divergence
       select <file> <phrase>   resolve a selection against a structure
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
@@ -453,7 +455,8 @@ do {
             if let out = flagValue("--out") {
                 try executeScript(script, to: out, plan: plan,
                                   preset: preset, figure: figure,
-                                  stamp: stamp)
+                                  stamp: stamp,
+                                  reportParity: rest.contains("--report"))
             } else {
                 print("      (no --out given; nothing written)", to: &stdErr)
             }
@@ -1977,6 +1980,29 @@ do {
         }
         print("\n\(plan.steps.count) step(s), reviewable: "
               + "\(plan.isReviewable)", to: &stdErr)
+
+    case "parity":
+        // The comparison lives HERE rather than in awk, so the rule sits
+        // beside the format it compares and the two cannot drift. See
+        // `ScriptReport.divergences` for what is and is not compared.
+        guard rest.count >= 2,
+              let appText = try? String(contentsOfFile: rest[0], encoding: .utf8),
+              let cliText = try? String(contentsOfFile: rest[1], encoding: .utf8)
+        else {
+            print("usage: gawp-cli parity <app-report> <cli-report>", to: &stdErr)
+            exit(2)
+        }
+        let appLines = ScriptReport.parse(appText)
+        let cliLines = ScriptReport.parse(cliText)
+        let diffs = ScriptReport.divergences(app: appLines, cli: cliLines)
+        guard diffs.isEmpty else {
+            print("parity   \(diffs.count) divergence(s) between the binaries:",
+                  to: &stdErr)
+            for d in diffs { print("           \(d)", to: &stdErr) }
+            exit(1)
+        }
+        print("parity   \(appLines.count) statements, both binaries agree")
+        exit(0)
 
     case "translate":
         // **THE TRANSLATOR, JOB ①, WIRED TO SOMETHING THAT CAN CALL IT.**

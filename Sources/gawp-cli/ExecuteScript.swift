@@ -78,7 +78,8 @@ func member(_ name: String, in members: [String: Structure]) -> Structure? {
 func executeScript(_ script: Script, to outPath: String,
                    plan: ExportPlan, preset: JournalPreset,
                    figure: FigureAppearance,
-                   stamp: ScriptStamp) throws {
+                   stamp: ScriptStamp,
+                   reportParity: Bool = false) throws {
     var scene = SceneState()
     var loaded: Structure?
     var frozenBindings = 0
@@ -108,6 +109,45 @@ func executeScript(_ script: Script, to outPath: String,
     var mapsLoaded: [String: URL] = [:]
 
     for statement in script.statements {
+        // **THE PARITY REPORT, emitted from the CLI's REAL pipeline.**
+        //
+        // `scripts/parity.sh` runs one script through both binaries and
+        // fails when they disagree about what a statement did. That is the
+        // instrument which found `with shadows` drawing nothing, `align`
+        // never applying its transform, `compute` answered with "Not
+        // understood", a measurement vanishing, and `load "x.cif" as the
+        // mutant` loading nothing -- every one by hand, by reading two
+        // outputs side by side.
+        //
+        // It reports from INSIDE this loop rather than from a parallel
+        // code path, because a comparison of two paths neither binary uses
+        // would prove nothing. `defer` because the loop body returns through
+        // a dozen `continue`s and a report that missed those would score
+        // exactly the statements most likely to diverge.
+        // `script.count` rather than `mutations`: the CLI's scene is a
+        // `SceneState`, which journals every applied line and has no
+        // mutation counter of its own.
+        let linesBefore = scene.script.count
+        defer {
+            if reportParity {
+                let applied = scene.script.count > linesBefore
+                let atoms = loaded.flatMap { st -> Int? in
+                    guard let object = statement.object else { return nil }
+                    switch statement.verb {
+                    case .compute, .measure, .use, .load, .align, .unalign,
+                         .compare, .export, .spin, .reResolve:
+                        return nil
+                    default:
+                        return (try? SelectionEngine(structure: st)
+                            .resolve(object))?.count
+                    }
+                }
+                print(ScriptReport.Line(
+                    outcome: applied ? .applied : .silent,
+                    statement: statement.render(),
+                    atoms: atoms).rendered)
+            }
+        }
         // `load` is the only verb that reaches outside the scene, and it
         // resolves against the committed fixtures only — anything remote
         // belongs to the audited Fetcher path with its ledger.

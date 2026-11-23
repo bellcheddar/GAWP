@@ -1,10 +1,10 @@
-GAWP 1.2 (18) — recent changes
+GAWP 1.2 (19) — recent changes
 
-• Launch-check told you to reboot for something a SIGKILL clears
-• An absent experimental method is not a prediction
-• The inspector was swallowing every click in the viewport
-• The notes step waits for the build to appear at Apple
-• The listing is brought up to date on every build
-• A ChimeraX reader, which the listing has claimed since Phase 3
-• `call that …` made a name the app could not use
-• Compute hydrogens, and DCD trajectories on the Timeline
+• `load <file> as <name>` never worked in the app
+• The atom count the workspace displays was never set
+• The centre of mass was unreachable, and the app said nothing when a measurement failed
+• `around` was taken globally and broke the carve idiom
+• Translate was missing from the usage text and its flag from the allowlist
+• The trained translator is reachable from a GAWP binary
+• Synonymous prepositions canonicalise, per verb
+• `spin about y` stopped the spin, and `nothing` was an unknown name

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# One script, both binaries, and a failure when they disagree.
+#
+# **THIS IS THE INSTRUMENT THAT HAS FOUND MORE DEFECTS THAN ANYTHING ELSE IN
+# THE PROJECT, and until now it was a person reading two outputs side by
+# side.** Every one of these was found that way:
+#
+#   `with shadows`              drew nothing in the app, traced in the CLI
+#   the lasso                   drew nothing in the app
+#   `align`                     never applied its transform in the app
+#   `compute …`                 "Not understood" in the app, a number in the CLI
+#   a failed `measure`          vanished in the app, explained by the CLI
+#   `load "x.cif" as the mutant` loaded nothing in the app, worked in the CLI
+#   `select nothing`            did nothing in the app; the CLI never calls it
+#
+# Six of seven are "the app dropped a statement the CLI acted on", which is
+# what this compares: both binaries emit `ScriptReport` lines from their own
+# real pipelines -- the app through `submit(_:)`, the CLI from inside
+# `executeScript`'s loop -- and the two reports are diffed.
+#
+# It deliberately does NOT compare what each SAID. The CLI prints an SASA
+# figure where the app shows a card, and insisting those match character for
+# character would compare formatting rather than behaviour.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+APP="build/GAWP.app/Contents/MacOS/GAWP"
+CLI=".build/release/gawp-cli"
+[ -x "$APP" ] || { echo "parity   no app bundle; run scripts/bundle.sh" >&2; exit 2; }
+[ -x "$CLI" ] || { echo "parity   no release CLI; swift build -c release" >&2; exit 2; }
+
+# **A STALE BUNDLE MAKES THIS LIE.**
+#
+# While testing the harness I reintroduced a known defect, and the build
+# failed -- so `bundle.sh` left YESTERDAY'S bundle in place and parity
+# cheerfully reported that both binaries agreed. A comparison against a
+# binary that does not contain the change under test is worse than no
+# comparison: it reports success for code that was never run.
+newest_source=$(find Sources -name '*.swift' -newer "$APP" -print -quit 2>/dev/null || true)
+if [ -n "$newest_source" ]; then
+  echo "parity   the app bundle is older than $newest_source" >&2
+  echo "         Rebuild it (swift build && scripts/bundle.sh) -- comparing" >&2
+  echo "         against a stale bundle reports agreement that means nothing." >&2
+  exit 2
+fi
+
+SCRIPT="${1:-}"
+[ -n "$SCRIPT" ] && [ -f "$SCRIPT" ] || {
+  echo "usage: parity.sh <script.gawp>" >&2; exit 2; }
+
+# THE APP IS SANDBOXED and may read only its own container, so the script is
+# copied there. Discovered by the harness answering "cannot read" on its first
+# run -- honestly, which is why it took one minute rather than an afternoon.
+ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
+     build/GAWP.app/Contents/Info.plist)
+BOX="$HOME/Library/Containers/$ID/Data"
+cp "$SCRIPT" "$BOX/parity-input.gawp"
+
+OUT="${TMPDIR:-/tmp}/gawp-parity.$$"
+mkdir -p "$OUT"
+trap 'rm -rf "$OUT"' EXIT
+
+caffeinate -dimsu timeout 600 "$APP" -ApplePersistenceIgnoreState YES \
+  --script "$BOX/parity-input.gawp" 2>/dev/null \
+  | grep -E '^(applied|said|refused|silent)' > "$OUT/app.txt" || true
+
+caffeinate -dimsu timeout 900 "$CLI" run "$SCRIPT" --report \
+  --export slide --out "$OUT/parity.png" --samples 1 2>/dev/null \
+  | grep -E '^(applied|said|refused|silent)' > "$OUT/cli.txt" || true
+
+[ -s "$OUT/app.txt" ] || { echo "parity   the app reported nothing" >&2; exit 1; }
+[ -s "$OUT/cli.txt" ] || { echo "parity   the cli reported nothing" >&2; exit 1; }
+
+# The comparison itself is Swift's, so the rule lives with the format rather
+# than being reimplemented in awk where it could drift.
+"$CLI" parity "$OUT/app.txt" "$OUT/cli.txt"

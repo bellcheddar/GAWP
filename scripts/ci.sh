@@ -1672,6 +1672,23 @@ test -s /tmp/gawp-ci-map.png || { echo "no density figure"; exit 1; }
 # of itself, so CI asks for the original 200.
 export GAWP_CONSTRAIN_N=200
 
+# ── THE TWO BINARIES, ON ONE SCRIPT ───────────────────────────────────────
+#
+# **THE MOST PRODUCTIVE INSTRUMENT IN THIS PROJECT, FINALLY AUTOMATED.**
+# Running one script through both binaries and reading the outputs side by
+# side found `with shadows` drawing nothing, the lasso drawing nothing,
+# `align` never applying its transform, `compute` answered with "Not
+# understood", a failed `measure` vanishing, and `load "x.cif" as the mutant`
+# loading nothing. Six of those six are "the app dropped a statement the CLI
+# acted on", and every one was found by a person noticing.
+#
+# Both binaries now emit `ScriptReport` lines from their OWN real pipelines --
+# the app through `submit(_:)`, the CLI from inside `executeScript`'s loop --
+# and this fails the build when they disagree about whether a statement was
+# applied, or about how many atoms it touched.
+echo "── parity ──"
+./scripts/parity.sh fixtures/scripts/parity.gawp
+
 echo "── phase 1-3 and phase 4, together ──"
 ./scripts/phase123-audit.sh > /tmp/gawp-ci-audit123.log 2>&1 &
 pid123=$!

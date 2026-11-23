@@ -1,0 +1,127 @@
+// ScriptReport.swift — what a statement DID, in a form both binaries emit.
+//
+// **EVERY ROUND OF THIS AUDIT HAS FOUND THE SAME SHAPE: the CLI works and the
+// app does not.** `with shadows` drew nothing in the app. The lasso drew
+// nothing. `align` never applied its transform. `compute` answered "Not
+// understood" while the CLI printed the number. A failed measurement vanished
+// in the app and was explained by the CLI. `load "x.cif" as the mutant` loaded
+// nothing in the app and worked in the CLI.
+//
+// Each was found BY HAND, by running one script through both binaries and
+// reading the two outputs side by side. That instrument has found more
+// defects than anything else in the project and it has never been automated,
+// because the two binaries describe themselves in different prose and a diff
+// of prose is noise.
+//
+// So they describe themselves the SAME WAY here. One line per statement,
+// naming only what is comparable:
+//
+//     applied   show the protein as cartoon            602
+//     said      compute the solvent accessible surface
+//     refused   colour the mutant by chain
+//     silent    look at the ligand
+//
+// The classes are deliberately coarse. The CLI prints an SASA figure the app
+// shows in a card, and insisting those match character for character would
+// compare formatting rather than behaviour. What must match is WHETHER a
+// statement did anything, whether it said anything, and how many atoms it
+// touched -- the three facts every divergence found so far would have
+// changed.
+import Foundation
+import GAWPGrammar
+
+public enum ScriptReport {
+
+    /// What became of one statement.
+    public enum Outcome: String, Sendable, Equatable {
+        /// Changed the scene.
+        case applied
+        /// Changed nothing, but reported something a user can read.
+        case said
+        /// Refused, with a reason.
+        case refused
+        /// Changed nothing and said nothing. The suspect class.
+        case silent
+    }
+
+    public struct Line: Sendable, Equatable {
+        public let outcome: Outcome
+        public let statement: String
+        /// Atoms the statement touched, when the binary can say.
+        public let atoms: Int?
+
+        public init(outcome: Outcome, statement: String, atoms: Int? = nil) {
+            self.outcome = outcome
+            self.statement = statement
+            self.atoms = atoms
+        }
+
+        /// Fixed-width so a diff lines up and an eye can scan a column.
+        public var rendered: String {
+            let tag = outcome.rawValue.padding(toLength: 8, withPad: " ",
+                                               startingAt: 0)
+            let count = atoms.map { "  \($0)" } ?? ""
+            return "\(tag)\(statement)\(count)"
+        }
+    }
+
+    /// Parses a report back, for comparing two of them.
+    public static func parse(_ text: String) -> [Line] {
+        text.split(separator: "\n").compactMap { raw in
+            let s = String(raw)
+            guard let outcome = Outcome.allCases.first(where: {
+                s.hasPrefix($0.rawValue)
+            }) else { return nil }
+            var rest = String(s.dropFirst(8))
+            var atoms: Int?
+            // The count is the last whitespace-separated field when it is a
+            // number. Statements do not end in a bare integer -- `show
+            // residue 76` ends in one, so the separator is TWO spaces, which
+            // `rendered` writes and a statement never contains.
+            if let r = rest.range(of: "  ", options: .backwards),
+               let n = Int(rest[r.upperBound...]) {
+                atoms = n
+                rest = String(rest[..<r.lowerBound])
+            }
+            return Line(outcome: outcome,
+                        statement: rest.trimmingCharacters(in: .whitespaces),
+                        atoms: atoms)
+        }
+    }
+
+    /// Where two reports disagree, as sentences.
+    ///
+    /// **THE ATOM COUNT IS COMPARED ONLY WHEN BOTH SIDES GIVE ONE.** One
+    /// binary knowing a number the other does not is a gap worth closing and
+    /// not a divergence in behaviour; reporting it as one would make the
+    /// check noisy on the day it is most needed.
+    public static func divergences(app: [Line], cli: [Line]) -> [String] {
+        var out: [String] = []
+        let byStatement = { (ls: [Line]) -> [String: Line] in
+            Dictionary(ls.map { ($0.statement, $0) }, uniquingKeysWith: { a, _ in a })
+        }
+        let a = byStatement(app), c = byStatement(cli)
+        for statement in Set(a.keys).union(c.keys).sorted() {
+            switch (a[statement], c[statement]) {
+            case let (x?, y?):
+                if x.outcome != y.outcome {
+                    out.append("`\(statement)` — app \(x.outcome.rawValue), "
+                               + "cli \(y.outcome.rawValue)")
+                }
+                if let ax = x.atoms, let ay = y.atoms, ax != ay {
+                    out.append("`\(statement)` — app touched \(ax) atoms, "
+                               + "cli \(ay)")
+                }
+            case (nil, _?):
+                out.append("`\(statement)` — the app did not report it at all")
+            case (_?, nil):
+                out.append("`\(statement)` — the cli did not report it at all")
+            case (nil, nil):
+                break
+            }
+        }
+        return out
+    }
+}
+
+extension ScriptReport.Outcome: CaseIterable {}

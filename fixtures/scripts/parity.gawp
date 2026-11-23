@@ -1,0 +1,23 @@
+# The statements where the two binaries have actually diverged, plus enough
+# ordinary ones that a regression in the common path shows up too. Every
+# line here was a defect at some point, found by reading two outputs side by
+# side -- which is the job this script now does on every build.
+load 1ubq
+show the protein as cartoon
+colour the protein by chain
+hide water
+select residues 10 to 20 of chain A
+call that the core
+show the core as sticks
+label residue 76 of chain A
+measure the distance between residue 10 of chain A and residue 20 of chain A
+measure the centre of mass of the protein
+compute the secondary structure
+spin about y
+spin nothing
+select nothing
+show the protein as cartoon with shadows
+load "fixtures/cif/1ubi.cif" as the mutant
+align the mutant to 1ubq
+compare the mutant to 1ubq
+unalign the mutant

@@ -654,6 +654,7 @@ struct ShellView: View {
             let before = sceneFingerprint()
             let effectsBefore = scene.scene.effects.count
             let cardsBefore = cards.count
+            let mutationsBefore = scene.mutations
             let probe = CommandLayer.compile(line,
                                              known: Set(scene.scene.names.keys))
             submit(line)
@@ -718,8 +719,50 @@ struct ShellView: View {
                 : "  said: \(said.prefix(70))"
             let refusedPart = refused.isEmpty ? ""
                 : "  refused: \(refused.prefix(70))"
-            print("\(changed ? "scene" : "  -  ") \(line)\(atoms)\(saidPart)\(refusedPart)")
-            if !changed && said.isEmpty && refused.isEmpty { inert.append(line) }
+            // **THE SHARED REPORT FORMAT**, so `scripts/parity.sh` can diff
+            // this against `gawp-cli script` instead of comparing two
+            // different kinds of prose. See `ScriptReport`.
+            // **`applied` MEANS JOURNALLED, in both binaries.**
+            //
+            // The app's own fingerprint is finer -- it watches the scene's
+            // observable state -- and the CLI counts a line reaching the
+            // journal. Those differ legitimately: `load 1ubq` already
+            // applies the cartoon default, so an explicit `show the protein
+            // as cartoon` is journalled by both and changes observable state
+            // in neither. Comparing the two definitions reported that as a
+            // divergence on the very first script, which is how a parity
+            // check becomes noise and then becomes ignored.
+            //
+            // So the shared word means the shared thing: the statement was
+            // accepted and recorded. Every divergence this harness exists to
+            // catch -- `with shadows` drawing nothing, `align` not applying,
+            // `load … as the mutant` loading nothing -- is a statement one
+            // binary journalled and the other dropped.
+            //
+            // The finer reading is not lost: `changed` still decides between
+            // `said` and `silent` for a statement neither binary journalled.
+            let journalled = scene.mutations > mutationsBefore
+            let outcome: ScriptReport.Outcome =
+                journalled ? .applied
+                : !refused.isEmpty ? .refused
+                : !said.isEmpty ? .said
+                : .silent
+            // **THE CANONICAL RENDER, not the line as typed.**
+            //
+            // The CLI reports `statement.render()`. Reporting the raw input
+            // here made the two disagree about `select residues 10 to 20 of
+            // chain A`, which the grammar renders as `… residues FROM 10 to
+            // 20 …` -- a difference in my own harness that looked exactly
+            // like a product divergence on its first real run. Comparing
+            // what each binary CALLS the statement, rather than what each
+            // was handed, is the only version of this that measures the
+            // binaries instead of the input.
+            let parsed = probe.lines.first.flatMap { try? Canon.parse($0) }
+                ?? (try? Canon.parse(line))
+            print(ScriptReport.Line(outcome: outcome,
+                                    statement: parsed?.render() ?? line,
+                                    atoms: atomsAffected(by: parsed)).rendered)
+            if outcome == .silent { inert.append(line) }
         }
         print("script    \(inert.count) statement(s) changed nothing and said nothing")
         exit(inert.isEmpty ? 0 : 1)
@@ -2495,6 +2538,11 @@ struct ShellView: View {
     /// a CLAIM, and "this line touched no atoms" is a different statement
     /// from "nobody asked". The workspace shows the count only when there is
     /// one, so a nil simply omits it.
+    private func atomsAffected(by st: Statement?) -> Int? {
+        guard let st else { return nil }
+        return atomsAffected(by: st)
+    }
+
     private func atomsAffected(by st: Statement) -> Int? {
         guard let s = structure, let object = st.object else { return nil }
         // Verbs whose object is a KIND rather than a selection: `compute the
