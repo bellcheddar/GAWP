@@ -58,6 +58,15 @@ public struct ResiduePair: Sendable, Equatable {
     public let reference: Int32
 }
 
+/// **An unambiguous spelling for callers that import SwiftUI.**
+///
+/// SwiftUI declares its own `Alignment`, and the module cannot be used to
+/// disambiguate because `GAWPData` is also the name of an enum inside it —
+/// `GAWPData.Alignment` resolves to a member of that enum. The app therefore
+/// has no way to name this type at all without an alias, which is the same
+/// collision `GAWPStyle.Material` already carries.
+public typealias StructureAlignment = Alignment
+
 public struct Alignment: Sendable, Equatable {
     public let mobileID: String
     public let referenceID: String

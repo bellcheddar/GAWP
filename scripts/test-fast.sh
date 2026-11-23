@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+
+# **A STALE TOTAL IS WORSE THAN NO TOTAL.**
+#
+# The count is written at the end of a SUCCESSFUL run, so a failed run used
+# to leave the previous run's number sitting in the file. Measured: ten new
+# tests were added, the suite failed, and the recorded figure did not move --
+# the release table was updated from a number produced before the tests
+# existed. Removing it here means a failed run leaves NOTHING, and every
+# reader of it already treats missing as an error.
+rm -f "${GAWP_TEST_TOTAL:-/tmp/gawp-test-total}"
 # test-fast.sh — the whole suite, with the targets overlapped.
 #
 # WHY THIS EXISTS. `swift test` runs the package's EIGHT test targets one

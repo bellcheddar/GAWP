@@ -899,7 +899,25 @@ public final class ImpostorRenderer {
                      /// and it was false for every material in the language:
                      /// the export honoured them and the screen did not.
                      material: Material = .matte,
-                     lighting: Lighting = .threePoint)
+                     lighting: Lighting = .threePoint,
+                     /// **THE OTHER STRUCTURES, drawn into the SAME pass.**
+                     ///
+                     /// `gawp-cli` composites multi-structure figures by
+                     /// rendering each member to its own frame and merging
+                     /// by depth on the CPU, which is exact and costs a full
+                     /// frame per member. The live viewport cannot pay that
+                     /// sixty times a second — and does not need to: the
+                     /// depth buffer merges opaque geometry in hardware, so
+                     /// the peers are encoded after the current member in
+                     /// one pass and the result is the image the CPU merge
+                     /// would have produced.
+                     ///
+                     /// Each carries its own instance transform, which is
+                     /// where an alignment rides. Nothing mutates a
+                     /// structure, so `unalign` stays a deletion.
+                     peers: [(geometry: GPUGeometry, bonds: BondGeometry?,
+                              ribbon: RibbonMesh?,
+                              instances: InstanceTransforms?)] = [])
         throws {
         let width = drawable.texture.width, height = drawable.texture.height
         let instanceCount = instances?.count ?? 1
@@ -953,6 +971,19 @@ public final class ImpostorRenderer {
         encodeScene(into: enc, geometry: geometry, bonds: bonds,
                     ribbon: ribbon, instances: instances,
                     uniforms: &uniforms, instanceCount: instanceCount)
+        // **THE OTHER STRUCTURES, into the SAME pass.**
+        //
+        // Sharing the depth buffer is what makes this correct: each peer is
+        // opaque, so the nearer fragment wins per pixel and the result is
+        // the image the CLI's CPU merge produces a frame at a time. An
+        // aligned member brings its own instance transform, which is where
+        // the superposition lives — no coordinate is moved.
+        for peer in peers {
+            encodeScene(into: enc, geometry: peer.geometry,
+                        bonds: peer.bonds, ribbon: peer.ribbon,
+                        instances: peer.instances, uniforms: &uniforms,
+                        instanceCount: peer.instances?.count ?? 1)
+        }
         // AFTER the atoms, into the same pass, sharing the same depth buffer.
         // A separate pass would need the depth texture carried across and
         // would lose the one guarantee that matters here: a ligand inside a

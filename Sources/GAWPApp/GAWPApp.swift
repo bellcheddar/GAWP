@@ -362,6 +362,11 @@ final class FrameCounter {
 
     /// Accumulated samples at the moment the measurement ended.
     var settledSamples = 0
+    /// Peer structures drawn over the current one, and their atoms.
+    var composedPeers = 0
+    var composedAtoms = 0
+    /// Peers whose alignment rides as an instance transform.
+    var composedAligned = 0
     /// Degrees the camera has been turned by `spin`.
     var degreesTurned = 0.0
     /// Frames produced by LIVE TIER C rather than by raster.
@@ -547,6 +552,18 @@ struct ShellView: View {
                 print(String(format: "spin      %.0f° turned over %.1fs",
                              turned, seconds))
             }
+            // **WERE THE OTHER STRUCTURES ACTUALLY DRAWN?** The atom count
+            // above is the CURRENT member's, so a composited figure and a
+            // single-structure one report the same number — and a verb that
+            // claims to superpose while drawing one molecule is the defect
+            // this whole audit is about.
+            let peers = FrameCounter.shared.composedPeers
+            if peers > 0 {
+                let aligned = FrameCounter.shared.composedAligned
+                print("compose   \(peers) peer structure(s) drawn with "
+                      + "\(FrameCounter.shared.composedAtoms) atoms between "
+                      + "them, \(aligned) carrying an alignment transform")
+            }
             if atoms == 0 {
                 print("NO STRUCTURE LOADED — frames drew an empty viewport")
                 exit(1)
@@ -658,6 +675,10 @@ struct ShellView: View {
                                         assertions: assertions,
                                         bottomInset: bottomStrip,
                                         spinAxis: spinAxis,
+                                        structureName: structureName,
+                                        peers: structures,
+                                        memberOrder: memberOrder,
+                                        alignments: alignments,
                                         theme: theme,
                                         onRendererNotice: { lines in
                                             for line in lines {
@@ -950,6 +971,30 @@ struct ShellView: View {
     @State private var bottomStrip: CGFloat = 0
     /// The axis the figure is turning about, or nil when it is still.
     @State private var spinAxis: SIMD3<Float>?
+    /// **EVERY STRUCTURE THE SCRIPT LOADED, not just the latest.**
+    ///
+    /// The app held ONE `structure`, so a second `load` replaced the first
+    /// and `align`, `compare` and every cross-structure phrase were
+    /// impossible — while `StructureSet`, `Alignment`, `PlacedStructure` and
+    /// `SceneRenderer`'s own `peers:` parameter all existed in libraries the
+    /// app already linked. `gawp-cli` has composed multi-structure figures
+    /// since task 1.11.
+    ///
+    /// `structure` stays as the CURRENT member so nothing else in this file
+    /// changes: this is additive, and the single-structure path that 34
+    /// acceptance checks depend on is untouched.
+    @State private var structures = StructureSet()
+    /// Load order, because composition draws the first member and then the
+    /// rest over it — and a set is unordered.
+    @State private var memberOrder: [String] = []
+    /// Alignments by mobile member, which ride as instance transforms. A
+    /// transform, never a moved coordinate: that is what makes `unalign` a
+    /// deletion rather than an inverse, and therefore exact.
+    /// `StructureAlignment`, because SwiftUI declares its own `Alignment`
+    /// and the module name cannot disambiguate it — `GAWPData` is an enum
+    /// inside the module of the same name, so `GAWPData.Alignment` resolves
+    /// to a member of the enum. The alias lives beside the type.
+    @State private var alignments: [String: StructureAlignment] = [:]
 
     @State private var pendingMeasurement: String?
     /// The density map, opened like a structure and passed to the canvas.
@@ -1179,6 +1224,12 @@ struct ShellView: View {
         // Every failure now goes to `note`, which is a card, which is the
         // surface the app already uses for everything else it has to say.
         structureName = name
+        // INTO THE SET AS WELL AS THE SLOT. A second `load` used to replace
+        // the first outright; both are kept now, and the latest is current.
+        structures.add(structure, as: name)
+        if !memberOrder.contains(where: { $0.lowercased() == name.lowercased() }) {
+            memberOrder.append(name)
+        }
         contents.hasStructure = true
         // AN NMR ENSEMBLE IS FRAMES. `INTERFACE.md` §8's Timeline workspace
         // is gated on `frameCount > 1`, and nothing ever set it — so the tab
@@ -1571,6 +1622,12 @@ struct ShellView: View {
         // since task 2.x. The one binary that can spin was the one that
         // said it could not.
         .compute, .spin,
+        // **ALIGN, UNALIGN, COMPARE** — the three verbs that need more than
+        // one structure, which the app could not hold until it kept a
+        // `StructureSet`. `Aligner`, `Alignment` and `PlacedStructure` have
+        // been in `GAWPData` since task 1.11 and `gawp-cli` has composed
+        // multi-structure figures for as long.
+        .align, .unalign, .compare,
     ]
 
     /// SAYS WHEN A STATEMENT PARSED AND CHANGED NOTHING.
@@ -1781,6 +1838,103 @@ struct ShellView: View {
     /// author-numbering rule, the skipped-and-counted unnumbered residue and
     /// the `expectedCompID` that makes a renumbering detectable are one copy,
     /// not two.
+    /// `align X to Y`, `unalign X`, `compare X with Y`.
+    ///
+    /// **NON-DESTRUCTIVE, which is what makes `unalign` exact.** `Aligner`
+    /// records a transform and never moves a coordinate, so `unalign` is a
+    /// DELETION rather than an inverse transform — "align then unalign is
+    /// bitwise identical" is true by construction instead of by careful
+    /// arithmetic. Task 1.11's acceptance, honoured here by storing the
+    /// alignment beside the set rather than rewriting the structure.
+    private func runAlignments(_ echo: CommandLayer.Echo) {
+        for line in echo.lines {
+            guard let st = try? Canon.parse(line) else { continue }
+            switch st.verb {
+            case .align:
+                guard let object = st.object,
+                      let target = st.modifiers
+                        .first(where: { $0.kind == .toTarget })?
+                        .operands.first else { continue }
+                let mobile = object.text, reference = target
+                // LOUD WHEN A NAME WAS NEVER LOADED. Aligning onto something
+                // the script never loaded is a mistake worth stopping for,
+                // not a line to skip — the CLI says so too.
+                guard structures.structure(mobile) != nil else {
+                    note("align \(mobile) to \(reference): \(mobile) was never loaded")
+                    continue
+                }
+                guard structures.structure(reference) != nil else {
+                    note("align \(mobile) to \(reference): \(reference) was never loaded")
+                    continue
+                }
+                do {
+                    let a = try structures.align(mobile, to: reference)
+                    alignments[mobile.lowercased()] = a
+                    let chains = a.chainPairs
+                        .map { "\($0.mobile)→\($0.reference)" }
+                        .joined(separator: " ")
+                    note(String(format: "Aligned %@ to %@ — RMSD %.2f Å over "
+                                + "%d atoms", mobile, reference, a.rmsd,
+                                a.residuePairs.count)
+                         + (chains.isEmpty ? "" : ", chains \(chains)"))
+                    rebuildFromScript()
+                } catch {
+                    note("align \(mobile) to \(reference) failed: \(error)")
+                }
+            case .unalign:
+                guard let object = st.object else { continue }
+                let name = object.text
+                guard alignments[name.lowercased()] != nil else {
+                    // The CLI records the same lesson: "nothing in this
+                    // script is aligned" was printed by a run that had just
+                    // aligned two structures, so the message names the
+                    // member rather than the session.
+                    note("\(name) is not aligned, so there is nothing to undo")
+                    continue
+                }
+                structures.unalign(name)
+                alignments.removeValue(forKey: name.lowercased())
+                note("Unaligned \(name) — its coordinates were never moved, "
+                     + "so this is exact.")
+                rebuildFromScript()
+            case .compare:
+                runComparison(st)
+            default:
+                continue
+            }
+        }
+    }
+
+    /// `compare X with Y` — how different two structures are.
+    ///
+    /// SEPARATE FROM `align` ON PURPOSE. A comparison STATES a difference; a
+    /// user who wanted them superposed has `align`, and conflating the two
+    /// would mean a question silently moving the figure.
+    private func runComparison(_ st: Statement) {
+        guard let object = st.object else { return }
+        let a = object.text
+        guard let other = st.modifiers
+                .first(where: { $0.kind == .toTarget })?.operands.first else {
+            note("compare \(a): nothing to compare it with")
+            return
+        }
+        guard structures.structure(a) != nil,
+              structures.structure(other) != nil else {
+            note("compare \(a) to \(other): both must be loaded first")
+            return
+        }
+        do {
+            let al = try structures.align(a, to: other)
+            note(String(format: "%@ vs %@ — RMSD %.2f Å over %d residue pairs",
+                        a, other, al.rmsd, al.residuePairs.count))
+            // The alignment made to MEASURE the difference is dropped again:
+            // `compare` answers a question and does not move the figure.
+            structures.unalign(a)
+        } catch {
+            note("compare \(a) to \(other) failed: \(error)")
+        }
+    }
+
     /// `compute …` — SASA, secondary structure, Ramachandran.
     ///
     /// The arithmetic is `ComputeDispatch`, shared with `gawp-cli` so the two
@@ -1935,6 +2089,7 @@ struct ShellView: View {
         }
 
         applyStyleSheets(echo)
+        runAlignments(echo)
         runComputations(echo)
         applySpin(echo)
         reapplySharpening()
@@ -2375,6 +2530,16 @@ struct CanvasWorkspace: View {
     /// by the shell, which runs the script; applied here, which holds the
     /// camera.
     var spinAxis: SIMD3<Float>? = nil
+    /// The current member's name, so the engine can tell "this one" from
+    /// "one of the others" and so composition skips it.
+    var structureName: String? = nil
+    /// Every structure the script loaded, for cross-structure selection and
+    /// for drawing the others over this one.
+    var peers: StructureSet? = nil
+    /// Load order: the first member is drawn and the rest composited over it.
+    var memberOrder: [String] = []
+    /// Alignments by member, which ride as instance transforms.
+    var alignments: [String: StructureAlignment] = [:]
     let theme: Theme
     /// What the renderer said while drawing, handed up to the transcript.
     ///
@@ -2749,11 +2914,101 @@ struct CanvasWorkspace: View {
             return true
         }
 
+        /// Every structure the script loaded, for cross-structure phrases
+        /// and for composition. Set by the shell, which owns the script.
+        var peers: StructureSet?
+        /// The current member's name, so the engine can tell "this one" from
+        /// "one of the others".
+        var selfName: String?
+        /// The peers to DRAW over the current member, in load order, each
+        /// with the transform its alignment recorded.
+        var composed: [(name: String, state: SceneGPUState,
+                        instances: InstanceTransforms?)] = []
+        /// The CURRENT member's alignment transform, when it is the mobile
+        /// one. See the note in `composePeers`.
+        var selfInstances: InstanceTransforms?
+
+        /// Builds a scene for every OTHER member, so the viewport can draw
+        /// them over the current one.
+        ///
+        /// Each member is built on its own and the frames merge by DEPTH,
+        /// which is exactly correct for opaque geometry: two independently
+        /// rendered opaque layers merge to the image a single pass would
+        /// have produced. That reuses the whole pipeline rather than
+        /// teaching it about multiple structures.
+        ///
+        /// THE ALIGNMENT RIDES AS AN INSTANCE TRANSFORM. `Aligner` records a
+        /// transform and never moves a coordinate, and the renderer already
+        /// applies per-instance transforms for assemblies — so nothing here
+        /// mutates a structure and `unalign` stays a deletion.
+        func composePeers(_ state: SceneState, order: [String],
+                          alignments: [String: StructureAlignment],
+                          current: String?) {
+            composed.removeAll()
+            // **THE CURRENT MEMBER CAN BE THE ALIGNED ONE.**
+            //
+            // `gawp-cli` composes with the FIRST loaded member as the base
+            // and the rest over it, so the mobile structure is always a
+            // peer. This app's current member is the LATEST loaded, because
+            // that is what the selection, the context bar and every other
+            // surface mean by "the structure" — so `align 1d3z to 1ubq`
+            // aligns the member the app is drawing as the base, and the
+            // transform had nowhere to ride.
+            //
+            // Measured: with and without the `align` line, the app reported
+            // "0 carrying an alignment transform" either way. The control
+            // run is what made that visible; the aligned run alone looked
+            // like a figure.
+            selfInstances = nil
+            if let current, let a = alignments[current.lowercased()] {
+                selfInstances = try? InstanceTransforms(
+                    device: renderer.device,
+                    instances: [AssemblyInstance(
+                        transform: a.transform, asymIDs: [],
+                        provenance: "alignment onto \(a.referenceID)")])
+            }
+            guard let peers, order.count > 1 else { return }
+            let currentKey = (current ?? "").lowercased()
+            for name in order where name.lowercased() != currentKey {
+                guard let placed = peers.structure(name) else { continue }
+                guard let built = try? SceneRenderer.build(
+                        scene: state, structure: placed.structure,
+                        device: renderer.device, surfaces: .mesh,
+                        selfName: name, peers: peers,
+                        notify: { [weak self] line in
+                            self?.notices.append("\(name): \(line)")
+                        }) else { continue }
+                var instances = built.instances
+                if let a = alignments[name.lowercased()] {
+                    instances = try? InstanceTransforms(
+                        device: renderer.device,
+                        instances: [AssemblyInstance(
+                            transform: a.transform, asymIDs: [],
+                            provenance: "alignment onto \(a.referenceID)")])
+                }
+                composed.append((name, built, instances))
+                notices.append("compose   \(name) · "
+                               + "\(placed.structure.atomCount) atoms"
+                               + (alignments[name.lowercased()] != nil
+                                  ? " (aligned)" : ""))
+            }
+        }
+
         func apply(_ state: SceneState, to s: Structure) {
             notices.removeAll()
             guard let built = try? SceneRenderer.build(
                 scene: state, structure: s, device: renderer.device,
+                // **THE PEERS, so cross-structure phrases resolve.**
+                //
+                // Without them `residues of the mutant` put sticks on BOTH
+                // structures: `structureScope` returns an empty selection
+                // for another member's name, and with `peers` nil the engine
+                // could not tell a peer from an unknown word and fell
+                // through to the entity lookup. `show both` also refused,
+                // correctly, because the app could only ever hold one.
+                selfName: selfName,
                 map: map,
+                peers: peers,
                 notify: { [weak self] line in self?.notices.append(line) })
             else { return }
             scene = built
@@ -3292,7 +3547,9 @@ struct CanvasWorkspace: View {
                 try? engine.renderer.draw(
                     into: drawable, geometry: engine.geometry,
                     bonds: engine.bonds, ribbon: engine.ribbon,
-                    instances: engine.instances,
+                    // The current member's own alignment, when it is the
+                    // one that moved.
+                    instances: engine.selfInstances ?? engine.instances,
                     camera: engine.camera,
                     clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                              Double(g.b), 1),
@@ -3302,7 +3559,17 @@ struct CanvasWorkspace: View {
                                                           : engine.surface,
                     surfaceUniforms: engine.surfaceUniforms,
                     colourVision: colourVision,
-                    material: liveMaterial)
+                    material: liveMaterial,
+                    peers: engine.composed.map {
+                        ($0.state.geometry, $0.state.bonds,
+                         $0.state.ribbon, $0.instances)
+                    })
+                FrameCounter.shared.composedPeers = engine.composed.count
+                FrameCounter.shared.composedAtoms = engine.composed
+                    .reduce(0) { $0 + $1.state.geometry.atomCount }
+                FrameCounter.shared.composedAligned = engine.composed
+                    .filter { $0.instances != nil }.count
+                    + (engine.selfInstances != nil ? 1 : 0)
             }, onClick: { px, py in
                 // PICK BY RENDERING ONE OFFSCREEN FRAME.
                 //
@@ -3804,7 +4071,12 @@ struct CanvasWorkspace: View {
             .onChange(of: structure.map(\.id) ?? "") { _, _ in
                 if let structure {
                     engine.show(structure)
+                    engine.peers = peers
+                    engine.selfName = structureName
                     engine.apply(sceneState, to: structure, map: map)
+                    engine.composePeers(sceneState, order: memberOrder,
+                                        alignments: alignments,
+                                        current: structureName)
                     onRendererNotice(engine.drainNotices())
                     // The scene changed, so what was accumulated is of a
                     // different molecule.
@@ -3817,7 +4089,12 @@ struct CanvasWorkspace: View {
             // than the live state.
             .onChange(of: sceneState.script.count) { _, _ in
                 if let structure {
+                    engine.peers = peers
+                    engine.selfName = structureName
                     engine.apply(sceneState, to: structure, map: map)
+                    engine.composePeers(sceneState, order: memberOrder,
+                                        alignments: alignments,
+                                        current: structureName)
                     onRendererNotice(engine.drainNotices())
                     engine.accumulation?.reset()
                 }
@@ -3827,7 +4104,12 @@ struct CanvasWorkspace: View {
                     engine.stress(atoms: n)
                 } else if let structure {
                     engine.show(structure)
+                    engine.peers = peers
+                    engine.selfName = structureName
                     engine.apply(sceneState, to: structure, map: map)
+                    engine.composePeers(sceneState, order: memberOrder,
+                                        alignments: alignments,
+                                        current: structureName)
                     onRendererNotice(engine.drainNotices())
                 }
             }

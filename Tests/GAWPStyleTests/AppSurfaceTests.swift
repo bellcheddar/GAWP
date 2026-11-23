@@ -2060,7 +2060,17 @@ struct RenderPassWiringTests {
             at: "Sources/GAWPRender/ImpostorRenderer.swift")
         // The draw signature, which had neither.
         let draw = try #require(src.range(of: "public func draw(into drawable"))
-        let body = String(src[draw.lowerBound...].prefix(3000))
+        // **THE FUNCTION, NOT A BYTE COUNT.** This read a fixed 3,000
+        // character window, so documenting one more parameter pushed
+        // `material: TierAAppearance(` past the end and the test failed for
+        // a signature that had gained a feature. A window measured in
+        // characters is a test watching a file's layout rather than its
+        // meaning.
+        let after = String(src[draw.lowerBound...])
+        let end = after.range(of: "\n    public func ",
+                              range: after.index(after.startIndex,
+                                                 offsetBy: 1)..<after.endIndex)
+        let body = end.map { String(after[..<$0.lowerBound]) } ?? after
         #expect(body.contains("material: Material = .matte"),
                 "the live path still cannot be given a material")
         #expect(body.contains("lighting: Lighting = .threePoint"),
@@ -2661,14 +2671,35 @@ struct VerbReportingTests {
     /// the suite passes for an app that lists every verb as runnable and
     /// silently drops the ones it cannot do — which is the defect being
     /// fixed, inverted.
+    /// **THE LIST CHANGED; THE RULE DID NOT.**
+    ///
+    /// This named `.spin`, `.align` and `.compare` as verbs the app could not
+    /// run, and it was right: `spin` had no live rotation, and the app held
+    /// ONE structure so the other two were impossible. All three are
+    /// implemented now — `spin` turns the camera by elapsed time, and the app
+    /// keeps a `StructureSet` — and each is covered by tests that exercise
+    /// the behaviour rather than the list.
+    ///
+    /// What must not change is the PRINCIPLE: a verb listed as runnable that
+    /// the app cannot actually run is the defect this suite exists to catch,
+    /// inverted. So the list is now the verbs that genuinely remain, and
+    /// adding one to `runnableVerbs` has to fail here first.
     @Test("verbs the app cannot run are still reported")
     func unrunVerbsStillReported() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(src.contains("is not applied in the viewport"),
                 "the app no longer says anything about verbs it cannot run")
-        for notRun in [".spin", ".align", ".compare"] {
+        // `re-resolve` needs SIFTS and a network round trip with its own
+        // consent path; it is reported as unapplied rather than claimed.
+        for notRun in [".reResolve"] {
             #expect(!src.contains("        \(notRun),"),
                     "\(notRun) is listed as runnable and the app cannot run it")
+        }
+        // AND THE CONVERSE, so this cannot pass by listing nothing: the
+        // verbs the app DOES claim must be the ones it was just taught.
+        for claimed in [".compute, .spin,", ".align, .unalign, .compare,"] {
+            #expect(src.contains(claimed),
+                    "\(claimed) is no longer claimed, so either a feature was removed or this test is checking nothing")
         }
     }
 }
@@ -2841,5 +2872,61 @@ struct InbuiltWiringTests {
                 "lines PyMOL conversion skipped are not reported")
         #expect(src.contains("result.skipped"),
                 "the skipped list is never read")
+    }
+}
+
+/// **The app holds more than one structure.**
+@Suite("multi-structure wiring")
+struct MultiStructureWiringTests {
+
+    static var source: String { InbuiltWiringTests.source }
+
+    @Test("every loaded structure is kept, not just the latest")
+    func keepsEveryStructure() {
+        let src = Self.source
+        #expect(src.contains("@State private var structures = StructureSet()"),
+                "the app still holds a single structure")
+        #expect(src.contains("structures.add(structure, as: name)"),
+                "a load does not record the structure in the set")
+    }
+
+    @Test("align, unalign and compare are runnable")
+    func verbsRunnable() {
+        #expect(Self.source.contains(".align, .unalign, .compare,"),
+                "the three multi-structure verbs are not runnable")
+    }
+
+    /// PEERS REACH THE SELECTION ENGINE, or a peer's name is mistaken for an
+    /// unknown word and `residues of the mutant` selects on both structures.
+    @Test("peers are passed to the scene build")
+    func peersArePassed() {
+        let src = Self.source
+        #expect(src.contains("peers: peers"),
+                "the scene build is not given the other structures")
+        #expect(src.contains("selfName: selfName"),
+                "the scene build cannot tell this member from the others")
+    }
+
+    /// THE PEERS ARE DRAWN, in the same pass, sharing the depth buffer.
+    @Test("the other structures are drawn in the live pass")
+    func peersAreDrawn() {
+        let src = Self.source
+        #expect(src.contains("peers: engine.composed.map"),
+                "the live draw does not receive the composed peers")
+        #expect(src.contains("composePeers"),
+                "nothing builds a scene for the other members")
+    }
+
+    /// THE CURRENT MEMBER CAN BE THE ALIGNED ONE. The CLI composes with the
+    /// first-loaded member as the base, so the mobile structure is always a
+    /// peer; this app's current member is the latest loaded. Without this,
+    /// `align 1d3z to 1ubq` moved nothing and the run reported a figure.
+    @Test("an alignment on the current member still rides")
+    func selfAlignmentRides() {
+        let src = Self.source
+        #expect(src.contains("selfInstances"),
+                "an alignment on the current member has nowhere to ride")
+        #expect(src.contains("engine.selfInstances ?? engine.instances"),
+                "the live draw ignores the current member's alignment")
     }
 }
