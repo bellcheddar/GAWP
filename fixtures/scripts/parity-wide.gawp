@@ -1,11 +1,15 @@
-# Every statement the specs and acceptance scripts use, run through BOTH
-# binaries. The narrow script beside this one is the statements that have
-# actually diverged; this is the sweep that would have found them first.
+# Every statement the specs and acceptance scripts use THAT PARSES, run
+# through both binaries. The narrow script beside this one is the statements
+# that have actually diverged; this is the sweep that would have found them.
+#
+# Validated with `gawp-cli parse` rather than by eye: the first version was
+# harvested by pattern and contained prose, and the CLI refuses a whole
+# script on one bad line -- so a single stray sentence reported "the cli
+# reported nothing" and the sweep measured neither binary.
 load 1atp
 load 1ubq
 align the mutant to wild type by their CA atoms
 align the predictions to 1abc
-align with a real, nonzero RMSD", "the recorded transform actually superposes
 annotate  annotate the ligand as the nucleotide pocket
 annotate the ligand as the nucleotide pocket
 annotate the ligand as the pocket
@@ -16,15 +20,10 @@ call that the rim
 call that the site
 call that the zinc-binding histidines
 call those the open frames
-colour    by conservation NOT DRAWN in v1 — needs data a coordinate file does
-colour    by hydrophobicity NOT DRAWN in v1 — needs data a coordinate file
-colour    by secondary structure NOT DRAWN in v1 — needs data a coordinate
 colour by chain
 colour by rainbow
 colour everything by charge
-colour follows it, so with nothing after it the parser reports a leftover
 colour name.
-colour of the nearest one. Haemoglobin is now mostly polar with greasy
 colour of zero.
 colour residues by RMSF over the trajectory
 colour residues by conservation
@@ -53,10 +52,6 @@ colour wild type in light grey
 compare   compare the mutant to wild type by RMSD
 compare the mutant to wild type by RMSD
 compare the open state to frame 1 by RMSD
-compute   Ramachandran over the protein · 67 favoured, 7 allowed, 0 outlier
-compute   SASA 15566 Å² over the protein · Shrake–Rupley, 1.4 Å probe (water)
-compute   SASA 3 Å² over the ligand · Shrake–Rupley, 1.4 Å probe (water)
-compute   secondary structure over the protein · 106 helix, 43 strand, 3 other
 compute SASA for the ligand
 compute the average structure over the open frames
 export    Nature single column · 89 mm · 300 dpi · 1051 px
@@ -64,22 +59,16 @@ export APPLE_TEAM_ID=SYNV8TWB5Z
 export ASC_ISSUER_ID=…
 export ASC_KEY_ID=…
 export ASC_KEY_PATH=/path/to/AuthKey_….p8
-export ASC_KEY_PATH=/path/to/AuthKey_….p8    # outside Vibe_Coding/
 export a figure over a provenance problem would be the wrong trade — the
 export as a Cell double column
-export as a Nature single column      # 89 mm, 300 dpi min, 600 for line art
 export as a poster
 export as svg
 export as tiff
 export at 1200x900
 export at 1200x900 as png
 export at 900x700 as png
-export clause chooses the preset that ⌘E will use, and the app says so.
 export line by line.
-export line sent the reader looking through a list that could never contain the
-export one format at one preset while the grammar parsed four formats and
 export preset.
-export to the formats and presets it already links is a v1.3 task; until then
 hide      water
 hide crystallisation additives
 hide predictions with ipTM below 0.7
@@ -88,9 +77,6 @@ hide the fusion partner
 hide the protein
 hide the symmetry mates
 hide water
-label demanded another. Both statements were individually well-formed and the
-label sits in the right place was the one surface that did not show it, and
-label that contradicts its input is caught, in both directions" — the
 label the ligand
 label them with ipTM
 label them with their names
@@ -102,29 +88,19 @@ measure RMSD between the open state and frame 1
 measure buried area in the protein
 measure clashes in the mutant
 measure clashes in the protein
-measure contacts between A and B   # neither — verb ARGUMENTS
 measure contacts between chain A and chain B
-measure distance between CA of Lys72 and the ATP phosphate
 measure distance between the ligand and those residues
 measure hydrogen bonds between ATP and the site
 measure hydrogen bonds between ATP and those sidechains
 measure hydrogen bonds between the ligand and the protein
 measure hydrogen bonds in the protein
-measure the angle between X, Y and Z
-measure the app rather than infer from the harness.
 measure the buried area between the mutant and wild type
 measure the centre of mass of the ligand
-measure the dihedral …
 measure the radius of gyration of the protein
 re-resolve the pocket
-select 6.48                  # GPCRdb — toggle-switch Trp, in ANY GPCR
-select 6.48 and 7.43
-select CDR-H3                # IMGT
-select UniProt 310           # canonical sequence position
 select charged residues in chain A
 select charged residues in the site
 select frames when the pocket is open
-select residue 238           # author numbering, always present
 select residues from 14 to 14 in chain L
 select residues from 44 to 50 of chain A
 select residues in the activation loop not observed
@@ -136,18 +112,13 @@ select residues with SASA above 50
 select residues with poor Ramachandran
 select residues within 5 Å of ATP
 select residues within 5 Å of the ligand
-select site, byres (polymer.protein within 5 of (resn ATP and not elem H))
-select switch II             # P-loop NTPase G3 motif
 select the DFG motif
-select the DFG motif         # KLIFS
 sharpen the map by -50 Å²
 sharpen the map by −50 Å²
-show 3 turns of the filament            # helical
 show ATP as sticks with hydrogens
 show ATP as sticks with yellow carbons
 show CDR-H3 as sticks
 show a 2×2×2 supercell
-show assembly 2                          # entries often declare several
 show both as cartoon
 show both as cartoon, 70% transparent
 show both as spheres
@@ -193,7 +164,6 @@ show the protein as surface
 show the protein as surface with 6 Å carve around the ligand
 show the protein as surface, 50% transparent
 show the site as sticks
-show the symmetry mates within 5 Å
 show the top 3 residues by SASA as sticks
 show the top 5 predictions by ipTM
 show the top 5 predictions by ipTM as cartoon
@@ -201,10 +171,7 @@ show the top 5 residues by B-factor as sticks
 show the unit cell
 show those as sticks
 show waters present in wild type but missing from the mutant
-slice   composited, 72344 pixels — 85%, because a slice is the data
-slice   through ATP at (10, 9, 1) — 64×64 plane, 30.0 Å across,
 slice  slice the map through ATP NOT DRAWN — a slice is a single plane …
-slice  through ATP at (10, 9, 1) — 64×64 plane …
 slice the map through ATP
 unalign the mutant
 use       style sheet Elora 1.0 · Elora Therapeutics

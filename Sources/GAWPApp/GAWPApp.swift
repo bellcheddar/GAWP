@@ -762,6 +762,12 @@ struct ShellView: View {
             print(ScriptReport.Line(outcome: outcome,
                                     statement: parsed?.render() ?? line,
                                     atoms: atomsAffected(by: parsed)).rendered)
+            // The explanation, on its own line and NOT part of the report.
+            // `parity.sh` greps only the four outcome words, so this is
+            // visible to a reader and invisible to the comparison -- which
+            // is the right split: what a binary SAID is for people, and what
+            // it DID is what the two must agree on.
+            if !said.isEmpty { print("           \(said.prefix(100))") }
             if outcome == .silent { inert.append(line) }
         }
         print("script    \(inert.count) statement(s) changed nothing and said nothing")
@@ -2573,6 +2579,51 @@ struct ShellView: View {
         // diffing what each said, for the fourth time in this release.
         pending = CommandLayer.compile(utterance,
                                        known: Set(scene.scene.names.keys))
+        // **"NOT UNDERSTOOD" WHEN THE ENGINE CAN SAY SOMETHING BETTER.**
+        //
+        // `CommandLayer.resolves` refuses a name nothing has bound, which is
+        // right for a typo and useless for a VAGUE TERM. `hide the catalytic
+        // triad` is refused here with a bare "not understood", while
+        // `gawp-cli` runs the same line and explains:
+        //
+        //   'the catalytic triad' is a vague term (GRAMMAR.md §6) and GAWP
+        //   has no resolver for it yet … §6 requires such a term to resolve
+        //   ONCE and freeze its answer into the script, so a guess would be
+        //   frozen into a published figure.
+        //
+        // The sentence already exists, in `SelectionEngine.Failure`, and the
+        // app never reached it because the refusal happened first. Found by
+        // the parity sweep: 19 statements where the app refused and the CLI
+        // explained.
+        diagnoseRefusal()
+    }
+
+    /// Says WHY, when the engine can be more precise than "not understood".
+    ///
+    /// Emitted as a card rather than folded into the echo because `Echo` has
+    /// no public initialiser -- and a card is the surface the app already
+    /// uses for everything it has to say, so the explanation lands beside
+    /// every other message rather than in a second place.
+    private func diagnoseRefusal() {
+        guard case .notUnderstood(let text)? = pending?.problem,
+              let s = structure,
+              let st = try? Canon.parse(text),
+              let object = st.object else { return }
+        // TWO WAYS TO FAIL, and the engine uses both. A vague term THROWS
+        // (`'the catalytic triad' is a vague term …`); an unknown literal
+        // RESOLVES TO NOTHING and returns an empty selection. Catching only
+        // the throw left the second case as bare "not understood", which is
+        // how this read on its first run.
+        do {
+            let sel = try SelectionEngine(structure: s).resolve(object)
+            if sel.count == 0 {
+                note("`\(object.text)` selects nothing in "
+                     + "\(structureName ?? "this structure"). Nothing was "
+                     + "changed, and no line was written.")
+            }
+        } catch let e as SelectionError {
+            note(e.description)
+        } catch {}
     }
 
     /// **Return runs a line that needed no interpreting.**
