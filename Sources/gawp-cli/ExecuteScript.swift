@@ -481,12 +481,12 @@ func executeScript(_ script: Script, to outPath: String,
         if statement.verb == .measure, let s = loaded,
            LoadDefaults.evaluate(statement, in: s,
                                  antecedent: scene.lastSelection) == nil {
-            let noun = statement.object?.text ?? "that"
-            print("measure   \(statement.render()) NOT MEASURED: GAWP could "
-                  + "not resolve two selections for `\(noun)`. "
-                  + "`measure \(noun) between X and Y` names both; "
-                  + "`measure \(noun) in X` measures within one, for "
-                  + "clashes, contacts and hydrogen bonds.", to: &stdErr)
+            // SHARED WITH THE APP, which said nothing at all here. One
+            // sentence, one place, so the two binaries cannot explain the
+            // same failure differently -- the rule this project already
+            // applies to the numbers themselves.
+            print("measure   " + LoadDefaults.refusal(for: statement),
+                  to: &stdErr)
             scene.apply(statement)
             continue
         }

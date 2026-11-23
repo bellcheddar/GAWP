@@ -347,3 +347,62 @@ struct NucleicHBondTests {
         #expect(HBondChemistry.acceptors["DT"]?.contains("OP1") == true)
     }
 }
+
+/// **`measure the centre of mass of X` was implemented, tested, and
+/// unreachable.**
+///
+/// `MeasureKind.centreOfMass` is a declared kind, `Measure.centreOfMass` had
+/// mass-weighted arithmetic and a test, the grammar accepted the statement --
+/// and `MeasureDispatch`'s switch had no case for it. Every such statement
+/// fell to `default`, returned nil, and was refused with "GAWP could not
+/// resolve two selections", which blames the user's phrasing for a dispatch
+/// nobody wrote. A centre of mass needs ONE selection.
+///
+/// Found by harvesting every statement in the specs and acceptance scripts
+/// and running all 251 of them through the app's own command path.
+@Suite("the centre of mass is reachable")
+struct CentreOfMassDispatchTests {
+
+    static func structure() throws -> Structure {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1ubq.cif"))
+    }
+
+    @Test("it returns a result, not nil")
+    func returnsResult() throws {
+        let s = try Self.structure()
+        let all = Selection(universe: s.atomCount,
+                            atoms: Array(0..<s.atomCount))
+        let r = Measure.centreOfMassResult(s, of: all)
+        #expect(r.kind == .centreOfMass, "kind: \(r.kind)")
+        #expect(r.value != nil, "no value in the result")
+        #expect(r.criteria.contains("Å"), "criteria: \(r.criteria)")
+    }
+
+    /// **The position is IN the line.** `MeasureResult.value` is one Float
+    /// and a centroid is three, so the vector goes in `criteria` -- the
+    /// number a reader copies has to be written down, not implied.
+    @Test("the three coordinates are in the criteria")
+    func coordinatesAreWritten() throws {
+        let s = try Self.structure()
+        let all = Selection(universe: s.atomCount,
+                            atoms: Array(0..<s.atomCount))
+        let r = Measure.centreOfMassResult(s, of: all)
+        let commas = r.criteria.filter { $0 == "," }.count
+        #expect(commas >= 2, "the centroid is not written out: \(r.criteria)")
+    }
+
+    /// An empty selection has no centre, and that is a nil value rather than
+    /// a zero -- (0, 0, 0) is a real point and would be a plausible wrong
+    /// answer.
+    @Test("an empty selection has no value")
+    func emptyHasNoValue() throws {
+        let s = try Self.structure()
+        let none = Selection(universe: s.atomCount, atoms: [])
+        #expect(Measure.centreOfMassResult(s, of: none).value == nil,
+                "an empty selection produced a centre of mass")
+    }
+}

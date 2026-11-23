@@ -127,6 +127,15 @@ public enum LoadDefaults {
         case let k where k.contains("radius of gyration"):
             guard let a else { return nil }
             return Measure.radiusOfGyration(s, of: a)
+        // ONE SELECTION, like the radius of gyration beside it. The
+        // arithmetic has existed in `Measure` and been tested since the
+        // measurement work; this switch simply had no case for it, so every
+        // `measure the centre of mass of X` fell to `default` and was
+        // refused with a message about two selections.
+        case let k where k.contains("centre of mass")
+                      || k.contains("center of mass"):
+            guard let a else { return nil }
+            return Measure.centreOfMassResult(s, of: a)
         default:
             // A measurement GAWP cannot compute is not silently skipped: the
             // line is still written, and the absence of a frozen binding
@@ -167,5 +176,44 @@ public enum LoadDefaults {
     /// an experiment, and a real deposition always states one.
     public static func looksPredicted(_ s: Structure) -> Bool {
         s.method.isPredicted
+    }
+}
+
+public extension LoadDefaults {
+
+    /// **Why a measurement did not happen, in one sentence, for BOTH
+    /// binaries.**
+    ///
+    /// `gawp-cli` printed "NOT MEASURED: GAWP could not resolve two
+    /// selections for `X`" and the app printed NOTHING -- its dispatch ends
+    /// `guard let result = … else { continue }`, so a measurement a user
+    /// asked for vanished without a word. The CLI's own comment beside that
+    /// message says it best: "A measurement a script asks for and does not
+    /// get must say so -- that is the whole subject of §6."
+    ///
+    /// AND THE OLD MESSAGE WAS OFTEN WRONG. It blamed the selections for
+    /// every failure, including `measure the centre of mass of the ligand`
+    /// -- a ONE-selection measurement whose arithmetic was implemented and
+    /// tested, and which failed only because this dispatch had no case for
+    /// it. Being told your phrasing is at fault, when the phrasing is
+    /// perfect and the feature is missing, is worse than silence: it sends
+    /// the reader to rewrite a correct line.
+    static func refusal(for statement: Statement) -> String {
+        let noun = statement.object?.text ?? "that"
+        let k = noun.lowercased()
+        // Kinds the grammar accepts and nothing computes. Named, so the
+        // answer is "GAWP cannot do this" rather than "you said it wrong".
+        for (needle, kind) in [("angle", "an angle"),
+                               ("dihedral", "a dihedral"),
+                               ("rmsd", "an RMSD")] where k.contains(needle) {
+            return "`\(statement.render())` NOT MEASURED: GAWP does not "
+                 + "compute \(kind) yet. The measurements it does compute are "
+                 + "distance, contacts, clashes, hydrogen bonds, buried area, "
+                 + "radius of gyration and centre of mass."
+        }
+        return "`\(statement.render())` NOT MEASURED: GAWP could not resolve "
+             + "two selections for `\(noun)`. `measure \(noun) between X and Y` "
+             + "names both; `measure \(noun) in X` measures within one, for "
+             + "clashes, contacts and hydrogen bonds."
     }
 }

@@ -1677,8 +1677,19 @@ echo "── phase 1-3 and phase 4, together ──"
 pid123=$!
 ./scripts/phase4-audit.sh > /tmp/gawp-ci-audit.log 2>&1 &
 pid4=$!
-wait $pid123; rc123=$?
-wait $pid4;   rc4=$?
+# **THE DIAGNOSTIC BELOW WAS UNREACHABLE.**
+#
+# `set -euo pipefail` is on, so `wait $pid4` returning non-zero exited the
+# script at that line: `rc4=$?` never ran and neither did the `if` blocks that
+# name which criterion broke. A failing acceptance run therefore printed the
+# stage header and NOTHING ELSE, and the only signal was that the run ended at
+# 44 stages instead of 45.
+#
+# I read that silence as SwiftPM lock contention twice in one afternoon before
+# running the audits by hand. A guard whose explanation cannot execute is the
+# same defect as a guard that cannot fail, pointed the other way.
+rc123=0; wait $pid123 || rc123=$?
+rc4=0;   wait $pid4   || rc4=$?
 
 if [ "$rc123" -ne 0 ]; then
   echo "a Phase 1-3 acceptance criterion no longer holds:"

@@ -564,6 +564,37 @@ public enum Measure {
                            criteria: "mass-weighted, Z as mass", frozen: frozen)
     }
 
+    /// `measure the centre of mass of X`, as a `MeasureResult`.
+    ///
+    /// **THE ARITHMETIC WAS BUILT AND TESTED AND NOTHING COULD REACH IT.**
+    /// `MeasureKind.centreOfMass` is a declared kind, the grammar accepts
+    /// the statement, and `MeasureDispatch` had no case for it -- so it fell
+    /// to `default`, returned nil, and the user was told "GAWP could not
+    /// resolve two selections", which blames their phrasing for a dispatch
+    /// that was never written. A centre of mass needs ONE selection.
+    ///
+    /// The vector goes in `criteria` because `MeasureResult.value` is a
+    /// single Float and a centroid is three. The number a reader copies is
+    /// the position, so it has to be in the line rather than implied by it.
+    public static func centreOfMassResult(
+        _ s: Structure, of sel: Selection,
+        frozen: String = Aligner.today()) -> MeasureResult {
+        guard let c = centreOfMass(s, of: sel) else {
+            return MeasureResult(kind: .centreOfMass, subject: "", value: nil,
+                                 pairs: [], criteria: "mass-weighted, Z as mass",
+                                 frozen: frozen)
+        }
+        return MeasureResult(
+            kind: .centreOfMass, subject: "",
+            // The DISTANCE FROM THE ORIGIN, so `value` carries something
+            // true rather than one arbitrary component of three.
+            value: (c.x * c.x + c.y * c.y + c.z * c.z).squareRoot(),
+            pairs: [],
+            criteria: String(format: "at (%.2f, %.2f, %.2f) Å, "
+                             + "mass-weighted, Z as mass", c.x, c.y, c.z),
+            frozen: frozen)
+    }
+
     public static func centreOfMass(_ s: Structure, of sel: Selection) -> SIMD3<Float>? {
         let idx = sel.atomIndices
         guard !idx.isEmpty else { return nil }

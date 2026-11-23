@@ -2144,6 +2144,14 @@ struct ShellView: View {
                 // that exists; an empty row in the Sheet would look like a
                 // measurement that came out null rather than one that never
                 // happened.
+                //
+                // **BUT IT IS SAID OUT LOUD.** This was a bare `continue`:
+                // the measurement vanished with no row, no card and no
+                // message, while `gawp-cli` printed a full explanation of
+                // the same failure. A user typing `measure the centre of
+                // mass of the ligand` got silence from the app and a
+                // paragraph from the CLI.
+                note(LoadDefaults.refusal(for: st))
                 continue
             }
             measurements.append(result)
