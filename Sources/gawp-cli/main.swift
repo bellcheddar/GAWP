@@ -247,6 +247,19 @@ do {
         print("ok — \(script.statements.count) statements, locale \(script.locale.rawValue), "
               + "\(script.statements.filter(\.isFrozen).count) frozen", to: &stdErr)
 
+        // **WHAT THIS RUN WILL NOT APPLY, SAID ON EVERY RUN.**
+        //
+        // These notices used to live inside `executeScript`, which runs only
+        // when a figure is written, so `gawp-cli run spin.gawp` answered
+        // "ok — 2 statements" and said nothing about the `spin` a still
+        // figure cannot do. Checking a script WITHOUT an export is the
+        // common case and it was the silent one. Here, right after the line
+        // every `run` reaches, whatever flags follow.
+        for line in UnappliedStatements.lines(
+                UnappliedStatements.forStill(statements: script.statements)) {
+            print(line, to: &stdErr)
+        }
+
         // `BUILD.md` §7's Phase 4 demo: `run <script> --export nature-single`.
         //
         // The flag plans a real export rather than printing a reassurance. It

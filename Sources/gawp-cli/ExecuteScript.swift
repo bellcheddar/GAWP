@@ -1213,15 +1213,12 @@ func executeScript(_ script: Script, to outPath: String,
     // statements: the command accepted an instruction it did not carry out.
     // Stated, not refused — the rest of the figure is still exactly what the
     // script asks for, so failing the export would help nobody.
-    for line in scene.script {
-        guard let st = try? Canon.parse(line), st.verb == .spin else {
-            continue
-        }
-        print("spin      not applied — a still figure cannot spin. The "
-              + "Timeline workspace is post-v1 (BUILD.md §4); everything "
-              + "else in this script was applied.", to: &stdErr)
-        break
-    }
+    // THE NOTICE IS PRINTED BY THE CALLER, once per run, in `main.swift`
+    // right after the "ok — N statements" line. It used to be here, which
+    // meant it appeared only when a figure was written: a bare
+    // `gawp-cli run spin.gawp` never mentioned the spin it had not applied.
+    // `render-script`, the other entry to this function, goes through the
+    // same `run` case.
 
     // `label the ligand` — WHICH DREW NOTHING.
     //

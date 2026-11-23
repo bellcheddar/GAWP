@@ -1,0 +1,90 @@
+import Testing
+import Foundation
+@testable import GAWPStyle
+import GAWPGrammar
+
+/// **A plain `gawp-cli run script.gawp` said nothing about what it had not
+/// applied.**
+///
+/// The notices lived inside `executeScript`, which runs only when `--out` is
+/// given, so a script containing `spin the protein` -- which a still figure
+/// cannot do -- was answered:
+///
+///     ok — 2 statements, locale en-GB, 0 frozen
+///
+/// With `--export` the same script printed "spin not applied". Running
+/// WITHOUT an export is how someone checks a script before committing it,
+/// and that was the silent run. Same shape as the 111-of-117 silent spec
+/// examples earlier in this audit: a report behind a flag nobody passes when
+/// they are only looking.
+@Suite("statements a still run cannot apply")
+struct UnappliedStatementsTests {
+
+    static func parse(_ lines: [String]) -> [Statement] {
+        lines.compactMap { try? Canon.parse($0) }
+    }
+
+    @Test("a spin in a still script is reported")
+    func spinReported() {
+        let n = UnappliedStatements.forStill(
+            statements: Self.parse(["load 1ubq", "spin the protein"]))
+        #expect(n.count == 1, "notices: \(n)")
+        #expect(n.first?.verb == "spin", "verb: \(String(describing: n.first))")
+    }
+
+    /// **THE CONTROL.** Without this, "reports a spin" would pass just as
+    /// happily if the function reported everything.
+    @Test("a script with no spin is quiet")
+    func quietOtherwise() {
+        let n = UnappliedStatements.forStill(statements: Self.parse([
+            "load 1ubq", "show the protein as cartoon",
+            "colour the protein by chain", "measure the distance between "
+            + "residue 10 of chain A and residue 20 of chain A"]))
+        #expect(n.isEmpty, "a still script with nothing animated reported: \(n)")
+    }
+
+    /// Reported ONCE however many times it is asked for: a notice repeated
+    /// per line is noise on a long script.
+    @Test("two spins are one notice")
+    func deduplicated() {
+        let n = UnappliedStatements.forStill(statements: Self.parse([
+            "spin the protein", "spin the protein"]))
+        #expect(n.count == 1, "notices: \(n)")
+    }
+
+    /// A caller that CAN animate gets nothing, which is what lets the app
+    /// share this rule rather than own a second copy that could disagree.
+    @Test("an animating caller is told nothing")
+    func animatingIsSilent() {
+        let n = UnappliedStatements.forStill(
+            statements: Self.parse(["spin the protein"]), animating: true)
+        #expect(n.isEmpty, "the app was told its own spin would not apply: \(n)")
+    }
+
+    /// **THE STALE MESSAGE.** The reason used to read "the Timeline
+    /// workspace is post-v1 (BUILD.md §4)", which was true when written and
+    /// false from the day trajectories landed -- the same stale honesty as
+    /// the rail's "lasso: not built" note that outlived the lasso being
+    /// built. A sentence a user believes and acts on is worse wrong than
+    /// absent.
+    @Test("the reason does not claim the Timeline is unbuilt")
+    func noStaleTimelineClaim() {
+        let n = UnappliedStatements.forStill(
+            statements: Self.parse(["spin the protein"]))
+        let reason = n.first?.reason ?? ""
+        #expect(!reason.contains("post-v1"),
+                "the spin notice still calls the Timeline post-v1: \(reason)")
+        #expect(reason.contains("viewport") || reason.contains("movie"),
+                "the notice does not say where a spin DOES work: \(reason)")
+    }
+
+    @Test("the printed line names the verb and the reason")
+    func formatted() {
+        let lines = UnappliedStatements.lines(
+            UnappliedStatements.forStill(
+                statements: Self.parse(["spin the protein"])))
+        #expect(lines.count == 1, "lines: \(lines)")
+        #expect(lines.first?.hasPrefix("spin") == true, "lines: \(lines)")
+        #expect(lines.first?.contains("not applied") == true, "lines: \(lines)")
+    }
+}
