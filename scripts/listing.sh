@@ -118,10 +118,27 @@ notes = pathlib.Path("resources/appstore/build-notes.txt").read_text().rstrip("\
 if not notes:
     sys.exit(0)
 t = asc.token()
-builds = asc.call("GET", f"/builds?filter[app]={APP}&limit=20", auth=t)["data"]
-b = next((x for x in builds if x["attributes"].get("version") == want), None)
+# **WAIT FOR THE BUILD TO APPEAR.** A build is not visible in App Store
+# Connect for a minute or two after the upload finishes, so attaching notes
+# immediately finds nothing — which is what happened on the first run of
+# this script, and would have made the automation silently useless for every
+# build. Bounded, because waiting forever for a build that failed processing
+# is not better than saying so.
+import time
+b = None
+for attempt in range(10):
+    builds = asc.call("GET", f"/builds?filter[app]={APP}&limit=20",
+                      auth=t)["data"]
+    b = next((x for x in builds if x["attributes"].get("version") == want), None)
+    if b is not None:
+        break
+    if attempt == 0:
+        print(f"notes     waiting for build {want} to appear at Apple")
+    time.sleep(30)
 if b is None:
-    print(f"notes     build {want} is not visible yet; notes not attached")
+    print(f"notes     build {want} did not appear within five minutes; "
+          f"notes not attached. Re-run: GAWP_BUILD_NUMBER={want} "
+          f"./scripts/listing.sh")
     sys.exit(0)
 locs = asc.call("GET", f"/builds/{b['id']}/betaBuildLocalizations",
                 auth=t).get("data", [])
