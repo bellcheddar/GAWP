@@ -129,6 +129,15 @@ cat > "$APP/Contents/Info.plist" <<PLIST
       <key>LSHandlerRank</key><string>Alternate</string>
       <key>CFBundleTypeExtensions</key><array><string>pml</string></array>
     </dict>
+    <!-- TRAJECTORIES. Declared now that `DCDReader` can read one and the
+         app knows to APPLY it to the loaded structure rather than open it.
+         `Alternate` because CHARMM and NAMD own the extension. -->
+    <dict>
+      <key>CFBundleTypeName</key><string>Trajectory</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>CFBundleTypeExtensions</key><array><string>dcd</string></array>
+    </dict>
     <dict>
       <key>CFBundleTypeName</key><string>Density map</string>
       <key>CFBundleTypeRole</key><string>Viewer</string>

@@ -1187,6 +1187,18 @@ struct ShellView: View {
     /// which is the wrong diagnosis for a permissions problem.
     private func loadStructure(at url: URL, failing name: String? = nil) {
         let label = name ?? url.lastPathComponent
+        // **`load "x.dcd"` AND OPENING x.dcd MUST MEAN THE SAME THING.**
+        //
+        // A statement goes through here and a double-click goes through
+        // `open(_:)`, and the trajectory branch lived only in the latter —
+        // so a script saying `load "run.dcd"` would have tried to parse a
+        // binary trajectory as mmCIF and reported that it could not be
+        // read. That is the same divergence adding `.pml` to `open(_:)`
+        // already hit tonight, in the same pair of routes.
+        if DCDReader.canRead(url) {
+            openTrajectory(at: url)
+            return
+        }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let structure = Self.readStructure(at: url) else {
@@ -1463,6 +1475,14 @@ struct ShellView: View {
         // GAWP — correctly, because this is the file whose strings the app
         // volunteers to the user. Marking a foreign grammar the same way
         // would make that guard weaker to save me a comment.)
+        // **A TRAJECTORY IS APPLIED, NEVER OPENED.** A DCD carries
+        // coordinates and an atom count and no topology at all, so it has
+        // to attach to a structure already loaded. Refused with that reason
+        // when there is none, rather than opening an empty viewer.
+        if DCDReader.canRead(url) {
+            openTrajectory(at: url)
+            return
+        }
         if PymolReader.readableExtensions
             .contains(url.pathExtension.lowercased()) {
             openPymolScript(at: url)
@@ -1507,6 +1527,42 @@ struct ShellView: View {
             submit("show the map")
         } catch {
             note("\(url.lastPathComponent) could not be read as a map: \(error)")
+        }
+    }
+
+    /// Applies a DCD trajectory's frames to the loaded structure.
+    ///
+    /// The frames become MODELS, which is what `Structure.modelNumbers`
+    /// already documents and what the Timeline workspace is gated on — so
+    /// this drives machinery an NMR ensemble already exercises rather than
+    /// a second path beside it.
+    private func openTrajectory(at url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let current = structure else {
+            note("\(url.lastPathComponent) is a trajectory, which carries no "
+                 + "topology — no elements, no residue names, no chains. "
+                 + "Load the structure it was run on first, then open it "
+                 + "again.")
+            return
+        }
+        guard let data = try? Data(contentsOf: url) else {
+            note("\(url.lastPathComponent) could not be read.")
+            return
+        }
+        do {
+            let t = try DCDReader.read(data, expecting: current.atomCount)
+            let combined = try TrajectoryAttachment.apply(t, to: current)
+            let onto = structureName ?? "the structure"
+            note("\(url.lastPathComponent): \(t.frames.count) frames of "
+                 + "\(t.atomCount) atoms applied to \(onto). "
+                 + "The Timeline shows them.")
+            adopt(combined, named: structureName ?? url.lastPathComponent)
+        } catch {
+            // NAMED, with the reason the reader gave. Every structural
+            // assumption in that reader throws with a sentence precisely so
+            // a file it misunderstands is refused rather than drawn.
+            note("\(url.lastPathComponent): \(error)")
         }
     }
 

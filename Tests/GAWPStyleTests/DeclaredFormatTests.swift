@@ -78,9 +78,13 @@ struct DeclaredFormatTests {
         // PyMOL scripts as well, and `PymolReader.readableExtensions` is the
         // third. Still no list restated here — all three come from the
         // readers themselves.
+        // FOUR readable sets now: structures, density maps, PyMOL scripts
+        // and trajectories. Still no list restated here — every one comes
+        // from the reader that owns it.
         let readable = Set(StructureFile.readableExtensions)
             .union(MapFile.readableExtensions)
             .union(PymolReader.readableExtensions)
+            .union(DCDReader.readableExtensions)
         let unsupported = declared.map { $0.lowercased() }.filter {
             // `gawp` is the grammar's own script format, not a structure.
             $0 != "gawp" && !readable.contains($0)

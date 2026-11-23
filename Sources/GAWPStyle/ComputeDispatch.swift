@@ -50,10 +50,10 @@ public enum ComputeDispatch {
 
     /// Why a `compute` statement produced nothing, in the user's terms.
     public static func unsupported(_ rendered: String, kind: String) -> String {
-        "\(rendered) NOT RUN — v1 computes SASA, secondary structure and "
-        + "Ramachandran from a `compute` statement; contacts, clashes and "
-        + "hydrogen bonds come from `measure`, which freezes its criteria "
-        + "into the script. `\(kind)` is none of those."
+        "\(rendered) NOT RUN — v1 computes SASA, secondary structure, "
+        + "Ramachandran and hydrogens from a `compute` statement; contacts, "
+        + "clashes and hydrogen bonds come from `measure`, which freezes its "
+        + "criteria into the script. `\(kind)` is none of those."
     }
 
     /// Runs one `compute` statement, or returns nil when v1 has no answer.
@@ -93,6 +93,30 @@ public enum ComputeDispatch {
                 summary: "secondary structure over \(scopeText) · \(h) helix, "
                     + "\(e) strand, \(codes.count - h - e) other",
                 method: "DSSP, hydrogen-bond energy",
+                scope: forNoun)
+        case let k where k.contains("hydrogen"):
+            // **PLACED, NOT ADDED.** This reports where riding hydrogens
+            // would go; it does not edit the structure, because a figure
+            // whose coordinates changed without a `load` behind them is one
+            // the script cannot regenerate.
+            //
+            // The two counts are reported APART. A hydrogen on an atom with
+            // enough heavy neighbours is determined by geometry; one on a
+            // hydroxyl, thiol, methyl or terminal amine is a torsion nobody
+            // has measured. A reader doing hydrogen-bond geometry has to
+            // know which is which, and a single total hides exactly that.
+            let h = HydrogenPlacement.place(s)
+            guard !h.hydrogens.isEmpty else {
+                return Result(
+                    summary: "no hydrogens to place over \(scopeText) — every "
+                        + "atom that takes one already has one",
+                    method: HydrogenPlacement.basis, scope: forNoun)
+            }
+            return Result(
+                summary: "\(h.hydrogens.count) hydrogens over \(scopeText) · "
+                    + "\(h.determined) determined by geometry, "
+                    + "\(h.rotatable) rotatable at a default torsion",
+                method: HydrogenPlacement.basis,
                 scope: forNoun)
         case let k where k.contains("ramachandran"):
             let r = Ramachandran.summarise(Ramachandran.analyse(s))

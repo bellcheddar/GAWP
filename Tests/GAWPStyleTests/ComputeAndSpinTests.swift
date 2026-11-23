@@ -60,15 +60,38 @@ struct ComputeDispatchTests {
     /// A KIND v1 HAS NO ANSWER FOR RETURNS NIL, so the caller can say so.
     /// Returning an empty result instead would print a blank line where a
     /// number should be, which reads as a computation that came out zero.
+    /// **`compute hydrogens` MOVED FROM THIS LIST TO THE ONE BELOW.** It was
+    /// the unsupported example here until riding-hydrogen placement was
+    /// built on 2026-11-23, which is the fifth time in this release a test
+    /// of mine encoded a limitation rather than a requirement. The kind used
+    /// now is one v1 genuinely does not compute.
     @Test("an unsupported kind returns nothing, with a reason available")
     func unsupported() throws {
-        #expect(try Self.run("compute hydrogens") == nil,
+        #expect(try Self.run("compute the enthalpy") == nil,
                 "an unsupported kind produced a result")
-        let why = ComputeDispatch.unsupported("compute hydrogens",
-                                              kind: "hydrogens")
+        let why = ComputeDispatch.unsupported("compute the enthalpy",
+                                              kind: "the enthalpy")
         #expect(why.contains("NOT RUN"), "\(why)")
         #expect(why.contains("measure"),
                 "it does not point at the verb that does freeze criteria: \(why)")
+    }
+
+    /// **HYDROGENS ARE PLACED, AND THE TWO KINDS ARE REPORTED APART.**
+    ///
+    /// A hydrogen on an atom with enough heavy neighbours is determined by
+    /// geometry; one on a hydroxyl, thiol, methyl or terminal amine is a
+    /// torsion nobody has measured. A single total hides exactly the
+    /// distinction a reader doing hydrogen-bond geometry needs.
+    @Test("compute hydrogens reports determined and rotatable separately")
+    func hydrogens() throws {
+        let r = try #require(try Self.run("compute hydrogens"))
+        #expect(r.summary.contains("determined by geometry"),
+                "the determined count is not reported: \(r.summary)")
+        #expect(r.summary.contains("rotatable"),
+                "the rotatable count is not reported: \(r.summary)")
+        // §9: and it says what it is NOT.
+        #expect(r.method.contains("flip"),
+                "the basis does not disclaim Asn/Gln/His flips: \(r.method)")
     }
 
     /// `for <noun>` ARRIVES AS A DURATION, the same modifier kind that
