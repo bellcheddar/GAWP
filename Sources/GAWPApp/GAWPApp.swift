@@ -1287,7 +1287,8 @@ struct ShellView: View {
             chainCount: LoadDefaults.polymerChainCount(s),
             isPredicted: LoadDefaults.looksPredicted(s),
             subject: LoadDefaults.polymerSubject(s)) {
-            let echo = CommandLayer.compile(line)
+            let echo = CommandLayer.compile(
+                line, known: Set(scene.scene.names.keys))
             guard let card = try? CommandLayer.run(echo, on: &scene) else {
                 continue
             }
@@ -2121,7 +2122,18 @@ struct ShellView: View {
     }
 
     private func compile() {
-        pending = CommandLayer.compile(utterance)
+        // **THE NAMES THE SESSION KNOWS.** `CommandLayer.resolves` refuses a
+        // bare name nothing has bound, which is right for a typo and wrong
+        // for a name the user created: `call that the patch` binds one, and
+        // with an empty `known` set the very next line — `show the patch` —
+        // came back "Not understood".
+        //
+        // So `call` ran, reported success, and the name it made was unusable
+        // in the binary that made it. `gawp-cli` passes its own registry and
+        // has always worked. Found by running one script through both and
+        // diffing what each said, for the fourth time in this release.
+        pending = CommandLayer.compile(utterance,
+                                       known: Set(scene.scene.names.keys))
     }
 
     /// **Return runs a line that needed no interpreting.**

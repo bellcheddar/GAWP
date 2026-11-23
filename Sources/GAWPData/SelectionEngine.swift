@@ -42,15 +42,20 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
     case unresolvedReference(String)
     case propertyNotLoaded(String)
     case malformedOperand(filter: String, operand: String)
-    /// The noun names something that is not made of atoms — a volume.
-    case notAnAtomSelection(String)
+    /// The noun names something that is not made of atoms.
+    ///
+    /// **THE REASON TRAVELS WITH IT.** This said "is a volume" for every
+    /// such noun, which was true while `the map` was the only one — and
+    /// became a plausible wrong answer the moment `the ramachandran` joined
+    /// it, because the app then told a crystallographer that a φ/ψ plot is a
+    /// volume drawn by the volume renderer. Found by sweeping every `Entity`
+    /// case through the engine rather than by anyone hitting it.
+    case notAnAtomSelection(String, because: String)
 
     public var description: String {
         switch self {
-        case .notAnAtomSelection(let e):
-            "'\(e)' is a volume, not an atom selection: it is drawn by the "
-            + "volume renderer. Select the atoms you want it carved around "
-            + "instead."
+        case .notAnAtomSelection(let e, let because):
+            "'\(e)' is not an atom selection: \(because)"
         case .unsupportedEntity(let e):
             "'\(e)' needs data GAWP has not computed yet"
         case .unsupportedFilter(let f):
@@ -335,7 +340,10 @@ public struct SelectionEngine {
             // Returning an empty selection would be worse than throwing: an
             // empty selection is indistinguishable from "nothing matched", and
             // INTERFACE.md §0 lists exactly that silence as PyMOL tell 7.
-            throw SelectionError.notAnAtomSelection("the map")
+            throw SelectionError.notAnAtomSelection(
+                "the map",
+                because: "it is a volume, drawn by the volume renderer. "
+                    + "Select the atoms you want it carved around instead.")
 
         case .ramachandran:
             // A PLOT HAS NO ATOMS EITHER, for the same reason and with the
@@ -345,7 +353,11 @@ public struct SelectionEngine {
             // The plot's POINTS do map back to residues, and clicking one
             // writes a `select` line — but that is the overlay turning a
             // click into a statement, not this engine resolving a noun.
-            throw SelectionError.notAnAtomSelection("the ramachandran")
+            throw SelectionError.notAnAtomSelection(
+                "the ramachandran",
+                because: "it is a plot of φ and ψ, drawn as an overlay. "
+                    + "`show the ramachandran` turns it on; clicking a point "
+                    + "writes the `select` line for that residue.")
 
         case .protein:
             return s.selection { isPolymerAminoAcid(s.residue(ofAtom: $0)) }

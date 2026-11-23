@@ -78,3 +78,42 @@ struct ResolvesSweepTests {
                 "a name the session knows was refused")
     }
 }
+
+/// **A name the session created must be usable in the session that made it.**
+///
+/// `call that the patch` binds a name, and `CommandLayer.resolves` refuses a
+/// bare name nothing has bound — which is right for a typo. The app passed
+/// an EMPTY known-set, so the very next line, `show the patch`, came back
+/// "Not understood": the verb ran, reported success, and the name it made
+/// was unusable in the binary that made it. `gawp-cli` passes its own
+/// registry and has always worked.
+@Suite("a named selection can be used")
+struct NamedSelectionTests {
+
+    @Test("an unbound name is refused and a bound one is not")
+    func boundNamesResolve() throws {
+        let st = try Canon.parse("show the patch as spheres")
+        #expect(!CommandLayer.resolves(st, known: []),
+                "a name nothing bound was accepted")
+        #expect(CommandLayer.resolves(st, known: ["the patch"]),
+                "a name the session bound was refused")
+    }
+
+    /// AND THE REGISTRY IS WHAT `call` WRITES. Asserted through the scene
+    /// rather than by constructing the set by hand, so the test cannot pass
+    /// against a `call` that stores its name somewhere else.
+    @Test("call that … binds a name the compiler can see")
+    func callBindsIt() throws {
+        var scene = JournalledScene()
+        for line in ["load 1ubq",
+                     "select residues from 44 to 50 of chain A",
+                     "call that the patch"] {
+            if let st = try? Canon.parse(line) { scene.apply(st) }
+        }
+        #expect(scene.scene.names.keys.contains("the patch"),
+                "`call that the patch` bound \(Array(scene.scene.names.keys))")
+        let st = try Canon.parse("show the patch as spheres")
+        #expect(CommandLayer.resolves(st, known: Set(scene.scene.names.keys)),
+                "the name `call` bound is not one the compiler accepts")
+    }
+}

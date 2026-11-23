@@ -2992,3 +2992,14 @@ struct RamachandranWiringTests {
                 "nothing places the points")
     }
 }
+
+/// The app must hand the compiler the names the session knows.
+@Suite("the app passes its own name registry")
+struct KnownNamesWiringTests {
+    @Test("compile is given the scene's names")
+    func passesKnown() {
+        let src = InbuiltWiringTests.source
+        #expect(src.contains("known: Set(scene.scene.names.keys)"),
+                "the app compiles with an empty known-set, so `call that …` makes a name it cannot use")
+    }
+}
