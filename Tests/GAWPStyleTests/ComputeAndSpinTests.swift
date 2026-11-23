@@ -254,3 +254,99 @@ struct ReceiptRankingTests {
                 "receipts were dropped although they fit")
     }
 }
+
+/// **The spec's own shape for `spin`, which nothing tested.**
+///
+/// `GRAMMAR.md` §4: `spin [about AXIS] [for N seconds]` -- no noun. Every
+/// test in `SpinTests` used `spin the protein`, a form §4 does not list, so
+/// the objectless form went unexercised and `Spin.axis(of:)` treated its
+/// empty object as `nothing`. The app answered `spin about y` with "Stopped
+/// spinning." and never turned.
+@Suite("spin, in the shape the grammar gives it")
+struct SpinSpecFormTests {
+
+    static func parse(_ s: String) throws -> Statement { try Canon.parse(s) }
+
+    @Test("the spec's objectless form spins")
+    func objectlessSpins() throws {
+        let a = try #require(Spin.axis(of: try Self.parse("spin about y")),
+                             "`spin about y` was read as a stop")
+        #expect(a == SIMD3<Float>(0, 1, 0), "axis: \(a)")
+    }
+
+    @Test("an objectless spin honours a named axis")
+    func objectlessNamedAxis() throws {
+        let x = try #require(Spin.axis(of: try Self.parse("spin about x")))
+        #expect(x == SIMD3<Float>(1, 0, 0), "x gave \(x)")
+        let z = try #require(Spin.axis(of: try Self.parse("spin about z")))
+        #expect(z == SIMD3<Float>(0, 0, 1), "z gave \(z)")
+    }
+
+    /// A bare `spin` is `spin [about AXIS]` with the bracket empty.
+    @Test("a bare spin turns about y")
+    func bareSpin() throws {
+        let a = try #require(Spin.axis(of: try Self.parse("spin")),
+                             "a bare `spin` was read as a stop")
+        #expect(a == SIMD3<Float>(0, 1, 0), "axis: \(a)")
+    }
+
+    /// **THE CONTROL**: `nothing` must still stop it, or the fix has simply
+    /// removed the stop.
+    @Test("spin nothing still stops")
+    func nothingStillStops() throws {
+        #expect(Spin.axis(of: try Self.parse("spin nothing")) == nil,
+                "`spin nothing` no longer stops the spin")
+    }
+}
+
+/// **`nothing` is a keyword, and the app refused it as an unknown name.**
+///
+/// `select nothing` clears the selection; `spin nothing` stops the spin.
+/// Neither worked in the app: "nothing" is a literal object, is not in the
+/// set of known names, and `CommandLayer.resolves` fell through to "I do not
+/// know what that refers to" -- so the statement was dropped with no scene
+/// change and nothing said.
+///
+/// The app's own message pointed at the dead command: `spin about y` replies
+/// "Spinning about y. `spin nothing` stops it." A user following that
+/// instruction got silence, and the only way to stop a spin was to quit.
+///
+/// `gawp-cli` never hit it, because nothing in the CLI consults `resolves`.
+/// It is exactly the app-only defect class this project keeps finding, and
+/// it was found by running the grammar's own verb shapes through the app's
+/// command path.
+@Suite("nothing resolves")
+struct NothingKeywordTests {
+
+    static func parse(_ s: String) throws -> Statement { try Canon.parse(s) }
+
+    @Test("select nothing resolves with no names known")
+    func selectNothing() throws {
+        #expect(CommandLayer.resolves(try Self.parse("select nothing"), known: []),
+                "`select nothing` was refused as an unknown name")
+    }
+
+    @Test("spin nothing resolves with no names known")
+    func spinNothing() throws {
+        #expect(CommandLayer.resolves(try Self.parse("spin nothing"), known: []),
+                "`spin nothing` was refused as an unknown name")
+    }
+
+    @Test("case does not matter")
+    func caseInsensitive() throws {
+        #expect(CommandLayer.resolves(try Self.parse("select Nothing"), known: []),
+                "`select Nothing` was refused")
+    }
+
+    /// **THE CONTROL.** A genuinely unknown name must STILL be refused, or
+    /// the fix has simply switched the check off.
+    @Test("an unknown name is still refused")
+    func unknownStillRefused() throws {
+        #expect(!CommandLayer.resolves(try Self.parse("show the mutant as cartoon"),
+                                       known: []),
+                "an unknown name now resolves, so the check is doing nothing")
+        #expect(CommandLayer.resolves(try Self.parse("show the mutant as cartoon"),
+                                      known: ["the mutant"]),
+                "a known name stopped resolving")
+    }
+}

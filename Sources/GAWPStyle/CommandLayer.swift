@@ -720,6 +720,23 @@ public enum CommandLayer {
         if s.verb == .align || s.verb == .unalign || s.verb == .compare {
             return true
         }
+        // **`nothing` IS A KEYWORD, NOT A NAME.**
+        //
+        // `select nothing` clears the selection and `spin nothing` stops the
+        // spin -- and neither worked in the app, because "nothing" is a
+        // literal object, is not in `known`, and fell through to "I do not
+        // know what that refers to". The statement was refused silently:
+        // no scene change, no card, nothing said.
+        //
+        // The app's OWN message pointed at the dead command -- `spin about
+        // y` replies "Spinning about y. `spin nothing` stops it." -- so a
+        // user was told to type something that does nothing, and the only
+        // way to stop a spin was to quit.
+        //
+        // `gawp-cli` never hit it: nothing in the CLI consults `resolves`.
+        // Found by running the spec's own verb shapes through the APP's
+        // command path, which no instrument did until today.
+        if name.lowercased() == "nothing" { return true }
         if known.contains(name) { return true }
         // An accession-shaped token is a structure the user can name directly.
         let bare = name.hasPrefix("the ") ? String(name.dropFirst(4)) : name

@@ -626,6 +626,142 @@ struct ShellView: View {
         return Int(args[i + 1])
     }
 
+    /// `--script <file>` runs each line through `submit(_:)` and exits.
+    private var scriptPath: String? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--script"), i + 1 < args.count
+        else { return nil }
+        return args[i + 1]
+    }
+
+    /// Runs a script through the APP's command path, reporting each line's
+    /// effect on the scene, then exits with the number of lines that did
+    /// nothing.
+    ///
+    /// The effect measured is the SCENE, not the parse: a statement can
+    /// parse perfectly and leave the app unchanged, which is the defect
+    /// shape this exists to catch.
+    @MainActor
+    private func runScriptFile(_ path: String) {
+        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+            FileHandle.standardError.write(Data("cannot read \(path)\n".utf8))
+            exit(2)
+        }
+        var inert: [String] = []
+        for raw in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            let before = sceneFingerprint()
+            let effectsBefore = scene.scene.effects.count
+            let cardsBefore = cards.count
+            submit(line)
+            let after = sceneFingerprint()
+            let changed = before != after
+            // HOW MANY ATOMS IT TOUCHED, when the scene recorded an effect.
+            // A statement that changes the scene while affecting zero atoms
+            // is the quiet failure -- `colour the mutant by chain` with no
+            // mutant loaded writes a line, changes the colour map and paints
+            // nothing.
+            let eff = scene.scene.effects
+            var atoms = ""
+            if eff.count > effectsBefore,
+               let n = eff[effectsBefore...].last?.atomsAffected {
+                atoms = "  \(n) atoms"
+            }
+            // **TWO SIGNALS, REPORTED SEPARATELY, because collapsing them
+            // into one verdict made the instrument lie twice.**
+            //
+            // Several verbs change nothing in the scene and report by SAYING
+            // something: `compute`, `annotate`, `compare` and `re-resolve`
+            // all call `note(…)`, which writes a card. Judging only the
+            // scene called those four dead. Adding the card COUNT to the
+            // fingerprint then called everything alive, because a card is
+            // written per statement.
+            //
+            // So the scene verdict stays narrow and honest, and whatever the
+            // app SAID is printed beside it. A line that changes no scene
+            // state and says nothing is the real suspect; one that says
+            // something specific is working in the way that verb works.
+            // EVERY card the statement added, not the last one. The last
+            // is always the generic "Applied" echo, which masked the
+            // informative card behind it: `compute the solvent accessible
+            // surface` reported "Applied" and the area went unseen.
+            let said = cards.count > cardsBefore
+                ? cards[cardsBefore...].compactMap { card -> String? in
+                      if case .note(let t) = card.body, t != "Applied" {
+                          return t
+                      }
+                      return nil
+                  }.joined(separator: " / ")
+                : ""
+            let saidPart = said.isEmpty ? ""
+                : "  said: \(said.prefix(70))"
+            print("\(changed ? "scene" : "  -  ") \(line)\(atoms)\(saidPart)")
+            if !changed && said.isEmpty { inert.append(line) }
+        }
+        print("script    \(inert.count) statement(s) changed nothing and said nothing")
+        exit(inert.isEmpty ? 0 : 1)
+    }
+
+    /// Everything about the scene a statement could legitimately change.
+    ///
+    /// Deliberately COARSE and deliberately wide: a fingerprint that misses a
+    /// dimension reports a working statement as inert, and one that includes
+    /// a clock reports every statement as working.
+    @MainActor
+    private func sceneFingerprint() -> String {
+        let s = scene.scene
+        // `mutations` ALONE IS NOT ENOUGH. It counts applications, so a
+        // statement the journal accepts and the app then fails to act on
+        // still increments it. The rest of this names what a user would
+        // actually see change, so "nothing happened" means nothing happened.
+        // **NOT `script.count`, AND NOT `mutations`.**
+        //
+        // Both increment for every statement the journal accepts, so a
+        // fingerprint containing either reports EVERY line as having done
+        // something -- including a line that parses, is recorded, and
+        // changes nothing a user could see. The first version of this
+        // included both and duly reported all twenty verbs working, which is
+        // precisely the guard that cannot fail this project keeps finding.
+        //
+        // What is left is what a user would notice changing.
+        return [
+            // NOT `effects.count` EITHER: `effects` is a LOG, appended once
+            // per applied statement, so including it made every line look
+            // like it had done something. The control that caught it is the
+            // cheapest one available -- run an identical statement twice and
+            // see whether the second reports INERT. It did not.
+            // **EVERY FIELD OF `SceneState` EXCEPT THE THREE THAT GROW PER
+            // STATEMENT**, plus the app state the scene does not hold.
+            //
+            // The first version listed the handful I happened to think of,
+            // and reported `hide water`, `align`, `compute` and six others
+            // as doing nothing -- because `hidden`, `alignments` and the
+            // compute results were simply not in it. A fingerprint with a
+            // blind spot does not report "I cannot see this"; it reports
+            // "nothing happened", which is a confident wrong answer about
+            // whether a feature works.
+            "\(s.styles)", "\(s.colours)", "\(s.hidden)",
+            "\(s.labelled)", "\(s.labelEachResidue)",
+            "\(s.carbonColour)", "\(s.rankingBy)",
+            "\(s.decorations)", "\(s.transparency)",
+            "\(s.materials)", "\(s.colourSchemes)",
+            "\(s.colourRanges)", "\(s.carve.keys.sorted())",
+            "\(String(describing: s.selected))",
+            "\(String(describing: s.lastSelection))",
+            "\(s.names.keys.sorted())",
+            "map\(s.mapShown)\(s.mapSigma)\(s.mapSharpenB)",
+            "slice\(String(describing: s.mapSliceThrough))",
+            "rama\(s.ramachandranShown)",
+            // App state the scene does not carry.
+            "meas\(measurements.count)",
+            "spin\(String(describing: spinAxis))",
+            "align\(alignments.keys.sorted())",
+            "members\(memberOrder)",
+            "\(String(describing: structureName))",
+        ].joined(separator: "|")
+    }
+
     /// `--frametest <seconds>` measures the frame driver and exits.
     private var frametestSeconds: Double? {
         let args = CommandLine.arguments
@@ -1004,6 +1140,26 @@ struct ShellView: View {
                 // the engine from here would be a second route into the
                 // viewport, which is the thing SceneRenderer exists to stop.
                 _ = scene.apply(parsed)
+            }
+            // **`--script <file>` RUNS STATEMENTS THROUGH THE APP'S OWN
+            // PIPELINE AND REPORTS WHAT EACH ONE DID.**
+            //
+            // Every instrument this project had drove `gawp-cli`, which
+            // shares the libraries and NOT the wiring. That is exactly where
+            // this app's defects live: `with shadows` drew nothing, the
+            // lasso drew nothing, `align` never applied its transform,
+            // `compute` was answered with "Not understood" while the CLI
+            // printed the number. Each was reachable from the CLI and dead
+            // in the app, and each was found by hand.
+            //
+            // This goes through `submit(_:)` -- the same function the
+            // command bar calls -- so what it exercises is the app's real
+            // path, and a line that parses but changes nothing here shows up
+            // as a statement with no effect rather than as silence.
+            if let path = scriptPath {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    runScriptFile(path)
+                }
             }
             if let seconds = frametestSeconds { runFrameTest(for: seconds) }
         }

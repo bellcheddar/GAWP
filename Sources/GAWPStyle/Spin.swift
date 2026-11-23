@@ -30,7 +30,21 @@ public enum Spin {
     public static func axis(of statement: Statement) -> SIMD3<Float>? {
         guard statement.verb == .spin else { return nil }
         let object = (statement.object?.text ?? "").lowercased()
-        if object == "nothing" || object.isEmpty { return nil }
+        // **ONLY `nothing` STOPS IT. An absent object does not.**
+        //
+        // This read `object == "nothing" || object.isEmpty`, and
+        // `GRAMMAR.md` §4 gives the verb's shape as
+        // `spin [about AXIS] [for N seconds]` -- WITH NO NOUN AT ALL. So the
+        // spec's own canonical form, `spin about y`, has an empty object and
+        // was therefore read as "stop spinning": the app answered it with
+        // "Stopped spinning." and never turned. The only form that worked
+        // was `spin the protein`, which §4 does not list.
+        //
+        // Nothing caught it because every test used `spin the protein`:
+        // the suite exercised a form the spec does not give and skipped the
+        // one it does. Found by running the spec's own shapes through the
+        // app's command path.
+        if object == "nothing" { return nil }
         // `spin the protein about x` — the axis arrives as a modifier.
         let named = statement.modifiers
             .first { $0.kind == .aboutAxis }?.operands.first?.lowercased()
