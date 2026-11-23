@@ -8,6 +8,19 @@ struct Parser {
     var t: [Token]
     var i = 0
 
+    /// True while parsing a verb whose canonical form takes `to`.
+    ///
+    /// `consumeName` has to stop at `against`, `onto` and `versus` the way
+    /// it already stops at `to`, or `compare 1ubi against 1ubq` swallows the
+    /// preposition and the second structure into ONE NAME and the statement
+    /// quietly means something else. `modifierHead()` cannot do it: those
+    /// words are names anywhere other than these two verbs.
+    var verbTakesTarget = false
+
+    /// True while parsing a `measure`, so `from A to B` can be read as two
+    /// operands without `from` losing its other meanings elsewhere.
+    var verbIsMeasure = false
+
     init(_ tokens: [Token]) { self.t = tokens }
 
     // MARK: cursor
@@ -106,6 +119,11 @@ struct Parser {
 
         var st = Statement(verb: verb)
         st.verbPhrase = verbPhrase
+        // Set BEFORE the object is consumed, which is the whole point: the
+        // name has to stop at `against` and `onto`, and by the time the
+        // modifiers are parsed the preposition has already been eaten.
+        verbTakesTarget = Vocab.takesTarget.contains(verb)
+        verbIsMeasure = verb == .measure
 
         // `call that <name>` / `re-resolve <name>` / `unalign <name>` take a bare name.
         // `use the Elora style` names a SHEET, not a selection. The name is
@@ -511,6 +529,9 @@ struct Parser {
             // Conjunctions and comparatives are hard boundaries: `and` belongs to a
             // verb argument or list, never to a name (GRAMMAR.md §5.2).
             if ["and", "or", "than"].contains(c.lower) { break }
+            // A target preposition ends the name, for the verbs that take
+            // one. See `verbTakesTarget`.
+            if verbTakesTarget, Vocab.targetSynonyms.contains(c.lower) { break }
             if words.filter({ $0.lowercased() != "the" }).count > 0,
                modifierHead() != nil || filterHead() != nil { break }
             words.append(try advance().raw)

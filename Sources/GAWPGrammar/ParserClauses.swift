@@ -133,12 +133,52 @@ extension Parser {
          "without", "through", "the", "equivalent"].contains(w)
     }
 
+    /// A target preposition the canonical grammar spells `to`.
+    ///
+    /// Separate from `modifierHead()` because that function is verb-blind
+    /// and these words mean other things elsewhere: `with` is a decoration
+    /// in `show … with shadows` and a property in `label … with residue
+    /// name`. Only `align` and `compare` reach this.
+    func targetSynonymHead(verb: Verb?) -> String? {
+        guard let verb, Vocab.takesTarget.contains(verb), let c = cur,
+              Vocab.targetSynonyms.contains(c.lower) else { return nil }
+        return c.lower
+    }
+
+    /// True when a STYLE begins at `offset`.
+    ///
+    /// A prefix match, not an equality one: `ball and stick` is a style
+    /// whose first word is `ball`, and a single-token check missed it --
+    /// `show the ligand in ball and stick` came back "Nested boolean logic
+    /// is not permitted" because `and` was read as a conjunction.
+    func styleAhead(_ offset: Int) -> Bool {
+        guard let n = peek(offset) else { return false }
+        if Vocab.styleSynonyms[n.lower] != nil { return true }
+        return Vocab.stylePhrases.contains {
+            $0 == n.lower || $0.hasPrefix(n.lower + " ")
+        }
+    }
+
+    /// True when the parser is reading a `measure` and a `to` follows,
+    /// which makes a `from` the first of two operands rather than a
+    /// direction or the start of a range.
+    var measureOperandsAhead: Bool {
+        guard verbIsMeasure else { return false }
+        return (i..<t.count).contains { t[$0].lower == "to" }
+    }
+
     func modifierHead() -> String? {
         guard let c = cur else { return nil }
         if c.kind == .comma { return "," }
         if c.kind == .percent { return "%" }
         switch c.lower {
         case "as", "to", "over", "between", "about", "for", "by": return c.lower
+        // `spin around y` is `spin about y`. It parsed bare only by
+        // accident -- "around y" became the OBJECT, which `Spin.axis` did
+        // not recognise as `nothing` so it fell through to the default y --
+        // and `spin the protein around y` was refused outright. One spelling
+        // worked by luck and the other did not work at all.
+        case "around": return "about"
         // `slice the map through ATP` (SYMMETRY_MAPS.md §2.3).
         case "through": return "through"
         // `look at ATP from the front` (GRAMMAR.md §4). `from` already
@@ -153,8 +193,19 @@ extension Parser {
             if let next, Vocab.directions.contains(next) {
                 return "from-direction"
             }
+            // `measure the distance from A to B` -- a second operand follows
+            // a `to` later in the statement. Checked by looking for that
+            // `to`, so a `from` with no `to` after it is left alone and
+            // still reaches the filter that wants it.
+            if measureOperandsAhead { return "from-operand" }
             return nil
-        case "in": return colourAhead(1) != nil ? "in" : nil
+        case "in":
+            // `show the protein in cartoon` means `as cartoon`. Returning
+            // "as" sends it to the style branch, which skips the preposition
+            // and matches the style -- so it RENDERS as `as cartoon` and the
+            // script stays in §4's canonical form.
+            if styleAhead(1) { return "as" }
+            return colourAhead(1) != nil ? "in" : nil
         case "with": return filterHead() == nil ? "with" : nil
         // `without arrows` IS IN `STYLE.md` §3 AND DID NOT PARSE.
         //
@@ -295,6 +346,23 @@ extension Parser {
 
         switch c.lower {
         case "in":
+            // **`in cartoon` IS A STYLE, NOT A SCOPE.**
+            //
+            // `show the protein in cartoon` parsed as the filter
+            // `inScope in cartoon` -- "the protein inside a structure called
+            // cartoon" -- which selects nothing and draws nothing. The
+            // statement was accepted, rendered back unchanged, and produced
+            // an empty figure: a plausible wrong answer, which R2 forbids,
+            // reached by typing a preposition most people would consider
+            // interchangeable with `as`.
+            //
+            // A style name is never a structure name, so the discrimination
+            // is exact rather than a guess. `in red` stays a colour and
+            // `in chain A` stays a scope; only a word in §3's style list is
+            // claimed, and `parseModifiers` renders it as `as <style>`.
+            if styleAhead(1) {
+                return nil          // let modifierHead claim it as a style
+            }
             i += 1
             let scope = try consumeName()
             return Filter(kind: .inScope, negated: negated,
@@ -496,7 +564,16 @@ extension Parser {
     /// deliberately broken template is refused is what caught it.
     mutating func parseModifiers(verb: Verb? = nil) throws -> [Modifier] {
         var out: [Modifier] = []
-        while let head = modifierHead() {
+        while var head = modifierHead() ?? targetSynonymHead(verb: verb) {
+            // **`compare A with B` IS `compare A to B`.**
+            //
+            // Synonymous prepositions canonicalise to the one §4 gives, the
+            // same way `5A` becomes `5 Å` and `color` becomes `colour`. The
+            // grammar is not widened: one form comes out, so the script
+            // stays deterministic. See `Vocab.targetSynonyms`.
+            if let verb, let canonical = Vocab.prepositionSynonyms[verb]?[head] {
+                head = canonical
+            }
             switch head {
             case ",":
                 i += 1
@@ -659,6 +736,28 @@ extension Parser {
                 out.append(Modifier(kind: .throughPoint,
                                     canonical: "through \(what)",
                                     operands: [what]))
+            // **`measure the distance FROM A TO B`**, which is how most
+            // people say it. §4's canonical form is `between A and B`, and
+            // `from … to …` was refused outright -- "Expected end of
+            // statement, found from". It renders canonically, so the script
+            // is unchanged and only the typing is freer.
+            //
+            // Claimed only for `measure`: `from` is a DIRECTION in `look at
+            // ATP from the front` and a RANGE in `colour … by PAE from 0 to
+            // 30`, and both must keep it.
+            case "from-operand":
+                i += 1
+                guard let toAt = (i..<t.count).first(where: { t[$0].lower == "to" })
+                else {
+                    throw GrammarError.unexpectedEnd(
+                        "\"to\" and a second operand after \"from\"")
+                }
+                let fa = try Parser.objectPhrase(Array(t[i..<toAt]))
+                let fb = try Parser.objectPhrase(Array(t[(toAt + 1)..<t.count]))
+                i = t.count
+                out.append(Modifier(kind: .betweenAnd,
+                                    canonical: "between \(fa.text) and \(fb.text)",
+                                    operands: [fa.text, fb.text]))
             case "between":
                 i += 1
                 // `and` here is a verb argument separator, never a filter joiner
@@ -679,7 +778,7 @@ extension Parser {
                 out.append(Modifier(kind: .betweenAnd,
                                     canonical: "between \(a.text) and \(b.text)",
                                     operands: [a.text, b.text]))
-            case "about":
+            case "about":          // `around` arrives here too
                 i += 1
                 let axis = try advance().raw
                 out.append(Modifier(kind: .aboutAxis, canonical: "about \(axis)", operands: [axis]))

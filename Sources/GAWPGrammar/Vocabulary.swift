@@ -144,6 +144,60 @@ enum Vocab {
     /// could never match — and mapping them onto above/below would be wrong,
     /// since those are exclusive and "at least" is inclusive. Removed rather
     /// than half-supported (GRAMMAR.md §14, 2026-11-17).
+    /// **PREPOSITIONS THAT MEAN THE SAME THING, per verb.**
+    ///
+    /// Marc, 2026-11-23: *"Surely compare 'with' and compare 'to' should be
+    /// the same? I want GAWP to be aware of subtle language changes like
+    /// this so it is flexible."*
+    ///
+    /// He is right, and it is the point of the project: `compare 1ubi with
+    /// 1ubq` was refused with "nothing to compare it with" because the
+    /// parser produced a decoration modifier instead of a target, while
+    /// `compare 1ubi to 1ubq` worked. Two spellings of one English sentence,
+    /// one of them a dead end.
+    ///
+    /// THIS IS NOT LOOSENING THE GRAMMAR. §4's closed verb set is unchanged
+    /// and the canonical rendering is unchanged -- `compare A with B`
+    /// renders as `compare A to B`, exactly as `5A` renders as `5 Å` and
+    /// `color` as `colour`. Several spellings in, ONE form out, so a script
+    /// is still deterministic and still diffable.
+    ///
+    /// Kept per-verb on purpose. `with` means a DECORATION in `show the
+    /// protein as cartoon with shadows` and a PROPERTY in `label the protein
+    /// with residue name`; a blanket rename would break both. Only verbs
+    /// whose canonical form takes `to` accept these.
+    static let targetSynonyms: Set<String> = [
+        "with", "against", "onto", "versus", "vs", "v",
+    ]
+
+    /// **Prepositions a verb accepts in place of its canonical one.**
+    ///
+    /// ONE TABLE, so adding flexibility is a line here rather than a new
+    /// special case in the parser. Keyed by verb because the same word means
+    /// different things elsewhere: `with` is a target for `compare`, a
+    /// DECORATION in `show … with shadows`, a PROPERTY in `label … with
+    /// residue name` and a FILTER in `residues with B-factor above 40`.
+    ///
+    /// The value is the canonical head the clause parser dispatches on, and
+    /// the statement renders in the canonical spelling, so several ways in
+    /// still give one form out.
+    static let prepositionSynonyms: [Verb: [String: String]] = [
+        // §4: `compare STRUCT to STRUCT`, `align NOUN to NOUN`.
+        .compare: ["with": "to", "against": "to", "onto": "to",
+                   "versus": "to", "vs": "to", "v": "to"],
+        .align:   ["with": "to", "against": "to", "onto": "to",
+                   "versus": "to", "vs": "to", "v": "to"],
+        // §4: `label NOUN with PROPERTY`. `by` is what `colour` uses for the
+        // same idea, so a user who has just typed `colour the protein by
+        // chain` reaches for it here too.
+        .label:   ["by": "with"],
+    ]
+
+    /// The verbs whose canonical target preposition is `to`.
+    ///
+    /// `align NOUN to NOUN` and `compare STRUCT to STRUCT`, per §4's table.
+    static let takesTarget: Set<Verb> = [.align, .compare]
+
     static let comparators: [String] = ["above", "below"]
 
     // MARK: Styles (STYLE.md §2 — fourteen)
