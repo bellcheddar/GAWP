@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,443 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,445 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an
@@ -968,8 +968,8 @@ the line — so the question is smaller than it was.
 | materials | **built** (4.14) — seven presets, shading parameters reach the shader |
 | lighting presets | **built** (4.14) — five rigs, view-space, `--lighting` |
 | hybrid vector export | **built** (4.16) — PDF, cartoons and surfaces as paths |
-| CVD simulation | **not built** — `BUILD.md` puts it out of scope for v1 |
-| style sheets | **not built** — likewise |
+| CVD simulation | **built** — `ColourVision` reaches the live draw as a LENS over the drawable, not a change to the figure |
+| style sheets | **built** — `use the <name> style` applies on every run through `applyStyleSheets` |
 
 **`BUILD.md`'s own out-of-scope list is the wider one** and I have held to it:
 Timeline and Sheet workspaces, UniProt/InterPro and annotation layer ③, family

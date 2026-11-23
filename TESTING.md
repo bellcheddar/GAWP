@@ -58,9 +58,9 @@ Each of these is a decision or a known gap, not a defect:
 
 | | |
 |---|---|
-| `lasso` and `measure` on the rail | not built. They say so when clicked rather than looking armed. Type `measure the distance between … and …`. |
+| `lasso` and `measure` on the rail | **built.** Drag a loop with the lasso and it writes the `select` line you could have typed; click two residues with measure and it writes `measure the distance between … and …`. Each still explains itself when picked. |
 | Artist styles (molart) | **one of them.** `use the Ink style` gives a cel-shaded cartoon with outlines and cross-hatched shading. The post-process stage it needs now exists (`with hatching`); the remaining painter styles are presets on it and are not written. |
-| Tier C / `with shadows` | traces **spheres only**. A cartoon or surface asking for shadows is refused with the reason, because tracing the atoms under a ribbon would hand back a space-filling model under the name of one. |
+| Tier C / `with shadows` | traces **spheres, cartoons and both together**. The ribbon's own triangles go into the acceleration structure, so a traced cartoon is the cartoon on screen. A SURFACE is still refused with the reason: there is no mesh for one, and tracing the atoms under it would hand back a space-filling model under the name of a surface. Tracing also runs LIVE — the viewport rasters while you drag and refines by path tracing once the camera stops. |
 | Timeline over MD | NMR models are frames and work (try `1d3z`). A `.xtc` trajectory reader does not exist. |
 | Nucleic acid cartoons | all four base shapes are there, each joined to the backbone, and `with a base ladder` spans Watson–Crick pairs as ChimeraX's `ladder` does — a base with no partner gets a half-rung, its `showStubs`. Pairing is found from GAWP's own hydrogen-bond criteria (two or more bonds between two bases that are not sequence neighbours), so a **non-canonical pair** — Hoogsteen, wobble, a G-quadruplex — is paired only if it satisfies those; nothing looks for base-pair *families* or reports which kind a pair is. |
 | Network | there is none, by design. No entitlement, no fetch. `gawp-cli fetch` is the audited path and is not in the app. |
