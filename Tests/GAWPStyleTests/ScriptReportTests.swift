@@ -90,3 +90,67 @@ struct ScriptReportTests {
         #expect(d[0].contains("cli did not report"), "message: \(d[0])")
     }
 }
+
+/// **The geometry comparison: whether the two binaries built the same scene.**
+///
+/// A PIXEL comparison was tried first and measures the wrong thing. The
+/// CLI's export adds a legend and a scale bar and frames for a journal
+/// column; the app renders a viewport. Two figures of the same molecule in
+/// the same colour differed by 18% of pixels — verified by rendering both
+/// and looking at them, which is the only way that question gets settled.
+///
+/// What must agree is what was BUILT. Both binaries reach it through
+/// `SceneRenderer.build`, and a style applied to the wrong selection or a
+/// ramp scaled to the wrong range moves these numbers.
+@Suite("the geometry comparison")
+struct GeometryReportTests {
+
+    static let same = ScriptReport.Geometry(
+        atoms: 660, visible: 0, ribbonTriangles: 19200, colours: 0)
+
+    @Test("it round-trips")
+    func roundTrip() {
+        let back = try! #require(
+            ScriptReport.Geometry.parse(Self.same.rendered))
+        #expect(back == Self.same, "parsed: \(back)")
+    }
+
+    @Test("identical geometries do not diverge")
+    func identical() {
+        #expect(ScriptReport.divergences(app: Self.same, cli: Self.same).isEmpty,
+                "identical geometries diverged")
+    }
+
+    /// **The divergence this found on its first real run**: after a second
+    /// `load`, the app makes the new structure primary and the CLI keeps the
+    /// first, so the two draw different molecules from one script.
+    @Test("a different structure is a divergence")
+    func differentStructure() {
+        let app = ScriptReport.Geometry(atoms: 683, visible: 81,
+                                        ribbonTriangles: 19200, colours: 9)
+        let d = ScriptReport.divergences(app: app, cli: Self.same)
+        #expect(d.contains { $0.contains("atoms: app 683, cli 660") },
+                "divergences: \(d)")
+    }
+
+    @Test("a different colour count is a divergence")
+    func differentColours() {
+        let app = ScriptReport.Geometry(atoms: 660, visible: 0,
+                                        ribbonTriangles: 19200, colours: 3)
+        #expect(ScriptReport.divergences(app: app, cli: Self.same).count == 1,
+                "the colour count was not compared")
+    }
+
+    /// **ONE SIDE NOT REPORTING IS ITSELF A FAILURE**, not a pass. The first
+    /// version of the CLI's report sat beside the raster render call and
+    /// emitted nothing for a two-structure script, because the composed path
+    /// renders elsewhere — so parity compared one geometry against none and
+    /// would have said nothing was wrong.
+    @Test("one side reporting nothing is a divergence")
+    func oneSidedIsAFailure() {
+        #expect(!ScriptReport.divergences(app: Self.same, cli: nil).isEmpty,
+                "a missing geometry passed silently")
+        #expect(ScriptReport.divergences(app: nil, cli: nil).isEmpty,
+                "two absent geometries should be no comparison, not a failure")
+    }
+}

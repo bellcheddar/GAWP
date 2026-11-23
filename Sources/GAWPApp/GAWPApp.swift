@@ -771,7 +771,103 @@ struct ShellView: View {
             if outcome == .silent { inert.append(line) }
         }
         print("script    \(inert.count) statement(s) changed nothing and said nothing")
+        // **AND THE FIGURE, so the two binaries can be compared on what they
+        // DRAW and not only on what they say they did.**
+        //
+        // `ScriptReport` compares whether a statement reached the scene.
+        // Two binaries could agree on every line and still render
+        // differently -- a style applied to the wrong selection, a colour
+        // ramp scaled differently, a ribbon built from different samples --
+        // and nothing would notice. This is the other half.
+        //
+        // Rendered through `SceneRenderer` and `ImpostorRenderer` at the
+        // export sampling, which is the path the app's own ⌘E uses, so what
+        // is compared is the figure a user would get.
+        // THE GEOMETRY, always: it costs one scene build and it is the
+        // thing the two binaries must agree about.
+        if let g = try? scriptGeometry() { print(g.rendered) }
+        if let i = CommandLine.arguments.firstIndex(of: "--out"),
+           i + 1 < CommandLine.arguments.count {
+            let path = CommandLine.arguments[i + 1]
+            do {
+                try writeScriptFigure(to: path)
+                print("figure    wrote \(path)")
+            } catch {
+                FileHandle.standardError.write(
+                    Data("figure    could not render: \(error)\n".utf8))
+                exit(2)
+            }
+        }
         exit(inert.isEmpty ? 0 : 1)
+    }
+
+    enum FigureWriteFailure: Error, CustomStringConvertible {
+        case cannotRender
+        var description: String {
+            "no structure is loaded, or the renderer refused the scene"
+        }
+    }
+
+    /// What the script built, for comparison with the other binary.
+    @MainActor
+    private func scriptGeometry() throws -> ScriptReport.Geometry {
+        guard let s = structure else { throw FigureWriteFailure.cannotRender }
+        let renderer = try ImpostorRenderer()
+        let built = try SceneRenderer.build(
+            scene: scene.scene, structure: s, device: renderer.device,
+            surfaces: .mesh, selfName: structureName, peers: structures,
+            notify: { _ in })
+        let n = built.geometry.atomCount
+        var visible = 0
+        var seen = Set<UInt8>()
+        let col = built.geometry.colourIndex.contents()
+            .bindMemory(to: UInt8.self, capacity: max(n, 1))
+        for i in 0..<n where built.geometry.isVisible(i) {
+            visible += 1
+            seen.insert(col[i])
+        }
+        return ScriptReport.Geometry(
+            atoms: n, visible: visible,
+            ribbonTriangles: (built.ribbon?.indexCount ?? 0) / 3,
+            colours: seen.count)
+    }
+
+    /// Renders the script's figure the way ⌘E would, for parity.
+    ///
+    /// SAME SIZE AND SAMPLING AS THE CLI'S `--export slide`, because a
+    /// comparison between two figures drawn at different resolutions
+    /// measures the resolutions.
+    @MainActor
+    private func writeScriptFigure(to path: String) throws {
+        guard let s = structure else { throw FigureWriteFailure.cannotRender }
+        let renderer = try ImpostorRenderer()
+        let built = try SceneRenderer.build(
+            scene: scene.scene, structure: s, device: renderer.device,
+            surfaces: .mesh, selfName: structureName, peers: structures,
+            notify: { _ in })
+        var camera = Camera()
+        camera.frame(points: built.visiblePoints, aspect: 4.0 / 3.0)
+        let frame = try renderer.render(
+            geometry: built.geometry, bonds: built.bonds,
+            ribbon: built.ribbon, instances: built.instances,
+            // 1500x1125 IS `--export slide`'s own size, at 4:3 to match the
+            // camera's aspect above. A comparison between two figures drawn
+            // at different resolutions measures the resolutions.
+            camera: camera, width: 1500, height: 1125,
+            clear: MTLClearColor(red: 1, green: 1, blue: 1, alpha: 1),
+            samples: ExportSampling.settle)
+        let image = try FigureImage.make(rgba: frame.colour,
+                                         width: frame.width,
+                                         height: frame.height)
+        guard let dest = CGImageDestinationCreateWithURL(
+            URL(fileURLWithPath: path) as CFURL,
+            UTType.png.identifier as CFString, 1, nil) else {
+            throw FigureWriteFailure.cannotRender
+        }
+        CGImageDestinationAddImage(dest, image, nil)
+        guard CGImageDestinationFinalize(dest) else {
+            throw FigureWriteFailure.cannotRender
+        }
     }
 
     /// Everything about the scene a statement could legitimately change.

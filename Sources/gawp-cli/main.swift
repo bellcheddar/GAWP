@@ -1994,14 +1994,20 @@ do {
         }
         let appLines = ScriptReport.parse(appText)
         let cliLines = ScriptReport.parse(cliText)
-        let diffs = ScriptReport.divergences(app: appLines, cli: cliLines)
+        var diffs = ScriptReport.divergences(app: appLines, cli: cliLines)
+        // AND WHAT EACH ACTUALLY BUILT. The statement report says whether a
+        // line reached the scene; this says whether the two scenes are the
+        // same scene.
+        diffs += ScriptReport.divergences(
+            app: ScriptReport.Geometry.parse(appText),
+            cli: ScriptReport.Geometry.parse(cliText))
         guard diffs.isEmpty else {
             print("parity   \(diffs.count) divergence(s) between the binaries:",
                   to: &stdErr)
             for d in diffs { print("           \(d)", to: &stdErr) }
             exit(1)
         }
-        print("parity   \(appLines.count) statements, both binaries agree")
+        print("parity   \(appLines.count) statements and the geometry agree")
         exit(0)
 
     case "translate":

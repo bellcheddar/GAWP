@@ -144,3 +144,83 @@ public enum ScriptReport {
 }
 
 extension ScriptReport.Outcome: CaseIterable {}
+
+public extension ScriptReport {
+
+    /// **What the two binaries actually BUILT, in one line.**
+    ///
+    /// A pixel comparison of the two figures measures the wrong thing: the
+    /// CLI's export adds a legend and a scale bar and frames for a journal
+    /// column, while the app renders a viewport. Those are legitimate
+    /// differences in PRESENTATION, and a diff of them reports 18% on a
+    /// figure where both binaries drew the same molecule in the same colour
+    /// -- verified by rendering both and looking at them.
+    ///
+    /// What must agree is the GEOMETRY: the same atoms visible, the same
+    /// ribbon built, the same colours assigned. Both binaries reach it
+    /// through `SceneRenderer.build`, so both can report it, and a style
+    /// applied to the wrong selection or a ramp scaled to the wrong range
+    /// moves these numbers.
+    struct Geometry: Sendable, Equatable {
+        public let atoms: Int
+        public let visible: Int
+        public let ribbonTriangles: Int
+        public let colours: Int
+
+        public init(atoms: Int, visible: Int, ribbonTriangles: Int,
+                    colours: Int) {
+            self.atoms = atoms
+            self.visible = visible
+            self.ribbonTriangles = ribbonTriangles
+            self.colours = colours
+        }
+
+        public var rendered: String {
+            "geometry atoms=\(atoms) visible=\(visible) "
+            + "ribbon=\(ribbonTriangles) colours=\(colours)"
+        }
+
+        public static func parse(_ text: String) -> Geometry? {
+            guard let line = text.split(separator: "\n")
+                .first(where: { $0.hasPrefix("geometry ") }) else { return nil }
+            func field(_ k: String) -> Int? {
+                for part in line.split(separator: " ")
+                where part.hasPrefix(k + "=") {
+                    return Int(part.dropFirst(k.count + 1))
+                }
+                return nil
+            }
+            guard let a = field("atoms"), let v = field("visible"),
+                  let r = field("ribbon"), let c = field("colours")
+            else { return nil }
+            return Geometry(atoms: a, visible: v, ribbonTriangles: r,
+                            colours: c)
+        }
+    }
+
+    /// Where two geometries disagree.
+    static func divergences(app: Geometry?, cli: Geometry?) -> [String] {
+        guard let app, let cli else {
+            // Only one side reporting is itself worth saying: a binary that
+            // cannot describe what it built cannot be compared.
+            if app == nil && cli == nil { return [] }
+            return ["only one binary reported its geometry"]
+        }
+        var out: [String] = []
+        if app.atoms != cli.atoms {
+            out.append("atoms: app \(app.atoms), cli \(cli.atoms)")
+        }
+        if app.visible != cli.visible {
+            out.append("visible atoms: app \(app.visible), cli \(cli.visible)")
+        }
+        if app.ribbonTriangles != cli.ribbonTriangles {
+            out.append("ribbon triangles: app \(app.ribbonTriangles), "
+                       + "cli \(cli.ribbonTriangles)")
+        }
+        if app.colours != cli.colours {
+            out.append("distinct colours: app \(app.colours), "
+                       + "cli \(cli.colours)")
+        }
+        return out
+    }
+}

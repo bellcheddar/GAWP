@@ -36,11 +36,23 @@ CLI=".build/release/gawp-cli"
 # cheerfully reported that both binaries agreed. A comparison against a
 # binary that does not contain the change under test is worse than no
 # comparison: it reports success for code that was never run.
-newest_source=$(find Sources -name '*.swift' -newer "$APP" -print -quit 2>/dev/null || true)
-if [ -n "$newest_source" ]; then
-  echo "parity   the app bundle is older than $newest_source" >&2
+# EACH BINARY AGAINST ITS OWN SOURCES. The first version compared the app
+# bundle against ALL of Sources, so editing `gawp-cli/ExecuteScript.swift`
+# -- which the app does not contain -- refused to run. A guard that cries
+# wolf on an unrelated edit is one people start passing --force to.
+stale=$(find Sources -name '*.swift' -not -path 'Sources/gawp-cli/*' \
+        -newer "$APP" -print -quit 2>/dev/null || true)
+if [ -n "$stale" ]; then
+  echo "parity   the app bundle is older than $stale" >&2
   echo "         Rebuild it (swift build && scripts/bundle.sh) -- comparing" >&2
   echo "         against a stale bundle reports agreement that means nothing." >&2
+  exit 2
+fi
+stale=$(find Sources -name '*.swift' -not -path 'Sources/GAWPApp/*' \
+        -newer "$CLI" -print -quit 2>/dev/null || true)
+if [ -n "$stale" ]; then
+  echo "parity   the release CLI is older than $stale" >&2
+  echo "         Rebuild it: swift build -c release --product gawp-cli" >&2
   exit 2
 fi
 
@@ -62,11 +74,11 @@ trap 'rm -rf "$OUT"' EXIT
 
 caffeinate -dimsu timeout 600 "$APP" -ApplePersistenceIgnoreState YES \
   --script "$BOX/parity-input.gawp" 2>/dev/null \
-  | grep -E '^(applied|said|refused|silent)' > "$OUT/app.txt" || true
+  | grep -E '^(applied|said|refused|silent|geometry)' > "$OUT/app.txt" || true
 
 caffeinate -dimsu timeout 900 "$CLI" run "$SCRIPT" --report \
   --export slide --out "$OUT/parity.png" --samples 1 2>/dev/null \
-  | grep -E '^(applied|said|refused|silent)' > "$OUT/cli.txt" || true
+  | grep -E '^(applied|said|refused|silent|geometry)' > "$OUT/cli.txt" || true
 
 [ -s "$OUT/app.txt" ] || { echo "parity   the app reported nothing" >&2; exit 1; }
 [ -s "$OUT/cli.txt" ] || { echo "parity   the cli reported nothing" >&2; exit 1; }

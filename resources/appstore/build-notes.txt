@@ -1,10 +1,10 @@
-GAWP 1.2 (19) — recent changes
+GAWP 1.2 (20) — recent changes
 
+• The app applied `with <unknown>` and styled the whole structure
+• The app said "not understood" where the engine could explain
+• The two binaries are compared on every build
 • `load <file> as <name>` never worked in the app
 • The atom count the workspace displays was never set
 • The centre of mass was unreachable, and the app said nothing when a measurement failed
 • `around` was taken globally and broke the carve idiom
 • Translate was missing from the usage text and its flag from the allowlist
-• The trained translator is reachable from a GAWP binary
-• Synonymous prepositions canonicalise, per verb
-• `spin about y` stopped the spin, and `nothing` was an unknown name

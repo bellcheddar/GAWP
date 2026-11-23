@@ -1,0 +1,20 @@
+# **THE TWO BINARIES DISAGREE ABOUT WHICH STRUCTURE IS PRIMARY, and this
+# script is the evidence.** After a second `load`, the app makes the new
+# structure current (683 atoms, 1ubi) while `gawp-cli` keeps the first (660,
+# 1ubq) and composes the rest as peers. Run it through `scripts/parity.sh`
+# and the geometry check says so in one line.
+#
+# It is OUT OF CI deliberately: a permanently red stage is one people learn
+# to ignore. The single-structure script beside this one is the one CI runs.
+#
+# GRAMMAR.md §7.3 is the reason it matters: "Every script line is
+# self-contained. Reorder, delete, or copy any line and the meaning never
+# changes." In the app, loading a second structure silently changes what an
+# earlier `show the protein as cartoon` refers to.
+load 1ubq
+show the protein as cartoon
+colour the protein by chain
+load 1ubi as the mutant
+align the mutant to 1ubq
+compare the mutant to 1ubq
+unalign the mutant

@@ -827,6 +827,20 @@ func executeScript(_ script: Script, to outPath: String,
                   to: &stdErr)
         }
     }
+    // **THE GEOMETRY THE OTHER BINARY MUST AGREE WITH**, reported where the
+    // scene is BUILT rather than where it is drawn.
+    //
+    // The first version sat beside the raster `render` call and emitted
+    // nothing for a two-structure script, because the composed path renders
+    // elsewhere -- so parity reported "only one binary reported its
+    // geometry" and the check measured nothing. Every figure comes through
+    // this build, whatever is drawn afterwards.
+    //
+    // A PIXEL comparison was tried first and measures the wrong thing: the
+    // CLI's export adds a legend and a scale bar and frames for a journal
+    // column while the app renders a viewport, so two figures of the same
+    // molecule in the same colour differed by 18% -- verified by rendering
+    // both and looking at them.
     let state = try SceneRenderer.build(scene: scene, structure: structure,
                                         device: renderer.device,
                                         surfaces: .mesh,
@@ -836,6 +850,21 @@ func executeScript(_ script: Script, to outPath: String,
                                         peers: peerSet(members, alignments: alignments),
                                         notify: { print($0) })
     var camera = Camera(isOrthographic: true)
+    if reportParity {
+        let n = state.geometry.atomCount
+        var visible = 0
+        var seen = Set<UInt8>()
+        let col = state.geometry.colourIndex.contents()
+            .bindMemory(to: UInt8.self, capacity: max(n, 1))
+        for i in 0..<n where state.geometry.isVisible(i) {
+            visible += 1
+            seen.insert(col[i])
+        }
+        print(ScriptReport.Geometry(
+            atoms: n, visible: visible,
+            ribbonTriangles: (state.ribbon?.indexCount ?? 0) / 3,
+            colours: seen.count).rendered)
+    }
     // ORIENT BEFORE FRAMING. The extent a camera must cover does not depend
     // on the direction it looks from; reading it the other way round would be
     // a trap to leave for later.
