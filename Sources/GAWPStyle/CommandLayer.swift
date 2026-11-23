@@ -645,7 +645,34 @@ public enum CommandLayer {
         }
         // Tier 1: canonical English, no model — but only when every name in it
         // actually resolves.
-        if let s = try? Canon.parse(trimmed), resolves(s, known: known) {
+        let parsed = try? Canon.parse(trimmed)
+        if let s = parsed, resolves(s, known: known) {
+            return Echo(utterance: utterance, lines: [s.render()],
+                        problem: nil, authoredWith: nil)
+        }
+        // **A CANONICAL STATEMENT WITH NO TIER 2 TO CONSULT RUNS ANYWAY.**
+        //
+        // `resolves` is not typo protection here: it decides whether to hand
+        // the line to the TRANSLATOR, on the reasoning that a line naming
+        // something the session does not know might be freeform English the
+        // model can make sense of. With no translator wired there is nothing
+        // to hand it to, and the line was answered "not understood".
+        //
+        // That made the app refuse `hide the catalytic triad` -- which
+        // `phase123-audit.sh` check 1.4 requires to be APPLIED and reported
+        // as "HID NOTHING", a Phase 1-3 acceptance criterion only ever
+        // checked against `gawp-cli`. The app violated it for as long as it
+        // has existed, because the criterion could not see the app.
+        //
+        // So a statement that PARSES runs, and the engine says what it
+        // resolved to: `'the catalytic triad' is a vague term (GRAMMAR.md
+        // §6) …` or `nothing in this structure is called 'CDR-H3'`. That is
+        // the documented rule in GRAMMAR.md's own log -- "a part that
+        // resolves to NO ATOMS contributes none … selects nothing and is
+        // reported as such" -- and it is what the CLI has always done.
+        //
+        // Found by the parity sweep: 19 of 29 divergences were this.
+        if let s = parsed, translate == nil {
             return Echo(utterance: utterance, lines: [s.render()],
                         problem: nil, authoredWith: nil)
         }

@@ -1,0 +1,70 @@
+// UnknownClause.swift — a `with …` neither drawn nor computed, refused by BOTH.
+//
+// **AN UNKNOWN FILTER IS THE MOST DANGEROUS THING THE GRAMMAR CAN ACCEPT,
+// because dropping it selects EVERYTHING.** `show residues with clashes as
+// sticks` on a structure GAWP cannot compute clashes for does not style a
+// subset and fail quietly -- it styles all 660 atoms. A figure of the whole
+// protein, captioned as a subset, which is the substitution R2 exists to
+// forbid.
+//
+// `gawp-cli` has refused these since the clause was written, with a sentence
+// that names what WOULD have happened. The app applied them: it has no
+// equivalent check, so every `with <unknown>` in the app produced the wrong
+// figure silently. Found by the parity sweep, which isolated it after the
+// larger divergence class was closed.
+//
+// The rule lives here so the two binaries cannot disagree about what counts
+// as a known decoration -- the CLI's copy was a nested function inside
+// `executeScript`, reachable by nothing else.
+import Foundation
+import GAWPGrammar
+
+public enum UnknownClause {
+
+    /// True when a `with …` modifier names a decoration GAWP actually draws.
+    ///
+    /// THE LAST OPERAND, NOT THE FIRST. `with yellow carbons` parses to
+    /// operands ["yellow", "carbons"], and checking `.first` refused the one
+    /// decoration `STYLE.md` §12.1's own migration example depends on.
+    public static func isKnownDecoration(_ m: Modifier) -> Bool {
+        if let noun = m.operands.last,
+           GrammarVocabulary.decorations.contains(noun) { return true }
+        // Parameterised forms whose noun sits inside a longer phrase:
+        // `with 2 Å carve around the ligand`, `with 1.4 Å probe`.
+        let c = m.canonical
+        if GrammarVocabulary.decorations.contains(where: { c.contains($0) }) {
+            return true
+        }
+        return c.hasPrefix("with their ")
+    }
+
+    /// Why this statement must not run, or nil when it may.
+    ///
+    /// Returns the CLI's own sentences verbatim, because they are good and
+    /// because two binaries explaining one refusal differently is the
+    /// divergence this type exists to end.
+    public static func refusal(for statement: Statement) -> String? {
+        let noun = statement.object?.text ?? "atom"
+        if [.show, .colour].contains(statement.verb),
+           let bad = statement.modifiers.first(where: {
+               $0.kind == .withDecoration && !isKnownDecoration($0) }) {
+            return "`\(bad.canonical)` is neither a decoration GAWP draws "
+                 + "nor a filter it computes. Applied as written it would "
+                 + "style EVERY \(noun), which is what it did until now — a "
+                 + "figure of the whole protein captioned as a subset. "
+                 + "Decorations: `with outlines`, `with <colour> carbons`, "
+                 + "`with N Å carve around X`. Filters: `buried`, `exposed`, "
+                 + "`with SASA above N`, `within N Å of X`."
+        }
+        if statement.verb == .select,
+           let bad = statement.modifiers.first(where: {
+               $0.kind == .withDecoration }) {
+            return "`\(bad.canonical)` is not a filter GAWP knows. It "
+                 + "would otherwise have selected EVERY \(noun) — the whole "
+                 + "point of the clause discarded. Computed filters that do "
+                 + "work: `buried`, `exposed`, `with SASA above N`, `not well "
+                 + "supported by density`, `within N Å of X`."
+        }
+        return nil
+    }
+}

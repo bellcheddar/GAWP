@@ -2595,34 +2595,51 @@ struct ShellView: View {
         // app never reached it because the refusal happened first. Found by
         // the parity sweep: 19 statements where the app refused and the CLI
         // explained.
-        diagnoseRefusal()
     }
 
-    /// Says WHY, when the engine can be more precise than "not understood".
+    /// Says what a statement resolved to, when the answer is nothing.
     ///
-    /// Emitted as a card rather than folded into the echo because `Echo` has
-    /// no public initialiser -- and a card is the surface the app already
-    /// uses for everything it has to say, so the explanation lands beside
-    /// every other message rather than in a second place.
-    private func diagnoseRefusal() {
-        guard case .notUnderstood(let text)? = pending?.problem,
-              let s = structure,
-              let st = try? Canon.parse(text),
+    /// **Criterion 1.4 is "a hide that resolved nothing SAYS SO".** Letting
+    /// the statement run was only half of it: applied in silence is worse
+    /// than refused with a reason, because the figure does not change and
+    /// nothing says why. The CLI prints
+    ///
+    ///     hide  the catalytic triad HID NOTHING: 'the catalytic triad' is a
+    ///           vague term (GRAMMAR.md §6) …
+    ///
+    /// and this is the app's half of that sentence. Emitted as a card
+    /// because a card is the surface the app already uses for everything it
+    /// has to say.
+    private func explainEmptyResult(_ line: String) {
+        guard let s = structure,
+              let st = try? Canon.parse(line),
               let object = st.object else { return }
+        // Verbs whose object names a KIND rather than a selection answer for
+        // themselves elsewhere; resolving those here would print a reason
+        // for a question nobody asked.
+        switch st.verb {
+        case .compute, .measure, .use, .load, .align, .unalign, .compare,
+             .export, .spin, .reResolve:
+            return
+        default: break
+        }
         // TWO WAYS TO FAIL, and the engine uses both. A vague term THROWS
         // (`'the catalytic triad' is a vague term …`); an unknown literal
         // RESOLVES TO NOTHING and returns an empty selection. Catching only
         // the throw left the second case as bare "not understood", which is
         // how this read on its first run.
+        // TWO WAYS TO RESOLVE TO NOTHING, and the engine uses both. A vague
+        // term THROWS; an unknown literal returns an EMPTY selection.
+        // Catching only the throw left half the cases silent.
         do {
             let sel = try SelectionEngine(structure: s).resolve(object)
             if sel.count == 0 {
-                note("`\(object.text)` selects nothing in "
-                     + "\(structureName ?? "this structure"). Nothing was "
-                     + "changed, and no line was written.")
+                note("`\(st.render())` changed nothing: "
+                     + "`\(object.text)` selects no atoms in "
+                     + "\(structureName ?? "this structure").")
             }
         } catch let e as SelectionError {
-            note(e.description)
+            note("`\(st.render())` changed nothing: \(e.description)")
         } catch {}
     }
 
@@ -2708,8 +2725,53 @@ struct ShellView: View {
         reportUnrunVerbs(echo)
         recordMeasurements(echo)
         recordAssertions(echo)
+        // **A `with …` GAWP NEITHER DRAWS NOR COMPUTES IS REFUSED, not
+        // applied.** Dropping the clause does not style a subset and fail
+        // quietly: it styles EVERYTHING. `show residues with clashes as
+        // sticks` put sticks on all 660 atoms of 1UBQ -- a figure of the
+        // whole protein captioned as a subset. The CLI has refused this
+        // since the clause was written; the app had no equivalent check.
+        for line in echo.lines {
+            guard let st = try? Canon.parse(line) else { continue }
+            if let why = UnknownClause.refusal(for: st) {
+                note("`\(st.render())` REFUSED: \(why)")
+                return
+            }
+            // **AN ALIGN NAMING A STRUCTURE NOBODY LOADED IS NOT RECORDED.**
+            //
+            // The app journalled it and said "the mutant was never loaded";
+            // the CLI says the same and writes NO LINE. A script line for an
+            // alignment that never happened is a claim about a superposition
+            // in the artifact handed to a reviewer -- §3's whole point --
+            // and replaying it would produce the same nothing while reading
+            // as though two structures had been superposed.
+            //
+            // Distinct from `hide the catalytic triad`, which IS recorded:
+            // that is a valid statement whose selection is empty, where this
+            // names structures that do not exist in the session at all.
+            if [.align, .unalign, .compare].contains(st.verb) {
+                // `structures.structure(_:)` IS THE LOOKUP, not
+                // `structures.names`. The first version compared lowercased
+                // display names and refused `align the mutant to 1ubq` with
+                // the mutant loaded -- the set holds names in a different
+                // form, and the app already had the right lookup fifty lines
+                // away, used by the message this duplicates.
+                let names = ([st.object?.text] + st.modifiers
+                    .filter { $0.kind == .toTarget }.flatMap(\.operands))
+                    .compactMap { $0 }
+                if let missing = names.first(where: {
+                    structures.structure($0) == nil }) {
+                    note("`\(st.render())` REFUSED: `\(missing)` was never "
+                         + "loaded, so there is nothing to \(st.verb.canonical). "
+                         + "Loaded: \(structures.names.sorted().joined(separator: ", ")).")
+                    return
+                }
+            }
+        }
         guard let card = try? CommandLayer.run(
             echo, on: &scene, atomsIn: { atomsAffected(by: $0) }) else { return }
+        // SAID FOR EVERY LINE THAT RAN, per criterion 1.4.
+        for line in echo.lines { explainEmptyResult(line) }
         cards.append(card)
         // The workspace holds the same statements as cards, which is what §3's
         // panel renders. Parsed from the echo's own canonical lines, so the

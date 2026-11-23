@@ -56,6 +56,10 @@ public enum ScriptReport {
             self.atoms = atoms
         }
 
+        /// Whether the statement reached the scene. The one axis both
+        /// binaries can report, and so the only one compared.
+        public var applied: Bool { outcome == .applied }
+
         /// Fixed-width so a diff lines up and an eye can scan a column.
         public var rendered: String {
             let tag = outcome.rawValue.padding(toLength: 8, withPad: " ",
@@ -104,7 +108,22 @@ public enum ScriptReport {
         for statement in Set(a.keys).union(c.keys).sorted() {
             switch (a[statement], c[statement]) {
             case let (x?, y?):
-                if x.outcome != y.outcome {
+                // **COMPARED ON `applied` ALONE, not on all four words.**
+                //
+                // The CLI's reporter watches its scene and cannot see what
+                // it PRINTED, so it only ever emits `applied` or `silent`.
+                // The app knows whether it also said something, so it emits
+                // `said` and `refused` too -- and comparing those against a
+                // binary that cannot produce them reported three divergences
+                // where both binaries refused the statement and explained
+                // it, differing only in what my instrument could observe.
+                //
+                // An instrument that reports its own blind spot as a defect
+                // in the subject is worse than no instrument. The finer
+                // words stay in the output because a reader wants them; the
+                // comparison uses the axis both binaries can actually
+                // report.
+                if x.applied != y.applied {
                     out.append("`\(statement)` — app \(x.outcome.rawValue), "
                                + "cli \(y.outcome.rawValue)")
                 }

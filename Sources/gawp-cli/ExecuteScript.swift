@@ -328,36 +328,13 @@ func executeScript(_ script: Script, to outPath: String,
                 c.contains($0) }) { return true }
             return c.hasPrefix("with their ")
         }
-        if [.show, .colour].contains(statement.verb),
-           let bad = statement.modifiers.first(where: {
-               $0.kind == .withDecoration && !isKnownDecoration($0) }) {
-            let noun = statement.object?.text ?? "atom"
-            let why = "`\(bad.canonical)` is neither a decoration GAWP draws "
-                + "nor a filter it computes. Applied as written it would "
-                + "style EVERY \(noun), which is what it did until now — a "
-                + "figure of the whole protein captioned as a subset. "
-                + "Decorations: `with outlines`, `with <colour> carbons`, "
-                + "`with N Å carve around X`. Filters: `buried`, `exposed`, "
-                + "`with SASA above N`, `within N Å of X`."
+        // THE RULE IS SHARED, in `UnknownClause`. It used to live here as
+        // a nested function inside this loop, reachable by nothing else --
+        // so the app had no equivalent and applied every `with <unknown>`,
+        // styling the whole structure where a subset was asked for.
+        if let why = UnknownClause.refusal(for: statement) {
             print("\(statement.verb.canonical)      \(statement.render()) "
                   + "REFUSED: \(why)", to: &stdErr)
-            continue
-        }
-
-        if statement.verb == .select,
-           let bad = statement.modifiers.first(where: {
-               $0.kind == .withDecoration }) {
-            // Hoisted: a `??` with a string literal inside an
-            // interpolation does not parse, and the error names the line
-            // rather than the cause.
-            let noun = statement.object?.text ?? "atom"
-            let why = "`\(bad.canonical)` is not a filter GAWP knows. It "
-                + "would otherwise have selected EVERY \(noun) — the whole "
-                + "point of the clause discarded. Computed filters that do "
-                + "work: `buried`, `exposed`, `with SASA above N`, `not well "
-                + "supported by density`, `within N Å of X`."
-            print("select    \(statement.render()) REFUSED: \(why)",
-                  to: &stdErr)
             continue
         }
 

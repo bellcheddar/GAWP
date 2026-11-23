@@ -290,15 +290,50 @@ struct ResolutionTests {
     /// With no translator available, an unresolvable name is reported rather
     /// than run. Silently running it is the failure mode; silently dropping it
     /// is the other one.
-    @Test("an unresolvable name with no translator is reported")
+    /// **A CANONICAL STATEMENT RUNS EVEN WHEN A NAME IN IT IS UNKNOWN, and
+    /// the CALLER reports what it resolved to.**
+    ///
+    /// This asserted the opposite: not runnable, an error card, no mutation.
+    /// That behaviour made the app refuse `hide the catalytic triad`, which
+    /// `phase123-audit.sh` check 1.4 requires to be APPLIED and reported as
+    /// "HID NOTHING" -- a Phase 1-3 acceptance criterion the app violated
+    /// for as long as it existed, because the criterion only ever ran
+    /// against `gawp-cli`.
+    ///
+    /// `resolves` is not typo protection in `compile`: it decides whether to
+    /// hand the line to the TRANSLATOR, on the reasoning that a line naming
+    /// something unknown might be freeform English a model can make sense
+    /// of. With no translator there is nothing to hand it to, and refusing
+    /// was the wrong half of that choice.
+    ///
+    /// `CommandLayer` has no structure and cannot say what a phrase resolves
+    /// to, so the report belongs to whoever does -- `gawp-cli` has always
+    /// printed it, and the app now does too.
+    @Test("a canonical statement runs even when a name is unknown")
     func unresolvableWithoutTranslator() throws {
         var scene = JournalledScene()
         let echo = CommandLayer.compile("colour the important bits")
-        #expect(!echo.isRunnable)
-        let card = try CommandLayer.run(echo, on: &scene)
-        if case .error = card.body {} else {
-            Issue.record("expected an error card")
-        }
-        #expect(scene.mutations == 0)
+        #expect(echo.isRunnable,
+                "a canonical statement was refused for naming something unknown")
+        #expect(echo.lines == ["colour the important bits"],
+                "lines: \(echo.lines)")
+        _ = try CommandLayer.run(echo, on: &scene)
+        #expect(scene.mutations == 1,
+                "the statement was not applied: \(scene.mutations) mutation(s)")
+    }
+
+    /// **The translator is still consulted when there IS one.** Without this
+    /// the change above would read as "unknown names are always fine", and
+    /// Tier 2 would be silently bypassed.
+    @Test("an unknown name still reaches the translator when one exists")
+    func unresolvableWithTranslator() throws {
+        var asked: String?
+        let echo = CommandLayer.compile(
+            "colour the important bits",
+            translate: { asked = $0; return "colour the protein by chain" })
+        #expect(asked == "colour the important bits",
+                "the translator was not consulted: \(String(describing: asked))")
+        #expect(echo.lines == ["colour the protein by chain"],
+                "lines: \(echo.lines)")
     }
 }

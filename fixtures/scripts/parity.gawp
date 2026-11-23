@@ -17,7 +17,11 @@ spin about y
 spin nothing
 select nothing
 show the protein as cartoon with shadows
-load "fixtures/cif/1ubi.cif" as the mutant
+# BY ACCESSION, NOT BY PATH. The app is sandboxed and cannot read a
+# relative path out of the repo, so `load "fixtures/cif/1ubi.cif"` loaded
+# nothing there and every later line naming `the mutant` diverged -- an
+# artefact of where the two binaries run, not of what they do.
+load 1ubi as the mutant
 align the mutant to 1ubq
 compare the mutant to 1ubq
 unalign the mutant
