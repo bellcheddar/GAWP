@@ -67,13 +67,36 @@ HEADER = """data_SYNTH_PRED
 # spanning all four AlphaFold bands (95 at the confident core down to 40 at the
 # frayed termini), which is the shape that makes the banding visible.
 #
-# IT CARRIES NO `exptl` BLOCK, which is the point: that absence is what marks a
-# file as computed rather than measured. A real deposition always states its
-# method.
+# IT CARRIES THE `ma_qa_metric` CATEGORIES, and that is what marks it as
+# computed rather than measured. It states no `exptl` method either, as a real
+# AlphaFold file does not -- but ABSENCE IS NO LONGER THE TEST, because a
+# stripped or pipeline-produced CIF of a crystal structure also lacks `exptl`,
+# and classing those as predictions opened 1UBX-era X-ray structures coloured
+# by pLDDT with an AlphaFold confidence legend over their own B-factors.
+#
+# The block below is copied in SHAPE from a real AFDB file (AF-Q9NPD8.cif),
+# which carries `_ma_qa_metric`, `_ma_qa_metric_global`, `_ma_qa_metric_local`,
+# `_ma_model_list` and `_ma_data`, and no `_exptl` at all. Checked against that
+# file rather than written from memory, because the whole point of the change
+# is that a real prediction must still be recognised as one.
 #
 _entry.id   SYNTH_PRED
 #
 _struct.title   'synthetic predicted helix (test fixture, not a real structure)'
+#
+loop_
+_ma_qa_metric.id
+_ma_qa_metric.mode
+_ma_qa_metric.name
+_ma_qa_metric.software_group_id
+_ma_qa_metric.type
+1 global pLDDT 1 pLDDT
+2 local  pLDDT 1 pLDDT
+#
+_ma_qa_metric_global.metric_id      1
+_ma_qa_metric_global.metric_value   82.11
+_ma_qa_metric_global.model_id       1
+_ma_qa_metric_global.ordinal_id     1
 #
 loop_
 _atom_site.group_PDB

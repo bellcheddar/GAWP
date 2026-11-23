@@ -191,6 +191,26 @@ public struct MMCIFReader {
         // knowing how a model was made and guessing from its B-factors.
         structure.method = ExperimentalMethod(
             cif: block["exptl"]?.string("method", 0))
+        // **A PREDICTION IS RECOGNISED BY WHAT IT CARRIES, not by what it
+        // lacks.** The absence of an `exptl` block used to mean "predicted",
+        // which is true of AlphaFold and of every stripped or
+        // pipeline-produced CIF as well -- so a crystal structure whose
+        // `exptl` category had been removed opened coloured by pLDDT, with
+        // an AlphaFold confidence legend over its own B-factors.
+        //
+        // These are the ModelArchive quality categories. CHECKED AGAINST A
+        // REAL AFDB FILE rather than from memory: AF-Q9NPD8.cif carries
+        // `_ma_qa_metric`, `_ma_qa_metric_global`, `_ma_qa_metric_local`,
+        // `_ma_model_list` and `_ma_data`, and states no `_exptl` at all.
+        // Positive evidence, so a file carrying them is a prediction however
+        // its `exptl` block reads; a file carrying neither is UNKNOWN.
+        if structure.method == .unknown || structure.method == .other {
+            let predicted = ["ma_qa_metric", "ma_qa_metric_global",
+                             "ma_qa_metric_local", "ma_model_list"]
+            if predicted.contains(where: { block[$0] != nil }) {
+                structure.method = .predicted
+            }
+        }
         return structure
     }
 

@@ -1,10 +1,10 @@
-GAWP 1.2 (16) — recent changes
+GAWP 1.2 (17) — recent changes
 
+• The inspector was swallowing every click in the viewport
+• The notes step waits for the build to appear at Apple
 • The listing is brought up to date on every build
 • A ChimeraX reader, which the listing has claimed since Phase 3
 • `call that …` made a name the app could not use
 • Compute hydrogens, and DCD trajectories on the Timeline
 • The Ramachandran — a noun in the grammar, an overlay on the workspace
 • The app refused four verbs' own examples, including measure
-• `and` joins noun phrases — GRAMMAR.md §5 amended, §9's example parses
-• The documents denied four features that work

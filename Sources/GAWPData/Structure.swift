@@ -89,7 +89,22 @@ public enum ExperimentalMethod: String, Sendable, Equatable {
     /// AlphaFold and Boltz files carry no `exptl` block at all, so `unknown`
     /// counts: a file that states no experiment was not an experiment. A real
     /// deposition always states one.
-    public var isPredicted: Bool { self == .predicted || self == .unknown }
+    /// **ONLY A STATED PREDICTION COUNTS.**
+    ///
+    /// This read `self == .predicted || self == .unknown`, on the true
+    /// premise that an AlphaFold file carries no `exptl` block -- and so
+    /// does every OTHER file that lacks the category. A stripped or
+    /// pipeline-produced CIF of a crystal structure was therefore classed as
+    /// a prediction, and `LoadDefaults` coloured it BY pLDDT: 1UBQ, a 1.8 A
+    /// X-ray structure, opened with an AlphaFold confidence legend over its
+    /// own B-factors and every atom in one band. The figure looks
+    /// authoritative and is wrong about where the data came from, which is
+    /// the one thing §9 exists to protect.
+    ///
+    /// A prediction is now recognised by POSITIVE EVIDENCE, in
+    /// `MMCIFReader`: `exptl.method` saying so, or the `ma_qa_metric`
+    /// categories a ModelArchive file carries. `.unknown` means unknown.
+    public var isPredicted: Bool { self == .predicted }
 }
 
 public struct StructureEntity: Sendable {

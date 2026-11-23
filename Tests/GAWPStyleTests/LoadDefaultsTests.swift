@@ -149,9 +149,14 @@ struct LoadDefaultsTests {
             #expect(try method(name).isPredicted == false,
                     "\(name) was taken for a prediction")
         }
-        // A file stating no experiment is treated as computed: AlphaFold and
-        // Boltz carry no exptl block, and a real deposition always does.
-        #expect(ExperimentalMethod(cif: nil).isPredicted)
+        // AND A FILE STATING NO EXPERIMENT IS NOT A PREDICTION. AlphaFold
+        // and Boltz carry no `exptl` block -- and neither does a stripped or
+        // pipeline-produced CIF of a crystal structure, which is why
+        // absence-as-evidence coloured 1UBQ by pLDDT. The `ma_qa_metric`
+        // categories are what identify a prediction now, in `MMCIFReader`,
+        // and `predictedFixtureIsRecognised` covers that half.
+        #expect(!ExperimentalMethod(cif: nil).isPredicted,
+                "an absent method is being read as a prediction again")
     }
 }
 
@@ -178,16 +183,53 @@ struct PredictedDefaultTests {
         #expect(s.method == .xray, "the fixture is not X-ray")
         #expect(!s.method.isPredicted)
 
-        // As a predicted file arrives: no exptl block.
+        // **AN ABSENT METHOD IS NOT A PREDICTION.**
+        //
+        // This used to assert the opposite, on the true premise that an
+        // AlphaFold file states no `exptl` method -- and so does every
+        // stripped or pipeline-produced CIF. A crystal structure with its
+        // `exptl` category removed therefore opened coloured BY pLDDT, with
+        // an AlphaFold confidence legend over its own B-factors and every
+        // atom in one band. Verified on 1UBQ: rainbow before, pLDDT after
+        // deleting one category.
+        //
+        // `MMCIFReader` now recognises a prediction by the `ma_qa_metric`
+        // categories a real AFDB file carries, so `.unknown` can mean
+        // unknown. `predictedFixtureIsRecognised` below is the other half:
+        // without it this test would pass with predictions broken.
         s.method = .unknown
-        #expect(s.method.isPredicted,
-                "a file stating no experiment is not treated as computed")
-        let lines = Defaults.scriptLines(chainCount: 1,
-                                         isPredicted: s.method.isPredicted)
+        #expect(!s.method.isPredicted,
+                "a file that merely states no experiment is being treated as a prediction, which colours crystal structures by pLDDT")
+        let lines = Defaults.scriptLines(chainCount: 1, isPredicted: true)
         #expect(lines.contains("colour the protein by pLDDT"), "\(lines)")
         // And NOT the grey a monomer would otherwise get: §5's whole point is
         // that a prediction must not open looking like a measurement.
         #expect(!lines.contains { $0.contains("grey") }, "\(lines)")
+    }
+
+    /// **THE POSITIVE HALF: a real prediction is still recognised.**
+    ///
+    /// Paired with the test above deliberately. Making `.unknown` mean
+    /// unknown is only correct if something else identifies a genuine
+    /// predicted model -- otherwise the fix trades a wrong default for a
+    /// missing one, and §5's "a predicted model opens coloured by pLDDT"
+    /// quietly stops happening.
+    ///
+    /// The fixture carries the `ma_qa_metric` categories in the shape a real
+    /// AFDB file uses, checked against AF-Q9NPD8.cif.
+    @Test("a file carrying ma_qa_metric is read as a prediction")
+    func predictedFixtureIsRecognised() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let s = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/synth-pred.cif"))
+        #expect(s.method == .predicted,
+                "the predicted fixture reads as \(s.method), so predictions no longer open by pLDDT")
+        #expect(s.method.isPredicted, "isPredicted disagrees with the method")
+        let lines = Defaults.scriptLines(chainCount: 1,
+                                         isPredicted: s.method.isPredicted)
+        #expect(lines.contains("colour the protein by pLDDT"), "\(lines)")
     }
 
     /// pLDDT must be drawable, or the default asks for something the renderer

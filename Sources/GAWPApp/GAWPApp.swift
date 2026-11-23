@@ -703,7 +703,15 @@ struct ShellView: View {
                                             inspector.selectionChanged(
                                                 subject: subject,
                                                 detail: detail)
-                                            selectionSubject = subject
+                                            // Only the detail is kept. The
+                                            // SUBJECT comes from the script:
+                                            // a click writes a `select`
+                                            // statement (§1 allows no state
+                                            // change without one), so
+                                            // `scene.scene.selected` is
+                                            // already the phrase, and a
+                                            // second copy here was written
+                                            // and never read.
                                             selectionDetail = detail
                                         },
                                         tool: toolMode,
@@ -801,8 +809,7 @@ struct ShellView: View {
                                    pending: pending,
                                    workspace: workspace, theme: theme,
                                    focused: $commandFocused,
-                                   onCompile: submitLine, onRun: run,
-                                   completions: completions, onAccept: accept)
+                                   onCompile: submitLine)
                             .background(swiftUIColour(theme.chromeGround)
                                             .opacity(0.92))
                             .clipShape(RoundedRectangle(
@@ -965,7 +972,6 @@ struct ShellView: View {
     @State private var toolMode: Shell.Tool = .select
     /// What the context bar says, kept here because the bar sits beside the
     /// workspace rather than inside it.
-    @State private var selectionSubject: String?
     @State private var selectionDetail: String?
     /// Measured, not assumed. See `BottomStripHeightKey`.
     @State private var bottomStrip: CGFloat = 0
@@ -2464,10 +2470,15 @@ struct CommandBar: View {
     /// Return. Named for what the key means, not for one of the two things
     /// it may do: see `submitLine` for why it sometimes runs.
     let onCompile: () -> Void
-    let onRun: () -> Void
-    /// Accession completions for what is being typed, local ones first.
-    var completions: [AccessionSuggester.Suggestion] = []
-    var onAccept: (AccessionSuggester.Suggestion) -> Void = { _ in }
+    // `onRun`, `completions` and `onAccept` USED TO LIVE HERE and are gone.
+    //
+    // The cards, the echo and the completion list moved out to
+    // `StatusOverlay` when the overlays went inside the panel; the
+    // parameters stayed behind, accepted and never read. Harmless in itself,
+    // and a trap: the next caller passes a real callback and reasonably
+    // expects it to fire. `WiringTests` now fails on any view that accepts a
+    // closure it never uses, which is the project's signature defect --
+    // code reachable from one path and from nothing else.
 
     /// **The command layer itself: one field, one height, never moves.**
     ///
