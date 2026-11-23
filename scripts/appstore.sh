@@ -157,3 +157,35 @@ fi
 if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
   ./scripts/build-notes.sh || echo "appstore  notes not written"
 fi
+
+# **LEAVE A BUNDLE THAT CAN ACTUALLY RUN HERE.**
+#
+# `bundle.sh release` above signs build/GAWP.app with the real Apple
+# Distribution identity, and THAT BUNDLE CANNOT LAUNCH ON THIS MACHINE. The
+# container at ~/Library/Containers/com.mdeller.gawp carries an ACL naming
+# the identity that created it -- the ad-hoc dev signature -- so a
+# store-signed binary under the same bundle id does not match it and
+# secinitd stops to prompt for consent. Headless, no prompt ever appears, so
+# the app hangs in `_libsecinit_appsandbox` with NO OUTPUT, NO WINDOW and no
+# error: `--frametest` and `--screenshot` both just time out.
+#
+# That symptom is indistinguishable from a wedged secinitd daemon, and I
+# misdiagnosed it as one twice in one afternoon, killing the daemon and
+# wondering why it did not help. The log is where the two separate:
+#
+#   /usr/bin/log show --last 5m --predicate 'process == "secinitd"' --style compact
+#   … binary identity <<SYNV8TWB5Z/com.mdeller.gawp; signer:enterprise>>
+#     not in ACL for container … ; prompting
+#
+# The .pkg is built from a staged COPY, so re-signing the local bundle
+# ad-hoc costs nothing and cannot affect what was shipped. One rebuild
+# against an afternoon of confusion.
+if [ -z "${GAWP_KEEP_RELEASE_BUNDLE:-}" ]; then
+  if ./scripts/bundle.sh >/dev/null 2>&1; then
+    echo "appstore  build/GAWP.app re-signed ad-hoc so it runs here"
+    echo "appstore  (GAWP_KEEP_RELEASE_BUNDLE=1 keeps the store signature)"
+  else
+    echo "appstore  WARNING: could not restore a runnable build/GAWP.app;" >&2
+    echo "appstore  run ./scripts/bundle.sh before launching it." >&2
+  fi
+fi
