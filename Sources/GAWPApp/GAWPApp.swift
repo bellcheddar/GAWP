@@ -2278,8 +2278,15 @@ struct StatusOverlay: View {
             // THE USER'S ANSWERS OUTRANK THE RENDERER'S COMMENTARY. See
             // `Shell.overlayCards`: three automatic notices used to bury the
             // number somebody had asked a question to get.
+            // **A RECEIPT IS COMMENTARY TOO.** The first version of this
+            // counted only "Renderer" cards as notices, so three "Applied"
+            // receipts — one per statement, which every script produces —
+            // buried the computed answer just as the renderer's chatter had.
+            // What a glance should land on is a RESULT or a PROBLEM: the
+            // number somebody asked a question to get, or the reason they
+            // did not get it.
             ForEach(Array(Shell.overlayCards(cards, limit: 3) {
-                            $0.title == "Renderer"
+                            $0.title == "Renderer" || $0.title == "Applied"
                         }.enumerated().reversed()),
                     id: \.offset) { _, card in
                 ResultCard(card: card, theme: theme)

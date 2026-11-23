@@ -677,6 +677,33 @@ public enum CommandLayer {
         if s.verb == .load { return true }
         // `call that X` and `re-resolve X` likewise name rather than refer.
         if s.verbPhrase != nil || s.verb == .reResolve { return true }
+        // **`compute` NAMES A KIND, NOT A THING.** Its object is "the
+        // solvent accessible surface" or "the secondary structure" — what to
+        // compute, not something already in the session to refer to. Without
+        // this the app answered `compute the solvent accessible surface`
+        // with "Not understood" while `gawp-cli` ran the same line and
+        // printed the number, because only the app consults this check.
+        //
+        // Found by running one script through both binaries and diffing what
+        // each said, which is the third defect that instrument has found
+        // today.
+        if s.verb == .compute { return true }
+        // **`measure` NAMES A KIND TOO** — "the distance", "the angle",
+        // "the contacts" — and it has been refused here since this check was
+        // written. That is also why the Sheet workspace never appeared:
+        // `INTERFACE.md` §8 gates that tab on having measurements, and no
+        // typed measurement ever reached the dispatch to make one.
+        if s.verb == .measure { return true }
+        // **`use` NAMES A STYLE SHEET**, which is a lab's name for its own
+        // look and is deliberately not something the grammar owns
+        // (`STYLE.md` §11). It cannot resolve against a selection register.
+        if s.verb == .use { return true }
+        // `align`, `unalign` and `compare` name STRUCTURES, which are
+        // introduced by `load` rather than by a selection, so they are the
+        // same case as `load` itself.
+        if s.verb == .align || s.verb == .unalign || s.verb == .compare {
+            return true
+        }
         if known.contains(name) { return true }
         // An accession-shaped token is a structure the user can name directly.
         let bare = name.hasPrefix("the ") ? String(name.dropFirst(4)) : name

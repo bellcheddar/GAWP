@@ -187,3 +187,47 @@ struct OverlayCardTests {
         #expect(kept.map(\.n) == [3, 4, 5], "kept \(kept.map(\.n))")
     }
 }
+
+/// **A receipt is commentary; a result is not.**
+///
+/// `Shell.overlayCards` first counted only the renderer's narration as a
+/// notice, so three "Applied" receipts — one per statement, which every
+/// script produces — buried the computed answer exactly as the renderer's
+/// chatter had. The fix is the same rule applied to both.
+@Suite("an answer outranks a receipt")
+struct ReceiptRankingTests {
+
+    struct C: Equatable { let title: String; let n: Int }
+    static func notice(_ c: C) -> Bool {
+        c.title == "Renderer" || c.title == "Applied"
+    }
+
+    @Test("a computed answer survives three statement receipts")
+    func answerSurvivesReceipts() {
+        let cards = [C(title: "Data", n: 1), C(title: "Applied", n: 2),
+                     C(title: "Applied", n: 3), C(title: "Applied", n: 4)]
+        let kept = Shell.overlayCards(cards, limit: 3, isNotice: Self.notice)
+        #expect(kept.contains(C(title: "Data", n: 1)),
+                "the answer was buried by receipts: \(kept)")
+    }
+
+    /// A PROBLEM outranks a receipt too — the reason you did not get an
+    /// answer is as much what a glance needs as the answer itself.
+    @Test("a refusal survives three receipts")
+    func refusalSurvives() {
+        let cards = [C(title: "Not understood", n: 1), C(title: "Applied", n: 2),
+                     C(title: "Applied", n: 3), C(title: "Renderer", n: 4)]
+        let kept = Shell.overlayCards(cards, limit: 3, isNotice: Self.notice)
+        #expect(kept.contains(C(title: "Not understood", n: 1)),
+                "the refusal was buried: \(kept)")
+    }
+
+    /// POSITIVE CONTROL: receipts still show when there is room, so this has
+    /// not quietly hidden what a script did.
+    @Test("receipts still appear when nothing outranks them")
+    func receiptsStillShow() {
+        let cards = [C(title: "Applied", n: 1), C(title: "Applied", n: 2)]
+        #expect(Shell.overlayCards(cards, limit: 3, isNotice: Self.notice).count == 2,
+                "receipts were dropped although they fit")
+    }
+}
