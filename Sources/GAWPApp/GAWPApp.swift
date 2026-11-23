@@ -4230,6 +4230,10 @@ struct CanvasWorkspace: View {
             .gesture(
                 DragGesture()
                     .onChanged { v in
+                        // CONTROL INSTRUMENT, temporary: counts arrivals so a
+                        // failing interaction test can be told apart from an
+                        // instrument that cannot deliver events.
+                        InteractionTest.dragArrivals += 1
                         // **THE LASSO, which until now did nothing at all.**
                         //
                         // §2 groups it with select and measure as a mode that
@@ -4317,6 +4321,23 @@ struct CanvasWorkspace: View {
                 }
             }
             .onAppear {
+                // **THE MOUSE TEST, which is the one that was missing.**
+                //
+                // Here rather than in the shell because the camera it has to
+                // read lives on this view's engine. Delayed so the window
+                // and the structure both exist: hit-testing an empty window
+                // would pass for the wrong reason, which is how this class
+                // of defect hid for ten builds.
+                if InteractionTest.requested {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                        guard let w = NSApplication.shared.windows.first(
+                                where: { $0.isVisible }) else {
+                            print("FAIL no visible window to test"); exit(1)
+                        }
+                        InteractionTest.run(window: w,
+                                            camera: { engine.camera })
+                    }
+                }
                 if let n = stressAtoms {
                     engine.stress(atoms: n)
                 } else if let structure {
@@ -4579,15 +4600,36 @@ struct InspectorView: View {
                 }
             }
         }
-        .opacity(kept == nil ? 0 : 1)
         .padding(CGFloat(IconMetrics.gridUnit * 2))
         // Glass: §7.1's "translucent inspectors that sample what sits behind
         // them", which is also tell 2's replacement for a bevelled header.
         .background(swiftUIColour(theme.glass).opacity(0.92))
+        // **THE TAP IS ON THE CARD, NOT ON THE WHOLE VIEWPORT.**
+        //
+        // This modifier used to come AFTER the infinite frame below, so its
+        // hit area was the entire canvas. A `TapGesture` on top claims the
+        // mouse-down, and the viewport's `DragGesture` underneath never
+        // starts — so ROTATION, SELECTION, the lasso and every measurement
+        // pick died together, in builds 7 to 16. Nothing caught it because
+        // the app still launched, loaded, rendered and held 60 fps: every
+        // instrument this project has measures frames and pixels, and none
+        // of them touches the mouse.
+        //
+        // `.opacity(0)` was the other half. It does NOT stop hit testing, so
+        // when the inspector moved from `if inspector.isVisible { … }` to
+        // always-present-and-transparent, the dead zone became permanent
+        // rather than appearing only while a card was up.
+        .onTapGesture(perform: onDismiss)
+        // Hidden means hidden: no hits at all when there is nothing to show.
+        .opacity(kept == nil ? 0 : 1)
+        .allowsHitTesting(kept != nil)
         .frame(maxWidth: .infinity, maxHeight: .infinity,
                alignment: .topTrailing)
         .padding(CGFloat(IconMetrics.gridUnit * 2))
-        .onTapGesture(perform: onDismiss)
+        // NOTHING BELOW THIS LINE MAY TAKE A HIT. The frame above is the
+        // full canvas; a gesture or a background added after it is the bug
+        // this comment exists to prevent, and `AppSurfaceTests` asserts the
+        // order by source.
     }
 }
 
