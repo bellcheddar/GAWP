@@ -1976,6 +1976,79 @@ do {
         print("\n\(plan.steps.count) step(s), reviewable: "
               + "\(plan.isReviewable)", to: &stdErr)
 
+    case "translate":
+        // **THE TRANSLATOR, JOB ①, WIRED TO SOMETHING THAT CAN CALL IT.**
+        //
+        // `CommandLayer.compile` has taken a `translate:` closure since the
+        // command layer was built -- the seam is right there, designed for
+        // this -- and the ONLY callers that ever supplied one were test
+        // stubs. So the trained model passed every §6 gate (validity
+        // 100.00%, exact match 100.00%) in `ml/eval/`, sat on disk at 3.2 GB,
+        // and no GAWP binary could use it: typing English at the command bar
+        // answered "not understood". Built, evaluated, reachable from
+        // nothing.
+        //
+        // This mirrors `plan` exactly, so there is one shape to understand
+        // rather than two: MLX stays in Python, the checkpoint is a
+        // deployment concern rather than a build dependency, and the Swift
+        // side speaks a line-oriented protocol to a resident process.
+        //
+        // IT PRINTS THE CANONICAL STATEMENT AND RUNS NOTHING. §6's contract
+        // is "the compiled canonical script echoed BEFORE anything
+        // executes", and a translator that applied its own output would be
+        // the direct mutation `Planner` is typed to prevent.
+        guard let english = rest.first(where: { !$0.hasPrefix("--") }) else {
+            print("usage: gawp-cli translate \"<freeform English>\"", to: &stdErr)
+            exit(2)
+        }
+        let translatorPath = ProcessInfo.processInfo.environment["GAWP_TRANSLATOR"]
+            ?? "out/gawp_qwen3-1.7b_250k_r6_fused"
+        // CHECKED BEFORE SPAWNING, like the planner's checkpoint: an implicit
+        // download is unclassified egress, and the failure should name the
+        // missing thing rather than surface as a Python traceback.
+        let translatorURL = URL(fileURLWithPath: "ml").appendingPathComponent(translatorPath)
+        guard FileManager.default.fileExists(atPath: translatorURL.path) else {
+            print("""
+                  no translator at \(translatorURL.path).
+                  Set GAWP_TRANSLATOR to a local fused checkpoint. It is not
+                  fetched, because an implicit download is unclassified egress.
+                  """, to: &stdErr)
+            exit(2)
+        }
+        // **LOADED ON FIRST USE, NOT ON EVERY INVOCATION.**
+        //
+        // `CommandLayer.compile` tries Tier 1 -- canonical English, no model
+        // -- before it calls the translator at all, so `gawp-cli translate
+        // "show the protein as cartoon"` needs no model. The first version
+        // spawned the server and waited for 3.2 GB to load REGARDLESS, which
+        // made the common case four seconds slower for nothing and made the
+        // comment above it ("the model is not consulted") true of the
+        // closure and false of the process.
+        let translator = LazyTranslator(
+            model: translatorPath,
+            cli: FileManager.default.currentDirectoryPath
+                 + "/.build/release/gawp-cli")
+        let tEcho = CommandLayer.compile(
+            english,
+            translate: { translator.complete($0) },
+            model: (translatorPath as NSString).lastPathComponent)
+        translator.shutDown()
+
+        switch tEcho.problem {
+        case .notUnderstood(let what):
+            print("not understood: \(what)", to: &stdErr); exit(1)
+        case .question(let q):
+            print("ask: \(q)"); exit(0)
+        case .refused(let r):
+            print("refused: \(r)", to: &stdErr); exit(1)
+        case nil:
+            for line in tEcho.lines { print(line) }
+            if let m = tEcho.authoredWith {
+                print("authored with \(m)", to: &stdErr)
+            }
+            exit(0)
+        }
+
     case "mask-server":
         // A long-lived mask server for a constrained decoder.
         //
@@ -2495,6 +2568,75 @@ var stdErr = StdErr()
 /// `@unchecked Sendable` because the CLI drives it from one thread: the plan is
 /// requested, awaited and printed in sequence. Marking it so is a statement
 /// that the single-threaded use is the invariant, not an invitation to share it.
+/// The translator server, started the first time a line actually needs it.
+///
+/// `CommandLayer.compile` resolves canonical English without the model, and
+/// most lines in a script are canonical -- a `.gawp` file replayed through a
+/// translator should pay nothing for the translator. Spawning eagerly made
+/// every invocation wait for a 3.2 GB load, including the ones that never
+/// called the closure.
+///
+/// `@unchecked Sendable` for the same reason `PlannerLink` is: the compile
+/// closure is `@Sendable` and the pipe state cannot live in captured locals.
+/// Single-threaded in practice -- one request at a time, by the protocol.
+final class LazyTranslator: @unchecked Sendable {
+    private let model: String
+    private let cli: String
+    private var server: Process?
+    private var link: PlannerLink?
+    private var failed = false
+
+    init(model: String, cli: String) {
+        self.model = model
+        self.cli = cli
+    }
+
+    /// Nil when the server cannot be started or gives nothing back, which
+    /// `CommandLayer.compile` reads as `notUnderstood` -- the honest outcome
+    /// rather than a crash in a command someone is typing into.
+    func complete(_ english: String) -> String? {
+        if failed { return nil }
+        if link == nil, !start() { failed = true; return nil }
+        return link?.complete(english)
+    }
+
+    private func start() -> Bool {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        p.currentDirectoryURL = URL(fileURLWithPath: "ml")
+        // `--offline` for the reason the checkpoint is checked before this
+        // runs: a local-looking command must not reach PyPI as a side effect
+        // of an incomplete environment.
+        p.arguments = ["uv", "run", "--offline", "python",
+                       "eval/translator_server.py",
+                       "--model", model, "--cli", cli]
+        var env = ProcessInfo.processInfo.environment
+        env["UV_PROJECT_ENVIRONMENT"] = env["UV_PROJECT_ENVIRONMENT"]
+            ?? (env["HOME"].map { $0 + "/.gawp-venv/ml" } ?? "")
+        env["UV_PYTHON_PREFERENCE"] = "only-managed"
+        env["TOKENIZERS_PARALLELISM"] = "false"
+        p.environment = env
+        let toServer = Pipe(), fromServer = Pipe()
+        p.standardInput = toServer
+        p.standardOutput = fromServer
+        guard (try? p.run()) != nil else { return false }
+        let l = PlannerLink(to: toServer, from: fromServer)
+        // Wait for the load rather than guessing from a timeout.
+        guard l.readLine() == "READY" else {
+            p.terminate()
+            return false
+        }
+        server = p
+        link = l
+        return true
+    }
+
+    func shutDown() {
+        link?.close()
+        server?.terminate()
+    }
+}
+
 final class PlannerLink: @unchecked Sendable {
     /// Stands in for newlines, since the pipe is line-oriented and a plan is
     /// inherently multi-line.

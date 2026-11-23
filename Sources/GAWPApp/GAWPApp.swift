@@ -654,6 +654,8 @@ struct ShellView: View {
             let before = sceneFingerprint()
             let effectsBefore = scene.scene.effects.count
             let cardsBefore = cards.count
+            let probe = CommandLayer.compile(line,
+                                             known: Set(scene.scene.names.keys))
             submit(line)
             let after = sceneFingerprint()
             let changed = before != after
@@ -694,10 +696,30 @@ struct ShellView: View {
                       return nil
                   }.joined(separator: " / ")
                 : ""
+            // **AND THE ECHO'S PROBLEM**, which is a THIRD way the app
+            // answers and the one a refusal uses. Without it a line that the
+            // app refuses out loud -- "Not understood" shown in the status
+            // overlay -- was reported here as changing nothing and saying
+            // nothing, which reads as a silent failure when it is a loud
+            // one. Three channels, three readings; a harness that watches
+            // two of them is wrong about the third.
+            // READ BEFORE `submit`, because `run()` clears `pending` when it
+            // finishes -- so by the time the statement had been submitted
+            // the refusal had already been thrown away, and a line the app
+            // refuses OUT LOUD was reported here as silent. Compiling a
+            // second time is free and has no side effects.
+            let refused: String = switch probe.problem {
+            case .notUnderstood(let t): "not understood: \(t)"
+            case .question(let t):      "asked: \(t)"
+            case .refused(let t):       "refused: \(t)"
+            case nil:                   ""
+            }
             let saidPart = said.isEmpty ? ""
                 : "  said: \(said.prefix(70))"
-            print("\(changed ? "scene" : "  -  ") \(line)\(atoms)\(saidPart)")
-            if !changed && said.isEmpty { inert.append(line) }
+            let refusedPart = refused.isEmpty ? ""
+                : "  refused: \(refused.prefix(70))"
+            print("\(changed ? "scene" : "  -  ") \(line)\(atoms)\(saidPart)\(refusedPart)")
+            if !changed && said.isEmpty && refused.isEmpty { inert.append(line) }
         }
         print("script    \(inert.count) statement(s) changed nothing and said nothing")
         exit(inert.isEmpty ? 0 : 1)
