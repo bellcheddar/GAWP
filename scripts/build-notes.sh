@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# build-notes.sh — TestFlight "What to Test", written from the commits in
+# this build.
+#
+# Marc installs every build and has to work out what changed from the commit
+# log or from me telling him in chat. Neither travels with the build. These
+# notes do, and TestFlight shows them beside the install button.
+#
+# PER BUILD, which is what makes this automatable at all. The App Store
+# description is prose about the app and lives in resources/appstore/; this
+# is a list of what is different since the last build, and a list is exactly
+# what a commit log already is.
+#
+# The previous build is found by its git tag, written here after a successful
+# upload. Tags are LOCAL — BUILD.md gate G4 forbids pushing anything.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+VERSION="${GAWP_VERSION:-1.2}"
+BUILD="${GAWP_BUILD_NUMBER:?set GAWP_BUILD_NUMBER}"
+TAG="build-${VERSION}-${BUILD}"
+
+# The most recent build tag that is not this one.
+PREV="$(git tag --list 'build-*' --sort=-creatordate | grep -v "^${TAG}$" | head -1 || true)"
+
+if [ -n "$PREV" ]; then
+  RANGE="${PREV}..HEAD"
+  SINCE="since ${PREV#build-}"
+else
+  # FIRST RUN: no tag yet, so take only this session's work rather than the
+  # whole history. A first set of notes listing every commit ever made is
+  # worse than none.
+  RANGE="HEAD~8..HEAD"
+  SINCE="recent changes"
+fi
+
+# Subjects only, and only the ones a tester can act on. `chore:` and `docs:`
+# changes are real work and are not things to test.
+# FORMATTED IN PYTHON, not sed. `sed -E 's/^(.)/\u\1/'` is GNU syntax and
+# BSD sed does not implement it: on macOS it inserts a literal "u", so every
+# note came out reading "• ua ChimeraX reader…". Caught by reading the output
+# rather than by the script failing, because it did not fail.
+OUT="resources/appstore/build-notes.txt"
+git log "$RANGE" --format='%s' 2>/dev/null > /tmp/gawp-notes-raw.txt || true
+GAWP_VERSION="$VERSION" GAWP_BUILD_NUMBER="$BUILD" GAWP_SINCE="$SINCE" \
+GAWP_NOTES_OUT="$OUT" python3 - <<'PYFMT'
+import os, pathlib, re
+raw = pathlib.Path("/tmp/gawp-notes-raw.txt")
+subjects = raw.read_text().splitlines() if raw.exists() else []
+notes = []
+for s in subjects:
+    m = re.match(r'^(feat|fix|perf)(\([^)]*\))?: (.+)$', s)
+    if not m:
+        continue                      # chore/docs/test: real work, not a thing to test
+    text = m.group(3).strip()
+    notes.append("• " + text[0].upper() + text[1:])
+if not notes:
+    notes = ["• Internal changes only — nothing new to test in this build."]
+head = (f"GAWP {os.environ['GAWP_VERSION']} ({os.environ['GAWP_BUILD_NUMBER']}) "
+        f"— {os.environ['GAWP_SINCE']}")
+pathlib.Path(os.environ["GAWP_NOTES_OUT"]).write_text(
+    head + "\n\n" + "\n".join(notes) + "\n")
+PYFMT
+
+# TestFlight's limit is 4000 characters; truncate at a line boundary rather
+# than mid-sentence so the last note read is a whole one.
+python3 - "$OUT" <<'PY'
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]); text = p.read_text()
+if len(text) > 4000:
+    kept, total = [], 0
+    for line in text.split("\n"):
+        if total + len(line) + 1 > 3900: break
+        kept.append(line); total += len(line) + 1
+    kept.append("• …and more; see the commit log.")
+    p.write_text("\n".join(kept) + "\n")
+print(f"notes     {p.read_text().count(chr(10))} lines, "
+      f"{len(p.read_text())} characters")
+PY
+echo "notes     written to $OUT"

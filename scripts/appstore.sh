@@ -140,3 +140,20 @@ else
   echo "appstore  package signed with: $INSTALLER_IDENTITY"
   echo "appstore  wrote $OUT — upload with Transporter or xcrun altool"
 fi
+
+# **THE LISTING IS BROUGHT UP TO DATE WITH EVERY BUILD.**
+#
+# Marc, 2026-11-23: "Going forward bring descriptions up to date
+# automatically on each build." The listing had drifted twice — a ChimeraX
+# reader claimed since Phase 3 and never built, and a refusal of cartoon
+# shadows that stopped being true at build 7 — and both were found by
+# reading, not by any check. Remembering to update it is exactly what
+# failed.
+#
+# The notes are written FIRST so the build number is in them, and pushed
+# AFTER the upload by the caller, because a build must exist before TestFlight
+# notes can attach to it. `listing.sh` refuses any version that is not an
+# editable draft.
+if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
+  ./scripts/build-notes.sh || echo "appstore  notes not written"
+fi

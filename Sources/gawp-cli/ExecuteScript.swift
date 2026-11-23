@@ -896,7 +896,7 @@ func executeScript(_ script: Script, to outPath: String,
     // looked at for longer than any viewport frame, printed at 300 dpi, and
     // the aliasing on a ribbon edge survives into the PDF. Twenty samples cost
     // nothing a user notices, because they already pressed export.
-    let samples = Int(flagValue("--samples") ?? "") ?? 20
+    let samples = Int(flagValue("--samples") ?? "") ?? ExportSampling.settle
     let t0 = Date()
 
     // TIER C FROM A SCRIPT. `gawp-cli pathtrace` could trace a figure and the
@@ -938,7 +938,7 @@ func executeScript(_ script: Script, to outPath: String,
             let out = try TracedFigure.render(
                 scene: scene, state: state, renderer: renderer,
                 camera: camera, width: plan.pixelWidth, height: height,
-                samples: Int(flagValue("--samples") ?? "") ?? 64,
+                samples: Int(flagValue("--samples") ?? "") ?? ExportSampling.traced,
                 bounces: Int(flagValue("--bounces") ?? "") ?? 3,
                 denoise: !rest.contains("--no-denoise"))
             traced = out.frame

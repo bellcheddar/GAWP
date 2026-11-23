@@ -25,6 +25,28 @@ import GAWPGrammar
 
 /// §8's shipping set: "Nature · Science · Cell · PNAS · eLife · ACS/JACS ·
 /// IUCr · slide · poster · thesis."
+/// **How many jittered samples an EXPORT settles over.**
+///
+/// `gawp-cli` has used 20 since Phase 4 and **the app used 1**, so the same
+/// script written by the same person produced an anti-aliased figure from
+/// one binary and an aliased one from the other. In a tool whose output is
+/// meant for journals, that is the difference between a figure and a draft.
+///
+/// It is one constant read by both rather than a literal in each, because
+/// the comment sitting directly above the app's export call records the
+/// previous instance of exactly this: *"a figure composed with `use the
+/// Glass style` exported matte from the app and glossy from the CLI — the
+/// same scene, two pictures."* Two literals is how that happens.
+///
+/// A viewport frame is NOT settled this way: §2 budgets 8.3 ms for an
+/// interactive frame and tier B accumulates progressively while the camera
+/// is still. This is the deliberate, one-off cost of writing a file.
+public enum ExportSampling {
+    public static let settle = 20
+    /// Path-traced exports converge more slowly, so tier C takes more.
+    public static let traced = 64
+}
+
 public enum JournalPreset: String, Sendable, Equatable, CaseIterable {
     case natureSingle = "Nature single column"
     case natureDouble = "Nature double column"

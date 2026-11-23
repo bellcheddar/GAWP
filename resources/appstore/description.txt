@@ -1,0 +1,55 @@
+GAWP is a macOS protein structure viewer driven by English that parses like code.
+
+You type "show the protein as cartoon in light grey, 60% transparent" and that line is both the instruction and the saved figure. There is no second script syntax to learn, because the language is the interface.
+
+NOTHING CHANGES WITHOUT A SCRIPT LINE
+
+Every gesture, panel and menu writes a statement you can read, edit and re-run. Click a residue and the script says so. Lasso a loop and it writes the residues out as a line you could have typed. A figure is therefore a short text file that diffs in git, and the picture in your paper is reproducible by anyone holding the script.
+
+WHAT IT DRAWS
+
+Fourteen representations: lines, sticks, ball and stick, spheres, dots, cartoon, ribbon, tube, worm, trace, surface, mesh, volume and slice.
+
+Eight materials, from matte through glossy, metallic, glass, waxy, clay, toon and frosted.
+
+Nucleic acid bases joined to the backbone the way the established packages do it, as filled rings, as blocks, or as a ladder spanning Watson-Crick pairs.
+
+Colour by chain, element, secondary structure or rainbow, or by any value the structure carries: B-factor, occupancy, charge, hydrophobicity, conservation, depth, RMSF, RMSD, RSCC and local resolution.
+
+PREDICTIONS ARE FIRST CLASS
+
+Colour by pLDDT, PAE, ipTM or pTM. A predicted structure is read and coloured on its own confidence, rather than being treated as though it were measured.
+
+EXPORT A JOURNAL WILL ACCEPT
+
+Vector PDF, with the cartoon as real paths rather than a bitmap with a traced outline. PNG and TIFF where a raster is wanted, at the preset's own resolution.
+
+Twelve presets with the column width and dpi already right: Nature, Science, Cell, PNAS, eLife, ACS and IUCr, plus slide, poster and thesis.
+
+The script travels inside the PNG, so a reviewer can regenerate the figure from the figure.
+
+Ask for shadows and the figure is path traced, cartoons included: the ribbon's own triangles go into the tracer, so what is traced is the cartoon on screen. The viewport traces too, refining once you stop moving the camera. A surface asking for shadows is still refused with the reason, because tracing the atoms underneath one would hand you a space-filling model under the name of a surface.
+
+If a legend would print below the size a reader can resolve, GAWP says so before you send the figure anywhere.
+
+DENSITY, WHERE THERE IS ANY
+
+Opens CCP4, MRC and MTZ. An MTZ is not a map, so GAWP says what it did to make one: which columns it paired, the grid it transformed on, and how many reflections went into it. Contour the result at any sigma and show it with the model.
+
+STRUCTURES, FETCHED OR LOCAL
+
+Type an accession and GAWP completes it as you go, offering what is already on your Mac first and then real entries from RCSB. Accepting one cannot fail, because every entry offered exists.
+
+Reads mmCIF and BinaryCIF, and translates the PyMOL and ChimeraX command files you have already written, naming any line it will not translate rather than guessing at it.
+
+A SEQUENCE RIBBON UNDER THE FIGURE
+
+Sequence, secondary structure assigned from the coordinates, which residues were actually observed, and anything you have annotated yourself. Select on the ribbon and the figure follows.
+
+PRIVATE BY DEFAULT, AND IT SHOWS ITS WORKING
+
+GAWP opens and works fully with the network off. Twelve structures ship inside it, and anything you have fetched before opens from the cache with no connection.
+
+When you ask for an accession GAWP does not have, it fetches that one entry from RCSB or AlphaFold DB. Nothing else is sent: no account, no sign-in, no telemetry, and your own files never leave your Mac. Every request is recorded in a ledger you can read, and Air-Gap Mode in the View menu refuses all of them.
+
+Requires macOS 14 or later.

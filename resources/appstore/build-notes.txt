@@ -1,0 +1,10 @@
+GAWP 1.2 (16) — recent changes
+
+• A ChimeraX reader, which the listing has claimed since Phase 3
+• `call that …` made a name the app could not use
+• Compute hydrogens, and DCD trajectories on the Timeline
+• The Ramachandran — a noun in the grammar, an overlay on the workspace
+• The app refused four verbs' own examples, including measure
+• `and` joins noun phrases — GRAMMAR.md §5 amended, §9's example parses
+• The documents denied four features that work
+• Frozen records stand until re-resolved, and every verb is wired

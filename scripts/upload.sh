@@ -166,3 +166,15 @@ run_altool upload-app
 echo "upload    delivered. The build appears in App Store Connect after"
 echo "upload    processing, usually within the hour, and TestFlight takes"
 echo "upload    internal testers with no review."
+
+# **AND THE LISTING, every build.** See the note in appstore.sh: the store
+# text lives in resources/appstore/ and is pushed from there, so a drifting
+# description is a diff rather than a discovery. Run after the upload because
+# TestFlight notes attach to a build that has to exist first.
+#
+# A failure here does not fail the upload: the build is already at Apple, and
+# an unsent description is a smaller problem than a release script that
+# reports failure for a build that succeeded.
+if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
+  ./scripts/listing.sh || echo "listing   not updated; the build uploaded fine"
+fi

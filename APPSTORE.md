@@ -1,4 +1,21 @@
-# APPSTORE.md — the listing, ready to paste
+# APPSTORE.md — how the listing is kept true
+
+**The text itself lives in `resources/appstore/`, not here.** This file used
+to hold its own copy, and that copy drifted: it read 2,389 characters while
+the live description was 3,820, and the live one had accumulated two false
+claims — a ChimeraX reader promised since Phase 3 and never built, and a
+refusal of cartoon shadows that stopped being true at build 7. Two copies
+with no mechanism is how both survived.
+
+| What | Where |
+|---|---|
+| Description, keywords, promotional text | `resources/appstore/*.txt` |
+| TestFlight "What to Test" | `resources/appstore/build-notes.txt`, written per build |
+| Pushed to App Store Connect | `scripts/listing.sh`, run by `upload.sh` on every build |
+| Claims checked against the code | `ListingClaimsTests` |
+
+`listing.sh` refuses any version that is not an editable draft, reads back
+every write, and never fails an upload that has already succeeded.
 
 Every field App Store Connect asks for, drafted and length-checked. The gate
 that stops any of it being entered is in `GATE_OPEN.md`.

@@ -1,0 +1,1 @@
+structure,mmCIF,PDB,RCSB,AlphaFold,crystallography,cryo-EM,cartoon,figures,publication

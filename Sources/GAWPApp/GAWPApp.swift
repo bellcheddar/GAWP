@@ -3533,7 +3533,8 @@ struct CanvasWorkspace: View {
                 pixelWidth: pixelWidth, pixelHeight: pixelHeight,
                 widthMillimetres: Double(preset.widthMillimetres),
                 ground: SIMD3<Float>(ground.r, ground.g, ground.b),
-                samples: 1, provenance: record, to: url.path)
+                samples: ExportSampling.settle, provenance: record,
+                to: url.path)
             // WHAT THE FIGURE IS MADE OF, said out loud, because "vector" is
             // the claim a journal is being given and the honest answer is
             // sometimes "mostly". The CLI prints this same count.
@@ -3936,7 +3937,14 @@ struct CanvasWorkspace: View {
                         camera: engine.camera, width: width, height: height,
                         clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                                  Double(g.b), 1),
-                        samples: 1,
+                        // **SETTLED, like the CLI's.** This was 1, so the
+                        // same script written by the same person produced an
+                        // anti-aliased figure from `gawp-cli` and an aliased
+                        // one from the app — in a tool whose output is meant
+                        // for journals. The comment a few lines above
+                        // records the previous instance of this exact
+                        // divergence, in this exact function.
+                        samples: ExportSampling.settle,
                         material: Self.figureMaterial(sceneState))
                     guard frame != nil else { return }
                     // **`with shadows`, which the app accepted and dropped.**
