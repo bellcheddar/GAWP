@@ -1598,7 +1598,9 @@ struct ShellView: View {
             subject: LoadDefaults.polymerSubject(s)) {
             let echo = CommandLayer.compile(
                 line, known: Set(scene.scene.names.keys))
-            guard let card = try? CommandLayer.run(echo, on: &scene) else {
+            guard let card = try? CommandLayer.run(
+                echo, on: &scene,
+                atomsIn: { atomsAffected(by: $0) }) else {
                 continue
             }
             cards.append(card)
@@ -2476,6 +2478,35 @@ struct ShellView: View {
         }
     }
 
+    /// How many atoms a statement's object resolves to, or nil when the
+    /// question does not apply.
+    ///
+    /// Fills `SceneEffect.atomsAffected`, which the script workspace has
+    /// always been ready to display and which nothing ever set. `run` cannot
+    /// compute it -- it has no structure -- so the caller supplies it, the
+    /// same shape as the translator seam.
+    ///
+    /// NIL RATHER THAN ZERO when there is no structure or no object: zero is
+    /// a CLAIM, and "this line touched no atoms" is a different statement
+    /// from "nobody asked". The workspace shows the count only when there is
+    /// one, so a nil simply omits it.
+    private func atomsAffected(by st: Statement) -> Int? {
+        guard let s = structure, let object = st.object else { return nil }
+        // Verbs whose object is a KIND rather than a selection: `compute the
+        // solvent accessible surface` names what to compute, and resolving
+        // it as a selection would report a meaningless number beside it.
+        switch st.verb {
+        case .compute, .measure, .use, .load, .align, .unalign, .compare,
+             .export, .spin, .reResolve:
+            return nil
+        default: break
+        }
+        guard let sel = try? SelectionEngine(structure: s).resolve(object) else {
+            return nil
+        }
+        return sel.count
+    }
+
     private func compile() {
         // **THE NAMES THE SESSION KNOWS.** `CommandLayer.resolves` refuses a
         // bare name nothing has bound, which is right for a typo and wrong
@@ -2551,7 +2582,8 @@ struct ShellView: View {
         reportUnrunVerbs(echo)
         recordMeasurements(echo)
         recordAssertions(echo)
-        guard let card = try? CommandLayer.run(echo, on: &scene) else { return }
+        guard let card = try? CommandLayer.run(
+            echo, on: &scene, atomsIn: { atomsAffected(by: $0) }) else { return }
         cards.append(card)
         // The workspace holds the same statements as cards, which is what §3's
         // panel renders. Parsed from the echo's own canonical lines, so the

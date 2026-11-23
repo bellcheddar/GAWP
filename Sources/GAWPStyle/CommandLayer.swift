@@ -790,8 +790,21 @@ public enum CommandLayer {
     /// Runs an echo against a scene. Takes an `Echo`, never a raw string: the
     /// only way to reach this function is through `compile`, so the user has
     /// seen canonical English first.
+    /// - `atomsIn`: how many atoms a statement touched, when the caller can
+    ///   say. **`SceneEffect.atomsAffected` was declared, threaded through
+    ///   three signatures and RENDERED IN THE APP'S SCRIPT WORKSPACE --
+    ///   `Text("\(atoms) atoms")` beside every line -- and nothing ever set
+    ///   it, so that text has never appeared.** Every call site took the
+    ///   `nil` default.
+    ///
+    ///   It is a closure for the reason `translate:` is: `run` has no
+    ///   structure and cannot resolve a selection. The app and the CLI both
+    ///   do, and a count is what makes a line auditable -- `colour the
+    ///   protein by chain` over 602 atoms is a different claim from the same
+    ///   line over 0.
     public static func run(_ echo: Echo, on scene: inout JournalledScene,
-                           locale: ScriptLocale = .enGB) throws -> Card {
+                           locale: ScriptLocale = .enGB,
+                           atomsIn: ((Statement) -> Int?)? = nil) throws -> Card {
         if let p = echo.problem {
             switch p {
             case .question(let q):
@@ -837,7 +850,8 @@ public enum CommandLayer {
                     unrenderable.append(st.rawValue)
                 }
             }
-            applied.append(scene.apply(s, locale: locale))
+            applied.append(scene.apply(s, locale: locale,
+                                       atomsAffected: atomsIn?(s) ?? nil))
         }
         var chips = [Chip(source: .computed, detail: "\(applied.count) statement(s)")]
         if let m = echo.authoredWith {
