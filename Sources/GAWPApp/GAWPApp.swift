@@ -1489,6 +1489,11 @@ struct ShellView: View {
             openPymolScript(at: url)
             return
         }
+        if ChimeraXReader.readableExtensions
+            .contains(url.pathExtension.lowercased()) {
+            openChimeraXScript(at: url)
+            return
+        }
         guard url.pathExtension.lowercased() == "gawp" else {
             utterance = "load \"\(url.path)\""
             compile()
@@ -1594,6 +1599,39 @@ struct ShellView: View {
             // EACH ONE, by name. A count alone tells the user something was
             // lost without telling them what, which is worse than silence
             // because it cannot be acted on.
+            note("not translated: \(line)")
+        }
+        for line in result.script.split(separator: "\n",
+                                        omittingEmptySubsequences: true) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard !t.isEmpty, !t.hasPrefix("#") else { continue }
+            utterance = t
+            compile()
+            run()
+        }
+    }
+
+    /// Translates a ChimeraX command file and runs what came out.
+    ///
+    /// The same shape as the PyMOL path, including naming what it could not
+    /// translate: ChimeraX's atom specifiers are a language of their own and
+    /// a half-right translation selects the wrong atoms silently.
+    private func openChimeraXScript(at url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            note("\(url.lastPathComponent) could not be read.")
+            return
+        }
+        let result: ChimeraXReader.Result
+        do { result = try ChimeraXReader().convert(text) } catch {
+            note("\(url.lastPathComponent) is not a ChimeraX file this can "
+                 + "translate: \(error)")
+            return
+        }
+        note("\(url.lastPathComponent): \(result.statementCount) statement(s) "
+             + "translated from ChimeraX.")
+        for line in result.skipped {
             note("not translated: \(line)")
         }
         for line in result.script.split(separator: "\n",

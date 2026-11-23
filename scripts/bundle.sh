@@ -124,10 +124,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
          File menu could not open the format its users already have
          thousands of. `Alternate` because PyMOL owns the extension. -->
     <dict>
-      <key>CFBundleTypeName</key><string>PyMOL script</string>
+      <key>CFBundleTypeName</key><string>PyMOL or ChimeraX script</string>
       <key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Alternate</string>
-      <key>CFBundleTypeExtensions</key><array><string>pml</string></array>
+      <key>CFBundleTypeExtensions</key>
+      <array><string>pml</string><string>cxc</string></array>
     </dict>
     <!-- TRAJECTORIES. Declared now that `DCDReader` can read one and the
          app knows to APPLY it to the loaded structure rather than open it.

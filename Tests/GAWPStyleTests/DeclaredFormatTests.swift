@@ -85,6 +85,7 @@ struct DeclaredFormatTests {
             .union(MapFile.readableExtensions)
             .union(PymolReader.readableExtensions)
             .union(DCDReader.readableExtensions)
+            .union(ChimeraXReader.readableExtensions)
         let unsupported = declared.map { $0.lowercased() }.filter {
             // `gawp` is the grammar's own script format, not a structure.
             $0 != "gawp" && !readable.contains($0)

@@ -468,12 +468,26 @@ do {
 
     case "convert":
         guard let path = rest.first else { usage() }
-        let pml = try String(contentsOfFile: path, encoding: .utf8)
-        let r = try GAWPMigrate.fromPymol(pml)
-        print(r.script)
-        if !r.skipped.isEmpty {
+        let text = try String(contentsOfFile: path, encoding: .utf8)
+        // **THE FORMAT IS CHOSEN BY EXTENSION, not by sniffing.** A `.cxc`
+        // handed to the PyMOL reader does not fail — it skips every line it
+        // does not recognise and returns an empty script with a list of
+        // skips, which reads like a file full of unsupported commands
+        // rather than the wrong reader.
+        let script: String
+        let skipped: [String]
+        if ChimeraXReader.readableExtensions
+            .contains((path as NSString).pathExtension.lowercased()) {
+            let r = try GAWPMigrate.fromChimeraX(text)
+            script = r.script; skipped = r.skipped
+        } else {
+            let r = try GAWPMigrate.fromPymol(text)
+            script = r.script; skipped = r.skipped
+        }
+        print(script)
+        if !skipped.isEmpty {
             FileHandle.standardError.write(
-                "skipped \(r.skipped.count) command(s):\n  \(r.skipped.joined(separator: "\n  "))\n"
+                "skipped \(skipped.count) command(s):\n  \(skipped.joined(separator: "\n  "))\n"
                     .data(using: .utf8)!)
         }
 
