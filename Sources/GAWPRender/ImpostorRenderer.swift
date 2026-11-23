@@ -56,6 +56,8 @@ public final class ImpostorRenderer {
     nonisolated(unsafe) public static var gpuTimeSink: (@Sendable (Double) -> Void)?
 
     public let device: MTLDevice
+    /// Reused across frames; see `tracedTarget`.
+    private var liveTracedTarget: MTLTexture?
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
     private let cylinderPipeline: MTLRenderPipelineState
@@ -731,6 +733,22 @@ public final class ImpostorRenderer {
         return (cmd.gpuEndTime - cmd.gpuStartTime) * 1000
     }
 
+    /// The tracer's scratch target, kept between frames.
+    ///
+    /// Allocated per frame it would be a full-resolution rgba16Float texture
+    /// sixty times a second for an image that is the SAME image refining —
+    /// and reallocating it would also throw away the accumulator's agreement
+    /// with it on size, which is what `ensureTarget` is checking.
+    func tracedTarget(width: Int, height: Int) throws -> MTLTexture {
+        if let t = liveTracedTarget, t.width == width, t.height == height {
+            return t
+        }
+        let t = try texture(RayTracedTierC.outputFormat, width, height,
+                            usage: [.shaderWrite, .shaderRead])
+        liveTracedTarget = t
+        return t
+    }
+
     private func texture(_ format: MTLPixelFormat, _ w: Int, _ h: Int,
                          usage: MTLTextureUsage) throws -> MTLTexture {
         let d = MTLTextureDescriptor()
@@ -1022,4 +1040,58 @@ public enum RenderError: Error, CustomStringConvertible, Equatable {
         }
     }
 
+}
+
+public extension ImpostorRenderer {
+
+    /// **Path tracing in the LIVE viewport, progressively.**
+    ///
+    /// `RenderTier` says tier C is "on export, <1 s, path traced", and that
+    /// is where it stayed: `with shadows` traced a figure when you exported
+    /// one and the thing on screen was raster the whole time. Marc asked for
+    /// live ray tracing, and the machinery for it was already here —
+    /// `RayTracedTierC.trace` does ONE SAMPLE PER CALL precisely so "tier
+    /// B's accumulator owns the convergence", and tier B is the settled
+    /// tier that already runs when the camera stops.
+    ///
+    /// So this is the settled tier with a different sample source. Dragging
+    /// still rasters against §2's 8.3 ms budget, because a traced sample
+    /// cannot be produced in 8.3 ms and a viewer you cannot turn around is
+    /// not a viewer. Stop moving and the same image refines by tracing.
+    ///
+    /// The accumulator is SHARED with the raster path rather than a second
+    /// one: `reset()` on camera movement is the one rule that must not have
+    /// two implementations, or a traced image would keep averaging frames
+    /// from a camera that has moved — which looks like smearing, and reads
+    /// as a renderer bug rather than a stale accumulator.
+    func drawTraced(into drawable: CAMetalDrawable,
+                    tracer: RayTracedTierC,
+                    camera: Camera,
+                    accumulation: AccumulationPass,
+                    sampleIndex: Int,
+                    background: SIMD3<Float>,
+                    bounces: Int = 2) throws {
+        let width = drawable.texture.width
+        let height = drawable.texture.height
+        guard width > 0, height > 0 else { return }
+        guard let cmd = queue.makeCommandBuffer() else {
+            throw RenderError.noCommandQueue
+        }
+        let target = try tracedTarget(width: width, height: height)
+        tracer.trace(into: target, camera: camera, sampleIndex: sampleIndex,
+                     bounces: bounces, background: background, in: cmd)
+        let mean = try accumulation.accumulate(target, in: cmd)
+        guard let blit = cmd.makeBlitCommandEncoder() else {
+            throw RenderError.noCommandQueue
+        }
+        blit.copy(from: mean, sourceSlice: 0, sourceLevel: 0,
+                  sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                  sourceSize: MTLSize(width: width, height: height, depth: 1),
+                  to: drawable.texture, destinationSlice: 0,
+                  destinationLevel: 0,
+                  destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
+        blit.endEncoding()
+        cmd.present(drawable)
+        cmd.commit()
+    }
 }

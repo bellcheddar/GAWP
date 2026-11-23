@@ -57,6 +57,19 @@ done
 echo
 if [ "$bad" -eq 0 ]; then
   echo "  $total tests passed across 8 bundles"
+  # **THE COUNT, WHERE NOTHING CAN GARBLE IT.**
+  #
+  # CI used to recover this by grepping its own captured log. That log
+  # carries the runner's progress display -- carriage returns and cursor
+  # codes, 1,044 non-printable bytes in the run that exposed this -- so
+  # `grep` decided the file was BINARY and matched nothing, and the count
+  # came out 0 one line below CI printing "1404 tests passed across 8
+  # bundles". Forcing text with `-a` then produced TWO totals, 1404 and a
+  # stale 1336, because a redraw can leave an older one in the stream.
+  #
+  # A number a reader will act on should not be recovered by parsing a
+  # terminal transcript. It is written here, once, as plain text.
+  printf '%s\n' "$total" > "${GAWP_TEST_TOTAL:-/tmp/gawp-test-total}"
 else
   echo "  $bad bundle(s) failed — logs in $T"
   exit 1

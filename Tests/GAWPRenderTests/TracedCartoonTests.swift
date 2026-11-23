@@ -122,3 +122,64 @@ struct TracedCartoonTests {
         }
     }
 }
+
+/// **The crash that shipped in 1.2 (6), and the fix for it.**
+///
+/// Metal will not hold both geometry types in ONE primitive acceleration
+/// structure. Both descriptors build, both sizes compute, and then the build
+/// sends a bounding-box selector to the triangle descriptor:
+///
+///   -[MTLAccelerationStructureTriangleGeometryDescriptor boundingBoxBuffer]:
+///     unrecognized selector
+///
+/// An uncaught NSException, which `try?` cannot catch — the app and the CLI
+/// both die outright, exit 134. It stayed hidden while cartoons were refused,
+/// because every traced figure was then spheres alone or ribbon alone. The
+/// first figure with a cartoon AND a sphere selection crashed, and a protein
+/// cartoon with its ligand drawn as spheres is one of the commonest figures
+/// anyone makes.
+///
+/// The first fix REFUSED the combination, because a refusal is bad and a
+/// crash is worse. These tests asserted that refusal for about twenty
+/// minutes. The real fix is one primitive structure per geometry type under
+/// an INSTANCE acceleration structure, so they now assert what the figure
+/// should have done all along.
+@Suite("a cartoon and spheres trace together")
+struct MixedGeometryTests {
+
+    /// THE EXACT FIGURE THAT CRASHED.
+    @Test("a cartoon with a sphere selection traces both")
+    func tracesMixed() throws {
+        guard let device = MTLCreateSystemDefaultDevice(),
+              device.supportsRaytracing else { return }
+        let r = try TracedCartoonTests.trace(
+            ["hide water",
+             "show the protein as cartoon with shadows",
+             "show residue 48 of chain A as spheres"],
+            device: device)
+        #expect(r.triangles > 0, "the ribbon did not reach the tracer")
+        #expect(r.atoms > 0, "the sphere selection did not reach the tracer")
+        let fraction = Double(r.nonBackground) / Double(r.total)
+        #expect(fraction > 0.02,
+                "the mixed figure is a blank field — \(r.nonBackground) of \(r.total) pixels differ from the background")
+        #expect(fraction < 0.80, "the mixed figure fills the frame")
+    }
+
+    /// POSITIVE CONTROLS: each on its own still traces, so instancing did
+    /// not break the single-geometry paths it now wraps.
+    @Test("each geometry on its own still traces")
+    func eachAloneStillTraces() throws {
+        guard let device = MTLCreateSystemDefaultDevice(),
+              device.supportsRaytracing else { return }
+        let cartoon = try TracedCartoonTests.trace(
+            ["hide water", "show the protein as cartoon with shadows"],
+            device: device)
+        #expect(cartoon.triangles > 0, "the cartoon stopped tracing")
+        #expect(cartoon.atoms == 0, "a cartoon traced sphere impostors")
+        let spheres = try TracedCartoonTests.trace(
+            ["hide water", "show the protein as spheres with shadows"],
+            device: device)
+        #expect(spheres.atoms > 0, "the spheres stopped tracing")
+        #expect(spheres.triangles == 0, "a sphere figure traced ribbon triangles")
+    }
+}

@@ -361,6 +361,13 @@ final class FrameCounter {
 
     /// Accumulated samples at the moment the measurement ended.
     var settledSamples = 0
+    /// Frames produced by LIVE TIER C rather than by raster.
+    ///
+    /// Counted because "it is tracing now" is otherwise unfalsifiable from
+    /// outside: a traced frame and a settled raster frame are both just a
+    /// picture of the molecule, and the whole point of this renderer is that
+    /// a picture is never taken as evidence of how it was made.
+    var tracedFrames = 0
 
     /// GPU milliseconds per frame, as reported by the command buffer.
     private(set) var gpuSamples: [Double] = []
@@ -524,6 +531,10 @@ struct ShellView: View {
             }
             print(String(format: "frames %d in %.1fs  (%.1f fps), %d atoms",
                          n, seconds, rate, atoms))
+            let traced = FrameCounter.shared.tracedFrames
+            if traced > 0 {
+                print("tier C    \(traced) of \(n) frames path traced live")
+            }
             if atoms == 0 {
                 print("NO STRUCTURE LOADED — frames drew an empty viewport")
                 exit(1)
@@ -2307,6 +2318,13 @@ struct CanvasWorkspace: View {
         /// not as clean, which is the right way for an optional improvement to
         /// fail.
         var accumulation: AccumulationPass?
+        /// **Tier C, live.** Built only when a script asks for shadows, and
+        /// rebuilt when the scene changes — the acceleration structure is
+        /// the geometry, so a stale one traces the previous figure.
+        var tracer: RayTracedTierC?
+        /// The scene the tracer's acceleration structure was built from, so
+        /// a rebuild happens when the figure changes and not every frame.
+        var tracedRevision: Int = -1
         /// Task 4.1's raymarcher. Built once; the field is re-uploaded only
         /// when the scene changes, never when contour or carve move.
         var surface: SurfaceRaymarch?
@@ -2511,6 +2529,62 @@ struct CanvasWorkspace: View {
             return notices
         }
 
+        /// Builds or reuses the live tracer's acceleration structure.
+        ///
+        /// Returns false when this device cannot trace, or when the figure
+        /// asks for something tier C will not draw — a surface, say. The
+        /// caller then falls back to raster, which is the honest outcome:
+        /// §2's budget is a ceiling on the frame, not a promise that every
+        /// figure can be traced.
+        ///
+        /// REBUILT ONLY WHEN THE SCENE CHANGES. An acceleration structure is
+        /// a build over every primitive; doing it per frame would turn a
+        /// refinement into a stall, and doing it never would trace the
+        /// previous figure.
+        func prepareTracer(scene state: SceneState,
+                           state built: SceneGPUState) -> Bool {
+            guard renderer.device.supportsRaytracing else { return false }
+            if tracedRevision == 1, tracer != nil { return true }
+            guard let t = try? RayTracedTierC(device: renderer.device) else {
+                tracedRevision = 0
+                return false
+            }
+            // The same visible-atom gather the export uses, so the live
+            // image and the exported one are the same figure.
+            var spheres: [SIMD4<Float>] = []
+            var indices: [UInt8] = []
+            let n = built.geometry.atomCount
+            let pr = built.geometry.positionRadius.contents()
+                .bindMemory(to: Float.self, capacity: max(n * 4, 1))
+            let col = built.geometry.colourIndex.contents()
+                .bindMemory(to: UInt8.self, capacity: max(n, 1))
+            for i in 0..<n where built.geometry.isVisible(i) {
+                spheres.append(SIMD4(pr[i * 4], pr[i * 4 + 1],
+                                     pr[i * 4 + 2], pr[i * 4 + 3]))
+                indices.append(col[i])
+            }
+            guard !spheres.isEmpty
+                    || (built.ribbon?.indexCount ?? 0) >= 3 else {
+                tracedRevision = 0
+                return false
+            }
+            var rgb: [SIMD4<Float>] = [SIMD4(0.70, 0.71, 0.74, 1)]
+            for entry in Palette.all.prefix(255) {
+                let c = entry.colour
+                rgb.append(SIMD4(c.r, c.g, c.b, 1))
+            }
+            guard (try? t.build(positionRadius: spheres,
+                                colourIndices: indices,
+                                palette: rgb,
+                                ribbon: built.ribbon)) != nil else {
+                tracedRevision = 0
+                return false
+            }
+            tracer = t
+            tracedRevision = 1
+            return true
+        }
+
         func apply(_ state: SceneState, to s: Structure) {
             notices.removeAll()
             guard let built = try? SceneRenderer.build(
@@ -2519,6 +2593,12 @@ struct CanvasWorkspace: View {
                 notify: { [weak self] line in self?.notices.append(line) })
             else { return }
             scene = built
+            // **THE TRACER'S GEOMETRY IS THE SCENE'S.** Invalidated here, so
+            // a figure that changed is not traced from the acceleration
+            // structure of the one before it — which would be a correct,
+            // converged, path-traced picture of the WRONG FIGURE, and the
+            // most convincing wrong answer this renderer could produce.
+            tracedRevision = -1
             geometry = built.geometry
             bonds = built.bonds
             ribbon = built.ribbon
@@ -3003,6 +3083,25 @@ struct CanvasWorkspace: View {
                     && engine.accumulation?.hasSettled() == false
                 FrameCounter.shared.settledSamples =
                     engine.accumulation?.samples ?? 0
+                // **LIVE TIER C.** When the script asks for shadows and the
+                // camera has stopped, the settled tier refines by TRACING
+                // rather than by jittered raster. Dragging stays raster:
+                // §2 budgets 8.3 ms for an interactive frame and a traced
+                // sample does not fit in it.
+                if settling, TracedFigure.wanted(sceneState),
+                   let st = engine.scene,
+                   let acc = engine.accumulation,
+                   engine.prepareTracer(scene: sceneState, state: st) {
+                    if let tracer = engine.tracer {
+                        try? engine.renderer.drawTraced(
+                            into: drawable, tracer: tracer,
+                            camera: engine.camera, accumulation: acc,
+                            sampleIndex: acc.samples,
+                            background: SIMD3(g.r, g.g, g.b))
+                        FrameCounter.shared.tracedFrames += 1
+                        return
+                    }
+                }
                 try? engine.renderer.draw(
                     into: drawable, geometry: engine.geometry,
                     bonds: engine.bonds, ribbon: engine.ribbon,

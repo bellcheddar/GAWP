@@ -42,9 +42,13 @@ public final class RayTracedTierC {
     private var paletteBuffer: MTLBuffer?
     private var ribbonVertices: MTLBuffer?
     private var ribbonIndices: MTLBuffer?
-    /// Which geometry index the ribbon occupies, so the kernel can tell a
-    /// triangle hit on the ribbon from anything else in the structure.
-    private var ribbonGeometryIndex = 0
+    /// The per-type structures the instance structure is built over. Held
+    /// because they must stay resident while the kernel traces.
+    private var primitiveStructures: [MTLAccelerationStructure] = []
+    private var instanceBuffer: MTLBuffer?
+    /// Which instance each geometry became, or -1 when it is absent.
+    private var sphereInstance: Int32 = -1
+    private var ribbonInstance: Int32 = -1
     public private(set) var atomCount = 0
     /// Traced ribbon triangles, for the caller to report alongside atoms.
     public private(set) var ribbonTriangles = 0
@@ -191,18 +195,41 @@ public final class RayTracedTierC {
             bytes: rgb, length: 256 * MemoryLayout<SIMD4<Float>>.stride,
             options: .storageModeShared)
 
-        var descriptors: [MTLAccelerationStructureGeometryDescriptor] = []
+        // **METAL WILL NOT MIX GEOMETRY TYPES IN ONE PRIMITIVE STRUCTURE.**
+        //
+        // Both descriptors built, both sizes computed, and the build then
+        // sent `boundingBoxBuffer` to the TRIANGLE descriptor:
+        //
+        //   -[MTLAccelerationStructureTriangleGeometryDescriptor
+        //     boundingBoxBuffer]: unrecognized selector
+        //
+        // An uncaught NSException, so the app and the CLI both died outright
+        // with exit 134. It stayed hidden while cartoons were refused,
+        // because every traced figure was then spheres alone or ribbon
+        // alone; the first figure with a cartoon AND a sphere selection
+        // crashed — and a protein cartoon with its ligand drawn as spheres
+        // is one of the commonest figures anyone makes.
+        //
+        // So each geometry gets its OWN primitive structure and they are
+        // combined by an INSTANCE acceleration structure. One instance or
+        // two, always through the same path: a kernel that sometimes takes a
+        // primitive structure and sometimes an instance one would be two
+        // code paths through the tracer, and the one used less often is the
+        // one that breaks silently.
+        var primitives: [MTLAccelerationStructure] = []
+        sphereInstance = -1
+        ribbonInstance = -1
         if atomCount > 0 {
             let geometry = MTLAccelerationStructureBoundingBoxGeometryDescriptor()
             geometry.boundingBoxBuffer = boxBuffer
             geometry.boundingBoxCount = atomCount
             geometry.intersectionFunctionTableOffset = 0
-            descriptors.append(geometry)
+            guard let a = try buildPrimitive([geometry]) else {
+                throw RayTraceError.allocation
+            }
+            sphereInstance = Int32(primitives.count)
+            primitives.append(a)
         }
-        // THE RIBBON, as triangles. Triangle geometry needs no intersection
-        // function — Metal intersects it natively — so it carries no table
-        // offset and the sphere intersector stays at offset 0 whether or not
-        // the spheres are there.
         if let rib, let rv = rib.vertices, let ri = rib.indices {
             let tri = MTLAccelerationStructureTriangleGeometryDescriptor()
             tri.vertexBuffer = rv
@@ -211,32 +238,35 @@ public final class RayTracedTierC {
             tri.indexBuffer = ri
             tri.indexType = .uint32
             tri.triangleCount = rib.indexCount / 3
-            // **OPAQUE, STATED RATHER THAN DEFAULTED.**
-            //
-            // A non-opaque geometry makes the intersector call the function
-            // at its table offset, and offset 0 holds `sphereIntersection`,
-            // which is a BOUNDING-BOX function. Every triangle hit was
-            // handed to it and rejected, so the acceleration structure built
-            // with 19,200 triangles in it and the figure came out pure
-            // white — not one non-white pixel — while every count in the
-            // run reported success.
+            // OPAQUE, STATED. A non-opaque geometry makes the intersector
+            // call the function at its table offset, and offset 0 holds
+            // `sphereIntersection`, a BOUNDING-BOX function. Every triangle
+            // hit was handed to it and rejected, and the figure came out
+            // pure white with 19,200 triangles in the structure.
             tri.opaque = true
-            descriptors.append(tri)
+            guard let a = try buildPrimitive([tri]) else {
+                throw RayTraceError.allocation
+            }
+            ribbonInstance = Int32(primitives.count)
+            primitives.append(a)
             ribbonVertices = rv
             ribbonIndices = ri
         } else {
             ribbonVertices = nil
             ribbonIndices = nil
         }
-        // GEOMETRY INDEX, recorded for the shader. With no spheres the
-        // ribbon is geometry 0, not geometry 1, and a hardcoded 1 would read
-        // the sphere branch for every cartoon hit.
-        ribbonGeometryIndex = (atomCount > 0 && rib != nil) ? 1 : 0
+        guard !primitives.isEmpty else { structure = nil; return }
+        structure = try buildInstances(over: primitives)
+        self.primitiveStructures = primitives
+    }
 
-        let accelDesc = MTLPrimitiveAccelerationStructureDescriptor()
-        accelDesc.geometryDescriptors = descriptors
-
-        let sizes = device.accelerationStructureSizes(descriptor: accelDesc)
+    /// One primitive acceleration structure over geometry of ONE type.
+    private func buildPrimitive(
+        _ geometry: [MTLAccelerationStructureGeometryDescriptor]
+    ) throws -> MTLAccelerationStructure? {
+        let desc = MTLPrimitiveAccelerationStructureDescriptor()
+        desc.geometryDescriptors = geometry
+        let sizes = device.accelerationStructureSizes(descriptor: desc)
         guard let accel = device.makeAccelerationStructure(
                 size: sizes.accelerationStructureSize),
               let scratch = device.makeBuffer(
@@ -245,14 +275,63 @@ public final class RayTracedTierC {
               let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeAccelerationStructureCommandEncoder()
         else { throw RayTraceError.allocation }
-
-        enc.build(accelerationStructure: accel, descriptor: accelDesc,
+        enc.build(accelerationStructure: accel, descriptor: desc,
                   scratchBuffer: scratch, scratchBufferOffset: 0)
         enc.endEncoding()
         cmd.commit()
         cmd.waitUntilCompleted()
-        structure = accel
+        return accel
     }
+
+    /// The instance structure that holds them, with identity transforms.
+    private func buildInstances(over primitives: [MTLAccelerationStructure])
+        throws -> MTLAccelerationStructure {
+        var descriptors = [MTLAccelerationStructureInstanceDescriptor]()
+        for (i, _) in primitives.enumerated() {
+            var d = MTLAccelerationStructureInstanceDescriptor()
+            // Identity: the geometry is already in scene coordinates, and an
+            // instance transform here would move the traced figure away from
+            // the rasterised one it has to match.
+            d.transformationMatrix = MTLPackedFloat4x3(columns: (
+                MTLPackedFloat3Make(1, 0, 0),
+                MTLPackedFloat3Make(0, 1, 0),
+                MTLPackedFloat3Make(0, 0, 1),
+                MTLPackedFloat3Make(0, 0, 0)))
+            d.options = []
+            d.mask = 0xFF
+            d.accelerationStructureIndex = UInt32(i)
+            // The sphere intersection function is at table slot 0 and the
+            // triangles need none, so every instance reads offset 0.
+            d.intersectionFunctionTableOffset = 0
+            descriptors.append(d)
+        }
+        let stride = MemoryLayout<MTLAccelerationStructureInstanceDescriptor>.stride
+        guard let buf = device.makeBuffer(bytes: descriptors,
+                                          length: descriptors.count * stride,
+                                          options: .storageModeShared)
+        else { throw RayTraceError.allocation }
+        instanceBuffer = buf
+        let desc = MTLInstanceAccelerationStructureDescriptor()
+        desc.instancedAccelerationStructures = primitives
+        desc.instanceCount = primitives.count
+        desc.instanceDescriptorBuffer = buf
+        let sizes = device.accelerationStructureSizes(descriptor: desc)
+        guard let accel = device.makeAccelerationStructure(
+                size: sizes.accelerationStructureSize),
+              let scratch = device.makeBuffer(
+                length: max(sizes.buildScratchBufferSize, 1),
+                options: .storageModePrivate),
+              let cmd = queue.makeCommandBuffer(),
+              let enc = cmd.makeAccelerationStructureCommandEncoder()
+        else { throw RayTraceError.allocation }
+        enc.build(accelerationStructure: accel, descriptor: desc,
+                  scratchBuffer: scratch, scratchBufferOffset: 0)
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+        return accel
+    }
+
 
     /// Traces one sample into `target`.
     ///
@@ -311,7 +390,9 @@ public final class RayTracedTierC {
         // is set to -1 so the kernel never takes the triangle branch.
         enc.setBuffer(ribbonVertices ?? spheres, offset: 0, index: 7)
         enc.setBuffer(ribbonIndices ?? spheres, offset: 0, index: 8)
-        var ribGeom = Int32(ribbonVertices == nil ? -1 : ribbonGeometryIndex)
+        // WHICH INSTANCE IS THE RIBBON, so the kernel can tell a triangle
+        // hit from a sphere hit. -1 when there is no ribbon at all.
+        var ribGeom = ribbonInstance
         enc.setBytes(&ribGeom, length: MemoryLayout<Int32>.stride, index: 9)
         if let ribbonVertices { enc.useResource(ribbonVertices, usage: .read) }
         if let ribbonIndices { enc.useResource(ribbonIndices, usage: .read) }
@@ -319,6 +400,9 @@ public final class RayTracedTierC {
         enc.setIntersectionFunctionTable(functionTable, bufferIndex: 4)
         // The acceleration structure must be resident for the intersector.
         enc.useResource(structure, usage: .read)
+        // The instance structure REFERENCES the per-type ones; they have to
+        // be resident as well or the intersector reads freed memory.
+        for p in primitiveStructures { enc.useResource(p, usage: .read) }
         // Resident for the intersection function as well as the kernel.
         enc.useResource(spheres, usage: .read)
 
@@ -356,7 +440,7 @@ public final class RayTracedTierC {
     // atom's bounding box. This is §1's "one geometry, two renderers": no
     // tessellation, so the silhouette is exact at any zoom and the traced
     // image matches the impostor image it was approved from.
-    [[intersection(bounding_box)]]
+    [[intersection(bounding_box, instancing)]]
     BoundingBoxResult sphereIntersection(
             float3 origin [[origin]],
             float3 direction [[direction]],
@@ -405,8 +489,8 @@ public final class RayTracedTierC {
                       device const float4 *spheres [[buffer(0)]],
                       device const uchar *colours [[buffer(1)]],
                       constant Uniforms &u [[buffer(2)]],
-                      acceleration_structure<> accel [[buffer(3)]],
-                      intersection_function_table<> table [[buffer(4)]],
+                      instance_acceleration_structure accel [[buffer(3)]],
+                      intersection_function_table<instancing> table [[buffer(4)]],
                       constant bool &writeGuides [[buffer(5)]],
                       device const float4 *palette [[buffer(6)]],
                       device const float4 *ribVerts [[buffer(7)]],
@@ -434,7 +518,12 @@ public final class RayTracedTierC {
         // (atoms) AND triangles (the ribbon); assuming either one makes the
         // other invisible, which is a silent wrong figure rather than an
         // error — the exact substitution R2 forbids.
-        intersector<> isect;
+        // INSTANCING, because the structure is now an instance one holding
+        // a bounding-box primitive structure and a triangle primitive
+        // structure. Metal refuses to put both geometry types in a single
+        // primitive structure, which it reports by sending a bounding-box
+        // selector to the triangle descriptor and crashing the process.
+        intersector<instancing> isect;
 
         float3 radiance = float3(0.0);
         float3 throughput = float3(1.0);
@@ -459,7 +548,8 @@ public final class RayTracedTierC {
             float3 n;
             uint idx;
             if (hit.type == intersection_type::triangle
-                && ribGeometry >= 0 && int(hit.geometry_id) == ribGeometry) {
+                && ribGeometry >= 0
+                && int(hit.instance_id) == ribGeometry) {
                 // THE RIBBON. Its vertices are eight floats — xyz, palette
                 // index, then the normal and the selection flag — so one
                 // vertex is two float4s.

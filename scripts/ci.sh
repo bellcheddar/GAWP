@@ -114,9 +114,29 @@ echo "── test  ──"
 testrc=${PIPESTATUS[0]}
 [ "$testrc" -eq 0 ] || exit "$testrc"
 
-actual=$(sed 's/\x1b\[[0-9;]*m//g' /tmp/gawp-ci-test.log \
-         | grep -oE "[0-9]+ tests passed across" \
-         | awk '{s+=$1} END {print s+0}')
+# **`grep` TREATED THE LOG AS BINARY AND MATCHED NOTHING.**
+#
+# The runner's progress display writes carriage returns and cursor codes, so
+# the log carries non-printable bytes — 1,044 of them in the run that found
+# this. Without `-a`, grep decides the file is binary and prints nothing at
+# all, so `actual` came out 0 while the very next line of CI's own output
+# read "1404 tests passed across 8 bundles". The guard then failed, which is
+# exactly what it was rewritten to do rather than die silently; the count it
+# was given was simply wrong.
+#
+# AND THE SUM WAS WRONG TOO. A redraw can leave an earlier total in the
+# stream, so the same log held 1404 and 1336 and `awk '{s+=$1}'` would have
+# reported 2740 — a number larger than the suite, which no check would have
+# questioned because every check here asks whether the count is big enough.
+# `test-fast.sh` prints ONE total line, so the LAST one is the answer.
+actual=$(cat /tmp/gawp-test-total 2>/dev/null || true)
+case "$actual" in
+  ''|*[!0-9]*)
+    echo "error: the test run did not state a total in /tmp/gawp-test-total" >&2
+    echo "       got: '$actual'. Every check below reads this number, and a" >&2
+    echo "       check fed a wrong count is worse than no check at all." >&2
+    exit 1 ;;
+esac
 echo "      $actual tests ran"
 
 # README: "Over 1,100 tests green" — a floor, so the real count must clear it.
@@ -748,21 +768,21 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
             build/GAWP.app/Contents/Info.plist)
   shot="$HOME/Library/Containers/$shot_id/Data/gawp-ci-shot.png"
   rm -f "$shot"
-  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --screenshot "$shot" dark 1440x900 > /tmp/gawp-ci-shot.log 2>&1 || true
   ./scripts/shot-check.sh "$shot" 2880x1800 || {
     echo "the chrome render did not produce a store-sized PNG. Its output:" >&2
     cat /tmp/gawp-ci-shot.log >&2
     exit 1; }
   # REFUSES A BAD SIZE rather than rendering something unusable.
-  if timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+  if timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
        --screenshot "$shot" dark 1440 >/dev/null 2>&1; then
     echo "--screenshot accepted '1440' as a size" >&2; exit 1
   fi
   echo "shot      a malformed size is refused"
 
   echo "── frames ──"
-  frame_check frames ./build/GAWP.app/Contents/MacOS/GAWP \
+  frame_check frames ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --open 1ubq --frametest 3
   # FROM A DIFFERENT DIRECTORY, because the app resolved fixtures against the
   # working directory and so loaded nothing unless launched from the project
@@ -773,17 +793,18 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # fixture reaches. 500k rather than 2M so CI stays quick — the 2M figure is
   # in BENCHMARKS.md and is reproduced with --stress 2000000.
   echo "── budget ──"
-  frame_check budget ./build/GAWP.app/Contents/MacOS/GAWP \
+  frame_check budget ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --stress 500000 --frametest 3
   # TASK 4.1's acceptance: "surface visible during drag". A raymarched surface
   # must hold the frame budget where a meshed one cannot — rebuilding the mesh
   # for ubiquitin takes 0.44 s, which is two frames per second.
   echo "── surface ──"
-  frame_check surface ./build/GAWP.app/Contents/MacOS/GAWP \
+  frame_check surface ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --open 1ubq --surface --frametest 3
   echo "── frames (outside the checkout) ──"
   ( cd / && frame_check outside \
-      "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" --open 1ubq \
+      "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \
+      -ApplePersistenceIgnoreState YES --open 1ubq \
       --frametest 2 )
   # THE APP AND THE CLI MUST OPEN A FILE THE SAME WAY.
   #
@@ -796,7 +817,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # Checked on the DUPLEX, because `the protein` selects nothing in B-DNA and
   # a default naming the wrong polymer is the failure that hides best.
   echo "── app defaults ──"
-  timeout 60 ./build/GAWP.app/Contents/MacOS/GAWP --open 1bna --frametest 2 \
+  timeout 60 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES --open 1bna --frametest 2 \
     > /tmp/gawp-ci-appdef.log 2>&1 || true
   for want in "show the nucleic acid as cartoon" \
               "colour the nucleic acid by chain"; do
@@ -815,7 +836,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # a file type is a promise to the operating system, made in the bundle and
   # broken in the handler.
   echo "── app scripts ──"
-  timeout 60 ./build/GAWP.app/Contents/MacOS/GAWP --open demo --frametest 2 \
+  timeout 60 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES --open demo --frametest 2 \
     > /tmp/gawp-ci-appscript.log 2>&1 || true
   grep -qE "^script    demo\.gawp · [0-9]+ statements" \
     /tmp/gawp-ci-appscript.log || {
@@ -959,6 +980,27 @@ if len(seen) < 8:
 print("shadows   cartoon traced, %d distinct colours in the figure" % len(seen))
 PYEOF
 echo "shadows   traced from the script; a cartoon traces, a surface is refused"
+# A CARTOON AND SPHERES IN ONE FIGURE. This crashed both binaries outright
+# -- exit 134, uncaught NSException -- because Metal will not hold triangle
+# and bounding-box geometry in one primitive acceleration structure, and
+# reports it by sending `boundingBoxBuffer` to the triangle descriptor. It
+# shipped in 1.2 (6). One primitive structure per geometry type under an
+# instance structure fixes it; this is the figure that found it.
+cat > /tmp/gawp-ci-mixed.gawp <<'SCRIPT'
+load "fixtures/cif/1ubq.cif"
+hide water
+show the protein as cartoon with shadows
+show residue 48 of chain A as spheres
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-mixed.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-mixed.png \
+  > /tmp/gawp-ci-mixed.log 2>&1 \
+  || { echo "a cartoon with a sphere selection could not be traced"; \
+       tail -3 /tmp/gawp-ci-mixed.log; exit 1; }
+grep -q "atoms and .* ribbon triangles traced" /tmp/gawp-ci-mixed.log || {
+  echo "the mixed figure did not trace BOTH geometries"
+  grep -E "^tier C" /tmp/gawp-ci-mixed.log; exit 1; }
+echo "shadows   a cartoon and spheres trace together"
 # A SURFACE IS STILL REFUSED, WITH THE REASON. Tier C has no triangles for
 # one, and tracing the atoms underneath would be exactly the substitution
 # the cartoon refusal used to prevent.
