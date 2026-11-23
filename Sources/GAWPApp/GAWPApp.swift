@@ -1408,9 +1408,9 @@ struct ShellView: View {
     /// the identical line in `gawp-cli` fetched it from RCSB — the connectors,
     /// the cache, the ledger and the policy have all existed since Phase 1,
     /// reachable from one of the two binaries.
-    private func loadStructure(named accession: String) {
+    private func loadStructure(named accession: String, as given: String? = nil) {
         if let url = Self.locate(accession) {
-            loadStructure(at: url, failing: accession)
+            loadStructure(at: url, failing: accession, as: given)
             return
         }
         // SHAPE FIRST, BECAUSE IT COSTS NOTHING. A request for `hello` is
@@ -1494,7 +1494,8 @@ struct ShellView: View {
     /// user-chosen file only inside that scope, and the entitlement alone is
     /// not enough: without it this reads nothing and reports a corrupt file,
     /// which is the wrong diagnosis for a permissions problem.
-    private func loadStructure(at url: URL, failing name: String? = nil) {
+    private func loadStructure(at url: URL, failing name: String? = nil,
+                               as given: String? = nil) {
         let label = name ?? url.lastPathComponent
         // **`load "x.dcd"` AND OPENING x.dcd MUST MEAN THE SAME THING.**
         //
@@ -1514,8 +1515,12 @@ struct ShellView: View {
             note("\(label) could not be read.")
             return
         }
-        adopt(structure, named: url.deletingPathExtension()
-                                  .lastPathComponent.uppercased())
+        // THE NAME THE USER GAVE IT, when they gave one. `load mutant.cif
+        // as the mutant` means every later line says `the mutant`, and
+        // adopting it as "MUTANT" instead left those lines referring to
+        // something the session had never heard of.
+        adopt(structure, named: given ?? url.deletingPathExtension()
+                                            .lastPathComponent.uppercased())
     }
 
     /// Everything that has to happen once a structure exists, from wherever
@@ -2564,14 +2569,36 @@ struct ShellView: View {
         // state that nothing ever assigned. Every surface built today rendered
         // empty because nothing could populate them, which is the gap that made
         // the other five moot.
-        for line in echo.lines where line.hasPrefix("load ") {
-            // A QUOTED PATH IS STILL A PATH. `load "/Users/…/x.cif"`
-            // canonicalises with its quotes, and `locate` would then look for
-            // a file whose name begins with one.
-            let accession = line.dropFirst(5)
-                .trimmingCharacters(in: .whitespaces)
+        for line in echo.lines {
+            // **PARSED, NOT SLICED.**
+            //
+            // This read `line.dropFirst(5)` and trimmed quotes off the ENDS,
+            // which works for `load 1ubq` and for `load "/path/x.cif"` and
+            // fails for `load "/path/x.cif" as the mutant`: the trailing
+            // quote is no longer at the end, so the "accession" came out as
+            //
+            //     /path/x.cif" as the mutant
+            //
+            // quote and all. **`load <file> as <name>` therefore never
+            // worked in the app** -- the file was not found, no name was
+            // bound, and a later `align the mutant to wild type` answered
+            // "the mutant was never loaded". `gawp-cli` runs the same script
+            // correctly, because it reads the parsed statement rather than
+            // the rendered text.
+            //
+            // The parser already knows which part is the path and which is
+            // the name. Asking it is both shorter and right.
+            guard let st = try? Canon.parse(line), st.verb == .load else {
+                continue
+            }
+            let target = (st.object?.text ?? "")
                 .trimmingCharacters(in: CharacterSet(charactersIn: "\""))
-            loadStructure(named: accession)
+            guard !target.isEmpty else { continue }
+            // `load x.cif as the mutant` -- the name the user chose, which is
+            // what every later statement refers to.
+            let given = st.modifiers
+                .first { $0.kind == .asName }?.operands.first
+            loadStructure(named: target, as: given)
         }
 
         applyStyleSheets(echo)

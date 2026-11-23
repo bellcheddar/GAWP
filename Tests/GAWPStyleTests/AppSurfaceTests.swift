@@ -618,8 +618,22 @@ struct StructureLoadingTests {
                 "no load path at all")
         // It runs from the COMMAND LAYER, not from a file menu: §1's invariant
         // allows no route that does not write a script line.
-        #expect(src.contains("line.hasPrefix(\"load \")"),
-                "loading does not go through a script statement")
+        //
+        // **THIS PINNED `line.hasPrefix("load ")` AND THAT WAS THE BUG.**
+        // The app sliced the rendered line -- `dropFirst(5)` then trimming
+        // quotes off the ends -- which works for `load 1ubq` and fails for
+        // `load "/path/x.cif" as the mutant`, because the trailing quote is
+        // no longer at the end: the path came out as `/path/x.cif" as the
+        // mutant`, nothing loaded, and no name was bound. The test asserted
+        // the SHAPE of the mistake, so it passed throughout.
+        //
+        // It now asserts the PROPERTY §1 actually cares about -- that
+        // loading reads a parsed `load` statement -- rather than one
+        // implementation of it.
+        #expect(src.contains("st.verb == .load"),
+                "loading does not go through a parsed script statement")
+        #expect(src.contains("kind == .asName"),
+                "a load cannot name its structure")
     }
 
     /// AND THE FILE ROUTES OBEY IT TOO.
