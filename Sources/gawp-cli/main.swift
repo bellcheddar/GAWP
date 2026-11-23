@@ -49,7 +49,8 @@ func flagValue(_ name: String) -> String? {
 // says so.
 let knownFlags: Set<String> = [
     "--air-gap", "--all", "--ao", "--backbone", "--bench", "--bounces",
-    "--check", "--comment", "--denoise", "--dpi", "--draft", "--dry-run",
+    "--check", "--cli", "--comment", "--denoise", "--dpi", "--draft",
+    "--dry-run",
     "--endpoint", "--export", "--fix", "--force", "--frametest",
     "--grid", "--ground", "--help", "--json", "--lighting", "--limit",
     "--simulate",
@@ -145,6 +146,7 @@ func usage() -> Never {
       cif <file.cif|.bcif>     parse a structure and report what was read
       fetch <src> <accession>  fetch through the audited path (--air-gap, --out)
       plan "<request>"         plan a multi-step figure (needs the planner model)
+      translate "<English>"    freeform English to a canonical statement, run nothing
       select <file> <phrase>   resolve a selection against a structure
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
