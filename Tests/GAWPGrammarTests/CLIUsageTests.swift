@@ -76,6 +76,82 @@ struct FlagCheckTests {
     /// reproduce the figure and cannot.
     ///
     /// Found by passing deliberate typos, not by reading code.
+    /// **AND THE CONVERSE, WHICH WAS MISSING AND IS THE SAME DEFECT.**
+    ///
+    /// The test below checks every flag the source READS is allowlisted, so
+    /// a flag the code looks for cannot be refused as unknown. Nothing
+    /// checked the other direction: a flag in the allowlist that NOTHING
+    /// reads is accepted, has its value stripped from the arguments, and is
+    /// then silently discarded.
+    ///
+    /// Thirteen of forty-six were in that state — `--width`, `--quiet`,
+    /// `--seed`, `--json` and the rest. `gawp-cli run … --width 600` and
+    /// `--width 1400` both wrote 1500x1125. None was advertised in `--help`,
+    /// none was read anywhere, and none was passed by any script or test in
+    /// this repository: names left in a list.
+    ///
+    /// **AN UNKNOWN FLAG IS ALREADY REFUSED, WITH AN EXIT CODE AND NO
+    /// OUTPUT FILE.** Being on the allowlist is the only thing that turned
+    /// that refusal into silence, which is this suite's own stated worst
+    /// case: "the user states a parameter, the tool appears to comply, and
+    /// the difference is invisible until someone tries to reproduce the
+    /// figure and cannot". Removing them restores the refusal; `--width`
+    /// now exits 2 and writes nothing.
+    @Test("every flag in the allowlist is read by the source")
+    func sourceReadsEveryAllowlistedFlag() throws {
+        let src = try CLIUsageTests.main()
+
+        // The two declaration lists themselves, removed before scanning —
+        // otherwise every flag "appears" in the source by being declared.
+        var body = src
+        for list in ["let knownFlags: Set<String> = [",
+                     "let valueFlags: Set<String> = ["] {
+            guard let start = body.range(of: list),
+                  let end = body.range(of: "]", range: start.upperBound..<body.endIndex)
+            else { continue }
+            body.removeSubrange(start.lowerBound..<end.upperBound)
+        }
+
+        // **THE WHOLE CLI TARGET, NOT ONE FILE.** My first version scanned
+        // `main.swift` alone and reported `--simulate` and `--trace` as
+        // unread; both are read in `ExecuteScript.swift`. A check that
+        // cannot see half the target reports the half it cannot see.
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/gawp-cli")
+        var elsewhere = ""
+        for file in (try? FileManager.default
+            .contentsOfDirectory(atPath: root.path)) ?? []
+        where file.hasSuffix(".swift") && file != "main.swift" {
+            elsewhere += (try? String(
+                contentsOf: root.appendingPathComponent(file),
+                encoding: .utf8)) ?? ""
+        }
+
+        var unread: [String] = []
+        for flag in knownFlagsDeclared(in: src)
+        where !body.contains("\"\(flag)\"")
+            && !elsewhere.contains("\"\(flag)\"") {
+            unread.append(flag)
+        }
+        #expect(unread.isEmpty,
+                "allowlisted and never read, so they are accepted and discarded: \(unread.sorted())")
+    }
+
+    /// The allowlist as the source declares it.
+    func knownFlagsDeclared(in src: String) -> [String] {
+        guard let start = src.range(of: "let knownFlags: Set<String> = ["),
+              let end = src.range(of: "]", range: start.upperBound..<src.endIndex)
+        else { return [] }
+        let list = src[start.upperBound..<end.lowerBound]
+        return list.split(separator: ",").compactMap { piece in
+            let t = piece.trimmingCharacters(
+                in: CharacterSet(charactersIn: " \n\t\""))
+            return t.hasPrefix("--") ? t : nil
+        }
+    }
+
     @Test("every flag the source reads is in the allowlist")
     func allowlistCoversTheSource() throws {
         let src = try CLIUsageTests.main()

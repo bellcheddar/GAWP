@@ -48,18 +48,11 @@ func flagValue(_ name: String) -> String? {
 // colour-blind reader sees it: a CHECK, never the figure, and the export line
 // says so.
 let knownFlags: Set<String> = [
-    "--air-gap", "--all", "--ao", "--backbone", "--bench", "--bounces",
-    "--check", "--cli", "--comment", "--denoise", "--dpi", "--draft",
-    "--dry-run",
-    "--endpoint", "--export", "--fix", "--force", "--frametest",
-    "--grid", "--ground", "--help", "--json", "--lighting", "--limit",
-    "--simulate",
-    "--material", "--max-findings", "--model", "--offline", "--open",
-    "--out", "--outliers", "--preset", "--print", "--probe", "--quiet",
-    "--report", "--resolution", "--sample", "--samples", "--seed",
-    "--sigma",
-    "--trace", "--verbose", "--version", "--width",
-]
+    "--air-gap", "--all", "--ao", "--backbone", "--bounces",
+    "--check", "--cli", "--denoise", "--dpi", "--dry-run",
+    "--endpoint", "--export", "--grid", "--ground", "--help", "--lighting", "--simulate",
+    "--material", "--model", "--offline", "--out", "--outliers", "--preset", "--print", "--report", "--resolution", "--sample", "--samples", "--sigma",
+    "--trace", "--version", ]
 
 /// Flags that take a VALUE, as opposed to the boolean ones.
 ///
@@ -72,12 +65,9 @@ let knownFlags: Set<String> = [
 /// The symptom was a figure that did not appear where it was asked for and
 /// three junk files named after lighting presets. Nothing errored.
 let valueFlags: Set<String> = [
-    "--ao", "--bounces", "--comment", "--dpi", "--endpoint", "--export",
-    "--frametest", "--grid", "--ground", "--lighting", "--limit",
-    "--material", "--max-findings", "--model", "--out", "--preset",
-    "--probe", "--resolution", "--sample", "--samples", "--seed",
-    "--sigma", "--width",
-]
+    "--ao", "--bounces", "--dpi", "--endpoint", "--export",
+    "--grid", "--ground", "--lighting", "--material", "--model", "--out", "--preset",
+    "--resolution", "--sample", "--samples", "--sigma", ]
 
 /// The positional arguments, with flags AND their values removed.
 ///
