@@ -129,7 +129,26 @@ func checkFlags() {
     exit(2)
 }
 
-func usage() -> Never {
+/// Why the usage text is being printed, which decides the exit code.
+///
+/// **ONE FUNCTION WAS SERVING THREE CASES WITH ONE EXIT CODE, and two of
+/// them were wrong.** `exit(args.isEmpty ? 1 : 0)` gave 0 to every
+/// invocation that had a command word — including `gawp-cli nosuchcommand`
+/// and `gawp-cli compare a b` with an argument missing. A typo'd command
+/// REPORTED SUCCESS, so no script calling this tool could detect misuse:
+///
+///     gawp-cli nosuchthing && echo "ok"      → ok
+///
+/// The 0 was deliberate for `--help`, which is not an error. It was never
+/// meant for the other two, and they shared the function.
+enum UsageReason {
+    /// `gawp-cli <cmd> --help` — a successful request for help.
+    case helpRequested
+    /// A command that does not exist, or one missing its arguments.
+    case misuse
+}
+
+func usage(_ why: UsageReason = .misuse) -> Never {
     print("""
     gawp-cli — GAWP spec \(GAWPGrammar.specVersion)
 
@@ -184,10 +203,16 @@ func usage() -> Never {
       viability               the G3 viability line, measured
       --version
     """)
-    exit(args.isEmpty ? 1 : 0)
+    // 2 for misuse, which is the convention and what a shell script tests.
+    // 0 only when help was asked for.
+    exit(why == .helpRequested ? 0 : 2)
 }
 
 guard let cmd = args.first else { usage() }
+// `gawp-cli --help` with no subcommand is a help request too, not a misuse:
+// it is the first thing anyone types, and answering it with exit 2 tells a
+// script the tool failed.
+if cmd == "--help" || cmd == "-h" { usage(.helpRequested) }
 let rest = Array(args.dropFirst())
 
 // Before anything runs: a misspelled flag must not become a silent default.
@@ -211,12 +236,14 @@ checkFlags()
 // Handled here rather than in twenty-nine places, because nineteen of them
 // would have stayed missing.
 if rest.contains("--help") {
-    // `usage()` is `-> Never` and ends `exit(args.isEmpty ? 1 : 0)`, so it
-    // exits 0 here — a help request is not an error, and an empty command
-    // line still exits 1. My `exit(0)` after this call was unreachable and
+    // `usage(_:)` is `-> Never` and decides its own exit code: 0 for a help
+    // request, 2 for misuse. It used to end `exit(args.isEmpty ? 1 : 0)`,
+    // which gave 0 to every invocation carrying a command word -- including
+    // an unknown command and one missing its arguments. My `exit(0)` after
+    // this call was unreachable and
     // the compiler said so; removing it leaves the exit code decided in one
     // place rather than two that could disagree.
-    usage()
+    usage(.helpRequested)
 }
 
 do {

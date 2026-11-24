@@ -177,3 +177,67 @@ struct RunHonestyTests {
                 "the override is reported without saying which wins or why")
     }
 }
+
+/// **A MISSPELLED COMMAND REPORTED SUCCESS.**
+///
+/// `usage()` ended `exit(args.isEmpty ? 1 : 0)`, so every invocation that
+/// carried a command word exited 0 -- including a command that does not
+/// exist and one missing its arguments:
+///
+///     gawp-cli nosuchthing && echo "ok"      → ok
+///     gawp-cli compare a b                   → usage, exit 0
+///
+/// No script calling this tool could detect misuse. The 0 was deliberate for
+/// `--help`, which is not an error, and the other two cases shared the
+/// function.
+///
+/// Found by running all 44 documented commands and reading their exit codes,
+/// which nothing had done.
+@Suite("misuse is distinguishable from help")
+struct UsageExitCodeTests {
+
+    /// **CODE ONLY, NOT COMMENTS.** The fix's own comment records the
+    /// expression it replaced, because showing the old line is how the next
+    /// reader understands it -- and a plain `contains` flagged that comment
+    /// as the defect. The THIRD time this session a guard tripped on its own
+    /// documentation; the discriminator is always the same.
+    static func source() throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let raw = try String(
+            contentsOf: root.appendingPathComponent("Sources/gawp-cli/main.swift"),
+            encoding: .utf8)
+        return raw.components(separatedBy: "\n").filter {
+            let t = $0.trimmingCharacters(in: .whitespaces)
+            return !t.hasPrefix("//") && !t.hasPrefix("///")
+        }.joined(separator: "\n")
+    }
+
+    /// Asserted by source because the binary is not importable, and the
+    /// behaviour is a single expression.
+    @Test("usage decides its exit code from why it was called")
+    func exitCodeDependsOnReason() throws {
+        let src = try Self.source()
+        #expect(!src.contains("exit(args.isEmpty ? 1 : 0)"),
+                "usage still exits 0 for a command word, so misuse reports success")
+        #expect(src.contains("exit(why == .helpRequested ? 0 : 2)"),
+                "usage no longer distinguishes a help request from misuse")
+    }
+
+    @Test("the help path asks for help and the dispatch default does not")
+    func callSites() throws {
+        let src = try Self.source()
+        #expect(src.contains("usage(.helpRequested)"),
+                "no call site asks for help, so --help would exit 2")
+        // The dispatch's `default:` is misuse, and takes the default
+        // argument rather than naming it.
+        guard let d = src.range(of: "    default:\n        usage()",
+                                options: .regularExpression) else {
+            Issue.record("the dispatch default no longer calls usage()")
+            return
+        }
+        #expect(!src[d].contains("helpRequested"),
+                "an unknown command is being treated as a help request")
+    }
+}
