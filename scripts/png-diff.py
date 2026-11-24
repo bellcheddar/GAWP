@@ -15,6 +15,29 @@ edge-sampling difference moves a sliver of it.
 
 Prints the fraction of pixels that differ by more than `--tolerance` per
 channel, and exits 1 when that exceeds `--allow`.
+
+**THIS IS A DIAGNOSTIC, NOT A GATE, AND IT IS DELIBERATELY WIRED TO
+NOTHING.** Twice now I have found it unreferenced, assumed that was the
+"built but not wired" defect this project is full of, and spent an hour
+rediscovering why it is not:
+
+  * **App against CLI.** They do not draw the same KIND of artifact. The
+    CLI's export composes a figure -- legend, scale bar, journal column --
+    and the app writes the viewport render. Same molecule, same colours,
+    **18% of pixels differ**, and the number is reproducible: it is recorded
+    at `Sources/gawp-cli/ExecuteScript.swift:884` from the first time, and I
+    measured 18.13% the second. `ScriptReport`'s geometry line is the
+    comparison that means something there, which is why parity uses it.
+  * **A figure against its own regeneration.** `scripts/ci.sh` already
+    compares those, by decompressing IDAT and requiring the bytes to be
+    IDENTICAL. An exact match is strictly stronger than a tolerance, so a
+    tolerance here would only weaken it.
+
+What it is good for is the investigation itself: when two figures ought to
+match and do not, this says HOW MUCH of the frame moved, which separates a
+style that failed to apply (a large fraction) from anti-aliasing on a curved
+edge (a sliver). Reach for it then. Do not wire it into CI expecting it to
+earn its place; it already has one.
 """
 import sys
 import zlib

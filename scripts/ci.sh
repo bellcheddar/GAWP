@@ -1527,6 +1527,31 @@ oneN=$(sed -n 's/^surface .*triangles, \([0-9]*\) colours.*/\1/p' \
   echo "colour must be one colour."; exit 1; }
 echo "surface   by chain $chainN, by hydrophobicity $hydroN, in pale blue $oneN"
 
+echo "── fixtures reproduce from their generators ──"
+#
+# **A DERIVED FIXTURE IS ONLY AS GOOD AS THE CLAIM THAT IT IS DERIVED.**
+#
+# `fixtures/pdb/1ubq.pdb` exists to be checked against the mmCIF of the same
+# entry -- that is the whole reason `PDBReaderTests` can assert coordinates,
+# B-factors and elements rather than my expectations of them. If the
+# generator and the committed file ever drift, those tests go on passing
+# while testing a file nothing produced any more.
+#
+# Nothing checked this. Both generators happened to reproduce their output
+# exactly when I tried it by hand, which is the moment to make it a stage
+# rather than a coincidence.
+for gen in make-pdb-fixture make-predicted-fixture; do
+  before=$(find fixtures -newer scripts/$gen.py -prune -o -type f -print0 2>/dev/null | xargs -0 shasum -a 256 2>/dev/null | shasum -a 256)
+  python3 "scripts/$gen.py" > /dev/null || { echo "$gen.py failed"; exit 1; }
+  if ! git diff --quiet -- fixtures/; then
+    echo "error: scripts/$gen.py no longer reproduces its committed fixture" >&2
+    git diff --stat -- fixtures/ >&2
+    git checkout -- fixtures/ 2>/dev/null
+    exit 1
+  fi
+  echo "  $gen.py reproduces its fixture exactly"
+done
+
 echo "── regenerate ──"
 cat > /tmp/gawp-ci-prov.gawp <<'SCRIPT'
 load 1ubq
