@@ -345,7 +345,7 @@ one did.
 > script, not the prose about the script. Both counts are now checked in
 > `ci.sh` against the audits' own output.
 
-Three of those twenty check task 4.10 separately, because its acceptance is
+Three of those checks cover task 4.10 separately, because its acceptance is
 *"hover highlights; click selects; drag selects"* — three **gestures**, which
 no script can perform. The audit checks that all three are wired and says so;
 the behaviour is covered by `RibbonGestureTests`. Stated rather than faked with
