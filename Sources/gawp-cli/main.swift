@@ -88,9 +88,58 @@ func positionals(_ args: [String]) -> [String] {
     return out
 }
 
+/// Which flags each subcommand actually honours.
+///
+/// **THE ALLOWLIST IS GLOBAL AND THE IMPLEMENTATIONS ARE PER-COMMAND**,
+/// which is how `--dpi`, `--ground`, `--material` and eight others came to
+/// be accepted by `run` and silently dropped. Each was written for one
+/// subcommand, added to the global list so that subcommand would accept it,
+/// and thereby made silent everywhere else:
+///
+///     gawp-cli run fig.gawp --export slide --ao 0.9    identical figure
+///     gawp-cli run fig.gawp --export slide --sample 8  identical figure
+///
+/// Eight more refusals would have fixed those eight. This fixes the shape:
+/// a command refuses a flag it does not read, so the NEXT flag written for
+/// one subcommand cannot be silent in the others.
+///
+/// A command absent from this table accepts anything in `knownFlags`, which
+/// is the old behaviour and the honest default for the ones not yet
+/// audited — a wrong entry here would refuse a flag that works, which is
+/// worse than the silence it replaces.
+let commandFlags: [String: Set<String>] = [
+    // The figure path. `--ground` and `--material` are listed because `run`
+    // REFUSES them by name with an explanation, which is more useful than
+    // "unknown flag", and it can only do that if they reach it.
+    "run": ["--export", "--out", "--samples", "--dpi", "--lighting",
+            "--report", "--trace", "--simulate", "--ground", "--material",
+            "--air-gap", "--offline", "--print", "--check", "--dry-run"],
+]
+
 /// Refuses an unrecognised `--flag` rather than ignoring it.
 @MainActor
-func checkFlags() {
+func checkFlags(command: String? = nil) {
+    // A flag this BUILD does not know at all, and then a flag this COMMAND
+    // does not read. The two messages differ because the remedies differ:
+    // one is a typo, the other is the right flag on the wrong subcommand.
+    // **`--help` AND `--version` BELONG TO EVERY COMMAND.** The first
+    // version of this check left them out and `gawp-cli run --help` exited
+    // 2 — caught immediately by `HelpAndErrorTests`, which asserts all
+    // twenty-five subcommands answer `--help` with status 0. A usage check
+    // that refuses the request for usage is the worst possible one.
+    let universal: Set<String> = ["--help", "--version"]
+    if let command, let accepted = commandFlags[command] {
+        let misplaced = CommandLine.arguments.dropFirst().filter {
+            $0.hasPrefix("--") && knownFlags.contains($0)
+                && !accepted.contains($0) && !universal.contains($0)
+        }
+        for flag in misplaced {
+            print("\(flag) is not read by `\(command)`, so it would have no "
+                  + "effect. It belongs to another subcommand; `gawp-cli "
+                  + "--help` lists them.", to: &stdErr)
+        }
+        if !misplaced.isEmpty { exit(2) }
+    }
     let unknown = CommandLine.arguments.dropFirst().filter {
         $0.hasPrefix("--") && !knownFlags.contains($0)
     }
@@ -205,8 +254,9 @@ guard let cmd = args.first else { usage() }
 if cmd == "--help" || cmd == "-h" { usage(.helpRequested) }
 let rest = Array(args.dropFirst())
 
-// Before anything runs: a misspelled flag must not become a silent default.
-checkFlags()
+// Before anything runs: a misspelled flag must not become a silent default,
+// and a flag the chosen subcommand does not read must not become one either.
+checkFlags(command: cmd)
 
 // `--help` ON ANY SUBCOMMAND, HANDLED ONCE.
 //
@@ -405,6 +455,31 @@ do {
             // keeps the figure reproducible, so refusing is the honest
             // answer until the language gains one.
             figure.background = "white"
+            // **`--material` IS REFUSED TOO, FOR THE OPPOSITE REASON.**
+            //
+            // It has the same per-command gap — `--material clay` and
+            // `--material metal` produce BYTE-IDENTICAL figures from `run`,
+            // because only `raymarch` reads it. But where `--ground` has no
+            // spelling in the language, this one does: the material is a
+            // decoration on a `show`, so `show the protein as cartoon in
+            // waxy deep blue` sets it and `in metallic deep blue` sets the
+            // other, with specular 0.25 and 0.90 respectively.
+            //
+            // So the figure can carry its own material and stay
+            // reproducible, and the flag is not needed here — it is needed
+            // on `raymarch`, which renders without a script. Naming the
+            // sentence form in the refusal is the point: a user who typed
+            // the flag wants the material, and the message should leave them
+            // able to get it.
+            if flagValue("--material") != nil {
+                print("material  --material is not available on `run`: the "
+                      + "material belongs to the figure's script, so it is "
+                      + "written as a decoration — `show the protein as "
+                      + "cartoon in waxy deep blue`. That way the figure "
+                      + "still reproduces from the script embedded in it. "
+                      + "`gawp-cli raymarch` takes --material.", to: &stdErr)
+                exit(2)
+            }
             if flagValue("--ground") != nil {
                 print("ground    --ground is not available on `run`: a "
                       + "figure must be reproducible from the script "

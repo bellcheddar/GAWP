@@ -317,3 +317,75 @@ struct UsageExitCodeTests {
                 "an unknown command is being treated as a help request")
     }
 }
+
+/// **A FLAG THE CHOSEN SUBCOMMAND DOES NOT READ IS NOW REFUSED TOO.**
+///
+/// The allowlist is global and the implementations are per-command, which is
+/// how eleven flags came to be accepted by `run` and silently dropped:
+/// `--dpi`, `--ground`, `--material`, `--ao`, `--bounces`, `--sample`,
+/// `--sigma`, `--grid`, `--resolution`, `--model`, `--endpoint`. Each was
+/// written for one subcommand, added to the global list so that subcommand
+/// would accept it, and thereby made silent everywhere else.
+///
+///     gawp-cli run fig.gawp --export slide --ao 0.9    identical figure
+///     gawp-cli run fig.gawp --export slide --sample 8  identical figure
+///
+/// Eleven more refusals would have fixed those eleven. `commandFlags` fixes
+/// the shape: a command refuses a flag it does not read, so the next flag
+/// written for one subcommand cannot be silent in the others.
+@Suite("a subcommand refuses flags it does not read")
+struct PerCommandFlagTests {
+
+    static func source() throws -> String {
+        try CLIUsageTests.main()
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+    }
+
+    @Test("the check is wired to the command, not only to the allowlist")
+    func checkTakesTheCommand() throws {
+        let src = try Self.source()
+        #expect(src.contains("checkFlags(command: cmd)"),
+                "checkFlags no longer receives the command, so a misplaced flag is silent again")
+        #expect(src.contains("let commandFlags: [String: Set<String>]"),
+                "the per-command table is gone")
+    }
+
+    /// **EVERY FLAG A COMMAND'S TABLE LISTS MUST BE A REAL FLAG.** A typo
+    /// here refuses a flag that works, which is worse than the silence it
+    /// replaced — so the table is checked against the allowlist.
+    @Test("every flag in the per-command table is a known flag")
+    func tableEntriesAreKnown() throws {
+        let src = try Self.source()
+        guard let start = src.range(of: "let commandFlags: [String: Set<String>] = ["),
+              let end = src.range(of: "\n]", range: start.upperBound..<src.endIndex)
+        else {
+            Issue.record("could not find the commandFlags table")
+            return
+        }
+        let table = String(src[start.upperBound..<end.lowerBound])
+        let listed = Set(table.split(separator: "\"").filter { $0.hasPrefix("--") }
+                            .map(String.init))
+        let known = Set(CLIUsageTests.knownFlagNames(in: try CLIUsageTests.main()))
+        let unknown = listed.subtracting(known)
+        #expect(unknown.isEmpty,
+                "the per-command table lists flags the build does not know, so they would be refused twice over: \(unknown.sorted())")
+        #expect(!listed.isEmpty, "the table lists no flags at all")
+    }
+}
+
+extension CLIUsageTests {
+    /// The allowlist as the source declares it, shared by the suites above.
+    static func knownFlagNames(in src: String) -> [String] {
+        guard let start = src.range(of: "let knownFlags: Set<String> = ["),
+              let end = src.range(of: "]", range: start.upperBound..<src.endIndex)
+        else { return [] }
+        return src[start.upperBound..<end.lowerBound]
+            .split(separator: ",").compactMap {
+                let t = $0.trimmingCharacters(
+                    in: CharacterSet(charactersIn: " \n\t\""))
+                return t.hasPrefix("--") ? t : nil
+            }
+    }
+}
