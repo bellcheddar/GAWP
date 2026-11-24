@@ -40,6 +40,22 @@ CLI=".build/release/gawp-cli"
 # bundle against ALL of Sources, so editing `gawp-cli/ExecuteScript.swift`
 # -- which the app does not contain -- refused to run. A guard that cries
 # wolf on an unrelated edit is one people start passing --force to.
+#
+# **IT COMPARES MTIMES, SO A FILE TOUCHED WITHOUT CHANGING TRIPS IT, AND THE
+# OBVIOUS REMEDY DOES NOT CLEAR IT.** Editing a source and restoring it —
+# which mutation testing does constantly — leaves the content identical, so
+# `swift build` correctly relinks nothing and the binary keeps its old mtime
+# while the source has a new one. The message then says "rebuild it", the
+# rebuild is a no-op, and the guard fires again. Twice, in my case.
+#
+# Delete the binary and build: that relinks for real and settles it.
+#
+#     rm -f .build/release/gawp-cli && swift build -c release --product gawp-cli
+#
+# Left as an mtime comparison deliberately. Hashing every source on every
+# parity run to avoid a false alarm after a restore would cost more than the
+# alarm does, and the alarm is right about the thing that matters — nobody
+# should compare two binaries when one may predate the change under test.
 stale=$(find Sources -name '*.swift' -not -path 'Sources/gawp-cli/*' \
         -newer "$APP" -print -quit 2>/dev/null || true)
 if [ -n "$stale" ]; then
