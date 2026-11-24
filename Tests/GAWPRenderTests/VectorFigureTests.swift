@@ -168,11 +168,18 @@ struct RibbonSelectionTests {
         guard let mesh = state.ribbon, let buf = mesh.vertices else {
             return nil
         }
-        // Eight floats per vertex; the eighth is the selection flag.
+        // Eight floats per vertex. The eighth USED to be the selection
+        // flag alone; since the cartoon became pickable it packs the
+        // residue's atom as well — `(atom + 1) * 2 + selected` — because
+        // the vertex had no spare channel. Reading it raw counted every
+        // vertex as selected, which is how this test caught the change.
         let count = buf.length / (8 * MemoryLayout<Float>.size)
         let p = buf.contents().bindMemory(to: Float.self, capacity: count * 8)
         var selected = 0
-        for v in 0..<count where p[v * 8 + 7] > 0.5 { selected += 1 }
+        for v in 0..<count
+        where p[v * 8 + 7].truncatingRemainder(dividingBy: 2) > 0.5 {
+            selected += 1
+        }
         return (selected, count)
     }
 

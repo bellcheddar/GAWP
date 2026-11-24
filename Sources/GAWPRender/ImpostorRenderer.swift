@@ -158,6 +158,55 @@ public final class ImpostorRenderer {
         palette = try PaletteTexture.make(device: device)
     }
 
+    /// The ID buffer the live pass wrote, kept at the drawable's size.
+    /// See the note where it is bound.
+    private var liveIDTexture: MTLTexture?
+
+    /// **PICK FROM THE FRAME ON SCREEN**, without drawing another one.
+    ///
+    /// Reads back only the neighbourhood of the click — `tolerance` pixels
+    /// either way — rather than the whole buffer, so the cost does not grow
+    /// with the window. Returns nil when no frame has been drawn yet, which
+    /// is the same answer as clicking the background.
+    public func pickLive(x: Int, y: Int, tolerance: Int = 4) -> Int? {
+        guard let tex = liveIDTexture else { return nil }
+        let x0 = max(0, x - tolerance), y0 = max(0, y - tolerance)
+        let x1 = min(tex.width - 1, x + tolerance)
+        let y1 = min(tex.height - 1, y + tolerance)
+        guard x0 <= x1, y0 <= y1 else { return nil }
+        let w = x1 - x0 + 1, h = y1 - y0 + 1
+        var ids = [UInt32](repeating: 0, count: w * h)
+        ids.withUnsafeMutableBytes {
+            tex.getBytes($0.baseAddress!, bytesPerRow: w * 4,
+                         from: MTLRegionMake2D(x0, y0, w, h), mipmapLevel: 0)
+        }
+        func at(_ px: Int, _ py: Int) -> Int? {
+            let v = ids[(py - y0) * w + (px - x0)]
+            // 0 is "nothing here" and the sentinel is a bond, which is not
+            // an atom — the same two exclusions `Frame.atom(x:y:)` makes.
+            guard v != 0, v != Frame.bondSentinel else { return nil }
+            return Int(v) - 1
+        }
+        if let hit = at(x, y) { return hit }
+        guard tolerance > 0 else { return nil }
+        // Nearest first, the same ring search `Frame.pick` does.
+        for radius in 1...tolerance {
+            var best: (atom: Int, d2: Int)?
+            for dy in -radius...radius {
+                for dx in -radius...radius {
+                    guard max(abs(dx), abs(dy)) == radius else { continue }
+                    let px = x + dx, py = y + dy
+                    guard px >= x0, px <= x1, py >= y0, py <= y1 else { continue }
+                    guard let a = at(px, py) else { continue }
+                    let d2 = dx * dx + dy * dy
+                    if best == nil || d2 < best!.d2 { best = (a, d2) }
+                }
+            }
+            if let best { return best.atom }
+        }
+        return nil
+    }
+
     /// One rendered frame, read back.
     public struct Frame: Sendable {
         public let width: Int, height: Int
@@ -945,11 +994,35 @@ public final class ImpostorRenderer {
             : try texture(AccumulationPass.format, width, height,
                           usage: [.renderTarget, .shaderRead])
 
+        // **THE LIVE PASS WRITES THE ID BUFFER TOO.**
+        //
+        // `Picking.swift` opens by stating the design: "Picking reads the ID
+        // buffer the frame already wrote. That is the whole design." The
+        // offscreen path did that. The live viewport never did — it bound
+        // attachment 0 alone — so a click could read nothing, and the app
+        // compensated by rendering the ENTIRE SCENE a second time, at full
+        // resolution, to find one pixel.
+        //
+        // That second render shares this renderer and its command queue with
+        // the frame already in flight, which is what Marc reported: "the
+        // canvas flashes magenta... when I click on a residue or water". It
+        // is also why clicking a large structure hitches.
+        //
+        // One attachment, reused across frames at the drawable's size, and
+        // picking becomes the texture read it was always documented to be.
+        if liveIDTexture?.width != width || liveIDTexture?.height != height {
+            liveIDTexture = try texture(Self.idFormat, width, height,
+                                        usage: [.renderTarget, .shaderRead])
+        }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = sceneTarget
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = clear
+        pass.colorAttachments[1].texture = liveIDTexture
+        pass.colorAttachments[1].loadAction = .clear
+        pass.colorAttachments[1].storeAction = .store
+        pass.colorAttachments[1].clearColor = MTLClearColorMake(0, 0, 0, 0)
         pass.depthAttachment.texture = depthTex
         pass.depthAttachment.loadAction = .clear
         pass.depthAttachment.storeAction = .dontCare

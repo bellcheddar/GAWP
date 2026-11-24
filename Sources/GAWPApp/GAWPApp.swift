@@ -1489,6 +1489,34 @@ struct ShellView: View {
             // `unavailable` rather than failing when Apple Intelligence is
             // off or the model is still downloading, because that is an
             // ordinary state and not an error.
+            // **`--picktest` CLICKS THE MIDDLE OF THE FIGURE.**
+            //
+            // The interaction test can post a click and confirm the viewport
+            // receives it, but says plainly that its synthetic drags never
+            // reach SwiftUI — so nothing exercised PICKING itself. Moving
+            // picking off a second offscreen render and onto the live ID
+            // buffer is exactly the change that needs an instrument: the app
+            // still compiles, still runs at 60 fps, and would simply never
+            // select anything again.
+            //
+            // Waits for frames to have been drawn, because the live ID
+            // buffer does not exist until one has.
+            if CommandLine.arguments.contains("--picktest") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                    guard let e = CanvasWorkspace.Engine.current else {
+                        print("pick      no engine"); exit(2)
+                    }
+                    let (w, h) = e.host.drawableSize
+                    guard w > 0, h > 0 else { print("pick      no drawable"); exit(2) }
+                    let x = Int(w) / 2, y = Int(h) / 2
+                    if let atom = e.renderer.pickLive(x: x, y: y, tolerance: 24) {
+                        print("pick      \(x),\(y) -> atom \(atom)")
+                        exit(0)
+                    }
+                    print("pick      \(x),\(y) -> nothing")
+                    exit(1)
+                }
+            }
             // `--menu "<title>"` fires the catalogue item of that name
             // through the real channel, so the menu bar can be exercised
             // without a pointer. The alternative is believing it works.
@@ -5323,12 +5351,15 @@ struct CanvasWorkspace: View {
                 // picking `PickingTests` already holds exact at that size,
                 // rather than adding a second path that could disagree.
                 let (w, h) = engine.host.drawableSize
-                guard w > 0, h > 0,
-                      let frame = try? engine.renderer.render(
-                        geometry: engine.geometry, bonds: engine.bonds,
-                        ribbon: engine.ribbon, instances: engine.instances,
-                        camera: engine.camera, width: w, height: h)
-                else { return }
+                // **READ THE FRAME ON SCREEN; DO NOT DRAW ANOTHER.**
+                //
+                // This rendered the whole scene again, offscreen, at full
+                // resolution, to find one pixel — on every click. The second
+                // render shared the renderer and its queue with the frame in
+                // flight, and the canvas flashed magenta. `Picking.swift`
+                // always said the ID buffer "the frame already wrote" was
+                // the design; the live pass now writes one.
+                guard w > 0, h > 0 else { return }
                 // AND THE CLICK BECOMES A `select` STATEMENT.
                 //
                 // §1 allows no route that does not write a script line, and
@@ -5341,7 +5372,7 @@ struct CanvasWorkspace: View {
                 // Clicking the background clears it, which is what every
                 // viewer does and what makes the halo dismissable without
                 // hunting for a menu.
-                guard let atom = frame.pick(x: px, y: py),
+                guard let atom = engine.renderer.pickLive(x: px, y: py),
                       let s = structure, atom < s.atomCount else {
                     // A click on the background clears a half-finished
                     // measurement too, or the next pick in any mode would be

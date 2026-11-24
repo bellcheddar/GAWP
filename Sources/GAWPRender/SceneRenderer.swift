@@ -1335,6 +1335,18 @@ public enum SceneRenderer {
                              selectedResidue: { residue in
                    let r = Int(residue)
                    return r >= 0 && selectedResidues.contains(r)
+               },
+                             // **WHAT A CLICK ON THE CARTOON MEANS.**
+                             // The residue's first atom, so picking a ribbon
+                             // resolves to a real atom index and the click
+                             // handler's existing atom → residue mapping
+                             // does the rest. Without it the cartoon wrote
+                             // no IDs and clicking the default view of any
+                             // structure selected nothing.
+                             atomFor: { residue in
+                   let r = Int(residue)
+                   guard r >= 0, r < structure.residues.count else { return -1 }
+                   return structure.residues[r].atoms.lowerBound
                })) == true {
                 state.ribbon = m
                 state.ribbonGeometry = geo

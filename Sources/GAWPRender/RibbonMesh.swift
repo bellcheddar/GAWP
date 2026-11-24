@@ -295,7 +295,21 @@ public final class RibbonMesh {
     public func build(_ ribbon: RibbonGeometry, style: Style = .cartoon,
                       options: RibbonOptions = RibbonOptions(),
                       colourFor: (Int32) -> UInt8 = { _ in 0 },
-                      selectedResidue: (Int32) -> Bool = { _ in false })
+                      selectedResidue: (Int32) -> Bool = { _ in false },
+                      /// **WHICH ATOM A CLICK ON THIS RESIDUE MEANS.**
+                      ///
+                      /// The fragment shader wrote `atomID = 0` — "not a
+                      /// pickable atom... residue picking goes through the
+                      /// atom buffer underneath". In a cartoon view there IS
+                      /// no atom buffer underneath: the atoms are not drawn,
+                      /// so nothing was ever written, and clicking a residue
+                      /// on the default view of any structure selected
+                      /// nothing at all. Part of Marc's "selections still
+                      /// not working".
+                      ///
+                      /// Returns -1 for a residue with no representative
+                      /// atom, which encodes as "nothing here".
+                      atomFor: (Int32) -> Int = { _ in -1 })
         throws -> Bool {
         let arrows = options.arrows
         var verts: [Float] = []
@@ -310,7 +324,18 @@ public final class RibbonMesh {
                 let sample = ribbon.samples[i]
                 let corners = Self.crossSection(sample, style: style, arrows: arrows)
                 let colour = Float(colourFor(sample.residueIndex))
-                let chosen: Float = selectedResidue(sample.residueIndex) ? 1 : 0
+                // **TWO VALUES IN ONE FLOAT, AND NO FORMAT CHANGE.**
+                //
+                // `normal.w` has carried a 0-or-1 selected flag. An atom
+                // index needs a channel and the vertex has no spare float,
+                // so the two are packed: `(atom + 1) * 2 + selected`. A
+                // Float holds integers exactly to 2^24, so this is lossless
+                // to 8.3M atoms — four times the 2M the renderer is
+                // specified for. `atom + 1` keeps the convention the ID
+                // buffer already uses, where 0 means nothing here.
+                let a = atomFor(sample.residueIndex)
+                let sel = selectedResidue(sample.residueIndex) ? 1 : 0
+                let chosen = Float((a + 1) * 2 + sel)
                 let normals = Self.crossSectionNormals(
                     sample, style: style, arrows: arrows)
                 for (k, c) in corners.enumerated() {
@@ -497,6 +522,11 @@ public enum RibbonShaders {
         // neighbour — which is a soft edge rather than a stair, and is what
         // you want there anyway.
         float  selected;
+        // **FLAT.** The atom a click on this residue means. Interpolating it
+        // across the ring would blend two atom indices into a third that
+        // belongs to neither, so a click near a residue boundary would
+        // select an atom somewhere else in the structure entirely.
+        float  pickID [[flat]];
     };
 
     vertex RibbonOut ribbon_vertex(
@@ -547,7 +577,10 @@ public enum RibbonShaders {
         // transpose is unnecessary.
         out.normalView = normalize((cam.view * float4(v.normal.xyz, 0.0)).xyz);
         out.colourIndex = v.positionColour.w;
-        out.selected = v.normal.w;
+        // Unpacked; see the note where it is written.
+        float packed = v.normal.w;
+        out.selected = fmod(packed, 2.0);
+        out.pickID   = floor(packed / 2.0);
         return out;
     }
 
@@ -685,9 +718,14 @@ public enum RibbonShaders {
             lit = mix(lit, toward, rim * 0.70);
         }
         out.colour = float4(lit, 1.0);
-        // Not a pickable atom and not a bond: ribbons map back to residues, and
-        // residue picking goes through the atom buffer underneath.
-        out.atomID = 0u;
+        // **THE CARTOON IS PICKABLE NOW.** This wrote 0 — "not a pickable
+        // atom... residue picking goes through the atom buffer underneath" —
+        // and in a cartoon view there is no atom buffer underneath, because
+        // the atoms are not drawn. Clicking the default view of any
+        // structure therefore selected nothing.
+        //
+        // Already +1 encoded by the packing, so 0 still means nothing here.
+        out.atomID = uint(in.pickID);
         return out;
     }
     """#
