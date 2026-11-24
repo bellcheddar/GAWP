@@ -1,4 +1,6 @@
-GAWP 1.2 (26) — recent changes
+GAWP 1.2 (27) — recent changes
 
+• A subcommand now refuses flags it does not read
+• --ground changed the figure and not the script, so the figure stopped reproducing
 • Fifteen flags were accepted and discarded; the refusal they bypassed already existed
 • --dpi was accepted and discarded, and the guard it should reach was dead

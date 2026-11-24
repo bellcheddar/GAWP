@@ -152,9 +152,25 @@ struct FlagCheckTests {
         }
     }
 
+    /// **THE WHOLE TARGET, NOT `main.swift`.** This scanned one file, and
+    /// `ExecuteScript.swift` reads flags too: `--no-denoise` turns the trace
+    /// path's denoiser off, was never allowlisted, and answered "unknown
+    /// flag --no-denoise — did you mean --denoise?" — recommending a flag
+    /// that does the opposite and belongs to another subcommand. The one
+    /// test written to prevent that could not see the file it happened in.
     @Test("every flag the source reads is in the allowlist")
     func allowlistCoversTheSource() throws {
-        let src = try CLIUsageTests.main()
+        var src = try CLIUsageTests.main()
+        let dir = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/gawp-cli")
+        for file in (try? FileManager.default
+            .contentsOfDirectory(atPath: dir.path)) ?? []
+        where file.hasSuffix(".swift") && file != "main.swift" {
+            src += (try? String(contentsOf: dir.appendingPathComponent(file),
+                                encoding: .utf8)) ?? ""
+        }
 
         // Flags the code actually looks for.
         var used: Set<String> = []

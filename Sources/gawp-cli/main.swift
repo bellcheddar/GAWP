@@ -47,10 +47,19 @@ func flagValue(_ name: String) -> String? {
 // `--simulate <protanopia|deuteranopia|tritanopia>` writes the figure as a
 // colour-blind reader sees it: a CHECK, never the figure, and the export line
 // says so.
+// `--no-denoise` turns the trace path's denoiser OFF. It is read in
+// `ExecuteScript.swift` and was NEVER LISTED HERE, so typing it got
+// "unknown flag --no-denoise — did you mean --denoise?" — recommending a
+// flag that does the opposite and belongs to another subcommand.
+// `allowlistCoversTheSource` exists to catch exactly that and scanned
+// `main.swift` alone; it now reads the whole target.
+//
+// The comment lives OUTSIDE the literal because that test parses this
+// array, and prose naming a flag inside it is read as an entry.
 let knownFlags: Set<String> = [
     "--air-gap", "--all", "--ao", "--backbone", "--bounces",
     "--check", "--cli", "--denoise", "--dpi", "--dry-run",
-    "--endpoint", "--export", "--grid", "--ground", "--help", "--lighting", "--simulate",
+    "--no-denoise", "--endpoint", "--export", "--grid", "--ground", "--help", "--lighting", "--simulate",
     "--material", "--model", "--offline", "--out", "--outliers", "--preset", "--print", "--report", "--resolution", "--sample", "--samples", "--sigma",
     "--trace", "--version", ]
 
@@ -113,7 +122,29 @@ let commandFlags: [String: Set<String>] = [
     // "unknown flag", and it can only do that if they reach it.
     "run": ["--export", "--out", "--samples", "--dpi", "--lighting",
             "--report", "--trace", "--simulate", "--ground", "--material",
-            "--air-gap", "--offline", "--print", "--check", "--dry-run"],
+            "--air-gap", "--offline", "--print", "--check", "--dry-run",
+            "--bounces", "--no-denoise"],
+
+    // The rest, read from each command's own `case` block. These do NOT
+    // delegate to `ExecuteScript` — only `run` and `regenerate` do — so
+    // what the block reads is the whole of what the command honours.
+    //
+    // Deliberately partial: a command absent here keeps the old global
+    // behaviour. A WRONG ENTRY REFUSES A FLAG THAT WORKS, which is worse
+    // than the silence it replaces, so only the commands whose flag use is
+    // self-contained are listed.
+    "align": ["--all", "--backbone"],
+    "mtz": ["--grid"],
+    "rama": ["--outliers"],
+    "omit": ["--sigma"],
+    "density": ["--ao", "--resolution", "--samples", "--sigma"],
+    "pathtrace": ["--bounces", "--denoise", "--samples"],
+    "raymarch": ["--ao", "--lighting", "--material", "--samples"],
+    "render": ["--ground", "--preset"],
+    "fetch": ["--air-gap", "--endpoint", "--offline", "--out"],
+    "plan": ["--model", "--offline"],
+    "constrain": ["--print"],
+    "corpus": ["--out"],
 ]
 
 /// Refuses an unrecognised `--flag` rather than ignoring it.
