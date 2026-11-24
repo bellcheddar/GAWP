@@ -1,0 +1,101 @@
+import Testing
+import Foundation
+
+/// **A CHECK THAT READS ONE FILE OF A MULTI-FILE TARGET REPORTS ON THE FILE
+/// IT CAN SEE.**
+///
+/// Twice in two days, with the same cause and different costs:
+///
+///   - `allowlistCoversTheSource` guards against the CLI reading a flag it
+///     has not allowlisted. It scanned `main.swift`, so it could not see
+///     `--no-denoise` in `ExecuteScript.swift` — a flag the code reads and
+///     the parser refuses, answering "did you mean --denoise?" and naming a
+///     flag that does the opposite.
+///   - my own per-command flag sweep scanned the same one file and reported
+///     `--simulate` and `--trace` as dead when both are read next door.
+///
+/// `GAWPApp` is an executable target no test bundle can import, so its
+/// wiring is asserted by reading the SOURCE — 108 assertions across 19 test
+/// files, each with its own helper, each naming `Sources/GAWPApp/GAWPApp.swift`
+/// by hand. That file is 96% of the target today, so the assertions are
+/// nearly complete, and the day someone adds a fourth file they all
+/// silently stop covering it. Nothing would fail. That is the shape of
+/// every defect this project keeps finding.
+///
+/// Centralising nineteen helpers is a refactor with its own risk. This is
+/// the cheap half: a canary that fires when the target's shape changes, so
+/// whoever adds the file is told that the source assertions will not see it.
+@Suite("source assertions still cover the app target")
+struct SourceAssertionReachTests {
+
+    static var root: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    /// The files the app target had when the source assertions were
+    /// written. Adding one is fine — updating this list and checking what
+    /// the assertions need to read is the point.
+    static let known: Set<String> = [
+        "GAWPApp.swift", "InteractionTest.swift", "ToolIcons.swift",
+    ]
+
+    @Test("the app target has not gained a file the assertions cannot see")
+    func appTargetShapeIsKnown() throws {
+        let dir = Self.root.appendingPathComponent("Sources/GAWPApp")
+        let actual = Set(try FileManager.default
+            .contentsOfDirectory(atPath: dir.path)
+            .filter { $0.hasSuffix(".swift") })
+        let added = actual.subtracting(Self.known)
+        #expect(added.isEmpty, """
+            new file(s) in GAWPApp: \(added.sorted()). \
+            19 test files assert the app's wiring by reading \
+            Sources/GAWPApp/GAWPApp.swift by name and will not see this one. \
+            Add it here once you have checked which assertions need to read it.
+            """)
+        let removed = Self.known.subtracting(actual)
+        #expect(removed.isEmpty,
+                "these are gone, so assertions naming them read nothing: \(removed.sorted())")
+    }
+
+    /// **AND THE FILE THEY NAME MUST STILL BE MOST OF THE TARGET.** If the
+    /// app were split evenly across several files tomorrow, the canary above
+    /// would fire once and be silenced by adding names to a list — while the
+    /// assertions quietly covered a third of what they used to.
+    @Test("the file the assertions read is still the bulk of the target")
+    func assertedFileIsStillTheBulk() throws {
+        let dir = Self.root.appendingPathComponent("Sources/GAWPApp")
+        var sizes: [String: Int] = [:]
+        for file in try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        where file.hasSuffix(".swift") {
+            sizes[file] = (try? String(
+                contentsOf: dir.appendingPathComponent(file), encoding: .utf8))?
+                .split(separator: "\n").count ?? 0
+        }
+        let total = sizes.values.reduce(0, +)
+        let asserted = sizes["GAWPApp.swift"] ?? 0
+        #expect(total > 0, "the app target has no source")
+        let share = Double(asserted) / Double(max(total, 1))
+        #expect(share > 0.8, """
+            GAWPApp.swift is now \(Int(share * 100))% of the target \
+            (\(asserted) of \(total) lines). The source assertions read it \
+            alone, so they cover that share and no more.
+            """)
+    }
+
+    /// The CLI target has the same shape: two files, and the flag checks
+    /// read both only because that was fixed after `--no-denoise`.
+    @Test("the cli target has not gained a file either")
+    func cliTargetShapeIsKnown() throws {
+        let dir = Self.root.appendingPathComponent("Sources/gawp-cli")
+        let actual = Set(try FileManager.default
+            .contentsOfDirectory(atPath: dir.path)
+            .filter { $0.hasSuffix(".swift") })
+        #expect(actual == ["main.swift", "ExecuteScript.swift"], """
+            the CLI target is now \(actual.sorted()). The flag tests read \
+            every .swift in this directory, so a new file is covered — but \
+            any test naming main.swift by hand is not.
+            """)
+    }
+}
