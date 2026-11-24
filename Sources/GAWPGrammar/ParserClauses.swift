@@ -595,6 +595,33 @@ extension Parser {
                                     operands: [p.raw], commaPrefixed: true))
             case "as":
                 i += 1
+                // **`as A cartoon` IS `as cartoon`.**
+                //
+                // The article was a syntax error — "Expected a style, found
+                // 'a'" — and `show the protein as a cartoon` is how most
+                // people say it. Worse than the refusal was what the
+                // TRANSLATOR did with it: asked for `show the protein as a
+                // cartoon`, the model could not express the article and
+                // emitted `show the protein`, DROPPING THE STYLE SILENTLY.
+                // Same for `as a ribbon` and `as a surface`. The user asks
+                // for a cartoon, gets a canonical line without one, and
+                // nothing says a word.
+                //
+                // Marc's standing instruction on this class: "I want gawp
+                // to be aware of subtle language changes like this so it is
+                // flexible" — said of `compare with` against `compare to`,
+                // which is the same shape. The article carries no meaning
+                // here, so it is skipped rather than given one, and the
+                // canonical form stays `as cartoon`.
+                //
+                // Not before a JOURNAL PRESET or a FORMAT: `export as a png`
+                // is not English anyone writes, and `as an nature-single`
+                // would be worse. Only before a style.
+                if verb != .export, isWord("a") || isWord("an") {
+                    let saved = i
+                    i += 1
+                    if !styleAhead(0) { i = saved }
+                }
                 if let style = matchStyle() {
                     out.append(Modifier(kind: .asStyle, canonical: "as \(style)",
                                         operands: [style]))
