@@ -401,10 +401,14 @@ do {
             // keep, and `ExportTests` covers that case.
             let labels = script.statements.contains { $0.verb == .label }
                 ? [7.0] : []
+            // `--dpi`, which was accepted and discarded here. See the note
+            // in `ExecuteScript.runScript`: passing it is also what makes
+            // `ExportError.dpiBelowPreset` reachable at all.
             let request = ExportRequest(
                 preset: preset,
                 composedWidthMillimetres: preset.widthMillimetres,
                 labelPoints: labels,
+                dpi: Int(flagValue("--dpi") ?? ""),
                 contents: [.cartoon, .label, .surface])
             let plan: ExportPlan
             do {

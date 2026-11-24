@@ -1840,10 +1840,29 @@ func runScript(path: String, exportPreset: String,
     var figure = FigureAppearance()
     figure.background = "white"
     let labels = script.statements.contains { $0.verb == .label } ? [7.0] : []
+    // **`--dpi` WAS ACCEPTED AND DISCARDED, AND THE REFUSAL IT SHOULD REACH
+    // COULD NEVER FIRE.**
+    //
+    // `--dpi` is in `knownFlags` and `valueFlags`, so the argument and its
+    // value were stripped and nothing read them: `gawp-cli run … --dpi 72`
+    // wrote 300 dpi and said so, having been asked for 72. An UNKNOWN flag
+    // is refused by the usage check; being on the list is what made this one
+    // silent.
+    //
+    // The other end of the same defect: `ExportRequest.dpi` was nil at every
+    // call site, so `Exporter.plan`'s `guard dpi >= preset.minimumDPI` was
+    // always true and `ExportError.dpiBelowPreset` — the case, its message
+    // and its test — was unreachable from any shipping path. Wiring the flag
+    // is what makes that guard able to fail, which is the only thing that
+    // makes it a guard.
+    //
+    // A dpi ABOVE the floor is the real use: §8 asks for 600 for line art.
+    let requestedDPI = Int(flagValue("--dpi") ?? "")
     let plan = try Exporter.plan(ExportRequest(
         preset: preset,
         composedWidthMillimetres: preset.widthMillimetres,
         labelPoints: labels,
+        dpi: requestedDPI,
         contents: [.cartoon, .label, .surface]))
     let stamp = ScriptStamp(locale: script.locale, authoredWith: nil)
     try executeScript(script, to: outPath, plan: plan, preset: preset,
