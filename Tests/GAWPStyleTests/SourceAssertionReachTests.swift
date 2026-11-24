@@ -51,6 +51,19 @@ struct SourceAssertionReachTests {
         //   · its wiring into the command bar is asserted in GAWPApp.swift,
         //     which the existing assertions do read.
         "OnDeviceTranslator.swift",
+        // Added 2026-11-24 with concept 1, "Margin". Checked the same way:
+        //   · `PrivacyManifestTests.appSources()` enumerates the target, so
+        //     the required-reason API sweep covers it (it calls none);
+        //   · it opens no connection and reads no file, so the outbound and
+        //     consent assertions do not apply;
+        //   · the two questions it used to answer itself — which words are
+        //     controls, and what colour a line sets — were MOVED into
+        //     `GAWPStyle/MarginTokens.swift` precisely so they are tested
+        //     directly rather than by reading source, and
+        //     `MarginTokensTests` asserts both, plus that the shell still
+        //     builds a `MarginView` and that the view still asks the
+        //     library.
+        "MarginView.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

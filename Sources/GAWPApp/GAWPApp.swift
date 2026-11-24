@@ -151,6 +151,17 @@ struct GAWPApp: App {
     /// plumbing in the signature of code that has nothing to do with it.
     @MainActor static var snapshotFigure: CGImage?
 
+    /// The script the MARGIN shows while a snapshot is taken.
+    ///
+    /// Same reason as `snapshotFigure`, and the same shape: `ImageRenderer`
+    /// builds a fresh `ShellView()`, so the live `scene.script` is empty and
+    /// the margin renders as an empty column. That is not a defect in the
+    /// margin -- the Metal canvas is blank in these renders for the same
+    /// reason -- but a store screenshot that shows GAWP's headline surface
+    /// EMPTY would be advertising the wrong thing. Nil in every normal run,
+    /// and read only where the live script would otherwise be.
+    @MainActor static var snapshotScript: [String]?
+
     /// The command line to draw as TEXT during a snapshot, since a
     /// `TextField` is a representable `ImageRenderer` cannot draw either.
     /// Nil in every normal run; empty string means "show the placeholder".
@@ -186,6 +197,24 @@ struct GAWPApp: App {
                                                      : "--screenshot"),
               i + 1 < args.count else { return }
         let path = args[i + 1]
+        // **THE MARGIN GETS THE SCRIPT A SNAPSHOT WAS GIVEN.** `--script` is
+        // handled by the live app in `onAppear`, which never runs for an
+        // `ImageRenderer` pass, so without this the column is empty in every
+        // chrome and store render. Read straight from the file rather than
+        // from the scene, because there is no scene yet.
+        if let j = args.firstIndex(of: "--script"), j + 1 < args.count,
+           let text = try? String(contentsOfFile: args[j + 1],
+                                  encoding: .utf8) {
+            GAWPApp.snapshotScript = text
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .map(String.init)
+                .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            if ProcessInfo.processInfo.environment["GAWP_ARGV_DEBUG"] != nil {
+                FileHandle.standardError.write(Data(
+                    "margin \(GAWPApp.snapshotScript?.count ?? -1) line(s)\n"
+                        .utf8))
+            }
+        }
         let scheme: ColorScheme =
             args.count > i + 2 && args[i + 2] == "light" ? .light : .dark
         // AN OPTIONAL `WxH`, IN POINTS, because the store will not take the
@@ -1316,7 +1345,36 @@ struct ShellView: View {
                 .onPreferenceChange(BottomStripHeightKey.self) { h in
                     bottomStrip = h
                 }
-            }
+                }
+                // **THE SCRIPT LIVES BESIDE THE FIGURE** (concept 1,
+                // "Margin"). It was reachable only at `⌘2`, which is the
+                // arrangement PyMOL, ChimeraX and Mol* all have and which
+                // Marc asked to beat: a place you GO rather than something
+                // you read while you work.
+                //
+                // An OVERLAY rather than an `HStack` beside the viewport.
+                // Wrapping the ZStack in an HStack collapsed the whole shell
+                // to the top half of the window -- a `ScrollView` has no
+                // intrinsic height, so the row sized to its content -- and
+                // two attempts to constrain it changed nothing. An overlay
+                // does not participate in the sizing it would otherwise
+                // break, and §7.1 asks for "translucent inspectors that
+                // sample what sits behind them" in any case, so the column
+                // reading over the figure is the intended look rather than a
+                // concession.
+                //
+                // Only beside the canvas: `⌘2` IS the script, and two copies
+                // of it on one screen is the duplication §2 already removed
+                // from the structure badge.
+                .overlay(alignment: .topTrailing) {
+                    if workspace == .canvas {
+                        MarginView(
+                            script: GAWPApp.snapshotScript
+                                ?? scene.scene.script,
+                            theme: theme,
+                            scrolls: GAWPApp.snapshotScript == nil)
+                    }
+                }
         }
         .background(swiftUIColour(theme.chromeGround))
         .onAppear {
