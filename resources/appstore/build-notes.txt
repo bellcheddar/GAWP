@@ -1,9 +1,6 @@
-GAWP 1.2 (22) — recent changes
+GAWP 1.2 (23) — recent changes
 
+• The completions request sent the OS build, by omission
 • Two parity corpora existed and nothing ran them
 • An MTZ given to `map` answered with a byte offset
 • `--out figure.svg` wrote a PNG under the .svg name
-• Legacy PDB, read by column and supported throughout
-• The app said it reads `.pdb` and it does not
-• A misspelled command reported success
-• The peer-styling defect I recorded does not exist

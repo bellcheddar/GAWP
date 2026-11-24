@@ -3,26 +3,64 @@
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- NOTHING IS COLLECTED AND NOTHING IS TRACKED.
-       This is not a minimal declaration made to pass review; it is what the
-       app is. DATASOURCES.md requires GAWP to "open and work fully with the
-       network off", and the app has no URLSession, no Fetcher and no network
-       entitlement — anything remote belongs to the CLI's audited Fetcher path
-       with its egress ledger. A viewer that provably cannot phone home is
-       worth something to anyone holding an unpublished structure. -->
+  <!-- NOTHING IS COLLECTED AND NOTHING IS TRACKED. This is not a minimal
+       declaration made to pass review; it is what the app is.
+
+       **THIS COMMENT ONCE DENIED THAT THE APP HAD ANY NETWORK AT ALL** —
+       naming the transport type, the fetching type and the sandbox
+       entitlement as three things it did not have. All three were wrong:
+       the app builds a fetcher over the URLSession transport in two places,
+       and the App Store entitlements grant the network-client key. It was
+       presumably true when written, and nothing compared it against the code
+       afterwards — a false sentence inside the one document whose whole
+       purpose is being believed. `PrivacyManifestTests` now holds every
+       claim here to the source, which is also why this paragraph describes
+       the old wording instead of quoting it: the guard looks for those
+       phrases, and a test that cannot tell an assertion from a correction
+       is better served by a correction that does not impersonate one.
+
+       What is TRUE is a better story than the one it replaced, and it is the
+       one the published policy tells. The app can fetch, and every request
+       goes through the audited egress path: a declared class per endpoint, a
+       decision recorded in an append-only ledger whether it was made,
+       refused or blocked, Air-Gap Mode that blocks the lot, and a fixed
+       generic client name carrying nothing of the user. Coordinates and
+       sequences never leave without explicit per-request consent naming the
+       destination. A viewer that PROVES what left is worth more to someone
+       holding an unpublished structure than one that merely promises it
+       cannot. -->
   <key>NSPrivacyTracking</key>               <false/>
   <key>NSPrivacyTrackingDomains</key>        <array/>
   <key>NSPrivacyCollectedDataTypes</key>     <array/>
-  <!-- Required-reason APIs: the app reads file timestamps when it opens a
-       structure the user chose, which is reason C617.1 — "to display to the
-       person who granted access". -->
+  <!-- Required-reason APIs. Apple scans the BINARY for these, so what
+       matters is what the shipped code calls, not what the user can reach:
+       `InteractionTest` ships inside `GAWPApp` and is referenced from it,
+       even though only `--interactiontest` runs it.
+
+       **A FILE-TIMESTAMP DECLARATION WAS REMOVED FROM HERE**, with the
+       reason C617.1 and a comment saying the app read timestamps when
+       opening a structure the user chose. It does not, and never did in any
+       code this repository contains: no call appears anywhere in `Sources`
+       and no such symbol appears in the built binary. So the manifest
+       denied one thing that was true and asserted another that was not —
+       in opposite directions, which is why only comparing it against the
+       code in BOTH directions found them. Declaring an access GAWP does not
+       perform is not the safe side of the trade; it is the same rot
+       pointing the other way, and it costs a reader the ability to believe
+       the declarations that are real. If Apple's scanner ever reports a
+       timestamp API, it goes back WITH the evidence. -->
   <key>NSPrivacyAccessedAPITypes</key>
   <array>
     <dict>
+      <!-- `ProcessInfo.processInfo.systemUptime`, in `InteractionTest`, to
+           time one event against another inside a single run: 35F9.1, "to
+           measure the amount of time that has elapsed between events that
+           occurred within the app". Undeclared until a sweep compared the
+           manifest against the binary; `nm` and `otool` both find it. -->
       <key>NSPrivacyAccessedAPIType</key>
-      <string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+      <string>NSPrivacyAccessedAPICategorySystemBootTime</string>
       <key>NSPrivacyAccessedAPITypeReasons</key>
-      <array><string>C617.1</string></array>
+      <array><string>35F9.1</string></array>
     </dict>
   </array>
 </dict>
