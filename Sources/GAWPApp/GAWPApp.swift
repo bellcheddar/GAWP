@@ -65,6 +65,10 @@ final class FileRequests: ObservableObject {
     /// anything else — and there is no second, hidden route into the scene,
     /// which is the defect this project keeps finding.
     @Published var statementRequested: String?
+
+    /// **CHROME.** Which question the sequence row answers. No sentence:
+    /// the figure is identical either way.
+    @Published var sequenceColouring: SequenceColouring = .chemistry
     /// Which dichromacy the viewport simulates, if any. Lives here with the
     /// other menu-driven state; it is a lens, not part of the figure.
     @Published var colourVision: ColourVision?
@@ -531,6 +535,16 @@ struct GAWPApp: App {
             // nameable, or a user who switches to Light can never get back to
             // following their Mac without quitting.
             CommandGroup(after: .toolbar) {
+                Divider()
+                // **CHROME, SO NO SENTENCE.** Fable's rule 3: would the
+                // exported figure, or the session on reload, differ? It
+                // would not — this changes which question the sequence row
+                // answers, not what the figure is.
+                ForEach(SequenceColouring.allCases, id: \.rawValue) { c in
+                    Button("Sequence Colour: \(c.label)") {
+                        FileRequests.shared.sequenceColouring = c
+                    }
+                }
                 Divider()
                 Self.items(MenuCatalogue.view)
                 Divider()
@@ -1387,6 +1401,8 @@ struct ShellView: View {
                     VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
                         if let ribbon, workspace == .canvas {
                             RibbonView(ribbon: ribbon, theme: theme,
+                                       colouring: requests.sequenceColouring,
+                                       figureColours: figureResidueColours,
                                        onGesture: handleRibbon,
                                        selected: selectedSpan)
                                 .frame(height:
@@ -1501,6 +1517,32 @@ struct ShellView: View {
             //
             // Waits for frames to have been drawn, because the live ID
             // buffer does not exist until one has.
+            // `--seqcolour figure|chemistry` sets the chrome toggle, so the
+            // two modes can be rendered and compared without a pointer.
+            if let i = CommandLine.arguments.firstIndex(of: "--seqcolour"),
+               i + 1 < CommandLine.arguments.count,
+               let c = SequenceColouring(
+                   rawValue: CommandLine.arguments[i + 1]) {
+                requests.sequenceColouring = c
+                if ProcessInfo.processInfo.environment["GAWP_ARGV_DEBUG"] != nil {
+                    // And whether the figure's colours actually reach the
+                    // row: a toggle that reads an empty table silently
+                    // falls back to chemistry and looks like it does
+                    // nothing.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                        // Built in steps: a `+` inside an interpolation
+                        // inside a closure is where this file's
+                        // type-checker budget runs out, every time.
+                        let engine = CanvasWorkspace.Engine.current
+                        let count = engine?.scene?.ribbonResidueColours.count
+                        var note = "seqcolour \(c.rawValue)"
+                        note += " · figure colours: "
+                        note += count.map(String.init) ?? "none"
+                        note += "\n"
+                        FileHandle.standardError.write(Data(note.utf8))
+                    }
+                }
+            }
             if CommandLine.arguments.contains("--picktest") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
                     guard let e = CanvasWorkspace.Engine.current else {
@@ -1757,6 +1799,24 @@ struct ShellView: View {
     /// What the context bar says, kept here because the bar sits beside the
     /// workspace rather than inside it.
     @State private var selectionDetail: String?
+
+    /// **CHROME.** Which question the sequence row answers — see
+    /// `SequenceColouring`. It changes how the panel is READ and not what
+    /// the figure is, so it writes no sentence: the exported figure and the
+    /// reloaded session are identical either way, which is the
+    /// scene-versus-chrome test.
+    // Held on `FileRequests` so the View menu can set it; see there.
+
+    /// The figure's own colour per RESIDUE, as palette indices, when the
+    /// row is set to mirror it.
+    ///
+    /// Read from the engine's built scene rather than recomputed here: the
+    /// renderer decides what colour a residue is, and a panel that worked it
+    /// out a second way would disagree with the picture it sits under.
+    private var figureResidueColours: [UInt8]? {
+        guard requests.sequenceColouring == .figure else { return nil }
+        return CanvasWorkspace.Engine.current?.scene?.ribbonResidueColours
+    }
     /// Measured, not assumed. See `BottomStripHeightKey`.
     @State private var bottomStrip: CGFloat = 0
     /// The axis the figure is turning about, or nil when it is still.
@@ -6097,6 +6157,10 @@ struct ScaleBar: View {
 struct RibbonView: View {
     let ribbon: AnnotationRibbon
     let theme: Theme
+    /// Chemistry, or the figure's own colours. Chrome either way.
+    var colouring: SequenceColouring = .chemistry
+    /// Palette index per RESIDUE, when mirroring the figure.
+    var figureColours: [UInt8]?
     /// §9: "hover highlights; click selects; drag selects."
     ///
     /// `RibbonGesture` and `RibbonSpan` have carried the three since Phase 2,
@@ -6236,10 +6300,18 @@ struct TrackRow: View {
     /// type-checker gives up on.
     static func drawGlyphs(context: GraphicsContext, size: CGSize, w: CGFloat,
                            ribbon: AnnotationRibbon, track: RibbonTrack,
-                           theme: Theme) {
+                           theme: Theme,
+                           cellRGBFor: (RibbonColumn) -> (Float, Float, Float)
+                             = { c in
+                                 let k = ResidueColouring.colour(
+                                     ResidueColouring.chemistry(
+                                         ofOneLetter: c.oneLetter))
+                                 return (k.r, k.g, k.b)
+                             }) {
         let size9 = CGFloat(TypeScale.size(.caption))
         for (i, column) in ribbon.columns.enumerated() {
             let x = CGFloat(i) * w + w / 2
+            let cellRGB = cellRGBFor(column)
             switch track {
             case .sequence:
                 // **BLACK OR WHITE BY THE CELL'S OWN LIGHTNESS.**
@@ -6251,9 +6323,11 @@ struct TrackRow: View {
                 // that. OKLab lightness rather than a channel average,
                 // because `Colour.lightness` is what the rest of the project
                 // already uses to make this decision.
-                let cell = ResidueColouring.colour(
-                    ResidueColouring.chemistry(ofOneLetter: column.oneLetter))
-                let L = OKLab.lightness(sRGB: (cell.r, cell.g, cell.b))
+                // **THE CELL THAT WAS ACTUALLY PAINTED**, not the
+                // chemistry colour: with the row mirroring the figure the
+                // two differ, and a fixed ink would be unreadable on half
+                // the palette.
+                let L = OKLab.lightness(sRGB: cellRGB)
                 let ink: Color = L > 0.62 ? .black : .white
                 var text = Text(String(column.oneLetter))
                     .font(.system(size: size9, design: .monospaced))
@@ -6287,6 +6361,8 @@ struct TrackRow: View {
     let ribbon: AnnotationRibbon
     let track: RibbonTrack
     let theme: Theme
+    var colouring: SequenceColouring = .chemistry
+    var figureColours: [UInt8]?
     /// The span under the pointer, drawn over the track.
     var hovered: RibbonSpan?
     /// What the script says is selected, which may have come from the 3D
@@ -6320,7 +6396,15 @@ struct TrackRow: View {
             // at 9 pt stops colliding.
             if w >= 6 {
                 Self.drawGlyphs(context: context, size: size, w: w,
-                                ribbon: ribbon, track: track, theme: theme)
+                                ribbon: ribbon, track: track, theme: theme,
+                                cellRGBFor: { c in
+                                    let k = colour(for: c)
+                                    let n = NSColor(k)
+                                        .usingColorSpace(.sRGB)
+                                    return (Float(n?.redComponent ?? 0),
+                                            Float(n?.greenComponent ?? 0),
+                                            Float(n?.blueComponent ?? 0))
+                                })
             }
             // **AUTHOR NUMBERING, ON THE SEQUENCE ROW.**
             //
@@ -6394,6 +6478,17 @@ struct TrackRow: View {
         }
         switch track {
         case .sequence:
+            // **THE FIGURE'S OWN COLOUR, WHEN ASKED FOR.** The row then
+            // doubles as a legend — PyMOL's behaviour, and what Fable's
+            // design asks for. Falls back to chemistry where the figure has
+            // no colour for a residue, rather than drawing a gap.
+            if colouring == .figure,
+               let r = column.residueIndex,
+               let indices = figureColours, r >= 0, r < indices.count {
+                let table = PaletteTexture.indices()
+                let i = Int(indices[r])
+                if i >= 0, i < table.count { return swiftUIColour(table[i]) }
+            }
             // **BY CHEMISTRY**, using the grammar's own classes so the panel
             // and `show the hydrophobic residues as sticks` cannot disagree.
             // See `ResidueColouring` for why this is not BLOSUM.

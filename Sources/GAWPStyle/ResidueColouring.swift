@@ -33,6 +33,30 @@
 import Foundation
 import GAWPData
 
+/// **WHAT THE SEQUENCE ROW IS COLOURED BY.**
+///
+/// Two different questions, and the panel can only answer one at a time:
+///
+///   - `.chemistry` — "what KIND of residue is this?" Independent of the
+///     figure, so it still reads when everything is grey.
+///   - `.figure` — "what colour is this residue IN MY FIGURE?" The row then
+///     doubles as a legend, which is what PyMOL's does and what Fable's
+///     design asks for.
+///
+/// **CHROME, NOT SCENE.** It changes how the panel is read and not what the
+/// figure is, so by the scene-versus-chrome test it writes no sentence: the
+/// exported figure and the reloaded session are identical either way.
+public enum SequenceColouring: String, Sendable, CaseIterable {
+    case chemistry, figure
+
+    public var label: String {
+        switch self {
+        case .chemistry: "Chemistry"
+        case .figure: "Figure Colours"
+        }
+    }
+}
+
 public enum ResidueColouring {
 
     public enum Chemistry: String, Sendable, CaseIterable {

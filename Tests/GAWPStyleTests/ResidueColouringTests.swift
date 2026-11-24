@@ -157,3 +157,64 @@ struct RibbonLinkTests {
                 "the panel is back on the pronoun antecedent, so any styling statement highlights the whole chain")
     }
 }
+
+@Suite("the sequence row's colouring is a toggle, and it is chrome")
+struct SequenceColouringTests {
+
+    static func app() throws -> String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    /// **CHROME, BY FABLE'S RULE 3.** Would the exported figure, or the
+    /// session on reload, differ? It would not: this changes which question
+    /// the row answers, not what the figure is. So it writes no sentence —
+    /// and a sentence here would be worse than useless, since it would
+    /// appear in the script and the export.
+    @Test("the toggle writes no sentence")
+    func toggleIsChrome() throws {
+        let app = try Self.app()
+        guard let r = app.range(of: "ForEach(SequenceColouring.allCases") else {
+            Issue.record("the sequence-colour menu item is gone")
+            return
+        }
+        let item = String(app[r.lowerBound...].prefix(400))
+        #expect(item.contains("sequenceColouring = c"),
+                "the menu item does not set the toggle")
+        #expect(!item.contains("statementRequested"),
+                "the toggle submits a sentence; it is chrome and must not")
+    }
+
+    /// **THE FIGURE'S COLOURS COME FROM THE RENDERER, NOT A SECOND
+    /// CALCULATION.** The renderer decides what colour a residue is; a panel
+    /// that worked it out again would disagree with the picture above it,
+    /// and nothing would report the disagreement.
+    @Test("figure colours are read from the built scene")
+    func readsTheBuiltScene() throws {
+        let app = try Self.app()
+        #expect(app.contains("Engine.current?.scene?.ribbonResidueColours"),
+                "the panel no longer reads the renderer's own colours")
+        #expect(app.contains("PaletteTexture.indices()"),
+                "the panel no longer maps palette indices to colours the way the renderer does")
+    }
+
+    /// Both modes must exist and be reachable.
+    @Test("both modes exist and the row honours them")
+    func bothModes() throws {
+        #expect(SequenceColouring.allCases.count == 2)
+        let app = try Self.app()
+        #expect(app.contains("if colouring == .figure,"),
+                "the row ignores the toggle")
+        // Falls back rather than drawing a gap: a residue the figure has no
+        // colour for still has a chemistry.
+        guard let r = app.range(of: "if colouring == .figure,") else { return }
+        // A generous window: the fallback sits under a comment block
+        // explaining it, and a tight count measures the prose.
+        let branch = String(app[r.lowerBound...].prefix(1200))
+        #expect(branch.contains("ResidueColouring.chemistry(ofOneLetter:"),
+                "a residue the figure has no colour for draws nothing instead of falling back")
+    }
+}
