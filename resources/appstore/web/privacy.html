@@ -70,7 +70,7 @@
 <p><strong>What is sent is the identifier, not your data.</strong> Requesting <code>1UBQ</code> tells</p>
 <p>RCSB that someone asked for ubiquitin. It does not send your coordinates,</p>
 <p>your sequences, your scripts, your figures or anything about your Mac. GAWP</p>
-<p>sends no custom <code>User-Agent</code> identifying you, and makes no <code>POST</code> requests at</p>
+<p>sends the same fixed client name on every request, <code>GAWP/1.0</code>, which names the program and not you: never your name, your email address, your machine or its operating system. GAWP makes no <code>POST</code> requests at</p>
 <p>all: there is no code path that uploads anything.</p>
 
 <p>These services have their own privacy policies and will see your IP address,</p>

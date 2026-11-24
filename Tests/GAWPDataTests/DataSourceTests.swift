@@ -292,10 +292,42 @@ struct FetchGateTests {
                               ledger: EgressLedger(), policy: .default, transport: spy)
         _ = try await fetcher.fetch(Connectors.rcsb, endpointID: "mmcif",
                                     accession: "1ubq", reason: "open")
-        let ua = await spy.headers[0]["User-Agent"]
-        #expect(ua == "GAWP/1.0")
+        let sent = await spy.headers[0]
+        #expect(sent["User-Agent"] == "GAWP/1.0")
+
+        // **THE HEADER SET, NOT ONE HEADER'S VALUE.**
+        //
+        // This asserted `headers[0]["User-Agent"]` alone, which says nothing
+        // about the headers BESIDE it: an `X-Client-Email` added later would
+        // sail past a check that only ever reads one key. The privacy policy
+        // published at mdeller.com/gawp/privacy.html tells users "what is
+        // sent is the identifier, not your data", and that is a claim about
+        // the whole request.
+        #expect(Array(sent.keys) == ["User-Agent"],
+                "a request carries headers beyond the client name: \(sent.keys.sorted())")
+
+        // And nothing of the user's in any key or value, whatever is added.
         // DATASOURCES.md §3: no contact details on an outbound request.
-        #expect(!(ua ?? "").contains("@"))
+        let forbidden = ["@", "marc", "deller", "dellboy", "/users/",
+                         "vibe_coding", "token", "key", "auth", "cookie"]
+        for (k, v) in sent {
+            let text = "\(k) \(v)".lowercased()
+            for bad in forbidden {
+                #expect(!text.contains(bad),
+                        "an outbound header carries '\(bad)': \(k): \(v)")
+            }
+        }
+
+        // **AND THE URL.** Personal data must never ride in a query string,
+        // which is the one place it would be logged by every hop in between.
+        let url = await spy.requested[0]
+        let asked = url.absoluteString.lowercased()
+        for bad in forbidden where bad != "key" && bad != "auth" {
+            #expect(!asked.contains(bad),
+                    "the request URL carries '\(bad)': \(url.absoluteString)")
+        }
+        #expect(asked.contains("1ubq"),
+                "the accession is what the request is for: \(url.absoluteString)")
     }
 
     @Test("every shipped connector declares an egress class and a licence")

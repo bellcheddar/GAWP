@@ -141,7 +141,19 @@ public struct AccessionSuggester: Sendable {
         }
         // A FAILED COMPLETION IS NOT AN ERROR THE USER SHOULD SEE. They are
         // mid-word. The ledger still records that the attempt was made.
-        guard let data = try? await transport.get(url, headers: [:]) else {
+        // **THE SAME GENERIC CLIENT NAME THE FETCHER SENDS.**
+        //
+        // This passed `[:]`, and an empty header set does not mean no
+        // User-Agent: URLSession SUPPLIES ITS OWN, of the form
+        // `<app>/<version> CFNetwork/<build> Darwin/<kernel>`. So the one
+        // request carrying WHAT THE USER IS TYPING was the one request that
+        // told the host the OS build — more identifying than `GAWP/1.0`, by
+        // omission rather than by anyone deciding it.
+        //
+        // The air-gap check and the ledger above were already right here;
+        // this was the only thing this path did differently from `Fetcher`.
+        guard let data = try? await transport.get(
+            url, headers: ["User-Agent": Fetcher.userAgent]) else {
             log(decision, bytes: 0)
             return []
         }

@@ -28,8 +28,10 @@ of these hosts:
 **What is sent is the identifier, not your data.** Requesting `1UBQ` tells
 RCSB that someone asked for ubiquitin. It does not send your coordinates,
 your sequences, your scripts, your figures or anything about your Mac. GAWP
-sends no custom `User-Agent` identifying you, and makes no `POST` requests at
-all: there is no code path that uploads anything.
+sends the same fixed client name on every request, `GAWP/1.0`, which names
+the program and not you: never your name, your email address, your machine or
+its operating system. GAWP makes no `POST` requests at all — there is no code
+path that uploads anything.
 
 These services have their own privacy policies and will see your IP address,
 as any web request does. GAWP has no control over and no visibility into what
