@@ -1,0 +1,123 @@
+// MenuCatalogue.swift — what the menu bar can say, as data.
+//
+// **MARC: "where are the menus at the top?"**
+//
+// GAWP had four: Open Structure, Export Figure, and two appearance groups.
+// On macOS the menu bar is the complete index of what a program can do, the
+// home of every shortcut, and what Help > Search indexes. With four items a
+// user cannot find out what GAWP does — and GAWP can do twenty verbs' worth.
+//
+// **EVERY ITEM EMITS A SENTENCE.** §1: the click is a way of TYPING. A menu
+// item writes the line the user could have written, it goes through the same
+// `submit` the command bar uses, and it appears in the margin like any other
+// statement. That is what stops the menu bar becoming a second, hidden way
+// to change the scene — the defect this project keeps finding.
+//
+// **IT LIVES IN THE LIBRARY SO IT CAN BE TESTED.** `MenuCatalogueTests` runs
+// every sentence below through `Canon.parse`. A menu item naming a sentence
+// the grammar cannot read is a dead item, and that is exactly the kind of
+// thing nobody notices until a user clicks it.
+//
+// Shortcuts are stored as a character and a modifier set of our own rather
+// than SwiftUI's `KeyEquivalent`, so this file has no UI dependency and the
+// app maps them at the one place it builds the menus.
+import Foundation
+
+public struct MenuCommand: Sendable, Hashable {
+    public let title: String
+    /// The grammar sentence this item submits. Never nil: an item that
+    /// cannot say what it does in the language does not belong in the menu.
+    public let sentence: String
+    public let key: Character?
+    public let shift: Bool
+    public let option: Bool
+
+    public init(_ title: String, _ sentence: String,
+                key: Character? = nil, shift: Bool = false,
+                option: Bool = false) {
+        self.title = title
+        self.sentence = sentence
+        self.key = key
+        self.shift = shift
+        self.option = option
+    }
+}
+
+public enum MenuCatalogue {
+
+    /// **SELECT.** The nouns §5 already knows, each one click away.
+    public static let select: [MenuCommand] = [
+        MenuCommand("All", "select atoms", key: "a"),
+        MenuCommand("None", "select nothing", key: "a", shift: true),
+        MenuCommand("Protein", "select the protein"),
+        MenuCommand("Nucleic Acid", "select the nucleic acid"),
+        MenuCommand("Ligands", "select the ligand"),
+        MenuCommand("Water", "select water"),
+        MenuCommand("Backbone", "select the backbone"),
+        MenuCommand("Sidechains", "select the sidechains"),
+    ]
+
+    /// **SHOW.** Named "Show Protein as …" rather than "Cartoon", because an
+    /// item that does not say what it acts on is the far-right "Show as"
+    /// dropdown's problem in a new place: a verb with an invisible noun.
+    public static let show: [MenuCommand] = [
+        MenuCommand("Show Protein as Cartoon",
+                    "show the protein as cartoon", key: "1", option: true),
+        MenuCommand("Show Protein as Ribbon",
+                    "show the protein as ribbon", key: "2", option: true),
+        MenuCommand("Show Protein as Sticks",
+                    "show the protein as sticks", key: "3", option: true),
+        MenuCommand("Show Protein as Spheres",
+                    "show the protein as spheres", key: "4", option: true),
+        MenuCommand("Show Protein as Surface",
+                    "show the protein as surface", key: "5", option: true),
+        MenuCommand("Show Protein as Lines",
+                    "show the protein as lines", key: "6", option: true),
+        MenuCommand("Show Ligands as Sticks", "show the ligand as sticks"),
+        MenuCommand("Hide Water", "hide water"),
+        MenuCommand("Hide Ligands", "hide the ligand"),
+        MenuCommand("Show Everything", "show atoms"),
+    ]
+
+    /// **COLOUR.** The ramps first, because `by chain` and `by B-factor` are
+    /// what a figure actually uses; the solid hues are the Okabe-Ito names
+    /// the grammar already takes.
+    public static let colour: [MenuCommand] = [
+        MenuCommand("By Chain", "colour the protein by chain"),
+        MenuCommand("By Element", "colour the protein by element"),
+        MenuCommand("By Secondary Structure",
+                    "colour the protein by secondary structure"),
+        MenuCommand("By B-factor", "colour the protein by B-factor"),
+        MenuCommand("N to C Rainbow", "colour the protein by rainbow"),
+        MenuCommand("Light Grey", "colour the protein light grey"),
+        MenuCommand("Deep Blue", "colour the protein deep blue"),
+        MenuCommand("Orange", "colour the protein orange"),
+        MenuCommand("Teal", "colour the protein teal"),
+        // Hues come from `Vocab.hues`, which is red/orange/yellow/lime/
+        // green/teal/cyan/blue/indigo/violet/magenta/pink with the steps
+        // pale/light/deep/dark. "Vermillion" was in this list until
+        // `MenuCatalogueTests` refused it — Okabe-Ito's name for a colour
+        // the grammar spells differently, and a dead menu item nobody would
+        // have found until they clicked it.
+    ]
+
+    /// **MEASURE.** Only what needs no second selection; the rest wants the
+    /// template-with-placeholders idea and is not guessed at here.
+    public static let measure: [MenuCommand] = [
+        MenuCommand("Hydrogen Bonds to the Ligand",
+                    "measure hydrogen bonds between the protein and the ligand"),
+    ]
+
+    /// **VIEW.** Camera only — the appearance and colour-vision groups are
+    /// chrome and write nothing, so they stay where they are.
+    public static let view: [MenuCommand] = [
+        MenuCommand("Look at Everything", "look at atoms", key: "0"),
+        MenuCommand("Look at the Ligand", "look at the ligand",
+                    key: "0", shift: true),
+    ]
+
+    /// Every command in the catalogue, for the test that parses them all.
+    public static var all: [MenuCommand] {
+        select + show + colour + measure + view
+    }
+}

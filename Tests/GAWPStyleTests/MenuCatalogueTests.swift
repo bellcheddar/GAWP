@@ -1,0 +1,95 @@
+// MenuCatalogueTests.swift — every menu item says something the grammar reads.
+import Testing
+import Foundation
+import GAWPGrammar
+@testable import GAWPStyle
+
+@Suite("the menu bar speaks the grammar")
+struct MenuCatalogueTests {
+
+    /// **A MENU ITEM THAT NAMES AN UNPARSEABLE SENTENCE IS A DEAD ITEM**, and
+    /// nobody finds out until a user clicks it. Since §1 makes every click a
+    /// way of TYPING, the catalogue can be checked the same way typing is.
+    @Test("every menu item's sentence parses")
+    func everySentenceParses() {
+        #expect(!MenuCatalogue.all.isEmpty)
+        for c in MenuCatalogue.all {
+            let parsed = try? Canon.parse(c.sentence)
+            #expect(parsed != nil,
+                    "\"\(c.title)\" would submit \"\(c.sentence)\", which does not parse")
+        }
+    }
+
+    /// And it renders back as itself or as its canonical form — a sentence
+    /// that parses to something ELSE would put a line in the script the user
+    /// did not ask for.
+    @Test("every sentence renders to a stable canonical form")
+    func rendersStably() {
+        for c in MenuCatalogue.all {
+            guard let once = (try? Canon.parse(c.sentence))?.render() else {
+                continue
+            }
+            let twice = (try? Canon.parse(once))?.render()
+            #expect(twice == once,
+                    "\"\(c.sentence)\" renders to \"\(once)\" then \"\(twice ?? "nil")\"")
+        }
+    }
+
+    /// **AND THE MENUS MUST BE BUILT FROM IT.** A catalogue nothing reads
+    /// is this project's signature defect in a new place.
+    @Test("the menu bar is built from the catalogue and goes through submit")
+    func menusAreWired() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        let app = try String(contentsOf: url, encoding: .utf8)
+
+        for menu in ["Select", "Show", "Colour", "Measure"] {
+            #expect(app.contains("CommandMenu(\"\(menu)\")"),
+                    "there is no \(menu) menu, so those commands are unreachable")
+        }
+        #expect(app.contains("MenuCatalogue.select")
+                && app.contains("MenuCatalogue.show")
+                && app.contains("MenuCatalogue.colour"),
+                "the menus no longer read the catalogue, so the tests above cover nothing")
+
+        // **THROUGH THE COMMAND BAR'S OWN PATH, NOT A SECOND ROUTE.** A menu
+        // that changed the scene directly would be hidden state — the thing
+        // §1 exists to forbid — and would not appear in the script, the
+        // margin or the export.
+        #expect(app.contains("statementRequested = c.sentence"),
+                "a menu item no longer submits its sentence")
+        #expect(app.contains("requests.statementRequested = nil"),
+                "the shell no longer consumes the request, so an item fires once and sticks")
+        #expect(app.contains("submit(line)"),
+                "the menu's sentence no longer goes through submit")
+    }
+
+    /// No two items may carry the same shortcut, or one of them silently
+    /// never fires.
+    @Test("no shortcut is claimed twice")
+    func shortcutsAreUnique() {
+        var seen = Set<String>()
+        for c in MenuCatalogue.all {
+            guard let k = c.key else { continue }
+            let combo = "\(k)-\(c.shift)-\(c.option)"
+            #expect(!seen.contains(combo),
+                    "\"\(c.title)\" reuses the shortcut \(combo)")
+            seen.insert(combo)
+        }
+    }
+
+    /// **⌘A AND ⌘Z BELONG TO THE SYSTEM.** Select All is the one deliberate
+    /// override, because selecting everything IS what ⌘A means here. Nothing
+    /// may take ⌘Z, ⌘Q, ⌘W, ⌘H or ⌘S.
+    @Test("the catalogue does not steal a system shortcut")
+    func leavesSystemShortcutsAlone() {
+        let forbidden: Set<Character> = ["z", "q", "w", "h", "s", "x", "c", "v"]
+        for c in MenuCatalogue.all {
+            guard let k = c.key, !c.shift, !c.option else { continue }
+            #expect(!forbidden.contains(k),
+                    "\"\(c.title)\" takes ⌘\(k), which belongs to the system")
+        }
+    }
+}

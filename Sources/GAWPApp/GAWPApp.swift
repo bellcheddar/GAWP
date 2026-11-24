@@ -55,6 +55,16 @@ final class FileRequests: ObservableObject {
     /// and the save panel must not be raised until there is something to put
     /// in the file.
     @Published var exportRequested = false
+
+    /// **A SENTENCE A MENU ITEM ASKED FOR.**
+    ///
+    /// §1: the click is a way of TYPING. A menu item does not touch the
+    /// scene; it puts the line a user could have written here, and the shell
+    /// submits it through the SAME `submit` the command bar uses. So a menu
+    /// click appears in the margin, in the script, and in the export, like
+    /// anything else — and there is no second, hidden route into the scene,
+    /// which is the defect this project keeps finding.
+    @Published var statementRequested: String?
     /// Which dichromacy the viewport simulates, if any. Lives here with the
     /// other menu-driven state; it is a lens, not part of the figure.
     @Published var colourVision: ColourVision?
@@ -129,6 +139,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @main
 struct GAWPApp: App {
+
+    /// One menu item per catalogue entry, shortcut and all.
+    ///
+    /// `@ViewBuilder` over the array rather than a `ForEach`, because a
+    /// `CommandMenu` wants static content and a `ForEach` inside one does
+    /// not pick up `keyboardShortcut`.
+    /// Computed OUTSIDE the builder: a `@ViewBuilder` closure takes views,
+    /// not statements, and `mods.insert(…)` returns a tuple it then tried to
+    /// render.
+    static func modifiers(_ c: MenuCommand) -> EventModifiers {
+        var m: EventModifiers = [.command]
+        if c.shift { m.insert(.shift) }
+        if c.option { m.insert(.option) }
+        return m
+    }
+
+    @ViewBuilder
+    static func items(_ commands: [MenuCommand]) -> some View {
+        ForEach(commands, id: \.title) { c in
+            if let k = c.key {
+                Button(c.title) {
+                    FileRequests.shared.statementRequested = c.sentence
+                }
+                .keyboardShortcut(KeyEquivalent(k), modifiers: modifiers(c))
+            } else {
+                Button(c.title) {
+                    FileRequests.shared.statementRequested = c.sentence
+                }
+            }
+        }
+    }
+
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     /// Diagnostic only, behind an environment variable: prints argv exactly
@@ -457,6 +499,24 @@ struct GAWPApp: App {
                 }
                 .keyboardShortcut("e")
             }
+            // **THE GRAMMAR, AS A MENU BAR.** Marc: "where are the menus at
+            // the top?" There were four items; GAWP has twenty verbs.
+            //
+            // Each menu is built from `MenuCatalogue`, which is in the
+            // library and whose every sentence is run through `Canon.parse`
+            // by `MenuCatalogueTests` — a menu item naming a sentence the
+            // grammar cannot read is a dead item, and that is the kind of
+            // thing nobody finds until they click it. One such item
+            // ("Vermillion") was caught that way before it shipped.
+            //
+            // Nothing here touches the scene. Each item puts its sentence on
+            // `statementRequested` and the shell submits it through the same
+            // `submit` the command bar uses, so a menu click lands in the
+            // script and the margin like any other statement.
+            CommandMenu("Select") { Self.items(MenuCatalogue.select) }
+            CommandMenu("Show") { Self.items(MenuCatalogue.show) }
+            CommandMenu("Colour") { Self.items(MenuCatalogue.colour) }
+            CommandMenu("Measure") { Self.items(MenuCatalogue.measure) }
             // `STYLE.md` §9's toggle. In a VIEW menu, not a figure one,
             // because it is a lens: it changes how you are looking at the
             // figure and not what the figure is. That is also why it writes
@@ -471,6 +531,8 @@ struct GAWPApp: App {
             // nameable, or a user who switches to Light can never get back to
             // following their Mac without quitting.
             CommandGroup(after: .toolbar) {
+                Divider()
+                Self.items(MenuCatalogue.view)
                 Divider()
                 Button("Appearance: System") {
                     FileRequests.shared.appearance = nil
@@ -1403,6 +1465,14 @@ struct ShellView: View {
                 }
         }
         .background(swiftUIColour(theme.chromeGround))
+        // **A MENU ITEM'S SENTENCE, THROUGH THE COMMAND BAR'S OWN PATH.**
+        // Here rather than in `CanvasWorkspace` because `submit` lives on
+        // this view — the same function the command bar calls on Return.
+        .onChange(of: requests.statementRequested) { _, line in
+            guard let line, !line.isEmpty else { return }
+            requests.statementRequested = nil
+            submit(line)
+        }
         .onAppear {
             _ = GAWPApp.argvEcho
             // **AN INSTRUMENT FOR TIER 2, which had none.**
@@ -1419,6 +1489,23 @@ struct ShellView: View {
             // `unavailable` rather than failing when Apple Intelligence is
             // off or the model is still downloading, because that is an
             // ordinary state and not an error.
+            // `--menu "<title>"` fires the catalogue item of that name
+            // through the real channel, so the menu bar can be exercised
+            // without a pointer. The alternative is believing it works.
+            if let i = CommandLine.arguments.firstIndex(of: "--menu"),
+               i + 1 < CommandLine.arguments.count {
+                let want = CommandLine.arguments[i + 1]
+                guard let c = MenuCatalogue.all.first(where: {
+                    $0.title.caseInsensitiveCompare(want) == .orderedSame
+                }) else {
+                    print("menu      no item called \(want)")
+                    exit(2)
+                }
+                print("menu      \(c.title) -> \(c.sentence)")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    requests.statementRequested = c.sentence
+                }
+            }
             if let i = CommandLine.arguments.firstIndex(of: "--translate"),
                i + 1 < CommandLine.arguments.count {
                 let request = CommandLine.arguments[i + 1]
