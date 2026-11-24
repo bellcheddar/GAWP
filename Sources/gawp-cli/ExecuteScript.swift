@@ -220,7 +220,34 @@ func executeScript(_ script: Script, to outPath: String,
             }
             // BY FORMAT, so a `.bcif` is read by the binary reader rather
             // than handed to the text parser and reported as corrupt.
-            let read = try StructureFile.read(contentsOf: url)
+            // **A FILE THAT IS NOT A STRUCTURE IS SAID SO, NOT TOKENISED
+            // AT.**
+            //
+            // `try` here let the reader's own complaint out: dropping a text
+            // file on GAWP, or naming one in a script, answered
+            //
+            //     error: value with no preceding tag at line 1
+            //
+            // which is the CIF tokeniser describing where it gave up. The
+            // note above records the identical symptom being fixed for MAPS
+            // — the fix routed maps away from the CIF reader and left every
+            // OTHER wrong file reaching it. A user who drops a `.txt` is
+            // told about a tag they did not write, in a file format they did
+            // not choose.
+            let read: Structure
+            do {
+                read = try StructureFile.read(contentsOf: url)
+            } catch {
+                let ext = url.pathExtension.lowercased()
+                let readable = StructureFile.readableExtensions
+                    .map { "." + $0 }.joined(separator: ", ")
+                print("load      \(name) is not a structure GAWP can read"
+                      + (ext.isEmpty ? "" : " (.\(ext))")
+                      + ". It reads \(readable), and maps as .ccp4, .mrc "
+                      + "and .mtz. The reader said: \(error)", to: &stdErr)
+                refusedAloud = true
+                continue
+            }
             loaded = read
             // EVERY STRUCTURE THE SCRIPT LOADS, KEYED BY ITS NAME.
             //

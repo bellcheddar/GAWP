@@ -109,3 +109,68 @@ struct AdvertisedFormatsTests {
                 "the hand-typed extension list is back")
     }
 }
+
+/// **DROPPING THE WRONG FILE ON GAWP TOLD THE USER ABOUT A TAG THEY DID NOT
+/// WRITE.**
+///
+/// Found by doing what a user does: putting a text file through the open
+/// path. The CLI answered
+///
+///     error: value with no preceding tag at line 1
+///
+/// which is the CIF tokeniser saying where it gave up, in a file format the
+/// user never chose. `ExecuteScript` already carries a note about fixing
+/// this exact symptom for MAPS — that fix routed maps away from the CIF
+/// reader and left every OTHER wrong file reaching it.
+///
+/// The app said "could not be read", which is true and useless, and
+/// reported the statement as APPLIED — so a replayed script would contain a
+/// load that loaded nothing.
+///
+/// Both now name what GAWP reads, and the app refuses before journalling.
+@Suite("a file GAWP cannot read is refused by name")
+struct UnreadableFileTests {
+
+    static var root: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    static func code(_ path: String) throws -> String {
+        try String(contentsOf: root.appendingPathComponent(path),
+                   encoding: .utf8)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+    }
+
+    @Test("the cli catches the reader's error instead of letting it out")
+    func cliCatchesTheReadError() throws {
+        let src = try Self.code("Sources/gawp-cli/ExecuteScript.swift")
+        #expect(src.contains("is not a structure GAWP can read"),
+                "the CLI no longer names the problem, so the tokeniser's error reaches the user again")
+        #expect(src.contains("readableExtensions"),
+                "the message no longer lists what GAWP reads")
+    }
+
+    @Test("the app refuses an unreadable extension before journalling it")
+    func appRefusesBeforeJournalling() throws {
+        let src = try Self.code("Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("GAWP does not read"),
+                "the app no longer refuses an unreadable load, so it is journalled as applied again")
+    }
+
+    /// **THE LIST IN THE MESSAGE COMES FROM THE READER.** A hand-typed list
+    /// is how the app once advertised `.pdb` with no PDB reader behind it,
+    /// which is the defect this whole suite was written for.
+    @Test("both messages take their list from the reader")
+    func listsAreNotHandTyped() throws {
+        for file in ["Sources/gawp-cli/ExecuteScript.swift",
+                     "Sources/GAWPApp/GAWPApp.swift"] {
+            let src = try Self.code(file)
+            #expect(src.contains("StructureFile.readableExtensions"),
+                    "\(file) no longer derives the format list from the reader")
+        }
+    }
+}

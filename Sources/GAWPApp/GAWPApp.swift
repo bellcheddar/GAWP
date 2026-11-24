@@ -1699,7 +1699,16 @@ struct ShellView: View {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let structure = Self.readStructure(at: url) else {
-            note("\(label) could not be read.")
+            // **SAY WHAT GAWP READS, not only that this failed.**
+            //
+            // "x.txt could not be read." tells a user nothing they did not
+            // know. The CLI now names the extensions; dropping a file on the
+            // app is the likelier way to meet this, so the app should say at
+            // least as much.
+            let readable = StructureFile.readableExtensions
+                .map { "." + $0 }.joined(separator: ", ")
+            note("\(label) could not be read. GAWP reads \(readable), "
+                 + "and maps as .ccp4, .mrc and .mtz.")
             return
         }
         // THE NAME THE USER GAVE IT, when they gave one. `load mutant.cif
@@ -2946,6 +2955,38 @@ struct ShellView: View {
             // the CLI refuses it and names the remedy. Recording a sharpen
             // that never ran puts it in the embedded script, where a replay
             // would read as though the map had been sharpened.
+            // **A LOAD OF A FILE GAWP CANNOT READ IS NOT RECORDED.**
+            //
+            // The app journalled it and reported APPLIED, then said "could
+            // not be read" underneath — so a script replayed later contains
+            // a load that loaded nothing, and the report claimed a structure
+            // where there is none. The CLI does not journal it: its load
+            // path `continue`s past the failure.
+            //
+            // Checked by EXTENSION, not by attempting the read: an accession
+            // like `1ubq` has none and must pass through to the fetcher, a
+            // `.gawp` script and a `.pml` are opened by other routes, and a
+            // map has its own. Only a path whose extension is known and
+            // wrong is refused here — which is the case a user meets by
+            // dropping the wrong file, and is what this was found by.
+            if st.verb == .load, let raw = st.object?.text {
+                let path = raw.trimmingCharacters(
+                    in: CharacterSet(charactersIn: "\"'"))
+                let ext = (path as NSString).pathExtension.lowercased()
+                let openable = StructureFile.readableExtensions
+                    + MapFile.readableExtensions
+                    + ["gawp", "pml", "cxc", "dcd"]
+                if !ext.isEmpty, !openable.contains(ext),
+                   path.contains("/") || path.contains(".") {
+                    let readable = StructureFile.readableExtensions
+                        .map { "." + $0 }.joined(separator: ", ")
+                    note("`\(st.render())` REFUSED: GAWP does not read "
+                         + ".\(ext). It reads \(readable), maps as .ccp4, "
+                         + ".mrc and .mtz, scripts as .gawp, .pml and .cxc, "
+                         + "and trajectories as .dcd.")
+                    return
+                }
+            }
             if st.verb == .sharpen, volumeMap == nil {
                 note("`\(st.render())` NOT APPLIED — no map is loaded. "
                      + "`load refine.mtz as the map` first "
