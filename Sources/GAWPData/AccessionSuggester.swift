@@ -79,6 +79,15 @@ public struct AccessionSuggester: Sendable {
     /// that can be tested. A trailing `*` is what makes it a prefix search;
     /// without it the service ranks by relevance and answers `1ubq` with
     /// `6L0L` first, measured.
+    /// **THE ONE PLACE THIS HOST IS WRITTEN.**
+    ///
+    /// It appeared twice — in the URL and again in the ledger entry — so the
+    /// record of where a request went could have drifted from where it
+    /// actually went, which is the one thing a ledger exists to be right
+    /// about. It is also what `OutboundHeaderTests` checks the published
+    /// privacy policy's host table against.
+    public static let searchHost = "search.rcsb.org"
+
     public static func searchURL(prefix: String, limit: Int = 8) -> URL? {
         let p = prefix.trimmingCharacters(in: .whitespaces).uppercased()
         guard !p.isEmpty else { return nil }

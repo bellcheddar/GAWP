@@ -136,6 +136,56 @@ struct PolicyMatchesCodeTests {
         }
     }
 
+    /// **THE HOST TABLE IS A PROMISE, AND ADDING A CONNECTOR BREAKS IT
+    /// SILENTLY.**
+    ///
+    /// The policy names seven hosts and tells the reader every request goes
+    /// to one of them. The code declares seven, and today they match
+    /// exactly — but nothing held them together, so the next connector would
+    /// have made a PUBLISHED PRIVACY DOCUMENT incomplete without failing
+    /// anything. That is the listing-claims problem with the stakes raised:
+    /// a stale App Store sentence is embarrassing, a stale privacy policy is
+    /// a promise about where a user's data went.
+    ///
+    /// Compared in BOTH directions. A host in the code and not the page
+    /// means GAWP contacts somewhere it never told anyone about; a host on
+    /// the page and not in the code means the page over-claims, which costs
+    /// a reader trust they cannot check.
+    @Test("the policy's host table is exactly the hosts the code can reach")
+    func hostTableMatchesConnectors() throws {
+        let md = try String(
+            contentsOf: Self.root.appendingPathComponent(
+                "resources/appstore/privacy-policy.md"), encoding: .utf8)
+        var published = Set<String>()
+        for line in md.split(separator: "\n") where line.hasPrefix("| `") {
+            if let host = line.split(separator: "`").dropFirst().first {
+                published.insert(String(host))
+            }
+        }
+        // The host lives on the MANIFEST, one per connector; its endpoints
+        // are paths under it.
+        //
+        // A connector with an EMPTY host reaches no network: `localFilesystem`
+        // is one deliberately, so that opening a local file is recorded in
+        // the same ledger as a fetch and the Network panel's silence means
+        // "nothing left" rather than "nothing was watched". Those are skipped
+        // — but it is asserted that an empty host really is local, so a real
+        // connector cannot hide behind one.
+        for manifest in Connectors.all where manifest.host.isEmpty {
+            #expect(manifest.endpoints.allSatisfy { $0.egress == .local },
+                    "\(manifest.id) declares no host and is not local, so it would escape this check")
+        }
+        let declared = Set(Connectors.all.map(\.host).filter { !$0.isEmpty })
+            .union([AccessionSuggester.searchHost])
+
+        let undisclosed = declared.subtracting(published)
+        #expect(undisclosed.isEmpty,
+                "GAWP can contact these and the privacy policy does not list them: \(undisclosed.sorted())")
+        let overclaimed = published.subtracting(declared)
+        #expect(overclaimed.isEmpty,
+                "the privacy policy lists hosts no connector declares: \(overclaimed.sorted())")
+    }
+
     /// The POST claim, which is the other half of that sentence and the one
     /// a reader is most likely to rely on.
     @Test("no product code performs a POST")
