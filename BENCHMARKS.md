@@ -15537,3 +15537,99 @@ than the phrasing. A user told "no" without being told that tier C draws
 spheres will try the same thing tomorrow, and the reason is what the check is
 for. The same lesson as the two guards fixed earlier the same day — assert the
 claim, not the string that currently expresses it.
+
+---
+
+## 2026-11-24 — macOS 26, the first dependencies, and concept 1
+
+Marc chose the interface direction from the five concepts: *"lets go with 1.
+Margin, and go with the other packages you suggest. Lets use glass and
+foundations models."* Three of the four landed; what did not is recorded as
+`INTERFACE.md` open item 9 with its design and its blocker.
+
+**The deployment target is macOS 26.** `.glassEffect` and `FoundationModels`
+both need it, and `.v26` needs swift-tools-version 6.2. The cost is written
+beside the line in `Package.swift`: machines not updated in the last year
+cannot run GAWP.
+
+**Four packages, the first this project has taken**, pinned to exact
+versions: `swift-collections`, `swift-async-algorithms` (Apple's), and
+`swift-snapshot-testing`, `swift-custom-dump` (test-only). None is wired into
+a target yet — declaring a dependency before using it is the defect this
+project keeps finding, so each gets added in the commit that uses it.
+
+**The export-compliance guard became an audit.** It forbade
+`.package(url:)` outright, which was right while the answer was zero
+dependencies. It now scans the RESOLVED CHECKOUTS for cipher patterns, which
+covers the three packages that arrived transitively and that no manifest
+check could see. 1,334 Swift files, none matching.
+
+**THE RAISE BROKE THE APP'S LAUNCH, AND NOT WHERE IT LOOKED.** CI failed with
+"surface produced no frames in 60 s". The CLI rendered surfaces fine (23,425
+vertices), the plain frame test ran at 60 fps, and `sample` showed the app
+idle in its event loop with no GAWP code on any stack — nothing was hanging,
+the window simply never appeared. It is not about surfaces at all:
+
+| argv | result |
+|---|---|
+| `--banana --frametest 2` | hangs — no surface anywhere |
+| `--banana zzz --frametest 2` | works |
+| `--surface --frametest 2` | hangs |
+| `--surface=yes --frametest 2` | hangs — the equals form does not help |
+| `--frametest 2 --surface` | works |
+
+**Two adjacent `--` arguments stop AppKit creating the window** at the macOS
+26 target. The same argv works at macOS 14. GAWP cannot defend against it in
+code, because none of its code runs — `onAppear` never fires. `frame_check`
+now refuses such an argv and says why; one adjacent pair existed in the whole
+of CI and it was the surface stage. The guard's first version matched
+`"$prev$a"`, which concatenates, so it refused `--open 1ubq`: caught by
+running it against an argv known to be GOOD, since a guard checked only on
+its failing case proves it fires, never that it fires on the right thing.
+
+**Margin** — concept 1 — is a 280 pt translucent column down the right edge,
+set in a proportional face at 13/20 with tabular line numbers in a gutter.
+The script lives beside the figure instead of behind `⌘2`, which is the
+arrangement PyMOL, ChimeraX and Mol* all have and the one Marc asked to beat.
+It is an OVERLAY rather than an `HStack`: wrapping the viewport collapsed the
+shell to the top half of the window.
+
+The colour word is **not** set in the colour it names — it was, and `deep
+blue` on a dark translucent column is the contrast failure the Okabe-Ito
+palette and the colour-vision lens exist to prevent. The swatch carries the
+hue; the word takes weight.
+
+Its logic lives in `GAWPStyle/MarginTokens` so it can be tested rather than
+read back as source text, and those tests found a grammar defect: `load blue`
+parses as a colour clause with no object and renders `load in blue`. The
+margin drew a swatch beside it and the margin was right. Recorded in
+`GRAMMAR.md` for Marc, pinned by a test that asserts today's behaviour.
+
+**Liquid Glass**, measured: 176 frames in 3.0 s, 60.0 fps, with the glass
+column live over a surfaced 1UBQ — no cost against §2's 8.3 ms budget.
+`ImageRenderer` cannot draw glass, or anything inside a `ScrollView`, so a
+snapshot falls back to `.ultraThinMaterial` and a plain `VStack`. Both are
+guarded.
+
+**What did not land: hover-to-highlight**, the one part of the concept Marc
+singled out. The design is settled and was written and wired end to end
+twice. It is blocked by `CanvasWorkspace`'s body: eighteen modifiers chained
+onto one value is one expression, and adding a single stored property fails
+the build with "unable to type-check this expression in reasonable time",
+reported on an untouched neighbour. Thirteen blocks were lifted out — the
+body held nothing but names — and it still failed. The chain length is the
+limit. Splitting it needs a comment- and string-aware brace counter, because
+this file's comments are full of braces and a naive scan finds no top-level
+modifiers at all.
+
+Three of those extractions are committed and green: `performExport` (226
+lines), `ramachandranOverlay` and `panGesture`. The last broke a source-
+counting test, correctly: it counted `engine.beginInteraction()` and the
+extracted gesture writes `engine?.`. The gesture still drops the render tier.
+
+End to end in the APP, not the CLI: a §12.1 ligand-site figure on 1ATP —
+cartoon, transparent grey, yellow-carbon ligand, hydrogen bonds, label,
+camera — applied every statement with its atom count and reported "0
+statement(s) changed nothing and said nothing".
+
+CI 48 stages green, 1,700 tests.
