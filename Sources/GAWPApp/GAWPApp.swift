@@ -162,6 +162,14 @@ struct GAWPApp: App {
     /// and read only where the live script would otherwise be.
     @MainActor static var snapshotScript: [String]?
 
+    /// True while `ImageRenderer` is rasterising the shell.
+    ///
+    /// Read by `glassSurface` and by the margin, both of which must stand
+    /// down to something the rasteriser can draw. Set from the
+    /// `--screenshot` and `--storeshot` paths, and false in every normal
+    /// run, so what a user sees is always the real material.
+    nonisolated(unsafe) static var isRenderingSnapshot = false
+
     /// The command line to draw as TEXT during a snapshot, since a
     /// `TextField` is a representable `ImageRenderer` cannot draw either.
     /// Nil in every normal run; empty string means "show the placeholder".
@@ -197,6 +205,7 @@ struct GAWPApp: App {
                                                      : "--screenshot"),
               i + 1 < args.count else { return }
         let path = args[i + 1]
+        GAWPApp.isRenderingSnapshot = true
         // **THE MARGIN GETS THE SCRIPT A SNAPSHOT WAS GIVEN.** `--script` is
         // handled by the live app in `onAppear`, which never runs for an
         // `ImageRenderer` pass, so without this the column is empty in every
@@ -1372,7 +1381,7 @@ struct ShellView: View {
                             script: GAWPApp.snapshotScript
                                 ?? scene.scene.script,
                             theme: theme,
-                            snapshot: GAWPApp.snapshotScript != nil)
+                            snapshot: GAWPApp.isRenderingSnapshot)
                     }
                 }
         }
@@ -3428,7 +3437,7 @@ struct StatusOverlay: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .background(swiftUIColour(theme.glass))
+                .glassSurface(theme)
             }
 
         }
@@ -3492,7 +3501,7 @@ struct CommandBar: View {
             }
         }
             .padding(CGFloat(IconMetrics.gridUnit))
-            .background(swiftUIColour(theme.glass))
+            .glassSurface(theme)
             .padding(CGFloat(IconMetrics.gridUnit * 2))
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
@@ -3540,7 +3549,7 @@ struct EchoView: View {
         }
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(swiftUIColour(theme.glass))
+        .glassSurface(theme)
     }
 
     /// **A REFUSAL THAT SAYS ONLY WHAT WAS TYPED IS NOT A REFUSAL.**
@@ -3617,7 +3626,7 @@ struct ResultCard: View {
         }
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(swiftUIColour(theme.glass))
+        .glassSurface(theme)
     }
 
     @ViewBuilder
@@ -5747,7 +5756,7 @@ struct CardView: View {
         }
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(swiftUIColour(theme.glass))
+        .glassSurface(theme)
         // Verbs on the card itself. A context menu rather than always-visible
         // buttons: §7.1 wants the chrome quiet, and a row of controls on every
         // line would make a twenty-line script unreadable.
@@ -5819,7 +5828,7 @@ struct InspectorView: View {
         .padding(CGFloat(IconMetrics.gridUnit * 2))
         // Glass: §7.1's "translucent inspectors that sample what sits behind
         // them", which is also tell 2's replacement for a bevelled header.
-        .background(swiftUIColour(theme.glass).opacity(0.92))
+        .glassSurface(theme, opacity: 0.92)
         // **THE TAP IS ON THE CARD, NOT ON THE WHOLE VIEWPORT.**
         //
         // This modifier used to come AFTER the infinite frame below, so its

@@ -22,6 +22,33 @@ struct AppSurfaceTests {
         try Self.code(at: "Sources/GAWPApp/GAWPApp.swift")
     }
 
+    /// **EVERY FILE IN THE APP TARGET, not just the big one.**
+    ///
+    /// `appSource()` reads `GAWPApp.swift` alone, which was the whole target
+    /// when these assertions were written. It is not any more, so a sweep
+    /// for banned things — gradients, bevels, shadows — passed over
+    /// `MarginView.swift`, `GlassSurface.swift`, `OnDeviceTranslator.swift`
+    /// and `ToolIcons.swift` without reading a line of them. A check that
+    /// reads one file of a multi-file target reports on the file it can see.
+    ///
+    /// Comments are stripped, as `code(at:)` does, so a banned word in a
+    /// sentence about why it is banned does not trip the sweep.
+    static func allAppSource() throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp")
+        let names = try FileManager.default
+            .contentsOfDirectory(atPath: root.path)
+            .filter { $0.hasSuffix(".swift") }.sorted()
+        #expect(names.count > 1, "the app target has only one file again")
+        var all = ""
+        for n in names {
+            all += try Self.code(at: "Sources/GAWPApp/\(n)") + "\n"
+        }
+        return all
+    }
+
     /// Source with COMMENTS STRIPPED.
     ///
     /// The first version of these tests scanned the raw file and failed on
@@ -48,17 +75,24 @@ struct AppSurfaceTests {
     /// materials sampling the backdrop".
     @Test("no gradients and no bevels anywhere in the app")
     func noGradientsOrBevels() throws {
-        let src = try Self.appSource()
+        // "anywhere in the app" is what the name has always said; it read
+        // one file until 2026-11-24.
+        let src = try Self.allAppSource()
         for banned in ["LinearGradient", "RadialGradient", "AngularGradient",
                        "EllipticalGradient", ".gradient", "shadow(",
                        "bevel", "innerShadow"] {
             #expect(!src.contains(banned),
                     "the app uses \(banned) — tell 2 has crept back")
         }
-        // The chrome is a flat fill from the theme, which is the replacement
-        // §7.1 names: "translucent materials sampling the backdrop".
+        // **AND THE REPLACEMENT IS NOW THE REAL THING.** This asserted a
+        // flat fill from the theme under a comment quoting §7.1's
+        // "translucent materials sampling the backdrop" — which a flat fill
+        // is not, and cannot be. It was the honest approximation at the
+        // macOS 14 target. Since the target moved, the chrome uses the
+        // system's glass, so the assertion is what §7.1 actually asks for.
         #expect(src.contains("theme.chromeGround"))
-        #expect(src.contains("theme.glass"))
+        #expect(src.contains(".glassEffect("),
+                "the chrome stopped sampling what is behind it")
     }
 
     /// TELL 4 — "a modal dialog for every parameter" → "inline editing".
@@ -77,7 +111,7 @@ struct AppSurfaceTests {
     /// that cannot be submitted.
     @Test("the app has no modal dialogs at all")
     func noModals() throws {
-        let src = try Self.appSource()
+        let src = try Self.allAppSource()  // the whole target: the name says "the app"
         for banned in [".sheet(", ".alert(", ".confirmationDialog(",
                        ".popover(", "NSAlert"] {
             #expect(!src.contains(banned),
@@ -117,7 +151,7 @@ struct AppSurfaceTests {
     /// tests reach the model, not the view.
     @Test("the app decides nothing the models already decide")
     func appHoldsNoBehaviour() throws {
-        let src = try Self.appSource()
+        let src = try Self.allAppSource()  // the whole target: the name says "the app"
         // Every layout constant comes from the model.
         #expect(src.contains("IconMetrics.gridUnit"))
         #expect(src.contains("IconMetrics.size"))

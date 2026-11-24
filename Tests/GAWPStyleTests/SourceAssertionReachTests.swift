@@ -64,6 +64,12 @@ struct SourceAssertionReachTests {
         //     builds a `MarginView` and that the view still asks the
         //     library.
         "MarginView.swift",
+        // Added 2026-11-24 with the glass conversion. It holds one
+        // `ViewModifier` and no logic the source assertions read; what it
+        // does IS asserted, by `GlassSurfaceTests`, which checks both
+        // branches exist and that the flag defaults to false so a user can
+        // never be shipped the snapshot fallback.
+        "GlassSurface.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")
