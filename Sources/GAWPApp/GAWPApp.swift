@@ -1690,7 +1690,22 @@ struct ShellView: View {
     /// about the extent and makes no claim about what is inside it. The halo
     /// in the 3D view remains exact.
     private var selectedSpan: RibbonSpan? {
-        guard let s = structure, let key = scene.scene.lastSelection,
+        // **`selected`, NOT `lastSelection` — THE THIRD READER TO GET THIS
+        // WRONG.**
+        //
+        // `lastSelection` is the antecedent a pronoun refers back to, and
+        // every show, colour and hide sets it. The atom halo read it once
+        // and lit the whole protein after `show the protein as cartoon`;
+        // that was fixed, the cartoon's rim was fixed, and the RIBBON was
+        // left reading it. So the sequence panel highlighted the whole chain
+        // after any styling statement, and a real `select` could not be told
+        // apart from it — half of Marc's "selections still not working",
+        // in the direction that runs from the structure to the panel.
+        //
+        // The guard that was supposed to prevent this searched for one
+        // spelling, `guard let key = sceneState.lastSelection`, and this
+        // site says `scene.scene.lastSelection`. It now looks for the name.
+        guard let s = structure, let key = scene.scene.selected,
               let sel = CanvasWorkspace.resolveKey(key, scene.scene, s)
         else { return nil }
         var residues: Set<Int> = []
@@ -2214,7 +2229,13 @@ struct ShellView: View {
                 // nothing was modelled, so nothing can be asserted.
                 secondary: r.isObserved ? dssp.kind(i).rawValue : nil,
                 isObserved: r.isObserved,
-                authorNumber: r.authSeqID))
+                authorNumber: r.authSeqID,
+                // The residue's mean B-factor — or its pLDDT, in a
+                // predicted model, where the same column means confidence
+                // and runs the other way. Nil when nothing was modelled,
+                // which is what leaves a gap in the track rather than a
+                // zero that would read as "perfectly ordered".
+                confidence: CanvasWorkspace.meanB(of: i, in: s)))
         }
         guard !entries.isEmpty else { return nil }
         // LATEST ASSERTION WINS where two cover the same residue, which is
@@ -4450,6 +4471,21 @@ struct CanvasWorkspace: View {
     /// number — the frame §9.1 makes load-bearing, and inventing a
     /// label-sequence number in its place would produce a statement that
     /// picks a DIFFERENT residue when anyone else runs it.
+    /// The mean B-factor of a residue's atoms, or nil if it has none.
+    ///
+    /// For a predicted model this column holds pLDDT, which is the same
+    /// number read the other way round — high is good rather than bad — so
+    /// the TRACK decides how to colour it from the structure's method
+    /// rather than guessing here.
+    static func meanB(of residue: Int, in s: Structure) -> Float? {
+        guard residue >= 0, residue < s.residues.count else { return nil }
+        let range = s.residues[residue].atoms
+        guard !range.isEmpty else { return nil }
+        var total: Float = 0
+        for i in range { total += s.atoms.bFactor[i] }
+        return total / Float(range.count)
+    }
+
     static func residuePhrase(_ r: Int, in s: Structure) -> String? {
         guard r >= 0, r < s.residueCount else { return nil }
         let res = s.residues[r]
@@ -6206,12 +6242,19 @@ struct TrackRow: View {
             let x = CGFloat(i) * w + w / 2
             switch track {
             case .sequence:
-                // The cell is painted from the theme, so the theme's own
-                // text colour is the contrasting ink by construction. When
-                // the cell takes the residue's 3D colour — the next step for
-                // this panel — this has to become a luminance test, the same
-                // one the cartoon's selection highlight needs.
-                let ink = swiftUIColour(theme.text)
+                // **BLACK OR WHITE BY THE CELL'S OWN LIGHTNESS.**
+                //
+                // This was the theme's text colour, which was right only
+                // while the cell was painted from the theme. The cells now
+                // carry residue chemistry — orange, teal, blue, red, violet
+                // — and a fixed white ink is unreadable on the light end of
+                // that. OKLab lightness rather than a channel average,
+                // because `Colour.lightness` is what the rest of the project
+                // already uses to make this decision.
+                let cell = ResidueColouring.colour(
+                    ResidueColouring.chemistry(ofOneLetter: column.oneLetter))
+                let L = OKLab.lightness(sRGB: (cell.r, cell.g, cell.b))
+                let ink: Color = L > 0.62 ? .black : .white
                 var text = Text(String(column.oneLetter))
                     .font(.system(size: size9, design: .monospaced))
                     .foregroundStyle(ink)
@@ -6350,6 +6393,12 @@ struct TrackRow: View {
             return swiftUIColour(theme.chip)
         }
         switch track {
+        case .sequence:
+            // **BY CHEMISTRY**, using the grammar's own classes so the panel
+            // and `show the hydrophobic residues as sticks` cannot disagree.
+            // See `ResidueColouring` for why this is not BLOSUM.
+            return swiftUIColour(ResidueColouring.colour(
+                ResidueColouring.chemistry(ofOneLetter: column.oneLetter)))
         case .secondary:
             switch column.secondary {
             case "H": return swiftUIColour(
@@ -6366,10 +6415,23 @@ struct TrackRow: View {
             return column.assertedAs == nil
                 ? swiftUIColour(theme.chip)
                 : swiftUIColour(theme.accent)
-        case .observed:
-            return column.isObserved
-                ? swiftUIColour(theme.accent)
-                : swiftUIColour(theme.chip)
+        case .confidence:
+            // **A HEAT BAND, NOT A BOOLEAN.**
+            //
+            // Low B-factor is ordered and reads cool; high is mobile and
+            // reads warm — the convention every crystallographer already
+            // has in their head from `colour by B-factor`. A residue with
+            // no coordinates draws the chip colour, which is the gap the
+            // sequence row's dimmed letter also marks.
+            //
+            // The scale is fixed at 0–100 Å² rather than normalised to the
+            // structure's own range, because a band that rescales itself
+            // makes a well-ordered structure look as mobile as a bad one.
+            guard let b = column.confidence else {
+                return swiftUIColour(theme.chip)
+            }
+            return swiftUIColour(
+                Ramps.bFactor.colour(for: max(0, min(100, b))))
         default:
             return swiftUIColour(theme.accent)
         }

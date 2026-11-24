@@ -1,0 +1,159 @@
+// ResidueColouringTests.swift — the sequence is coloured by what the grammar means.
+import Testing
+import Foundation
+import GAWPData
+@testable import GAWPStyle
+
+@Suite("the sequence is coloured by chemistry")
+struct ResidueColouringTests {
+
+    /// **THE CLASSES COME FROM THE GRAMMAR.**
+    ///
+    /// `ResidueChemistry` exists because §5 lets a user SELECT by these
+    /// words — `show the hydrophobic residues as sticks`. A panel that
+    /// coloured by its own private definitions would disagree with the
+    /// selection the user then made from it, and nothing would report it.
+    @Test("the colouring agrees with the selection grammar")
+    func agreesWithTheGrammar() {
+        for name in ResidueChemistry.positive {
+            #expect(ResidueColouring.chemistry(of: name) == .positive,
+                    "\(name) selects as positive but does not colour as it")
+        }
+        for name in ResidueChemistry.negative {
+            #expect(ResidueColouring.chemistry(of: name) == .negative,
+                    "\(name) selects as negative but does not colour as it")
+        }
+        // Aromatics minus histidine, which is charged first by precedence.
+        for name in ResidueChemistry.aromatic.subtracting(["HIS"]) {
+            #expect(ResidueColouring.chemistry(of: name) == .aromatic,
+                    "\(name) selects as aromatic but does not colour as it")
+        }
+    }
+
+    /// **PRECEDENCE IS STATED, BECAUSE THE SETS OVERLAP.** Cysteine is
+    /// hydrophobic AND polar; histidine is charged AND polar AND aromatic.
+    /// Without an order the colour would depend on dictionary iteration.
+    @Test("an overlapping residue takes the documented class")
+    func precedenceIsDeterministic() {
+        #expect(ResidueColouring.chemistry(of: "HIS") == .positive,
+                "histidine is in four sets; charge must win")
+        #expect(ResidueColouring.chemistry(of: "CYS") == .hydrophobic,
+                "cysteine is hydrophobic and polar; hydrophobic must win")
+        #expect(ResidueColouring.chemistry(of: "TRP") == .aromatic,
+                "tryptophan is aromatic and hydrophobic and polar")
+        // And it is the same answer every time.
+        for _ in 0..<50 {
+            #expect(ResidueColouring.chemistry(of: "HIS") == .positive)
+        }
+    }
+
+    @Test("a ligand or an unknown code is not forced into a class")
+    func unknownsAreOther() {
+        for code in ["ATP", "HOH", "MN", "XYZ", ""] {
+            #expect(ResidueColouring.chemistry(of: code) == .other,
+                    "\(code) was classified as a standard amino acid")
+        }
+        #expect(ResidueColouring.chemistry(ofOneLetter: "X") == .other)
+    }
+
+    /// **THE PAIRS A READER MUST TELL APART DO NOT RELY ON RED vs GREEN.**
+    /// ~8% of men cannot make that distinction, and this panel's whole job
+    /// is to be read at a glance.
+    @Test("no two classes differ only in a red-green direction")
+    func colourVisionSafe() {
+        let classes = ResidueColouring.Chemistry.allCases
+        for a in classes {
+            for b in classes where a != b {
+                let x = ResidueColouring.colour(a)
+                let y = ResidueColouring.colour(b)
+                // Differ in lightness or in blue-yellow, not only in
+                // red-green: that is the axis deuteranopes and protanopes
+                // lose.
+                let dL = abs(OKLab.lightness(sRGB: (x.r, x.g, x.b))
+                             - OKLab.lightness(sRGB: (y.r, y.g, y.b)))
+                let dB = abs((x.b - (x.r + x.g) / 2)
+                             - (y.b - (y.r + y.g) / 2))
+                #expect(dL > 0.06 || dB > 0.10,
+                        "\(a.label) and \(b.label) differ only in red-green")
+            }
+        }
+    }
+
+    /// One-letter and three-letter must agree, or the panel and the
+    /// structure disagree about the same residue.
+    @Test("one-letter and three-letter give the same class")
+    func lettersAgree() {
+        for (one, three) in ResidueColouring.threeLetter {
+            #expect(ResidueColouring.chemistry(ofOneLetter: one)
+                    == ResidueColouring.chemistry(of: three),
+                    "\(one) and \(three) classify differently")
+        }
+    }
+}
+
+@Suite("the sequence panel and the structure agree both ways")
+struct RibbonLinkTests {
+
+    static func app() throws -> String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    /// **PANEL → STRUCTURE.** A click writes a `select` statement, which is
+    /// §1: no route may change the scene without a script line. Clicking the
+    /// RULER counts, because the gesture is attached per track row and the
+    /// ruler is a row.
+    @Test("a click on any row writes a select statement")
+    func clickWritesAStatement() throws {
+        let app = try Self.app()
+        #expect(app.contains("private func handleRibbon("),
+                "the ribbon's gesture handler is gone")
+        guard let r = app.range(of: "private func handleRibbon(") else { return }
+        let body = String(app[r.lowerBound...].prefix(600))
+        #expect(body.contains("ribbon.statement(for:"),
+                "a click no longer turns into a statement")
+        #expect(body.contains("script.append(parsed)"),
+                "a click changes the scene without writing a script line")
+        // Attached to every row, so the ruler is clickable too.
+        #expect(app.contains("ForEach(tracks, id: \\.self)"),
+                "the rows are no longer built from the track list")
+    }
+
+    /// **STRUCTURE → PANEL.** And from the EXPLICIT selection, not the
+    /// pronoun antecedent: `lastSelection` is set by every show, colour and
+    /// hide, so reading it highlighted the whole chain after `show the
+    /// protein as cartoon`. The atom halo had this bug and it was fixed; the
+    /// ribbon kept it.
+    @Test("the panel highlights the explicit selection")
+    func panelReadsTheSelection() throws {
+        let app = try Self.app()
+        guard let r = app.range(of: "private var selectedSpan:") else {
+            Issue.record("the panel no longer reads a selection back")
+            return
+        }
+        // To the end of the property, not a character count: a comment
+        // explaining WHY it must not read the antecedent pushed the code
+        // past a fixed window, and the test failed on a correct fix. The
+        // same trap as the `GAWPMigrate` linkage check earlier today.
+        let after = app[r.upperBound...]
+        let end = after.range(of: "\n    private ")?.lowerBound
+            ?? after.endIndex
+        // **COMMENTS STRIPPED.** The note explaining why this must not read
+        // the antecedent names the antecedent, so a raw search found it and
+        // failed on correct code. Assert against what EXECUTES.
+        let body = String(after[..<end])
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line -> String in
+                guard let i = line.range(of: "//") else { return String(line) }
+                return String(line[line.startIndex..<i.lowerBound])
+            }
+            .joined(separator: "\n")
+        #expect(body.contains("scene.scene.selected"),
+                "the panel reads something other than the explicit selection")
+        #expect(!body.contains("scene.scene.lastSelection"),
+                "the panel is back on the pronoun antecedent, so any styling statement highlights the whole chain")
+    }
+}

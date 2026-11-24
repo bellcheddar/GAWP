@@ -1,0 +1,102 @@
+// ResidueColouring.swift — colouring a sequence by what the residue IS.
+//
+// **WHY NOT BLOSUM.** Marc asked for "one of the scoring schemes, not sure
+// which is best? Blosum?" BLOSUM62 is a SUBSTITUTION matrix: S(a,b) scores
+// replacing residue a with b. Jalview's BLOSUM62 scheme colours a residue by
+// how it scores against the CONSENSUS of its alignment column — so it needs
+// an alignment. One structure has no column and no consensus, and there is
+// nothing to score against. It becomes meaningful the moment `align` or
+// `compare` puts two structures side by side, and that is where it belongs.
+//
+// What a sequence beside a structure is actually read for is two questions:
+// "what kind of residue is this?" and "where is the hydrophobic core?" So
+// CHEMISTRY is the scheme here.
+//
+// **THE CLASSES COME FROM THE GRAMMAR, NOT FROM A SECOND LIST.**
+// `ResidueChemistry` already defines hydrophobic, charged, positive,
+// negative, polar and aromatic, because `GRAMMAR.md` §5 lets a user SELECT
+// by them — `show the hydrophobic residues as sticks`. A panel that coloured
+// by its own definitions would disagree with the selection the user then
+// made from it, which is the quiet kind of wrong this project exists to
+// avoid.
+//
+// **THEY OVERLAP, SO PRECEDENCE IS STATED.** Cysteine is hydrophobic AND
+// polar; histidine is charged AND polar AND aromatic. The order below is the
+// conventional one — charge first, because it is what a reader scans for at
+// an interface, then aromatics, then the hydrophobic core, then the polar
+// remainder.
+//
+// **AND IT IS COLOUR-VISION SAFE.** Six classes, chosen from the palette so
+// that no two adjacent classes rely on a red–green distinction: ~8% of men
+// cannot make that one, and this panel's whole job is to be read at a
+// glance.
+import Foundation
+import GAWPData
+
+public enum ResidueColouring {
+
+    public enum Chemistry: String, Sendable, CaseIterable {
+        case positive, negative, aromatic, hydrophobic, polar, other
+
+        /// What to call it in a legend.
+        public var label: String {
+            switch self {
+            case .positive: "positive"
+            case .negative: "negative"
+            case .aromatic: "aromatic"
+            case .hydrophobic: "hydrophobic"
+            case .polar: "polar"
+            case .other: "other"
+            }
+        }
+    }
+
+    /// The class a three-letter residue code falls in, by the precedence
+    /// above. Unknown codes — ligands, modified residues — are `.other`.
+    public static func chemistry(of compID: String) -> Chemistry {
+        let c = compID.uppercased()
+        if ResidueChemistry.positive.contains(c) { return .positive }
+        if ResidueChemistry.negative.contains(c) { return .negative }
+        if ResidueChemistry.aromatic.contains(c) { return .aromatic }
+        if ResidueChemistry.hydrophobic.contains(c) { return .hydrophobic }
+        if ResidueChemistry.polar.contains(c) { return .polar }
+        return .other
+    }
+
+    /// The same, from a one-letter code, for callers that only have the
+    /// sequence. `X` and anything unrecognised is `.other`.
+    public static func chemistry(ofOneLetter letter: Character) -> Chemistry {
+        guard let three = threeLetter[Character(letter.uppercased())] else {
+            return .other
+        }
+        return chemistry(of: three)
+    }
+
+    /// The colour for a class.
+    ///
+    /// Blue/orange carries the positive–hydrophobic distinction and
+    /// vermillion/teal the negative–polar one, so the two pairs a reader
+    /// most needs to tell apart never depend on red against green.
+    public static func colour(_ k: Chemistry) -> Colour {
+        switch k {
+        case .positive:    Palette.colour(hue: "blue", step: .base) ?? Palette.white
+        case .negative:    Palette.colour(hue: "red", step: .base) ?? Palette.white
+        // **DEEP violet against LIGHT teal.** At the base step these two
+        // differed only along the red–green axis, which is the one ~8% of
+        // men lose — `colourVisionSafe` refused them. Separating them in
+        // LIGHTNESS as well means a deuteranope still sees two classes.
+        case .aromatic:    Palette.colour(hue: "violet", step: .deep) ?? Palette.white
+        case .hydrophobic: Palette.colour(hue: "orange", step: .base) ?? Palette.white
+        case .polar:       Palette.colour(hue: "teal", step: .light) ?? Palette.white
+        case .other:       Palette.grey(percent: 55)
+        }
+    }
+
+    /// One-letter to three-letter, for the twenty.
+    public static let threeLetter: [Character: String] = [
+        "A": "ALA", "R": "ARG", "N": "ASN", "D": "ASP", "C": "CYS",
+        "Q": "GLN", "E": "GLU", "G": "GLY", "H": "HIS", "I": "ILE",
+        "L": "LEU", "K": "LYS", "M": "MET", "F": "PHE", "P": "PRO",
+        "S": "SER", "T": "THR", "W": "TRP", "Y": "TYR", "V": "VAL",
+    ]
+}

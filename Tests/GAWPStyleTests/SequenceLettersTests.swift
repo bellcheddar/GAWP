@@ -62,3 +62,53 @@ struct SequenceLettersTests {
                 "the ruler exists but is not shown, so there is still no numbering")
     }
 }
+
+@Suite("the confidence band carries a number")
+struct ConfidenceBandTests {
+
+    /// **MARC: "Give the coverage band some useful information using text or
+    /// colors, if nothing available, remove it."**
+    ///
+    /// The `observed` track spent a whole row on a boolean — "these residues
+    /// have coordinates" — which the sequence row already says by dimming
+    /// the letter of one that does not. It now carries the residue's mean
+    /// B-factor, or its pLDDT in a predicted model: which parts are ordered,
+    /// and how much of the model to believe.
+    @Test("the track is confidence, and observed is gone")
+    func observedBecameConfidence() {
+        #expect(RibbonTrack.allCases.contains(.confidence))
+        #expect(!RibbonTrack.allCases.map(\.rawValue).contains("observed"),
+                "the boolean coverage row is back")
+        #expect(AnnotationRibbon(columns: []).availableTracks
+                    .contains(.confidence),
+                "the confidence track exists but is not shown")
+    }
+
+    /// Nil where there are no coordinates — a gap, not a zero. Zero would
+    /// render as the coolest colour and read as "perfectly ordered", which
+    /// is the opposite of the truth.
+    @Test("a residue with no coordinates has no confidence")
+    func unmodelledHasNoValue() {
+        let c = RibbonColumn(column: 0, residueIndex: nil, oneLetter: "A",
+                             secondary: nil, isObserved: false,
+                             authorNumber: 10, confidence: nil)
+        #expect(c.confidence == nil,
+                "an unmodelled residue carries a confidence value, which would read as ordered")
+    }
+
+    /// And the view must draw the value rather than the boolean.
+    @Test("the row renders the value, not whether it exists")
+    func rowRendersTheValue() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        let app = try String(contentsOf: url, encoding: .utf8)
+        #expect(app.contains("Ramps.bFactor.colour(for:"),
+                "the confidence row no longer ramps the B-factor")
+        #expect(app.contains("column.confidence"),
+                "the confidence row ignores the value it was given")
+        #expect(app.contains("CanvasWorkspace.meanB(of: i, in: s)"),
+                "nothing populates the confidence, so the row is blank")
+    }
+}

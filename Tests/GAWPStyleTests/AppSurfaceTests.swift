@@ -1961,8 +1961,20 @@ struct ExplicitSelectionTests {
         #expect(app.contains("?? sceneState.selected")
                 || app.contains("guard let key = sceneState.selected"),
                 "the atom halo reads the antecedent again")
-        #expect(!app.contains("guard let key = sceneState.lastSelection"),
-                "the atom halo went back to the pronoun antecedent")
+        // **BY NAME, NOT BY SPELLING.** This searched for one phrasing and
+        // missed a third reader entirely: the sequence ribbon said
+        // `scene.scene.lastSelection` and highlighted the whole chain after
+        // any styling statement. Every read of the antecedent for a
+        // HIGHLIGHT is the bug, however it is written.
+        // Two readers are legitimate and named: the pronoun resolver, which
+        // is what the antecedent IS for, and the state dump. Any other line
+        // that touches it is a highlight reading the wrong source.
+        let offenders = app.split(separator: "\n")
+            .filter { $0.contains("lastSelection") }
+            .filter { !$0.contains("antecedent:") }
+            .filter { !$0.contains("String(describing:") }
+        #expect(offenders.isEmpty,
+                "a highlight reads `lastSelection`, the antecedent every show, colour and hide sets: \(offenders.map(String.init))")
         let renderer = try AppSurfaceTests.code(
             at: "Sources/GAWPRender/SceneRenderer.swift")
         #expect(renderer.contains("if let key = scene.selected"),

@@ -148,7 +148,13 @@ struct AnnotationRibbonTests {
     func tracksDeclareTheirSource() {
         #expect(RibbonTrack.sequence.isIntrinsic)
         #expect(RibbonTrack.secondary.isIntrinsic)
-        #expect(RibbonTrack.observed.isIntrinsic)
+        // `observed` became `confidence` on 2026-11-24. The old track said
+        // only "these residues have coordinates", which the sequence row
+        // already says by dimming the letter of one that does not; the new
+        // one carries the residue's mean B-factor, or its pLDDT in a
+        // predicted model. Marc: "Give the coverage band some useful
+        // information using text or colors, if nothing available, remove it."
+        #expect(RibbonTrack.confidence.isIntrinsic)
         #expect(!RibbonTrack.conservation.isIntrinsic)
         #expect(!RibbonTrack.domains.isIntrinsic)
         for t in RibbonTrack.allCases {
@@ -164,7 +170,7 @@ struct AnnotationRibbonTests {
         // `.ruler` joined them on 2026-11-24: the author numbering is its
         // own row, because at 14 pt a row holds a letter OR a number and
         // drawing both put "40" across the top of a tyrosine.
-        #expect(r.availableTracks == [.ruler, .sequence, .secondary, .observed])
+        #expect(r.availableTracks == [.ruler, .sequence, .secondary, .confidence])
     }
 
     @Test("an out-of-range span is clamped rather than crashing")

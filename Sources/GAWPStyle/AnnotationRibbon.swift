@@ -39,7 +39,18 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
     case domains
     case motifs
     case conservation
-    case observed
+    /// **WAS `observed`, A BOOLEAN THAT ALREADY HAD A HOME.**
+    ///
+    /// Marc: "Give the coverage band some useful information using text or
+    /// colors, if nothing available, remove it." A whole track said only
+    /// "these residues have coordinates" — which the sequence row says
+    /// better, by dimming the letter of one that does not.
+    ///
+    /// It now carries the residue's mean B-FACTOR, or its pLDDT where the
+    /// file is a predicted model. That is the number a reader of a figure
+    /// actually wants from a per-residue band: which parts are ordered, and
+    /// how much of the model to believe.
+    case confidence
     case variants
     /// **Layer ④ — what the user asserted themselves.**
     ///
@@ -58,7 +69,7 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
     /// (`ANNOTATION.md` §1 layer ①) or needs an outside source.
     public var isIntrinsic: Bool {
         switch self {
-        case .ruler, .sequence, .secondary, .observed, .asserted: true
+        case .ruler, .sequence, .secondary, .confidence, .asserted: true
         case .domains, .motifs, .conservation, .variants: false
         }
     }
@@ -72,14 +83,15 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
         case .motifs: "a motif resolver (ANNOTATION.md §3)"
         case .conservation: "an alignment or a ConSurf run"
         case .variants: "a variant source"
-        case .ruler, .sequence, .secondary, .observed, .asserted: nil
+        case .ruler, .sequence, .secondary, .confidence, .asserted: nil
         }
     }
 }
 
 /// One residue column in the ribbon. The ribbon is indexed by SEQUENCE
 /// position, not by array index, because unobserved residues occupy a column
-/// and have no coordinates — which is exactly what the `observed` track is for.
+/// and have no coordinates — which the sequence row shows by dimming the
+/// letter, since the `observed` track became `confidence`.
 public struct RibbonColumn: Sendable, Equatable {
     /// Position along the ribbon, 0-based and contiguous.
     public let column: Int
@@ -91,6 +103,8 @@ public struct RibbonColumn: Sendable, Equatable {
     public let isObserved: Bool
     /// Author numbering, for a tooltip — the number a paper would quote.
     public let authorNumber: Int?
+    /// Mean B-factor, or pLDDT for a predicted model.
+    public let confidence: Float?
     /// **What the user called this residue**, if they asserted anything about
     /// it — `ANNOTATION.md` layer ④. Nil where they did not.
     ///
@@ -101,13 +115,14 @@ public struct RibbonColumn: Sendable, Equatable {
 
     public init(column: Int, residueIndex: Int?, oneLetter: Character,
                 secondary: Character?, isObserved: Bool, authorNumber: Int?,
-                assertedAs: String? = nil) {
+                confidence: Float? = nil, assertedAs: String? = nil) {
         self.column = column
         self.residueIndex = residueIndex
         self.oneLetter = oneLetter
         self.secondary = secondary
         self.isObserved = isObserved
         self.authorNumber = authorNumber
+        self.confidence = confidence
         self.assertedAs = assertedAs
     }
 }
@@ -137,7 +152,7 @@ public struct AnnotationRibbon: Sendable {
 
     public init(columns: [RibbonColumn],
                 availableTracks: Set<RibbonTrack> = [.ruler, .sequence,
-                                                     .secondary, .observed]) {
+                                                     .secondary, .confidence]) {
         self.columns = columns
         self.availableTracks = availableTracks
     }
@@ -163,13 +178,14 @@ public struct AnnotationRibbon: Sendable {
                 secondary: r.secondary,
                 isObserved: r.isObserved,
                 authorNumber: r.authorNumber,
+                confidence: r.confidence,
                 assertedAs: r.residueIndex.flatMap { asserted[$0] }))
         }
         // `.ruler` first: the author numbering is the axis the rows below
         // it are read against, and §9.1 makes the author number the frame
         // everything else cites.
         var tracks: Set<RibbonTrack> = [.ruler, .sequence, .secondary,
-                                        .observed]
+                                        .confidence]
         if columns.contains(where: { $0.assertedAs != nil }) {
             tracks.insert(.asserted)
         }
@@ -244,15 +260,22 @@ public struct ChainSequence: Sendable {
         public let secondary: Character?
         public let isObserved: Bool
         public let authorNumber: Int?
+        /// **THE MEAN B-FACTOR OF THE RESIDUE'S ATOMS**, or its pLDDT where
+        /// the file is a predicted model. Nil where there are no
+        /// coordinates. Replaces the old "observed" row, which spent a
+        /// whole track on a boolean the sequence row already shows by
+        /// dimming the letter.
+        public let confidence: Float?
 
         public init(residueIndex: Int?, oneLetter: Character,
                     secondary: Character? = nil, isObserved: Bool,
-                    authorNumber: Int?) {
+                    authorNumber: Int?, confidence: Float? = nil) {
             self.residueIndex = residueIndex
             self.oneLetter = oneLetter
             self.secondary = secondary
             self.isObserved = isObserved
             self.authorNumber = authorNumber
+            self.confidence = confidence
         }
     }
     public let chain: String
