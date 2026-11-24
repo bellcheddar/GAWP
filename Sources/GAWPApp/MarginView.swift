@@ -58,6 +58,14 @@ struct MarginView: View {
             ForEach(Array(script.enumerated()), id: \.offset) { i, line in
                 MarginLine(number: i + 1, line: line, theme: theme)
                     .id(i)
+                    // **HOVER A LINE, LIGHT WHAT IT AFFECTS.** Straight to
+                    // the engine rather than up through the shell: the view
+                    // between them cannot take another property, and
+                    // `Engine.current` says why at length.
+                    .onHover { inside in
+                        CanvasWorkspace.Engine.current?.previewHover(
+                            inside ? MarginTokens.subject(of: line) : nil)
+                    }
             }
         }
         .padding(.vertical, CGFloat(IconMetrics.gridUnit))

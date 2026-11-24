@@ -3772,6 +3772,66 @@ struct CanvasWorkspace: View {
     /// from task 2.1, so rebuilding it per frame would mean a new Metal device
     /// per frame.
     final class Engine {
+        /// **THE MARGIN'S HOVER, WHICH IS NOT THE SELECTION.**
+        ///
+        /// Set while the pointer is over a script line, nil otherwise. It
+        /// lives here rather than in `SceneState` precisely because it must
+        /// NOT reach the script: `CommandLayer.selected` is `private(set)`
+        /// and written only by the `select` verb, so a hover that borrowed
+        /// it would rewrite the user's real selection and journal a line for
+        /// every movement of the pointer.
+        var previewing: String?
+
+        /// The last scene and structure applied, so the hover can resolve a
+        /// phrase without the view handing them over again.
+        var lastScene: SceneState?
+        var lastStructure: Structure?
+
+        /// **THE HOVER, APPLIED.** Writes the halo and nothing else: it
+        /// deliberately does not touch the inspector, because the pointer
+        /// crossing a line is not a selection and must not read like one.
+        ///
+        /// Nil restores whatever the script actually selected, so leaving
+        /// the margin puts the figure back.
+        @MainActor func previewHover(_ text: String?) {
+            previewing = text
+            guard let s = lastStructure, let scene = lastScene else { return }
+            guard let key = text ?? scene.selected,
+                  let sel = CanvasWorkspace.resolveKey(key, scene, s)
+            else {
+                geometry.write(selectedIndices: [Int]())
+                return
+            }
+            var atoms: [Int] = []
+            for i in 0..<s.atomCount where sel.contains(i) { atoms.append(i) }
+            geometry.write(selectedIndices: atoms)
+        }
+
+        /// **THE LIVE ENGINE, REACHED WITHOUT A VIEW PROPERTY, AND WHY.**
+        ///
+        /// The margin is in the shell and the engine is two views down, so
+        /// the ordinary route is a parameter on `CanvasWorkspace`. That view
+        /// **cannot take one**: eighteen modifiers chained onto one value is
+        /// a single expression, and adding any stored property fails the
+        /// build with "unable to type-check this expression in reasonable
+        /// time", reported on an untouched neighbour. Thirteen blocks were
+        /// lifted out of its body until it held nothing but names, and it
+        /// still failed — the chain length is the limit, not the blocks.
+        /// `INTERFACE.md` open item 9 carries the detail.
+        ///
+        /// So this is global mutable state, which is a real cost and is
+        /// stated rather than hidden. It is bounded by GAWP being a
+        /// single-window app (`INTERFACE.md` open item 2 defers multi-window
+        /// past v1); the day a second window exists, this breaks and must
+        /// become the parameter it should have been. `weak`, so a closed
+        /// window's engine is not held alive by it.
+        /// `nonisolated(unsafe)` because `apply(_:to:)` is called from a
+        /// synchronous non-isolated context and marking it `@MainActor`
+        /// cascades through half the file. Every write and read of this is
+        /// on the main thread in practice — SwiftUI views and the engine
+        /// both live there — and the unsafety is the compiler's inability to
+        /// prove that, not a race anyone has seen.
+        nonisolated(unsafe) static weak var current: Engine?
         let host: MetalLayerHost
         let renderer: ImpostorRenderer
         var geometry: GPUGeometry
@@ -4150,6 +4210,11 @@ struct CanvasWorkspace: View {
         }
 
         func apply(_ state: SceneState, to s: Structure) {
+            // Recorded here rather than in the view, which cannot take
+            // another property. See `Engine.current`.
+            Self.current = self
+            lastScene = state
+            lastStructure = s
             notices.removeAll()
             guard let built = try? SceneRenderer.build(
                 scene: state, structure: s, device: renderer.device,
@@ -4659,7 +4724,19 @@ struct CanvasWorkspace: View {
         // so the halo lit the whole protein after `show the protein as
         // cartoon`. Measured 2026-11-22 while giving the cartoon its own
         // highlight, which made the same bug visible for the first time.
-        guard let key = sceneState.selected,
+        // **THE MARGIN'S HOVER TAKES PRECEDENCE WHILE IT IS SET.**
+        //
+        // Hovering a script line lights the atoms that line affects, which
+        // is how "why is this residue orange?" gets answered in one gesture.
+        // Through the HALO rather than a scene rebuild: this writes indices
+        // and returns, while `SceneRenderer.build` re-meshes ribbons and
+        // sticks — work no pointer movement should ever trigger.
+        //
+        // A preview rather than a union, because a highlight showing two
+        // different things at once answers neither question. Nil falls
+        // straight back to the real selection, so leaving the margin
+        // restores it.
+        guard let key = engine.previewing ?? sceneState.selected,
               let sel = Self.resolveKey(key, sceneState, s)
         else {
             engine.geometry.write(selectedIndices: [Int]())

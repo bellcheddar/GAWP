@@ -1,6 +1,9 @@
 // MarginTokensTests.swift — what the margin marks, and what it leaves alone.
 import Testing
 import Foundation
+import GAWPGrammar
+import GAWPCore
+import GAWPData
 @testable import GAWPStyle
 
 @Suite("the margin's tokens come from the parser")
@@ -84,6 +87,89 @@ struct MarginTokensTests {
         let e = MarginTokens.emphasised(in: "show the ligand as sticks")
         #expect(e == ["sticks"])
         #expect(MarginTokens.swatch(for: "show the ligand as sticks") == nil)
+    }
+
+    /// **THE HOVER CANNOT REACH THE SCRIPT**, which is the whole reason it
+    /// is a separate channel.
+    ///
+    /// `CommandLayer.selected` is `private(set)` and written only by the
+    /// `select` verb — §5's way of saying "this is my selection". If a
+    /// hover could write it, moving the pointer down a ten-line script
+    /// would rewrite the user's selection ten times and journal a line for
+    /// each. So `Engine.previewHover` writes the GPU bitmask and nothing
+    /// else, and this asserts the three things it must not do.
+    @Test("hovering the margin cannot change the script or the selection")
+    func hoverCannotReachTheScript() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let app = try String(
+            contentsOf: root.appendingPathComponent(
+                "Sources/GAWPApp/GAWPApp.swift"), encoding: .utf8)
+        guard let r = app.range(of: "func previewHover(") else {
+            Issue.record("previewHover is gone; the margin's hover is unwired")
+            return
+        }
+        // To the end of that method.
+        let after = app[r.upperBound...]
+        let end = after.range(of: "\n        }")?.upperBound ?? after.endIndex
+        let body = String(after[..<end])
+
+        #expect(!body.contains("apply("),
+                "the hover submits a statement, so it writes a script line")
+        #expect(!body.contains("selected ="),
+                "the hover assigns the selection it is supposed to leave alone")
+        #expect(!body.contains("journal"),
+                "the hover reaches the journal")
+        // And it DOES do its one job.
+        #expect(body.contains("write(selectedIndices:"),
+                "the hover no longer writes the halo, so it does nothing")
+
+        // The margin end: hovering a line hands over that line's SUBJECT,
+        // and leaving hands over nil, which restores the real selection.
+        let view = try String(
+            contentsOf: root.appendingPathComponent(
+                "Sources/GAWPApp/MarginView.swift"), encoding: .utf8)
+        #expect(view.contains("previewHover("),
+                "the margin stopped driving the hover")
+        #expect(view.contains("inside ? MarginTokens.subject(of: line) : nil"),
+                "the margin no longer clears the hover on exit, so it sticks")
+    }
+
+    /// **THE PHRASE THE MARGIN HANDS OVER HAS TO RESOLVE.**
+    ///
+    /// Everything else about the hover is asserted by reading source, which
+    /// proves the wiring exists and not that it does anything. This runs the
+    /// phrase through the SAME `SelectionEngine` the halo uses, on a real
+    /// structure. A subject that parsed but selected nothing would light
+    /// nothing, and every source test above would still pass.
+    @Test("a hovered line's subject resolves to atoms on a real structure")
+    func subjectResolves() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/1ubq.cif")
+        let s = try MMCIFReader().read(contentsOf: url)
+        let engine = SelectionEngine(structure: s)
+
+        for line in ["show the protein as cartoon in deep blue",
+                     "colour the protein by chain",
+                     "hide water"] {
+            let subject = try #require(MarginTokens.subject(of: line),
+                                       "no subject for '\(line)'")
+            guard let object = try? Canon.parse("show \(subject)").object,
+                  let sel = try? engine.resolve(object) else {
+                Issue.record("'\(subject)' from '\(line)' did not resolve")
+                continue
+            }
+            let n = (0..<s.atomCount).reduce(0) { $0 + (sel.contains($1) ? 1 : 0) }
+            #expect(n > 0,
+                    "'\(subject)' resolved to 0 atoms, so hovering '\(line)' lights nothing")
+        }
+
+        // And `load` hands over nothing, so hovering it lights nothing
+        // rather than lighting the wrong thing.
+        #expect(MarginTokens.subject(of: "load 1ubq") == nil)
     }
 
     /// The margin is only worth having if it is ATTACHED. This project's

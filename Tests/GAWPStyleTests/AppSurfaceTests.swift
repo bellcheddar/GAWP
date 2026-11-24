@@ -850,8 +850,19 @@ struct StructureLoadingTests {
         // Exactly one place writes the selection bitmask, and it is the one
         // that reads the script back.
         let writes = src.components(separatedBy: "write(selectedIndices:").count - 1
-        #expect(writes <= 2,
-                "\(writes) places write the selection; it should be applySelection alone")
+        // **FOUR, AND THE CLAIM IS UNCHANGED.** Two are `applySelection`'s
+        // own pair (clear, then write). The other two are
+        // `Engine.previewHover`, which draws the MARGIN'S HOVER — a
+        // transient highlight that is not a selection. It is allowed to
+        // write the bitmask and nothing else; `hoverCannotReachTheScript`
+        // below asserts it cannot change `selected`, cannot journal a line,
+        // and cannot survive the pointer leaving.
+        //
+        // The number is not the point. If a FIFTH appears, read it: a new
+        // writer that can change what the script means is the violation
+        // this test exists for.
+        #expect(writes <= 4,
+                "\(writes) places write the selection bitmask; only applySelection and previewHover may")
         // The click emits a statement. The phrase itself moved into
         // `residuePhrase` on 2026-11-22 so the measure tool shares the
         // author-numbering rule rather than keeping a second copy of it.
@@ -1908,8 +1919,16 @@ struct ExplicitSelectionTests {
     @Test("both highlights read the explicit selection")
     func bothHighlightsUseIt() throws {
         let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(app.contains("guard let key = sceneState.selected"),
+        // The CLAIM is that the halo reads the EXPLICIT selection, not the
+        // pronoun antecedent `lastSelection` — a show, colour or hide sets
+        // the latter, which once lit the whole protein after `show the
+        // protein as cartoon`. The halo now reads `engine.previewing ??
+        // sceneState.selected`, so the string moved and the claim did not.
+        #expect(app.contains("?? sceneState.selected")
+                || app.contains("guard let key = sceneState.selected"),
                 "the atom halo reads the antecedent again")
+        #expect(!app.contains("guard let key = sceneState.lastSelection"),
+                "the atom halo went back to the pronoun antecedent")
         let renderer = try AppSurfaceTests.code(
             at: "Sources/GAWPRender/SceneRenderer.swift")
         #expect(renderer.contains("if let key = scene.selected"),

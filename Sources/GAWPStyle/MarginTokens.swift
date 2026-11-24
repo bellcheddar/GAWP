@@ -29,6 +29,29 @@ public enum MarginTokens {
         return try? ColourParser.parse(m.operands.joined(separator: " "))
     }
 
+    /// **THE THING A LINE ACTS ON**, as the selection text the renderer
+    /// resolves, or nil when the line acts on nothing nameable.
+    ///
+    /// This is what the margin hands over when the pointer crosses a line:
+    /// `show the protein as cartoon in deep blue` lights the protein. Nil
+    /// for `load 1ubq` and for a continuation, because neither names atoms
+    /// — and nil means NO highlight rather than every atom, which is the
+    /// answer `GPUGeometry` already settled for the halo: "no halo rather
+    /// than every halo".
+    public static func subject(of line: String) -> String? {
+        guard !line.hasPrefix(" "), let st = try? Canon.parse(line),
+              let object = st.object else { return nil }
+        // `load`, `export` and `use` take a FILE, an accession or a preset,
+        // not a selection. Resolving one would either fail or, worse, match
+        // something by coincidence.
+        switch st.verb {
+        case .load, .export, .use: return nil
+        default: break
+        }
+        let text = object.text.trimmingCharacters(in: .whitespaces)
+        return text.isEmpty ? nil : text
+    }
+
     /// The phrases the margin sets in medium weight: the STYLE and the
     /// COLOUR, which are the two a reader scans for.
     ///
