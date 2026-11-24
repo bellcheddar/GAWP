@@ -76,6 +76,34 @@ struct StoreShotTests {
 
     /// The flag has to exist and has to render a figure first, or it is just
     /// `--screenshot` under a second name and the placeholder comes back.
+    /// **NOTHING APPKIT-BACKED MAY BE LEFT FOR `ImageRenderer` TO FAIL ON.**
+    ///
+    /// A `Menu` is an AppKit popup button, and `ImageRenderer` rasterises it
+    /// as the yellow "no entry" placeholder it already leaves for the Metal
+    /// canvas and the `TextField`. The context bar has two, so every chrome
+    /// render and every App Store screenshot carried two broken-looking
+    /// blocks in the top right — in the images used to SELL the app.
+    ///
+    /// The snapshot draws the labels as text instead, which is the same
+    /// trick `--storeshot`'s own header describes for the command line.
+    @Test("the context bar's menus are drawn as text in a snapshot")
+    func menusAreTextInSnapshots() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        let app = try String(contentsOf: url, encoding: .utf8)
+        guard let r = app.range(of: "ForEach(model.menus") else {
+            Issue.record("the context bar no longer builds menus")
+            return
+        }
+        let block = String(app[r.lowerBound...].prefix(1800))
+        #expect(block.contains("GAWPApp.isRenderingSnapshot"),
+                "the menus are rendered the same way in a snapshot, so a store screenshot shows two placeholders")
+        #expect(block.contains("Menu(menu.label)"),
+                "the live context bar no longer has real menus")
+    }
+
     @Test("the flag renders a figure before the chrome")
     func rendersFigureFirst() throws {
         let root = URL(fileURLWithPath: #filePath)

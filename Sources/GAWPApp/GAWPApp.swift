@@ -6834,18 +6834,40 @@ struct ContextBarView: View {
                 }
                 Spacer(minLength: 0)
                 ForEach(model.menus, id: \.label) { menu in
-                    Menu(menu.label) {
-                        ForEach(menu.options, id: \.statement) { option in
-                            // §1: the click is a way of TYPING. The line this
-                            // writes is the line the user could have written,
-                            // and it goes through the command layer like any
-                            // other.
-                            Button(option.label) { onStatement(option.statement) }
+                    if GAWPApp.isRenderingSnapshot {
+                        // **A `Menu` IS APPKIT-BACKED AND `ImageRenderer`
+                        // CANNOT DRAW IT.** It rasterises as the yellow
+                        // placeholder the Metal canvas and the `TextField`
+                        // already leave, so every chrome render and every
+                        // App Store screenshot carried two "no entry" blocks
+                        // in the top right. `--storeshot`'s own header
+                        // describes drawing the command line as text for
+                        // exactly this reason; this is the same trick for
+                        // the same reason.
+                        //
+                        // The label, with the disclosure chevron a menu
+                        // shows, so the image says "this is a menu" rather
+                        // than quietly inventing a button.
+                        Text("\(menu.label)  ⌄")
+                            .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                            .foregroundStyle(swiftUIColour(theme.secondaryText))
+                            .fixedSize()
+                    } else {
+                        Menu(menu.label) {
+                            ForEach(menu.options, id: \.statement) { option in
+                                // §1: the click is a way of TYPING. The line
+                                // this writes is the line the user could have
+                                // written, and it goes through the command
+                                // layer like any other.
+                                Button(option.label) {
+                                    onStatement(option.statement)
+                                }
+                            }
                         }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .font(.system(size: CGFloat(TypeScale.size(.secondary))))
                     }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
                 }
             }
             .padding(.horizontal, CGFloat(IconMetrics.gridUnit * 2))
