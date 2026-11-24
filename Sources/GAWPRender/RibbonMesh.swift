@@ -663,8 +663,26 @@ public enum RibbonShaders {
         if (in.selected > 0.5) {
             float facing = abs(dot(n, float3(0.0, 0.0, 1.0)));
             float rim = pow(1.0 - facing, 2.0);
-            lit = mix(lit, float3(1.0), 0.28);
-            lit += float3(rim * 0.55);
+            // **TWO-TONE, OR IT VANISHES ON A PALE CARTOON.**
+            //
+            // This lifted 28% toward white and ADDED a white rim. The note
+            // above says in as many words that "a brightness lift alone is
+            // invisible on a pale residue" — and then lifted, only ever
+            // upward. `show the protein as cartoon in light grey` on a white
+            // page is the commonest figure there is, and selecting on it
+            // pushed pale grey toward white: the highlight disappeared into
+            // the background. Marc, reporting it as broken: "selections
+            // still not working."
+            //
+            // The signal now moves AWAY from the residue's own luminance, so
+            // a pale cartoon darkens and a dark one brightens. Still
+            // luminance and silhouette rather than hue, for the ~8% of men
+            // with red-green CVD, and still absent from the exporter, which
+            // builds its own mesh.
+            float luma = dot(lit, float3(0.2126, 0.7152, 0.0722));
+            float3 toward = (luma > 0.5) ? float3(0.0) : float3(1.0);
+            lit = mix(lit, toward, 0.30);
+            lit = mix(lit, toward, rim * 0.70);
         }
         out.colour = float4(lit, 1.0);
         // Not a pickable atom and not a bond: ribbons map back to residues, and
