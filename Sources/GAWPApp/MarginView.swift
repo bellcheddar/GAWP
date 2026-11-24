@@ -54,7 +54,25 @@ struct MarginView: View {
     var snapshot: Bool = false
 
     @ViewBuilder private var lines: some View {
-        LazyVStack(alignment: .leading, spacing: 0) {
+        // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN.**
+        //
+        // A `LazyVStack` materialises its children as a viewport reveals
+        // them. `ImageRenderer` gives it no viewport, and in the
+        // `--storeshot` pass it drew NOTHING — the column's own background
+        // rendered, so the view was in the tree, but not one line of text
+        // appeared. Proved by filling it red: a solid red column, no words.
+        // `--screenshot` at the same size with the same script renders all
+        // six lines, so this is not the data and not the size.
+        if snapshot {
+            VStack(alignment: .leading, spacing: 0) { lineViews }
+                .padding(.vertical, CGFloat(IconMetrics.gridUnit))
+        } else {
+            LazyVStack(alignment: .leading, spacing: 0) { lineViews }
+                .padding(.vertical, CGFloat(IconMetrics.gridUnit))
+        }
+    }
+
+    @ViewBuilder private var lineViews: some View {
             ForEach(Array(script.enumerated()), id: \.offset) { i, line in
                 MarginLine(number: i + 1, line: line, theme: theme)
                     .id(i)
@@ -67,8 +85,6 @@ struct MarginView: View {
                             inside ? MarginTokens.subject(of: line) : nil)
                     }
             }
-        }
-        .padding(.vertical, CGFloat(IconMetrics.gridUnit))
     }
 
     var body: some View {
