@@ -4367,6 +4367,291 @@ struct CanvasWorkspace: View {
         onStatement("select \(phrase)")
     }
 
+
+    /// **THE EXPORT, LIFTED OUT OF ITS CLOSURE.**
+    ///
+    /// It was a 228-line closure inside `.onChange`, and a closure is
+    /// ONE EXPRESSION as far as the type-checker is concerned. That made
+    /// this view unextendable: adding a single stored property to it
+    /// pushed the solver past its budget and failed the build with
+    /// "unable to type-check this expression in reasonable time" —
+    /// reported, each time, on an unrelated trivial line fifty or more
+    /// further down, so three different innocent `+` chains were broken
+    /// up before the real shape of the problem was visible.
+    ///
+    /// A method is type-checked on its own. Nothing here changed but
+    /// where it lives and the `guard` below, which the enclosing scope
+    /// used to provide.
+
+    /// Lifted out of the body's modifier chain, which had reached the
+    /// type-checker's limit: adding one `.onChange` failed the build on
+    /// this overlay, which had not changed. A computed property is
+    /// type-checked separately.
+
+    /// The shift-drag pan, lifted out of the body for the same reason
+    /// as `ramachandranOverlay`: this view's modifier chain is at the
+    /// type-checker's limit, and each addition fails the build on
+    /// whichever untouched neighbour it happens to land on.
+    private var panGesture: some Gesture {
+            DragGesture().modifiers(.shift)
+                .onChanged { v in
+                    engine?.beginInteraction()
+                    let dx = Float(v.translation.width - lastDrag.width)
+                    let dy = Float(v.translation.height - lastDrag.height)
+                    engine?.camera.pan(dx: dx, dy: dy)
+                    lastDrag = v.translation
+                }
+                .onEnded { _ in
+                    lastDrag = .zero
+                    engine?.settle()
+                }
+    }
+
+    @ViewBuilder private var ramachandranOverlay: some View {
+            if let structure, sceneState.ramachandranShown {
+                RamachandranOverlay(
+                    structure: structure,
+                    placed: ramaPoints,
+                    selected: selectedResidueIndices,
+                    theme: theme,
+                    onStatement: onStatement)
+                    .padding(CGFloat(IconMetrics.gridUnit) * 2)
+                    .padding(.top, CGFloat(IconMetrics.gridUnit) * 9)
+            }
+    }
+
+    private func performExport(_ wanted: Bool) {
+        // The closure ran where `engine` was already unwrapped. No
+        // engine means no frame to export, which is the answer it gave
+        // before.
+        guard wanted, let engine else { return }
+            requests.exportRequested = false
+            let asked = ExportClause.read(sceneState.script)
+            // A FORMAT THE APP CANNOT WRITE IS REFUSED BY NAME,
+            // ON THE APP'S OWN SURFACE.
+            //
+            // `VectorExport.writePDF` exists and is wired into
+            // `gawp-cli` only; SVG has no container anywhere. Writing a
+            // PNG under either name is the silent wrong answer R2
+            // forbids, and it is the exact claim the store description
+            // had to be corrected for.
+            //
+            // My first version raised an `NSAlert`, which INTERFACE.md
+            // §7.3 bans outright and `AppSurfaceTests.noModals` catches
+            // by name. The ban is right: a refusal belongs in the card
+            // stack with every other thing the app has to say, where it
+            // can be read twice and copied, not in a dialog that has to
+            // be dismissed before the script can be edited.
+            // SVG IS STILL REFUSED, BY NAME, ON THE APP'S OWN SURFACE.
+            //
+            // There is no SVG container anywhere in GAWP — the vector
+            // writer emits PDF — so a raster under an `.svg` name would
+            // send a journal that asked for vector a bitmap instead.
+            // That is the silent wrong answer R2 forbids, and it is the
+            // claim the store description had to be corrected for.
+            //
+            // An earlier version raised an `NSAlert`, which
+            // INTERFACE.md §7.3 bans outright and
+            // `AppSurfaceTests.noModals` catches by name. The ban is
+            // right: a refusal belongs in the card stack where it can be
+            // read twice and copied, not in a dialog that must be
+            // dismissed before the script that caused it can be edited.
+            let container = RasterExport.Container(rawValue: asked.format)
+            guard container != nil || asked.format == "pdf" else {
+                onExportRefused(
+                    "`export as \(asked.format)` has no container in "
+                    + "GAWP. A raster under that name would send a "
+                    + "journal asking for vector a bitmap instead. "
+                    + "Use `export as pdf`, which is vector for the "
+                    + "cartoon and label layers.")
+                return
+            }
+            // THE PRESET WINS, AND THE APP SAYS SO. `export at
+            // 1200x900` is §12.1's own worked example; the preset is the
+            // right winner because it is what a journal requires, and §1
+            // makes the script the state — so a script saying one size
+            // and a file being another has to be stated. The CLI states
+            // it; the app wrote the preset's size in silence.
+            if asked.sizeDiffersFromPreset, let size = asked.askedSize {
+                onExportRefused(
+                    "The script asks for \(size); \(asked.preset.rawValue) "
+                    + "wins, because it is what the journal requires.")
+            }
+            let width = asked.preset.pixelWidth()
+            let (vw, vh) = engine.host.drawableSize
+            guard vw > 0, vh > 0 else { return }
+            let height = Int((Double(width) * Double(vh)
+                              / Double(vw)).rounded())
+            // The FIGURE's ground. See `figureGround`.
+            let g = Self.figureGround(figureAppearance)
+            // The raster frame is for the RASTER containers only. A PDF
+            // re-renders its own raster layer without the ribbon, inside
+            // `VectorFigure`, because a hybrid figure that carried a
+            // raster of its own vector cartoon would be the claim R2
+            // forbids wearing a better disguise.
+            var frame: ImpostorRenderer.Frame?
+            var transparentLayers: [TransparentFigure.Layer] = []
+            if container != nil {
+                // THE MATERIAL REACHES THE EXPORT TOO. It took the
+                // `.matte` default here as well, so a figure composed
+                // with `use the Glass style` exported matte from the app
+                // and glossy from the CLI — the same scene, two pictures.
+                frame = try? engine.renderer.render(
+                    geometry: engine.geometry, bonds: engine.bonds,
+                    ribbon: engine.ribbon, instances: engine.instances,
+                    camera: engine.camera, width: width, height: height,
+                    clear: MTLClearColorMake(Double(g.r), Double(g.g),
+                                             Double(g.b), 1),
+                    // **SETTLED, like the CLI's.** This was 1, so the
+                    // same script written by the same person produced an
+                    // anti-aliased figure from `gawp-cli` and an aliased
+                    // one from the app — in a tool whose output is meant
+                    // for journals. The comment a few lines above
+                    // records the previous instance of this exact
+                    // divergence, in this exact function.
+                    samples: ExportSampling.settle,
+                    material: Self.figureMaterial(sceneState))
+                guard frame != nil else { return }
+                // **`with shadows`, which the app accepted and dropped.**
+                //
+                // It routes to tier C, which path-traces, and the app had
+                // no tier C at all: `reportUnrunVerbs` covers VERBS, and
+                // `show … with shadows` is a `show`, so nothing noticed
+                // the modifier it could not honour. The figure came out
+                // without shadows and said nothing — v1.1 item 4,
+                // delivered and accepted on the strength of the CLI.
+                //
+                // On the export, like the other passes: a path trace is
+                // seconds of work, not a frame of it.
+                if TracedFigure.wanted(sceneState), let st = engine.scene {
+                    do {
+                        let traced = try TracedFigure.render(
+                            scene: sceneState, state: st,
+                            renderer: engine.renderer,
+                            camera: engine.camera,
+                            width: width, height: height)
+                        frame = traced.frame
+                        // Both counts, for the reason the CLI states:
+                        // a traced cartoon has no atoms in it.
+                        var what = "\(traced.atoms) atoms"
+                        if traced.triangles > 0 {
+                            what = traced.atoms > 0
+                                ? "\(traced.atoms) atoms and "
+                                  + "\(traced.triangles) ribbon triangles"
+                                : "\(traced.triangles) ribbon triangles"
+                        }
+                        onExportRefused("Path traced: \(what) "
+                                        + "with shadows.")
+                    } catch {
+                        // REFUSED WITH THE REASON, and the figure is
+                        // still written — without shadows, which is what
+                        // the user gets and therefore what they must be
+                        // told. A cartoon is the commonest figure in the
+                        // tool, so the commonest way to ask for shadows
+                        // is the one tier C cannot draw.
+                        onExportRefused("Shadows not applied: \(error)")
+                    }
+                }
+
+                // **TRANSPARENCY, which the app never composed.**
+                //
+                // `show the protein as cartoon in light grey, 60%
+                // transparent` is the first example in the App Store
+                // description. It parsed, round-tripped, wrote a card,
+                // and the figure came out byte-identical with and
+                // without it. `gawp-cli` has composed it since task 4.12
+                // and the composition lived in a loop no other caller
+                // could reach.
+                //
+                // On the export and not the viewport, for the same
+                // reason as the pen passes: it renders TWO more scenes
+                // and blends them, which is work a 120 Hz drawable path
+                // cannot do per frame.
+                if let f = frame, let s = structure {
+                    let composed = TransparentFigure.compose(
+                        f, scene: sceneState, structure: s,
+                        device: engine.renderer.device,
+                        renderer: engine.renderer, camera: engine.camera,
+                        width: width, height: height,
+                        clear: MTLClearColorMake(Double(g.r), Double(g.g),
+                                                 Double(g.b), 1),
+                        material: Self.figureMaterial(sceneState))
+                    frame = composed.frame
+                    transparentLayers = composed.layers
+                }
+            }
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = container.map {
+                $0 == .png ? [UTType.png] : [UTType.tiff]
+            } ?? [UTType.pdf]
+            panel.nameFieldStringValue =
+                (structure?.id ?? "figure") + "."
+                + (container?.rawValue ?? "pdf")
+            panel.message = "Export at \(width) px, "
+                + "\(asked.preset.minimumDPI) dpi — "
+                + asked.preset.rawValue
+            guard panel.runModal() == .OK, let url = panel.url else {
+                return
+            }
+            // The SAVE PANEL is what makes the destination writable: a
+            // sandboxed app has no path of its own, and the entitlement
+            // covers only what the user picked here.
+            if let container, let frame {
+                let pen = Self.write(frame, legend: engine.legend,
+                                     script: sceneState.script,
+                                     preset: asked.preset,
+                                     container: container, to: url)
+                // SAID OUT LOUD, because these run on export only: the
+                // live path never reads its depth buffer back, so the
+                // viewport cannot show them and a user comparing the two
+                // deserves to know why they differ.
+                // THE LEGIBILITY WARNING COMES FIRST, because it is the
+                // one that costs money to ignore.
+                if let pt = pen.illegiblePoints {
+                    onExportRefused(String(
+                        format: "The legend prints at %.1f pt in this "
+                        + "preset, below the %.1f pt floor a reader can "
+                        + "resolve. The figure was written; its labels "
+                        + "will not be readable at %@ width.",
+                        pt, TypeLegibility.minimumPoints,
+                        asked.preset.rawValue))
+                }
+                // WHAT WAS BLENDED, AND WHAT COULD NOT BE. A selection
+                // that resolved to nothing, and the case this
+                // composition cannot do correctly, both say so.
+                for layer in transparentLayers {
+                    if layer.blendedPixels == 0 {
+                        onExportRefused(String(
+                            format: "`%@` at %.0f%% transparent selects "
+                            + "nothing, so nothing was blended.",
+                            layer.selection, layer.fraction * 100))
+                    } else if layer.needsOIT {
+                        onExportRefused(String(
+                            format: "`%@` blended at %.0f%% over %d "
+                            + "pixels. More than one transparent "
+                            + "selection needs order-independent "
+                            + "blending, which this does not do: the "
+                            + "result is correct for one layer only.",
+                            layer.selection, layer.fraction * 100,
+                            layer.blendedPixels))
+                    }
+                }
+                if pen.inked > 0 || pen.edged > 0 {
+                    onExportRefused(
+                        "Pen passes applied to the exported figure: "
+                        + (pen.inked > 0 ? "\(pen.inked) hatched " : "")
+                        + (pen.edged > 0 ? "\(pen.edged) outlined " : "")
+                        + "pixels. These run at export; the viewport does "
+                        + "not show them.")
+                }
+            } else {
+                Self.writeVector(engine: engine, script: sceneState.script,
+                                 preset: asked.preset, ground: g,
+                                 pixelWidth: width, pixelHeight: height,
+                                 to: url, say: onExportRefused)
+            }
+    }
+
     private func applySelection() {
         guard let engine, let s = structure else { return }
         // `selected`, NOT `lastSelection`: the latter is the antecedent a
@@ -4925,233 +5210,10 @@ struct CanvasWorkspace: View {
             // The chrome overlays cannot reach the file: they are SwiftUI
             // views over the canvas, while this renders the Metal scene. That
             // is the mechanism behind the claim, not a promise.
+            // One line, so the body stays type-checkable. See
+            // `performExport`.
             .onChange(of: requests.exportRequested) { _, wanted in
-                guard wanted else { return }
-                requests.exportRequested = false
-                let asked = ExportClause.read(sceneState.script)
-                // A FORMAT THE APP CANNOT WRITE IS REFUSED BY NAME,
-                // ON THE APP'S OWN SURFACE.
-                //
-                // `VectorExport.writePDF` exists and is wired into
-                // `gawp-cli` only; SVG has no container anywhere. Writing a
-                // PNG under either name is the silent wrong answer R2
-                // forbids, and it is the exact claim the store description
-                // had to be corrected for.
-                //
-                // My first version raised an `NSAlert`, which INTERFACE.md
-                // §7.3 bans outright and `AppSurfaceTests.noModals` catches
-                // by name. The ban is right: a refusal belongs in the card
-                // stack with every other thing the app has to say, where it
-                // can be read twice and copied, not in a dialog that has to
-                // be dismissed before the script can be edited.
-                // SVG IS STILL REFUSED, BY NAME, ON THE APP'S OWN SURFACE.
-                //
-                // There is no SVG container anywhere in GAWP — the vector
-                // writer emits PDF — so a raster under an `.svg` name would
-                // send a journal that asked for vector a bitmap instead.
-                // That is the silent wrong answer R2 forbids, and it is the
-                // claim the store description had to be corrected for.
-                //
-                // An earlier version raised an `NSAlert`, which
-                // INTERFACE.md §7.3 bans outright and
-                // `AppSurfaceTests.noModals` catches by name. The ban is
-                // right: a refusal belongs in the card stack where it can be
-                // read twice and copied, not in a dialog that must be
-                // dismissed before the script that caused it can be edited.
-                let container = RasterExport.Container(rawValue: asked.format)
-                guard container != nil || asked.format == "pdf" else {
-                    onExportRefused(
-                        "`export as \(asked.format)` has no container in "
-                        + "GAWP. A raster under that name would send a "
-                        + "journal asking for vector a bitmap instead. "
-                        + "Use `export as pdf`, which is vector for the "
-                        + "cartoon and label layers.")
-                    return
-                }
-                // THE PRESET WINS, AND THE APP SAYS SO. `export at
-                // 1200x900` is §12.1's own worked example; the preset is the
-                // right winner because it is what a journal requires, and §1
-                // makes the script the state — so a script saying one size
-                // and a file being another has to be stated. The CLI states
-                // it; the app wrote the preset's size in silence.
-                if asked.sizeDiffersFromPreset, let size = asked.askedSize {
-                    onExportRefused(
-                        "The script asks for \(size); \(asked.preset.rawValue) "
-                        + "wins, because it is what the journal requires.")
-                }
-                let width = asked.preset.pixelWidth()
-                let (vw, vh) = engine.host.drawableSize
-                guard vw > 0, vh > 0 else { return }
-                let height = Int((Double(width) * Double(vh)
-                                  / Double(vw)).rounded())
-                // The FIGURE's ground. See `figureGround`.
-                let g = Self.figureGround(figureAppearance)
-                // The raster frame is for the RASTER containers only. A PDF
-                // re-renders its own raster layer without the ribbon, inside
-                // `VectorFigure`, because a hybrid figure that carried a
-                // raster of its own vector cartoon would be the claim R2
-                // forbids wearing a better disguise.
-                var frame: ImpostorRenderer.Frame?
-                var transparentLayers: [TransparentFigure.Layer] = []
-                if container != nil {
-                    // THE MATERIAL REACHES THE EXPORT TOO. It took the
-                    // `.matte` default here as well, so a figure composed
-                    // with `use the Glass style` exported matte from the app
-                    // and glossy from the CLI — the same scene, two pictures.
-                    frame = try? engine.renderer.render(
-                        geometry: engine.geometry, bonds: engine.bonds,
-                        ribbon: engine.ribbon, instances: engine.instances,
-                        camera: engine.camera, width: width, height: height,
-                        clear: MTLClearColorMake(Double(g.r), Double(g.g),
-                                                 Double(g.b), 1),
-                        // **SETTLED, like the CLI's.** This was 1, so the
-                        // same script written by the same person produced an
-                        // anti-aliased figure from `gawp-cli` and an aliased
-                        // one from the app — in a tool whose output is meant
-                        // for journals. The comment a few lines above
-                        // records the previous instance of this exact
-                        // divergence, in this exact function.
-                        samples: ExportSampling.settle,
-                        material: Self.figureMaterial(sceneState))
-                    guard frame != nil else { return }
-                    // **`with shadows`, which the app accepted and dropped.**
-                    //
-                    // It routes to tier C, which path-traces, and the app had
-                    // no tier C at all: `reportUnrunVerbs` covers VERBS, and
-                    // `show … with shadows` is a `show`, so nothing noticed
-                    // the modifier it could not honour. The figure came out
-                    // without shadows and said nothing — v1.1 item 4,
-                    // delivered and accepted on the strength of the CLI.
-                    //
-                    // On the export, like the other passes: a path trace is
-                    // seconds of work, not a frame of it.
-                    if TracedFigure.wanted(sceneState), let st = engine.scene {
-                        do {
-                            let traced = try TracedFigure.render(
-                                scene: sceneState, state: st,
-                                renderer: engine.renderer,
-                                camera: engine.camera,
-                                width: width, height: height)
-                            frame = traced.frame
-                            // Both counts, for the reason the CLI states:
-                            // a traced cartoon has no atoms in it.
-                            var what = "\(traced.atoms) atoms"
-                            if traced.triangles > 0 {
-                                what = traced.atoms > 0
-                                    ? "\(traced.atoms) atoms and "
-                                      + "\(traced.triangles) ribbon triangles"
-                                    : "\(traced.triangles) ribbon triangles"
-                            }
-                            onExportRefused("Path traced: \(what) "
-                                            + "with shadows.")
-                        } catch {
-                            // REFUSED WITH THE REASON, and the figure is
-                            // still written — without shadows, which is what
-                            // the user gets and therefore what they must be
-                            // told. A cartoon is the commonest figure in the
-                            // tool, so the commonest way to ask for shadows
-                            // is the one tier C cannot draw.
-                            onExportRefused("Shadows not applied: \(error)")
-                        }
-                    }
-
-                    // **TRANSPARENCY, which the app never composed.**
-                    //
-                    // `show the protein as cartoon in light grey, 60%
-                    // transparent` is the first example in the App Store
-                    // description. It parsed, round-tripped, wrote a card,
-                    // and the figure came out byte-identical with and
-                    // without it. `gawp-cli` has composed it since task 4.12
-                    // and the composition lived in a loop no other caller
-                    // could reach.
-                    //
-                    // On the export and not the viewport, for the same
-                    // reason as the pen passes: it renders TWO more scenes
-                    // and blends them, which is work a 120 Hz drawable path
-                    // cannot do per frame.
-                    if let f = frame, let s = structure {
-                        let composed = TransparentFigure.compose(
-                            f, scene: sceneState, structure: s,
-                            device: engine.renderer.device,
-                            renderer: engine.renderer, camera: engine.camera,
-                            width: width, height: height,
-                            clear: MTLClearColorMake(Double(g.r), Double(g.g),
-                                                     Double(g.b), 1),
-                            material: Self.figureMaterial(sceneState))
-                        frame = composed.frame
-                        transparentLayers = composed.layers
-                    }
-                }
-                let panel = NSSavePanel()
-                panel.allowedContentTypes = container.map {
-                    $0 == .png ? [UTType.png] : [UTType.tiff]
-                } ?? [UTType.pdf]
-                panel.nameFieldStringValue =
-                    (structure?.id ?? "figure") + "."
-                    + (container?.rawValue ?? "pdf")
-                panel.message = "Export at \(width) px, "
-                    + "\(asked.preset.minimumDPI) dpi — "
-                    + asked.preset.rawValue
-                guard panel.runModal() == .OK, let url = panel.url else {
-                    return
-                }
-                // The SAVE PANEL is what makes the destination writable: a
-                // sandboxed app has no path of its own, and the entitlement
-                // covers only what the user picked here.
-                if let container, let frame {
-                    let pen = Self.write(frame, legend: engine.legend,
-                                         script: sceneState.script,
-                                         preset: asked.preset,
-                                         container: container, to: url)
-                    // SAID OUT LOUD, because these run on export only: the
-                    // live path never reads its depth buffer back, so the
-                    // viewport cannot show them and a user comparing the two
-                    // deserves to know why they differ.
-                    // THE LEGIBILITY WARNING COMES FIRST, because it is the
-                    // one that costs money to ignore.
-                    if let pt = pen.illegiblePoints {
-                        onExportRefused(String(
-                            format: "The legend prints at %.1f pt in this "
-                            + "preset, below the %.1f pt floor a reader can "
-                            + "resolve. The figure was written; its labels "
-                            + "will not be readable at %@ width.",
-                            pt, TypeLegibility.minimumPoints,
-                            asked.preset.rawValue))
-                    }
-                    // WHAT WAS BLENDED, AND WHAT COULD NOT BE. A selection
-                    // that resolved to nothing, and the case this
-                    // composition cannot do correctly, both say so.
-                    for layer in transparentLayers {
-                        if layer.blendedPixels == 0 {
-                            onExportRefused(String(
-                                format: "`%@` at %.0f%% transparent selects "
-                                + "nothing, so nothing was blended.",
-                                layer.selection, layer.fraction * 100))
-                        } else if layer.needsOIT {
-                            onExportRefused(String(
-                                format: "`%@` blended at %.0f%% over %d "
-                                + "pixels. More than one transparent "
-                                + "selection needs order-independent "
-                                + "blending, which this does not do: the "
-                                + "result is correct for one layer only.",
-                                layer.selection, layer.fraction * 100,
-                                layer.blendedPixels))
-                        }
-                    }
-                    if pen.inked > 0 || pen.edged > 0 {
-                        onExportRefused(
-                            "Pen passes applied to the exported figure: "
-                            + (pen.inked > 0 ? "\(pen.inked) hatched " : "")
-                            + (pen.edged > 0 ? "\(pen.edged) outlined " : "")
-                            + "pixels. These run at export; the viewport does "
-                            + "not show them.")
-                    }
-                } else {
-                    Self.writeVector(engine: engine, script: sceneState.script,
-                                     preset: asked.preset, ground: g,
-                                     pixelWidth: width, pixelHeight: height,
-                                     to: url, say: onExportRefused)
-                }
+                performExport(wanted)
             }
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 guard let p = providers.first else { return false }
@@ -5182,18 +5244,7 @@ struct CanvasWorkspace: View {
             // top-leading corner to the status overlay. A plot that landed
             // on the legend would recreate the complaint that started the
             // v1.2 interface pass.
-            .overlay(alignment: .topTrailing) {
-                if let structure, sceneState.ramachandranShown {
-                    RamachandranOverlay(
-                        structure: structure,
-                        placed: ramaPoints,
-                        selected: selectedResidueIndices,
-                        theme: theme,
-                        onStatement: onStatement)
-                        .padding(CGFloat(IconMetrics.gridUnit) * 2)
-                        .padding(.top, CGFloat(IconMetrics.gridUnit) * 9)
-                }
-            }
+            .overlay(alignment: .topTrailing) { ramachandranOverlay }
             // **THE ANNOTATIONS, ON THE MOLECULE.** They recorded a frozen
             // assertion and added a lane to the sequence ribbon, and drew
             // nothing in the viewport — so the user's own claim about the
@@ -5280,20 +5331,7 @@ struct CanvasWorkspace: View {
             // rather than reading the modifier flags live: `onModifierKeys\
             // Changed` is macOS 15 and this targets 14, and a gesture that
             // declares its own modifier is clearer anyway.
-            .highPriorityGesture(
-                DragGesture().modifiers(.shift)
-                    .onChanged { v in
-                        engine.beginInteraction()
-                        let dx = Float(v.translation.width - lastDrag.width)
-                        let dy = Float(v.translation.height - lastDrag.height)
-                        engine.camera.pan(dx: dx, dy: dy)
-                        lastDrag = v.translation
-                    }
-                    .onEnded { _ in
-                        lastDrag = .zero
-                        engine.settle()
-                    }
-            )
+            .highPriorityGesture(panGesture)
             .gesture(
                 DragGesture()
                     .onChanged { v in

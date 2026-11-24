@@ -1738,9 +1738,20 @@ struct AppTierTests {
         // `engine.`-qualified, so the scheduler's own declaration and the
         // doc comment that explains it are not counted as gestures. The first
         // version counted all six occurrences and expected four.
-        let drops = src.components(separatedBy: "engine.beginInteraction()")
-            .count - 1
-        let restores = src.components(separatedBy: "engine.settle()").count - 1
+        // **`engine.` OR `engine?.`.** The pan gesture moved out of the
+        // body into a `panGesture` property — the body's modifier chain had
+        // reached the type-checker's limit — and outside the body `engine`
+        // is optional, so the call is written `engine?.beginInteraction()`.
+        // The gesture still drops the tier; only the spelling changed. A
+        // count of one spelling read that as a gesture that had stopped
+        // dropping it.
+        func calls(_ method: String) -> Int {
+            let dotted = src.components(separatedBy: "engine.\(method)").count - 1
+            let chained = src.components(separatedBy: "engine?.\(method)").count - 1
+            return dotted + chained
+        }
+        let drops = calls("beginInteraction()")
+        let restores = calls("settle()")
         // Three gestures plus the scheduler's own method declaration.
         #expect(drops == 3, "\(drops) gestures drop the tier, expected 3")
         #expect(restores == 3, "\(restores) gestures restore it, expected 3")
