@@ -52,6 +52,13 @@ struct SpecExampleTests {
         // app loses only that line. Writing it correctly in the log would
         // hide the very thing the entry is about, so it is declared here —
         // which is what this list is for, and is the honest half of R1.
+        // **PyMOL SOURCE, QUOTED IN AN ENTRY ABOUT MIGRATING IT.** Two
+        // PyMOL commands separated by a semicolon — not GAWP, and not
+        // meant to be. The decision-log entry is about `hide everything`
+        // being DROPPED in translation, so it has to show the line as
+        // PyMOL writes it.
+        "hide everything; show cartoon, polymer":
+            "PyMOL source quoted in GRAMMAR.md's log, not a GAWP statement",
         "sharpen the map by -50 A^2":
             "GRAMMAR.md log: the ASCII spelling, quoted BECAUSE it is refused "
             + "— the grammar wants `−50 Å²`",

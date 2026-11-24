@@ -1342,6 +1342,37 @@ struct ShellView: View {
             // waiting here; without this it is silently dropped and the app
             // opens empty, which is the bug this whole path exists to fix.
             if let url = requests.toOpen { open(url) }
+
+            // **`--out` AFTER `--open`, SO THE DROP PATH CAN BE LOOKED AT.**
+            //
+            // `--out` was handled only in the `--script` harness, so every
+            // check of the path a USER takes — dropping a file, double
+            // clicking one, ⌘O — could see the atom count and nothing else.
+            // Opening a translated PyMOL script loads the structure and then
+            // runs each translated line; whether the styling in those lines
+            // reached the figure was not observable from outside at all.
+            //
+            // Only when `--script` is absent: with both, the script harness
+            // owns the figure and writing twice would race it.
+            if requests.toOpen != nil || CommandLine.arguments.contains("--open"),
+               !CommandLine.arguments.contains("--script"),
+               let i = CommandLine.arguments.firstIndex(of: "--out"),
+               i + 1 < CommandLine.arguments.count {
+                let path = CommandLine.arguments[i + 1]
+                Task { @MainActor in
+                    // After the open has run its statements, which for a
+                    // `.pml` or a `.gawp` is several passes of compile/run.
+                    try? await Task.sleep(nanoseconds: 1_500_000_000)
+                    do {
+                        try writeScriptFigure(to: path)
+                        print("figure    wrote \(path)")
+                    } catch {
+                        FileHandle.standardError.write(
+                            Data("figure    could not render: \(error)\n".utf8))
+                    }
+                    exit(0)
+                }
+            }
             if launchSurface, let parsed = try? Canon.parse(
                 "show the protein as surface") {
                 // Applied to the scene only. The canvas follows through its
