@@ -161,6 +161,16 @@ private struct MarginLine: View {
         }
         .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
         .padding(.leading, isContinuation ? CGFloat(IconMetrics.gridUnit) : 0)
+        // **AN EVEN COLUMN, 13/20, AND THE NUMBER MARKS THE STATEMENT.**
+        //
+        // A wrapped line does look like a new statement at a glance, and
+        // the first fix was to grow the space between statements to 30 pt.
+        // Rendered, it bought almost nothing and cost the even pitch that
+        // "set like marginalia in a lab notebook" means. The distinction is
+        // already carried where marginalia has always carried it: the
+        // GUTTER. A statement has a number, a wrap does not, and a frozen
+        // continuation is dimmer and further indented again. Reverted, and
+        // recorded so the next person does not retry it.
         .padding(.vertical, 2)
     }
 
