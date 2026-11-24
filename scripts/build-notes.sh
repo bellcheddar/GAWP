@@ -41,6 +41,26 @@ fi
 # note came out reading "• ua ChimeraX reader…". Caught by reading the output
 # rather than by the script failing, because it did not fail.
 OUT="resources/appstore/build-notes.txt"
+
+# **A HAND-WRITTEN SET WINS, because commit subjects are not release notes.**
+#
+# These notes go to TestFlight TESTERS. Derived from subjects, build 30's
+# read "The margin's lines are not lazy when nothing can scroll them" — true,
+# useful in a changelog, and meaningless to someone being asked what to try.
+# Worse, the three things that build actually added (the script margin,
+# Liquid Glass, hover-to-highlight) were not in the list at all, because
+# their commits had scrolled past `HEAD~8`.
+#
+# So: if `resources/appstore/release-notes.txt` exists, it IS the notes,
+# with the version and build line added. Delete it and the commit-derived
+# list comes back, which is the right default for an ordinary build.
+HAND="resources/appstore/release-notes.txt"
+if [ -f "$HAND" ]; then
+  { echo "GAWP $VERSION ($BUILD) — recent changes"; echo; cat "$HAND"; } > "$OUT"
+  echo "notes     $(wc -l < "$OUT" | tr -d ' ') lines, hand-written ($HAND)"
+  exit 0
+fi
+
 git log "$RANGE" --format='%s' 2>/dev/null > /tmp/gawp-notes-raw.txt || true
 GAWP_VERSION="$VERSION" GAWP_BUILD_NUMBER="$BUILD" GAWP_SINCE="$SINCE" \
 GAWP_NOTES_OUT="$OUT" python3 - <<'PYFMT'

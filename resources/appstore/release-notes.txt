@@ -1,0 +1,25 @@
+This build changes how GAWP looks and where the script lives.
+
+• THE SCRIPT IS BESIDE THE FIGURE NOW. A column down the right edge holds
+  every statement, set as sentences rather than as a log, with the line
+  numbers in a gutter and a colour swatch beside any line that sets one.
+  It is no longer behind ⌘2.
+
+• HOVER A LINE TO SEE WHAT IT AFFECTS. Putting the pointer on a statement
+  lights the atoms that statement acts on. Nothing is selected and nothing
+  is written — move away and the figure returns to what the script says.
+
+• THE PANELS ARE GLASS. The inspector, the cards and the completions now
+  use the system's own material and sample what is behind them, instead of
+  a flat grey panel.
+
+• TYPE ENGLISH AT THE COMMAND BAR. On a Mac with Apple Intelligence on,
+  "hide the solvent" is offered back as "hide water" for you to accept. The
+  suggestion is always shown before anything runs, and your structure never
+  leaves the machine.
+
+• REQUIRES macOS 26. The two features above need it. If you are on an
+  earlier macOS this build will not install, and that is the trade.
+
+Worth trying: open any structure, type a few statements, and watch them
+arrive in the margin. Then hover them.
