@@ -745,6 +745,32 @@ do {
             print("usage: gawp-cli map <file.ccp4|.mrc> [sigma]"); exit(2)
         }
         let level = Float(rest.count > 1 ? rest[1] : "1.5") ?? 1.5
+
+        // **AN MTZ HANDED TO `map` SAID `No "MAP " stamp at word 53`.**
+        //
+        // GAWP advertises MTZ and reads it correctly -- `gawp-cli mtz` gets
+        // the cell, the columns and the transform right on real files. But
+        // MTZ holds structure factors a crystallographer calls map data, so
+        // `map` is the command they reach for, and the answer was a
+        // byte-offset complaint that names neither the format they gave nor
+        // the command that would have worked.
+        //
+        // A wrong format is not a parse failure to report at the byte that
+        // noticed it. It is a question GAWP can answer: the stamp says which
+        // format this is.
+        if let head = try? FileHandle(forReadingFrom:
+                                        URL(fileURLWithPath: path)),
+           let magic = try? head.read(upToCount: 4),
+           String(decoding: magic, as: UTF8.self) == "MTZ " {
+            try? head.close()
+            print("""
+                  this is an MTZ (reflections), not a CCP4 or MRC map grid. \
+                  Read it with `gawp-cli mtz \(path)`, which states its \
+                  columns and transform; `map` reads a sampled grid.
+                  """)
+            exit(2)
+        }
+
         let vol: VolumeMap
         do { vol = try MapReader().read(
             contentsOf: URL(fileURLWithPath: path)) } catch {
