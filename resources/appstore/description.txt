@@ -52,4 +52,4 @@ GAWP opens and works fully with the network off. Twelve structures ship inside i
 
 When you ask for an accession GAWP does not have, it fetches that one entry from RCSB or AlphaFold DB. Nothing else is sent: no account, no sign-in, no telemetry, and your own files never leave your Mac. Every request is recorded in a ledger you can read, and Air-Gap Mode in the View menu refuses all of them.
 
-Requires macOS 14 or later.
+Requires macOS 26 or later.

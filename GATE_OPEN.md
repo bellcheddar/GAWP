@@ -671,7 +671,7 @@ photograph a figure.
 | App icon | `AppIcon.icns` carries all ten representations including 1024×1024 |
 | Build number | **fixed this session.** It was hard-coded to `1`, which uploads exactly once. `GAWP_VERSION` and `GAWP_BUILD_NUMBER` now set it, eight malformed values are refused at build time rather than at upload, and a new CI stage proves both halves |
 | Document types | `.gawp` owned, `.cif`/`.mmcif`/`.bcif` as viewer |
-| Minimum system | macOS 14.0 |
+| Minimum system | macOS 26.0 (raised 2026-11-24) |
 | Store text | drafted in `APPSTORE.md`, ready to paste |
 
 ---

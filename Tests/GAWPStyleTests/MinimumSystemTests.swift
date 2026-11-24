@@ -47,8 +47,16 @@ struct MinimumSystemTests {
         guard let r = pkg.range(of: #"\.macOS\(\.v(\d+)\)"#,
                                 options: .regularExpression) else { return }
         let major = String(pkg[r]).filter(\.isNumber)
-        let store = try Self.text("APPSTORE.md")
-        #expect(store.contains("Requires macOS \(major) or later."),
-                "the listing names a macOS version the build does not target")
+        // **BOTH FILES.** The first version of this read `APPSTORE.md`
+        // alone — the document ABOUT the listing — and passed while
+        // `resources/appstore/description.txt`, the text actually submitted
+        // to Apple, still said macOS 14. That is the same mistake as a check
+        // that reads one file of a multi-file target: it reports on the file
+        // it can see.
+        for file in ["APPSTORE.md", "resources/appstore/description.txt"] {
+            let store = try Self.text(file)
+            #expect(store.contains("Requires macOS \(major) or later."),
+                    "\(file) names a macOS version the build does not target")
+        }
     }
 }
