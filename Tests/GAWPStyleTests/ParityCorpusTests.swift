@@ -50,7 +50,7 @@ struct ParityCorpusTests {
         let all = try FileManager.default
             .contentsOfDirectory(atPath: dir.path)
             .filter { $0.hasSuffix(".gawp") && $0.contains("parity") }
-        #expect(all.count >= 5, "corpora found: \(all.sorted())")
+        #expect(all.count >= 6, "corpora found: \(all.sorted())")
         let missed = all.filter { !$0.hasPrefix("parity") }
         #expect(missed.isEmpty,
                 "these hold `parity` but do not start with it, so ci's glob misses them: \(missed)")
@@ -78,6 +78,32 @@ struct ParityCorpusTests {
                 "the corpus names a path the sandboxed app cannot read, so only the CLI will report")
         #expect(text.contains("load 1ubq.pdb"),
                 "the corpus no longer loads a PDB, so it is not a PDB corpus")
+    }
+
+    /// **EVERY VERB IN THE GRAMMAR APPEARS IN A CORPUS.**
+    ///
+    /// The other corpora are drawn from what the specs write and from what
+    /// has already diverged, so a verb nobody wrote an example of could be
+    /// implemented in one binary and missing from the other with no corpus
+    /// to notice. `parity-verbs.gawp` is built from the verb list itself.
+    /// This checks it has kept up with the list.
+    @Test("the verb corpus covers every verb")
+    func verbCorpusIsComplete() throws {
+        let text = try String(
+            contentsOf: Self.root.appendingPathComponent(
+                "fixtures/scripts/parity-verbs.gawp"), encoding: .utf8)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+            .joined(separator: "\n")
+            .lowercased()
+        // `lookAt` is written `look at`, and `reResolve` `re-resolve`.
+        let spellings = ["load", "show", "hide", "colour", "select", "call",
+                         "measure", "align", "unalign", "compare", "label",
+                         "look at", "spin", "compute", "export", "re-resolve",
+                         "sharpen", "slice", "use", "annotate"]
+        let missing = spellings.filter { !text.contains($0) }
+        #expect(missing.isEmpty,
+                "verbs with no line in the verb corpus: \(missing)")
     }
 
     /// And the bundle ships what that corpus loads.

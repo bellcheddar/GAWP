@@ -43,6 +43,18 @@ struct SpecExampleTests {
             "GRAMMAR.md log: `the interface` and `the pocket` accept no scope",
         "show the interface in chain A as surface":
             "GRAMMAR.md log: `the interface` and `the pocket` accept no scope",
+        // **A DELIBERATELY WRONG SPELLING, QUOTED IN A DECISION-LOG ENTRY
+        // THAT IS ABOUT ITS BEING WRONG.**
+        //
+        // The entry records that both binaries refuse `-50 A^2` (the grammar
+        // wants `−50 Å²`) and that they then do different things with the
+        // nineteen statements around it: the CLI abandons the script, the
+        // app loses only that line. Writing it correctly in the log would
+        // hide the very thing the entry is about, so it is declared here —
+        // which is what this list is for, and is the honest half of R1.
+        "sharpen the map by -50 A^2":
+            "GRAMMAR.md log: the ASCII spelling, quoted BECAUSE it is refused "
+            + "— the grammar wants `−50 Å²`",
         "show the protein as banana":
             "a deliberate NEGATIVE example — the §5.2 refusal message is tested on it",
         "select sidechains without bananas":

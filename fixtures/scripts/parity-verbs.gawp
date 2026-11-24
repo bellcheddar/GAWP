@@ -1,0 +1,33 @@
+# **ONE REPRESENTATIVE STATEMENT FOR EVERY VERB IN THE GRAMMAR.**
+#
+# The other corpora are drawn from what the specs write and from what has
+# already diverged, which means a verb nobody wrote an example of could be
+# implemented in one binary and missing from the other and no corpus would
+# notice. This one is built from `Verb.allCases` instead: if a verb is added,
+# it belongs here, and `ParityCorpusTests` makes sure this file is still run.
+#
+# `sharpen` is written with the characters the grammar wants (−50 Å², not
+# -50 A^2). The ASCII spelling is refused by BOTH binaries -- they agree
+# about the grammar -- but it aborts the CLI's whole script while costing the
+# app only that line, which is recorded as an observation in GRAMMAR.md's
+# decision log rather than hidden by writing it correctly here.
+load 1ubq
+show the protein as cartoon
+colour the protein by chain
+hide water
+select residues 10 to 20 of chain A
+call that the core
+label residue 76 of chain A
+measure the distance between residue 10 of chain A and residue 20 of chain A
+compute the secondary structure
+annotate the core as "the tail"
+look at the core
+spin about y
+slice the map through the core
+sharpen the map by -50 Å²
+use the elora style
+align the core to the core by their CA atoms
+unalign the core
+compare the core to the core by RMSD
+re-resolve the core
+export at 1200x900 as png
