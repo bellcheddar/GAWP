@@ -1,0 +1,4 @@
+load "fixtures/pdb/1ubq.pdb" as wt
+show the protein as cartoon
+colour the protein by chain
+hide water

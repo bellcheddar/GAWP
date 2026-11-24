@@ -104,8 +104,14 @@ cat > "$APP/Contents/Info.plist" <<PLIST
       <key>CFBundleTypeName</key><string>Macromolecular structure</string>
       <key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Alternate</string>
+      <!-- `pdb` and `ent` added when the PDB reader landed. The Info.plist
+           is a PROMISE TO THE FINDER: an extension here makes GAWP offer to
+           open those files, so it must match StructureFile.readableExtensions
+           exactly. It claimed `.cif` before any handler existed once; the
+           opposite mistake -- a reader the Finder does not know about -- is
+           what this line is being changed to avoid. -->
       <key>CFBundleTypeExtensions</key>
-      <array><string>cif</string><string>mmcif</string><string>bcif</string></array>
+      <array><string>cif</string><string>mmcif</string><string>bcif</string><string>pdb</string><string>ent</string></array>
     </dict>
     <dict>
       <key>CFBundleTypeName</key><string>GAWP script</string>

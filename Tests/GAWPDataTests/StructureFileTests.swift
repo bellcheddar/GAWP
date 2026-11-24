@@ -16,11 +16,11 @@ import Foundation
 @Suite("A structure file is read by format")
 struct StructureFileTests {
 
-    static func fixture(_ name: String) -> URL {
+    static func fixture(_ name: String, in dir: String = "cif") -> URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("fixtures/cif/\(name)")
+            .appendingPathComponent("fixtures/\(dir)/\(name)")
     }
 
     /// The two formats of the same entry must give the same structure.
@@ -58,19 +58,42 @@ struct StructureFileTests {
     /// `readableExtensions` is what the Info.plist should say. If it ever
     /// gained a format with no reader behind it, that is the bug this whole
     /// suite exists for, one layer further up.
+    /// **EVERY DECLARED EXTENSION, READ — not a hard-coded list of which
+    /// ones exist.**
+    ///
+    /// This asserted `!readableExtensions.contains("pdb")` with the message
+    /// "legacy PDB is listed as readable and GAWP has no PDB reader", which
+    /// was true and became the thing standing in the way when a reader was
+    /// added. A test that names the formats has to be edited whenever the
+    /// formats change, and will be edited by whoever is adding one — so it
+    /// defends the old state rather than the property.
+    ///
+    /// The property is in the test's own name: every extension GAWP says it
+    /// reads must read. That is now checked by OPENING ONE OF EACH, which
+    /// also means a new format cannot be declared without committing a
+    /// fixture for it.
     @Test("every readable extension has a reader behind it")
     func declaredExtensionsRead() throws {
-        #expect(StructureFile.readableExtensions.contains("cif"))
-        #expect(StructureFile.readableExtensions.contains("bcif"))
-        #expect(!StructureFile.readableExtensions.contains("pdb"),
-                "legacy PDB is listed as readable and GAWP has no PDB reader")
-        // Each listed extension resolves for an entry that exists in both.
-        for ext in ["cif", "bcif"] {
-            let url = Self.fixture("1ubq.\(ext)")
-            #expect(FileManager.default.fileExists(atPath: url.path),
-                    "no fixture for the declared .\(ext)")
-            let s = try StructureFile.read(contentsOf: url)
-            #expect(s.atomCount > 0, ".\(ext) read as an empty structure")
+        var unreadable: [String] = []
+        for ext in StructureFile.readableExtensions {
+            // `.mmcif` and `.ent` are spellings of formats whose fixture is
+            // committed under the other name; the reader is reached by the
+            // extension either way, which `PDBReaderTests` covers directly.
+            let name = ext == "mmcif" ? "cif" : ext == "ent" ? "pdb" : ext
+            let url = name == "pdb"
+                ? Self.fixture("1ubq.pdb", in: "pdb")
+                : Self.fixture("1ubq.\(name)")
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                unreadable.append(".\(ext) — no fixture to read")
+                continue
+            }
+            guard let s = try? StructureFile.read(contentsOf: url),
+                  s.atomCount > 0 else {
+                unreadable.append(".\(ext) — declared readable, read nothing")
+                continue
+            }
         }
+        #expect(unreadable.isEmpty,
+                "extensions GAWP says it reads and does not: \(unreadable)")
     }
 }

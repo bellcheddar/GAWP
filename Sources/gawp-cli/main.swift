@@ -550,11 +550,16 @@ do {
         guard let path = rest.first else { usage() }
         let url = URL(fileURLWithPath: path)
         let isBinary = ["bcif", "bin"].contains(url.pathExtension.lowercased())
-        let s = isBinary
-            ? try BinaryCIFReader().read(contentsOf: url)
-            : try MMCIFReader().read(contentsOf: url)
+        let s = try StructureFile.read(contentsOf: url)
         print("\(s.id)\(s.title.map { " — " + $0 } ?? "")")
-        print("  container      \(isBinary ? "BinaryCIF" : "mmCIF")")
+        // THE CONTAINER IT ACTUALLY IS. This read `isBinary ? "BinaryCIF"
+        // : "mmCIF"`, which called a legacy PDB entry mmCIF the moment the
+        // reader could open one -- a one-word lie in the line whose whole
+        // job is to say what was read.
+        let container = isBinary ? "BinaryCIF"
+            : PDBReader.readableExtensions
+                .contains(url.pathExtension.lowercased()) ? "PDB" : "mmCIF"
+        print("  container      \(container)")
         print("  atoms          \(s.atomCount)")
         print("  residues       \(s.residueCount) "
               + "(\(s.observedResidueCount) observed, \(s.unobservedResidueCount) unobserved)")
@@ -579,7 +584,7 @@ do {
         let url = URL(fileURLWithPath: rest[0])
         let structure = ["bcif", "bin"].contains(url.pathExtension.lowercased())
             ? try BinaryCIFReader().read(contentsOf: url)
-            : try MMCIFReader().read(contentsOf: url)
+            : try StructureFile.read(contentsOf: url)
         let phrase = rest.dropFirst().joined(separator: " ")
         // Accept either a bare noun phrase or a whole statement.
         let statement = try Canon.parse(
@@ -615,7 +620,7 @@ do {
             let u = URL(fileURLWithPath: path)
             return ["bcif", "bin"].contains(u.pathExtension.lowercased())
                 ? try BinaryCIFReader().read(contentsOf: u)
-                : try MMCIFReader().read(contentsOf: u)
+                : try StructureFile.read(contentsOf: u)
         }
         let mobile = try load(rest[0]), reference = try load(rest[1])
         let selector: AtomSelector = rest.contains("--backbone") ? .backboneAtoms
@@ -656,7 +661,7 @@ do {
         let sURL = URL(fileURLWithPath: rest[0])
         let structure = ["bcif", "bin"].contains(sURL.pathExtension.lowercased())
             ? try BinaryCIFReader().read(contentsOf: sURL)
-            : try MMCIFReader().read(contentsOf: sURL)
+            : try StructureFile.read(contentsOf: sURL)
         let siftsData = try Data(contentsOf: URL(fileURLWithPath: rest[1]))
 
         // Air-gapped: this runs entirely on the file given, to show that the
@@ -700,7 +705,7 @@ do {
             let u = URL(fileURLWithPath: path)
             return ["bcif", "bin"].contains(u.pathExtension.lowercased())
                 ? try BinaryCIFReader().read(contentsOf: u)
-                : try MMCIFReader().read(contentsOf: u)
+                : try StructureFile.read(contentsOf: u)
         }
         let mob = try read(rest[0]), ref = try read(rest[1])
         let phrase = rest.dropFirst(2).joined(separator: " ")
@@ -840,13 +845,13 @@ do {
 
     case "honesty":
         let url = URL(fileURLWithPath: rest.first ?? "fixtures/cif/2rh1.cif")
-        let st = try MMCIFReader().read(contentsOf: url)
+        let st = try StructureFile.read(contentsOf: url)
         let flagged = ModelHonesty.analyse(st)
         print(ModelHonesty.summarise(flagged).text)
 
     case "rama":
         let url = URL(fileURLWithPath: rest.first ?? "fixtures/cif/1ubq.cif")
-        let st = try MMCIFReader().read(contentsOf: url)
+        let st = try StructureFile.read(contentsOf: url)
         let pts = Ramachandran.analyse(st)
         let sum = Ramachandran.summarise(pts)
         print("n=\(sum.total) favoured=\(sum.favoured) allowed=\(sum.allowed) outlier=\(sum.outliers)")
@@ -864,7 +869,7 @@ do {
         let u = URL(fileURLWithPath: path)
         let sx = ["bcif", "bin"].contains(u.pathExtension.lowercased())
             ? try BinaryCIFReader().read(contentsOf: u)
-            : try MMCIFReader().read(contentsOf: u)
+            : try StructureFile.read(contentsOf: u)
         let ss = DSSP.assign(sx)
         print("\(sx.id)  \(ss.summary)   \(ss.hbonds.count) backbone H-bonds")
         // One line per chain: sequence over assignment, author-numbered.
@@ -902,7 +907,7 @@ do {
         let u = URL(fileURLWithPath: path)
         let sy = ["bcif", "bin"].contains(u.pathExtension.lowercased())
             ? try BinaryCIFReader().read(contentsOf: u)
-            : try MMCIFReader().read(contentsOf: u)
+            : try StructureFile.read(contentsOf: u)
         for pts in [64, 256, 960] {
             let a = ShrakeRupley.compute(sy, points: pts)
             let withW = ShrakeRupley.compute(sy, points: pts, includeSolvent: true)
@@ -977,7 +982,7 @@ do {
         let mu = URL(fileURLWithPath: rest[0])
         let mz = ["bcif", "bin"].contains(mu.pathExtension.lowercased())
             ? try BinaryCIFReader().read(contentsOf: mu)
-            : try MMCIFReader().read(contentsOf: mu)
+            : try StructureFile.read(contentsOf: mu)
         let eng2 = SelectionEngine(structure: mz)
         func pick(_ phrase: String) throws -> Selection {
             let st = try Canon.parse("select " + phrase)
@@ -1133,7 +1138,7 @@ do {
         let bu = URL(fileURLWithPath: path)
         let bs = ["bcif", "bin"].contains(bu.pathExtension.lowercased())
             ? try BinaryCIFReader().read(contentsOf: bu)
-            : try MMCIFReader().read(contentsOf: bu)
+            : try StructureFile.read(contentsOf: bu)
         let bt = bs.inferBonds()
         print("\(bs.id)  \(bt.count) bonds over \(bs.atomCount) atoms")
         let inter = bt.bonds.filter(\.interResidue).count
@@ -1188,7 +1193,7 @@ do {
                   + "[--sigma <n>]", to: &stdErr)
             exit(2)
         }
-        let ost = try MMCIFReader().read(
+        let ost = try StructureFile.read(
             contentsOf: URL(fileURLWithPath: oargs[0]))
         let oEngine = SelectionEngine(structure: ost)
         let allAtoms = Array(0..<ost.atomCount)
@@ -1259,7 +1264,7 @@ do {
                   + "[--sigma <n>] [--resolution <A>]", to: &stdErr)
             exit(2)
         }
-        let dst = try MMCIFReader().read(
+        let dst = try StructureFile.read(
             contentsOf: URL(fileURLWithPath: dargs[0]))
         let dsel = try SelectionEngine(structure: dst)
             .resolve(Canon.parse("show the protein").object!)
@@ -1314,7 +1319,7 @@ do {
                   + "[--samples <n>] [--bounces <n>]", to: &stdErr)
             exit(2)
         }
-        let pst = try MMCIFReader().read(
+        let pst = try StructureFile.read(
             contentsOf: URL(fileURLWithPath: pargs[0]))
         let psel = try SelectionEngine(structure: pst)
             .resolve(Canon.parse("show the protein").object!)
@@ -1373,7 +1378,7 @@ do {
                   + "[--ao <rays>] [--samples <n>]", to: &stdErr)
             exit(2)
         }
-        let st = try MMCIFReader().read(
+        let st = try StructureFile.read(
             contentsOf: URL(fileURLWithPath: qargs[0]))
         let sel = try SelectionEngine(structure: st)
             .resolve(Canon.parse("show the protein").object!)
@@ -1452,7 +1457,7 @@ do {
                   + "[\"<statement>\"] [--preset <name>]", to: &stdErr)
             exit(2)
         }
-        let structure = try MMCIFReader().read(
+        let structure = try StructureFile.read(
             contentsOf: URL(fileURLWithPath: rargs[0]))
         let outPath = rargs[1]
         let phrase = rargs.count > 2 ? rargs[2] : "show the protein as spheres"

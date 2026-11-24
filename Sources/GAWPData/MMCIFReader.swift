@@ -394,7 +394,19 @@ public enum StructureFile {
     /// is deliberately no `pdb`: GAWP has no legacy-PDB reader, and the
     /// `fixtures/pdb/` directory holds mmCIF — the name is the entry source,
     /// not the format.
-    public static let readableExtensions = ["cif", "mmcif", "bcif"]
+    /// **LEGACY PDB IS HERE TOO, and that is Marc's correction.**
+    ///
+    /// This read `["cif", "mmcif", "bcif"]` while the app's empty state
+    /// offered `.pdb` and the support page listed it, so a dropped `.pdb`
+    /// answered "could not be read". His instruction: *"this is currently
+    /// the standard alongside the new mmCIF, so make sure it is fully
+    /// supported throughout."* The PDB has served mmCIF as its primary
+    /// format since 2014 and every crystallographer's directory is still
+    /// full of `.pdb`.
+    ///
+    /// `.ent` is the same format under the name the PDB's own archive uses.
+    public static let readableExtensions =
+        ["cif", "mmcif", "bcif"] + PDBReader.readableExtensions
 
     /// Reads `url`, choosing the reader by extension.
     ///
@@ -403,8 +415,12 @@ public enum StructureFile {
     /// by either and the extension is what the file chooser and the Finder
     /// already agree on.
     public static func read(contentsOf url: URL) throws -> Structure {
-        if url.pathExtension.lowercased() == "bcif" {
+        let ext = url.pathExtension.lowercased()
+        if ext == "bcif" {
             return try BinaryCIFReader().read(contentsOf: url)
+        }
+        if PDBReader.readableExtensions.contains(ext) {
+            return try PDBReader.read(contentsOf: url)
         }
         return try MMCIFReader().read(contentsOf: url)
     }

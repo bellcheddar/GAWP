@@ -36,6 +36,7 @@ struct AdvertisedFormatsTests {
         ("MTZ", "fixtures/maps/synthetic.mtz"),
         ("PyMOL", "fixtures/pml/figure3.pml"),
         ("DCD trajectory", "fixtures/traj/1ubq-3frames.dcd"),
+        ("legacy PDB", "fixtures/pdb/1ubq.pdb"),
     ]
 
     @Test("each advertised format has a fixture on disk")
@@ -68,18 +69,28 @@ struct AdvertisedFormatsTests {
         #expect(traj.atomCount == 660, "atoms: \(traj.atomCount)")
     }
 
-    /// **`.pdb` IS NOT ADVERTISED, because it is not read.** If a reader is
-    /// ever added, this test fails and the claims can go back — which is the
-    /// right order.
-    @Test("pdb is neither read nor claimed")
-    func pdbIsNotClaimed() throws {
-        #expect(!StructureFile.readableExtensions.contains("pdb"),
-                "a PDB reader exists now, so the support page and the app's empty state should say so again")
+    /// **`.pdb` IS READ AND ADVERTISED AGAIN, in that order.**
+    ///
+    /// This asserted the opposite while there was no reader, and failing the
+    /// moment one was added is exactly what it was for: the claim follows
+    /// the capability rather than preceding it. Marc asked for PDB to be
+    /// "fully supported throughout", so the reader, the dispatch, the open
+    /// panel, the Info.plist, the empty state and the support page all have
+    /// to agree — and this is where they are compared.
+    @Test("pdb is read and said to be read")
+    func pdbIsSupported() throws {
+        #expect(StructureFile.readableExtensions.contains("pdb"),
+                "the PDB reader is no longer wired into the dispatch")
         let support = try String(
             contentsOf: Self.root.appendingPathComponent(
                 "resources/appstore/web/support.html"), encoding: .utf8)
-        #expect(!support.contains("BinaryCIF, PDB"),
-                "the support page claims PDB again")
+        #expect(support.contains("legacy PDB"),
+                "the support page no longer tells users PDB works")
+        let bundle = try String(
+            contentsOf: Self.root.appendingPathComponent("scripts/bundle.sh"),
+            encoding: .utf8)
+        #expect(bundle.contains("<string>pdb</string>"),
+                "the Info.plist does not declare .pdb, so the Finder will not offer GAWP")
     }
 
     /// **The app's empty state is taken FROM the reader**, not typed. That

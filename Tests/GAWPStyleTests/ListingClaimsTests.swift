@@ -43,6 +43,11 @@ struct ListingClaimsTests {
          "Sources/GAWPMigrate/ChimeraXReader.swift", "struct ChimeraXReader"),
         ("PyMOL", "Sources/GAWPMigrate/PymolReader.swift", "struct PymolReader"),
         ("BinaryCIF", "Sources/GAWPData/BinaryCIF.swift", "BinaryCIF"),
+        // Added when the reader was, not before: the description said
+        // nothing about PDB while the app's empty state and the support
+        // page both claimed it, which is how one false claim survives in
+        // three places and is checked in none.
+        ("legacy PDB", "Sources/GAWPData/PDBReader.swift", "enum PDBReader"),
         ("path traced", "Sources/GAWPRender/RayTracedTierC.swift", "func trace"),
         ("Air-Gap Mode", "Sources/GAWPApp/GAWPApp.swift", "airGapped"),
         ("ledger", "Sources/GAWPData/Egress.swift", "EgressLedger"),

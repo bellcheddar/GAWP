@@ -247,7 +247,7 @@ struct GAWPApp: App {
             FileManager.default.fileExists(atPath: $0.path) }) else {
             throw StoreShotFailure.noStructure
         }
-        let structure = try MMCIFReader().read(contentsOf: url)
+        let structure = try StructureFile.read(contentsOf: url)
         // THE SAME DEFAULTS THE APP APPLIES ON LOAD, so the screenshot shows
         // what someone actually sees on opening this file.
         var scene = SceneState()
@@ -452,16 +452,20 @@ struct GAWPApp: App {
     @MainActor
     static func presentOpenPanel() {
         let panel = NSOpenPanel()
-        // EXACTLY WHAT THE APP CAN READ, which is text mmCIF and binary
-        // CIF. Not `.pdb`: there is no legacy-PDB reader in GAWP, and
-        // offering the extension in the panel would be the Info.plist's
-        // false claim repeated at the one moment the user is choosing.
+        // EXACTLY WHAT THE APP CAN READ, taken from the reader itself.
+        //
+        // This listed `["cif", "bcif", "mmcif"]` by hand and said "Not
+        // `.pdb`: there is no legacy-PDB reader in GAWP" -- true when
+        // written, and the panel was the ONLY one of three places that was
+        // honest about it. There is a PDB reader now, so the list is taken
+        // from `StructureFile.readableExtensions` and the panel, the empty
+        // state and the reader cannot disagree again.
         // STRUCTURES AND MAPS. The panel offered structures only, which was
         // honest while the app could not open a map and became a false claim
         // the moment it could — the same shape as the Info.plist declaring
         // `.cif` before any handler existed.
         panel.allowedContentTypes =
-            (["cif", "bcif", "mmcif"] + MapFile.readableExtensions)
+            (StructureFile.readableExtensions + MapFile.readableExtensions)
             .compactMap { UTType(filenameExtension: $0) }
         panel.allowsMultipleSelection = false
         panel.message = "Choose a structure or a map to open"

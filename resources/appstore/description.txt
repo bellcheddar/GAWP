@@ -40,7 +40,7 @@ STRUCTURES, FETCHED OR LOCAL
 
 Type an accession and GAWP completes it as you go, offering what is already on your Mac first and then real entries from RCSB. Accepting one cannot fail, because every entry offered exists.
 
-Reads mmCIF and BinaryCIF, and translates the PyMOL and ChimeraX command files you have already written, naming any line it will not translate rather than guessing at it.
+Reads mmCIF, BinaryCIF and legacy PDB, and translates the PyMOL and ChimeraX command files you have already written, naming any line it will not translate rather than guessing at it.
 
 A SEQUENCE RIBBON UNDER THE FIGURE
 
