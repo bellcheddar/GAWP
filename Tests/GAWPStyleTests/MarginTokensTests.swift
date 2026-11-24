@@ -172,6 +172,45 @@ struct MarginTokensTests {
         #expect(MarginTokens.subject(of: "load 1ubq") == nil)
     }
 
+    /// **TIER 2 HAS AN INSTRUMENT NOW, AND IT MUST STAY WIRED.**
+    ///
+    /// The translator is reachable only from the command bar, because it
+    /// OFFERS a sentence and a script cannot accept an offer. That left the
+    /// app's only on-device model exercisable solely by a human typing —
+    /// which is exactly how `CommandLayer.compile`'s `translate:` seam went
+    /// unfilled for three phases while the CLI had it.
+    ///
+    /// Measured through this flag on 2026-11-24, on this machine:
+    ///
+    ///     make the protein look like a cartoon -> show the protein as cartoon
+    ///     hide the solvent                     -> hide water
+    ///     show water as spheres in red         -> show water as spheres in red
+    ///     colour everything by b factor        -> colour atoms by B-factor
+    ///     make it look nice                    -> ask: …
+    ///
+    /// The fourth is the one the prompt was changed for last week: it used
+    /// to answer `colour the nucleic acid by B-factor`, inventing a noun,
+    /// and the result PARSED so no validator could have caught it. One run
+    /// in five or so still returns nothing usable, which is the safe
+    /// failure — the command bar then says what the parser said and offers
+    /// nothing.
+    @Test("the app can be asked to translate, so Tier 2 is testable at all")
+    func translateFlagIsWired() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let app = try String(
+            contentsOf: root.appendingPathComponent(
+                "Sources/GAWPApp/GAWPApp.swift"), encoding: .utf8)
+        #expect(app.contains("\"--translate\""),
+                "the only instrument for the on-device translator is gone")
+        // It must call the SAME function the command bar calls, or it
+        // measures something the user never gets.
+        let calls = app.components(separatedBy: "OnDeviceTranslator.suggestion").count - 1
+        #expect(calls >= 2,
+                "--translate no longer goes through OnDeviceTranslator.suggestion, so it tests a different path from the command bar")
+    }
+
     /// The margin is only worth having if it is ATTACHED. This project's
     /// commonest defect is a thing built and reachable from nowhere.
     @Test("the margin is wired into the shell, not merely written")

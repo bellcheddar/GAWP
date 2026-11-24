@@ -1379,6 +1379,40 @@ struct ShellView: View {
         .background(swiftUIColour(theme.chromeGround))
         .onAppear {
             _ = GAWPApp.argvEcho
+            // **AN INSTRUMENT FOR TIER 2, which had none.**
+            //
+            // The translator is reachable only from the command bar, because
+            // it OFFERS a sentence and a script cannot accept an offer —
+            // `--script` correctly refuses freeform English instead. That
+            // left the app's only on-device model with no way to exercise it
+            // outside a human typing, which is how `translate:` went unfilled
+            // for three phases in the first place.
+            //
+            // `--translate "<english>"` runs the SAME call the command bar
+            // makes, prints what it would offer, and exits. It says
+            // `unavailable` rather than failing when Apple Intelligence is
+            // off or the model is still downloading, because that is an
+            // ordinary state and not an error.
+            if let i = CommandLine.arguments.firstIndex(of: "--translate"),
+               i + 1 < CommandLine.arguments.count {
+                let request = CommandLine.arguments[i + 1]
+                Task {
+                    guard OnDeviceTranslator.isAvailable else {
+                        print("translate unavailable — the system model is "
+                              + "off or still downloading")
+                        exit(0)
+                    }
+                    let line = await OnDeviceTranslator.suggestion(
+                        for: request,
+                        verbs: GrammarVocabulary.verbs,
+                        entities: GrammarVocabulary.entities,
+                        styles: GrammarVocabulary.styles,
+                        validate: { (try? Canon.parse($0))?.render() })
+                    print("translate \(request)")
+                    print("       -> \(line ?? "(nothing usable)")")
+                    exit(line == nil ? 2 : 0)
+                }
+            }
             // `--open` TAKES A SCRIPT TOO, through the same dispatch a
             // double-click uses. Two routes to "open this file" that
             // disagreed about what a `.gawp` file is would be the divergence

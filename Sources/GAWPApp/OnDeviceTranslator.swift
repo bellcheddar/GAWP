@@ -174,6 +174,14 @@ enum OnDeviceTranslator {
             let line = out.content
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .trimmingCharacters(in: CharacterSet(charactersIn: "\"'`."))
+            // The RAW answer, behind an environment variable. Without it a
+            // model that returns prose and a model that returns a verb the
+            // grammar lacks are both just `nil`, and the two need different
+            // fixes — one is a prompt, the other is the grammar.
+            if ProcessInfo.processInfo.environment["GAWP_LLM_DEBUG"] != nil {
+                FileHandle.standardError.write(
+                    Data("llm raw: \(line)\n".utf8))
+            }
             guard !line.isEmpty else { return nil }
             // **AN `ask:` IS PASSED THROUGH, NOT PARSED.** It is a question,
             // not a statement, and the whole point of instructing the model
