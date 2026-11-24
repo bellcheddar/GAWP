@@ -92,3 +92,52 @@ struct GlassSurfaceTests {
                 "isRenderingSnapshot no longer defaults to false, so the app may ship the fallback")
     }
 }
+
+@Suite("the viewport carries no commentary")
+struct OverlayBudgetTests {
+
+    static func app() throws -> String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    /// **FABLE'S OVERLAY BUDGET.** At most three persistent things sit on
+    /// the viewport, none in the top half: the legend bottom-left, the
+    /// command capsule bottom-centre, an optional scale bar bottom-right.
+    ///
+    /// Up to three "Renderer" and "Applied" cards used to stack in the top
+    /// LEFT — a debug log in the most valuable part of the window, named
+    /// after a subsystem and written in implementation vocabulary. They are
+    /// duplication now as well as clutter: the margin carries every
+    /// statement, and the renderer's consequences sit under the line that
+    /// caused them.
+    @Test("renderer notices and receipts are not drawn over the figure")
+    func noCommentaryOnTheViewport() throws {
+        let app = try Self.app()
+        #expect(app.contains("$0.title != \"Renderer\" && $0.title != \"Applied\""),
+                "the renderer's commentary and the applied receipts are back on the viewport")
+        // A notice goes to the margin instead, attached to its cause.
+        #expect(app.contains("onRendererNotice: recordNotices"),
+                "renderer notices no longer reach the margin")
+        #expect(app.contains("rendererNotices[at] = all"),
+                "notices are not recorded against the line that caused them")
+    }
+
+    /// The same consequence arrived twice — the scene applies more than once
+    /// per statement, and composing peers drains the notices again — so the
+    /// margin printed each one twice.
+    @Test("a repeated notice is recorded once")
+    func noticesAreDeduplicated() throws {
+        let app = try Self.app()
+        guard let r = app.range(of: "private func recordNotices") else {
+            Issue.record("the notice recorder is gone")
+            return
+        }
+        let body = String(app[r.lowerBound...].prefix(900))
+        #expect(body.contains("where !all.contains(line)"),
+                "a notice can be recorded twice, so the margin prints it twice")
+    }
+}

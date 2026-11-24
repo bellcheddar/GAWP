@@ -53,6 +53,14 @@ struct MarginView: View {
     /// real glass. `--storeshot` exists for exactly this class of problem.
     var snapshot: Bool = false
 
+    /// **WHAT THE RENDERER SAID ABOUT A LINE**, keyed by its index.
+    ///
+    /// These were cards stacked over the top-left of the figure. A notice
+    /// is the consequence of a statement — "2 distinct over 2934 atoms" —
+    /// so it reads where that statement is, quieter than the sentence and
+    /// still there tomorrow.
+    var notices: [Int: [String]] = [:]
+
     @ViewBuilder private var lines: some View {
         // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN.**
         //
@@ -74,7 +82,8 @@ struct MarginView: View {
 
     @ViewBuilder private var lineViews: some View {
             ForEach(Array(script.enumerated()), id: \.offset) { i, line in
-                MarginLine(number: i + 1, line: line, theme: theme)
+                MarginLine(number: i + 1, line: line, theme: theme,
+                           notices: notices[i] ?? [])
                     .id(i)
                     // **HOVER A LINE, LIGHT WHAT IT AFFECTS.** Straight to
                     // the engine rather than up through the shell: the view
@@ -142,12 +151,30 @@ private struct MarginLine: View {
     let number: Int
     let line: String
     let theme: Theme
+    /// Consequences of this statement, from the renderer.
+    var notices: [String] = []
 
     /// A continuation (`  frozen …`) belongs to the statement above it and is
     /// set quieter and indented rather than numbered again.
     private var isContinuation: Bool { line.hasPrefix(" ") }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            statement
+            // **THE CONSEQUENCE, UNDER ITS CAUSE.** Indented to the text
+            // column and set at caption size in the secondary colour, so it
+            // reads as a note on the sentence rather than as another one.
+            ForEach(notices, id: \.self) { n in
+                Text(n)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .padding(.leading, 18 + CGFloat(IconMetrics.gridUnit))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    @ViewBuilder private var statement: some View {
         HStack(alignment: .firstTextBaseline,
                spacing: CGFloat(IconMetrics.gridUnit)) {
             // THE GUTTER. Tabular figures so 9 and 10 do not shift the column.

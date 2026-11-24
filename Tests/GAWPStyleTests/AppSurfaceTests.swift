@@ -941,17 +941,21 @@ struct StructureLoadingTests {
         // it — and the failure read "the block has moved or been renamed"
         // when nothing had. A guard that a comment can break is a guard that
         // will be weakened the next time it fires for the wrong reason.
-        guard let launch = src.range(of: "if let a = launchAccession"),
-              let appear = src.range(of: ".onAppear {",
-                                     options: .backwards,
-                                     range: src.startIndex..<launch.lowerBound)
-        else {
-            Issue.record("the launch onAppear block has moved or been renamed")
+        // **FOLLOW THE CALL.** The launch block was 202 lines inline in
+        // `.onAppear`, and this read from `.onAppear {` to its close. It is
+        // now `onShellAppear()`, a method — the body had reached the
+        // type-checker's limit, where adding one `@State` failed the build
+        // on an untouched line. The CLAIM is unchanged: the launch
+        // behaviour runs on appear. So assert that `.onAppear` reaches it,
+        // and look for the behaviour where it now lives.
+        #expect(src.contains(".onAppear { onShellAppear() }"),
+                "nothing calls the launch block on appear")
+        guard let fn = src.range(of: "private func onShellAppear() {") else {
+            Issue.record("the launch block has moved or been renamed")
             return
         }
-        // Everything up to the first closing of that block.
-        let rest = src[appear.upperBound...]
-        guard let close = rest.range(of: "\n        }\n") else {
+        let rest = src[fn.upperBound...]
+        guard let close = rest.range(of: "\n    }\n") else {
             Issue.record("could not find the end of the launch block")
             return
         }
@@ -2712,8 +2716,15 @@ struct FixedViewportTests {
         // that is not a text field, is a worse shape than one more type.
         #expect(src.contains("struct StatusOverlay: View"),
                 "the status stack is not a view of its own")
-        #expect(!src.contains("CommandBar(utterance: $utterance, cards: cards,\n                               pending:"),
-                "the command bar is instantiated twice again")
+        // **COUNT THEM, DO NOT MATCH A SHAPE.** This forbade one exact
+        // string — `CommandBar(utterance: $utterance, cards: cards,` and a
+        // newline and 31 spaces — as a proxy for "instantiated twice". The
+        // proxy failed the moment the ONE legitimate instantiation was
+        // reindented by an unrelated extraction: the claim was unchanged
+        // and the test was measuring the formatting.
+        let bars = src.components(separatedBy: "CommandBar(utterance:").count - 1
+        #expect(bars == 1,
+                "CommandBar is instantiated \(bars) times; a view that owns a text field must appear once")
         #expect(src.contains(".overlay(alignment: .topLeading)"),
                 "status is not overlaid on the viewport")
     }

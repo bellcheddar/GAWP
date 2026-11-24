@@ -1286,16 +1286,28 @@ struct ShellView: View {
                                         memberOrder: memberOrder,
                                         alignments: alignments,
                                         theme: theme,
-                                        onRendererNotice: { lines in
-                                            for line in lines {
-                                                cards.append(CommandLayer.Card(
-                                                    title: "Renderer",
-                                                    body: .note(line),
-                                                    chips: [CommandLayer.Chip(
-                                                        source: .computed,
-                                                        detail: "renderer")]))
-                                            }
-                                        },
+                                        // **NOT CARDS OVER THE FIGURE.**
+                                        //
+                                        // Three of these stacked in the top
+                                        // left of the viewport after every
+                                        // command — a debug log in the most
+                                        // valuable part of the window,
+                                        // named after a subsystem and
+                                        // written in implementation
+                                        // vocabulary ("2834 samples, 2
+                                        // segments"). Fable put it sixth in
+                                        // its diagnosis and the fix is to
+                                        // send each kind where it belongs.
+                                        //
+                                        // A renderer notice is the
+                                        // CONSEQUENCE of the statement that
+                                        // just ran, so it belongs under
+                                        // that statement, in the margin,
+                                        // set quieter than the sentence —
+                                        // where it is still there when you
+                                        // come back to the figure tomorrow,
+                                        // which a transient card is not.
+                                        onRendererNotice: recordNotices,
                                         onExportRefused: { line in
                                             cards.append(CommandLayer.Card(
                                                 title: "Export",
@@ -1353,19 +1365,7 @@ struct ShellView: View {
                     // in the bar, so the badge is a duplicate rather than
                     // furniture, and the deviation from §2 is recorded in
                     // V1_2.md rather than left for someone to notice.
-                    if workspace == .canvas {
-                        if inspector.isVisible {
-                            InspectorView(
-                                state: inspector, theme: theme,
-                                // The bar's own subject and detail, so the
-                                // corner can tell what is already said.
-                                barSubject: scene.scene.selected
-                                            ?? structureName,
-                                barDetail: selectionDetail) {
-                                inspector.dismiss()
-                            }
-                        }
-                    }
+                    canvasFurniture
                 }
                 // THE STATUS OVERLAY, over the figure rather than beside it.
                 //
@@ -1397,46 +1397,7 @@ struct ShellView: View {
                 // of. `Shell.floatingBottomStrip` is the height they claim,
                 // read by the legend and the scale bar so the figure's own
                 // corner furniture clears them.
-                .overlay(alignment: .bottom) {
-                    VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-                        if let ribbon, workspace == .canvas {
-                            RibbonView(ribbon: ribbon, theme: theme,
-                                       colouring: requests.sequenceColouring,
-                                       figureColours: figureResidueColours,
-                                       onGesture: handleRibbon,
-                                       selected: selectedSpan)
-                                .frame(height:
-                                        CGFloat(IconMetrics.gridUnit * 10))
-                                .background(swiftUIColour(theme.chromeGround)
-                                                .opacity(0.92))
-                                .clipShape(RoundedRectangle(
-                                    cornerRadius:
-                                        CGFloat(IconMetrics.gridUnit) / 2))
-                        }
-                        CommandBar(utterance: $utterance, cards: cards,
-                                   pending: pending,
-                                   workspace: workspace, theme: theme,
-                                   focused: $commandFocused,
-                                   onCompile: submitLine)
-                            .background(swiftUIColour(theme.chromeGround)
-                                            .opacity(0.92))
-                            .clipShape(RoundedRectangle(
-                                cornerRadius:
-                                    CGFloat(IconMetrics.gridUnit) / 2))
-                            // Typing is what asks for completions. Not
-                            // `onChange` of the compiled echo: the list has
-                            // to keep up with the characters, and compiling
-                            // happens on Return.
-                            .onChange(of: utterance) { _, _ in
-                                updateCompletions()
-                            }
-                    }
-                    .padding(CGFloat(IconMetrics.gridUnit))
-                    .background(GeometryReader { g in
-                        Color.clear.preference(key: BottomStripHeightKey.self,
-                                               value: g.size.height)
-                    })
-                }
+                .overlay(alignment: .bottom) { bottomStripContent }
                 .onPreferenceChange(BottomStripHeightKey.self) { h in
                     bottomStrip = h
                 }
@@ -1476,7 +1437,8 @@ struct ShellView: View {
                             script: GAWPApp.snapshotScript
                                 ?? scene.scene.script,
                             theme: theme,
-                            snapshot: GAWPApp.isRenderingSnapshot)
+                            snapshot: GAWPApp.isRenderingSnapshot,
+                            notices: rendererNotices)
                     }
                 }
         }
@@ -1489,210 +1451,7 @@ struct ShellView: View {
             requests.statementRequested = nil
             submit(line)
         }
-        .onAppear {
-            _ = GAWPApp.argvEcho
-            // **AN INSTRUMENT FOR TIER 2, which had none.**
-            //
-            // The translator is reachable only from the command bar, because
-            // it OFFERS a sentence and a script cannot accept an offer —
-            // `--script` correctly refuses freeform English instead. That
-            // left the app's only on-device model with no way to exercise it
-            // outside a human typing, which is how `translate:` went unfilled
-            // for three phases in the first place.
-            //
-            // `--translate "<english>"` runs the SAME call the command bar
-            // makes, prints what it would offer, and exits. It says
-            // `unavailable` rather than failing when Apple Intelligence is
-            // off or the model is still downloading, because that is an
-            // ordinary state and not an error.
-            // **`--picktest` CLICKS THE MIDDLE OF THE FIGURE.**
-            //
-            // The interaction test can post a click and confirm the viewport
-            // receives it, but says plainly that its synthetic drags never
-            // reach SwiftUI — so nothing exercised PICKING itself. Moving
-            // picking off a second offscreen render and onto the live ID
-            // buffer is exactly the change that needs an instrument: the app
-            // still compiles, still runs at 60 fps, and would simply never
-            // select anything again.
-            //
-            // Waits for frames to have been drawn, because the live ID
-            // buffer does not exist until one has.
-            // `--seqcolour figure|chemistry` sets the chrome toggle, so the
-            // two modes can be rendered and compared without a pointer.
-            if let i = CommandLine.arguments.firstIndex(of: "--seqcolour"),
-               i + 1 < CommandLine.arguments.count,
-               let c = SequenceColouring(
-                   rawValue: CommandLine.arguments[i + 1]) {
-                requests.sequenceColouring = c
-                if ProcessInfo.processInfo.environment["GAWP_ARGV_DEBUG"] != nil {
-                    // And whether the figure's colours actually reach the
-                    // row: a toggle that reads an empty table silently
-                    // falls back to chemistry and looks like it does
-                    // nothing.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
-                        // Built in steps: a `+` inside an interpolation
-                        // inside a closure is where this file's
-                        // type-checker budget runs out, every time.
-                        let engine = CanvasWorkspace.Engine.current
-                        let count = engine?.scene?.ribbonResidueColours.count
-                        var note = "seqcolour \(c.rawValue)"
-                        note += " · figure colours: "
-                        note += count.map(String.init) ?? "none"
-                        note += "\n"
-                        FileHandle.standardError.write(Data(note.utf8))
-                    }
-                }
-            }
-            if CommandLine.arguments.contains("--picktest") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
-                    guard let e = CanvasWorkspace.Engine.current else {
-                        print("pick      no engine"); exit(2)
-                    }
-                    let (w, h) = e.host.drawableSize
-                    guard w > 0, h > 0 else { print("pick      no drawable"); exit(2) }
-                    let x = Int(w) / 2, y = Int(h) / 2
-                    if let atom = e.renderer.pickLive(x: x, y: y, tolerance: 24) {
-                        print("pick      \(x),\(y) -> atom \(atom)")
-                        exit(0)
-                    }
-                    print("pick      \(x),\(y) -> nothing")
-                    exit(1)
-                }
-            }
-            // `--menu "<title>"` fires the catalogue item of that name
-            // through the real channel, so the menu bar can be exercised
-            // without a pointer. The alternative is believing it works.
-            if let i = CommandLine.arguments.firstIndex(of: "--menu"),
-               i + 1 < CommandLine.arguments.count {
-                let want = CommandLine.arguments[i + 1]
-                guard let c = MenuCatalogue.all.first(where: {
-                    $0.title.caseInsensitiveCompare(want) == .orderedSame
-                }) else {
-                    print("menu      no item called \(want)")
-                    exit(2)
-                }
-                print("menu      \(c.title) -> \(c.sentence)")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                    requests.statementRequested = c.sentence
-                }
-            }
-            if let i = CommandLine.arguments.firstIndex(of: "--translate"),
-               i + 1 < CommandLine.arguments.count {
-                let request = CommandLine.arguments[i + 1]
-                Task {
-                    guard OnDeviceTranslator.isAvailable else {
-                        print("translate unavailable — the system model is "
-                              + "off or still downloading")
-                        exit(0)
-                    }
-                    let line = await OnDeviceTranslator.suggestion(
-                        for: request,
-                        verbs: GrammarVocabulary.verbs,
-                        entities: GrammarVocabulary.entities,
-                        styles: GrammarVocabulary.styles,
-                        validate: { (try? Canon.parse($0))?.render() })
-                    print("translate \(request)")
-                    print("       -> \(line ?? "(nothing usable)")")
-                    exit(line == nil ? 2 : 0)
-                }
-            }
-            // `--open` TAKES A SCRIPT TOO, through the same dispatch a
-            // double-click uses. Two routes to "open this file" that
-            // disagreed about what a `.gawp` file is would be the divergence
-            // this app keeps finding one layer down.
-            if let a = launchAccession {
-                // Resolved the same way a typed `load` resolves it, so
-                // `--open demo` finds the script that ships in the bundle
-                // and `--open 1ubq` finds the structure. A path that is
-                // neither falls through to the structure reader, which says
-                // what went wrong.
-                let url = Self.locate(a)
-                    ?? URL(fileURLWithPath: (a as NSString).expandingTildeInPath)
-                // **ONE DISPATCH, NOT A SECOND LIST OF EXTENSIONS.**
-                //
-                // This tested for `gawp` and sent everything else to
-                // `loadStructure`, so `open(_:)` — which knows about scripts,
-                // density maps and now PyMOL — was reachable by double-click
-                // and not by `--open`. Adding `.pml` to `open(_:)` therefore
-                // did nothing on the command line, and the app loaded no
-                // structure while reporting no error.
-                //
-                // The comment two lines above already said the two routes
-                // must agree: "Two routes to 'open this file' that disagreed
-                // about what a `.gawp` file is would be the divergence this
-                // app keeps finding one layer down." They disagreed about
-                // every OTHER file.
-                if FileManager.default.fileExists(atPath: url.path) {
-                    open(url)
-                } else {
-                    loadStructure(named: a)
-                }
-            }
-            // A file double-clicked BEFORE the window existed is already
-            // waiting here; without this it is silently dropped and the app
-            // opens empty, which is the bug this whole path exists to fix.
-            if let url = requests.toOpen { open(url) }
-
-            // **`--out` AFTER `--open`, SO THE DROP PATH CAN BE LOOKED AT.**
-            //
-            // `--out` was handled only in the `--script` harness, so every
-            // check of the path a USER takes — dropping a file, double
-            // clicking one, ⌘O — could see the atom count and nothing else.
-            // Opening a translated PyMOL script loads the structure and then
-            // runs each translated line; whether the styling in those lines
-            // reached the figure was not observable from outside at all.
-            //
-            // Only when `--script` is absent: with both, the script harness
-            // owns the figure and writing twice would race it.
-            if requests.toOpen != nil || CommandLine.arguments.contains("--open"),
-               !CommandLine.arguments.contains("--script"),
-               let i = CommandLine.arguments.firstIndex(of: "--out"),
-               i + 1 < CommandLine.arguments.count {
-                let path = CommandLine.arguments[i + 1]
-                Task { @MainActor in
-                    // After the open has run its statements, which for a
-                    // `.pml` or a `.gawp` is several passes of compile/run.
-                    try? await Task.sleep(nanoseconds: 1_500_000_000)
-                    do {
-                        try writeScriptFigure(to: path)
-                        print("figure    wrote \(path)")
-                    } catch {
-                        FileHandle.standardError.write(
-                            Data("figure    could not render: \(error)\n".utf8))
-                    }
-                    exit(0)
-                }
-            }
-            if launchSurface, let parsed = try? Canon.parse(
-                "show the protein as surface") {
-                // Applied to the scene only. The canvas follows through its
-                // own `onChange(of: sceneState.script.count)` — reaching into
-                // the engine from here would be a second route into the
-                // viewport, which is the thing SceneRenderer exists to stop.
-                _ = scene.apply(parsed)
-            }
-            // **`--script <file>` RUNS STATEMENTS THROUGH THE APP'S OWN
-            // PIPELINE AND REPORTS WHAT EACH ONE DID.**
-            //
-            // Every instrument this project had drove `gawp-cli`, which
-            // shares the libraries and NOT the wiring. That is exactly where
-            // this app's defects live: `with shadows` drew nothing, the
-            // lasso drew nothing, `align` never applied its transform,
-            // `compute` was answered with "Not understood" while the CLI
-            // printed the number. Each was reachable from the CLI and dead
-            // in the app, and each was found by hand.
-            //
-            // This goes through `submit(_:)` -- the same function the
-            // command bar calls -- so what it exercises is the app's real
-            // path, and a line that parses but changes nothing here shows up
-            // as a statement with no effect rather than as silence.
-            if let path = scriptPath {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    runScriptFile(path)
-                }
-            }
-            if let seconds = frametestSeconds { runFrameTest(for: seconds) }
-        }
+        .onAppear { onShellAppear() }
         // AND WHILE THE APP IS ALREADY RUNNING: ⌘O, a second file
         // double-clicked, a drop. `onAppear` fires once and would leave every
         // later request ignored, which looks exactly like the menu item doing
@@ -1806,6 +1565,308 @@ struct ShellView: View {
     /// reloaded session are identical either way, which is the
     /// scene-versus-chrome test.
     // Held on `FileRequests` so the View menu can set it; see there.
+
+    /// **WHAT THE RENDERER SAID, KEYED BY THE SCRIPT LINE IT FOLLOWED.**
+    ///
+    /// These were cards floating over the figure. A notice is the
+    /// consequence of a statement, so it is shown under that statement in
+    /// the margin instead — where it stays, rather than fading from a
+    /// corner of the viewport.
+    @State private var rendererNotices: [Int: [String]] = [:]
+
+    /// Attaches what the renderer said to the line that caused it.
+    ///
+    /// A method, not a closure in the body: a dictionary subscript with a
+    /// default, inside a closure, inside this view's body, is where the
+    /// type-checker's budget runs out — the same wall `CanvasWorkspace` hit.
+
+    /// Everything the shell does on first appearance, lifted out of
+    /// the body. ~200 lines inside a closure is ONE expression to the
+    /// type-checker, and this view had reached the same wall
+    /// `CanvasWorkspace` did: adding one `@State` failed the build on
+    /// an untouched line 70 above.
+
+    /// The inspector and the furniture that sit over the canvas,
+    /// lifted out of the body for the same reason as
+    /// `onShellAppear`: this view's body is at the type-checker's
+    /// limit and every addition fails the build on an untouched
+    /// neighbour.
+
+    /// The sequence panel and the command bar, which float over the
+    /// bottom of the viewport. Lifted out for the same reason as
+    /// `canvasFurniture`.
+    @ViewBuilder private var bottomStripContent: some View {
+                VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                    if let ribbon, workspace == .canvas {
+                        RibbonView(ribbon: ribbon, theme: theme,
+                                   colouring: requests.sequenceColouring,
+                                   figureColours: figureResidueColours,
+                                   onGesture: handleRibbon,
+                                   selected: selectedSpan)
+                            .frame(height:
+                                    CGFloat(IconMetrics.gridUnit * 10))
+                            .background(swiftUIColour(theme.chromeGround)
+                                            .opacity(0.92))
+                            .clipShape(RoundedRectangle(
+                                cornerRadius:
+                                    CGFloat(IconMetrics.gridUnit) / 2))
+                    }
+                    CommandBar(utterance: $utterance, cards: cards,
+                               pending: pending,
+                               workspace: workspace, theme: theme,
+                               focused: $commandFocused,
+                               onCompile: submitLine)
+                        .background(swiftUIColour(theme.chromeGround)
+                                        .opacity(0.92))
+                        .clipShape(RoundedRectangle(
+                            cornerRadius:
+                                CGFloat(IconMetrics.gridUnit) / 2))
+                        // Typing is what asks for completions. Not
+                        // `onChange` of the compiled echo: the list has
+                        // to keep up with the characters, and compiling
+                        // happens on Return.
+                        .onChange(of: utterance) { _, _ in
+                            updateCompletions()
+                        }
+                }
+                .padding(CGFloat(IconMetrics.gridUnit))
+                .background(GeometryReader { g in
+                    Color.clear.preference(key: BottomStripHeightKey.self,
+                                           value: g.size.height)
+                })
+    }
+
+    @ViewBuilder private var canvasFurniture: some View {
+                if workspace == .canvas {
+                    if inspector.isVisible {
+                        InspectorView(
+                            state: inspector, theme: theme,
+                            // The bar's own subject and detail, so the
+                            // corner can tell what is already said.
+                            barSubject: scene.scene.selected
+                                        ?? structureName,
+                            barDetail: selectionDetail) {
+                            inspector.dismiss()
+                        }
+                    }
+                }
+    }
+
+    private func onShellAppear() {
+        _ = GAWPApp.argvEcho
+        // **AN INSTRUMENT FOR TIER 2, which had none.**
+        //
+        // The translator is reachable only from the command bar, because
+        // it OFFERS a sentence and a script cannot accept an offer —
+        // `--script` correctly refuses freeform English instead. That
+        // left the app's only on-device model with no way to exercise it
+        // outside a human typing, which is how `translate:` went unfilled
+        // for three phases in the first place.
+        //
+        // `--translate "<english>"` runs the SAME call the command bar
+        // makes, prints what it would offer, and exits. It says
+        // `unavailable` rather than failing when Apple Intelligence is
+        // off or the model is still downloading, because that is an
+        // ordinary state and not an error.
+        // **`--picktest` CLICKS THE MIDDLE OF THE FIGURE.**
+        //
+        // The interaction test can post a click and confirm the viewport
+        // receives it, but says plainly that its synthetic drags never
+        // reach SwiftUI — so nothing exercised PICKING itself. Moving
+        // picking off a second offscreen render and onto the live ID
+        // buffer is exactly the change that needs an instrument: the app
+        // still compiles, still runs at 60 fps, and would simply never
+        // select anything again.
+        //
+        // Waits for frames to have been drawn, because the live ID
+        // buffer does not exist until one has.
+        // `--seqcolour figure|chemistry` sets the chrome toggle, so the
+        // two modes can be rendered and compared without a pointer.
+        if let i = CommandLine.arguments.firstIndex(of: "--seqcolour"),
+           i + 1 < CommandLine.arguments.count,
+           let c = SequenceColouring(
+               rawValue: CommandLine.arguments[i + 1]) {
+            requests.sequenceColouring = c
+            if ProcessInfo.processInfo.environment["GAWP_ARGV_DEBUG"] != nil {
+                // And whether the figure's colours actually reach the
+                // row: a toggle that reads an empty table silently
+                // falls back to chemistry and looks like it does
+                // nothing.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                    // Built in steps: a `+` inside an interpolation
+                    // inside a closure is where this file's
+                    // type-checker budget runs out, every time.
+                    let engine = CanvasWorkspace.Engine.current
+                    let count = engine?.scene?.ribbonResidueColours.count
+                    var note = "seqcolour \(c.rawValue)"
+                    note += " · figure colours: "
+                    note += count.map(String.init) ?? "none"
+                    note += "\n"
+                    FileHandle.standardError.write(Data(note.utf8))
+                }
+            }
+        }
+        if CommandLine.arguments.contains("--picktest") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                guard let e = CanvasWorkspace.Engine.current else {
+                    print("pick      no engine"); exit(2)
+                }
+                let (w, h) = e.host.drawableSize
+                guard w > 0, h > 0 else { print("pick      no drawable"); exit(2) }
+                let x = Int(w) / 2, y = Int(h) / 2
+                if let atom = e.renderer.pickLive(x: x, y: y, tolerance: 24) {
+                    print("pick      \(x),\(y) -> atom \(atom)")
+                    exit(0)
+                }
+                print("pick      \(x),\(y) -> nothing")
+                exit(1)
+            }
+        }
+        // `--menu "<title>"` fires the catalogue item of that name
+        // through the real channel, so the menu bar can be exercised
+        // without a pointer. The alternative is believing it works.
+        if let i = CommandLine.arguments.firstIndex(of: "--menu"),
+           i + 1 < CommandLine.arguments.count {
+            let want = CommandLine.arguments[i + 1]
+            guard let c = MenuCatalogue.all.first(where: {
+                $0.title.caseInsensitiveCompare(want) == .orderedSame
+            }) else {
+                print("menu      no item called \(want)")
+                exit(2)
+            }
+            print("menu      \(c.title) -> \(c.sentence)")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                requests.statementRequested = c.sentence
+            }
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--translate"),
+           i + 1 < CommandLine.arguments.count {
+            let request = CommandLine.arguments[i + 1]
+            Task {
+                guard OnDeviceTranslator.isAvailable else {
+                    print("translate unavailable — the system model is "
+                          + "off or still downloading")
+                    exit(0)
+                }
+                let line = await OnDeviceTranslator.suggestion(
+                    for: request,
+                    verbs: GrammarVocabulary.verbs,
+                    entities: GrammarVocabulary.entities,
+                    styles: GrammarVocabulary.styles,
+                    validate: { (try? Canon.parse($0))?.render() })
+                print("translate \(request)")
+                print("       -> \(line ?? "(nothing usable)")")
+                exit(line == nil ? 2 : 0)
+            }
+        }
+        // `--open` TAKES A SCRIPT TOO, through the same dispatch a
+        // double-click uses. Two routes to "open this file" that
+        // disagreed about what a `.gawp` file is would be the divergence
+        // this app keeps finding one layer down.
+        if let a = launchAccession {
+            // Resolved the same way a typed `load` resolves it, so
+            // `--open demo` finds the script that ships in the bundle
+            // and `--open 1ubq` finds the structure. A path that is
+            // neither falls through to the structure reader, which says
+            // what went wrong.
+            let url = Self.locate(a)
+                ?? URL(fileURLWithPath: (a as NSString).expandingTildeInPath)
+            // **ONE DISPATCH, NOT A SECOND LIST OF EXTENSIONS.**
+            //
+            // This tested for `gawp` and sent everything else to
+            // `loadStructure`, so `open(_:)` — which knows about scripts,
+            // density maps and now PyMOL — was reachable by double-click
+            // and not by `--open`. Adding `.pml` to `open(_:)` therefore
+            // did nothing on the command line, and the app loaded no
+            // structure while reporting no error.
+            //
+            // The comment two lines above already said the two routes
+            // must agree: "Two routes to 'open this file' that disagreed
+            // about what a `.gawp` file is would be the divergence this
+            // app keeps finding one layer down." They disagreed about
+            // every OTHER file.
+            if FileManager.default.fileExists(atPath: url.path) {
+                open(url)
+            } else {
+                loadStructure(named: a)
+            }
+        }
+        // A file double-clicked BEFORE the window existed is already
+        // waiting here; without this it is silently dropped and the app
+        // opens empty, which is the bug this whole path exists to fix.
+        if let url = requests.toOpen { open(url) }
+
+        // **`--out` AFTER `--open`, SO THE DROP PATH CAN BE LOOKED AT.**
+        //
+        // `--out` was handled only in the `--script` harness, so every
+        // check of the path a USER takes — dropping a file, double
+        // clicking one, ⌘O — could see the atom count and nothing else.
+        // Opening a translated PyMOL script loads the structure and then
+        // runs each translated line; whether the styling in those lines
+        // reached the figure was not observable from outside at all.
+        //
+        // Only when `--script` is absent: with both, the script harness
+        // owns the figure and writing twice would race it.
+        if requests.toOpen != nil || CommandLine.arguments.contains("--open"),
+           !CommandLine.arguments.contains("--script"),
+           let i = CommandLine.arguments.firstIndex(of: "--out"),
+           i + 1 < CommandLine.arguments.count {
+            let path = CommandLine.arguments[i + 1]
+            Task { @MainActor in
+                // After the open has run its statements, which for a
+                // `.pml` or a `.gawp` is several passes of compile/run.
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                do {
+                    try writeScriptFigure(to: path)
+                    print("figure    wrote \(path)")
+                } catch {
+                    FileHandle.standardError.write(
+                        Data("figure    could not render: \(error)\n".utf8))
+                }
+                exit(0)
+            }
+        }
+        if launchSurface, let parsed = try? Canon.parse(
+            "show the protein as surface") {
+            // Applied to the scene only. The canvas follows through its
+            // own `onChange(of: sceneState.script.count)` — reaching into
+            // the engine from here would be a second route into the
+            // viewport, which is the thing SceneRenderer exists to stop.
+            _ = scene.apply(parsed)
+        }
+        // **`--script <file>` RUNS STATEMENTS THROUGH THE APP'S OWN
+        // PIPELINE AND REPORTS WHAT EACH ONE DID.**
+        //
+        // Every instrument this project had drove `gawp-cli`, which
+        // shares the libraries and NOT the wiring. That is exactly where
+        // this app's defects live: `with shadows` drew nothing, the
+        // lasso drew nothing, `align` never applied its transform,
+        // `compute` was answered with "Not understood" while the CLI
+        // printed the number. Each was reachable from the CLI and dead
+        // in the app, and each was found by hand.
+        //
+        // This goes through `submit(_:)` -- the same function the
+        // command bar calls -- so what it exercises is the app's real
+        // path, and a line that parses but changes nothing here shows up
+        // as a statement with no effect rather than as silence.
+        if let path = scriptPath {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                runScriptFile(path)
+            }
+        }
+        if let seconds = frametestSeconds { runFrameTest(for: seconds) }
+    }
+
+    private func recordNotices(_ lines: [String]) {
+        guard !lines.isEmpty else { return }
+        let at = max(0, scene.scene.script.count - 1)
+        // **DE-DUPLICATED.** The scene applies more than once for one
+        // statement — composing peers drains the notices again — so the
+        // same consequence arrived twice and the margin printed it twice.
+        var all = rendererNotices[at] ?? []
+        for line in lines where !all.contains(line) { all.append(line) }
+        rendererNotices[at] = all
+    }
 
     /// The figure's own colour per RESIDUE, as palette indices, when the
     /// row is set to mirror it.
@@ -3600,9 +3661,23 @@ struct StatusOverlay: View {
             // What a glance should land on is a RESULT or a PROBLEM: the
             // number somebody asked a question to get, or the reason they
             // did not get it.
-            ForEach(Array(Shell.overlayCards(cards, limit: 3) {
-                            $0.title == "Renderer" || $0.title == "Applied"
-                        }.enumerated().reversed()),
+            // **AND NOW THEY ARE NOT SHOWN AT ALL.**
+            //
+            // Deprioritising them was the right fix while the viewport was
+            // the only surface. It is not any more: the margin carries every
+            // statement, and the renderer's consequences sit under the line
+            // that caused them. An "Applied" receipt floating over the
+            // figure says what the margin already says, two feet to the
+            // right, permanently.
+            //
+            // What a glance should land on is what Fable's overlay budget
+            // allows: a RESULT or a PROBLEM — the number somebody asked a
+            // question to get, or the reason they did not get it.
+            ForEach(Array(Shell.overlayCards(
+                            cards.filter {
+                                $0.title != "Renderer" && $0.title != "Applied"
+                            }, limit: 3) { _ in false }
+                        .enumerated().reversed()),
                     id: \.offset) { _, card in
                 ResultCard(card: card, theme: theme)
             }
