@@ -88,3 +88,63 @@ struct UnappliedStatementsTests {
         #expect(lines.first?.contains("not applied") == true, "lines: \(lines)")
     }
 }
+
+/// **THE APP REFUSED A LINE AND SAID ONLY WHAT WAS TYPED.**
+///
+/// `CommandLayer.compile` reaches Tier 1 through `try? Canon.parse`, so the
+/// parser's error is discarded at that `try?` and `.notUnderstood` carries
+/// the utterance alone. Typing ordinary English at the command bar —
+/// "make the protein look like a cartoon and colour it by chain" — got
+///
+///     refused make the protein look like a cartoon and colour it by chain
+///
+/// and nothing else, while `gawp-cli` ran the same text and answered
+/// *"make" is not one of the 20 verbs (GRAMMAR.md §4).*
+///
+/// The command bar is the likeliest place a user meets a refusal, and it
+/// was the surface that explained least. The parity sweep found this shape
+/// for VAGUE TERMS and it was fixed one layer down; this is the
+/// parse-failure half of the same thing.
+///
+/// A source assertion, because `GAWPApp` is an executable no test bundle
+/// can import.
+@Suite("a refused line says why")
+struct RefusalExplainsTests {
+
+    static func code(_ path: String) throws -> String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent(path)
+        return try String(contentsOf: url, encoding: .utf8)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+    }
+
+    @Test("the app recovers the parser's reason for a refusal")
+    func appExplainsRefusals() throws {
+        let src = try Self.code("Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("static func reason(for line: String)"),
+                "the app can no longer recover why a line failed to parse")
+        #expect(src.contains("if case .notUnderstood(let text) = echo.problem"),
+                "the app no longer notes the reason, so a refusal is bare again")
+    }
+
+    /// **AND THE PARSER MUST STILL PRODUCE ONE.** The app's message is only
+    /// as good as the error it re-parses for, so the sentence that makes
+    /// this worth doing is asserted directly.
+    @Test("the parser names an unknown verb and its section")
+    func parserNamesTheVerb() {
+        do {
+            _ = try Canon.parse(
+                "make the protein look like a cartoon and colour it by chain")
+            Issue.record("that line should not parse")
+        } catch {
+            let said = "\(error)"
+            #expect(said.contains("make"),
+                    "the error does not name the offending word: \(said)")
+            #expect(said.contains("verb"),
+                    "the error does not say what was wrong: \(said)")
+        }
+    }
+}

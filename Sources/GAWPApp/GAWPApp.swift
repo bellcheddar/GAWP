@@ -714,7 +714,10 @@ struct ShellView: View {
             // refuses OUT LOUD was reported here as silent. Compiling a
             // second time is free and has no side effects.
             let refused: String = switch probe.problem {
-            case .notUnderstood(let t): "not understood: \(t)"
+            // The parser's own sentence, not just the line back. See
+            // `describe(_:)` — the reason is recoverable by re-parsing.
+            case .notUnderstood(let t):
+                "not understood: \(EchoView.reason(for: t) ?? t)"
             case .question(let t):      "asked: \(t)"
             case .refused(let t):       "refused: \(t)"
             case nil:                   ""
@@ -2875,6 +2878,29 @@ struct ShellView: View {
     private func run() {
         guard let echo = pending else { return }
 
+        // **A LINE THAT DID NOT PARSE SAYS WHY, HERE.**
+        //
+        // `CommandLayer.compile` reaches Tier 1 through `try? Canon.parse`,
+        // so the parser's error is discarded at that `try?` and
+        // `.notUnderstood` carries only the utterance. The app therefore
+        // echoed the line back and said nothing, while `gawp-cli` ran the
+        // same text and answered
+        //
+        //     "make" is not one of the 20 verbs (GRAMMAR.md §4).
+        //
+        // Typing ordinary English at the command bar is the likeliest way a
+        // user meets a refusal, and it was the surface that explained least.
+        // The parity sweep found this shape for VAGUE TERMS and it was fixed
+        // one layer down; this is the parse-failure half.
+        //
+        // Noted rather than printed, because a card is the surface the app
+        // uses for everything it has to say — and `note` is what the script
+        // report reads, so both surfaces gain the sentence at once.
+        if case .notUnderstood(let text) = echo.problem,
+           let why = EchoView.reason(for: text) {
+            note(why)
+        }
+
         // A `load` statement is the ONE command that brings data in, and it
         // goes through here because §1's invariant allows no other route: the
         // viewport does not open files behind the script's back.
@@ -3364,11 +3390,38 @@ struct EchoView: View {
         .background(swiftUIColour(theme.glass))
     }
 
+    /// **A REFUSAL THAT SAYS ONLY WHAT WAS TYPED IS NOT A REFUSAL.**
+    ///
+    /// `.notUnderstood` carries the UTTERANCE, because `CommandLayer.compile`
+    /// reaches it through `try? Canon.parse` and the parser's error is
+    /// thrown away at that `try?`. So the app echoed the line back and said
+    /// nothing, while `gawp-cli` ran the same text and answered
+    ///
+    ///     "make" is not one of the 20 verbs (GRAMMAR.md §4).
+    ///
+    /// Typing ordinary English at the command bar is the likeliest way a
+    /// user meets this, and it is the surface that explained least. The same
+    /// shape was found by the parity sweep for VAGUE TERMS and fixed one
+    /// layer down; this is the parse-failure half of it.
+    ///
+    /// Re-parsing to recover the message costs one parse of a line that
+    /// already failed, and keeps the fix in the app rather than widening a
+    /// shared type for it.
     static func describe(_ p: CommandLayer.Echo.Problem) -> String {
         switch p {
-        case .notUnderstood(let s): s
+        case .notUnderstood(let s): Self.reason(for: s) ?? s
         case .question(let q): q
         case .refused(let r): r
+        }
+    }
+
+    /// Why that line did not parse, in the parser's own words.
+    static func reason(for line: String) -> String? {
+        do {
+            _ = try Canon.parse(line)
+            return nil          // it parses; something later refused it
+        } catch {
+            return "\(line) — \(error)"
         }
     }
 }
