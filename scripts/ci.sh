@@ -5,6 +5,21 @@
 # system state with `xcode-select -s`. Decision logged in BUILD.md.
 set -euo pipefail
 
+# **THE EGRESS LEDGER GOES SOMEWHERE TEMPORARY FOR THE WHOLE RUN.**
+#
+# `gawp-cli fetch` writes to `fixtures/pdb/egress.jsonl` by default, which is
+# COMMITTED, and reads `GAWP_EGRESS_LEDGER` to go elsewhere — `main.swift`
+# says so in as many words: "so a CI run can point it at a temporary path and
+# leave the record alone". Nothing set it. `phase123-audit.sh` fetches four
+# times with `--air-gap`, so every CI run appended to a tracked file and left
+# the tree dirty; the fixture-reproducibility stage added today is what
+# finally noticed, by failing on a file no generator had touched.
+#
+# Exported once, here, rather than per stage: a stage added later inherits it
+# without anyone remembering, which is the failure this is.
+export GAWP_EGRESS_LEDGER="${TMPDIR:-/tmp}/gawp-ci-egress.$$.jsonl"
+trap 'rm -f "$GAWP_EGRESS_LEDGER"' EXIT
+
 # RE-EXEC UNDER `caffeinate` SO THE FRAME CHECKS CAN ACTUALLY RUN.
 #
 # Four stages below need a window server that is drawing. A sleeping display
@@ -1526,6 +1541,61 @@ oneN=$(sed -n 's/^surface .*triangles, \([0-9]*\) colours.*/\1/p' \
   echo "'in pale blue' drew ${oneN:-0} colours; a surface asked for one"
   echo "colour must be one colour."; exit 1; }
 echo "surface   by chain $chainN, by hydrophobicity $hydroN, in pale blue $oneN"
+
+echo "── the egress ledger records what it refused ──"
+#
+# **THE PRIVACY POLICY'S CLAIM AN IRB WOULD RELY ON.**
+#
+# mdeller.com/gawp/privacy.html: "Every request GAWP considers — made,
+# refused, or blocked by Air-Gap Mode — is written to a ledger on your Mac...
+# The ledger exists so you can prove to yourself, or to a collaborator or an
+# IRB, what did and did not leave the machine."
+#
+# `phase123-audit.sh` 1.13 checks that air-gap BLOCKS a fetch. Nothing
+# checked that the block is RECORDED, which is the separate and more
+# consequential half: a kill switch that works silently proves nothing
+# afterwards.
+led="${TMPDIR:-/tmp}/gawp-ci-egress.$$.jsonl"
+rm -f "$led"
+GAWP_EGRESS_LEDGER="$led" ./.build/release/gawp-cli fetch rcsb 2RH1   --air-gap --out "${TMPDIR:-/tmp}/gawp-ci-airgap.cif" > /dev/null 2>&1 || true
+if [ ! -s "$led" ]; then
+  echo "error: an air-gapped fetch wrote no ledger entry" >&2
+  echo "       the published policy says a blocked request is recorded." >&2
+  exit 1
+fi
+python3 - "$led" <<'PYEOF' || exit 1
+import json, sys
+rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+blocked = [r for r in rows if r.get("decision") == "blockedByAirGap"]
+if not blocked:
+    print("error: the ledger has no blockedByAirGap entry; decisions were "
+          + str([r.get("decision") for r in rows]), file=sys.stderr)
+    raise SystemExit(1)
+r = blocked[0]
+# The HOST matters: a ledger that records a refusal without saying where it
+# would have gone cannot answer the question it exists for.
+if not r.get("host"):
+    print("error: the blocked entry names no host:", r, file=sys.stderr)
+    raise SystemExit(1)
+if r.get("egressClass") != "accession":
+    print("error: the blocked entry has class", r.get("egressClass"),
+          "- an accession fetch should be recorded as one", file=sys.stderr)
+    raise SystemExit(1)
+print(f"      blocked and recorded: {r['host']} ({r['egressClass']})")
+PYEOF
+first=$(head -1 "$led")
+GAWP_EGRESS_LEDGER="$led" ./.build/release/gawp-cli fetch rcsb 1ABC   --air-gap --out "${TMPDIR:-/tmp}/gawp-ci-airgap2.cif" > /dev/null 2>&1 || true
+# APPEND-ONLY: "Entries are added and never modified or removed."
+if [ "$(head -1 "$led")" != "$first" ]; then
+  echo "error: the ledger's first entry changed; it is append-only" >&2
+  exit 1
+fi
+if [ "$(wc -l < "$led")" -lt 2 ]; then
+  echo "error: a second refusal did not append to the ledger" >&2
+  exit 1
+fi
+echo "      append-only across two refusals"
+rm -f "$led"
 
 echo "── fixtures reproduce from their generators ──"
 #
