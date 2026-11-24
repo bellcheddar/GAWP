@@ -127,3 +127,59 @@ struct DPIFlagWiringTests {
         }
     }
 }
+
+
+/// **A FLAG MAY NOT CHANGE A FIGURE WITHOUT CHANGING ITS SCRIPT.**
+///
+/// `--ground` was read by `gawp-cli render` and ignored by `run`, the same
+/// per-command gap `--dpi` had. Honouring it on `run` worked — the pixels
+/// went from 75% white to 75% rgb(13,13,13) — and then `regenerate` on that
+/// figure produced a WHITE one.
+///
+/// `FigureProvenance` carries the script, the stamp, the application and the
+/// date. Not the ground. So a flag that changes the figure and not the
+/// script breaks §3's promise that a reviewer can reproduce a figure from
+/// the figure, and breaks it in the worst way available: the regeneration
+/// succeeds and silently differs.
+///
+/// The grammar cannot express it either — `colour the background black`
+/// parses and resolves to nothing, `the background` being no selection — so
+/// there is no spelling that keeps the figure reproducible. `run` refuses
+/// it; `render`, which makes no reproducibility claim, still takes it.
+@Suite("a figure's appearance comes from its script")
+struct GroundReproducibilityTests {
+
+    static func code(_ path: String) throws -> String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent(path)
+        return try String(contentsOf: url, encoding: .utf8)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+    }
+
+    /// Provenance must carry everything that decides what the figure looks
+    /// like, or a flag outside it can change the picture unrecorded. Stated
+    /// as a list so that ADDING a field to the figure's appearance without
+    /// adding it here fails.
+    @Test("provenance carries the script, not the appearance")
+    func provenanceIsTheScript() throws {
+        let src = try Self.code("Sources/GAWPStyle/FigureProvenance.swift")
+        #expect(src.contains("public let script: String"),
+                "provenance no longer carries the script, which is what makes a figure reproducible")
+        #expect(!src.contains("background") && !src.contains("ground"),
+                "provenance has gained a ground: if the figure's appearance is recorded, `run` may honour --ground again")
+    }
+
+    /// The refusal must be wired, since a silent acceptance is how this
+    /// started.
+    @Test("run refuses --ground rather than ignoring it")
+    func runRefusesGround() throws {
+        let src = try Self.code("Sources/gawp-cli/main.swift")
+        #expect(src.contains("flagValue(\"--ground\") != nil"),
+                "`run` no longer refuses --ground, so it is silently ignored again")
+        #expect(src.contains("figure.background = \"white\""),
+                "`run` no longer composes on white, which is what §7 asks for")
+    }
+}

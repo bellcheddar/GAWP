@@ -383,7 +383,37 @@ do {
             // Journals want white, and §7 makes the ground the FIGURE's
             // property — so it is composed white and exports white, with the
             // app's dark chrome never entering the file.
+            //
+            // **`--ground` IS REFUSED HERE, AND I TRIED HONOURING IT FIRST.**
+            //
+            // It was read by `render` and ignored by `run`: the allowlist
+            // admitting a flag is GLOBAL while the code honouring it is
+            // PER-COMMAND, the same shape as `--dpi`. So I wired it, watched
+            // the pixels go from 75% rgb(255,255,255) to 75% rgb(13,13,13),
+            // then asked `regenerate` what it made of the result.
+            //
+            // **IT CAME BACK WHITE.** A figure carries its own script so a
+            // reviewer can reproduce it, and `FigureProvenance` carries the
+            // script, the stamp, the application and the date — not the
+            // ground. A flag that changes the figure and not the script
+            // breaks the one promise §3 makes about a GAWP figure, and
+            // breaks it silently: the regeneration succeeds, and differs.
+            //
+            // The grammar cannot say it either: `colour the background
+            // black` parses and resolves to nothing, because `the
+            // background` is not a selection. There is no spelling that
+            // keeps the figure reproducible, so refusing is the honest
+            // answer until the language gains one.
             figure.background = "white"
+            if flagValue("--ground") != nil {
+                print("ground    --ground is not available on `run`: a "
+                      + "figure must be reproducible from the script "
+                      + "embedded in it, and the script cannot say its "
+                      + "ground. Journals want white, which is what this "
+                      + "writes. `gawp-cli render` takes --ground and makes "
+                      + "no reproducibility claim.", to: &stdErr)
+                exit(2)
+            }
 
             // The figure is composed at the preset's own width here, so
             // nothing is scaled and no label is silently shrunk. A composed

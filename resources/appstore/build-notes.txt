@@ -1,4 +1,4 @@
-GAWP 1.2 (25) — recent changes
+GAWP 1.2 (26) — recent changes
 
-• The privacy manifest carried two false claims, in opposite directions
-• The completions request sent the OS build, by omission
+• Fifteen flags were accepted and discarded; the refusal they bypassed already existed
+• --dpi was accepted and discarded, and the guard it should reach was dead
