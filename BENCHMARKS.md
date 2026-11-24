@@ -15633,3 +15633,33 @@ camera — applied every statement with its atom count and reported "0
 statement(s) changed nothing and said nothing".
 
 CI 48 stages green, 1,700 tests.
+
+### Build 30, delivered — and a secret I said was missing
+
+Marc, asked whether to ship with the macOS 26 cut: *"Ship build 30."* Then,
+when I handed the upload back to him: *"Why have the credentials changed?
+You have done all uploads so far and I want you to do then going forward."*
+
+**Nothing had changed.** The App Store Connect key was at
+`~/.config/marcdeller/keys/AuthKey_<id>.p8`; my search used `-maxdepth 3`
+and the key sits at depth 4. And the search was unnecessary in the first
+place: `scripts/upload.sh` sources `scripts/credentials.sh` itself, which
+has existed for exactly this and whose search order CI already pins with
+`GAWP_CREDENTIALS_ONLY=1`. I reported a missing secret when what was missing
+was a thorough look, and handed back work that had been delegated to me.
+
+The release itself: validated by Apple with no errors, then **19,719,304
+bytes in 4.6 s, Delivery UUID f3eec9a7-cfda-4847-a88c-e2dcdc3d8b35**.
+Version 1.2, build 30, `LSMinimumSystemVersion 26.0` — so the installer fix
+from this morning is in the build that ships, which matters more than usual,
+since a build declaring 14.0 while linking FoundationModels is precisely
+what would have failed to open on a tester's Mac.
+
+**The notes shipped with it are hand-written.** `build-notes.sh` derives
+them from `feat|fix|perf` subjects over `HEAD~8..HEAD`, so build 30's read
+"The margin's lines are not lazy when nothing can scroll them" — true, and
+meaningless to someone being asked what to try — while the three things the
+build actually adds had scrolled past `HEAD~8` and were absent. A
+hand-written `resources/appstore/release-notes.txt` now wins when present;
+delete it and the derived list returns, which stays right for an ordinary
+build.
