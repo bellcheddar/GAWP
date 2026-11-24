@@ -1,10 +1,9 @@
-GAWP 1.2 (20) — recent changes
+GAWP 1.2 (21) — recent changes
 
+• Legacy PDB, read by column and supported throughout
+• The app said it reads `.pdb` and it does not
+• A misspelled command reported success
+• The peer-styling defect I recorded does not exist
+• The geometry comparison read half the figure, and I believed it
+• The two binaries are compared on what they BUILT, not only on what they said
 • The app applied `with <unknown>` and styled the whole structure
-• The app said "not understood" where the engine could explain
-• The two binaries are compared on every build
-• `load <file> as <name>` never worked in the app
-• The atom count the workspace displays was never set
-• The centre of mass was unreachable, and the app said nothing when a measurement failed
-• `around` was taken globally and broke the carve idiom
-• Translate was missing from the usage text and its flag from the allowlist

@@ -1556,15 +1556,6 @@ func executeScript(_ script: Script, to outPath: String,
         .last { ["png", "pdf", "svg", "tiff"].contains($0.lowercased()) }
     if let asked = askedFormat?.lowercased() {
         let onDisk = (outPath as NSString).pathExtension.lowercased()
-        if asked == "svg" {
-            print("export    `as svg` NOT WRITTEN — GAWP has a vector writer "
-                  + "(it is what `.pdf` uses) and no SVG container for it. "
-                  + "Until there is one, writing a PNG under an `.svg` name "
-                  + "would be a raster sent to a journal that asked for "
-                  + "vector. Use `export as pdf`, which is vector for "
-                  + "cartoon and label layers.", to: &stdErr)
-            exit(2)
-        }
         if !onDisk.isEmpty, onDisk != asked {
             // THE PATH WINS, AND SAYS SO — my first version had the script
             // win, on §1 grounds, and that was the wrong reading.
@@ -1589,6 +1580,20 @@ func executeScript(_ script: Script, to outPath: String,
     let onDiskExt = (outPath as NSString).pathExtension.lowercased()
     let effectiveFormat = onDiskExt.isEmpty
         ? (askedFormat?.lowercased() ?? "png") : onDiskExt
+
+    // **REFUSED HERE, WHERE THE FORMAT IS SETTLED, not at one of the two
+    // places it can be asked for.**
+    //
+    // The `as svg` clause was guarded a few lines above and `--out fig.svg`
+    // was not, so the command-line spelling -- the likelier one -- wrote a
+    // PNG under an `.svg` name: a raster that Illustrator will not open and
+    // that a journal asking for vector would reject after acceptance. Both
+    // spellings resolve into `effectiveFormat`, so checking it covers every
+    // way of asking, including any added later.
+    if let why = FigureFormat.refusal(for: effectiveFormat) {
+        print("export    \(why)", to: &stdErr)
+        exit(2)
+    }
     if effectiveFormat == "pdf" {
         let record = FigureProvenance(
             script: scene.script.joined(separator: "\n"),
