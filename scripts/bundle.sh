@@ -70,7 +70,12 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${BUILD_NUMBER}</string>
-  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <!-- **MUST MATCH `Package.swift`'s platform.** It said 14.0 while the
+       binary was built for macOS 26 and strongly linked FoundationModels,
+       which means the installer would have let a macOS 14 machine install
+       an app that cannot launch. `MinimumSystemTests` now fails if the two
+       drift again. -->
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
   <!-- A regular app: it owns a window and appears in the Dock. Without this
        the executable runs as a background process and never shows a window. -->
   <key>LSUIElement</key><false/>

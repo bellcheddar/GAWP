@@ -44,10 +44,22 @@ import FoundationModels
 
 /// Translates freeform English into one canonical GAWP statement, on device.
 ///
-/// Available only where the system model is, which this gates by
-/// availability rather than by deployment target: the package still builds
-/// and ships for macOS 14, and a machine without the model simply never gets
-/// a suggestion.
+/// Available only where the system model is.
+///
+/// **THIS COMMENT WAS TRUE FOR ONE DAY.** It read "the package still builds
+/// and ships for macOS 14, and a machine without the model simply never
+/// gets a suggestion" — written while the framework was weak-linked so an
+/// older Mac could still launch. Marc raised the deployment target to macOS
+/// 26 on 2026-11-24 for Liquid Glass and for this, so the framework is now
+/// STRONGLY linked (`LC_LOAD_DYLIB`, checked on the built binary) and there
+/// is no macOS 14 build to protect.
+///
+/// The `#if canImport` and `#available` below are therefore always true and
+/// are kept anyway: they cost nothing, they are what makes this file
+/// readable without knowing the manifest, and lowering the target again
+/// would need them back. What the availability check still earns is the
+/// case that remains real — Apple Intelligence switched off, or the model
+/// still downloading, on a machine that has the framework.
 enum OnDeviceTranslator {
 
     /// Whether a suggestion can be asked for at all.

@@ -572,7 +572,7 @@ known quirk rather than a sign anything is wrong.
 > App Store Connect → Apps → + → New App
 
 - **Platform:** macOS only. There is no iOS target: `Package.swift` declares
-  `.macOS(.v14)` and the renderer is Metal against a Mac window server.
+  `.macOS(.v26)` (raised 2026-11-24 for Liquid Glass and Foundation Models) and the renderer is Metal against a Mac window server.
 - **Bundle ID:** pick `com.mdeller.gawp` from the list. It appears only after
   step 1.
 - **SKU:** an internal string, never shown to anyone, and not changeable.

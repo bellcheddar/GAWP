@@ -124,7 +124,7 @@ GAWP has no network entitlement. It cannot open a connection, so nothing about y
 
 Twelve structures ship inside the app, so it draws something the moment it opens.
 
-Requires macOS 14 or later.
+Requires macOS 26 or later.
 ```
 
 ### Corrected 2026-11-22: the export section described the CLI, not the app
