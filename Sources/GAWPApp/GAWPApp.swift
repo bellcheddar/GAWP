@@ -2781,6 +2781,55 @@ struct ShellView: View {
         // diffing what each said, for the fourth time in this release.
         pending = CommandLayer.compile(utterance,
                                        known: Set(scene.scene.names.keys))
+
+        // **TIER 2, WHICH THIS BINARY HAS NEVER HAD.**
+        //
+        // `CommandLayer.compile` takes a `translate:` closure and the app
+        // passes none at any of its three call sites, so the command bar has
+        // been canonical English only: `gawp-cli translate "make the protein
+        // look like a cartoon"` answers `show the protein as cartoon`, and
+        // the same words typed here are refused. A sandboxed build cannot
+        // spawn the CLI's Python server or ship its 3.2 GB checkpoint, so
+        // the seam had nothing to fill it with.
+        //
+        // NOT passed as `translate:`, deliberately. That closure is
+        // synchronous because the CLI blocks on a pipe; this compile runs on
+        // the main actor between a keystroke and the next frame. So the
+        // synchronous compile stands exactly as before and the model is
+        // asked afterwards, off the main actor, only when nothing understood
+        // the line.
+        //
+        // OFFERED, NEVER APPLIED. §7 requires the canonical sentence to be
+        // shown before it is committed, and the suggestion is rendered by
+        // the PARSER rather than echoed from the model, so what is offered
+        // is exactly what would run.
+        if case .notUnderstood = pending?.problem,
+           OnDeviceTranslator.isAvailable {
+            let request = utterance
+            // A plain capture, not `[weak self]`: this is a SwiftUI
+            // `View` struct, and `@State` reads through a reference box, so
+            // the staleness check below still sees what the user has typed
+            // since.
+            Task {
+                let line = await OnDeviceTranslator.suggestion(
+                    for: request,
+                    verbs: GrammarVocabulary.verbs,
+                    entities: GrammarVocabulary.entities,
+                    styles: GrammarVocabulary.styles,
+                    validate: { (try? Canon.parse($0))?.render() })
+                guard let line else { return }
+                await MainActor.run {
+                    // DROPPED IF THE USER HAS MOVED ON. A suggestion for a
+                    // sentence they have already replaced is noise.
+                    guard utterance == request else { return }
+                    // A question is shown as one; a statement is offered.
+                    note(line.lowercased().hasPrefix("ask:")
+                         ? String(line.dropFirst(4))
+                             .trimmingCharacters(in: .whitespaces)
+                         : "Did you mean `\(line)`?")
+                }
+            }
+        }
         // **"NOT UNDERSTOOD" WHEN THE ENGINE CAN SAY SOMETHING BETTER.**
         //
         // `CommandLayer.resolves` refuses a name nothing has bound, which is

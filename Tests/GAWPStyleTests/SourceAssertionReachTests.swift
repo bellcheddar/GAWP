@@ -39,6 +39,18 @@ struct SourceAssertionReachTests {
     /// the assertions need to read is the point.
     static let known: Set<String> = [
         "GAWPApp.swift", "InteractionTest.swift", "ToolIcons.swift",
+        // Added 2026-11-24, which is this canary doing its job: it fired on
+        // the file within minutes of its being written. Checked before
+        // adding, as the failure message asks —
+        //   · `PrivacyManifestTests.appSources()` enumerates every file in
+        //     the target, so the required-reason API sweep already covers
+        //     it (it calls none);
+        //   · the outbound-header checks do not apply: the translator runs
+        //     ON DEVICE and opens no connection, which is the whole reason
+        //     it can see an unpublished structure's vocabulary at all;
+        //   · its wiring into the command bar is asserted in GAWPApp.swift,
+        //     which the existing assertions do read.
+        "OnDeviceTranslator.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")
