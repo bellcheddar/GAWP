@@ -65,8 +65,13 @@ entirely and records every attempt, which is intended for machines where that
 has to be demonstrable.</p>
 
 <h3>Which files can it open?</h3>
-<p>mmCIF and BinaryCIF, PDB, and electron density maps (CCP4/MRC). It can also
-read PyMOL and ChimeraX command files, and DCD trajectories.</p>
+<p>mmCIF and BinaryCIF, and electron density maps (CCP4, MRC and MTZ). It can
+also read PyMOL and ChimeraX command files, and DCD trajectories.</p>
+
+<p><strong>Not legacy PDB.</strong> GAWP reads the mmCIF that the PDB has
+served as its primary format since 2014; a <code>.pdb</code> file is refused
+rather than half-read. Fetching by accession gives you mmCIF directly, so
+<code>load 1ubq</code> works whatever you have on disk.</p>
 
 <h3>Where does my data go?</h3>
 <p>Nowhere you have not asked it to go. GAWP makes read-only requests to public

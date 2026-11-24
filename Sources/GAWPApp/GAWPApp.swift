@@ -5793,7 +5793,19 @@ struct EmptyCanvasHint: View {
             Text("or press ⌘O")
                 .font(.system(size: CGFloat(TypeScale.size(.body))))
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
-            Text(".cif · .mmcif · .pdb")
+            // **NOT `.pdb`. THERE IS NO LEGACY-PDB READER IN GAWP.**
+            //
+            // `presentOpenPanel` fifty lines up already says so, and says
+            // why: offering an extension the app cannot read is "the
+            // Info.plist's false claim repeated at the one moment the user
+            // is choosing". This line made the same claim at the one moment
+            // a user with nothing loaded is deciding what to drag in, and a
+            // dropped `.pdb` answers "could not be read".
+            //
+            // Taken from the READER rather than typed, so the two cannot
+            // drift again.
+            Text(StructureFile.readableExtensions
+                    .map { "." + $0 }.joined(separator: " · "))
                 .font(.system(size: CGFloat(TypeScale.size(.caption)),
                               design: .monospaced))
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
