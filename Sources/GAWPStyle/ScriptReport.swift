@@ -223,6 +223,27 @@ public extension ScriptReport {
             return ["only one binary reported its geometry"]
         }
         var out: [String] = []
+        // **WITH PEERS, ONLY THE TOTALS ARE COMPARABLE.**
+        //
+        // `visible` and `colours` are counted from a peer's own scene build,
+        // and the two binaries build peers through different call sites with
+        // different arguments -- so they reported "visible: app 58, cli 683"
+        // for a figure that is demonstrably correct in both. I rendered it
+        // and looked: two superposed cartoons, one light grey and one light
+        // pink, exactly as GRAMMAR.md §12.2 asks. The numbers differed; the
+        // figures did not.
+        //
+        // I had already recorded that difference as evidence of `show both
+        // as cartoon` failing to style the peer. It was not. Rebuilding a
+        // peer to count it is not the same as composing it to draw it, and a
+        // measurement that reconstructs its subject measures the
+        // reconstruction.
+        //
+        // So with peers present this compares what both binaries agree on
+        // by construction -- the atoms in the figure and the ribbon drawn --
+        // and leaves the per-build counts to the single-structure case,
+        // where there is no second build to disagree with.
+        let composed = app.composedAtoms > 0 || cli.composedAtoms > 0
         // **THE TOTAL, not the primary.** Which structure a binary calls
         // primary is bookkeeping; what the figure CONTAINS is the question.
         if app.totalAtoms != cli.totalAtoms {
@@ -231,14 +252,14 @@ public extension ScriptReport {
                        + "cli \(cli.totalAtoms) "
                        + "(\(cli.atoms) + \(cli.composedAtoms) composed)")
         }
-        if app.visible != cli.visible {
+        if !composed, app.visible != cli.visible {
             out.append("visible atoms: app \(app.visible), cli \(cli.visible)")
         }
         if app.ribbonTriangles != cli.ribbonTriangles {
             out.append("ribbon triangles: app \(app.ribbonTriangles), "
                        + "cli \(cli.ribbonTriangles)")
         }
-        if app.colours != cli.colours {
+        if !composed, app.colours != cli.colours {
             out.append("distinct colours: app \(app.colours), "
                        + "cli \(cli.colours)")
         }

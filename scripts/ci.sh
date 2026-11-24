@@ -1687,7 +1687,13 @@ export GAWP_CONSTRAIN_N=200
 # and this fails the build when they disagree about whether a statement was
 # applied, or about how many atoms it touched.
 echo "── parity ──"
+# ONE STRUCTURE, THEN TWO. The single-structure script compares every number
+# the report carries; the two-structure ones compare what both binaries agree
+# on by construction -- the atoms in the figure and the ribbon drawn -- for
+# the reason given in `ScriptReport.divergences`.
 ./scripts/parity.sh fixtures/scripts/parity.gawp
+./scripts/parity.sh fixtures/scripts/parity-multi.gawp
+./scripts/parity.sh fixtures/scripts/parity-spec122.gawp
 
 echo "── phase 1-3 and phase 4, together ──"
 ./scripts/phase123-audit.sh > /tmp/gawp-ci-audit123.log 2>&1 &
