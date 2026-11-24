@@ -130,14 +130,22 @@ public enum ContextBar {
         // the whole point of a context bar: the same menu means "the protein"
         // or "residues 10 to 20 of chain A" depending on what you picked.
         let target = selection ?? polymerSubject
-        var menus = [
-            Menu(label: "Show as", options: offeredStyles.map {
-                Menu.Option(label: $0, statement: "show \(target) as \($0)")
-            }),
-            Menu(label: "Colour by", options: offeredColourings.map {
-                Menu.Option(label: $0, statement: "colour \(target) by \($0)")
-            }),
-        ]
+        // **"SHOW AS" AND "COLOUR BY" ARE NOT HERE ANY MORE.**
+        //
+        // They sat at the far right of the bar — the longest pointer trip
+        // from the molecule — and nothing on screen said what they would
+        // act on. Fable's fourth finding: "a verb with an invisible noun is
+        // the opposite of the product's promise."
+        //
+        // Both verbs now have two homes that put them beside their object:
+        // the Show and Colour MENUS in the menu bar, and the viewport's
+        // CONTEXT MENU, whose titles name the subject ("Show residues 20 to
+        // 40 of chain E As"). Keeping a third copy at the far right would
+        // be the duplication §2 already removed from the structure badge.
+        //
+        // `Contour` stays: it appears only with a map, it has no menu-bar
+        // home, and a sigma is a value you scrub rather than a verb.
+        var menus: [Menu] = []
         // THE CONTOUR CONTROL APPEARS WITH THE MAP AND NOT BEFORE. A sigma
         // menu with no density behind it writes a statement about a map that
         // is not there, which `show the map` already did for the rail's tool

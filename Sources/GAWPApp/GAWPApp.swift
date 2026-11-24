@@ -4803,6 +4803,53 @@ struct CanvasWorkspace: View {
     /// as `ramachandranOverlay`: this view's modifier chain is at the
     /// type-checker's limit, and each addition fails the build on
     /// whichever untouched neighbour it happens to land on.
+    /// **RIGHT-CLICK ON THE FIGURE.**
+    ///
+    /// Fable: the context menu shows the same registry items, filtered, so
+    /// the verb sits about 20 pt from its object instead of at the far
+    /// right of the window. Every item writes a sentence through
+    /// `onStatement`, like the menu bar and the command bar — §1 allows no
+    /// other route.
+    ///
+    /// It names what it will act on when something is selected, because an
+    /// item that does not say what it acts on is the "Show as" dropdown's
+    /// problem in a new place.
+    @ViewBuilder private var viewportContextMenu: some View {
+        // **THE POLYMER THAT IS ACTUALLY THERE**, not "the protein".
+        //
+        // Hardcoding it would write `show the protein as cartoon` on a DNA
+        // duplex, which selects nothing and reports nothing — the defect
+        // `LoadDefaults.polymerSubject` exists to prevent, and which the
+        // context bar has avoided since it was written. Caught by the test
+        // that asserts a duplex is offered "the nucleic acid".
+        let fallback = structure.map(LoadDefaults.polymerSubject)
+            ?? "the protein"
+        let subject = sceneState.selected ?? fallback
+        Text(sceneState.selected.map { "Selected: \($0)" }
+             ?? "No selection — acting on \(fallback)")
+        Divider()
+        Menu("Show \(subject) As") {
+            ForEach(["cartoon", "ribbon", "sticks", "spheres",
+                     "surface", "lines"], id: \.self) { style in
+                Button(style.capitalized) {
+                    onStatement("show \(subject) as \(style)")
+                }
+            }
+        }
+        Menu("Colour \(subject)") {
+            ForEach(["by chain", "by element", "by secondary structure",
+                     "by B-factor", "by rainbow"], id: \.self) { ramp in
+                Button(ramp.capitalized) {
+                    onStatement("colour \(subject) \(ramp)")
+                }
+            }
+        }
+        Button("Hide \(subject)") { onStatement("hide \(subject)") }
+        Button("Look at \(subject)") { onStatement("look at \(subject)") }
+        Divider()
+        Button("Select Nothing") { onStatement("select nothing") }
+    }
+
     private var panGesture: some Gesture {
             DragGesture().modifiers(.shift)
                 .onChanged { v in
@@ -5757,6 +5804,7 @@ struct CanvasWorkspace: View {
             // rather than reading the modifier flags live: `onModifierKeys\
             // Changed` is macOS 15 and this targets 14, and a gesture that
             // declares its own modifier is clearer anyway.
+            .contextMenu { viewportContextMenu }
             .highPriorityGesture(panGesture)
             .gesture(
                 DragGesture()

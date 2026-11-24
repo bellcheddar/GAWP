@@ -93,3 +93,73 @@ struct MenuCatalogueTests {
         }
     }
 }
+
+@Suite("the context menu writes sentences too")
+struct ContextMenuTests {
+
+    static func app() throws -> String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    /// **THE VERB NEXT TO ITS OBJECT.** Fable's fourth finding: "Show as"
+    /// and "Colour by" sit at the far right, the longest pointer trip from
+    /// the molecule, and nothing says what they will act on. A right-click
+    /// menu puts the same verbs about 20 pt from the thing they act on, and
+    /// NAMES that thing in each title.
+    @Test("right-clicking the figure offers verbs that name their object")
+    func contextMenuNamesItsObject() throws {
+        let app = try Self.app()
+        #expect(app.contains(".contextMenu { viewportContextMenu }"),
+                "the viewport has no context menu")
+        guard let r = app.range(of: "private var viewportContextMenu") else {
+            Issue.record("the context menu is gone")
+            return
+        }
+        let body = String(app[r.lowerBound...].prefix(1800))
+        #expect(body.contains("sceneState.selected ?? fallback"),
+                "the menu does not act on the selection when there is one")
+        // And the fallback is the polymer the structure HAS. Hardcoding
+        // "the protein" wrote `show the protein as cartoon` on a duplex,
+        // which selects nothing — caught by the context-bar test that has
+        // guarded exactly this since `LoadDefaults.polymerSubject` existed.
+        #expect(body.contains("structure.map(LoadDefaults.polymerSubject)"),
+                "the menu assumes a protein instead of asking the structure")
+        #expect(body.contains("Show \\(subject) As"),
+                "the menu's titles no longer name their object")
+        // §1: every route writes a sentence.
+        #expect(body.contains("onStatement(\"show \\(subject) as"),
+                "the context menu changes the scene without a statement")
+        #expect(!body.contains("scene.apply"),
+                "the context menu reaches into the scene directly")
+    }
+
+    /// Every shape it can build must parse. Checked with a real subject and
+    /// with a residue phrase, which is what a selection actually looks like.
+    @Test("every sentence the context menu can build parses")
+    func contextSentencesParse() {
+        let subjects = ["the protein", "the ligand",
+                        "residue 10 of chain A", "residues 20 to 40 of chain E"]
+        let styles = ["cartoon", "ribbon", "sticks", "spheres",
+                      "surface", "lines"]
+        let ramps = ["by chain", "by element", "by secondary structure",
+                     "by B-factor", "by rainbow"]
+        for s in subjects {
+            for style in styles {
+                let line = "show \(s) as \(style)"
+                #expect((try? Canon.parse(line)) != nil, "\(line) does not parse")
+            }
+            for ramp in ramps {
+                let line = "colour \(s) \(ramp)"
+                #expect((try? Canon.parse(line)) != nil, "\(line) does not parse")
+            }
+            for verb in ["hide", "look at"] {
+                let line = "\(verb) \(s)"
+                #expect((try? Canon.parse(line)) != nil, "\(line) does not parse")
+            }
+        }
+    }
+}

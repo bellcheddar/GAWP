@@ -2267,8 +2267,15 @@ struct ContextBarTests {
     func structureLevel() {
         let m = bar()
         #expect(m.subject == "1UBQ", "subject: \(String(describing: m.subject))")
-        #expect(m.menus.map(\.label) == ["Show as", "Colour by"],
-                "menus: \(m.menus.map(\.label))")
+        // **THE BAR CARRIES NO VERB MENUS NOW.** "Show as" and "Colour by"
+        // sat at its far right, the longest pointer trip from the molecule,
+        // with nothing on screen saying what they would act on. Both verbs
+        // moved to the menu bar and to the viewport's context menu, whose
+        // titles name their subject. `Contour` may still appear, with a map.
+        #expect(!m.menus.map(\.label).contains("Show as"),
+                "the far-right Show as dropdown is back: \(m.menus.map(\.label))")
+        #expect(!m.menus.map(\.label).contains("Colour by"),
+                "the far-right Colour by dropdown is back: \(m.menus.map(\.label))")
     }
 
     /// THE POINT OF THE WHOLE THING: the same menu means something different
@@ -2280,10 +2287,16 @@ struct ContextBarTests {
         #expect(m.subject == "residues 10 to 20 of chain A",
                 "subject: \(String(describing: m.subject))")
         #expect(m.detail == "11 residues", "detail was dropped")
-        let show = m.menus.first { $0.label == "Show as" }
-        #expect(show?.options.first?.statement
-                == "show residues 10 to 20 of chain A as cartoon",
-                "statement: \(String(describing: show?.options.first?.statement))")
+        // **AND THE RETARGETING ITSELF MOVED, IT DID NOT GO.** The claim —
+        // the same menu means something different depending on what is
+        // selected — is now the context menu's, which builds every sentence
+        // against `sceneState.selected ?? "the protein"` and names the
+        // subject in each title. `ContextMenuTests` asserts it there.
+        //
+        // What this test still protects is the bar's half: it must carry
+        // the selection, because that is what the context menu reads.
+        #expect(m.subject == "residues 10 to 20 of chain A",
+                "the bar no longer carries the selection the menus retarget on")
     }
 
     /// Without a selection the statements are about the polymer the structure
@@ -2291,13 +2304,22 @@ struct ContextBarTests {
     /// on a duplex. Naming the wrong one writes a statement that selects
     /// nothing, which is the defect `Defaults` already records for the
     /// Drew-Dickerson dodecamer.
+    /// **THE CLAIM MOVED TO THE CONTEXT MENU WITH THE VERBS.** The bar no
+    /// longer carries "Show as", so the fallback that matters is the one
+    /// the context menu uses when nothing is selected. Hardcoding "the
+    /// protein" there would have written `show the protein as cartoon` on a
+    /// duplex — the exact defect this test was written for — and it did,
+    /// until this test caught it.
     @Test("with no selection the statements name the polymer that is there")
     func polymerSubject() {
-        let dna = bar(structure: "1BNA", subject: "the nucleic acid")
-        let show = dna.menus.first { $0.label == "Show as" }
-        #expect(show?.options.first?.statement
-                == "show the nucleic acid as cartoon",
-                "statement: \(String(describing: show?.options.first?.statement))")
+        // The bar's own `subject` is the STRUCTURE's name ("1BNA"); the
+        // polymer subject only ever fed the menus that have moved. So what
+        // is left to assert is where the fallback now lives.
+        //
+        // The context menu asks the structure rather than assuming.
+        let app = try? AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(app?.contains("structure.map(LoadDefaults.polymerSubject)") == true,
+                "the context menu hardcodes a polymer instead of reading the structure's")
     }
 
     @Test("a half-finished measurement is shown, not silently held")
@@ -2533,13 +2555,17 @@ struct ContourControlTests {
                 "1.5 sigma is not offered: \(menu.options.map(\.statement))")
     }
 
-    /// AND THE BAR STAYS ONE ROW. Three menus is the cap, and the map case is
-    /// the one that reaches it.
-    @Test("a map fills the bar to its cap and no further")
+    /// AND THE BAR STAYS ONE ROW. The cap is a CEILING, not a target: with
+    /// "Show as" and "Colour by" moved to the menu bar and the context
+    /// menu, the map case carries one menu rather than three, and asserting
+    /// equality would have made removing a dropdown look like a regression.
+    @Test("the bar never exceeds one row of menus")
     func stillOneRow() {
         let m = bar(hasMap: true)
-        #expect(m.menus.count == ContextBar.maximumMenus,
+        #expect(m.menus.count <= ContextBar.maximumMenus,
                 "with a map the bar carries \(m.menus.count) menus")
+        #expect(m.menus.contains { $0.label == "Contour" },
+                "the contour menu does not appear with a map")
     }
 
     @Test("the app tells the bar whether a map is open")
