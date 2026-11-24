@@ -737,6 +737,47 @@ printf '%s\n' "$profile" | tail -1
 # within the minute instead of never.
 frame_check() {
   local label="$1"; shift
+
+  # **TWO ADJACENT `--` ARGUMENTS STOP THE WINDOW APPEARING AT ALL.**
+  #
+  # At the macOS 26 deployment target, AppKit never creates the window when
+  # argv holds one `--flag` immediately followed by another. GAWP's own code
+  # never runs -- `onAppear` does not fire, nothing is printed, and the app
+  # sits idle in the event loop until the timeout below kills it. Measured
+  # on 2026-11-24, with everything else held constant:
+  #
+  #     --banana --frametest 2        hangs      (nothing to do with surfaces)
+  #     --banana zzz --frametest 2    works      (no adjacency)
+  #     --surface --frametest 2       hangs
+  #     --surface=yes --frametest 2   hangs      (the equals form does not help)
+  #     --frametest 2 --surface       works      (value-less flag last)
+  #
+  # The same argv works at the macOS 14 target, so it arrived with the raise.
+  # GAWP cannot defend against it in code, because none of its code runs --
+  # the only defence is not launching it that way, which is what this is.
+  # Without it the symptom is "produced no frames in 60 s", which reads as a
+  # renderer fault and cost an hour of looking at the surface renderer.
+  # BOTH tested separately. A first attempt matched `"$prev$a"` against
+  # `--*`, which concatenates the two words: `--open` + `1ubq` became
+  # `--open1ubq`, matched, and the guard refused a perfectly good valued
+  # flag. It was caught by running it against an argv known to be GOOD, not
+  # only against the bad one -- a guard checked on its failing case alone
+  # proves only that it fires, never that it fires on the right thing.
+  local prev="" a
+  for a in "$@"; do
+    case "$prev" in
+      --*)
+        case "$a" in
+          --*)
+            echo "error: $label passes two adjacent -- arguments ($prev $a);" >&2
+            echo "       at the macOS 26 target that stops the window ever" >&2
+            echo "       appearing. Give the first a value, or put it last." >&2
+            exit 1 ;;
+        esac ;;
+    esac
+    prev="$a"
+  done
+
   set +e
   timeout 60 "$@"
   local rc=$?
@@ -855,8 +896,9 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # must hold the frame budget where a meshed one cannot — rebuilding the mesh
   # for ubiquitin takes 0.44 s, which is two frames per second.
   echo "── surface ──"
+  # `--surface` LAST, deliberately: see the adjacency note in `frame_check`.
   frame_check surface ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
-    --open 1ubq --surface --frametest 3
+    --open 1ubq --frametest 3 --surface
   echo "── frames (outside the checkout) ──"
   ( cd / && frame_check outside \
       "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \

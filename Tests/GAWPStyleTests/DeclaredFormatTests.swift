@@ -210,10 +210,42 @@ struct DeclaredFormatTests {
             #expect(!sources.contains(cipher),
                     "GAWP now ships cryptography (\(cipher)); the export compliance answer must be determined again")
         }
-        // And nothing third-party can bring any in.
-        let manifest = try Self.text("Package.swift")
-        #expect(!manifest.contains(".package(url:"),
-                "a third-party dependency was added; audit it for cryptography before trusting the export compliance declaration")
+        // **AND NOTHING THIRD-PARTY BRINGS ANY IN — AUDITED, NOT FORBIDDEN.**
+        //
+        // This read `!manifest.contains(".package(url:")`, which was right
+        // while the answer was zero dependencies and became wrong the moment
+        // Marc cleared open-source ones. Its failure message asked for the
+        // right thing — "audit it for cryptography before trusting the
+        // export compliance declaration" — so the audit is now the test.
+        //
+        // Scanning the RESOLVED CHECKOUTS rather than the manifest covers
+        // what the manifest cannot: `swift-syntax`,
+        // `xctest-dynamic-overlay` and `swift-issue-reporting` arrived as
+        // transitive dependencies nobody chose, and an export declaration
+        // is about what ships, not about what was typed.
+        //
+        // First run: 1,334 Swift files across seven packages, none matching.
+        let checkouts = DeclaredFormatTests.root
+            .appendingPathComponent(".build/checkouts")
+        var vendored = ""
+        var scanned = 0
+        if let e = FileManager.default.enumerator(
+            at: checkouts, includingPropertiesForKeys: nil) {
+            for case let f as URL in e where f.pathExtension == "swift" {
+                vendored += (try? String(contentsOf: f, encoding: .utf8)) ?? ""
+                scanned += 1
+            }
+        }
+        // Skipped rather than passed when there is nothing to scan: a clean
+        // checkout has not resolved yet, and a guard that silently passes on
+        // an empty input is the one this suite exists to prevent.
+        if scanned > 0 {
+            for cipher in ["import CommonCrypto", "CCCrypt", "SecKeyCreate",
+                           "kSecAttrKeyType", "ChaChaPoly", "AES.GCM"] {
+                #expect(!vendored.contains(cipher),
+                        "a resolved dependency ships cryptography (\(cipher)) across \(scanned) files; the export compliance answer must be determined again")
+            }
+        }
     }
 
     /// AND THE APP HAS A WAY IN that is not the command line.

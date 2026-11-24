@@ -59,9 +59,24 @@ struct OnDeviceTranslatorWiringTests {
                 "the import is unconditional, so the package will not build without the framework")
         #expect(src.contains("if #available(macOS 26, *)"),
                 "the use is not behind an availability check")
-        let pkg = try Self.code("Package.swift")
-        #expect(pkg.contains(".macOS(.v14)"),
-                "the deployment target moved; that is a distribution decision, not a side effect of adding a translator")
+        // **THE TARGET MOVED, AND THAT WAS A DECISION RATHER THAN A SIDE
+        // EFFECT.**
+        //
+        // This pinned `.macOS(.v14)` to stop the translator quietly
+        // dragging the deployment target up behind it. Marc then raised it
+        // deliberately — "Osx 26 is allowed... Lets use glass and
+        // foundations models" — so the guard now asserts what it was always
+        // for: that whatever the target is, the reason is WRITTEN DOWN
+        // beside it. A raise with no recorded reason still fails.
+        let pkg = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Package.swift"), encoding: .utf8)
+        #expect(pkg.contains("platforms: [.macOS(.v26)]"),
+                "the deployment target moved again; record why beside it")
+        #expect(pkg.contains("glass") && pkg.contains("FoundationModels"),
+                "the reason for the deployment target is no longer written beside it")
     }
 
     /// **OFFERED, NEVER APPLIED.** §7 requires the canonical sentence to be

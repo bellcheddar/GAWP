@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 // GAWP — Graphical Atomic Workbench for Proteins
@@ -6,7 +6,21 @@ import PackageDescription
 // Phase 2 (see BUILD.md); their directories carry a README until then.
 let package = Package(
     name: "GAWP",
-    platforms: [.macOS(.v14)],
+    // **macOS 26, chosen 2026-11-24.** Marc: "Osx 26 is allowed... Lets use
+    // glass and foundations models."
+    //
+    // Two things need it and both are load-bearing for how the app reads.
+    // `.glassEffect` is the system's current material language, which §7.1
+    // asks for in as many words ("translucent inspectors that sample what
+    // sits behind them") and which `.regularMaterial` only approximates.
+    // `FoundationModels` gives the APP a translator for the first time —
+    // the CLI has had one since Phase 3 and the app passed nothing into
+    // `CommandLayer.compile`'s `translate:` seam, because a sandboxed build
+    // cannot spawn Python or ship a 3.2 GB checkpoint.
+    //
+    // The cost is honest: machines not updated in the last year cannot run
+    // it. That is the trade Marc made.
+    platforms: [.macOS(.v26)],
     products: [
         .library(name: "GAWPGrammar", targets: ["GAWPGrammar"]),
         .library(name: "GAWPCore", targets: ["GAWPCore"]),
@@ -18,6 +32,31 @@ let package = Package(
         .library(name: "GAWPEval", targets: ["GAWPEval"]),
         .executable(name: "gawp-cli", targets: ["gawp-cli"]),
         .executable(name: "GAWPApp", targets: ["GAWPApp"]),
+    ],
+    // **THE FIRST PACKAGES THIS PROJECT HAS TAKEN**, all open source and
+    // freely redistributable, which is the bar Marc set. Pinned to exact
+    // versions rather than ranges, so a build is reproducible the way a
+    // figure is.
+    //
+    // `swift-collections` and `swift-async-algorithms` are Apple's own and
+    // carry work that would otherwise be written badly here: `BitSet` for
+    // atom selections, `OrderedDictionary` for named ones, `Deque` for the
+    // history cache, and `debounce` for a live parse that must not fire on
+    // every keystroke.
+    //
+    // The two Point-Free packages are TEST-ONLY. `swift-snapshot-testing`
+    // earns its place by what this session kept doing by hand: comparing
+    // rendered figures pixel by pixel to find defects that no unit test
+    // could see.
+    dependencies: [
+        .package(url: "https://github.com/apple/swift-collections.git",
+                 exact: "1.1.4"),
+        .package(url: "https://github.com/apple/swift-async-algorithms.git",
+                 exact: "1.0.3"),
+        .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git",
+                 exact: "1.17.6"),
+        .package(url: "https://github.com/pointfreeco/swift-custom-dump.git",
+                 exact: "1.3.3"),
     ],
     targets: [
         // Grammar: lexer, parser, canonicaliser, freeze records, FSM export.

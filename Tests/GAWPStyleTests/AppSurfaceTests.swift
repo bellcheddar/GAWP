@@ -2893,11 +2893,35 @@ struct InbuiltWiringTests {
             .deletingLastPathComponent()
             .appendingPathComponent("Package.swift")
         let pkg = try String(contentsOf: url, encoding: .utf8)
-        guard let appRange = pkg.range(of: "name: \"GAWPApp\"") else {
+        // **THE TARGET, NOT THE FIRST MENTION OF THE NAME.**
+        //
+        // This took 600 characters after the first `name: "GAWPApp"`, which
+        // matches the PRODUCT entry several hundred characters earlier than
+        // the target. It passed only because nothing had ever been written
+        // between them; adding a package-level `dependencies:` array pushed
+        // `GAWPMigrate` out of the window and the test failed on a linkage
+        // that had not changed. A fixed character window over source is a
+        // measurement of the formatting.
+        // Anchored on `.executableTarget(`, which is unambiguous. Anchoring
+        // on `targets: [` does NOT work: every `.library(name:targets:)`
+        // product entry contains that string too, so the search landed back
+        // in the products array and found the product's own name again.
+        guard let decl = pkg.range(of: ".executableTarget("),
+              let appRange = pkg.range(of: "name: \"GAWPApp\"",
+                                       range: decl.upperBound..<pkg.endIndex)
+        else {
             Issue.record("the GAWPApp target is not in Package.swift")
             return
         }
-        let tail = String(pkg[appRange.lowerBound...].prefix(600))
+        // Up to the NEXT target declaration, so the window is the target
+        // itself rather than a character count. My first attempt mixed a
+        // UTF-16 offset into `prefix`, which counts Characters, and read a
+        // few bytes.
+        let afterApp = pkg[appRange.upperBound...]
+        let end = afterApp.range(of: ".target(")?.lowerBound
+            ?? afterApp.range(of: ".testTarget(")?.lowerBound
+            ?? afterApp.endIndex
+        let tail = String(afterApp[..<end])
         #expect(tail.contains("GAWPMigrate"),
                 "GAWPApp does not depend on GAWPMigrate, so it cannot translate a .pml")
     }

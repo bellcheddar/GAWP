@@ -131,6 +131,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct GAWPApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
+    /// Diagnostic only, behind an environment variable: prints argv exactly
+    /// as the process received it. Added while tracing a macOS 26 launch
+    /// stall, and kept because a flag the app cannot see is indistinguishable
+    /// from a flag it ignores.
+    static let argvEcho: Void = {
+        if ProcessInfo.processInfo.environment["GAWP_ARGV_DEBUG"] != nil {
+            FileHandle.standardError.write(
+                Data("argv \(CommandLine.arguments)\n".utf8))
+        }
+    }()
+
     /// A figure rendered offscreen, shown in place of the Metal canvas while
     /// a `--storeshot` snapshot is taken. Nil in every normal run.
     ///
@@ -1309,6 +1320,7 @@ struct ShellView: View {
         }
         .background(swiftUIColour(theme.chromeGround))
         .onAppear {
+            _ = GAWPApp.argvEcho
             // `--open` TAKES A SCRIPT TOO, through the same dispatch a
             // double-click uses. Two routes to "open this file" that
             // disagreed about what a `.gawp` file is would be the divergence
