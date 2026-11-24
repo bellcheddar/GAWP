@@ -37,15 +37,21 @@ struct MarginView: View {
     /// deep blue` to set on two lines rather than four.
     static let width: CGFloat = 280
 
-    /// **`ImageRenderer` DRAWS NOTHING INSIDE A `ScrollView`.**
+    /// **TRUE WHILE `ImageRenderer` IS DRAWING THIS, AND IT CHANGES TWO
+    /// THINGS.** Both are holes in the rasteriser rather than choices.
     ///
-    /// The snapshot passes `false`. With the scroll view in place the column
-    /// rasterises as an empty translucent band -- the material is drawn, the
-    /// lines are not -- which is the same class of hole as the `TextField`
-    /// and the Metal canvas that `--storeshot` already works around. The
-    /// script was measured reaching it (`margin 4 line(s)`) while the render
-    /// stayed blank, and that is what ruled out the data and left the view.
-    var scrolls: Bool = true
+    /// `ImageRenderer` draws NOTHING inside a `ScrollView`: the column came
+    /// out an empty translucent band while the script was measured reaching
+    /// it (`margin 4 line(s)`), which is what ruled out the data and left
+    /// the view. And it cannot draw `.glassEffect` either — glass is
+    /// hardware-backed, so it rasterises as the same yellow placeholder the
+    /// Metal canvas and the `TextField` already leave in these renders.
+    ///
+    /// So a snapshot lays the lines out in a plain `VStack` over
+    /// `.ultraThinMaterial`, which is what the margin looked like for one
+    /// commit before the target moved. The live app gets the scroll view and
+    /// real glass. `--storeshot` exists for exactly this class of problem.
+    var snapshot: Bool = false
 
     @ViewBuilder private var lines: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
@@ -65,7 +71,19 @@ struct MarginView: View {
         // the top half of the window the first time this was wired.
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)
-        .background(.ultraThinMaterial)
+        // **LIQUID GLASS, which is why the deployment target moved.**
+        // Marc: "Lets use glass and foundations models." `.ultraThinMaterial`
+        // was the pre-26 approximation and is what this shipped with for one
+        // commit; `.glassEffect` is the system's own material, and §7.1 asks
+        // for exactly its behaviour — "translucent inspectors that sample
+        // what sits behind them".
+        .background {
+            if snapshot {
+                Rectangle().fill(.ultraThinMaterial)
+            }
+        }
+        .glassEffect(snapshot ? .clear : .regular,
+                     in: .rect(cornerRadius: 0))
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(swiftUIColour(theme.border))
@@ -74,7 +92,7 @@ struct MarginView: View {
     }
 
     @ViewBuilder private var column: some View {
-        if scrolls {
+        if !snapshot {
             ScrollViewReader { proxy in
                 ScrollView { lines }
                     // The newest line stays in view, because a script that

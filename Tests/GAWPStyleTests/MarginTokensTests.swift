@@ -103,5 +103,17 @@ struct MarginTokensTests {
                 "Sources/GAWPApp/MarginView.swift"), encoding: .utf8)
         #expect(view.contains("MarginTokens."),
                 "the view stopped asking the library, so these tests no longer cover it")
+
+        // **GLASS IS THE REASON THE DEPLOYMENT TARGET MOVED**, so it is
+        // asserted rather than assumed. `.ultraThinMaterial` was the pre-26
+        // approximation and shipped for exactly one commit; if it comes back
+        // as the LIVE material, the target raise bought nothing and that
+        // should fail here.
+        #expect(view.contains(".glassEffect("),
+                "the margin no longer uses glass, which is what macOS 26 was raised for")
+        // And the snapshot still falls back, because `ImageRenderer` cannot
+        // draw glass and leaves a placeholder where the column should be.
+        #expect(view.contains("snapshot ? .clear : .regular"),
+                "the snapshot no longer falls back, so store screenshots will show a placeholder")
     }
 }

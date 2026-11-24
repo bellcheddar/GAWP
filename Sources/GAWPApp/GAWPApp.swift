@@ -1372,7 +1372,7 @@ struct ShellView: View {
                             script: GAWPApp.snapshotScript
                                 ?? scene.scene.script,
                             theme: theme,
-                            scrolls: GAWPApp.snapshotScript == nil)
+                            snapshot: GAWPApp.snapshotScript != nil)
                     }
                 }
         }
