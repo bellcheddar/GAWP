@@ -1383,7 +1383,16 @@ struct ShellView: View {
                 // Only beside the canvas: `⌘2` IS the script, and two copies
                 // of it on one screen is the duplication §2 already removed
                 // from the structure badge.
-                .overlay(alignment: .topTrailing) {
+                // **`safeAreaInset`, NOT `.overlay`.** An overlay does not
+                // participate in layout, so the sequence, secondary and
+                // observed tracks — and the command bar — ran UNDERNEATH the
+                // column. Marc: "the sequence, secondary and observed run
+                // under the glass margin". `safeAreaInset` places the view
+                // AND insets everything behind it by the same width, which
+                // is what a docked column needs and what an overlay can
+                // never give. It also avoids the `HStack` that collapsed the
+                // whole shell to the top half of the window.
+                .safeAreaInset(edge: .trailing, spacing: 0) {
                     if workspace == .canvas {
                         MarginView(
                             script: GAWPApp.snapshotScript
@@ -5485,8 +5494,12 @@ struct CanvasWorkspace: View {
                         // of full-resolution work at exactly the moment the
                         // budget is tightest.
                         engine.beginInteraction()
-                        let dx = Float(v.translation.width - lastDrag.width)
-                        let dy = Float(v.translation.height - lastDrag.height)
+                        // **POINTS, CONVERTED TO RADIANS.** These went in
+                        // raw, and `orbit` takes angles — one point was one
+                        // radian. See `Camera.radiansPerPoint`.
+                        let k = Camera.radiansPerPoint
+                        let dx = Float(v.translation.width - lastDrag.width) * k
+                        let dy = Float(v.translation.height - lastDrag.height) * k
                         engine.camera.orbit(dx: dx, dy: dy)
                         lastDrag = v.translation
                     }

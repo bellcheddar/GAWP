@@ -136,6 +136,20 @@ public struct Camera: Sendable, Equatable {
     /// Orbits by screen-space deltas in radians. Rotation is applied in the
     /// camera's own frame, which is what makes a drag feel attached to the
     /// molecule rather than to the world axes.
+    /// **RADIANS PER POINT OF DRAG.**
+    ///
+    /// `orbit` takes ANGLES, and the viewport's drag handler passed it raw
+    /// pixel deltas: one point of mouse movement was one radian, 57.3°, so
+    /// a 100-point drag was sixteen revolutions. Marc: *"the rotation speed
+    /// is far to fast and erratic."* Erratic as well as fast, because
+    /// composing quaternions of that size tumbles — the axis of each frame's
+    /// huge rotation bears no relation to the one before.
+    ///
+    /// 0.25° per point is the convention PyMOL, ChimeraX and Mol* all sit
+    /// near, and it makes a drag across a 1100 pt viewport a little under
+    /// three-quarters of a turn.
+    public static let radiansPerPoint: Float = 0.25 * .pi / 180
+
     public mutating func orbit(dx: Float, dy: Float) {
         let yaw = simd_quatf(angle: dx, axis: SIMD3(0, 1, 0))
         let pitch = simd_quatf(angle: dy, axis: simd_normalize(right))

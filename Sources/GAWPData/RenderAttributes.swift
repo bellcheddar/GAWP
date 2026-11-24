@@ -68,13 +68,45 @@ public extension Structure {
     /// for the sphere-based ones: spheres are full van der Waals, ball-and-stick
     /// is a fraction of it, and sticks ignore it entirely. One scalar covers all
     /// three without rebuilding the buffer.
+    /// **PyMOL'S NONBONDED SIZE FOR WATERS, 0.25 Å.**
+    ///
+    /// Marc: *"the waters are far too large, they should be inline with
+    /// pymol sizing."* They were drawn at FULL van der Waals — 1.52 Å for
+    /// oxygen — because `radiusScale` is one global number for every atom
+    /// in the structure, so an ordered water got whatever the protein's
+    /// style asked for. Six times too big, and on a 100-water structure the
+    /// solvent shell swamped the molecule.
+    ///
+    /// PyMOL's `nb_spheres_size` defaults to 0.25 Å and that is the number
+    /// a structural biologist's eye is calibrated to, so it is the default
+    /// here. Passing nil restores the old behaviour, which is what an
+    /// explicit `show water as spheres` must get: a user who asks for van
+    /// der Waals waters is asking for them on purpose.
+    public static let pymolNonbondedRadius: Float = 0.25
+
     func renderAttributes(visible: Selection? = nil,
-                          radiusScale: Float = 1.0) -> RenderAttributes {
+                          radiusScale: Float = 1.0,
+                          waterRadius: Float? = nil) -> RenderAttributes {
         var pr = [PositionRadius](); pr.reserveCapacity(atomCount)
+        // Which residues are water, resolved once rather than per atom.
+        // `HOH`, `DOD` (a neutron structure's heavy water) and `WAT` are the
+        // three spellings in the archive, and `ContextBar` already counts
+        // them this way — one definition, not two that can disagree.
+        var waterResidue = [Bool](repeating: false, count: residues.count)
+        if waterRadius != nil {
+            for (r, res) in residues.enumerated() {
+                waterResidue[r] = ["HOH", "DOD", "WAT"].contains(res.compID)
+            }
+        }
         for i in 0..<atomCount {
+            var radius = Element.radius(z: atoms.elementZ[i]) * radiusScale
+            if let w = waterRadius {
+                let r = Int(atoms.residueIndex[i])
+                if r >= 0, r < waterResidue.count, waterResidue[r] { radius = w }
+            }
             pr.append(PositionRadius(
                 x: atoms.x[i], y: atoms.y[i], z: atoms.z[i],
-                radius: Element.radius(z: atoms.elementZ[i]) * radiusScale))
+                radius: radius))
         }
         return RenderAttributes(
             positionRadius: pr,

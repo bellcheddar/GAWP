@@ -697,8 +697,33 @@ public enum SceneRenderer {
             notify("\(name)\(pad)\(key) — \(note)")
         }
 
+        // **WATERS AT PyMOL'S SIZE UNLESS THE SCRIPT ASKS OTHERWISE.**
+        //
+        // `sphereScale` is one number for the whole structure, so before
+        // this an ordered water was drawn at full van der Waals whenever
+        // anything was — 1.52 Å of oxygen, six times PyMOL's 0.25, and on a
+        // structure with a hundred waters the solvent swamped the molecule.
+        //
+        // A statement that NAMES water is left alone, because `show water as
+        // spheres` is a thing people mean. Checked by resolving each style's
+        // own selection rather than by looking for the word, so `show the
+        // solvent as spheres` counts too and a structure called "water-1"
+        // does not.
+        var waterRadius: Float? = Structure.pymolNonbondedRadius
+        for (key, _) in scene.styles {
+            guard let sel = atoms(of: key) else { continue }
+            let touchesWater = (0..<total).contains { i in
+                guard sel.contains(i) else { return false }
+                let r = Int(structure.atoms.residueIndex[i])
+                guard r >= 0, r < structure.residues.count else { return false }
+                return ["HOH", "DOD", "WAT"]
+                    .contains(structure.residues[r].compID)
+            }
+            if touchesWater { waterRadius = nil; break }
+        }
         let attrs = structure.renderAttributes(
-            radiusScale: drawsSpheres ? sphereScale : 0)
+            radiusScale: drawsSpheres ? sphereScale : 0,
+            waterRadius: waterRadius)
         guard attrs.atomCount > 0,
               let geometry = try? GPUGeometry(device: device,
                                               atomCount: attrs.atomCount)
