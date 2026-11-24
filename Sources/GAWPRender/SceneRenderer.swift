@@ -294,16 +294,6 @@ public enum SceneRenderer {
         // verb a user must say, and a viewer that showed nothing until told
         // would make `load` useless on its own.
         var visible = [Bool](repeating: true, count: total)
-        if let restrictTo {
-            for i in 0..<total where !restrictTo.contains(i) {
-                visible[i] = false
-            }
-        }
-        if let excluding {
-            for i in 0..<total where excluding.contains(i) {
-                visible[i] = false
-            }
-        }
         // A `hide` THAT FAILED IS THE WORST ONE TO DROP IN SILENCE.
         //
         // `hide the catalytic triad`, `hide the pocket` and `hide chain Z`
@@ -315,11 +305,53 @@ public enum SceneRenderer {
         // INTERFACE.md §0 lists that silence as PyMOL tell 7, and `hide` is
         // where it costs most: a reviewer sees waters in a binding-site
         // figure the author believed were gone.
-        for key in scene.inOrder(Dictionary(
-            uniqueKeysWithValues: scene.hidden.map { ($0, ()) })).map(\.key) {
+        // **DRIVEN BY THE SCRIPT'S OWN ORDER, so a later `show` undoes an
+        // earlier `hide`.**
+        //
+        // This iterated `scene.hidden`, a SET OF SELECTION TEXTS, and `show`
+        // removed only its own key — so two spellings of overlapping atoms
+        // never met. Measured on 1UBQ as the white fraction of the figure:
+        //
+        //     hide water       then show water as spheres     0.58  drawn
+        //     hide the protein then show the protein cartoon  0.76  drawn
+        //     hide atoms       then show the protein cartoon  1.00  NOTHING
+        //
+        // The first two worked only because the keys happened to match. The
+        // third is `hide everything; show cartoon, polymer` — the commonest
+        // idiom in PyMOL and the opening of GRAMMAR.md §12.1's migration
+        // example, which is why `PymolReader` DROPS `hide everything` and
+        // leaves waters in a figure whose script said to remove them.
+        //
+        // `scene.script` is the ordered record and is already the authority
+        // elsewhere in this function — `polymerStyle` is chosen by walking it
+        // in reverse for the last polymer `show`. Using it here makes hide
+        // and show last-one-wins PER ATOM, which is what both PyMOL and the
+        // reading of §5 give.
+        //
+        // My first two attempts used `assertionOrder`, which records a
+        // subject's FIRST mention — and `load` applies a default
+        // presentation that mentions `the protein` before any user
+        // statement, so a later `show the protein` kept the earlier number
+        // and lost to the hide. Both attempts compiled, ran, and restored
+        // nothing.
+        var hidReported = Set<String>()
+        for line in scene.script {
+            // Bindings are indented under their statement; only statements
+            // move visibility.
+            guard !line.hasPrefix(" "),
+                  let st = try? Canon.parse(line),
+                  st.verb == .hide || st.verb == .show,
+                  let key = st.object?.text else { continue }
+            if st.verb == .show {
+                guard let sel = atoms(of: key) else { continue }
+                for i in 0..<total where sel.contains(i) { visible[i] = true }
+                continue
+            }
             guard let sel = atoms(of: key) else {
-                notify("hide      \(key) HID NOTHING: "
-                       + (failure(of: key) ?? "selects nothing"))
+                if hidReported.insert(key).inserted {
+                    notify("hide      \(key) HID NOTHING: "
+                           + (failure(of: key) ?? "selects nothing"))
+                }
                 continue
             }
             // ONE LINE, WITH THE COUNT IN IT.
@@ -334,7 +366,9 @@ public enum SceneRenderer {
             // the user can judge it.
             let n = (0..<total).filter(sel.contains).count
             for i in 0..<total where sel.contains(i) { visible[i] = false }
-            notify("hide      \(key) → \(n) atoms")
+            if hidReported.insert(key).inserted {
+                notify("hide      \(key) → \(n) atoms")
+            }
         }
 
         // WHAT IS IN THE FIGURE, snapshot here and not read from `visible`
@@ -352,6 +386,31 @@ public enum SceneRenderer {
         // the camera still backs off far enough to cover them. Right here,
         // after the hides and before any style, is the only point at which
         // the array means what the camera needs it to mean.
+        // **`restrictTo` AND `excluding` ARE APPLIED LAST, BECAUSE THEY ARE
+        // NOT SCENE STATE.**
+        //
+        // They are how `TransparentFigure.compose` renders one selection
+        // over the rest: it builds the scene twice, once restricted to the
+        // transparent atoms and once excluding them. They were applied
+        // BEFORE the hides, which was harmless while `show` never touched
+        // visibility — and the moment it did, the script walk above
+        // cheerfully re-showed everything the restriction had just removed,
+        // and the transparent layer blended 0 pixels where it had blended
+        // 3879.
+        //
+        // `TransparentFigureTests` caught it on the first run. A parameter
+        // of the render pass has to outrank what the script asked for, or
+        // it is not a restriction.
+        if let restrictTo {
+            for i in 0..<total where !restrictTo.contains(i) {
+                visible[i] = false
+            }
+        }
+        if let excluding {
+            for i in 0..<total where excluding.contains(i) {
+                visible[i] = false
+            }
+        }
         let inFigure = visible
 
         /// Atoms a surface was built over, for framing.

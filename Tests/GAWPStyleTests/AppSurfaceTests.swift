@@ -1507,7 +1507,24 @@ struct ScriptDrivesRenderTests {
                 "nothing applies the scene state to the geometry")
         #expect(app.contains("SceneRenderer.build("),
                 "the app does not use the shared renderer")
-        #expect(src.contains("scene.hidden"), "hiding does not reach the render")
+        // **HIDING REACHES THE RENDER THROUGH THE SCRIPT NOW, not through
+        // `scene.hidden`.**
+        //
+        // This named the mechanism, and the mechanism was the defect:
+        // `hidden` is a set of SELECTION TEXTS, so `hide atoms` followed by
+        // `show the protein as cartoon` drew nothing — two spellings of
+        // overlapping atoms that never met. Visibility is applied by walking
+        // `scene.script` in order, which is already how `polymerStyle` is
+        // chosen a few hundred lines below.
+        //
+        // The property this test is for — that hiding reaches the render —
+        // is unchanged, so it is asserted against the new mechanism rather
+        // than deleted. `TransparentFigureTests` and `ParityCorpusTests`
+        // cover the behaviour; this covers the wiring.
+        #expect(src.contains("st.verb == .hide"),
+                "hiding does not reach the render")
+        #expect(src.contains("for line in scene.script"),
+                "the render no longer reads the script's order, so a show cannot undo a hide")
         #expect(src.contains("scene.colours"),
                 "colour does not reach the render")
         // Redrawn when the script grows, not only when a structure loads.
