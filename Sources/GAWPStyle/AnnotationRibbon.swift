@@ -27,6 +27,13 @@ import GAWPGrammar
 /// and the rest are declared rather than faked, because a track that renders
 /// empty is indistinguishable from a track with nothing to show.
 public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
+    /// **THE AUTHOR-NUMBERING RULER**, first so it reads as the axis of the
+    /// rows beneath it.
+    ///
+    /// Its own track rather than numbers drawn inside the sequence row,
+    /// which is where they went first: at 14 pt a row holds a letter OR a
+    /// number, and drawing both put "40" across the top of a tyrosine.
+    case ruler
     case sequence
     case secondary
     case domains
@@ -51,7 +58,7 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
     /// (`ANNOTATION.md` §1 layer ①) or needs an outside source.
     public var isIntrinsic: Bool {
         switch self {
-        case .sequence, .secondary, .observed, .asserted: true
+        case .ruler, .sequence, .secondary, .observed, .asserted: true
         case .domains, .motifs, .conservation, .variants: false
         }
     }
@@ -65,7 +72,7 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
         case .motifs: "a motif resolver (ANNOTATION.md §3)"
         case .conservation: "an alignment or a ConSurf run"
         case .variants: "a variant source"
-        case .sequence, .secondary, .observed, .asserted: nil
+        case .ruler, .sequence, .secondary, .observed, .asserted: nil
         }
     }
 }
@@ -129,8 +136,8 @@ public struct AnnotationRibbon: Sendable {
     public var columnCount: Int { columns.count }
 
     public init(columns: [RibbonColumn],
-                availableTracks: Set<RibbonTrack> = [.sequence, .secondary,
-                                                     .observed]) {
+                availableTracks: Set<RibbonTrack> = [.ruler, .sequence,
+                                                     .secondary, .observed]) {
         self.columns = columns
         self.availableTracks = availableTracks
     }
@@ -158,7 +165,11 @@ public struct AnnotationRibbon: Sendable {
                 authorNumber: r.authorNumber,
                 assertedAs: r.residueIndex.flatMap { asserted[$0] }))
         }
-        var tracks: Set<RibbonTrack> = [.sequence, .secondary, .observed]
+        // `.ruler` first: the author numbering is the axis the rows below
+        // it are read against, and §9.1 makes the author number the frame
+        // everything else cites.
+        var tracks: Set<RibbonTrack> = [.ruler, .sequence, .secondary,
+                                        .observed]
         if columns.contains(where: { $0.assertedAs != nil }) {
             tracks.insert(.asserted)
         }

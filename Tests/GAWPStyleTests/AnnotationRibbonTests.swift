@@ -161,7 +161,10 @@ struct AnnotationRibbonTests {
         }
         // The ribbon reports which tracks it actually has.
         let r = AnnotationRibbon.build(Self.chainWithGap())
-        #expect(r.availableTracks == [.sequence, .secondary, .observed])
+        // `.ruler` joined them on 2026-11-24: the author numbering is its
+        // own row, because at 14 pt a row holds a letter OR a number and
+        // drawing both put "40" across the top of a tyrosine.
+        #expect(r.availableTracks == [.ruler, .sequence, .secondary, .observed])
     }
 
     @Test("an out-of-range span is clamped rather than crashing")

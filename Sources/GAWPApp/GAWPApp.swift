@@ -6128,6 +6128,88 @@ struct RibbonView: View {
 
 /// One track, drawn column by column.
 struct TrackRow: View {
+
+    /// The author-numbering ruler along the top of the sequence row.
+    static func drawRuler(context: GraphicsContext, size: CGSize, w: CGFloat,
+                          ribbon: AnnotationRibbon, theme: Theme) {
+        // The label interval: every 10 residues when they fit, otherwise
+        // the next multiple of 10 that does. 26 pt is about the width of
+        // "1234" at 9 pt plus a gap.
+        var step = 10
+        while CGFloat(step) * w < 26, step < 1000 { step *= 10 }
+        let ink = swiftUIColour(theme.secondaryText)
+        for (i, column) in ribbon.columns.enumerated() {
+            guard let n = column.authorNumber else { continue }
+            guard n % step == 0 else {
+                // A tick at every fifth, with no label, so the eye can count
+                // between the numbers.
+                if n % max(step / 2, 1) == 0, w >= 4 {
+                    let x = CGFloat(i) * w + w / 2
+                    context.stroke(
+                        Path { $0.move(to: CGPoint(x: x, y: size.height - 3))
+                               $0.addLine(to: CGPoint(x: x, y: size.height)) },
+                        with: .color(ink.opacity(0.6)), lineWidth: 0.5)
+                }
+                continue
+            }
+            let x = CGFloat(i) * w + w / 2
+            context.draw(
+                Text("\(n)")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  design: .monospaced))
+                    .foregroundStyle(ink),
+                at: CGPoint(x: x, y: size.height / 2))
+        }
+    }
+
+    /// The letters and numbers, drawn over the colour band.
+    ///
+    /// Static and taking everything it needs, so the `Canvas` closure stays
+    /// small — this view's body is already the kind of expression the
+    /// type-checker gives up on.
+    static func drawGlyphs(context: GraphicsContext, size: CGSize, w: CGFloat,
+                           ribbon: AnnotationRibbon, track: RibbonTrack,
+                           theme: Theme) {
+        let size9 = CGFloat(TypeScale.size(.caption))
+        for (i, column) in ribbon.columns.enumerated() {
+            let x = CGFloat(i) * w + w / 2
+            switch track {
+            case .sequence:
+                // The cell is painted from the theme, so the theme's own
+                // text colour is the contrasting ink by construction. When
+                // the cell takes the residue's 3D colour — the next step for
+                // this panel — this has to become a luminance test, the same
+                // one the cartoon's selection highlight needs.
+                let ink = swiftUIColour(theme.text)
+                var text = Text(String(column.oneLetter))
+                    .font(.system(size: size9, design: .monospaced))
+                    .foregroundStyle(ink)
+                // A residue in SEQRES with no coordinates is not a residue
+                // you can measure. Dimmed rather than hidden, because it IS
+                // part of the construct and a reader counting residues needs
+                // to see it.
+                if !column.isObserved {
+                    text = text.foregroundStyle(ink.opacity(0.45))
+                }
+                context.draw(text, at: CGPoint(x: x, y: size.height / 2))
+            case .secondary:
+                // H and E as themselves; coil draws nothing, which is what
+                // a wiring diagram does.
+                guard let ss = column.secondary, ss != "C", ss != "-" else {
+                    continue
+                }
+                context.draw(
+                    Text(String(ss))
+                        .font(.system(size: size9, weight: .semibold,
+                                      design: .monospaced))
+                        .foregroundStyle(swiftUIColour(theme.text)),
+                    at: CGPoint(x: x, y: size.height / 2))
+            default:
+                continue
+            }
+        }
+    }
+
     let ribbon: AnnotationRibbon
     let track: RibbonTrack
     let theme: Theme
@@ -6146,6 +6228,40 @@ struct TrackRow: View {
                                   width: max(w, 0.5), height: size.height)
                 context.fill(Path(rect),
                              with: .color(colour(for: column)))
+            }
+            // **THE SEQUENCE, AS LETTERS.** Marc: "these panels need
+            // fleshing out with more annotation and actual sequences with
+            // numbering."
+            //
+            // `RibbonColumn` has carried `oneLetter`, `authorNumber`,
+            // `secondary` and `isObserved` since it was written. The view
+            // drew a coloured rectangle per residue and none of it — a row
+            // labelled "sequence" that showed no sequence, which is the
+            // defect this project keeps finding, in the one place a reader
+            // looks to check a figure.
+            //
+            // Drawn only when a cell is wide enough to hold a glyph, so a
+            // 2000-residue chain degrades to the colour band it was rather
+            // than to a smear of overlapping letters. 6 pt is where SF Mono
+            // at 9 pt stops colliding.
+            if w >= 6 {
+                Self.drawGlyphs(context: context, size: size, w: w,
+                                ribbon: ribbon, track: track, theme: theme)
+            }
+            // **AUTHOR NUMBERING, ON THE SEQUENCE ROW.**
+            //
+            // The author number is the frame §9.1 makes load-bearing: it is
+            // what a paper cites and what `residue 170 of chain E` means.
+            // Sequential position is not, and a panel that showed one while
+            // the grammar used the other would be a trap.
+            //
+            // Every tenth labelled, every fifth ticked, and only when there
+            // is room — the labels are drawn at whatever interval keeps them
+            // from colliding, so zooming out thins them rather than
+            // overprinting.
+            if track == .ruler {
+                Self.drawRuler(context: context, size: size, w: w,
+                               ribbon: ribbon, theme: theme)
             }
             // THE HOVER, drawn as an outline rather than a fill.
             //
@@ -6194,6 +6310,11 @@ struct TrackRow: View {
     /// about which residue is which — so an unobserved column keeps its place
     /// and shows its absence instead.
     private func colour(for column: RibbonColumn) -> Color {
+        // **THE RULER IS AN AXIS, NOT DATA.** It took the sequence row's
+        // fill when it was added, so the numbers were grey on the same
+        // saturated blue as the residues and could barely be read. A ruler
+        // that competes with the rows it measures is worse than none.
+        if track == .ruler { return .clear }
         guard column.isObserved else {
             return swiftUIColour(theme.chip)
         }
