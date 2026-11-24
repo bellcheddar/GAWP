@@ -1837,8 +1837,14 @@ struct ShellView: View {
         // An explicit path wins: a user who typed one means it, and silently
         // resolving it as an accession would open a DIFFERENT MOLECULE than
         // the one they named — the worst available failure for this app.
-        if name.contains("/") || name.hasSuffix(".cif")
-            || name.hasSuffix(".gawp") {
+        // EVERY READABLE EXTENSION, not `.cif` and `.gawp` alone -- the
+        // same hard-coded pair the open panel and the empty state used to
+        // carry, and the reason a dropped `.pdb` path was treated as an
+        // accession rather than as the file the user named.
+        let named = StructureFile.readableExtensions.contains {
+            name.lowercased().hasSuffix(".\($0)")
+        }
+        if name.contains("/") || named || name.hasSuffix(".gawp") {
             let direct = URL(fileURLWithPath: (name as NSString)
                 .expandingTildeInPath)
             if fm.fileExists(atPath: direct.path) { return direct }
@@ -1865,6 +1871,21 @@ struct ShellView: View {
             // which is exactly the kind of coincidence that hides a gap.
             // mmCIF first: where both exist, the text one is the one a user
             // can read beside the figure.
+            // **A NAME THAT ALREADY CARRIES ITS EXTENSION.**
+            //
+            // `load 1ubq.pdb` names a fixture the bundle ships, and this
+            // looked for `1ubq.pdb.cif`, `1ubq.pdb.pdb` and so on, found
+            // nothing, and fell through to the accession path -- while the
+            // statement was journalled as APPLIED, so the app reported
+            // `applied load 1ubq.pdb` with nothing loaded and no geometry.
+            // The CLI had the identical gap in its own locator.
+            if named {
+                for sub in ["fixtures/cif", "fixtures/pdb", "fixtures", ""] {
+                    let u = root.appendingPathComponent(sub)
+                        .appendingPathComponent(lower)
+                    if fm.fileExists(atPath: u.path) { return u }
+                }
+            }
             for sub in ["fixtures/cif", "fixtures/pdb", "fixtures", ""] {
                 for ext in StructureFile.readableExtensions {
                     let u = root.appendingPathComponent(sub)
@@ -2902,6 +2923,46 @@ struct ShellView: View {
                     note("`\(st.render())` REFUSED: `\(missing)` was never "
                          + "loaded, so there is nothing to \(st.verb.canonical). "
                          + "Loaded: \(structures.names.sorted().joined(separator: ", ")).")
+                    return
+                }
+            }
+
+            // **A `use` OF A STYLE SHEET THAT DOES NOT EXIST IS NOT
+            // RECORDED EITHER**, for the same reason and found the same way.
+            //
+            // The app journalled `use there` and reported it APPLIED, then
+            // said "No style sheet called there." underneath. The CLI
+            // refuses it before applying anything. Both were telling the
+            // user the truth; only the app's journal claimed a style had
+            // been applied, which is what a replay or an embedded script
+            // would carry forward.
+            //
+            // This stayed hidden because the CLI mislabelled its own
+            // refusals as `applied` too, so the parity harness saw two
+            // binaries agreeing. Fixing the CLI's label is what surfaced it.
+            // **AND `sharpen` WITH NO MAP LOADED.** Third instance of the
+            // same shape in one sweep: the app journalled it APPLIED and
+            // then explained underneath that it "changed nothing", while
+            // the CLI refuses it and names the remedy. Recording a sharpen
+            // that never ran puts it in the embedded script, where a replay
+            // would read as though the map had been sharpened.
+            if st.verb == .sharpen, volumeMap == nil {
+                note("`\(st.render())` NOT APPLIED — no map is loaded. "
+                     + "`load refine.mtz as the map` first "
+                     + "(SYMMETRY_MAPS.md §2.1).")
+                return
+            }
+            if st.verb == .use, let raw = st.object?.text {
+                let wanted = StyleSheetStore.nameOf(raw)
+                let sheet = StyleSheetStore.find(
+                    wanted, bundle: Bundle.main.resourceURL)
+                let usable = sheet.flatMap { sh in
+                    (try? sh.validate(verbOf: { l in
+                        (try? Canon.parse(l))?.verb.rawValue
+                    })) != nil ? sh : nil
+                }
+                if usable == nil {
+                    note("No style sheet called \(wanted).")
                     return
                 }
             }

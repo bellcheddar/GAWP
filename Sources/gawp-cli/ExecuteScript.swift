@@ -64,6 +64,14 @@ func frozenSubject(_ s: Statement) -> String {
 /// Tolerant of the article and of case, because `wild type`, `the mutant` and
 /// `1UBQ` are all how a user refers to the same things in one script — and a
 /// name that works in `load … as X` must work in `align … to X`.
+///
+/// **THAT SENTENCE WAS TRUE OF THIS BINARY ONLY.** `StructureSet` did an
+/// exact match, so the app answered "both must be loaded first" about two
+/// structures it had just loaded, while the CLI resolved them here and
+/// carried on. The rule now lives on `StructureSet`, which both binaries
+/// share; this stays because the CLI holds its members in a plain
+/// dictionary rather than a `StructureSet`, and it applies the SAME three
+/// cases in the same order.
 func member(_ name: String, in members: [String: Structure]) -> Structure? {
     let n = name.lowercased()
     if let m = members[n] { return m }
@@ -128,6 +136,31 @@ func executeScript(_ script: Script, to outPath: String,
         // `SceneState`, which journals every applied line and has no
         // mutation counter of its own.
         let linesBefore = scene.script.count
+
+        // **DID THIS STATEMENT SPEAK?**
+        //
+        // The report had two outcomes, `applied` and `silent`, for a format
+        // that defines four. So a statement the CLI REFUSED OUT LOUD was
+        // scored by whether the scene happened to change, and the parity
+        // harness -- the instrument whose whole job is comparing the two
+        // binaries -- misreported its own:
+        //
+        //     align the mutant to wild type   silent,  having said
+        //                                     "the mutant was never loaded"
+        //     compare the mutant to wild type applied, having said
+        //                                     "NOT RUN — needs two structures"
+        //
+        // Both were right in what they PRINTED; the app said the same
+        // things and scored them `said`. The divergence was the label, and
+        // a mislabelling instrument is worse than a missing one: it raises
+        // divergences that are not there, and can hide the ones that are.
+        // Set ONLY on a path that refused the statement out loud. The
+        // statement may already have been journalled into the scene by the
+        // catch-all `scene.apply` further down -- it runs before the switch
+        // that discovers a compare cannot run -- so `applied` is the
+        // JOURNAL'S view and this is what actually happened. The refusal
+        // wins, which is why it is tested below before `applied`.
+        var refusedAloud = false
         defer {
             if reportParity {
                 let applied = scene.script.count > linesBefore
@@ -143,7 +176,8 @@ func executeScript(_ script: Script, to outPath: String,
                     }
                 }
                 print(ScriptReport.Line(
-                    outcome: applied ? .applied : .silent,
+                    outcome: refusedAloud ? .said
+                        : (applied ? .applied : .silent),
                     statement: statement.render(),
                     atoms: atoms).rendered)
             }
@@ -155,6 +189,7 @@ func executeScript(_ script: Script, to outPath: String,
             let name = statement.object?.text ?? ""
             guard let url = locateStructure(name) else {
                 print("load      \(name) NOT FOUND", to: &stdErr)
+                refusedAloud = true
                 continue
             }
             // A MAP IS NOT A COORDINATE FILE.
@@ -370,6 +405,7 @@ func executeScript(_ script: Script, to outPath: String,
                 print("align     \(mobileName) to \(refName): "
                       + "\(members[mobileName] == nil ? mobileName : refName)"
                       + " was never loaded", to: &stdErr)
+                refusedAloud = true
                 continue
             }
             do {
@@ -568,6 +604,7 @@ func executeScript(_ script: Script, to outPath: String,
             guard let sheet = found else {
                 print("use       \(raw) NOT FOUND — no style sheet called "
                       + "'\(wanted)' in styles/ or the bundle", to: &stdErr)
+                refusedAloud = true
                 break
             }
             do {
@@ -576,6 +613,7 @@ func executeScript(_ script: Script, to outPath: String,
                 })
             } catch {
                 print("use       \(raw) REFUSED — \(error)", to: &stdErr)
+                refusedAloud = true
                 break
             }
             print("use       \(sheet.provenanceLine)")
@@ -622,6 +660,7 @@ func executeScript(_ script: Script, to outPath: String,
                 } catch {
                     print("compare   \(statement.render()) NOT RUN — "
                           + "\(error)", to: &stdErr)
+                    refusedAloud = true
                 }
             } else {
                 let loadedNames = memberOrder.joined(separator: ", ")
@@ -629,6 +668,7 @@ func executeScript(_ script: Script, to outPath: String,
                       + "structures this script loaded. Loaded: "
                       + "\(loadedNames.isEmpty ? "none" : loadedNames). "
                       + "`load 1ubi as the mutant` names one.", to: &stdErr)
+                refusedAloud = true
             }
         case .compute:
             // THE DISPATCH IS IN `ComputeDispatch`, SHARED WITH THE APP.
@@ -668,10 +708,12 @@ func executeScript(_ script: Script, to outPath: String,
                       + ".ccp4/.mrc file is already a map, with no "
                       + "amplitudes left to scale. Sharpening needs the "
                       + "reflections: load the .mtz instead.", to: &stdErr)
+                refusedAloud = true
             } else {
                 print("sharpen   \(statement.render()) NOT APPLIED — no map "
                       + "is loaded. `load refine.mtz as the map` first "
                       + "(SYMMETRY_MAPS.md §2.1).", to: &stdErr)
+                refusedAloud = true
             }
         case .slice:
             // DRAWN NOW, so only the no-map case refuses. The refusal that
@@ -714,11 +756,13 @@ func executeScript(_ script: Script, to outPath: String,
                 print("unalign   \(statement.render()) NOT APPLIED — nothing "
                       + "in this script is aligned, so there is nothing to "
                       + "undo. `align X to Y` first.", to: &stdErr)
+                refusedAloud = true
             } else {
                 let names = alignments.keys.sorted().joined(separator: ", ")
                 print("unalign   \(statement.render()) NOT APPLIED — `\(who)` "
                       + "is not aligned. Aligned in this script: \(names)",
                       to: &stdErr)
+                refusedAloud = true
             }
         default:
             break
@@ -1745,6 +1789,26 @@ func locateStructure(_ name: String) -> URL? {
         }
     }
     let root = URL(fileURLWithPath: fm.currentDirectoryPath)
+
+    // **A BARE FILENAME THAT ALREADY CARRIES ITS EXTENSION.**
+    //
+    // `load 1ubq.pdb` took the path branch above, found no such file in the
+    // working directory, and fell through to the loop below -- which appends
+    // an extension, so it looked for `fixtures/cif/1ubq.pdb.cif` and
+    // `fixtures/pdb/1ubq.pdb.pdb` and found neither. The APP resolves the
+    // same name from its bundle, so the two binaries disagreed about a
+    // script line that names a shipped fixture.
+    //
+    // Tried before the extension loop, because a name that already says what
+    // it is should not have a second extension guessed onto it.
+    if readable.contains(where: { lower.hasSuffix(".\($0)") }) {
+        for sub in ["fixtures/cif", "fixtures/pdb", "fixtures", "fixtures/maps"] {
+            let u = root.appendingPathComponent(sub)
+                .appendingPathComponent(lower)
+            if fm.fileExists(atPath: u.path) { return u }
+        }
+    }
+
     for sub in ["fixtures/cif", "fixtures/pdb", "fixtures"] {
         // EVERY READABLE EXTENSION, not just `.cif`. `1ubq.bcif` sat in
         // `fixtures/cif` unreachable by name because this only ever tried one.

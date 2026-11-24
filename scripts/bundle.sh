@@ -187,6 +187,18 @@ if [ ! -d fixtures/cif ]; then
   exit 1
 fi
 cp -R fixtures/cif "$APP/Contents/Resources/fixtures/"
+# **AND THE PDB FIXTURE**, loudly, for the same reason.
+#
+# The app gained a legacy-PDB reader and shipped no PDB file, so the one
+# format a crystallographer is likeliest to have on disk had nothing in the
+# bundle to demonstrate it -- and the parity corpus for PDB could not run at
+# all, because the sandboxed app may read only its own container and the
+# fixture lived in the checkout.
+if [ ! -d fixtures/pdb ]; then
+  echo "error: fixtures/pdb is missing; the app reads legacy PDB and ships an example" >&2
+  exit 1
+fi
+cp -R fixtures/pdb "$APP/Contents/Resources/fixtures/"
 shipped=$(ls "$APP/Contents/Resources/fixtures/cif" | wc -l | tr -d ' ')
 if [ "$shipped" -lt 1 ]; then
   echo "error: no reference structures reached the bundle" >&2

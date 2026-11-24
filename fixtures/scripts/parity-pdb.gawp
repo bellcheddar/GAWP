@@ -1,4 +1,20 @@
-load "fixtures/pdb/1ubq.pdb" as wt
+# **LEGACY PDB THROUGH BOTH BINARIES.**
+#
+# The reader was added, wired into the dispatch, the open panel, the
+# Info.plist, the empty state and the support page -- and compared in neither
+# binary against the other. This corpus is what makes "fully supported
+# throughout" mean the app and the CLI, not the CLI alone.
+#
+# IT LOADS BY BUNDLE NAME, not by a path into the checkout. The first version
+# of this file said `load "fixtures/pdb/1ubq.pdb"`, which the CLI reads and
+# the SANDBOXED APP CANNOT: it may read only its own container, so the app
+# reported no geometry at all and the harness said "only one binary reported
+# its geometry". The fixture now ships in the bundle, which is also what a
+# user needs if the app is to demonstrate the format it claims.
+load 1ubq.pdb
 show the protein as cartoon
 colour the protein by chain
 hide water
+show the ligand as spheres
+label the protein
+measure the radius of gyration of the protein

@@ -1691,9 +1691,21 @@ echo "── parity ──"
 # the report carries; the two-structure ones compare what both binaries agree
 # on by construction -- the atoms in the figure and the ribbon drawn -- for
 # the reason given in `ScriptReport.divergences`.
-./scripts/parity.sh fixtures/scripts/parity.gawp
-./scripts/parity.sh fixtures/scripts/parity-multi.gawp
-./scripts/parity.sh fixtures/scripts/parity-spec122.gawp
+#
+# **EVERY CORPUS IN THE DIRECTORY, FOUND RATHER THAN LISTED.**
+#
+# This named three files while `fixtures/scripts/` held five.
+# `parity-wide.gawp` -- the sweep of every statement the specs use, written
+# precisely because the narrow corpus only holds what has already diverged --
+# and `parity-pdb.gawp` were never run by anything. The wide one had FOUR
+# real divergences waiting in it, and the PDB one could not run at all.
+#
+# A list in a different file from the files it lists is a list that goes
+# stale silently. The loop cannot.
+for corpus in fixtures/scripts/parity*.gawp; do
+  echo "  corpus  $(basename "$corpus")"
+  ./scripts/parity.sh "$corpus"
+done
 
 echo "── phase 1-3 and phase 4, together ──"
 ./scripts/phase123-audit.sh > /tmp/gawp-ci-audit123.log 2>&1 &

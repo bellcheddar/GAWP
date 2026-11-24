@@ -31,7 +31,51 @@ public struct StructureSet: Sendable {
     }
 
     public var names: [String] { displayNames.values.sorted() }
-    public func structure(_ name: String) -> PlacedStructure? { members[name.lowercased()] }
+
+    /// Looks a member up by the name a script used for it.
+    ///
+    /// **TOLERANT OF THE ARTICLE AND OF CASE**, because `wild type`, `the
+    /// mutant` and `1UBQ` are all how one script refers to its structures,
+    /// and A NAME THAT WORKS IN `load … as X` MUST WORK IN `align … to X`.
+    ///
+    /// That sentence was already written, in `gawp-cli/ExecuteScript.swift`,
+    /// above a private `member(_:in:)` doing exactly this — in a file no
+    /// other target can import. So the CLI resolved `the mutant` to the
+    /// member named `mutant` and the app did not, and this script
+    ///
+    ///     load 1ubq
+    ///     call that wild type
+    ///     load 1ubq as mutant
+    ///     align the mutant to wild type by their CA atoms
+    ///     compare the mutant to wild type by RMSD
+    ///
+    /// answered, in the app only, "both must be loaded first" — about two
+    /// structures it had just finished loading, and said so, two lines
+    /// earlier, in its own report.
+    ///
+    /// The rule lives here now, with the collection it is a rule about, so
+    /// both binaries get it from one place.
+    public func structure(_ name: String) -> PlacedStructure? {
+        let n = name.lowercased()
+        if let m = members[n] { return m }
+        if n.hasPrefix("the "), let m = members[String(n.dropFirst(4))] {
+            return m
+        }
+        return members["the " + n]
+    }
+
+    /// The key `structure(_:)` matched, for callers that must then address
+    /// the member by name — `align`, `record` and `unalign` all key on it,
+    /// and would otherwise re-derive the rule and get it subtly different.
+    public func canonicalName(_ name: String) -> String? {
+        let n = name.lowercased()
+        if members[n] != nil { return n }
+        if n.hasPrefix("the "), members[String(n.dropFirst(4))] != nil {
+            return String(n.dropFirst(4))
+        }
+        if members["the " + n] != nil { return "the " + n }
+        return nil
+    }
     public func displayName(_ name: String) -> String {
         displayNames[name.lowercased()] ?? name
     }
@@ -48,8 +92,12 @@ public struct StructureSet: Sendable {
     public mutating func align(_ mobile: String, to reference: String,
                                by selector: AtomSelector = .caAtoms,
                                frozen: String = Aligner.today()) throws -> Alignment {
-        guard let m = structure(mobile) else { throw CompareError.noSuchStructure(mobile) }
-        guard let r = structure(reference) else {
+        guard let m = structure(mobile),
+              let mobile = canonicalName(mobile) else {
+            throw CompareError.noSuchStructure(mobile)
+        }
+        guard let r = structure(reference),
+              let reference = canonicalName(reference) else {
             throw CompareError.noSuchStructure(reference)
         }
         let a = try Aligner.align(mobile: m.structure, named: displayName(mobile),
@@ -59,8 +107,12 @@ public struct StructureSet: Sendable {
         return a
     }
 
+    /// EVERY KEYED OPERATION RESOLVES THE SAME WAY. `unalign` keyed on the
+    /// raw lowercased name while `structure(_:)` tolerated the article, so
+    /// `unalign the mutant` found nothing to undo for a member it could
+    /// perfectly well look up — the same split, one method along.
     public mutating func unalign(_ name: String) {
-        let k = name.lowercased()
+        let k = canonicalName(name) ?? name.lowercased()
         members[k]?.unalign()
         for key in alignments.keys where key.hasPrefix("\(k)|") {
             alignments.removeValue(forKey: key)
@@ -72,7 +124,8 @@ public struct StructureSet: Sendable {
     /// transform must be inverted to bring `a` into `b`'s frame.
     public func relation(_ a: String, _ b: String)
         -> (alignment: Alignment, inverted: Bool)? {
-        let ka = a.lowercased(), kb = b.lowercased()
+        let ka = canonicalName(a) ?? a.lowercased()
+        let kb = canonicalName(b) ?? b.lowercased()
         if let al = alignments["\(ka)|\(kb)"] { return (al, false) }
         if let al = alignments["\(kb)|\(ka)"] { return (al, true) }
         return nil
