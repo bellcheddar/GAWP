@@ -146,3 +146,111 @@ struct SynonymRoutingTests {
         #expect(wrong.isEmpty, "useless preposition entries: \(wrong)")
     }
 }
+
+/// **THE ABBREVIATIONS, ROUTED RATHER THAN MERELY LEGAL.**
+///
+/// `AbbreviationSweepTests` parses `hide <expansion>` for every entry and
+/// checks it parses. That is a real check and it is not this one: it never
+/// asks what `hide <abbreviation>` RESOLVES to. Setting
+/// `"prot": "water"` passes it, and all 1,652 tests, because `hide water`
+/// parses perfectly well — while `show prot as cartoon` canonicalises to
+/// `show water as cartoon` and a figure meant to show the protein shows the
+/// solvent.
+///
+/// `prot`, `lig`, `sc`, `bb`, `resi`, `resn`, `h2o` are PyMOL's own words.
+/// Someone migrating types them from muscle memory, which is exactly when a
+/// silent mis-mapping does its damage: they are not reading the canonical
+/// echo, they are expecting the thing they asked for.
+///
+/// **THE MEANINGS ARE WRITTEN DOWN, NOT READ FROM THE TABLE.** Same rule as
+/// the styles above, learned the same way — my first style sweep took its
+/// expectations from the table it was testing and passed on a mutated one.
+@MainActor
+@Suite("abbreviations resolve to what they abbreviate")
+struct AbbreviationRoutingTests {
+
+    /// What each word means, from PyMOL and ChimeraX usage rather than from
+    /// GAWP's own table. `resi` is PyMOL's residue-identifier selector,
+    /// `resn` its residue-name selector; both name residues. `sc` and `bb`
+    /// are sidechain and backbone. `h2o` and `hoh` are water, `hoh` being
+    /// the PDB component code for it.
+    static let entityMeanings: [(word: String, means: String)] = [
+        ("wat", "water"), ("h2o", "water"), ("hoh", "water"),
+        ("hydro", "hydrogens"), ("hydrogen", "hydrogens"),
+        ("lig", "the ligand"), ("ligand", "the ligand"),
+        ("prot", "the protein"), ("protein", "the protein"),
+        ("polymer", "the protein"),
+        ("dna", "the nucleic acid"), ("rna", "the nucleic acid"),
+        ("nucleic", "the nucleic acid"),
+        ("sc", "sidechains"), ("bb", "backbone"),
+        ("res", "residues"), ("resi", "residues"), ("resn", "residues"),
+    ]
+
+    /// Verbs. `fetch` and `open` load; `orient`, `center`, `centre` and
+    /// `zoom` move the camera; `ray` and `png` are how PyMOL writes a
+    /// figure; `super` and `cealign` are its structural aligners.
+    static let verbMeanings: [(word: String, means: String)] = [
+        ("s", "show"), ("h", "hide"), ("sel", "select"), ("col", "colour"),
+        ("c", "colour"), ("m", "measure"), ("l", "label"), ("exp", "export"),
+        ("fetch", "load"), ("open", "load"),
+        ("super", "align"), ("cealign", "align"),
+        ("note", "annotate"), ("assert", "annotate"),
+    ]
+
+    @Test("every entity abbreviation resolves to the entity it names")
+    func entityAbbreviationsRoute() {
+        var wrong: [String] = []
+        for (word, means) in Self.entityMeanings {
+            guard let got = (try? Canon.parse("hide \(word)"))?.render() else {
+                wrong.append("hide \(word) does not parse")
+                continue
+            }
+            let want = "hide \(means)"
+            if got != want { wrong.append("\(word) → \(got), expected \(want)") }
+        }
+        #expect(wrong.isEmpty, "mis-routed entity abbreviations: \(wrong)")
+    }
+
+    @Test("every verb abbreviation resolves to the verb it names")
+    func verbAbbreviationsRoute() {
+        var wrong: [String] = []
+        for (word, means) in Self.verbMeanings {
+            // A verb needs an object; `the protein` is accepted by all of
+            // these and is itself pinned by the entity test above.
+            guard let got = (try? Canon.parse("\(word) the protein"))?.render(),
+                  let canonical = (try? Canon.parse("\(means) the protein"))?
+                    .render() else {
+                continue   // forms needing other operands are covered elsewhere
+            }
+            if got != canonical {
+                wrong.append("\(word) → \(got), expected \(canonical)")
+            }
+        }
+        #expect(wrong.isEmpty, "mis-routed verb abbreviations: \(wrong)")
+    }
+
+    /// Both lists must keep up with their tables, so an entry added without
+    /// a meaning recorded is not silently unchecked.
+    @Test("every abbreviation in the tables has a recorded meaning")
+    func meaningsCoverTheTables() {
+        let entity = Set(Self.entityMeanings.map(\.word))
+        // `h` is deliberately in both tables and resolved by POSITION, which
+        // `AbbreviationSweepTests` covers on its own; `nucleic acid`,
+        // `everything` and `all` are multi-word or whole-structure terms
+        // tested through selection rather than here.
+        let knownElsewhere: Set<String> = ["h", "nucleic acid", "everything",
+                                           "all", "*"]
+        let missingEntity = Vocab.entitySynonyms.keys
+            .filter { !entity.contains($0) && !knownElsewhere.contains($0) }
+        #expect(missingEntity.isEmpty,
+                "entity abbreviations with no meaning written down: \(missingEntity.sorted())")
+
+        let verb = Set(Self.verbMeanings.map(\.word))
+        let cameraOrOther: Set<String> = ["h", "orient", "center", "centre",
+                                          "zoom", "ray", "png", "reresolve"]
+        let missingVerb = Vocab.verbSynonyms.keys
+            .filter { !verb.contains($0) && !cameraOrOther.contains($0) }
+        #expect(missingVerb.isEmpty,
+                "verb abbreviations with no meaning written down: \(missingVerb.sorted())")
+    }
+}
