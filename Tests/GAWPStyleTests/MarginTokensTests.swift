@@ -236,9 +236,16 @@ struct MarginTokensTests {
         // should fail here.
         #expect(view.contains(".glassEffect("),
                 "the margin no longer uses glass, which is what macOS 26 was raised for")
-        // And the snapshot still falls back, because `ImageRenderer` cannot
-        // draw glass and leaves a placeholder where the column should be.
-        #expect(view.contains("snapshot ? .clear : .regular"),
-                "the snapshot no longer falls back, so store screenshots will show a placeholder")
+        // **THIS ASSERTED `.clear` GLASS, WHICH WAS THE BUG.**
+        //
+        // Written this morning on the belief that `.clear` was a safe
+        // fallback for a rasterised pass. It is not: `.glassEffect` loses
+        // everything INSIDE it when `ImageRenderer` draws a store shot, so
+        // the column rendered its background and none of its text, and this
+        // test guarded the defect in place. The margin must apply no glass
+        // at all while a snapshot is drawn; `GlassSurfaceTests` asserts the
+        // mechanism, and this asserts that a fallback still exists.
+        #expect(view.contains("glass: !snapshot"),
+                "the snapshot no longer falls back, so store screenshots lose the margin")
     }
 }

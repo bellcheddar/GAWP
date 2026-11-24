@@ -245,6 +245,14 @@ struct GAWPApp: App {
             size = parsed
         }
         if wantsStore {
+            // **THE MARGIN SHOWS THE SCRIPT THAT MADE THE FIGURE.**
+            //
+            // `storeFigure` renders from `storeShotScript`, so feeding the
+            // margin the user's `--script` put two different scripts in one
+            // image: the column read "show the protein as cartoon in light
+            // grey" beside a figure coloured by rainbow. A screenshot whose
+            // words contradict its picture is worse than one with no words.
+            GAWPApp.snapshotScript = Self.storeShotScript
             // THE FIGURE FIRST, because the chrome render reads the static.
             // A failure here is reported and NOT papered over: a store
             // screenshot with a placeholder in it is exactly what this flag

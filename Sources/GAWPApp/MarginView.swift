@@ -101,13 +101,13 @@ struct MarginView: View {
         // commit; `.glassEffect` is the system's own material, and §7.1 asks
         // for exactly its behaviour — "translucent inspectors that sample
         // what sits behind them".
-        .background {
-            if snapshot {
-                Rectangle().fill(.ultraThinMaterial)
-            }
-        }
-        .glassEffect(snapshot ? .clear : .regular,
-                     in: .rect(cornerRadius: 0))
+        // **NO `glassEffect` AT ALL IN A SNAPSHOT.** `.clear` was not
+        // enough: under `--storeshot` the column's content vanished —
+        // the background drew, the text did not, and a hardcoded
+        // three-line script vanished the same way, so it was never the
+        // data. `Text` renders elsewhere in the same image (the context
+        // bar's menu labels), so it is this wrapper.
+        .modifier(MarginSurface(theme: theme, glass: !snapshot))
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(swiftUIColour(theme.border))
@@ -211,5 +211,21 @@ private struct MarginLine: View {
                                   weight: .medium)
         }
         return out
+    }
+}
+
+/// The column's background: real glass on screen, a flat fill while
+/// `ImageRenderer` rasterises. Applying `.glassEffect` at all during a
+/// store render loses everything inside it.
+private struct MarginSurface: ViewModifier {
+    let theme: Theme
+    let glass: Bool
+
+    func body(content: Content) -> some View {
+        if glass {
+            content.glassEffect(.regular, in: .rect(cornerRadius: 0))
+        } else {
+            content.background(swiftUIColour(theme.glass))
+        }
     }
 }

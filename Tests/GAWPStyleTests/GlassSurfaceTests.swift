@@ -46,6 +46,40 @@ struct GlassSurfaceTests {
                 "the fallback is gone, so a store screenshot shows placeholders")
     }
 
+    /// **`glassEffect` LOSES EVERYTHING INSIDE IT WHEN `ImageRenderer`
+    /// RASTERISES A STORE SHOT.** Not just the material — the content.
+    ///
+    /// The margin carried `.glassEffect(snapshot ? .clear : .regular, …)`,
+    /// which seemed careful and was not: under `--storeshot` the column
+    /// drew its background and not one line of text. A hardcoded
+    /// three-line script vanished the same way, so it was never the data,
+    /// and `Text` rendered elsewhere in the same image, so it was not
+    /// `Text`. `.clear` is not enough; the modifier must not be applied at
+    /// all.
+    ///
+    /// This is the severe kind of regression: nothing fails, no test goes
+    /// red, and the App Store screenshots quietly lose the feature the
+    /// build exists to show.
+    @Test("the margin applies no glass at all while a snapshot is drawn")
+    func marginDropsGlassEntirely() throws {
+        let view = try Self.code("Sources/GAWPApp/MarginView.swift")
+        #expect(!view.contains("snapshot ? .clear"),
+                "the margin is back to `.clear` glass in snapshots, which loses its own text")
+        #expect(view.contains("glass: !snapshot"),
+                "the margin no longer chooses between glass and a flat fill by whether it is being rasterised")
+    }
+
+    /// A store screenshot whose words contradict its picture is worse than
+    /// one with no words. `storeFigure` renders `storeShotScript`, so that
+    /// is what the margin beside it must show — not whatever `--script` the
+    /// invocation happened to carry.
+    @Test("a store shot's margin shows the script that made its figure")
+    func storeMarginMatchesFigure() throws {
+        let app = try Self.code("Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("GAWPApp.snapshotScript = Self.storeShotScript"),
+                "the store shot's margin shows some other script than the one its figure was built from")
+    }
+
     /// And the flag is actually SET, or every surface falls back always and
     /// nobody ever sees glass.
     @Test("the snapshot flag is set by the snapshot paths")
