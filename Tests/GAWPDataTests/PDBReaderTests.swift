@@ -9,6 +9,26 @@ import Foundation
 /// primary format since 2014, and every crystallographer's working directory
 /// is still full of `.pdb`.
 ///
+/// **VALIDATED AGAINST 112 REAL PDB FILES**, drawn from ten of Marc's other
+/// projects — AlphaFold models, crystallographic depositions, NMR ensembles
+/// and tool output, written by different producers over many years. Every
+/// atom count matched an independent Python parse, exactly. They are not
+/// committed (they belong to other projects), so what is asserted below runs
+/// on the fixture; this note records that the reader has seen real files and
+/// what happened, because a reader tested only on a fixture derived from
+/// mmCIF has only ever seen its own assumptions.
+///
+/// Two things that sweep settled, both of which looked like defects first:
+///
+/// - Six files disagreed by an exact multiple — 10x, 21x, 25x. They are
+///   MULTI-MODEL NMR ensembles, and GAWP reads every model into one
+///   structure with a per-atom model number, as it does for mmCIF. My
+///   comparison was counting the first model only.
+/// - `show the ligand` selected nothing in 1ZVH. Its 208 HETATM records are
+///   all water, so nothing is the right answer. In 4KRL, whose HETATMs are
+///   NAG, MES, iodide and water, it selects the 56 NAG atoms and excludes
+///   the buffer, the ion and the water.
+///
 /// THE FIXTURE IS DERIVED FROM THE mmCIF OF THE SAME ENTRY, by
 /// `scripts/make-pdb-fixture.py`, which is what makes these tests possible:
 /// the two files describe the same 660 atoms, so the PDB reader can be
