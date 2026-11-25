@@ -50,8 +50,40 @@ refused here instead of there.
 | **Copyright** | `2026 Marc Deller` |
 | **Platform** | macOS only |
 | **Minimum macOS** | 14.0 |
-| **Version** | `1.2`, matching the Claude build numbering; the package on disk is `1.2 (1)` as of 2026-11-22. It is also the default in `bundle.sh` and `appstore.sh`, so a plain build agrees |
-| **Build** | set with `GAWP_BUILD_NUMBER`, start at `1` and never reuse |
+| **Version** | **Derived from the build number** since 2026-11-25: build 34 is `1.34`, build 35 is `1.35`. `scripts/version.sh` computes it and every script that stamps a build sources that, so the two cannot disagree |
+| **Build** | set with `GAWP_BUILD_NUMBER`, never reused and **never reset** — a reset would move the marketing version backwards and the upload would be refused |
+| **Major release** | `GAWP_MAJOR=2` gives `2.<build>`, which is still increasing because 2 > 1 whatever the builds are. There is no `1.5` once `1.34` has shipped: App Store Connect compares components as integers, so 1.5 < 1.34 |
+
+### Why the build number is the version, from 2026-11-25
+
+Marc: *"let's incorporate the build number into the version number, for
+example this one will be 1.34. Does that work and make sense?"*
+
+It works. App Store Connect compares `CFBundleShortVersionString` component
+by component as INTEGERS, so `1.34 > 1.4` (34 > 4) and the scheme starts
+from the current `1.4` with no regression and no gap.
+
+It makes sense because the number that actually identifies a build was the
+one nobody could read. `1.4` named builds 31, 32 and 33 at once, so the
+question a tester asks — "which build is this?" — needed a second number
+that only appeared in TestFlight's own listing. One number now answers it.
+
+**Three consequences, because this is a one-way door:**
+
+1. **The build counter may never reset.** A reset moves the marketing
+   version backwards and the upload is refused.
+2. **There is no `1.5`.** A fifth feature release cannot be numbered 1.5
+   once 1.34 has shipped. A major release is `GAWP_MAJOR=2`.
+3. **Release notes are per BUILD.** Apple's "What's New" is per version, and
+   every build is now its own version. `resources/appstore/release-notes.txt`
+   is hand-written; `build-notes.txt` — the TestFlight "What to Test" — is
+   generated from the commit log and already per build, which is the half
+   that automates.
+
+`scripts/version.sh` is the one place that decides, and it REFUSES a
+`GAWP_VERSION` that disagrees with the build number rather than letting the
+two drift. `scripts/ci.sh`'s versions stage runs that refusal, so the guard
+is one that has fired.
 
 On the name: `GAWP` is four characters and quite likely taken. The longer form
 also says what the app is, which matters because nobody searches for a

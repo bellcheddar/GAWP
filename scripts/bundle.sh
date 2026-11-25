@@ -30,25 +30,12 @@ CONFIG="${1:-release}"
 # from a CI variable that failed to interpolate would silently build build 1
 # and the guard below could never see it. Unset means "the default"; empty
 # means "something upstream went wrong", and those are different answers.
-VERSION="${GAWP_VERSION-1.4}"
-BUILD_NUMBER="${GAWP_BUILD_NUMBER-1}"
-
-# A build number that is not a positive integer is rejected by App Store
-# Connect, not by this script, so it is caught here instead: `1.0`, `01` and an
-# empty string all pass a naive check and fail the upload.
-case "$BUILD_NUMBER" in
-  ''|*[!0-9]*) echo "GAWP_BUILD_NUMBER must be a positive integer, got '$BUILD_NUMBER'" >&2; exit 1 ;;
-  0*)          echo "GAWP_BUILD_NUMBER must not have a leading zero, got '$BUILD_NUMBER'" >&2; exit 1 ;;
-esac
-
-# A marketing version must be one to three dot-separated integers. App Store
-# Connect rejects anything else, including the four-component `1.0.0.0` that
-# looks reasonable and the empty string that a mis-set variable produces.
-case "$VERSION" in
-  ''|*[!0-9.]*) echo "GAWP_VERSION must be digits and dots, got '$VERSION'" >&2; exit 1 ;;
-  *.*.*.*)      echo "GAWP_VERSION takes at most three components, got '$VERSION'" >&2; exit 1 ;;
-  .*|*.|*..*)   echo "GAWP_VERSION has an empty component, got '$VERSION'" >&2; exit 1 ;;
-esac
+# **ONE PLACE DECIDES BOTH NUMBERS.** `version.sh` derives the marketing
+# version from the build number — Marc's decision of 2026-11-25, "let's
+# incorporate the build number into the version number, for example this one
+# will be 1.34" — and carries the validation that used to be duplicated here
+# and in `appstore.sh`. Two copies of a guard is one copy that gets fixed.
+. "$(dirname "$0")/version.sh"
 swift build -c "$CONFIG" --product GAWPApp
 BIN=".build/$CONFIG/GAWPApp"
 APP="build/GAWP.app"

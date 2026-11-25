@@ -21,8 +21,13 @@ DIR="resources/appstore"
 # shellcheck disable=SC1091
 . ./scripts/credentials.sh
 
-BUILD="${GAWP_BUILD_NUMBER:-}"
-VERSION="${GAWP_VERSION:-1.4}"
+# **THE BUILD NUMBER IS NOW REQUIRED HERE**, and that is a consequence of
+# the versioning rather than a new demand: since 2026-11-25 the version IS
+# the build number, so "push the listing for version X" has no meaning
+# without knowing which build X is. It used to default to empty and push a
+# listing for `1.4`, which named four builds at once.
+BUILD="${GAWP_BUILD_NUMBER:?set GAWP_BUILD_NUMBER — the version is derived from it}"
+. "$(dirname "$0")/version.sh"
 
 GAWP_APP_ID="$APP_ID" GAWP_LISTING_DIR="$DIR" \
 GAWP_BUILD_NUMBER="$BUILD" GAWP_VERSION="$VERSION" python3 - <<'PY'

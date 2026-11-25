@@ -303,24 +303,41 @@ echo "── versions ──"
 # the stage header and nothing else: ci=1 with no reason anywhere. The two
 # builds below and the restore at the end had the same hole. A stage that can
 # exit without saying why is the defect this file keeps finding elsewhere.
-GAWP_VERSION=9.9 GAWP_BUILD_NUMBER=42 ./scripts/bundle.sh "$@" \
+# **THE BUILD NUMBER IS THE MINOR VERSION** since 2026-11-25, so the
+# override this stage exercises is `GAWP_MAJOR` plus a build, and the
+# version it must produce is derived rather than given. `9.42` and not
+# `9.9`: if `version.sh` ever stopped deriving, this would be the stage
+# that said so.
+GAWP_MAJOR=9 GAWP_BUILD_NUMBER=42 ./scripts/bundle.sh "$@" \
   > /tmp/gawp-ci-versions.log 2>&1 || {
-    echo "versions  the 9.9/42 build failed:" >&2
+    echo "versions  the 9.42 build failed:" >&2
     tail -20 /tmp/gawp-ci-versions.log >&2; exit 1; }
 got_v=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/GAWP.app/Contents/Info.plist)
 got_b=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" build/GAWP.app/Contents/Info.plist)
-if [ "$got_v" != "9.9" ] || [ "$got_b" != "42" ]; then
-  echo "versions  OVERRIDE IGNORED: plist says $got_v/$got_b, asked for 9.9/42" >&2
+if [ "$got_v" != "9.42" ] || [ "$got_b" != "42" ]; then
+  echo "versions  NOT DERIVED: plist says $got_v/$got_b, expected 9.42/42" >&2
   exit 1
 fi
 refused=0
-for bad in GAWP_BUILD_NUMBER= GAWP_BUILD_NUMBER=1.0 GAWP_BUILD_NUMBER=01 GAWP_BUILD_NUMBER=x            GAWP_VERSION= GAWP_VERSION=1.0.0.0 GAWP_VERSION=1..0 GAWP_VERSION=abc; do
+# `GAWP_VERSION=1.4 GAWP_BUILD_NUMBER=34` is in this list because it is the
+# mistake the scheme exists to prevent: two numbers that each look right and
+# describe different builds. Without it the consistency guard in
+# `version.sh` would be a guard nothing has ever run.
+for bad in GAWP_BUILD_NUMBER= GAWP_BUILD_NUMBER=1.0 GAWP_BUILD_NUMBER=01 GAWP_BUILD_NUMBER=x            GAWP_VERSION= GAWP_VERSION=1.0.0.0 GAWP_VERSION=1..0 GAWP_VERSION=abc            GAWP_MAJOR= GAWP_MAJOR=01 GAWP_MAJOR=1.2; do
   if env "$bad" ./scripts/bundle.sh "$@" >/dev/null 2>&1; then
     echo "versions  ACCEPTED A VALUE THE APP STORE REFUSES: $bad" >&2
     exit 1
   fi
   refused=$((refused + 1))
 done
+# The mismatch case needs two variables, so it does not fit the loop above.
+if env GAWP_VERSION=1.4 GAWP_BUILD_NUMBER=34 ./scripts/bundle.sh "$@" \
+     >/dev/null 2>&1; then
+  echo "versions  ACCEPTED 1.4 FOR BUILD 34: the version and the build number" >&2
+  echo "versions  may disagree again, which is what the scheme forbids" >&2
+  exit 1
+fi
+refused=$((refused + 1))
 # Leaves the default bundle in place for every stage after this one, so a
 # failure here is not cosmetic: everything downstream would test the 9.9/42
 # bundle or the last refused one.

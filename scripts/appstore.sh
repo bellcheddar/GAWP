@@ -28,8 +28,9 @@ APP="build/GAWP.app"
 # pointing it at the Developer ID file. A guard whose failure path cannot be
 # reached from outside is a guard nobody has run.
 ENT="${GAWP_APPSTORE_ENTITLEMENTS-resources/GAWP-appstore.entitlements}"
-VERSION="${GAWP_VERSION-1.4}"
-BUILD_NUMBER="${GAWP_BUILD_NUMBER-1}"
+# See `version.sh`: the build number is the minor version, and the two are
+# validated there rather than in each script that stamps a build.
+. "$(dirname "$0")/version.sh"
 
 # The app identity signs the bundle; the installer identity signs the package.
 # They are different certificates and neither substitutes for the other.

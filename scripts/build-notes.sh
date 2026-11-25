@@ -16,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${GAWP_VERSION:-1.4}"
+. "$(dirname "$0")/version.sh"
 BUILD="${GAWP_BUILD_NUMBER:?set GAWP_BUILD_NUMBER}"
 TAG="build-${VERSION}-${BUILD}"
 
