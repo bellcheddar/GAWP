@@ -97,8 +97,13 @@ struct ChromeToggleTests {
             .joined(separator: " ")
         #expect(flat.contains("workspace == .canvas, sequenceVisible"),
                 "the sequence panel does not obey focus mode")
-        #expect(src.contains("if contextBarVisible {"),
-                "the context bar does not obey focus mode")
+        // **THE CONTEXT BAR IS GONE**, Marc 2026-11-25, and `focusMode`
+        // now hides the one line that replaced it. The claim is the same —
+        // the chrome obeys focus mode — against the surface that exists.
+        #expect(src.contains("if let line = overlayLine, !focusMode {"),
+                "the one line does not obey focus mode")
+        #expect(!src.contains("ContextBarView("),
+                "the context bar is back")
         #expect(src.contains("if !focusMode {\n                HStack"),
                 "the toolbar does not obey focus mode")
     }

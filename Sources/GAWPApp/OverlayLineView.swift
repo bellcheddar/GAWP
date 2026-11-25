@@ -1,0 +1,174 @@
+// OverlayLineView.swift — the one readout, drawn above where you type.
+//
+// **MARC'S RULING OF 2026-11-25:** *"I really want a single screen overlay
+// that is context sensitive instead of separate panels"*. Fable's audit
+// found that `INTERFACE.md` §6 already specifies it — the command capsule
+// "expands upward into the utterance, the compiled canonical script echoed
+// before anything runs, and a result card" — and that the app did not do it.
+//
+// So this surface is not new. It is the line §6 asked for, and it takes over
+// the jobs of surfaces that are deleted with it:
+//
+//   - `ContextBarView`, a 40 pt strip across the top naming the structure
+//     whether or not anyone needed it. The viewport gains that 40 pt
+//     permanently.
+//   - `SelectionPopover`, the four verbs floating beside the selection and
+//     drifting across the molecule as it rotated.
+//
+// **WHAT IT SAYS IS NOT DECIDED HERE.** `OverlayLine.resolve` decides, in
+// `GAWPStyle`, where a test can reach it — the priority ladder, the one
+// merge and the rule that a verb is never drawn beside a noun it would not
+// act on are all asserted there over all 64 combinations of live contexts.
+// This file draws the answer and nothing more.
+import SwiftUI
+import GAWPStyle
+
+struct OverlayLineView: View {
+
+    let line: OverlayLine.Line
+    let theme: Theme
+    /// Every control writes a sentence, as §1 requires: a click here lands
+    /// in the script, the margin and the export exactly as typing would.
+    var onStatement: (String) -> Void = { _ in }
+    /// Dismisses a problem, cancels an armed tool. Chrome, so no sentence.
+    var onDismiss: () -> Void = { }
+    /// The structure's derived sites, for `Sites ▾`.
+    var sites: [(label: String, evidence: String, statement: String)] = []
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline,
+               spacing: CGFloat(IconMetrics.gridUnit)) {
+            Text(line.subject)
+                .font(.system(size: CGFloat(TypeScale.size(.body)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(
+                    line.isProblem ? theme.warning : theme.text))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                // **THE SUBJECT NEVER TRUNCATES BELOW A READABLE NAME.**
+                // It is literally the noun the verbs will write, so a
+                // reader who cannot finish reading it cannot know what
+                // `Hide` would hide.
+                .layoutPriority(2)
+
+            if !line.detail.isEmpty {
+                Text(line.detail)
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                    .monospacedDigit()
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .layoutPriority(1)
+            }
+
+            Spacer(minLength: CGFloat(IconMetrics.gridUnit))
+            controls
+        }
+        .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 1.5)
+        .frame(height: CGFloat(IconMetrics.gridUnit) * 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var controls: some View {
+        switch line.controls {
+        case .none:
+            EmptyView()
+        case .dismiss:
+            Button("Dismiss", action: onDismiss)
+                .buttonStyle(.plain)
+                .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+        case .cancel:
+            Button("Cancel", action: onDismiss)
+                .buttonStyle(.plain)
+                .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+        case .provenance:
+            // The frozen record's own mark. §3: a measurement is a claim
+            // with a method attached, not a number.
+            Text("frozen")
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.chromeGround))
+                .padding(.horizontal, CGFloat(IconMetrics.gridUnit) / 2)
+                .padding(.vertical, 1)
+                .background(Capsule().fill(swiftUIColour(theme.accent)))
+        case .verbs:
+            verbs
+        case .structure(let n, let hasMap):
+            HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                if n > 0 {
+                    Menu("Sites (\(n))") {
+                        ForEach(Array(sites.enumerated()), id: \.offset) { _, s in
+                            Button("\(s.label) — \(s.evidence)") {
+                                onStatement(s.statement)
+                            }
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
+                // **THE CONTOUR MENU, which nearly went missing.** It lived
+                // on the deleted context bar, and that bar's own test is
+                // what noticed — a map would have been openable with no way
+                // to contour it. The levels come from `ContextBar`, which
+                // still owns them, rather than from a second list here.
+                if hasMap {
+                    Menu("Contour") {
+                        ForEach(ContextBar.offeredContours, id: \.self) { c in
+                            Button(String(format: "%.1f σ", c)) {
+                                onStatement(String(
+                                    format: "show the map at %.1f sigma", c))
+                            }
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
+            }
+            .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+            .foregroundStyle(swiftUIColour(theme.accent))
+        }
+    }
+
+    /// **THE SAME FOUR VERBS, FROM THE SAME LIST**, as the context menu and
+    /// the deleted popover. `MenuCatalogue` is where all of them read it: a
+    /// second hand-typed copy is how this project has advertised things it
+    /// could not do, more than once.
+    ///
+    /// They appear only on the selection level, which `OverlayLineTests`
+    /// asserts over every combination — so there is no state in which
+    /// `Hide` sits beside something it would not hide. That invariant is
+    /// what made the popover safe to delete: it put the verb next to its
+    /// object in SPACE, and this puts it next to its object in the SENTENCE.
+    @ViewBuilder private var verbs: some View {
+        let subject = line.subject
+        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+            Menu("Show as") {
+                ForEach(MenuCatalogue.styles, id: \.self) { style in
+                    Button(style.capitalized) {
+                        onStatement("show \(subject) as \(style)")
+                    }
+                }
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            Menu("Colour") {
+                ForEach(MenuCatalogue.ramps, id: \.self) { ramp in
+                    Button(ramp.capitalized) {
+                        onStatement("colour \(subject) \(ramp)")
+                    }
+                }
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            Button("Hide") { onStatement("hide \(subject)") }
+                .buttonStyle(.plain)
+            Button("Look at") { onStatement("look at \(subject)") }
+                .buttonStyle(.plain)
+        }
+        .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+        .foregroundStyle(swiftUIColour(theme.accent))
+    }
+}

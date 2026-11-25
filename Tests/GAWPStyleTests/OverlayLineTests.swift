@@ -42,17 +42,37 @@ struct OverlayLineTests {
         #expect(l.level == .structure)
         #expect(l.subject == "1ATP")
         #expect(l.detail.contains("370 residues"))
-        #expect(l.controls == .sites(7))
+        #expect(l.controls == .structure(sites: 7, hasMap: false))
     }
 
     /// A structure with nothing to say offers no menu rather than an empty
     /// one — the same rule the workspace tabs and the margin's list follow.
-    @Test("a structure with no sites offers no menu")
+    @Test("a structure with no sites and no map offers no menu")
     func noSitesNoMenu() throws {
         let bare = OverlayLine.Loaded(name: "1UBQ", provenance: "X-ray",
                                       siteCount: 0)
         let l = try #require(OverlayLine.resolve(.init(structure: bare)))
         #expect(l.controls == .none)
+    }
+
+    /// **THE CONTOUR MENU NEARLY WENT MISSING.** It lived on the context
+    /// bar, the bar was deleted, and its own test is what noticed — so a map
+    /// would have been openable with no way to contour it.
+    ///
+    /// Both menus hang off one case, because a structure can have sites AND
+    /// a map and the line has one trailing slot. Modelling them separately
+    /// is how one of them goes missing the first time both are true.
+    @Test("a map offers its contour menu, with or without sites")
+    func mapOffersContour() throws {
+        let mapOnly = OverlayLine.Loaded(name: "1ATP", provenance: "X-ray",
+                                         siteCount: 0, hasMap: true)
+        let l1 = try #require(OverlayLine.resolve(.init(structure: mapOnly)))
+        #expect(l1.controls == .structure(sites: 0, hasMap: true))
+        let both = OverlayLine.Loaded(name: "1ATP", provenance: "X-ray",
+                                      siteCount: 7, hasMap: true)
+        let l2 = try #require(OverlayLine.resolve(.init(structure: both)))
+        #expect(l2.controls == .structure(sites: 7, hasMap: true),
+                "a structure with both offers only one of them")
     }
 
     /// **THE LADDER, EVERY RUNG.** Each case adds one context to all the

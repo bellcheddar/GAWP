@@ -927,6 +927,20 @@ struct ShellView: View {
     /// has no ordering to get wrong.
     ///
     /// The live value always wins, so this is invisible in the running app.
+    /// The loaded structure's name, with the snapshot's fallback. See
+    /// `shownStructure`, which has the same shape and the same reason.
+    private var shownName: String? {
+        if let structureName { return structureName }
+        guard GAWPApp.isRenderingSnapshot,
+              GAWPApp.snapshotStructure != nil else { return nil }
+        return GAWPApp.snapshotScript?.compactMap { line -> String? in
+            guard let st = try? Canon.parse(line), st.verb == .load,
+                  let o = st.object else { return nil }
+            return URL(fileURLWithPath: o.text).deletingPathExtension()
+                .lastPathComponent.uppercased()
+        }.first ?? "STRUCTURE"
+    }
+
     private var shownStructure: Structure? {
         structure ?? (GAWPApp.isRenderingSnapshot
                       ? GAWPApp.snapshotStructure : nil)
@@ -1476,30 +1490,19 @@ struct ShellView: View {
                 // overlay in the top trailing corner with nothing arbitrating
                 // space between it and the labels drawn wherever residues
                 // happened to project.
-                if contextBarVisible {
-                    ContextBarView(
-                    model: ContextBar.model(
-                        structure: structureName,
-                        polymerSubject: structure.map {
-                            LoadDefaults.polymerSubject($0)
-                        } ?? "the protein",
-                        selection: scene.scene.selected,
-                        selectionDetail: selectionDetail,
-                        pendingMeasurement: pendingMeasurement,
-                        // **AND WHETHER A LENS IS ON.** See
-                        // `ContextBar.provenance`: this sentence lived in a
-                        // view nothing composed, so the one caveat that
-                        // says "what you are looking at is not the figure"
-                        // had never been drawn.
-                        provenance: structure.map {
-                            ContextBar.provenance(
-                                $0,
-                                simulating: requests.colourVision?.rawValue)
-                        },
-                        hasMap: volumeMap != nil),
-                    theme: theme,
-                    onStatement: submit)
-                }
+                // **THE BAR ACROSS THE TOP IS GONE.** Marc, 2026-11-25.
+                //
+                // It was a 40 pt strip naming the structure, its method and
+                // its extent, there whether or not anyone needed it. Those
+                // facts now sit on the one line above the command bar, and
+                // only when nothing is selected — so they are where the
+                // reader already is instead of as far from it as the window
+                // allows, and the viewport keeps the 40 pt permanently.
+                //
+                // `ContextBar.provenance` and `ContextBar.model` stay: the
+                // first assembles the sentence this line shows, and both are
+                // in `GAWPStyle` because arithmetic a reader will believe
+                // needs a test.
                 ZStack(alignment: .topLeading) {
                     swiftUIColour(theme.viewportGround).ignoresSafeArea()
                     switch workspace {
@@ -1522,44 +1525,24 @@ struct ShellView: View {
                         Placeholder(workspace: workspace, theme: theme)
                     }
 
-                    // §2's furniture, drawn over the viewport rather than
-                    // docked beside it: "no docked panel stack".
+                    // **THE SELECTION POPOVER IS GONE.** Marc,
+                    // 2026-11-25, on Fable's recommendation — which
+                    // reverses Fable's own of five days earlier.
                     //
-                    // **THE STRUCTURE BADGE IS GONE.** §2 asks for one "top
-                    // left" and it was there, naming 1UBQ while the
-                    // provenance overlay named 1UBQ in the top right and the
-                    // context bar named it again above both — three places
-                    // for one fact, which a chrome render on 2026-11-22 made
-                    // impossible to argue with. Concept C puts the identity
-                    // in the bar, so the badge is a duplicate rather than
-                    // furniture, and the deviation from §2 is recorded in
-                    // V1_2.md rather than left for someone to notice.
-                    canvasFurniture
-                    // **THE SELECTION POPOVER**, Fable step 3: the verb
-                    // about 20 pt from its object, replacing the
-                    // dropdowns that sat at the far right of the window.
+                    // It put the verb about 20 pt from its object, which
+                    // was a real improvement on the far-right dropdowns it
+                    // replaced. Two things made it the wrong answer in the
+                    // end: the right-click menu already carries the same
+                    // four verbs from the same `MenuCatalogue`, with the
+                    // subject in every title, at 0 pt; and a capsule
+                    // anchored to a centroid DRIFTS ACROSS THE MOLECULE as
+                    // the camera turns, covering the thing it names.
                     //
-                    // `GeometryReader` because the anchor is a FRACTION of
-                    // the viewport: the viewport's size is not the
-                    // window's (the margin insets it) and the popover must
-                    // follow the molecule as the camera moves, not sit at
-                    // a point computed once.
-                    if let anchor = selectionAnchor,
-                       let subject = scene.scene.selected,
-                       !focusMode {
-                        GeometryReader { g in
-                            SelectionPopover(subject: subject, theme: theme,
-                                             onStatement: submit)
-                                .fixedSize()
-                                .position(
-                                    x: anchor.x * g.size.width,
-                                    // ABOVE the selection, by about the
-                                    // 20 pt Fable asks for, so the capsule
-                                    // does not cover the thing it names.
-                                    y: max(28, anchor.y * g.size.height - 28))
-                        }
-                        .allowsHitTesting(true)
-                    }
+                    // The verbs are on the one line now. The property that
+                    // mattered survives — a verb is never drawn beside a
+                    // noun it would not act on — and it is now an invariant
+                    // a test holds over every combination of live contexts
+                    // rather than a consequence of where a view was put.
                 }
                 // THE STATUS OVERLAY, over the figure rather than beside it.
                 //
@@ -1965,30 +1948,43 @@ struct ShellView: View {
                     // Glass, which is the one place Fable asks for it:
                     // "GlassEffectContainer with .glassEffect for the
                     // command capsule and selection popover only".
-                    HStack(alignment: .center,
-                           spacing: CGFloat(IconMetrics.gridUnit)) {
-                        // **FIND, TO THE LEFT OF ASK, IN THE SAME SKIN.**
-                        // Marc's item 6 of 2026-11-25. One capsule each,
-                        // the same radius and the same glass, so the two
-                        // read as the pair of inputs they are.
-                        searchField
-                            .frame(width: CGFloat(Shell.capsuleMinWidth) / 2)
-                            .glassSurface(
-                                theme,
-                                radius: CGFloat(Shell.capsuleCornerRadius),
-                                opacity: 0.92)
-                        CommandBar(utterance: $utterance, cards: cards,
-                                   pending: pending,
-                                   workspace: workspace, theme: theme,
-                                   focused: $commandFocused,
-                                   onCompile: submitLine)
-                            .frame(minWidth: CGFloat(Shell.capsuleMinWidth),
-                                   maxWidth: CGFloat(Shell.capsuleMaxWidth))
-                            .glassSurface(
-                                theme,
-                                radius: CGFloat(Shell.capsuleCornerRadius),
-                                opacity: 0.92)
+                    // **ONE SHAPE, THREE JOBS.** The readout, then find,
+                    // then ask — Fable's design and Marc's ruling of
+                    // 2026-11-25. Find and ask each had their own glass a
+                    // few hours ago, which was already two rims where one
+                    // would do; adding the line as a third would have been
+                    // the fifteenth panel rather than the answer.
+                    VStack(spacing: 0) {
+                        if let line = overlayLine, !focusMode {
+                            OverlayLineView(
+                                line: line, theme: theme,
+                                onStatement: submit,
+                                onDismiss: { },
+                                sites: marginAnnotations)
+                            Divider().opacity(0.4)
+                        }
+                        HStack(alignment: .center,
+                               spacing: CGFloat(IconMetrics.gridUnit)) {
+                            // **FIND, TO THE LEFT OF ASK.** Marc's item 6.
+                            searchField
+                                .frame(width:
+                                        CGFloat(Shell.capsuleMinWidth) / 2)
+                            Divider().frame(height:
+                                CGFloat(IconMetrics.gridUnit) * 3)
+                                .opacity(0.4)
+                            CommandBar(utterance: $utterance, cards: cards,
+                                       pending: pending,
+                                       workspace: workspace, theme: theme,
+                                       focused: $commandFocused,
+                                       onCompile: submitLine)
+                        }
                     }
+                    .frame(minWidth: CGFloat(Shell.capsuleMinWidth) * 1.5,
+                           maxWidth: CGFloat(Shell.capsuleMaxWidth))
+                    .glassSurface(
+                        theme,
+                        radius: CGFloat(Shell.capsuleCornerRadius),
+                        opacity: 0.92)
                         // Typing is what asks for completions. Not
                         // `onChange` of the compiled echo: the list has
                         // to keep up with the characters, and compiling
@@ -2877,6 +2873,34 @@ struct ShellView: View {
     /// Only those that can say themselves as a sentence the grammar
     /// parses. One that cannot would be a row you can read and cannot
     /// click, and a dead control is worse than an absent one.
+    /// **WHAT THE ONE LINE SAYS**, decided by `OverlayLine.resolve` in
+    /// `GAWPStyle` rather than here — see that file for the priority ladder
+    /// and the invariants a test holds it to.
+    ///
+    /// Levels 1 to 4 (problem, armed tool, pointer, result) arrive with the
+    /// tray; until then they are nil and the line rests on the selection and
+    /// the structure, which is exactly what the deleted context bar showed.
+    private var overlayLine: OverlayLine.Line? {
+        OverlayLine.resolve(.init(
+            selection: scene.scene.selected.map {
+                .init(phrase: $0, detail: selectionDetail ?? "")
+            },
+            // **THE SAME SNAPSHOT FALLBACK THE CANVAS USES.** `structureName`
+            // is set by the load path, which an `ImageRenderer` pass never
+            // runs — so without this the line is absent from every chrome
+            // render, which is exactly the surface being reviewed from them.
+            structure: shownName.map { name in
+                .init(name: name,
+                      provenance: shownStructure.map {
+                          ContextBar.provenance(
+                              $0,
+                              simulating: requests.colourVision?.rawValue)
+                      } ?? "",
+                      siteCount: derivedSites.count,
+                      hasMap: volumeMap != nil)
+            }))
+    }
+
     private var marginAnnotations:
         [(label: String, evidence: String, statement: String)] {
         guard let s = structure else { return [] }

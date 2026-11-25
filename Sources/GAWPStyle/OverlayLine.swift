@@ -65,8 +65,17 @@ public enum OverlayLine {
         case verbs
         /// A measurement's frozen record.
         case provenance
-        /// `Sites ▾`, carrying the count. Only at rest.
-        case sites(Int)
+        /// **WHAT THE STRUCTURE ITSELF OFFERS**, at rest only.
+        ///
+        /// `Sites ▾` with its count, and `Contour ▾` when a map is open.
+        /// Both in one case rather than two, because the line has one
+        /// trailing slot and a structure can have both — modelling them
+        /// separately is how the contour menu would go missing the first
+        /// time a structure had sites as well.
+        ///
+        /// It nearly did: the contour menu lived on the deleted context bar
+        /// and its test was the thing that noticed.
+        case structure(sites: Int, hasMap: Bool)
     }
 
     public struct Line: Sendable, Equatable {
@@ -145,10 +154,14 @@ public enum OverlayLine {
         public let provenance: String
         /// How many derived sites the structure has, for `Sites ▾`.
         public let siteCount: Int
-        public init(name: String, provenance: String, siteCount: Int) {
+        /// Whether a density map is open, for `Contour ▾`.
+        public let hasMap: Bool
+        public init(name: String, provenance: String, siteCount: Int,
+                    hasMap: Bool = false) {
             self.name = name
             self.provenance = provenance
             self.siteCount = siteCount
+            self.hasMap = hasMap
         }
     }
 
@@ -238,10 +251,13 @@ public enum OverlayLine {
                         detail: s.detail, controls: .verbs)
         }
         if let s = i.structure {
+            let offers = s.siteCount > 0 || s.hasMap
             return Line(level: .structure, subject: s.name,
                         detail: s.provenance,
-                        controls: s.siteCount > 0
-                            ? .sites(s.siteCount) : .none)
+                        controls: offers
+                            ? .structure(sites: s.siteCount,
+                                         hasMap: s.hasMap)
+                            : .none)
         }
         return nil
     }

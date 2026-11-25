@@ -516,8 +516,16 @@ struct CanvasFurnitureTests {
         // top right and the context bar named it a third time above both —
         // visible all at once in a chrome render on 2026-11-22. Concept C
         // puts the identity in the bar; the deviation is recorded in V1_2.md.
-        #expect(src.contains("ContextBarView("),
+        // **AND THE BAR IS GONE TOO**, Marc's ruling of 2026-11-25. It
+        // was a 40 pt strip naming the structure whether or not anyone
+        // needed it; the facts are on the one line above the command bar
+        // now, and only when nothing is selected. The claim this test
+        // makes is unchanged — something must name the structure — and it
+        // is asserted against the surface that does.
+        #expect(src.contains("OverlayLineView("),
                 "nothing names the structure at all")
+        #expect(!src.contains("ContextBarView("),
+                "the top bar is back; the line and the bar would name the structure twice, which is the duplication this replaced")
         #expect(src.contains("struct ScaleBar"), "no scale bar")
         // Drawn over the viewport, not docked beside it — §2: "no docked panel
         // stack".
@@ -2628,11 +2636,21 @@ struct ContourControlTests {
                 "the contour menu does not appear with a map")
     }
 
-    @Test("the app tells the bar whether a map is open")
+    /// **THE CONTOUR MENU NEARLY WENT MISSING WITH THE BAR.** It lived
+    /// there, the bar was deleted on 2026-11-25, and this test is what
+    /// noticed — a map would have been openable with no way to contour it.
+    /// It is on the one line's structure level now.
+    @Test("the app tells the line whether a map is open")
     func appPassesIt() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(src.contains("hasMap: volumeMap != nil"),
-                "the bar never learns that a map is open")
+                "the line never learns that a map is open")
+        let view = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/OverlayLineView.swift")
+        #expect(view.contains("ContextBar.offeredContours"),
+                "the contour levels are a second copy, or gone")
+        #expect(view.contains("show the map at %.1f sigma"),
+                "the contour menu writes no statement")
     }
 }
 

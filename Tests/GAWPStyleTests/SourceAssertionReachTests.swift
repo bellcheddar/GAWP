@@ -70,12 +70,25 @@ struct SourceAssertionReachTests {
         // branches exist and that the flag defaults to false so a user can
         // never be shipped the snapshot fallback.
         "GlassSurface.swift",
-        // Added 2026-11-24 with Fable step 3's selection popover. What it
-        // does IS asserted, by `SelectionPopoverTests`: that every item
-        // goes through `onStatement` rather than touching the scene, that
-        // the styles come from `MenuCatalogue` rather than a second
-        // hand-typed list, and that it is absent from a snapshot.
-        "SelectionPopover.swift",
+        // **`SelectionPopover.swift` IS GONE**, 2026-11-25. Its verbs are
+        // on the one line, and its tests moved with them rather than being
+        // deleted — deleting a test along with the view it covered is how a
+        // property quietly stops being guaranteed. See
+        // `OverlayLineViewTests`.
+        //
+        // Added 2026-11-25 with the overlay consolidation. What it does IS
+        // asserted, by `OverlayLineViewTests`: that every control goes
+        // through `onStatement` rather than touching the scene, that the
+        // styles and the contour levels come from the catalogues rather
+        // than second hand-typed lists, that every sentence it can write
+        // parses, and that it shares the capsule's single glass surface
+        // rather than floating on a fifteenth one.
+        //
+        // What it SAYS is not asserted here at all, and deliberately:
+        // `OverlayLine` in `GAWPStyle` decides that, and
+        // `OverlayLineTests` holds the priority ladder over all 64
+        // combinations of live contexts. This file draws the answer.
+        "OverlayLineView.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")
