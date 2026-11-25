@@ -102,6 +102,9 @@ func executeScript(_ script: Script, to outPath: String,
     var scene = SceneState()
     var loaded: Structure?
     var frozenBindings = 0
+    /// Every measurement this script made, in order, so the figure can
+    /// draw them. See the note where they are appended.
+    var measured: [MeasureResult] = []
     var annotations: [AssertedAnnotation] = []
     var loadedIdentifier: String?
 
@@ -590,6 +593,11 @@ func executeScript(_ script: Script, to outPath: String,
             let frozen = MeasurementFreezing.freeze(statement, with: result)
             scene.apply(frozen)
             frozenBindings += frozen.bindings.count
+            // **KEPT, SO THE FIGURE CAN CARRY THEM.** They were computed,
+            // frozen into the script and thrown away, which is why no
+            // exported figure has ever shown a measurement: there was
+            // nothing left to draw by the time the pixels existed.
+            measured.append(result)
             for line in MeasurementFreezing.scriptLines(statement,
                                                         with: result) {
                 print("measure   \(line)")
@@ -1602,7 +1610,7 @@ func executeScript(_ script: Script, to outPath: String,
         LegendRenderer.draw(legend, into: &pixels,
                             width: plan.pixelWidth, height: height,
                             points: legendPoints, dpi: plan.dpi,
-                            dark: figure.groundColour.measuredLightness < 0.5)
+                            dark: FigureInk.isDark(figure.groundColour))
         // Labels AFTER the legend, so a label never lands under the chip —
         // the legend is placed in a corner by rule and a label lands wherever
         // its atoms are, so whichever is drawn second wins, and the label is
@@ -1610,7 +1618,7 @@ func executeScript(_ script: Script, to outPath: String,
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
                            points: 7, dpi: plan.dpi,
-                           dark: figure.groundColour.measuredLightness < 0.5)
+                           dark: FigureInk.isDark(figure.groundColour))
         let legibility = TypeLegibility(
             labelPoints: legendPoints, preset: preset,
             composedWidthMillimetres: preset.widthMillimetres)
@@ -1729,7 +1737,55 @@ func executeScript(_ script: Script, to outPath: String,
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
                            points: 7, dpi: plan.dpi,
-                           dark: figure.groundColour.measuredLightness < 0.5)
+                           dark: FigureInk.isDark(figure.groundColour))
+    }
+
+    // **THE MEASUREMENTS, IN THE FILE.**
+    //
+    // `STYLE.md` §8 says "labels and measurement lines export as true
+    // vectors". The labels did. The lines were drawn by SwiftUI over the
+    // Metal view and by nothing at all here, so a figure exported from a
+    // session that had measured something carried the molecule and not the
+    // measurement — and I closed INTERFACE.md's open item 8 that morning
+    // with "measurements are drawn on the figure", having drawn them in the
+    // VIEWPORT. Found by Fable's audit and confirmed by reading: the type
+    // appeared in the app and in its own tests, and nowhere on the way out.
+    //
+    // Through `MeasurementLines.place`, the same projection the app uses,
+    // so the file and the screen agree about where a measurement is.
+    if !measured.isEmpty, let s = loaded {
+        let placed = MeasurementLines.place(
+            measured, in: s, camera: camera,
+            aspect: Float(plan.pixelWidth) / Float(height))
+        if !placed.isEmpty {
+            MeasurementRenderer.draw(placed, into: &pixels,
+                                     width: plan.pixelWidth, height: height,
+                                     points: 7, dpi: plan.dpi,
+                                     ground: figure.groundColour)
+            print("measure   \(placed.count) line(s) drawn on the figure")
+        }
+    }
+
+    // **AND THE SCALE BAR**, which no exported figure has ever carried.
+    //
+    // §2 asks for one and the app has drawn one since the fixed `10 Å` was
+    // removed. The exporter never did, so every published figure GAWP has
+    // made states no dimension at all — the failure the fixed bar was
+    // criticised for, in a stronger form: not a wrong scale, no scale.
+    //
+    // From the same camera the figure was rendered with, so the bar
+    // measures the figure rather than an assumption about it.
+    if let s = loaded {
+        _ = s
+        let halfHeight = Double(camera.distance)
+            * tan(Double(camera.fieldOfView) * .pi / 360)
+        if halfHeight > 0 {
+            ScaleBarRenderer.draw(
+                into: &pixels, width: plan.pixelWidth, height: height,
+                pointsPerAngstrom: Double(height) / (2 * halfHeight)
+                    * 72 / Double(plan.dpi),
+                points: 7, dpi: plan.dpi, ground: figure.groundColour)
+        }
     }
 
     // THE SCRIPT TRAVELS WITH THE FIGURE. A PNG and its script can be
