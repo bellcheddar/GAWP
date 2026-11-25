@@ -34,6 +34,14 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
     /// which is where they went first: at 14 pt a row holds a letter OR a
     /// number, and drawing both put "40" across the top of a tyrosine.
     case ruler
+    /// **WHAT THE STRUCTURE SAYS ABOUT ITSELF**, computed on load:
+    /// disulphides, metal sites, ligand contacts, sequence motifs,
+    /// modified residues and unmodelled gaps.
+    ///
+    /// Shape-coded, not colour-coded — S, M, L, *, +, / — so a
+    /// colour-blind reader loses nothing, which is the same rule the
+    /// selection highlight follows.
+    case sites
     case sequence
     case secondary
     case domains
@@ -69,7 +77,7 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
     /// (`ANNOTATION.md` §1 layer ①) or needs an outside source.
     public var isIntrinsic: Bool {
         switch self {
-        case .ruler, .sequence, .secondary, .confidence, .asserted: true
+        case .ruler, .sequence, .secondary, .sites, .confidence, .asserted: true
         case .domains, .motifs, .conservation, .variants: false
         }
     }
@@ -83,7 +91,7 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
         case .motifs: "a motif resolver (ANNOTATION.md §3)"
         case .conservation: "an alignment or a ConSurf run"
         case .variants: "a variant source"
-        case .ruler, .sequence, .secondary, .confidence, .asserted: nil
+        case .ruler, .sequence, .secondary, .sites, .confidence, .asserted: nil
         }
     }
 }
@@ -105,6 +113,18 @@ public struct RibbonColumn: Sendable, Equatable {
     public let authorNumber: Int?
     /// Mean B-factor, or pLDDT for a predicted model.
     public let confidence: Float?
+    /// The site marker for this residue, if the structure has one here.
+    /// A single character so the row stays one line at any zoom.
+    public let site: Character?
+    /// What the marker IS, and the criterion that found it — "SG–SG
+    /// 2.03 Å ≤ 2.5 Å". Shown in the margin when the marker is clicked,
+    /// so the claim arrives with its basis rather than on its own.
+    public let siteLabel: String?
+    /// **WHAT A CLICK ON THE MARKER SELECTS**: the whole annotation, as a
+    /// sentence. Clicking one cysteine of a disulphide selects both,
+    /// because the annotation is the pair — selecting half of it would be
+    /// answering a different question.
+    public let siteSelection: String?
     /// **What the user called this residue**, if they asserted anything about
     /// it — `ANNOTATION.md` layer ④. Nil where they did not.
     ///
@@ -115,7 +135,9 @@ public struct RibbonColumn: Sendable, Equatable {
 
     public init(column: Int, residueIndex: Int?, oneLetter: Character,
                 secondary: Character?, isObserved: Bool, authorNumber: Int?,
-                confidence: Float? = nil, assertedAs: String? = nil) {
+                confidence: Float? = nil, site: Character? = nil,
+                siteLabel: String? = nil, siteSelection: String? = nil,
+                assertedAs: String? = nil) {
         self.column = column
         self.residueIndex = residueIndex
         self.oneLetter = oneLetter
@@ -123,6 +145,9 @@ public struct RibbonColumn: Sendable, Equatable {
         self.isObserved = isObserved
         self.authorNumber = authorNumber
         self.confidence = confidence
+        self.site = site
+        self.siteLabel = siteLabel
+        self.siteSelection = siteSelection
         self.assertedAs = assertedAs
     }
 }
@@ -179,13 +204,16 @@ public struct AnnotationRibbon: Sendable {
                 isObserved: r.isObserved,
                 authorNumber: r.authorNumber,
                 confidence: r.confidence,
+                site: r.site,
+                siteLabel: r.siteLabel,
+                siteSelection: r.siteSelection,
                 assertedAs: r.residueIndex.flatMap { asserted[$0] }))
         }
         // `.ruler` first: the author numbering is the axis the rows below
         // it are read against, and §9.1 makes the author number the frame
         // everything else cites.
         var tracks: Set<RibbonTrack> = [.ruler, .sequence, .secondary,
-                                        .confidence]
+                                        .sites, .confidence]
         if columns.contains(where: { $0.assertedAs != nil }) {
             tracks.insert(.asserted)
         }
@@ -235,6 +263,21 @@ public struct AnnotationRibbon: Sendable {
     /// `INTERFACE.md` §1's invariant again: a gesture that changed the scene
     /// without writing a script line would be invisible state. A drag across
     /// the ribbon is exactly as auditable as typing the range.
+    /// **A CLICK ON A SITE SELECTS THE WHOLE ANNOTATION.**
+    ///
+    /// Clicking one cysteine of a disulphide selects both, and clicking one
+    /// contact residue of a ligand site selects the site. The annotation is
+    /// the thing the marker stands for; selecting a part of it would answer
+    /// a different question from the one the click asked.
+    ///
+    /// Nil when the column carries no marker, which is most of them — the
+    /// caller then falls back to the ordinary span selection.
+    public func siteStatement(atColumn c: Int) -> String? {
+        guard c >= 0, c < columns.count,
+              let phrase = columns[c].siteSelection else { return nil }
+        return "select \(phrase)"
+    }
+
     public func statement(for span: RibbonSpan, chain: String) -> String? {
         let (indices, _) = residues(in: span)
         guard !indices.isEmpty else { return nil }
@@ -266,16 +309,25 @@ public struct ChainSequence: Sendable {
         /// whole track on a boolean the sequence row already shows by
         /// dimming the letter.
         public let confidence: Float?
+        /// The site marker for this residue, and what it is.
+        public let site: Character?
+        public let siteLabel: String?
+        public let siteSelection: String?
 
         public init(residueIndex: Int?, oneLetter: Character,
                     secondary: Character? = nil, isObserved: Bool,
-                    authorNumber: Int?, confidence: Float? = nil) {
+                    authorNumber: Int?, confidence: Float? = nil,
+                    site: Character? = nil, siteLabel: String? = nil,
+                    siteSelection: String? = nil) {
             self.residueIndex = residueIndex
             self.oneLetter = oneLetter
             self.secondary = secondary
             self.isObserved = isObserved
             self.authorNumber = authorNumber
             self.confidence = confidence
+            self.site = site
+            self.siteLabel = siteLabel
+            self.siteSelection = siteSelection
         }
     }
     public let chain: String

@@ -1533,6 +1533,25 @@ struct ShellView: View {
 
     private func handleRibbon(_ gesture: RibbonGesture) {
         guard gesture.mutatesState else { return }
+        // **A SITE MARKER SELECTS WHAT IT STANDS FOR.** A click on one
+        // cysteine of a disulphide selects both; on one contact residue of
+        // a ligand site, the site. Only for a single-column click — a DRAG
+        // is a deliberate range and must not be widened to an annotation
+        // the user did not aim at.
+        if case .click(let c) = gesture, let ribbon,
+           let site = ribbon.siteStatement(atColumn: c),
+           let parsed = try? Canon.parse(site) {
+            _ = scene.apply(parsed)
+            _ = script.append(parsed)
+            contents.scriptStatementCount = scene.scene.statementCount
+            // The annotation's own evidence, under the line the click
+            // wrote. Without it the margin says a selection happened and
+            // not why those residues.
+            if let why = ribbon.columns[c].siteLabel {
+                recordNotices(["site     " + why])
+            }
+            return
+        }
         guard let ribbon,
               let line = ribbon.statement(for: gesture.span,
                                           chain: ribbonChain),
@@ -1682,6 +1701,32 @@ struct ShellView: View {
         // buffer does not exist until one has.
         // `--seqcolour figure|chemistry` sets the chrome toggle, so the
         // two modes can be rendered and compared without a pointer.
+        // **`--sitetest` CLICKS A SITE MARKER THROUGH THE REAL HANDLER.**
+        //
+        // A marker that draws and does not select is this project's
+        // commonest defect, and a screenshot cannot tell the two apart.
+        // So this finds the first marked column, sends it through
+        // `handleRibbon` exactly as a pointer would, and prints what ended
+        // up selected and which line got written.
+        if CommandLine.arguments.contains("--sitetest") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                guard let r = ribbon else {
+                    print("site      no ribbon"); exit(2)
+                }
+                guard let c = r.columns.firstIndex(where: { $0.site != nil })
+                else {
+                    print("site      no marker on this structure"); exit(1)
+                }
+                let label = r.columns[c].siteLabel ?? "?"
+                handleRibbon(.click(c))
+                let sel = scene.scene.selected ?? "nothing"
+                var note = "site      column \(c) [\(label)] -> "
+                note += sel
+                print(note)
+                print("site      wrote: " + (script.cards.last?.line ?? "(none)"))
+                exit(sel == "nothing" ? 1 : 0)
+            }
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--seqcolour"),
            i + 1 < CommandLine.arguments.count,
            let c = SequenceColouring(
@@ -2187,6 +2232,32 @@ struct ShellView: View {
         ribbon = Self.ribbon(for: structure)
         ribbonChain = structure.chains.first?.authAsymID ?? "A"
         applyLoadDefaults(for: structure)
+        announceAnnotations(for: structure)
+    }
+
+    /// **WHAT THE STRUCTURE SAYS ABOUT ITSELF, SAID OUT LOUD ON LOAD.**
+    ///
+    /// Marc: "add more onscreen annotations for motifs and annotated
+    /// residues automatically when a structure loaded". The markers appear
+    /// in the sequence panel's sites row, but a row of glyphs does not tell
+    /// you there is anything to look at — so the count goes in the margin,
+    /// under the `load` line that produced it, the way a renderer notice
+    /// does.
+    ///
+    /// Nothing found means nothing said. Ubiquitin has no disulphides, no
+    /// metals and no ligand, and a line reporting "0 sites" would be noise
+    /// claiming to be information.
+    private func announceAnnotations(for s: Structure) {
+        // Spelled out: the reachability guard counts a public type as
+        // dead when no other module NAMES it, and the app was using
+        // `DerivedAnnotation` through inference alone.
+        let all: [DerivedAnnotation] = DerivedAnnotations.all(in: s)
+        guard !all.isEmpty else { return }
+        var byKind: [String: Int] = [:]
+        for a in all { byKind[a.kind.rawValue, default: 0] += 1 }
+        let parts = byKind.sorted { $0.key < $1.key }
+            .map { "\($0.value) \($0.key)" }
+        recordNotices(["sites    " + parts.joined(separator: " · ")])
     }
 
     /// The opening look, emitted as script lines like any other statement.
@@ -2340,6 +2411,25 @@ struct ShellView: View {
         // sharing it means threading the scene build's result back out to a
         // function that runs at load, before any scene exists. Correct first.
         let dssp = DSSP.assign(s)
+        // One pass over the derived annotations, indexed by residue. The
+        // FIRST annotation on a residue wins, in the order
+        // `DerivedAnnotations.all` returns — geometry before patterns,
+        // because a disulphide is a fact and a pattern match is a
+        // resemblance.
+        var siteMarks: [Int: (glyph: Character, label: String,
+                              selection: String?)] = [:]
+        for a in DerivedAnnotations.all(in: s) {
+            let g = Character(a.kind.glyph)
+            let phrase = a.phrase(in: s)
+            // **THE CLAIM ARRIVES WITH ITS BASIS.** "disulphide 3–40"
+            // alone is an assertion; with "SG–SG 2.03 Å ≤ 2.5 Å" it is a
+            // measurement a reader can disagree with. `measure` made the
+            // same choice, and §7's honesty layer is the same idea.
+            let said = a.label + " · " + a.evidence
+            for r in a.residues where siteMarks[r] == nil {
+                siteMarks[r] = (g, said, phrase)
+            }
+        }
         var entries: [ChainSequence.Entry] = []
         for (i, r) in s.residues.enumerated()
         where r.chainIndex == 0 && Aligner.oneLetter(r.compID) != nil {
@@ -2356,7 +2446,14 @@ struct ShellView: View {
                 // and runs the other way. Nil when nothing was modelled,
                 // which is what leaves a gap in the track rather than a
                 // zero that would read as "perfectly ordered".
-                confidence: CanvasWorkspace.meanB(of: i, in: s)))
+                confidence: CanvasWorkspace.meanB(of: i, in: s),
+                // **WHAT THE STRUCTURE SAYS ABOUT ITSELF**, computed on
+                // load. Marc: "add more onscreen annotations for motifs and
+                // annotated residues automatically when a structure
+                // loaded".
+                site: siteMarks[i]?.glyph,
+                siteLabel: siteMarks[i]?.label,
+                siteSelection: siteMarks[i]?.selection))
         }
         guard !entries.isEmpty else { return nil }
         // LATEST ASSERTION WINS where two cover the same residue, which is
@@ -6463,6 +6560,18 @@ struct TrackRow: View {
                     text = text.foregroundStyle(ink.opacity(0.45))
                 }
                 context.draw(text, at: CGPoint(x: x, y: size.height / 2))
+            case .sites:
+                // **SHAPE, NOT HUE.** S disulphide · M metal · L ligand ·
+                // * motif · + modified · / gap. A reader with red–green
+                // CVD loses nothing, which is the rule the selection
+                // highlight and the secondary row already follow.
+                guard let g = column.site else { continue }
+                context.draw(
+                    Text(String(g))
+                        .font(.system(size: size9, weight: .semibold,
+                                      design: .monospaced))
+                        .foregroundStyle(swiftUIColour(theme.text)),
+                    at: CGPoint(x: x, y: size.height / 2))
             case .secondary:
                 // H and E as themselves; coil draws nothing, which is what
                 // a wiring diagram does.
@@ -6596,6 +6705,12 @@ struct TrackRow: View {
         // saturated blue as the residues and could barely be read. A ruler
         // that competes with the rows it measures is worse than none.
         if track == .ruler { return .clear }
+        // The sites row is sparse by nature — most residues carry no
+        // marker — so an unmarked cell is empty rather than a block of
+        // colour that would read as data.
+        if track == .sites {
+            return column.site == nil ? .clear : swiftUIColour(theme.chip)
+        }
         guard column.isObserved else {
             return swiftUIColour(theme.chip)
         }

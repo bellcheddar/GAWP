@@ -112,7 +112,13 @@ struct RibbonLinkTests {
         #expect(app.contains("private func handleRibbon("),
                 "the ribbon's gesture handler is gone")
         guard let r = app.range(of: "private func handleRibbon(") else { return }
-        let body = String(app[r.lowerBound...].prefix(600))
+        // To the end of the method, not a character count — the site
+        // branch pushed the fallback past a fixed window and the test
+        // failed on correct code, for the third time in this file.
+        let after = app[r.upperBound...]
+        let end = after.range(of: "\n    private ")?.lowerBound
+            ?? after.endIndex
+        let body = String(after[..<end])
         #expect(body.contains("ribbon.statement(for:"),
                 "a click no longer turns into a statement")
         #expect(body.contains("script.append(parsed)"),
@@ -120,6 +126,16 @@ struct RibbonLinkTests {
         // Attached to every row, so the ruler is clickable too.
         #expect(app.contains("ForEach(tracks, id: \\.self)"),
                 "the rows are no longer built from the track list")
+
+        // **AND A SITE MARKER SELECTS WHAT IT STANDS FOR.** Clicking one
+        // cysteine of a disulphide selects both: the annotation is the
+        // pair, and selecting half of it answers a different question from
+        // the one the click asked. Only on a CLICK — a drag is a
+        // deliberate range and must not be widened.
+        #expect(body.contains("ribbon.siteStatement(atColumn:"),
+                "a click on a site marker no longer selects the annotation")
+        #expect(body.contains("if case .click(let c) = gesture"),
+                "a drag is widened to an annotation the user did not aim at")
     }
 
     /// **STRUCTURE → PANEL.** And from the EXPLICIT selection, not the

@@ -1,0 +1,170 @@
+// DerivedAnnotationsTests.swift — what the structure says about itself.
+import Testing
+import Foundation
+import GAWPGrammar
+@testable import GAWPData
+
+@Suite("annotations derived from the structure alone")
+struct DerivedAnnotationsTests {
+
+    static func fixture(_ name: String) throws -> Structure {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/\(name)")
+        return try MMCIFReader().read(contentsOf: url)
+    }
+
+    /// 1ATP is the catalytic subunit of PKA with ATP and two manganese
+    /// ions. It should find the metals, the ATP site, and the kinase
+    /// activation-loop DFG.
+    @Test("1ATP: metals, a ligand site and the DFG")
+    func kinase() throws {
+        let s = try Self.fixture("1atp.cif")
+        let all = DerivedAnnotations.all(in: s)
+        let metals = all.filter { $0.kind == .metalSite }
+        #expect(metals.count == 2,
+                "found \(metals.count) metal sites, expected 2 Mn")
+        let ligands = all.filter { $0.kind == .ligandContact }
+        #expect(ligands.contains { $0.label.contains("ATP") },
+                "the ATP site was not found: \(ligands.map(\.label))")
+        let dfg = all.filter { $0.label.hasPrefix("DFG") }
+        #expect(!dfg.isEmpty, "no DFG in a protein kinase")
+        // Every annotation carries its criterion, not just its answer.
+        for a in all {
+            #expect(!a.evidence.isEmpty,
+                    "\(a.label) claims something with no evidence")
+        }
+    }
+
+    /// Ubiquitin has no disulphides, no metals and no ligand — so the
+    /// honest answer is almost nothing. A detector that finds something
+    /// here is finding noise.
+    @Test("1UBQ: no disulphides, no metals, no ligand site")
+    func ubiquitin() throws {
+        let s = try Self.fixture("1ubq.cif")
+        let all = DerivedAnnotations.all(in: s)
+        #expect(all.filter { $0.kind == .disulphide }.isEmpty,
+                "ubiquitin has no cystines")
+        #expect(all.filter { $0.kind == .metalSite }.isEmpty,
+                "ubiquitin has no metals")
+        #expect(all.filter { $0.kind == .ligandContact }.isEmpty,
+                "ubiquitin has no ligand")
+    }
+
+    /// **A PATTERN HIT IS NOT A FUNCTION.** The labels must not claim the
+    /// biology — "P-loop pattern", not "ATP-binding site". A figure that
+    /// asserts function the coordinates do not support is the failure this
+    /// whole project is built against.
+    @Test("a motif label claims a pattern, not a function")
+    func labelsClaimPatterns() throws {
+        for p in DerivedAnnotations.patterns {
+            #expect(p.name.contains("pattern") || p.name.contains("sequon"),
+                    "\(p.name) reads as a functional claim")
+            #expect(!p.prosite.isEmpty,
+                    "\(p.name) carries no PROSITE pattern as evidence")
+        }
+    }
+
+    /// Every pattern must compile, or it silently matches nothing and the
+    /// annotation simply never appears.
+    @Test("every pattern is a valid regular expression")
+    func patternsCompile() {
+        for p in DerivedAnnotations.patterns {
+            #expect((try? NSRegularExpression(pattern: p.regex)) != nil,
+                    "\(p.name) is not a valid regex: \(p.regex)")
+        }
+    }
+
+    /// The glycosylation sequon must refuse proline at the middle position
+    /// — that is the whole content of `{P}` and the commonest way a naive
+    /// implementation over-reports.
+    @Test("the sequon refuses proline, as N-{P}-[ST] says")
+    func sequonRefusesProline() throws {
+        let rx = try NSRegularExpression(
+            pattern: DerivedAnnotations.patterns
+                .first { $0.name.contains("sequon") }!.regex)
+        func hits(_ seq: String) -> Int {
+            rx.numberOfMatches(in: seq, range:
+                                NSRange(location: 0, length: seq.count))
+        }
+        #expect(hits("NAS") == 1, "NAS is a sequon")
+        #expect(hits("NPS") == 0, "NPS is not a sequon; proline abolishes it")
+        #expect(hits("NAT") == 1, "NAT is a sequon")
+        #expect(hits("NAA") == 0, "NAA is not a sequon")
+    }
+}
+
+@Suite("every annotation is a selection the grammar parses")
+struct AnnotationPhraseTests {
+
+    /// **INTERACTIVE MEANS IT WRITES A SENTENCE.** Marc: "all annotations
+    /// should be interactive with the structure." Clicking one submits its
+    /// phrase, so selecting a disulphide is the same act, through the same
+    /// path, as typing it. A phrase that does not parse is a dead click.
+    @Test("1CRN: each disulphide names both its cysteines")
+    func disulphidePhrases() throws {
+        let s = try DerivedAnnotationsTests.fixture("1crn.cif")
+        let ss = DerivedAnnotations.disulphides(in: s)
+        #expect(ss.count == 3, "crambin has three disulphides, found \(ss.count)")
+        for d in ss {
+            let phrase = try #require(d.phrase(in: s),
+                                      "\(d.label) has no phrase")
+            #expect(phrase.contains(" and "),
+                    "a disulphide names one residue: \(phrase)")
+        }
+    }
+
+    /// **AND EVERY PHRASE, ON EVERY FIXTURE, MUST PARSE.** This is the
+    /// check that matters: a phrase the grammar refuses is an annotation
+    /// the user can see and cannot click.
+    @Test("every annotation on every fixture renders a parseable selection")
+    func allPhrasesParse() throws {
+        for name in ["1crn.cif", "1atp.cif", "1ubq.cif", "1bna.cif"] {
+            guard let s = try? DerivedAnnotationsTests.fixture(name) else {
+                continue
+            }
+            for a in DerivedAnnotations.all(in: s) {
+                guard let phrase = a.phrase(in: s) else { continue }
+                let line = "select \(phrase)"
+                #expect((try? Canon.parse(line)) != nil,
+                        "\(name): \(a.label) would submit \"\(line)\", which does not parse")
+            }
+        }
+    }
+
+    /// **A SITE THAT SPANS TWO CHAINS IS STILL ONE SITE.**
+    ///
+    /// Measured before the criterion phrase existed: clicking the ATP
+    /// site on 1ATP selected `residue 49 in chain E` — one residue —
+    /// because the site spans chains E and I and a residue LIST refuses
+    /// to cross a chain. A distance does not care about chains.
+    @Test("1ATP: the ATP site selects the site, not one residue of it")
+    func siteCrossesChains() throws {
+        let s = try DerivedAnnotationsTests.fixture("1atp.cif")
+        let atp = try #require(
+            DerivedAnnotations.ligandContacts(in: s)
+                .first { $0.label.contains("ATP") },
+            "no ATP site on 1ATP")
+        // It genuinely spans more than one chain, or this guards nothing.
+        let chains = Set(atp.residues.compactMap { r in
+            r >= 0 && r < s.residues.count ? s.residues[r].chainIndex : nil
+        })
+        #expect(chains.count > 1,
+                "the ATP site is within one chain, so this test is vacuous")
+        let phrase = try #require(atp.phrase(in: s))
+        #expect(phrase == "residues within 4 angstroms of ATP",
+                "the ATP site does not say its own criterion: \(phrase)")
+    }
+
+    /// A contiguous set reads as a range, which is what a person would type.
+    @Test("a run of residues reads as a range")
+    func contiguousReadsAsARange() throws {
+        let s = try DerivedAnnotationsTests.fixture("1crn.cif")
+        let a = DerivedAnnotation(kind: .motif, label: "x",
+                                  residues: [0, 1, 2, 3], evidence: "y")
+        let phrase = try #require(a.phrase(in: s))
+        #expect(phrase.contains(" to "),
+                "four consecutive residues did not read as a range: \(phrase)")
+    }
+}
