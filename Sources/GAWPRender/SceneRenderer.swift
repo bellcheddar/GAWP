@@ -1569,7 +1569,7 @@ public enum SceneRenderer {
             let summary = ModelHonesty.summarise(flagged)
             for (flag, n) in summary.counts.sorted(by: { $0.value > $1.value })
             where ModelHonesty.texture(for: flag) != .none {
-                notify("honesty   \(n) residue(s) \(flag) → "
+                notify("model     \(n) residue(s) \(flag.label) → "
                        + "\(ModelHonesty.texture(for: flag))")
             }
         }

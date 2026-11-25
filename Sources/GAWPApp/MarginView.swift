@@ -169,7 +169,17 @@ struct MarginView: View {
         // three-line script vanished the same way, so it was never the
         // data. `Text` renders elsewhere in the same image (the context
         // bar's menu labels), so it is this wrapper.
-        .modifier(MarginSurface(theme: theme, glass: !snapshot))
+        // **A STABLE BACKGROUND, NOT GLASS.** Marc ruled on this on
+        // 2026-11-24, with Fable: "Liquid Glass is the control layer; text
+        // content needs a stable background. Sentences set over a
+        // saturated, rotating 3D scene have unpredictable contrast", which
+        // defeats the contrast goal this column exists to serve.
+        //
+        // Glass stays where it is a control: the command capsule. The
+        // `glass:` parameter is kept, and kept false, because the snapshot
+        // path depended on it and because reversing this is a one-word
+        // change if Marc wants the glass back.
+        .modifier(MarginSurface(theme: theme, glass: false))
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(swiftUIColour(theme.border))

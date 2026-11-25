@@ -692,7 +692,8 @@ do {
         print("  container      \(container)")
         print("  atoms          \(s.atomCount)")
         print("  residues       \(s.residueCount) "
-              + "(\(s.observedResidueCount) observed, \(s.unobservedResidueCount) unobserved)")
+              + "(\(s.observedResidueCount) modelled, "
+              + "\(s.unobservedResidueCount) not modelled)")
         print("  chains         \(s.chains.count) "
               + "[\(Set(s.chains.map(\.authAsymID)).sorted().joined(separator: " "))]")
         print("  entities       \(s.entities.count)")

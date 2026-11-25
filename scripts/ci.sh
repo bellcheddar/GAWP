@@ -1371,7 +1371,10 @@ SCRIPT
 ./.build/release/gawp-cli run /tmp/gawp-ci-hon.gawp --export nature-single \
   --out /tmp/gawp-ci-hon.png > /tmp/gawp-ci-hon.log 2>&1 \
   || { echo "honesty export failed"; exit 1; }
-grep -q "alternateConformation → hatched" /tmp/gawp-ci-hon.log \
+# The WORDS A READER SEES, not the case name. `HonestyFlag.label` was
+# added on 2026-11-24 when Marc ruled on one term for one concept, and
+# this line is what caught the CLI sharing the renderer's notice path.
+grep -q "alternate conformations → hatched" /tmp/gawp-ci-hon.log \
   || { echo "altlocs were not flagged in a 0.54 A structure"; exit 1; }
 # AND THE COLOUR CHANNEL IS STILL CARRYING DATA. §7's claim is 'texture, never
 # colour', so a figure must show B-factor AND honesty at once.

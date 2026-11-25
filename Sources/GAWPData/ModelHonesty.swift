@@ -39,6 +39,30 @@ public enum HonestyFlag: String, Sendable, Equatable, CaseIterable {
     case engineeredMutation
     /// A fusion partner rather than the target.
     case fusionPartner
+
+    /// **WHAT TO CALL IT TO A READER.**
+    ///
+    /// The case names are identifiers and read like identifiers:
+    /// interpolating one printed `unobserved → ghosted`, which is two
+    /// pieces of jargon and neither is the word Marc chose. One concept,
+    /// one term, ruled 2026-11-24: residues without coordinates are **not
+    /// modelled**.
+    ///
+    /// The raw values are untouched, because they are what a saved session
+    /// and the CLI's `honesty` subcommand are keyed on, and renaming them
+    /// would silently invalidate files already written.
+    public var label: String {
+        switch self {
+        case .unobserved:             "not modelled"
+        case .zeroOccupancy:          "zero occupancy"
+        case .alternateConformation:  "alternate conformations"
+        case .sidechainNotModelled:   "side chain not modelled"
+        case .crystallisationAdditive: "crystallisation additive"
+        case .expressionTag:          "expression tag"
+        case .engineeredMutation:     "engineered mutation"
+        case .fusionPartner:          "fusion partner"
+        }
+    }
 }
 
 /// How a flag is drawn. §7's visual rule: "Encode trust as **texture, not
@@ -270,7 +294,8 @@ public enum ModelHonesty {
                     .joined(separator: ", ")
                 l.append("not determinable from this file: \(names)")
             }
-            return l.isEmpty ? "no honesty flags raised" : l.joined(separator: "\n")
+            return l.isEmpty ? "nothing unusual in this model"
+                             : l.joined(separator: "\n")
         }
     }
 

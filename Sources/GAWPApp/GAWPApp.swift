@@ -84,7 +84,12 @@ final class FileRequests: ObservableObject {
 
     /// **CHROME.** Which question the sequence row answers. No sentence:
     /// the figure is identical either way.
-    @Published var sequenceColouring: SequenceColouring = .chemistry
+    /// **THE FIGURE'S OWN COLOURS BY DEFAULT.** Marc ruled on this on
+    /// 2026-11-24, with Fable's design: the row doubles as a legend for
+    /// the picture above it, so the panel and the figure always agree.
+    /// Chemistry answers a different and useful question and stays one
+    /// menu item away.
+    @Published var sequenceColouring: SequenceColouring = .figure
     /// Which dichromacy the viewport simulates, if any. Lives here with the
     /// other menu-driven state; it is a lens, not part of the figure.
     @Published var colourVision: ColourVision?
@@ -1893,6 +1898,24 @@ struct ShellView: View {
                         exit(r.columns.isEmpty ? 1 : 0)
                     }
                 }
+            }
+        }
+        // `--printscript` prints the script the app actually holds, which
+        // is the only way to compare what the margin SAYS with what the
+        // renderer DID without reading pixels.
+        if CommandLine.arguments.contains("--printscript") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                for (i, l) in scene.scene.script.enumerated() {
+                    print("script    \(i + 1). \(l)")
+                }
+                print("── the file that would be saved ──")
+                for l in script.text().split(separator: "\n") {
+                    print("file      \(l)")
+                }
+                for (at, ns) in rendererNotices.sorted(by: { $0.key < $1.key }) {
+                    for n in ns { print("notice    [\(at)] \(n)") }
+                }
+                exit(0)
             }
         }
         if CommandLine.arguments.contains("--sitetest") {
@@ -7244,7 +7267,7 @@ struct ProvenanceOverlay: View {
 
     var unobserved: String? {
         let n = structure.unobservedResidueCount
-        return n > 0 ? "\(n) residues unobserved" : nil
+        return n > 0 ? "\(n) residues not modelled" : nil
     }
 
     var body: some View {

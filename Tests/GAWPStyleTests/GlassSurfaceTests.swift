@@ -65,7 +65,17 @@ struct GlassSurfaceTests {
         let view = try Self.code("Sources/GAWPApp/MarginView.swift")
         #expect(!view.contains("snapshot ? .clear"),
                 "the margin is back to `.clear` glass in snapshots, which loses its own text")
-        #expect(view.contains("glass: !snapshot"),
+        // **THE MARGIN TAKES NO GLASS AT ALL SINCE 2026-11-24.** It
+        // passed `glass: !snapshot`; Marc ruled for a stable background
+        // on Fable's argument that "Liquid Glass is the control layer;
+        // text content needs a stable background", so it passes `false`.
+        //
+        // The claim this guard protects is unchanged and is now stronger:
+        // whatever happens, the column must not apply `glassEffect` while
+        // a snapshot is being rasterised, because that erased ALL of its
+        // content and not merely its background. `false` satisfies that
+        // for every path; `!snapshot` satisfied it only for one.
+        #expect(view.contains("glass: false"),
                 "the margin no longer chooses between glass and a flat fill by whether it is being rasterised")
     }
 

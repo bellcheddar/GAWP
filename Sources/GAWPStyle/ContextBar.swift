@@ -191,7 +191,13 @@ public extension ContextBar {
         if waters > 0 { parts.append("\(waters) waters") }
         parts.append("\(s.atomCount) atoms")
         let unobserved = s.residues.filter { !$0.isObserved }.count
-        if unobserved > 0 { parts.append("\(unobserved) unobserved") }
+        // **"NOT MODELLED"** — Marc's ruling, 2026-11-24. One term for one
+        // concept: this said "unobserved", the margin said "honesty",
+        // the renderer said "ghosted" and the gap annotations said "not
+        // modelled", for the same residues.
+        if unobserved > 0 {
+            parts.append("\(unobserved) not modelled")
+        }
         return parts.joined(separator: " · ")
     }
 }

@@ -89,7 +89,7 @@ public struct AmbiguityGenerator {
     static let vagueAesthetics: [(String, String)] = [
         ("make it look better", "what should change — colour, style, transparency, or the camera?"),
         ("make it publication ready", "which journal preset, and at what width?"),
-        ("clean this up", "what should go — water, hydrogens, additives, or unobserved residues?"),
+        ("clean this up", "what should go — water, hydrogens, additives, or residues that are not modelled?"),
         ("make it pop", "what should stand out, and against what background?"),
         ("tidy the figure", "what specifically — the selection, the colours, or the labels?"),
         ("make it look like the paper", "which figure, and which of its choices — palette, style, or orientation?"),
