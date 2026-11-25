@@ -1956,7 +1956,24 @@ struct ShellView: View {
                     }
                     return
                 }
-                for line in runs { submit(line) }
+                // One at a time, each reported as it lands, so a slow
+                // statement is visible as the one that stopped the log
+                // rather than as thirty statements that never reported.
+                for line in runs {
+                    let before = scene.scene.script.count
+                    submit(line)
+                    let after = scene.scene.script.count
+                    // **ACCEPTED IS NOT THE SAME AS DID SOMETHING.** A
+                    // statement that parses, scripts, and changes no
+                    // pixel is this project's commonest defect. The
+                    // renderer's own notices are the evidence it acted.
+                    let notes = rendererNotices[max(0, after - 1)]?.count ?? 0
+                    var l = "ran       "
+                    l += after > before ? "ok  " : "NONE"
+                    l += "  notes \(notes)  "
+                    l += line
+                    FileHandle.standardError.write(Data((l + "\n").utf8))
+                }
                 if ProcessInfo.processInfo
                     .environment["GAWP_ARGV_DEBUG"] != nil {
                     for (i, l) in scene.scene.script.enumerated() {
@@ -2282,6 +2299,10 @@ struct ShellView: View {
     /// all, so scrolling it writes no sentence.
     /// Script ids of `load` statements already appended during this run,
     /// so the final append loop does not add them a second time.
+    /// Which subject the margin is filtered to, if any. Chrome: it
+    /// changes which lines are legible, not which ran.
+    @State private var marginFilter: String?
+
     @State private var loadedInThisRun: [Int] = []
 
     @State private var seqWindow: SequenceWindow?
@@ -2828,7 +2849,15 @@ struct ShellView: View {
             snapshot: GAWPApp.isRenderingSnapshot,
             notices: rendererNotices,
             annotations: marginAnnotations,
-            onStatement: submit)
+            onStatement: submit,
+            // **DERIVED ON EVERY DRAW.** Item 10, option E: never stored,
+            // because a stored summary is a second copy of the truth and
+            // disagrees the first time something changes without going
+            // through it.
+            state: MarginState.rows(of: scene.scene),
+            filter: marginFilter,
+            subjects: MarginState.subjects(in: scene.scene.script),
+            onFilter: { marginFilter = $0 })
     }
 
     /// Opens the panel on a readable window of this chain.

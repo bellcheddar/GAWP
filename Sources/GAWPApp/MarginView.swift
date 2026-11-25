@@ -76,6 +76,22 @@ struct MarginView: View {
     /// Submits a row's statement, through the same path a typed line takes.
     var onStatement: (String) -> Void = { _ in }
 
+    /// **WHAT IS IN FORCE** — item 10, option E, ruled 2026-11-25.
+    ///
+    /// Derived from the scene by the caller on every draw and never
+    /// stored. A stored summary is a second copy of the truth and will
+    /// disagree the first time something changes without going through it.
+    var state: [MarginState.Row] = []
+
+    /// **THE SUBJECT FILTER** — option D, chosen with E.
+    ///
+    /// Nil shows everything. A filter is chrome: it changes which lines
+    /// are legible, not which ran, and writes no sentence.
+    var filter: String?
+    /// The subjects the script talks about, for the chips.
+    var subjects: [String] = []
+    var onFilter: (String?) -> Void = { _ in }
+
     @ViewBuilder private var lines: some View {
         // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN.**
         //
@@ -132,9 +148,102 @@ struct MarginView: View {
         }
     }
 
+    /// The lines the filter admits, each keeping its own index.
+    private var visibleLines: [(offset: Int, element: String)] {
+        let all = Array(script.enumerated())
+        guard let filter else { return all }
+        return all.filter { MarginState.line($0.element, mentions: filter) }
+    }
+
+    /// **WHAT A FILTERED MARGIN MUST SAY ABOUT ITSELF.** A filtered
+    /// history reads exactly like a complete one, which is how somebody
+    /// concludes a figure was built differently from how it was. Not
+    /// optional, and not small print.
+    @ViewBuilder private var filterNote: some View {
+        if let filter {
+            Text(MarginState.filterNote(showing: visibleLines.count,
+                                        of: script.count,
+                                        subject: filter))
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.warning))
+                .padding(.vertical, 4)
+        }
+    }
+
+    /// The header, and the chips that filter what is under it.
+    @ViewBuilder private var stateSection: some View {
+        if !state.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("in force")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  weight: .semibold))
+                    .foregroundStyle(swiftUIColour(theme.accent))
+                ForEach(state, id: \.label) { row in
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(row.label)
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption))))
+                            .foregroundStyle(swiftUIColour(theme.secondaryText))
+                            .frame(width: 46, alignment: .leading)
+                        Text(row.detail)
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption))))
+                            .foregroundStyle(swiftUIColour(theme.text))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 8)
+            .background(RoundedRectangle(cornerRadius: 6)
+                .fill(swiftUIColour(theme.accent).opacity(0.10)))
+            .overlay(RoundedRectangle(cornerRadius: 6)
+                .stroke(swiftUIColour(theme.accent).opacity(0.30),
+                        lineWidth: 1))
+            .padding(.bottom, 8)
+        }
+        if !subjects.isEmpty && !snapshot {
+            // Chips are controls, so they have no business in an exported
+            // figure — hence `!snapshot`, the same rule the search field
+            // and the popover follow.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    chip(nil, "all")
+                    ForEach(subjects, id: \.self) { s in chip(s, s) }
+                }
+            }
+            .padding(.bottom, 6)
+        }
+    }
+
+    @ViewBuilder private func chip(_ value: String?,
+                                   _ label: String) -> some View {
+        let on = filter == value
+        Button { onFilter(value) } label: {
+            Text(label)
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(on ? theme.chromeGround
+                                                  : theme.secondaryText))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(on
+                    ? swiftUIColour(theme.accent)
+                    : swiftUIColour(theme.chip)))
+        }
+        .buttonStyle(.plain)
+    }
+
     @ViewBuilder private var lineViews: some View {
+        stateSection
+        filterNote
         annotationSection
-            ForEach(Array(script.enumerated()), id: \.offset) { i, line in
+            // **THE FILTER KEEPS EACH LINE'S OWN NUMBER.** Renumbering
+            // the visible lines 1, 2, 3 would make a filtered margin
+            // indistinguishable from a three-statement script — the
+            // precise way this option can lie, and the reason Marc was
+            // shown the risk before choosing it.
+            ForEach(visibleLines, id: \.offset) { i, line in
                 MarginLine(number: i + 1, line: line, theme: theme,
                            notices: notices[i] ?? [])
                     .id(i)
