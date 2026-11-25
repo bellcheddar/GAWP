@@ -3171,3 +3171,26 @@ struct KnownNamesWiringTests {
                 "the app compiles with an empty known-set, so `call that …` makes a name it cannot use")
     }
 }
+
+@Suite("a file that cannot be opened is not blamed on its format")
+struct OpenFailureTests {
+
+    /// **IT ADVERTISED `.pdb` WHILE REFUSING A `.pdb` FILE.**
+    ///
+    /// Opening `fixtures/pdb/1crn.pdb` by path said "could not be read.
+    /// GAWP reads .cif, .mmcif, .bcif, .pdb, .ent…". The format was never in
+    /// question: a sandboxed app has no access to that path without a
+    /// bookmark, so the file never opened. A reader who believes the message
+    /// goes off to convert a file that was already fine.
+    @Test("a permission failure and a format failure say different things")
+    func twoFailuresTwoMessages() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("isReadableFile(atPath: url.path)"),
+                "the two failures are no longer told apart")
+        #expect(app.contains("could not be opened"),
+                "a file that cannot be opened is still blamed on its format")
+        // And the format message still exists for the case it is true of.
+        #expect(app.contains("could not be read. GAWP reads"),
+                "the format message is gone")
+    }
+}

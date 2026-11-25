@@ -206,3 +206,48 @@ struct AnnotationPhraseTests {
                 "four consecutive residues did not read as a range: \(phrase)")
     }
 }
+
+@Suite("annotations work through the PDB reader too")
+struct PDBAnnotationTests {
+
+    /// **THE SAME STRUCTURE, THE OTHER READER, THE SAME ANSWER.**
+    ///
+    /// Marc: "the pdb fixture... is currently the standard alongside the new
+    /// mmcif, so make sure it is fully supported throughout." The derived
+    /// annotations read `isHetatm`, `authSeqID`, `chainIndex` and atom
+    /// names — four things both readers must populate identically, and the
+    /// kind of thing that is right in one reader and absent in the other.
+    ///
+    /// `fixtures/pdb/1crn.pdb` was converted from `fixtures/cif/1crn.cif`
+    /// on this machine, so the two carry the same coordinates and any
+    /// difference in the answer is the reader's.
+    @Test("1CRN as PDB finds the same three disulphides as 1CRN as mmCIF")
+    func readersAgree() throws {
+        let base = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let cif = try MMCIFReader()
+            .read(contentsOf: base.appendingPathComponent("fixtures/cif/1crn.cif"))
+        let pdb = try PDBReader.read(
+            contentsOf: base.appendingPathComponent("fixtures/pdb/1crn.pdb"))
+
+        func summary(_ s: Structure) -> [String] {
+            DerivedAnnotations.all(in: s)
+                .map { "\($0.kind.rawValue)|\($0.label)" }
+                .sorted()
+        }
+        let a = summary(cif), b = summary(pdb)
+        #expect(a == b,
+                "the readers disagree.\n  mmCIF: \(a)\n  PDB:   \(b)")
+        #expect(a.count == 3, "crambin's three disulphides: got \(a)")
+
+        // And each one still says itself as a sentence the grammar parses,
+        // which needs `authSeqID` and `chainIndex` from the PDB reader.
+        for ann in DerivedAnnotations.all(in: pdb) {
+            let phrase = try #require(ann.phrase(in: pdb),
+                                      "\(ann.label) has no phrase from the PDB reader")
+            #expect((try? Canon.parse("select \(phrase)")) != nil,
+                    "the PDB reader produced an unparseable phrase: \(phrase)")
+        }
+    }
+}

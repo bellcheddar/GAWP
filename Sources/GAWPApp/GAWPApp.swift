@@ -2199,10 +2199,28 @@ struct ShellView: View {
             // know. The CLI now names the extensions; dropping a file on the
             // app is the likelier way to meet this, so the app should say at
             // least as much.
+            // **DO NOT BLAME THE FORMAT FOR A PERMISSION PROBLEM.**
+            //
+            // This said "could not be read. GAWP reads .cif, .mmcif,
+            // .bcif, .pdb, .ent…" — advertising `.pdb` in the act of
+            // refusing a `.pdb` file. Caught by opening
+            // `fixtures/pdb/1crn.pdb` by path: a sandboxed app has no
+            // access to it without a bookmark, so the file never opened
+            // and the format was never in question. A reader who believes
+            // the message goes off to convert a file that was already fine.
+            //
+            // The two failures need different answers, so they are told
+            // apart before either is given.
             let readable = StructureFile.readableExtensions
                 .map { "." + $0 }.joined(separator: ", ")
-            note("\(label) could not be read. GAWP reads \(readable), "
-                 + "and maps as .ccp4, .mrc and .mtz.")
+            if !FileManager.default.isReadableFile(atPath: url.path) {
+                note("\(label) could not be opened. The file is missing, "
+                     + "or GAWP has no permission to read it. Opening it "
+                     + "from the File menu grants that permission.")
+            } else {
+                note("\(label) could not be read. GAWP reads \(readable), "
+                     + "and maps as .ccp4, .mrc and .mtz.")
+            }
             return
         }
         // THE NAME THE USER GAVE IT, when they gave one. `load mutant.cif
