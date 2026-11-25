@@ -2463,6 +2463,11 @@ struct ShellView: View {
                 siteMarks[r] = (g, said, phrase)
             }
         }
+        // B-factor or pLDDT, decided by what the file says it is. The
+        // reader sets `.predicted` on positive evidence — the ModelArchive
+        // quality categories — so this is the file's own claim, not a
+        // guess from a value range.
+        let kind: ConfidenceKind = s.method == .predicted ? .pLDDT : .bFactor
         var entries: [ChainSequence.Entry] = []
         for (i, r) in s.residues.enumerated()
         where r.chainIndex == 0 && Aligner.oneLetter(r.compID) != nil {
@@ -2498,7 +2503,8 @@ struct ShellView: View {
         }
         return AnnotationRibbon.build(
             ChainSequence(chain: chain.authAsymID, residues: entries),
-            asserted: asserted)
+            asserted: asserted,
+            confidenceKind: kind)
     }
 
     /// COMPILE ONLY. §6: "the compiled canonical script echoed **before
@@ -6459,11 +6465,37 @@ struct RibbonView: View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
             ForEach(tracks, id: \.self) { track in
                 HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-                    Text(track.rawValue)
-                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
-                        .frame(width: CGFloat(IconMetrics.gridUnit * 10),
-                               alignment: .leading)
+                    // **THE ROW NAMES THE QUANTITY, NOT THE CONCEPT.**
+                    // "confidence" on a band of colour told a reader
+                    // nothing; "B-factor low = ordered" tells them what
+                    // they are looking at and which way is good. B-factor
+                    // and pLDDT run opposite ways, so one label for both
+                    // would invert one of them.
+                    // **THE ROW NAMES THE QUANTITY AND ITS GOOD END.**
+                    // "confidence" over a band of colour told a reader
+                    // nothing: not what the colour was, and not which way
+                    // was good. B-factor and pLDDT run OPPOSITE ways — a
+                    // low B is a well-ordered atom, a high pLDDT is a
+                    // confident prediction — so one label for both would
+                    // have inverted one of them.
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(track == .confidence
+                             ? ribbon.confidenceKind.label
+                             : track.rawValue)
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption))))
+                            .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        if track == .confidence {
+                            Text(ribbon.confidenceKind.goodEnd)
+                                .font(.system(
+                                    size: CGFloat(TypeScale.size(.caption)) - 2))
+                                .foregroundStyle(
+                                    swiftUIColour(theme.secondaryText)
+                                        .opacity(0.7))
+                        }
+                    }
+                    .frame(width: CGFloat(IconMetrics.gridUnit * 10),
+                           alignment: .leading)
                     TrackRow(ribbon: ribbon, track: track, theme: theme,
                              hovered: hovered, selected: selected)
                         .contentShape(Rectangle())

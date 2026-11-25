@@ -187,3 +187,43 @@ struct AnnotationRibbonTests {
         #expect(empty.residues(in: RibbonSpan(from: 0, to: 10)).indices.isEmpty)
     }
 }
+
+@Suite("the confidence row names its quantity")
+struct ConfidenceLabelTests {
+
+    /// **B-FACTOR AND pLDDT RUN OPPOSITE WAYS.**
+    ///
+    /// A low B-factor is a well-ordered atom; a high pLDDT is a confident
+    /// prediction. Marc: "give the coverage band some useful information
+    /// using text or colors, if nothing available, remove it." The row was
+    /// labelled `confidence` over a band of colour, which said neither what
+    /// the quantity was nor which end was good — and one label for both
+    /// quantities inverts one of them.
+    @Test("each quantity says which end is the good end, and they differ")
+    func goodEndsDiffer() {
+        let b = ConfidenceKind.bFactor
+        let p = ConfidenceKind.pLDDT
+        #expect(b.label == "B-factor")
+        #expect(p.label == "pLDDT")
+        #expect(b.goodEnd != p.goodEnd,
+                "both quantities claim the same good end, so one is inverted")
+        #expect(b.goodEnd.contains("low"), "a low B-factor is the ordered one")
+        #expect(p.goodEnd.contains("high"),
+                "a high pLDDT is the confident one")
+    }
+
+    /// The kind comes from the FILE's own claim — the reader sets
+    /// `.predicted` on the ModelArchive quality categories — not from
+    /// guessing at a value range, which would call a low-B crystal
+    /// structure a bad prediction.
+    @Test("the app reads the kind from the structure, not from the values")
+    func kindComesFromTheFile() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("s.method == .predicted ? .pLDDT : .bFactor"),
+                "the confidence kind is no longer read from the file")
+        #expect(app.contains("ribbon.confidenceKind.label"),
+                "the row no longer names its quantity")
+        #expect(app.contains("ribbon.confidenceKind.goodEnd"),
+                "the row no longer says which end is good")
+    }
+}

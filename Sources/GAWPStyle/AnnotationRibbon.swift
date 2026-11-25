@@ -26,6 +26,38 @@ import GAWPGrammar
 /// A ribbon track. §9's figure names seven; the ones derivable now are built,
 /// and the rest are declared rather than faked, because a track that renders
 /// empty is indistinguishable from a track with nothing to show.
+/// **WHAT THE CONFIDENCE ROW IS ACTUALLY SHOWING.**
+///
+/// Marc: "give the coverage band some useful information using text or
+/// colors, if nothing available, remove it." It had neither — a row
+/// labelled `confidence` on a band of colour, with nothing saying what
+/// the colour was or which way was good.
+///
+/// B-factor and pLDDT are not the same quantity and do not run the
+/// same way: a LOW B-factor is a well-ordered atom, a HIGH pLDDT is a
+/// confident prediction. Calling both "confidence" and colouring them
+/// identically inverts one of them, which is worse than saying nothing.
+public enum ConfidenceKind: String, Sendable, CaseIterable {
+    case bFactor, pLDDT
+
+    /// What the row is called, in the units a reader knows.
+    public var label: String {
+        switch self {
+        case .bFactor: "B-factor"
+        case .pLDDT:   "pLDDT"
+        }
+    }
+
+    /// Which end of the scale is the good end, said in words because
+    /// the two run opposite ways.
+    public var goodEnd: String {
+        switch self {
+        case .bFactor: "low = ordered"
+        case .pLDDT:   "high = confident"
+        }
+    }
+}
+
 public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
     /// **THE AUTHOR-NUMBERING RULER**, first so it reads as the axis of the
     /// rows beneath it.
@@ -172,6 +204,10 @@ public struct AnnotationRibbon: Sendable {
     public let columns: [RibbonColumn]
     /// Which tracks have data, and which are declared missing.
     public let availableTracks: Set<RibbonTrack>
+    /// Which quantity the confidence row carries, so the row names it and
+    /// says which end is the good end. B-factor and pLDDT run opposite
+    /// ways, so one label for both would invert one of them.
+    public var confidenceKind: ConfidenceKind = .bFactor
 
     public var columnCount: Int { columns.count }
 
@@ -193,7 +229,9 @@ public struct AnnotationRibbon: Sendable {
     /// "a track that renders empty is indistinguishable from a track with
     /// nothing to show".
     public static func build(_ s: ChainSequence,
-                             asserted: [Int: String] = [:]) -> AnnotationRibbon {
+                             asserted: [Int: String] = [:],
+                             confidenceKind: ConfidenceKind = .bFactor)
+        -> AnnotationRibbon {
         var columns: [RibbonColumn] = []
         for (i, r) in s.residues.enumerated() {
             columns.append(RibbonColumn(
@@ -217,7 +255,9 @@ public struct AnnotationRibbon: Sendable {
         if columns.contains(where: { $0.assertedAs != nil }) {
             tracks.insert(.asserted)
         }
-        return AnnotationRibbon(columns: columns, availableTracks: tracks)
+        var r = AnnotationRibbon(columns: columns, availableTracks: tracks)
+        r.confidenceKind = confidenceKind
+        return r
     }
 
     // MARK: the one mapping all three gestures share
