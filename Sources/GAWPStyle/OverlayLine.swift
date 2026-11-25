@@ -1,0 +1,270 @@
+// OverlayLine.swift — what the one readout says, decided in one place.
+//
+// **FIVE FLOATING SURFACES BECOME ONE LINE.** Marc, 2026-11-25: *"I really
+// want a single screen overlay that is context sensitive instead of separate
+// panels"*. Fable's audit found that `INTERFACE.md` §6 already specifies it —
+// the command capsule "expands upward into the utterance, the compiled
+// canonical script echoed before anything runs, and a result card" — and the
+// app does not do it: the echo and results are top-left, the selection is
+// named in a bar across the top, and its verbs float over the molecule.
+//
+// So this adds no surface. It deletes the context bar, the selection
+// popover, the inspector, the status overlay and the margin's annotation
+// list, and gives their jobs to one 32 pt line above where you type.
+//
+// **IT IS A PURE FUNCTION, AND THAT IS THE POINT.** The hard part of a
+// context-sensitive readout is not drawing it, it is deciding what wins when
+// two things are live at once — and a decision made inside a SwiftUI body is
+// one no test can reach. Everything here is strings in, strings out, in
+// `GAWPStyle`, which the test bundles can import. `GAWPApp` is an executable
+// target no test bundle can import, which is the same reason `ContextBar`
+// lives here.
+import Foundation
+
+public enum OverlayLine {
+
+    /// **THE PRIORITY LADDER.** Higher wins.
+    ///
+    /// The rule is COVERED, NOT CANCELLED: each context keeps its own
+    /// lifetime, the line shows the highest live one, and when that one ends
+    /// the one beneath it reappears unchanged. Nothing merges, and there is
+    /// one deliberate exception — see `resolve`.
+    public enum Level: Int, Sendable, Comparable {
+        /// What is loaded. The resting state.
+        case structure = 0
+        /// What is selected, and the verbs that will act on it.
+        case selection
+        /// A number that was asked for.
+        case result
+        /// What the pointer is over.
+        case pointer
+        /// A tool is armed and the next click means something unusual.
+        case tool
+        /// Something did not run.
+        case problem
+
+        public static func < (a: Level, b: Level) -> Bool {
+            a.rawValue < b.rawValue
+        }
+    }
+
+    /// What sits at the trailing end of the line.
+    public enum Controls: Sendable, Equatable {
+        case none
+        /// A problem, until the next act.
+        case dismiss
+        /// An armed tool, cancelled with Esc.
+        case cancel
+        /// **The four verbs, and ONLY beside a selection.**
+        ///
+        /// This is the invariant that makes the popover safe to delete: a
+        /// verb is drawn only on the level whose subject is the noun it
+        /// will write. There is therefore no state in which `Hide` sits
+        /// beside something it would not hide — which is exactly the risk
+        /// of moving verbs away from the thing they act on.
+        case verbs
+        /// A measurement's frozen record.
+        case provenance
+        /// `Sites ▾`, carrying the count. Only at rest.
+        case sites(Int)
+    }
+
+    public struct Line: Sendable, Equatable {
+        public let level: Level
+        /// The noun. Always literally the phrase the verbs would write.
+        public let subject: String
+        /// What is true of it. Truncates before the subject does.
+        public let detail: String
+        public let controls: Controls
+        /// Warning colouring, for a problem only.
+        public var isProblem: Bool { level == .problem }
+
+        public init(level: Level, subject: String, detail: String,
+                    controls: Controls) {
+            self.level = level
+            self.subject = subject
+            self.detail = detail
+            self.controls = controls
+        }
+    }
+
+    // MARK: - what the app hands in
+
+    /// A tool that changes what the next click means.
+    public struct ArmedTool: Sendable, Equatable {
+        /// `measure`, `lasso`, and so on — the word the rail shows.
+        public let name: String
+        /// The first operand, once it has been picked.
+        public let firstPick: String?
+        public init(name: String, firstPick: String? = nil) {
+            self.name = name
+            self.firstPick = firstPick
+        }
+    }
+
+    /// What the pointer is over, in the figure or in the sequence row.
+    public struct Pointed: Sendable, Equatable {
+        public let label: String
+        /// The criterion that found it, where there is one — a derived
+        /// site carries `SG–SG ≤ 2.5 Å` and a residue carries nothing.
+        public let evidence: String?
+        public init(label: String, evidence: String? = nil) {
+            self.label = label
+            self.evidence = evidence
+        }
+    }
+
+    /// A measurement that has been made.
+    public struct Answered: Sendable, Equatable {
+        /// `8.31 Å`, already formatted.
+        public let value: String
+        /// `distance, centroid to centroid · residue 10 – residue 30`.
+        public let criteria: String
+        public init(value: String, criteria: String) {
+            self.value = value
+            self.criteria = criteria
+        }
+    }
+
+    /// What the script has selected.
+    public struct Selected: Sendable, Equatable {
+        /// The phrase, exactly as the script says it.
+        public let phrase: String
+        /// `GLU · 9 atoms`, or `6 residues · 41 atoms`.
+        public let detail: String
+        public init(phrase: String, detail: String) {
+            self.phrase = phrase
+            self.detail = detail
+        }
+    }
+
+    /// What is loaded.
+    public struct Loaded: Sendable, Equatable {
+        public let name: String
+        /// `ContextBar.provenance`, which already assembles this.
+        public let provenance: String
+        /// How many derived sites the structure has, for `Sites ▾`.
+        public let siteCount: Int
+        public init(name: String, provenance: String, siteCount: Int) {
+            self.name = name
+            self.provenance = provenance
+            self.siteCount = siteCount
+        }
+    }
+
+    public struct Input: Sendable, Equatable {
+        public var problem: String?
+        public var tool: ArmedTool?
+        public var pointer: Pointed?
+        public var result: Answered?
+        public var selection: Selected?
+        public var structure: Loaded?
+
+        public init(problem: String? = nil, tool: ArmedTool? = nil,
+                    pointer: Pointed? = nil, result: Answered? = nil,
+                    selection: Selected? = nil, structure: Loaded? = nil) {
+            self.problem = problem
+            self.tool = tool
+            self.pointer = pointer
+            self.result = result
+            self.selection = selection
+            self.structure = structure
+        }
+    }
+
+    // MARK: - the decision
+
+    /// **THE WHOLE RULE, IN ONE FUNCTION.**
+    ///
+    /// Nil when nothing is loaded: the viewport shows the drop hint and a
+    /// line saying nothing would be furniture.
+    ///
+    /// The order is Marc's, decided on 2026-11-25 with the trade stated:
+    ///
+    ///   - **A problem beats everything.** It is the only state in which the
+    ///     reader's belief about the scene is WRONG, and it lasts exactly
+    ///     one act, so it can never become a permanent banner.
+    ///   - **An armed tool beats the pointer and the selection.** It changes
+    ///     what a click means. Showing `Hide` beside a selection while the
+    ///     next click is a measurement pick would misdescribe the click.
+    ///   - **The pointer beats the result and the selection.** Marc's call,
+    ///     against the alternative: the reverse makes pointing useless
+    ///     whenever anything is selected, which is nearly always. It is
+    ///     safe because the selection keeps its halo on the molecule and its
+    ///     band in the sequence row, so nothing is lost while you point —
+    ///     only the line changes, and it changes back when you move away.
+    ///   - **A result beats the selection.** The number was asked for. It
+    ///     holds until the next act rather than on a timer, so it cannot
+    ///     vanish while it is being copied.
+    ///
+    /// **THE ONE EXCEPTION**, and it is a merge rather than an override:
+    /// with a measurement armed and one pick made, a hover fills the second
+    /// slot. The line then previews exactly what the click will write, which
+    /// is the only case where two live contexts are about the same act.
+    public static func resolve(_ i: Input) -> Line? {
+        if let problem = i.problem, !problem.isEmpty {
+            return Line(level: .problem, subject: "Not run",
+                        detail: problem, controls: .dismiss)
+        }
+        if let tool = i.tool {
+            guard let first = tool.firstPick else {
+                return Line(level: .tool, subject: tool.name.capitalized,
+                            detail: "click the first residue",
+                            controls: .cancel)
+            }
+            // The exception: the hover is the second operand, previewed.
+            if let p = i.pointer {
+                return Line(level: .tool,
+                            subject: "\(tool.name.capitalized) "
+                                   + "from \(first) → \(p.label)",
+                            detail: "click to measure",
+                            controls: .cancel)
+            }
+            return Line(level: .tool,
+                        subject: "\(tool.name.capitalized) from \(first)",
+                        detail: "click the second residue",
+                        controls: .cancel)
+        }
+        if let p = i.pointer {
+            return Line(level: .pointer, subject: p.label,
+                        detail: p.evidence ?? "", controls: .none)
+        }
+        if let r = i.result {
+            return Line(level: .result, subject: r.value,
+                        detail: r.criteria, controls: .provenance)
+        }
+        if let s = i.selection {
+            return Line(level: .selection, subject: s.phrase,
+                        detail: s.detail, controls: .verbs)
+        }
+        if let s = i.structure {
+            return Line(level: .structure, subject: s.name,
+                        detail: s.provenance,
+                        controls: s.siteCount > 0
+                            ? .sites(s.siteCount) : .none)
+        }
+        return nil
+    }
+
+    /// **WHETHER AN ACT CLEARS THE TOP LEVEL.**
+    ///
+    /// A problem and a result both last "until the next act", which is the
+    /// only lifetime in the ladder that is not self-clearing — a pointer
+    /// leaves, a tool completes, a selection is replaced. Saying what an act
+    /// IS in one place stops two views disagreeing about whether a
+    /// mouse-move counts.
+    ///
+    /// It does not: moving the pointer is how you read the line, and a
+    /// result that vanished when you reached for the mouse could never be
+    /// copied.
+    public enum Act: Sendable, Equatable {
+        case statement, edit, escape, click, pointerMove
+    }
+
+    public static func clears(_ act: Act) -> Bool {
+        switch act {
+        case .statement, .edit, .escape, .click: return true
+        case .pointerMove: return false
+        }
+    }
+}
