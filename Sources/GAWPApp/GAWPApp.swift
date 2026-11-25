@@ -2301,6 +2301,10 @@ struct ShellView: View {
     ///
     /// Chrome: an exported figure does not carry the sequence panel at
     /// all, so scrolling it writes no sentence.
+    /// Script ids of `load` statements already appended during this run,
+    /// so the final append loop does not add them a second time.
+    @State private var loadedInThisRun: [Int] = []
+
     @State private var seqWindow: SequenceWindow?
 
     @State private var searchQuery = ""
@@ -4022,6 +4026,26 @@ struct ShellView: View {
             // what every later statement refers to.
             let given = st.modifiers
                 .first { $0.kind == .asName }?.operands.first
+            // **THE LOAD GOES INTO THE SCRIPT BEFORE IT RUNS.**
+            //
+            // `loadStructure` adopts the structure, which applies the load
+            // defaults, which append `show …` and `colour …`. The load
+            // line itself was appended much later, at the end of `run()`,
+            // so every saved script read:
+            //
+            //     show the protein as cartoon
+            //     colour the protein by chain
+            //     load "1atp.cif"
+            //
+            // — the load LAST, behind the two lines that depend on it. §1
+            // promises the script regenerates the figure, and a script
+            // that styles a protein before loading one does not.
+            //
+            // **AN EARLIER ATTEMPT PUT THIS IN THE WRONG PLACE**, just
+            // before `CommandLayer.run`, and changed nothing: the load has
+            // already happened by then. Measured, reverted, and recorded
+            // as open item 12 before this was found.
+            loadedInThisRun.append(script.append(st))
             loadStructure(named: target, as: given)
         }
 
@@ -4157,8 +4181,13 @@ struct ShellView: View {
         // panel renders. Parsed from the echo's own canonical lines, so the
         // panel cannot show something the command layer did not run.
         for line in echo.lines {
-            if let parsed = try? Canon.parse(line) { _ = script.append(parsed) }
+            guard let parsed = try? Canon.parse(line) else { continue }
+            // A `load` is already in, put there before it ran so it sits
+            // ahead of the defaults it caused.
+            if parsed.verb == .load, !loadedInThisRun.isEmpty { continue }
+            _ = script.append(parsed)
         }
+        loadedInThisRun.removeAll()
         utterance = ""
         pending = nil
         contents.scriptStatementCount = scene.scene.statementCount

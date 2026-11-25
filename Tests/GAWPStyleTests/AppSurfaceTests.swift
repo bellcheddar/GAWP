@@ -3194,3 +3194,38 @@ struct OpenFailureTests {
                 "the format message is gone")
     }
 }
+
+@Suite("a script records what happened, in the order it happened")
+struct LoadOrderTests {
+
+    /// **THE LOAD GOES IN BEFORE IT RUNS.**
+    ///
+    /// `loadStructure` adopts the structure, which applies the load
+    /// defaults, which append `show …` and `colour …` to the script. The
+    /// load line itself was appended at the END of `run()`, so every saved
+    /// script read `show` / `colour` / `load` — the load behind the two
+    /// lines that depend on it.
+    ///
+    /// Measured with `--printscript` on 1ATP before and after. The CLI
+    /// exports the same image from either ordering, so this is not a
+    /// replay fix; it is the script telling the truth about what happened
+    /// and when, which is what §1 makes it for.
+    @Test("the load statement is appended where the load is dispatched")
+    func loadGoesInFirst() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        guard let r = app.range(of: "loadStructure(named: target, as: given)")
+        else {
+            Issue.record("the load dispatch has moved")
+            return
+        }
+        // The append must come BEFORE the dispatch, in the same block.
+        let before = String(app[..<r.lowerBound].suffix(400))
+        #expect(before.contains("loadedInThisRun.append(script.append(st))"),
+                "the load is dispatched before it reaches the script")
+        // And the general append must skip it rather than add a second.
+        #expect(app.contains("if parsed.verb == .load, !loadedInThisRun.isEmpty"),
+                "a load would be written into the script twice")
+        #expect(app.contains("loadedInThisRun.removeAll()"),
+                "the tracker is never cleared, so later loads are swallowed")
+    }
+}

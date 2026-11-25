@@ -1,27 +1,24 @@
-GAWP 1.2 (30) — recent changes
+GAWP 1.3 (31) — recent changes
 
-This build changes how GAWP looks and where the script lives.
+The interface has been rebuilt around the figure.
 
-• THE SCRIPT IS BESIDE THE FIGURE NOW. A column down the right edge holds
-  every statement, set as sentences rather than as a log, with the line
-  numbers in a gutter and a colour swatch beside any line that sets one.
-  It is no longer behind ⌘2.
+The sequence panel now shows the sequence. Residue letters, author
+numbering, secondary structure and a B-factor or pLDDT row, with a readable
+window and a minimap for chains too long to fit. Click a residue to select
+it in 3D, and a selection in 3D scrolls the panel to it.
 
-• HOVER A LINE TO SEE WHAT IT AFFECTS. Putting the pointer on a statement
-  lights the atoms that statement acts on. Nothing is selected and nothing
-  is written — move away and the figure returns to what the script says.
+GAWP now tells you what is in a structure the moment it opens: disulphides,
+metal sites, ligand-binding sites, sequence motifs, modified residues and
+unmodelled gaps, each with the criterion that found it. Click any of them to
+select it.
 
-• THE PANELS ARE GLASS. The inspector, the cards and the completions now
-  use the system's own material and sample what is behind them, instead of
-  a flat grey panel.
+Find a residue, a name or a motif with Option-Command-F. "GxGxxG" finds the
+glycine-rich loop; "DFG" finds the activation loop.
 
-• TYPE ENGLISH AT THE COMMAND BAR. On a Mac with Apple Intelligence on,
-  "hide the solvent" is offered back as "hide water" for you to accept. The
-  suggestion is always shown before anything runs, and your structure never
-  leaves the machine.
+A menu bar carrying every verb in the language, a context menu on the
+figure, and a selection popover beside what you have selected. Focus mode
+(Shift-Command-F) clears everything but the molecule.
 
-• REQUIRES macOS 26. The two features above need it. If you are on an
-  earlier macOS this build will not install, and that is the trade.
-
-Worth trying: open any structure, type a few statements, and watch them
-arrive in the margin. Then hover them.
+Also: water is drawn at PyMOL's size, selections are highlighted in the
+figure and the panel, the camera no longer spins away under a drag, and a
+file GAWP cannot open now says whether that is the format or the permission.
