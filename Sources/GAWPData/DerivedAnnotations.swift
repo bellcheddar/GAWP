@@ -225,7 +225,7 @@ public enum DerivedAnnotations {
             }
             out.append(DerivedAnnotation(
                 kind: .metalSite,
-                label: "\(res.compID) site",
+                label: "\(elementCased(res.compID)) site",
                 residues: [r] + near.sorted(),
                 evidence: "\(near.count) N/O/S within 3.0 Å",
                 subject: res.compID))
@@ -243,7 +243,10 @@ public enum DerivedAnnotations {
         var out: [DerivedAnnotation] = []
         for (r, res) in s.residues.enumerated() {
             guard !skip.contains(res.compID), !res.atoms.isEmpty,
-                  res.atoms.allSatisfy({ s.atoms.isHetatm[$0] }) else {
+                  res.atoms.allSatisfy({ s.atoms.isHetatm[$0] }),
+                  // A modified residue is peptide-bonded into the chain,
+                  // not bound to it. See `hasBackbone`.
+                  !hasBackbone(res, in: s) else {
                 continue
             }
             if res.atoms.count == 1,
@@ -264,7 +267,7 @@ public enum DerivedAnnotations {
             guard !near.isEmpty else { continue }
             out.append(DerivedAnnotation(
                 kind: .ligandContact,
-                label: "\(res.compID) site",
+                label: "\(elementCased(res.compID)) site",
                 residues: near.sorted(),
                 evidence: "\(near.count) residues within 4.0 Å of \(res.compID)",
                 subject: res.compID))
@@ -359,7 +362,11 @@ public extension DerivedAnnotations {
                 guard isPolymerResidue(res.compID),
                       oneLetter(res.compID) == nil,
                       nucleotide(res.compID) == nil,
+                      // In the chain, by either evidence: an ATOM record,
+                      // or a backbone on a HETATM one. TPO and SEP are
+                      // HETATM throughout and are still residues.
                       res.atoms.contains(where: { !s.atoms.isHetatm[$0] })
+                        || hasBackbone(res, in: s)
                 else { continue }
                 let at = res.authSeqID.map { " \($0)" } ?? ""
                 out.append(DerivedAnnotation(
@@ -401,6 +408,44 @@ public extension DerivedAnnotations {
             }
         }
         return out
+    }
+
+    /// **DOES THIS RESIDUE HAVE A PROTEIN BACKBONE?**
+    ///
+    /// The test that separates a modified residue from a bound ligand,
+    /// and it is chemical rather than a naming convention. Phosphothreonine
+    /// and phosphoserine are written as HETATM records — they are not
+    /// standard components — but they are peptide-bonded into the chain
+    /// and carry N, CA and C like any other residue. ATP does not.
+    ///
+    /// **MEASURED, NOT ASSUMED.** 1ATP listed "TPO site" and "SEP site"
+    /// among its ligand sites: PKA's activation-loop phosphothreonine 197
+    /// and phosphoserine 338, reported as though something had bound
+    /// there. For a kinase those two residues are the point of the
+    /// structure, and calling them ligands is exactly the kind of
+    /// confident wrong answer R2 forbids.
+    static func hasBackbone(_ r: Residue, in s: Structure) -> Bool {
+        var n = false, ca = false, c = false
+        for i in r.atoms {
+            let id = Int(s.atoms.nameID[i])
+            guard id >= 0, id < s.atomNames.count else { continue }
+            switch s.atomNames[id] {
+            case "N":  n = true
+            case "CA": ca = true
+            case "C":  c = true
+            default:   break
+            }
+        }
+        return n && ca && c
+    }
+
+    /// An element symbol as chemistry writes it — "Mn", not the file's
+    /// "MN". The margin listed "MN site", which is a PDB column leaking
+    /// into prose.
+    static func elementCased(_ compID: String) -> String {
+        let c = compID.uppercased()
+        guard c.count == 2, c.allSatisfy({ $0.isLetter }) else { return compID }
+        return c.prefix(1) + c.dropFirst().lowercased()
     }
 
     /// Whether a component is part of a biological polymer — one of the

@@ -61,6 +61,21 @@ struct MarginView: View {
     /// still there tomorrow.
     var notices: [Int: [String]] = [:]
 
+    /// **WHAT THE STRUCTURE SAYS ABOUT ITSELF, LISTED AND CLICKABLE.**
+    ///
+    /// Marc: "add more onscreen annotations for motifs and annotated
+    /// residues automatically when a structure loaded, all annotations
+    /// should be interactive with the structure."
+    ///
+    /// The sequence panel marks them, but a marker you have to hover to
+    /// identify is not a list of what is there — opening a structure
+    /// should TELL you it has three disulphides and an ATP site. Each row
+    /// submits its own `select`, so reading the list and acting on it are
+    /// the same gesture.
+    var annotations: [(label: String, evidence: String, statement: String)] = []
+    /// Submits a row's statement, through the same path a typed line takes.
+    var onStatement: (String) -> Void = { _ in }
+
     @ViewBuilder private var lines: some View {
         // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN.**
         //
@@ -80,7 +95,45 @@ struct MarginView: View {
         }
     }
 
+    /// The sites section: a heading, then one clickable row each.
+    ///
+    /// Absent when the structure has none, rather than present and empty —
+    /// ubiquitin has no disulphides, no metals and no ligand, and a
+    /// heading over nothing is furniture claiming to be information.
+    @ViewBuilder private var annotationSection: some View {
+        if !annotations.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("what is here")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  weight: .semibold))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .padding(.bottom, 2)
+                ForEach(Array(annotations.enumerated()), id: \.offset) { _, a in
+                    Button { onStatement(a.statement) } label: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(a.label)
+                                .font(.system(
+                                    size: CGFloat(TypeScale.size(.body))))
+                                .foregroundStyle(swiftUIColour(theme.text))
+                            Text(a.evidence)
+                                .font(.system(
+                                    size: CGFloat(TypeScale.size(.caption))))
+                                .foregroundStyle(
+                                    swiftUIColour(theme.secondaryText))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.vertical, 2)
+                }
+                Divider().padding(.vertical, 6)
+            }
+        }
+    }
+
     @ViewBuilder private var lineViews: some View {
+        annotationSection
             ForEach(Array(script.enumerated()), id: \.offset) { i, line in
                 MarginLine(number: i + 1, line: line, theme: theme,
                            notices: notices[i] ?? [])

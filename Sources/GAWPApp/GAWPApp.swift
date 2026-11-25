@@ -1451,7 +1451,9 @@ struct ShellView: View {
                                 ?? scene.scene.script,
                             theme: theme,
                             snapshot: GAWPApp.isRenderingSnapshot,
-                            notices: rendererNotices)
+                            notices: rendererNotices,
+                            annotations: marginAnnotations,
+                            onStatement: submit)
                     }
                 }
         }
@@ -2279,6 +2281,21 @@ struct ShellView: View {
     /// Nothing found means nothing said. Ubiquitin has no disulphides, no
     /// metals and no ligand, and a line reporting "0 sites" would be noise
     /// claiming to be information.
+    /// The derived annotations as margin rows: a name, its criterion, and
+    /// the statement a click submits.
+    ///
+    /// Only those that can say themselves as a sentence the grammar
+    /// parses. One that cannot would be a row you can read and cannot
+    /// click, and a dead control is worse than an absent one.
+    private var marginAnnotations:
+        [(label: String, evidence: String, statement: String)] {
+        guard let s = structure else { return [] }
+        return DerivedAnnotations.all(in: s).compactMap { a in
+            guard let phrase = a.phrase(in: s) else { return nil }
+            return (a.label, a.evidence, "select \(phrase)")
+        }
+    }
+
     private func announceAnnotations(for s: Structure) {
         // Spelled out: the reachability guard counts a public type as
         // dead when no other module NAMES it, and the app was using

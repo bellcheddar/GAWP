@@ -227,3 +227,43 @@ struct ConfidenceLabelTests {
                 "the row no longer says which end is good")
     }
 }
+
+@Suite("the margin's annotation list is wired to the grammar")
+struct MarginAnnotationTests {
+
+    /// **A LIST YOU CANNOT CLICK IS A PICTURE OF A LIST.**
+    ///
+    /// `MarginView.onStatement` defaults to a closure that does nothing, so
+    /// a call site that forgets it compiles, renders and silently does
+    /// nothing — the shape of defect this project finds more often than any
+    /// other. The app must pass the real submit.
+    @Test("the app hands the margin a real statement channel")
+    func marginSubmits() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        guard let r = app.range(of: "MarginView(") else {
+            Issue.record("the margin is no longer constructed here")
+            return
+        }
+        let after = app[r.upperBound...]
+        let end = after.range(of: ")\n")?.lowerBound ?? after.endIndex
+        let call = String(after[..<end])
+        #expect(call.contains("annotations: marginAnnotations"),
+                "the margin is given no annotations to list")
+        #expect(call.contains("onStatement: submit"),
+                "the margin's rows are not wired to anything")
+    }
+
+    /// And only annotations that can say themselves are listed: a row the
+    /// grammar would refuse is one the user can read and cannot click.
+    @Test("only annotations with a parseable phrase reach the list")
+    func onlyClickableRows() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        guard let r = app.range(of: "private var marginAnnotations:") else {
+            Issue.record("the margin's annotation list is gone")
+            return
+        }
+        let body = String(app[r.lowerBound...].prefix(700))
+        #expect(body.contains("guard let phrase = a.phrase(in: s) else"),
+                "a row with no phrase would render as a dead control")
+    }
+}

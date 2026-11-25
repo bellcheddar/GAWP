@@ -37,6 +37,44 @@ struct DerivedAnnotationsTests {
         }
     }
 
+    /// **A PHOSPHORYLATED RESIDUE IS NOT A BOUND LIGAND.**
+    ///
+    /// 1ATP listed "TPO site" and "SEP site" among its ligand sites: PKA's
+    /// activation-loop phosphothreonine 197 and phosphoserine 338,
+    /// reported as though something had bound there. They are written as
+    /// HETATM records, because they are not standard components, but they
+    /// are peptide-bonded into the chain and carry N, CA and C. For a
+    /// kinase those two residues are much of the point of the structure.
+    @Test("1ATP: TPO and SEP are modified residues, not ligand sites")
+    func phosphoresiduesAreNotLigands() throws {
+        let s = try Self.fixture("1atp.cif")
+        let all = DerivedAnnotations.all(in: s)
+        let ligands = all.filter { $0.kind == .ligandContact }
+        #expect(!ligands.contains { $0.label.contains("TPO") },
+                "phosphothreonine is reported as a ligand site")
+        #expect(!ligands.contains { $0.label.contains("SEP") },
+                "phosphoserine is reported as a ligand site")
+        let modified = all.filter { $0.kind == .modifiedResidue }
+        #expect(modified.contains { $0.label.hasPrefix("TPO") },
+                "phosphothreonine 197 is not reported at all: \(modified.map(\.label))")
+        #expect(modified.contains { $0.label.hasPrefix("SEP") },
+                "phosphoserine 338 is not reported at all")
+        // ATP itself is still a ligand — the backbone test must not
+        // swallow the real one.
+        #expect(ligands.contains { $0.label.contains("ATP") },
+                "the ATP site was lost")
+    }
+
+    /// An element reads as chemistry writes it. The margin listed "MN
+    /// site", which is a PDB column leaking into prose.
+    @Test("an element is cased as an element")
+    func elementCasing() {
+        #expect(DerivedAnnotations.elementCased("MN") == "Mn")
+        #expect(DerivedAnnotations.elementCased("ZN") == "Zn")
+        // Three-letter components are left alone: ATP is not "Atp".
+        #expect(DerivedAnnotations.elementCased("ATP") == "ATP")
+    }
+
     /// Ubiquitin has no disulphides, no metals and no ligand — so the
     /// honest answer is almost nothing. A detector that finds something
     /// here is finding noise.
