@@ -381,3 +381,74 @@ struct ChainOverviewTests {
                 "the row is drawn for a chain that fits, where it repeats the rows above it")
     }
 }
+
+/// **THE WIRING MARC HAD TO REPORT TWICE.**
+///
+/// `DerivedAnnotations.all` ran on every load and its result reached the
+/// margin's "what is here" list and the sequence panel's sites row. Both are
+/// BESIDE the figure. Nothing put them ON it, and the overlay that looks
+/// like it should have — `ViewportAnnotationOverlay` — draws
+/// `AssertedAnnotation`, a different type carrying layer ④, the user's own
+/// claims.
+///
+/// Every individual piece worked and was tested. What nothing asserted was
+/// that the figure is one of the surfaces that shows them, which is the
+/// shape of every "built but not wired" defect in this project: a feature
+/// reachable from two places out of three, where the third is the one the
+/// reader is looking at.
+@Suite("what the file says about itself reaches the figure")
+struct SiteMarkerWiringTests {
+
+    static func app() throws -> String {
+        try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+    }
+
+    @Test("the derived sites are computed once and passed to the canvas")
+    func passedDown() throws {
+        let src = try Self.app()
+        #expect(src.contains("derivedSites = DerivedAnnotations.all(in: structure)"),
+                "the derived sites are no longer computed on load")
+        #expect(src.contains("sites: derivedSites"),
+                "the canvas is not given the derived sites, so the figure cannot draw them — which is the gap Marc reported twice")
+        // The margin reads the same list rather than deriving its own. Two
+        // computations of one fact is how the margin and the figure come to
+        // disagree about what is in a structure.
+        #expect(!src.contains("return DerivedAnnotations.all(in: s).compactMap"),
+                "the margin derives its own copy again")
+    }
+
+    @Test("the canvas draws them, and only when there are some")
+    func drawn() throws {
+        let src = try Self.app()
+        #expect(src.contains("ViewportSiteOverlay("),
+                "nothing draws the derived sites on the figure")
+        guard let r = src.range(of: "ViewportSiteOverlay(") else { return }
+        let before = String(src[src.index(r.lowerBound, offsetBy: -220)
+                                ..< r.lowerBound])
+        #expect(before.contains("!sites.isEmpty"),
+                "the overlay is built for a structure with no sites, which costs a projection a frame for nothing")
+        #expect(before.contains("siteMarkersVisible"),
+                "the markers cannot be turned off; ANNOTATION.md §9 opens by warning about the Christmas tree")
+    }
+
+    /// **AND A CLICK GOES THROUGH THE SCRIPT.** Marc asked for the
+    /// annotations to be "interactive with the structure", and §1 allows
+    /// exactly one route: a click writes the sentence a user could have
+    /// typed. A marker that reached into the scene would be the second
+    /// route this project keeps finding.
+    @Test("clicking a marker writes a select statement")
+    func interactive() throws {
+        let src = try Self.app()
+        guard let r = src.range(of: "struct ViewportSiteOverlay") else {
+            Issue.record("the overlay is gone")
+            return
+        }
+        let body = String(src[r.lowerBound...].prefix(4800))
+        #expect(body.contains("onStatement(\"select \\(phrase)\")"),
+                "a click on a site marker does not write a statement, so it is decoration")
+        #expect(body.contains("site.phrase(in: structure)"),
+                "the marker invents its own phrase instead of asking the annotation for one that can be written honestly")
+        #expect(body.contains("site.kind.glyph"),
+                "the marker no longer uses the sites row's own alphabet, so the two surfaces name a site differently")
+    }
+}

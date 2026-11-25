@@ -108,6 +108,21 @@ final class FileRequests: ObservableObject {
     @Published var sequenceColouring: SequenceColouring = .chemistry
     /// Which dichromacy the viewport simulates, if any. Lives here with the
     /// other menu-driven state; it is a lens, not part of the figure.
+    /// **CHROME. Whether the figure carries its own site markers.**
+    ///
+    /// `ANNOTATION.md` §9 opens by warning that "annotation turns a
+    /// structure into a Christmas tree unless its primary surface is 2D",
+    /// which is why the sites live in a ribbon row. Marc asked for them on
+    /// the molecule as well, and both are right: a marker is wanted when
+    /// you are looking for the site and in the way when you are composing
+    /// the figure around it.
+    ///
+    /// So it is a toggle, default ON, and it writes NO SENTENCE — the
+    /// exported figure and the reloaded session are identical either way,
+    /// which is the scene-versus-chrome test. An exported figure never
+    /// carries them: the exporter draws the scene, and these are drawn by
+    /// SwiftUI over it.
+    @Published var siteMarkersVisible = true
     @Published var colourVision: ColourVision?
     /// **Which palette to draw the chrome in, or `nil` to follow macOS.**
     ///
@@ -649,6 +664,13 @@ struct GAWPApp: App {
                         FileRequests.shared.sequenceColouring = c
                     }
                 }
+                // **CHROME, SO NO SENTENCE**, by the same rule: the markers
+                // are drawn over the figure by SwiftUI and never enter it,
+                // so an export is identical either way.
+                Button(FileRequests.shared.siteMarkersVisible
+                       ? "Hide Site Markers" : "Show Site Markers") {
+                    FileRequests.shared.siteMarkersVisible.toggle()
+                }
                 Divider()
                 Self.items(MenuCatalogue.view)
                 Divider()
@@ -832,6 +854,14 @@ struct ShellView: View {
     /// none of them, so `annotate the triad as the nucleophile elbow` wrote a
     /// card and was invisible everywhere else.
     @State private var assertions: [AssertedAnnotation] = []
+    /// **WHAT THE STRUCTURE SAYS ABOUT ITSELF**, computed on load:
+    /// disulphides, metal sites, ligand sites, motifs, modified residues
+    /// and chain breaks.
+    ///
+    /// Held rather than recomputed because three surfaces read it — the
+    /// margin's "what is here" list, the sequence panel's sites row, and
+    /// (since 2026-11-25) the figure itself.
+    @State private var derivedSites: [DerivedAnnotation] = []
     /// Accession completions for whatever is being typed after `load`.
     @State private var completions: [AccessionSuggester.Suggestion] = []
     /// The in-flight remote lookup, cancelled the moment another key lands.
@@ -2807,6 +2837,13 @@ struct ShellView: View {
         // and the renderer already restricts to it.
         contents.frameCount = Set(structure.atoms.modelNumber).count
         self.structure = structure
+        // **COMPUTED ONCE, READ BY THREE SURFACES.** `marginAnnotations`
+        // recomputed `DerivedAnnotations.all` on every draw of the margin,
+        // and the viewport overlay needs the same list with the residue
+        // indices still on it. Two computations of one fact is how the
+        // margin and the figure come to disagree about what is in a
+        // structure.
+        derivedSites = DerivedAnnotations.all(in: structure)
         ribbon = Self.ribbon(for: structure)
         ribbonChain = structure.chains.first?.authAsymID ?? "A"
         applyLoadDefaults(for: structure)
@@ -2834,7 +2871,7 @@ struct ShellView: View {
     private var marginAnnotations:
         [(label: String, evidence: String, statement: String)] {
         guard let s = structure else { return [] }
-        return DerivedAnnotations.all(in: s).compactMap { a in
+        return derivedSites.compactMap { a in
             guard let phrase = a.phrase(in: s) else { return nil }
             return (a.label, a.evidence, "select \(phrase)")
         }
@@ -2972,6 +3009,14 @@ struct ShellView: View {
                         // nothing in the figure at all.
                         measurements: measurements,
                         assertions: assertions,
+                        // **AND ON TO THE FIGURE.** Marc, 2026-11-25:
+                        // *"the annotation wiring … I am still not seeing
+                        // these on the structure itself"*. He is right, and
+                        // the gap is exactly one argument wide: the derived
+                        // sites reached the margin and the sites row and
+                        // stopped there.
+                        sites: derivedSites,
+                        siteMarkersVisible: requests.siteMarkersVisible,
                         bottomInset: bottomStrip,
                         spinAxis: spinAxis,
                         structureName: structureName,
@@ -5020,6 +5065,25 @@ struct CanvasWorkspace: View {
     /// the user measures something.
     var measurements: [MeasureResult] = []
     var assertions: [AssertedAnnotation] = []
+    /// **WHAT THE STRUCTURE SAYS ABOUT ITSELF, ON THE STRUCTURE.**
+    ///
+    /// Marc asked for this twice. The first time — *"add more onscreen
+    /// annotations for motifs and annotated residues automatically when a
+    /// structure loaded, all annotations should be interactive with the
+    /// structure"* — it was built into the margin's list and the sequence
+    /// panel's sites row, both of which are beside the figure rather than
+    /// on it. The second time he was blunter: *"I am still not seeing
+    /// these on the structure itself"*.
+    ///
+    /// `assertions` above are the user's OWN claims, from `annotate … as
+    /// …`, and they have been drawn on the figure since layer ④ landed.
+    /// These are the ones the file states about itself, and nothing drew
+    /// them — a whole class of annotation that existed, was computed on
+    /// every load, and never reached the one surface a reader is looking
+    /// at.
+    var sites: [DerivedAnnotation] = []
+    /// Chrome; see `FileRequests.siteMarkersVisible`.
+    var siteMarkersVisible = true
     /// How much of the bottom of the panel the floating strip occupies,
     /// MEASURED from the strip itself rather than recomputed here.
     var bottomInset: CGFloat = 0
@@ -6911,6 +6975,19 @@ struct CanvasWorkspace: View {
                         theme: theme)
                 }
             }
+            // **AND THE SITES, UNDER THE ASSERTIONS.** The user's own claim
+            // wins the pixel where the two land together: a derived site is
+            // what the file says and an assertion is what the author says,
+            // and §2's layer ④ is explicit that the author's is the more
+            // valuable of the two.
+            .overlay {
+                if let structure, !sites.isEmpty, siteMarkersVisible {
+                    ViewportSiteOverlay(
+                        structure: structure, sites: sites,
+                        camera: { engine.camera }, theme: theme,
+                        onStatement: onStatement)
+                }
+            }
             .onChange(of: sceneState.script.count) { _, _ in
                 labelled = Self.labelledResidues(sceneState, structure)
                 applySelection()
@@ -8678,6 +8755,121 @@ struct MeasurementOverlay: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// **WHAT THE FILE SAYS ABOUT ITSELF, DRAWN ON THE FILE.**
+///
+/// Marc asked for this twice, and the second time was a bug report: *"the
+/// annotation wiring … I am still not seeing these on the structure
+/// itself"*. He was right. `DerivedAnnotations.all` has been computed on
+/// every load since the sites row was built, and it reached the margin's
+/// "what is here" list and the sequence panel's sites row — both of which
+/// are BESIDE the figure. Nothing drew it ON the figure. The overlay that
+/// looks like it should have (`ViewportAnnotationOverlay`, directly below)
+/// draws `AssertedAnnotation`, which is layer ④, the user's own claims.
+///
+/// **A GLYPH, NOT A PILL.** The assertion overlay draws a capsule of text,
+/// which is right for one or two claims an author made deliberately. A
+/// kinase has twenty-odd derived sites, and twenty text capsules is the
+/// Christmas tree `ANNOTATION.md` §9 opens by warning about. These are the
+/// sites row's own alphabet — `S M L * + /` — in a small disc, so the two
+/// surfaces name a site the same way and a reader who has learned one has
+/// learned the other. Shape and not colour, for the same reason the sites
+/// row chose it: a colour-blind reader loses nothing.
+///
+/// **AND THEY ARE INTERACTIVE**, which is the half that makes them worth
+/// drawing. Hovering names the site and its criterion; clicking submits
+/// `select <phrase>` — the SAME statement the margin's row submits, through
+/// the same `onStatement`. §1 allows no other route into the scene, and it
+/// is also what makes a click on a disulphide identical to typing
+/// `select residues 6 and 127 of chain A`.
+struct ViewportSiteOverlay: View {
+    let structure: Structure
+    let sites: [DerivedAnnotation]
+    let camera: () -> Camera
+    let theme: Theme
+    var onStatement: (String) -> Void = { _ in }
+
+    /// Which marker the pointer is on, by its index in `sites`.
+    @State private var hovered: Int?
+
+    var body: some View {
+        GeometryReader { geo in
+            TimelineView(.animation) { _ in
+                let aspect = Float(geo.size.width / max(geo.size.height, 1))
+                // **KEYED BY INDEX, THROUGH THE TEXT.** `placeAnnotations`
+                // returns what it could place, in depth order, and drops
+                // anything off screen or behind the camera — so the result
+                // is NOT parallel to the input and position cannot be used
+                // to find the site again. The index is carried in the text
+                // and read back, which is ugly and is the only thing the
+                // existing placer's `Placed` can carry.
+                let groups = sites.enumerated().map {
+                    (text: String($0.offset),
+                     residues: $0.element.residues)
+                }
+                let placed = ViewportLabels.placeAnnotations(
+                    groups, in: structure, camera: camera(), aspect: aspect)
+                ForEach(Array(placed.enumerated()), id: \.offset) { _, p in
+                    if let i = Int(p.text), i >= 0, i < sites.count {
+                        marker(i, p, in: geo.size)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func marker(_ i: Int, _ p: ViewportLabels.Placed,
+                        in size: CGSize) -> some View {
+        let site = sites[i]
+        let ink = Palette.colour(hue: "cyan", step: .light) ?? theme.text
+        let on = hovered == i
+        VStack(spacing: CGFloat(IconMetrics.gridUnit) / 4) {
+            // The name only while the pointer is on it. Twenty labels at
+            // once is the thing §9 warns about; one, under the pointer, is
+            // what a reader asked for by pointing.
+            if on {
+                Text(site.label)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  weight: .semibold))
+                    .foregroundStyle(swiftUIColour(theme.chromeGround))
+                    .padding(.horizontal, CGFloat(IconMetrics.gridUnit) / 2)
+                    .padding(.vertical, CGFloat(IconMetrics.gridUnit) / 4)
+                    .background(Capsule().fill(swiftUIColour(ink)))
+                    .fixedSize()
+            }
+            Text(site.kind.glyph)
+                .font(.system(size: CGFloat(TypeScale.size(.caption)) - 1,
+                              weight: .bold, design: .monospaced))
+                .foregroundStyle(swiftUIColour(
+                    on ? theme.chromeGround : ink))
+                .frame(width: CGFloat(IconMetrics.gridUnit) * 1.75,
+                       height: CGFloat(IconMetrics.gridUnit) * 1.75)
+                .background(
+                    Circle().fill(on ? swiftUIColour(ink)
+                                  : swiftUIColour(theme.chromeGround)
+                                      .opacity(0.72)))
+                .overlay(Circle().stroke(swiftUIColour(ink),
+                                         lineWidth: on ? 0 : 1))
+        }
+        .position(x: size.width * p.x,
+                  y: size.height * p.y
+                     - CGFloat(IconMetrics.gridUnit) * 1.5)
+        .onHover { hovered = $0 ? i : (hovered == i ? nil : hovered) }
+        // The criterion, for a reader who wants to check the claim rather
+        // than take it. `measure` froze its criteria for the same reason.
+        .help("\(site.label) — \(site.evidence). Click to select it.")
+        .onTapGesture {
+            // **THROUGH THE SCRIPT, like every other click in this app.**
+            // Nil when the residues cross chains or have no author
+            // numbering, and then the marker is inert rather than writing a
+            // phrase that does not mean what it says.
+            if let phrase = site.phrase(in: structure) {
+                onStatement("select \(phrase)")
+            }
+        }
     }
 }
 
