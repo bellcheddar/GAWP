@@ -1490,7 +1490,7 @@ struct ShellView: View {
     /// scattered selection is reported as the range it spans, which is honest
     /// about the extent and makes no claim about what is inside it. The halo
     /// in the 3D view remains exact.
-    private var selectedSpan: RibbonSpan? {
+    private var selectedSpan: Set<Int> {
         // **`selected`, NOT `lastSelection` — THE THIRD READER TO GET THIS
         // WRONG.**
         //
@@ -1508,7 +1508,7 @@ struct ShellView: View {
         // site says `scene.scene.lastSelection`. It now looks for the name.
         guard let s = structure, let key = scene.scene.selected,
               let sel = CanvasWorkspace.resolveKey(key, scene.scene, s)
-        else { return nil }
+        else { return [] }
         var residues: Set<Int> = []
         for i in 0..<s.atomCount where sel.contains(i) {
             let r = Int(s.atoms.residueIndex[i])
@@ -1521,14 +1521,26 @@ struct ShellView: View {
         // band in the wrong place — further wrong the more chains and solvent
         // a file carries, and perfectly right on a single-chain fixture with
         // no waters, which is exactly the shape of bug that survives testing.
-        guard let ribbon else { return nil }
-        var lo = Int.max, hi = Int.min
+        // **THE COLUMNS THEMSELVES, NOT THEIR RANGE.**
+        //
+        // This used to return `RibbonSpan(from: min, to: max)`, which is a
+        // CONTIGUOUS band. A disulphide is residues 3 and 40, so selecting
+        // one drew a bar across all thirty-eight residues between them,
+        // thirty-six of which are not selected. The same goes for a ligand
+        // site, a catalytic set, or anything else picked in 3D that is not
+        // one run — which is most of what a person selects.
+        //
+        // It stayed invisible because every fixture a test selected on
+        // used a contiguous range, where min…max and the set agree
+        // exactly. The derived annotations are what made it fire on every
+        // click.
+        guard let ribbon else { return [] }
+        var out: Set<Int> = []
         for c in ribbon.columns {
             guard let r = c.residueIndex, residues.contains(r) else { continue }
-            lo = min(lo, c.column); hi = max(hi, c.column)
+            out.insert(c.column)
         }
-        guard lo <= hi else { return nil }
-        return RibbonSpan(from: lo, to: hi)
+        return out
     }
 
     private func handleRibbon(_ gesture: RibbonGesture) {
@@ -1724,6 +1736,13 @@ struct ShellView: View {
                 note += sel
                 print(note)
                 print("site      wrote: " + (script.cards.last?.line ?? "(none)"))
+                // **AND WHAT THE PANEL NOW HIGHLIGHTS.** A selection of
+                // two residues that lights up thirty-eight columns is the
+                // defect a screenshot of a contiguous fixture cannot show.
+                let cols = selectedSpan.sorted()
+                var band = "site      highlights \(cols.count) column(s): "
+                band += cols.prefix(6).map(String.init).joined(separator: ",")
+                print(band)
                 exit(sel == "nothing" ? 1 : 0)
             }
         }
@@ -6391,7 +6410,7 @@ struct RibbonView: View {
     var onGesture: (RibbonGesture) -> Void = { _ in }
     /// Columns the SCRIPT currently selects, from any route — including a
     /// click in the 3D view, which is the direction that did not exist.
-    var selected: RibbonSpan?
+    var selected: Set<Int> = []
     /// The span under the pointer, highlighted but not selected.
     @State private var hovered: RibbonSpan?
     @State private var dragStart: Int?
@@ -6599,7 +6618,7 @@ struct TrackRow: View {
     var hovered: RibbonSpan?
     /// What the script says is selected, which may have come from the 3D
     /// view rather than from this ribbon.
-    var selected: RibbonSpan?
+    var selected: Set<Int> = []
 
     var body: some View {
         Canvas { context, size in
@@ -6670,13 +6689,18 @@ struct TrackRow: View {
             // Drawn UNDER the hover outline and in the accent, so the two
             // never read as one thing: one is where the pointer is, the other
             // is what the script says.
-            if let selected, selected.to >= selected.from {
-                let sx = CGFloat(selected.from) * w
-                let sw = CGFloat(selected.to - selected.from + 1) * w
-                context.fill(
-                    Path(CGRect(x: sx, y: 0.5, width: max(sw, 1),
-                                height: size.height - 1)),
-                    with: .color(swiftUIColour(theme.accent).opacity(0.35)))
+            // Each selected column drawn as itself. Adjacent ones abut
+            // and read as one band, which is what a range should look
+            // like; a disulphide reads as two marks, which is what it is.
+            if !selected.isEmpty {
+                let fill = swiftUIColour(theme.accent).opacity(0.35)
+                for c in selected {
+                    context.fill(
+                        Path(CGRect(x: CGFloat(c) * w, y: 0.5,
+                                    width: max(w, 1),
+                                    height: size.height - 1)),
+                        with: .color(fill))
+                }
             }
             if let hovered, hovered.to >= hovered.from {
                 let x = CGFloat(hovered.from) * w

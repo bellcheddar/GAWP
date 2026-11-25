@@ -234,3 +234,34 @@ struct SequenceColouringTests {
                 "a residue the figure has no colour for draws nothing instead of falling back")
     }
 }
+
+@Suite("the panel highlights what is selected, not its range")
+struct SelectionBandTests {
+
+    /// **A SELECTION OF TWO RESIDUES MUST NOT LIGHT UP THIRTY-EIGHT.**
+    ///
+    /// `selectedSpan` used to return `RibbonSpan(from: min, to: max)` — a
+    /// contiguous band. Crambin's disulphide is residues 3 and 40, so
+    /// selecting it drew a bar across every residue between them, thirty-six
+    /// of which are not selected.
+    ///
+    /// It survived because every fixture a test selected on used a
+    /// contiguous range, where min…max and the set are the same thing.
+    /// Measured live with `--sitetest` on 1CRN after the fix: 2 columns.
+    @Test("the selected columns are a set, not a range")
+    func selectionIsASet() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("private var selectedSpan: Set<Int>"),
+                "the selection collapsed back to a contiguous span")
+        #expect(!app.contains("return RibbonSpan(from: lo, to: hi)"),
+                "the selection is being rebuilt from min and max")
+        // And the drawing iterates them rather than filling one rect.
+        guard let r = app.range(of: "if !selected.isEmpty {") else {
+            Issue.record("the selection highlight no longer draws per column")
+            return
+        }
+        let body = String(app[r.lowerBound...].prefix(400))
+        #expect(body.contains("for c in selected"),
+                "the highlight fills a range instead of the selected columns")
+    }
+}
