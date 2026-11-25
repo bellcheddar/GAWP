@@ -47,26 +47,26 @@ struct MarginTokensTests {
         }
     }
 
-    /// **AND THE CASE THE GRAMMAR ITSELF GETS WRONG, PINNED HERE RATHER
-    /// THAN HIDDEN.**
+    /// **THE BARE HUE IS NO LONGER SWALLOWED.**
     ///
-    /// `load blue` does not load a structure called blue. It parses as a
-    /// colour clause with no object and renders `load in blue`, which means
-    /// nothing and does nothing — a silent wrong answer of exactly the kind
-    /// R2 forbids. `select blue` does the same. Only an EXACT hue is
-    /// swallowed, and only by a verb that accepts `in <colour>`:
-    /// `load blueprint` and `load cyan.pdb` are both fine.
+    /// This test used to assert the defect: `load blue` parsed as an
+    /// `inColour` modifier with no object and rendered `load in blue`,
+    /// which means nothing and does nothing. It was pinned here so that
+    /// fixing the grammar would fail and send someone to the note.
     ///
-    /// The margin is NOT the defect and is not patched around it — it draws
-    /// what the parser says, and a view that quietly disagreed with the
-    /// parser would be a second grammar. This test asserts today's behaviour
-    /// so that FIXING the grammar fails here and someone reads the note.
-    /// Recorded for Marc in `GRAMMAR.md`, since the canonical forms are the
-    /// author's call rather than a test's.
-    @Test("a bare hue after `load` is swallowed as a colour — grammar defect")
-    func bareHueIsSwallowed() {
-        #expect(MarginTokens.swatch(for: "load blue") != nil,
-                "the grammar no longer parses `load blue` as a colour; good, so remove this test and the GRAMMAR.md entry with it")
+    /// Fixed 2026-11-25. A modifier modifies something, so the bare-colour
+    /// shorthand only applies once an object has been read; before that a
+    /// hue is the object. `colour them red` still becomes
+    /// `colour them in red`, and `load blue` loads a file called blue.
+    @Test("a bare hue before the object is the object, not a colour")
+    func bareHueIsTheObject() {
+        #expect(MarginTokens.swatch(for: "load blue") == nil,
+                "`load blue` is being read as a colour again")
+        #expect(MarginTokens.swatch(for: "select blue") == nil,
+                "`select blue` is being read as a colour again")
+        // And the shorthand still works where it means something.
+        #expect(MarginTokens.swatch(for: "colour them red") != nil,
+                "the bare-colour shorthand was lost with the defect")
     }
 
     @Test("the style and the colour are the words given weight")

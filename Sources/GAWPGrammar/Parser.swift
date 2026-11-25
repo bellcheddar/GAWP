@@ -167,10 +167,12 @@ struct Parser {
                                                  canonical: "\(head) \(scope)",
                                                  operands: [scope]))
                 }
-            } else if !done, modifierHead() == nil {
+            } else if !done, modifierHead(afterObject: false) == nil {
                 st.object = .literal(try consumeName())
             }
-        } else if !done, modifierHead() == nil {
+        } else if !done, modifierHead(afterObject: false) == nil {
+            // **THE OBJECT HAS NOT BEEN READ YET**, so a bare hue here is
+            // the object, not a colour clause. See `modifierHead`.
             st.object = try parseObjectPhrase()
         }
         // `+=`, not `=`: the measure branch may already have appended a

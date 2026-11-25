@@ -167,7 +167,25 @@ extension Parser {
         return (i..<t.count).contains { t[$0].lower == "to" }
     }
 
-    func modifierHead() -> String? {
+    /// Whether the token ahead begins a modifier clause.
+    ///
+    /// **`afterObject` IS NOT A CONVENIENCE.** A modifier modifies
+    /// something, so before the object has been read there is nothing for
+    /// one to attach to — and the bare-colour shorthand below would
+    /// otherwise swallow the object itself. `load blue` parsed as an
+    /// `inColour` modifier with NO OBJECT and rendered `load in blue`,
+    /// which means nothing and does nothing; `select blue`, `show blue`
+    /// and `hide blue` did the same. Nothing refused and nothing warned,
+    /// which is the silent wrong answer R2 forbids.
+    ///
+    /// Recorded in `GRAMMAR.md`'s log on 2026-11-24 and left for the
+    /// author, because the obvious fix — requiring `load` to take an
+    /// object before a colour clause is allowed — touches §4, §5 and the
+    /// canonical forms. This one does not: the shorthand still works
+    /// wherever it meant anything (`colour them red` becomes
+    /// `colour them in red`), and no valid sentence can need a colour
+    /// clause with nothing to colour.
+    func modifierHead(afterObject: Bool = true) -> String? {
         guard let c = cur else { return nil }
         if c.kind == .comma { return "," }
         if c.kind == .percent { return "%" }
@@ -251,6 +269,8 @@ extension Parser {
             return filterHead() == nil ? "at" : nil
         default:
             // Bare colour shorthand: `colour them red` -> `colour them in red`.
+            // Only once there is a `them` for it to apply to.
+            guard afterObject else { return nil }
             return colourAhead(0) != nil ? "bare-colour" : nil
         }
     }
