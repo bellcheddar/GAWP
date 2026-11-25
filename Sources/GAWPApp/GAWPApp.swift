@@ -71,6 +71,10 @@ final class FileRequests: ObservableObject {
     @Published var toggleFocus = 0
     /// ⌥⌘F: focus the sequence search. A counter, for the same reason.
     @Published var focusSearch = 0
+    /// Sequence ▸ Zoom In, Zoom Out, Fit Chain. Fable step 4.
+    @Published var zoomIn = 0
+    @Published var zoomOut = 0
+    @Published var fitChain = 0
 
     /// **A SENTENCE A MENU ITEM ASKED FOR.**
     ///
@@ -588,6 +592,21 @@ struct GAWPApp: App {
                     FileRequests.shared.focusSearch += 1
                 }
                 .keyboardShortcut("f", modifiers: [.command, .option])
+                // **CHROME AGAIN**: which part of the sequence is on
+                // screen does not change the figure, and an exported
+                // figure carries no sequence panel at all.
+                Button("Sequence: Zoom In") {
+                    FileRequests.shared.zoomIn += 1
+                }
+                .keyboardShortcut("]", modifiers: [.command])
+                Button("Sequence: Zoom Out") {
+                    FileRequests.shared.zoomOut += 1
+                }
+                .keyboardShortcut("[", modifiers: [.command])
+                Button("Sequence: Fit Chain") {
+                    FileRequests.shared.fitChain += 1
+                }
+                .keyboardShortcut("0", modifiers: [.command])
                 Divider()
                 Button("Appearance: System") {
                     FileRequests.shared.appearance = nil
@@ -1574,6 +1593,15 @@ struct ShellView: View {
                 focusMode = true
             }
         }
+        .onChange(of: requests.zoomIn) { _, _ in
+            seqWindow = seqWindow?.zoomed(by: 0.6)
+        }
+        .onChange(of: requests.zoomOut) { _, _ in
+            seqWindow = seqWindow?.zoomed(by: 1.0 / 0.6)
+        }
+        .onChange(of: requests.fitChain) { _, _ in
+            seqWindow = seqWindow?.fitted()
+        }
         .onChange(of: requests.focusSearch) { _, _ in
             // The panel has to be on screen for its search field to take
             // focus, so asking to search is also asking to see it.
@@ -1760,9 +1788,39 @@ struct ShellView: View {
                                    figureColours: figureResidueColours,
                                    onGesture: handleRibbon,
                                    selected: selectedSpan,
-                                   outlined: Set(searchResult?.columns ?? []))
+                                   outlined: Set(searchResult?.columns ?? []),
+                                   window: seqWindow,
+                                   onScrub: { f in
+                                       seqWindow = seqWindow?.centred(
+                                           on: seqWindow?.column(
+                                               atFraction: f) ?? 0)
+                                   })
                             .frame(height:
                                     CGFloat(IconMetrics.gridUnit * 10))
+                            // **THE WINDOW IS ESTABLISHED FROM A REAL
+                            // WIDTH**, not guessed: how many residues read
+                            // at a readable size is a question about the
+                            // panel on this screen, and a chain that fits
+                            // is never windowed at all.
+                            //
+                            // Rebuilt when the chain changes, so opening a
+                            // second structure does not inherit the
+                            // first's window, and centred on the selection
+                            // when there is one — opening a long chain in
+                            // the middle of nowhere is worse than opening
+                            // it at the user's own site.
+                            .background(GeometryReader { g in
+                                Color.clear
+                                    .onAppear { fitWindow(ribbon, g.size.width) }
+                                    .onChange(of: ribbon.columns.count) { _, _ in
+                                        fitWindow(ribbon, g.size.width)
+                                    }
+                                    .onChange(of: g.size.width) { _, x in
+                                        if seqWindow == nil {
+                                            fitWindow(ribbon, x)
+                                        }
+                                    }
+                            })
                         searchField
                         }
                             .background(swiftUIColour(theme.chromeGround)
@@ -1928,6 +1986,24 @@ struct ShellView: View {
         // `--printscript` prints the script the app actually holds, which
         // is the only way to compare what the margin SAYS with what the
         // renderer DID without reading pixels.
+        // `--seqwindow` prints the panel's window and the cell width it
+        // implies, which is the only way to tell "windowed but still
+        // unreadable" from "not windowed" — they look identical.
+        if CommandLine.arguments.contains("--seqwindow") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                guard let r = ribbon else { print("seq       no ribbon"); exit(2) }
+                guard let w = seqWindow else {
+                    print("seq       NO WINDOW (total \(r.columns.count))")
+                    exit(1)
+                }
+                var line = "seq       total \(w.total)"
+                line += " window \(w.range.lowerBound)…\(w.range.upperBound)"
+                line += " span \(w.range.count)"
+                line += " whole \(w.isWholeChain)"
+                print(line)
+                exit(0)
+            }
+        }
         if CommandLine.arguments.contains("--printscript") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
                 for (i, l) in scene.scene.script.enumerated() {
@@ -2218,6 +2294,15 @@ struct ShellView: View {
     /// Chrome: typing in it changes nothing and an export is identical
     /// either way. Return is what writes a sentence, and the sentence is
     /// the selection, not the search.
+    /// **WHICH PART OF THE CHAIN THE PANEL IS SHOWING.** Fable step 4's
+    /// zoom, with the minimap that makes it navigable. Nil until the panel
+    /// has a width to measure against; a chain that fits at a readable
+    /// size is never windowed and behaves exactly as it did before.
+    ///
+    /// Chrome: an exported figure does not carry the sequence panel at
+    /// all, so scrolling it writes no sentence.
+    @State private var seqWindow: SequenceWindow?
+
     @State private var searchQuery = ""
     @FocusState private var searchFocused: Bool
 
@@ -2672,6 +2757,23 @@ struct ShellView: View {
         // edge pointing at nothing.
         guard f.x > 0, f.x < 1, f.y > 0, f.y < 1 else { return nil }
         return CGPoint(x: CGFloat(f.x), y: CGFloat(f.y))
+    }
+
+    /// Opens the panel on a readable window of this chain.
+    private func fitWindow(_ r: AnnotationRibbon, _ width: CGFloat) {
+        guard width > 1 else { return }
+        // **THE ROW'S WIDTH, NOT THE PANEL'S.** Each row is preceded by a
+        // label gutter ("sequence", "B-factor") and a gap, so the cells
+        // get less than the panel is measured at. Using the panel's width
+        // sized the window 20% too wide and every cell landed just under
+        // the six points at which a letter is drawn — a windowed panel
+        // showing no more sequence than the unwindowed one, which is the
+        // whole feature failing quietly.
+        let gutter = CGFloat(IconMetrics.gridUnit * 11)
+        seqWindow = SequenceWindow.initial(
+            total: r.columns.count,
+            width: max(1, width - gutter),
+            focus: selectedSpan.min())
     }
 
     /// What the current query matches in the panel on screen.
@@ -6867,6 +6969,11 @@ struct RibbonView: View {
     /// is a question and a selection is an answer, and conflating them
     /// would put every keystroke of a query into the script.
     var outlined: Set<Int> = []
+    /// **WHICH PART OF THE CHAIN IS ON SCREEN.** Nil means all of it,
+    /// which is what a chain short enough to read whole gets.
+    var window: SequenceWindow?
+    /// A click or drag along the minimap, as a fraction of its width.
+    var onScrub: (Double) -> Void = { _ in }
     /// The span under the pointer, highlighted but not selected.
     @State private var hovered: RibbonSpan?
     @State private var dragStart: Int?
@@ -6888,11 +6995,67 @@ struct RibbonView: View {
     private func column(at point: CGPoint, width: CGFloat) -> Int? {
         guard width > 0, ribbon.columns.count > 0 else { return nil }
         let fraction = max(0, min(point.x / width, 0.999))
-        return Int(fraction * CGFloat(ribbon.columns.count))
+        // **WITHIN THE WINDOW, THEN BACK TO AN ABSOLUTE COLUMN.** Mapping
+        // the pointer against the whole chain while the panel shows a
+        // window would select a residue the user cannot see — and the
+        // further from the start of the window, the further wrong.
+        let shown = window.map { $0.range }
+            ?? 0...max(0, ribbon.columns.count - 1)
+        let inWindow = Int(fraction * CGFloat(shown.count))
+        return min(ribbon.columns.count - 1, shown.lowerBound + inWindow)
     }
+
+    /// **THE MINIMAP**, Fable step 4, and only when there is something to
+    /// map: a view of the whole chain under a panel showing the whole
+    /// chain is furniture claiming to be information.
+    ///
+    /// The whole chain as one thin strip, with the window outlined on it.
+    /// Clicking or dragging moves the window there, which is the only way
+    /// to cross 350 residues without hunting.
+    @ViewBuilder private var minimap: some View {
+        if let win = window, !win.isWholeChain {
+            Canvas { context, size in
+                let ink = swiftUIColour(theme.secondaryText)
+                // The chain, as the sequence row's own colours, so the map
+                // and the panel are recognisably the same chain.
+                let w = size.width / CGFloat(max(1, ribbon.columns.count))
+                for (i, c) in ribbon.columns.enumerated() {
+                    let k = ResidueColouring.colour(
+                        ResidueColouring.chemistry(ofOneLetter: c.oneLetter))
+                    context.fill(
+                        Path(CGRect(x: CGFloat(i) * w, y: 0,
+                                    width: max(w, 0.5), height: size.height)),
+                        with: .color(Color(red: Double(k.r),
+                                           green: Double(k.g),
+                                           blue: Double(k.b)).opacity(0.55)))
+                }
+                let f = win.mapFraction
+                let rect = CGRect(x: f.start * size.width, y: 0.5,
+                                  width: max(2, f.width * size.width),
+                                  height: size.height - 1)
+                context.stroke(Path(rect), with: .color(ink), lineWidth: 1.5)
+            }
+            .frame(height: CGFloat(IconMetrics.gridUnit) * 1.5)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { v in
+                        onScrub(max(0, min(1, v.location.x / mapWidth)))
+                    })
+            .background(GeometryReader { g in
+                Color.clear.onAppear { mapWidth = g.size.width }
+                    .onChange(of: g.size.width) { _, x in mapWidth = x }
+            })
+        }
+    }
+
+    /// The minimap's measured width, so a drag can be turned into a
+    /// fraction of the CHAIN rather than of whatever the gesture reports.
+    @State private var mapWidth: CGFloat = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            minimap
             ForEach(tracks, id: \.self) { track in
                 HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
                     // **THE ROW NAMES THE QUANTITY, NOT THE CONCEPT.**
@@ -6928,7 +7091,7 @@ struct RibbonView: View {
                            alignment: .leading)
                     TrackRow(ribbon: ribbon, track: track, theme: theme,
                              hovered: hovered, selected: selected,
-                             outlined: outlined)
+                             outlined: outlined, window: window)
                         .contentShape(Rectangle())
                         .gesture(
                             DragGesture(minimumDistance: 0)
@@ -6984,6 +7147,7 @@ struct TrackRow: View {
 
     /// The author-numbering ruler along the top of the sequence row.
     static func drawRuler(context: GraphicsContext, size: CGSize, w: CGFloat,
+                          shown: ClosedRange<Int>,
                           ribbon: AnnotationRibbon, theme: Theme) {
         // The label interval: every 10 residues when they fit, otherwise
         // the next multiple of 10 that does. 26 pt is about the width of
@@ -6991,7 +7155,8 @@ struct TrackRow: View {
         var step = 10
         while CGFloat(step) * w < 26, step < 1000 { step *= 10 }
         let ink = swiftUIColour(theme.secondaryText)
-        for (i, column) in ribbon.columns.enumerated() {
+        for i in shown where i >= 0 && i < ribbon.columns.count {
+            let column = ribbon.columns[i]
             guard let n = column.authorNumber else { continue }
             guard n % step == 0 else {
                 // A tick at every fifth, with no label, so the eye can count
@@ -7021,6 +7186,7 @@ struct TrackRow: View {
     /// small — this view's body is already the kind of expression the
     /// type-checker gives up on.
     static func drawGlyphs(context: GraphicsContext, size: CGSize, w: CGFloat,
+                           shown: ClosedRange<Int>,
                            ribbon: AnnotationRibbon, track: RibbonTrack,
                            theme: Theme,
                            cellRGBFor: (RibbonColumn) -> (Float, Float, Float)
@@ -7031,8 +7197,12 @@ struct TrackRow: View {
                                  return (k.r, k.g, k.b)
                              }) {
         let size9 = CGFloat(TypeScale.size(.caption))
-        for (i, column) in ribbon.columns.enumerated() {
-            let x = CGFloat(i) * w + w / 2
+        for i in shown where i >= 0 && i < ribbon.columns.count {
+            let column = ribbon.columns[i]
+            // **RELATIVE TO THE WINDOW'S FIRST COLUMN.** Using the
+            // absolute index would draw a windowed panel off the right of
+            // its own row, which is the obvious way to get this wrong.
+            let x = CGFloat(i - shown.lowerBound) * w + w / 2
             let cellRGB = cellRGBFor(column)
             switch track {
             case .sequence:
@@ -7103,11 +7273,23 @@ struct TrackRow: View {
     /// view rather than from this ribbon.
     var selected: Set<Int> = []
     var outlined: Set<Int> = []
+    var window: SequenceWindow?
+
+    /// The columns this row draws. Everything in the row's geometry is in
+    /// terms of these, so a windowed panel and a whole one share one path
+    /// rather than two that can disagree.
+    private var shown: ClosedRange<Int> {
+        window.map { $0.range } ?? 0...max(0, ribbon.columns.count - 1)
+    }
 
     var body: some View {
         Canvas { context, size in
             guard !ribbon.columns.isEmpty else { return }
-            let w = size.width / CGFloat(ribbon.columns.count)
+            // **THE WINDOW'S WIDTH, NOT THE CHAIN'S.** Dividing by the
+            // whole chain would keep the cells at their unreadable size
+            // and draw only the window's share of the row, which looks
+            // exactly like a panel that has lost most of its data.
+            let w = size.width / CGFloat(max(1, shown.count))
             for (i, column) in ribbon.columns.enumerated() {
                 let rect = CGRect(x: CGFloat(i) * w, y: 0,
                                   width: max(w, 0.5), height: size.height)
@@ -7131,6 +7313,7 @@ struct TrackRow: View {
             // at 9 pt stops colliding.
             if w >= 6 {
                 Self.drawGlyphs(context: context, size: size, w: w,
+                                shown: shown,
                                 ribbon: ribbon, track: track, theme: theme,
                                 cellRGBFor: { c in
                                     let k = colour(for: c)
@@ -7154,6 +7337,7 @@ struct TrackRow: View {
             // overprinting.
             if track == .ruler {
                 Self.drawRuler(context: context, size: size, w: w,
+                               shown: shown,
                                ribbon: ribbon, theme: theme)
             }
             // THE HOVER, drawn as an outline rather than a fill.
@@ -7178,9 +7362,10 @@ struct TrackRow: View {
             // like; a disulphide reads as two marks, which is what it is.
             if !selected.isEmpty {
                 let fill = swiftUIColour(theme.accent).opacity(0.35)
-                for c in selected {
+                for c in selected where shown.contains(c) {
                     context.fill(
-                        Path(CGRect(x: CGFloat(c) * w, y: 0.5,
+                        Path(CGRect(x: CGFloat(c - shown.lowerBound) * w,
+                                    y: 0.5,
                                     width: max(w, 1),
                                     height: size.height - 1)),
                         with: .color(fill))
@@ -7201,8 +7386,9 @@ struct TrackRow: View {
                 // less legible than no outline at all, and it hid the
                 // residues it was pointing at. A run is one match and
                 // reads as one box at any zoom.
-                for run in SequenceSearch.runs(of: outlined) {
-                    let x = CGFloat(run.lowerBound) * w
+                for run in SequenceSearch.runs(of: outlined)
+                where run.overlaps(shown) {
+                    let x = CGFloat(run.lowerBound - shown.lowerBound) * w
                     let width = CGFloat(run.count) * w
                     context.stroke(
                         Path(CGRect(x: x, y: 1, width: max(width, 1),
