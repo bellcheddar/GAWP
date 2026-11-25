@@ -69,6 +69,8 @@ final class FileRequests: ObservableObject {
     @Published var toggleScript = 0
     @Published var toggleSequence = 0
     @Published var toggleFocus = 0
+    /// ⌥⌘F: focus the sequence search. A counter, for the same reason.
+    @Published var focusSearch = 0
 
     /// **A SENTENCE A MENU ITEM ASKED FOR.**
     ///
@@ -577,6 +579,10 @@ struct GAWPApp: App {
                     FileRequests.shared.toggleFocus += 1
                 }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
+                Button("Find Residue or Motif…") {
+                    FileRequests.shared.focusSearch += 1
+                }
+                .keyboardShortcut("f", modifiers: [.command, .option])
                 Divider()
                 Button("Appearance: System") {
                     FileRequests.shared.appearance = nil
@@ -1538,6 +1544,13 @@ struct ShellView: View {
                 focusMode = true
             }
         }
+        .onChange(of: requests.focusSearch) { _, _ in
+            // The panel has to be on screen for its search field to take
+            // focus, so asking to search is also asking to see it.
+            if focusMode { leaveFocusMode() }
+            showSequence = true
+            searchFocused = true
+        }
         .onChange(of: requests.toOpen) { _, url in
             if let url { open(url) }
         }
@@ -1711,13 +1724,17 @@ struct ShellView: View {
     @ViewBuilder private var bottomStripContent: some View {
                 VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
                     if let ribbon, workspace == .canvas, sequenceVisible {
+                        VStack(spacing: 0) {
                         RibbonView(ribbon: ribbon, theme: theme,
                                    colouring: requests.sequenceColouring,
                                    figureColours: figureResidueColours,
                                    onGesture: handleRibbon,
-                                   selected: selectedSpan)
+                                   selected: selectedSpan,
+                                   outlined: Set(searchResult?.columns ?? []))
                             .frame(height:
                                     CGFloat(IconMetrics.gridUnit * 10))
+                        searchField
+                        }
                             .background(swiftUIColour(theme.chromeGround)
                                             .opacity(0.92))
                             .clipShape(RoundedRectangle(
@@ -1849,6 +1866,31 @@ struct ShellView: View {
                     // so leave the app running and let the shot be taken.
                     if !CommandLine.arguments.contains("--storeshot") {
                         exit(before == after ? 1 : 0)
+                    }
+                }
+            }
+        }
+        // `--find <query>` runs a ⌥⌘F search and prints what it matched
+        // and what Return would submit, so the resolver can be exercised
+        // against a real structure's real ribbon rather than a fixture.
+        if let i = CommandLine.arguments.firstIndex(of: "--find"),
+           i + 1 < CommandLine.arguments.count {
+            let q = CommandLine.arguments[i + 1]
+            // Before the shot, for the same reason `--chrome` is: at 3 s
+            // the image had already been written, so the outlines the
+            // instrument exists to show were never in it.
+            let d = CommandLine.arguments.contains("--storeshot") ? 0.2 : 3.0
+            DispatchQueue.main.asyncAfter(deadline: .now() + d) {
+                searchQuery = q
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                    guard let r = searchResult else {
+                        print("find      no ribbon"); exit(2)
+                    }
+                    print("find      \"\(q)\" -> \(r.summary)"
+                          + ", columns \(r.columns.prefix(8))")
+                    print("find      Return: " + (r.statement ?? "(nothing)"))
+                    if !CommandLine.arguments.contains("--storeshot") {
+                        exit(r.columns.isEmpty ? 1 : 0)
                     }
                 }
             }
@@ -2103,6 +2145,16 @@ struct ShellView: View {
     private var contextBarVisible: Bool { !focusMode }
 
     /// What the reader had before Focus mode, restored on the way out.
+    /// **⌥⌘F — FIND RESIDUE OR MOTIF.** Fable step 4: "searches by number
+    /// ("170"), name ("E170") or motif ("DFG", "GxGxxG"); matches are
+    /// outlined and Return selects them."
+    ///
+    /// Chrome: typing in it changes nothing and an export is identical
+    /// either way. Return is what writes a sentence, and the sentence is
+    /// the selection, not the search.
+    @State private var searchQuery = ""
+    @FocusState private var searchFocused: Bool
+
     @State private var focusRestoreScript = true
     @State private var focusRestoreSequence = true
 
@@ -2466,6 +2518,52 @@ struct ShellView: View {
             guard let phrase = a.phrase(in: s) else { return nil }
             return (a.label, a.evidence, "select \(phrase)")
         }
+    }
+
+    /// **THE SEARCH FIELD**, under the panel it searches.
+    ///
+    /// Return submits the result's own statement through `submit`, so a
+    /// search result reaches the script as the selection the user could
+    /// have typed rather than as "the search result". When the matches
+    /// cannot be said as one phrase they are outlined and Return does
+    /// nothing: an outline is an observation, a selection is a claim.
+    @ViewBuilder private var searchField: some View {
+        // **NOT IN A SNAPSHOT.** A `TextField` is an `NSViewRepresentable`
+        // and cannot be rasterised: it came out as SwiftUI's yellow
+        // unsupported-view bar straight across the panel, which is both
+        // wrong and the most visible thing in the image. It is chrome
+        // besides, so it has no business in an exported figure — the
+        // outlines it produces are drawn by `Canvas` and still appear.
+        if !GAWPApp.isRenderingSnapshot {
+        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+            Text("find")
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            TextField("residue number, name or motif", text: $searchQuery)
+                .textFieldStyle(.plain)
+                .font(.system(size: CGFloat(TypeScale.size(.body)),
+                              design: .monospaced))
+                .focused($searchFocused)
+                .onSubmit {
+                    if let line = searchResult?.statement { submit(line) }
+                }
+            if let r = searchResult, !searchQuery.isEmpty {
+                Text(r.summary)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+        }
+        .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 2)
+        .padding(.vertical, CGFloat(IconMetrics.gridUnit) / 2)
+        }
+    }
+
+    /// What the current query matches in the panel on screen.
+    private var searchResult: SequenceSearch.Result? {
+        guard let ribbon, !searchQuery.isEmpty else { return nil }
+        return SequenceSearch.run(searchQuery,
+                                  columns: ribbon.columns,
+                                  chain: ribbonChain)
     }
 
     private func leaveFocusMode() {
@@ -6636,6 +6734,10 @@ struct RibbonView: View {
     /// Columns the SCRIPT currently selects, from any route — including a
     /// click in the 3D view, which is the direction that did not exist.
     var selected: Set<Int> = []
+    /// Columns the ⌥⌘F search matched. Outlined, never selected: a search
+    /// is a question and a selection is an answer, and conflating them
+    /// would put every keystroke of a query into the script.
+    var outlined: Set<Int> = []
     /// The span under the pointer, highlighted but not selected.
     @State private var hovered: RibbonSpan?
     @State private var dragStart: Int?
@@ -6696,7 +6798,8 @@ struct RibbonView: View {
                     .frame(width: CGFloat(IconMetrics.gridUnit * 10),
                            alignment: .leading)
                     TrackRow(ribbon: ribbon, track: track, theme: theme,
-                             hovered: hovered, selected: selected)
+                             hovered: hovered, selected: selected,
+                             outlined: outlined)
                         .contentShape(Rectangle())
                         .gesture(
                             DragGesture(minimumDistance: 0)
@@ -6870,6 +6973,7 @@ struct TrackRow: View {
     /// What the script says is selected, which may have come from the 3D
     /// view rather than from this ribbon.
     var selected: Set<Int> = []
+    var outlined: Set<Int> = []
 
     var body: some View {
         Canvas { context, size in
@@ -6951,6 +7055,30 @@ struct TrackRow: View {
                                     width: max(w, 1),
                                     height: size.height - 1)),
                         with: .color(fill))
+                }
+            }
+            // **SEARCH MATCHES ARE OUTLINED, NOT FILLED.** Fable: "matches
+            // are outlined and Return selects them". A fill would be
+            // indistinguishable from the selection drawn just above, and
+            // the whole point is that a search has not selected anything
+            // yet. Drawn in the text colour, dashed, so it reads as a
+            // marker rather than as state.
+            if !outlined.isEmpty {
+                let ink = swiftUIColour(theme.text)
+                let style = StrokeStyle(lineWidth: 1.5, dash: [3, 2])
+                // **ONE BOX PER RUN, NOT PER CELL.** A six-residue motif
+                // at a column width of five points drew six adjacent
+                // dashed boxes, which merged into a solid white block —
+                // less legible than no outline at all, and it hid the
+                // residues it was pointing at. A run is one match and
+                // reads as one box at any zoom.
+                for run in SequenceSearch.runs(of: outlined) {
+                    let x = CGFloat(run.lowerBound) * w
+                    let width = CGFloat(run.count) * w
+                    context.stroke(
+                        Path(CGRect(x: x, y: 1, width: max(width, 1),
+                                    height: size.height - 2)),
+                        with: .color(ink), style: style)
                 }
             }
             if let hovered, hovered.to >= hovered.from {
