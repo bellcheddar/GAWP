@@ -22,7 +22,7 @@ DIR="resources/appstore"
 . ./scripts/credentials.sh
 
 BUILD="${GAWP_BUILD_NUMBER:-}"
-VERSION="${GAWP_VERSION:-1.2}"
+VERSION="${GAWP_VERSION:-1.3}"
 
 GAWP_APP_ID="$APP_ID" GAWP_LISTING_DIR="$DIR" \
 GAWP_BUILD_NUMBER="$BUILD" GAWP_VERSION="$VERSION" python3 - <<'PY'
