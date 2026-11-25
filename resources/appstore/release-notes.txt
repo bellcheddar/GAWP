@@ -20,8 +20,16 @@ The figure can say its own background: "colour the background white", or
 "set the background to white". That means a figure made on black regenerates
 on black, which it did not before.
 
+A chain too long to read at once gets a whole-chain row under the panel:
+helices and sheets across the entire chain, a tick for every disulphide,
+metal site and ligand contact in it, the gaps where the file places no
+coordinates, your selection wherever it is, and the part you are reading
+outlined on it. Drag it to move.
+
 Also: selected residues carry a neon halo on the cartoon, every row of the
 sequence panel explains itself on hover, the sequence row's colouring
 toggles between chemistry and the figure's own colours beside the row, find
 sits next to the command bar, "export at 300 dpi" works, and "measure
 contacts within 4 angstroms of ATP" measures what it says.
+
+The version number now carries the build number: this is 1.34, build 34.
