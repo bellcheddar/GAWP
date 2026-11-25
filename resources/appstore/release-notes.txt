@@ -1,22 +1,27 @@
-The interface has been rebuilt around the figure.
+The camera is part of the figure now.
 
-The sequence panel now shows the sequence. Residue letters, author
-numbering, secondary structure and a B-factor or pLDDT row, with a readable
-window and a minimap for chains too long to fit. Click a residue to select
-it in 3D, and a selection in 3D scrolls the panel to it.
+GAWP's whole claim is that a script regenerates the picture, and until this
+release it could not say where you were standing. "turn the view 90 degrees
+about y", "look along the x axis" and "save the view as closed" are language
+now, and turning the molecule by hand writes the sentence for you — one
+sentence, rewritten as you drag, so a script stays readable.
 
-GAWP now tells you what is in a structure the moment it opens: disulphides,
-metal sites, ligand-binding sites, sequence motifs, modified residues and
-unmodelled gaps, each with the criterion that found it. Click any of them to
-select it.
+Rotations go the way your hand expects. Dragging right turns the molecule
+right, as it does in PyMOL, ChimeraX and Mol*. It used to do the opposite.
 
-Find a residue, a name or a motif with Option-Command-F. "GxGxxG" finds the
-glycine-rich loop; "DFG" finds the activation loop.
+Clicking a residue on the ruler selects that residue. On a long chain it
+used to select one further along, by exactly the number of residues scrolled
+off the left.
 
-A menu bar carrying every verb in the language, a context menu on the
-figure, and a selection popover beside what you have selected. Focus mode
-(Shift-Command-F) clears everything but the molecule.
+The scale bar resizes as you zoom. It had been computing the right length
+and drawing it once.
 
-Also: water is drawn at PyMOL's size, selections are highlighted in the
-figure and the panel, the camera no longer spins away under a drag, and a
-file GAWP cannot open now says whether that is the format or the permission.
+The figure can say its own background: "colour the background white", or
+"set the background to white". That means a figure made on black regenerates
+on black, which it did not before.
+
+Also: selected residues carry a neon halo on the cartoon, every row of the
+sequence panel explains itself on hover, the sequence row's colouring
+toggles between chemistry and the figure's own colours beside the row, find
+sits next to the command bar, "export at 300 dpi" works, and "measure
+contacts within 4 angstroms of ATP" measures what it says.

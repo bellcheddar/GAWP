@@ -30,7 +30,7 @@ CONFIG="${1:-release}"
 # from a CI variable that failed to interpolate would silently build build 1
 # and the guard below could never see it. Unset means "the default"; empty
 # means "something upstream went wrong", and those are different answers.
-VERSION="${GAWP_VERSION-1.3}"
+VERSION="${GAWP_VERSION-1.4}"
 BUILD_NUMBER="${GAWP_BUILD_NUMBER-1}"
 
 # A build number that is not a positive integer is rejected by App Store
