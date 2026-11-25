@@ -117,6 +117,25 @@ public enum MenuCatalogue {
     ]
 
     /// Every command in the catalogue, for the test that parses them all.
+    /// **THE STYLES AND RAMPS, IN ONE PLACE.**
+    ///
+    /// The viewport's context menu typed its own list of six styles, and
+    /// the selection popover was about to type a second. Two copies of a
+    /// list drift, and the way this project has advertised things it
+    /// cannot do, more than once, is a hand-typed list that outlived the
+    /// feature it named.
+    ///
+    /// `MenuCatalogueTests` already runs every sentence in this file
+    /// through `Canon.parse`, so a style named here that the grammar
+    /// cannot read fails the build rather than reaching a user as a dead
+    /// menu item — which is how "Vermillion" was caught before it shipped.
+    public static let styles = ["cartoon", "ribbon", "sticks", "spheres",
+                                "surface", "lines"]
+
+    /// Property ramps, as `colour NOUN by PROPERTY` takes them.
+    public static let ramps = ["by chain", "by B-factor", "by rainbow",
+                               "by element", "by secondary structure"]
+
     public static var all: [MenuCommand] {
         select + show + colour + measure + view
     }

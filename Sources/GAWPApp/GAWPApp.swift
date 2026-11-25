@@ -1425,6 +1425,31 @@ struct ShellView: View {
                     // furniture, and the deviation from §2 is recorded in
                     // V1_2.md rather than left for someone to notice.
                     canvasFurniture
+                    // **THE SELECTION POPOVER**, Fable step 3: the verb
+                    // about 20 pt from its object, replacing the
+                    // dropdowns that sat at the far right of the window.
+                    //
+                    // `GeometryReader` because the anchor is a FRACTION of
+                    // the viewport: the viewport's size is not the
+                    // window's (the margin insets it) and the popover must
+                    // follow the molecule as the camera moves, not sit at
+                    // a point computed once.
+                    if let anchor = selectionAnchor,
+                       let subject = scene.scene.selected,
+                       !focusMode {
+                        GeometryReader { g in
+                            SelectionPopover(subject: subject, theme: theme,
+                                             onStatement: submit)
+                                .fixedSize()
+                                .position(
+                                    x: anchor.x * g.size.width,
+                                    // ABOVE the selection, by about the
+                                    // 20 pt Fable asks for, so the capsule
+                                    // does not cover the thing it names.
+                                    y: max(28, anchor.y * g.size.height - 28))
+                        }
+                        .allowsHitTesting(true)
+                    }
                 }
                 // THE STATUS OVERLAY, over the figure rather than beside it.
                 //
@@ -1919,7 +1944,8 @@ struct ShellView: View {
             }
         }
         if CommandLine.arguments.contains("--sitetest") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+            let d = CommandLine.arguments.contains("--storeshot") ? 0.3 : 3.0
+            DispatchQueue.main.asyncAfter(deadline: .now() + d) {
                 guard let r = ribbon else {
                     print("site      no ribbon"); exit(2)
                 }
@@ -1938,10 +1964,27 @@ struct ShellView: View {
                 // two residues that lights up thirty-eight columns is the
                 // defect a screenshot of a contiguous fixture cannot show.
                 let cols = selectedSpan.sorted()
+                // And whether the selection popover would appear, and
+                // where. A popover anchored off-screen or behind the
+                // camera is absent by design, and absent-by-design and
+                // absent-by-defect look identical in a screenshot.
+                if let a = selectionAnchor {
+                    var p = "site      popover at "
+                    p += String(format: "%.2f, %.2f", a.x, a.y)
+                    print(p)
+                } else {
+                    print("site      popover ABSENT (no anchor)")
+                }
                 var band = "site      highlights \(cols.count) column(s): "
                 band += cols.prefix(6).map(String.init).joined(separator: ",")
                 print(band)
-                exit(sel == "nothing" ? 1 : 0)
+                // With a shot coming, stay alive so the selection and
+                // its popover are in the image. `GAWP_STAY` keeps the app
+                // up for a real screen capture, which is the only way to
+                // see a control whose position needs the live engine.
+                let stay = CommandLine.arguments.contains("--storeshot")
+                    || ProcessInfo.processInfo.environment["GAWP_STAY"] != nil
+                if !stay { exit(sel == "nothing" ? 1 : 0) }
             }
         }
         if let i = CommandLine.arguments.firstIndex(of: "--seqcolour"),
@@ -2579,6 +2622,56 @@ struct ShellView: View {
         .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 2)
         .padding(.vertical, CGFloat(IconMetrics.gridUnit) / 2)
         }
+    }
+
+    /// **WHERE THE SELECTION IS ON SCREEN**, as a fraction of the
+    /// viewport, for anchoring the popover beside it.
+    ///
+    /// Fable's step 3: "a small glass capsule anchored near the selection
+    /// with Show as, Colour, Hide and Look at … it puts the verb about
+    /// 20 pt from its object." The far-right dropdowns it replaces were
+    /// the longest pointer trip in the window.
+    ///
+    /// Nil when nothing is selected, when the selection resolves to no
+    /// atoms, or when its centroid is behind the camera — in which case
+    /// the verbs are still on the menu bar and in the context menu, and a
+    /// popover parked somewhere confident and wrong would be worse than
+    /// none.
+    private var selectionAnchor: CGPoint? {
+        guard let s = structure, let key = scene.scene.selected,
+              let sel = CanvasWorkspace.resolveKey(key, scene.scene, s),
+              let e = CanvasWorkspace.Engine.current else { return nil }
+        var sum = SIMD3<Float>(repeating: 0)
+        var n = 0
+        for i in 0..<s.atomCount where sel.contains(i) {
+            sum += SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
+            n += 1
+        }
+        guard n > 0 else { return nil }
+        let (w, h) = e.host.drawableSize
+        guard w > 0, h > 0 else {
+            // **A REVIEWER ASKED TO SEE IT.** A snapshot builds a fresh
+            // shell with no Metal engine, so the anchor — which needs the
+            // live camera and drawable — cannot be computed, and the
+            // popover is invisible in every screenshot. That makes the
+            // VIEW unreviewable even though the ANCHOR is covered by
+            // `ScreenFractionTests` and by `--sitetest`. With
+            // `GAWP_SHOW_CHROME` set, fall back to the middle so the
+            // control itself can be looked at.
+            if ProcessInfo.processInfo
+                .environment["GAWP_SHOW_CHROME"] != nil {
+                return CGPoint(x: 0.5, y: 0.5)
+            }
+            return nil
+        }
+        let centroid = sum / Float(n)
+        guard let f = e.camera.screenFraction(of: centroid,
+                                              aspect: Float(w) / Float(h))
+        else { return nil }
+        // Off-screen selections get no popover either: it would sit on an
+        // edge pointing at nothing.
+        guard f.x > 0, f.x < 1, f.y > 0, f.y < 1 else { return nil }
+        return CGPoint(x: CGFloat(f.x), y: CGFloat(f.y))
     }
 
     /// What the current query matches in the panel on screen.
@@ -5291,8 +5384,9 @@ struct CanvasWorkspace: View {
              ?? "No selection — acting on \(fallback)")
         Divider()
         Menu("Show \(subject) As") {
-            ForEach(["cartoon", "ribbon", "sticks", "spheres",
-                     "surface", "lines"], id: \.self) { style in
+            // From the catalogue, not typed again here: this list and
+            // the selection popover's were about to be two copies.
+            ForEach(MenuCatalogue.styles, id: \.self) { style in
                 Button(style.capitalized) {
                     onStatement("show \(subject) as \(style)")
                 }
@@ -5616,8 +5710,20 @@ struct CanvasWorkspace: View {
         } else if residues.isEmpty {
             onSelection(nil, "")
         } else {
+            // **THE COUNT GOES IN THE BAR, NOT IN A CORNER.**
+            //
+            // The floating inspector kept "N residues" because the bar
+            // named the SELECTION and this counts what it RESOLVED to —
+            // genuinely different, and worth saying. But it said it in the
+            // TOP HALF of the viewport, and the overlay budget allows
+            // nothing there: legend bottom-left, capsule bottom-centre,
+            // scale bar bottom-right, and that is the whole list.
+            //
+            // So the bar carries both. `select residues 3 and 40 of chain
+            // A` now reads `2 residues · 12 atoms`, which is the same two
+            // facts 1,900 pixels closer together and one overlay fewer.
             onSelection("\(residues.count) residues",
-                        "\(atoms.count) atoms")
+                        "\(residues.count) residues · \(atoms.count) atoms")
         }
     }
 

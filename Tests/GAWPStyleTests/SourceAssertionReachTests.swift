@@ -70,6 +70,12 @@ struct SourceAssertionReachTests {
         // branches exist and that the flag defaults to false so a user can
         // never be shipped the snapshot fallback.
         "GlassSurface.swift",
+        // Added 2026-11-24 with Fable step 3's selection popover. What it
+        // does IS asserted, by `SelectionPopoverTests`: that every item
+        // goes through `onStatement` rather than touching the scene, that
+        // the styles come from `MenuCatalogue` rather than a second
+        // hand-typed list, and that it is absent from a snapshot.
+        "SelectionPopover.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

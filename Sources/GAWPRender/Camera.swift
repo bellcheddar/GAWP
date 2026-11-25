@@ -127,6 +127,27 @@ public struct Camera: Sendable, Equatable {
             SIMD4(0, 0, -farPlane * nearPlane / zr, 0)))
     }
 
+    /// **WHERE A WORLD POINT LANDS ON SCREEN**, as a fraction of the
+    /// viewport: (0, 0) top-left, (1, 1) bottom-right.
+    ///
+    /// For anchoring the selection popover beside the thing it acts on —
+    /// Fable's step 3: "a small glass capsule anchored near the selection
+    /// … it puts the verb about 20 pt from its object."
+    ///
+    /// **NIL WHEN THE POINT IS BEHIND THE CAMERA.** A perspective divide
+    /// by a negative w flips the point to the opposite corner, so a
+    /// selection the user has orbited out of sight would park its popover
+    /// somewhere confident and wrong. Absent is the honest answer.
+    public func screenFraction(of world: SIMD3<Float>,
+                               aspect: Float) -> SIMD2<Float>? {
+        let clip = viewProjection(aspect: aspect)
+            * SIMD4<Float>(world, 1)
+        guard clip.w > 0 else { return nil }
+        let ndc = SIMD3<Float>(clip.x, clip.y, clip.z) / clip.w
+        // NDC is -1…1 with y up; a view's coordinates are 0…1 with y down.
+        return SIMD2<Float>((ndc.x + 1) / 2, (1 - ndc.y) / 2)
+    }
+
     public func viewProjection(aspect: Float) -> simd_float4x4 {
         projectionMatrix(aspect: aspect) * viewMatrix
     }
