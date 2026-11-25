@@ -737,19 +737,39 @@ struct StructureLoadingTests {
     /// `look at the ligand` points is a figure that cannot be reproduced from
     /// its own script. Both paths report centre 10.6 9.3 1.5, radius 12.5 Å
     /// for 1ATP's ligand.
-    @Test("the app runs look-at, through the shared framing")
+    /// **AND SINCE 2026-11-25 IT IS ONE WALK, NOT TWO FRAMINGS.**
+    ///
+    /// This used to check that both paths called `Camera.frame(on:in:)` —
+    /// that they shared the FRAMING while each kept its own copy of the
+    /// logic deciding when to frame, which direction to turn and which
+    /// statement wins. Four more camera statements arrived at once (`turn
+    /// the view`, `look along`, `save the view as`, `use the … view`) and
+    /// two copies of that decision was three more chances to diverge, so
+    /// both now call `ViewStatements.apply`.
+    ///
+    /// Checked by name in both files, which is a stronger claim than the
+    /// old one: sharing the walk means sharing the framing, the ordering and
+    /// every statement, and a path that stops calling it cannot still be
+    /// passing this.
+    @Test("the app runs look-at, through the shared camera walk")
     func lookAtReachesTheApp() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("st.verb == .lookAt"),
-                "the app ignores `look at`; the camera will not move")
-        #expect(src.contains("camera.frame(on:"),
-                "the app frames by its own arithmetic, not the shared one")
-        // And the CLI uses the same one, so they cannot drift.
         let cli = try AppSurfaceTests.code(
             at: "Sources/gawp-cli/ExecuteScript.swift")
-        #expect(cli.contains("camera.frame(\n                on:")
-                || cli.contains("camera.frame(on:"),
-                "the CLI kept its own framing; the two will drift")
+        for (name, code) in [("GAWPApp", src), ("gawp-cli", cli)] {
+            #expect(code.contains("ViewStatements.apply("),
+                    "\(name) has its own camera handling again; a script and the viewport will disagree about where `look at the ligand` points")
+        }
+        // The walk itself is where `look at` and the framing live, so the
+        // claim about it belongs to the walk's own file.
+        let walk = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/ViewStatements.swift")
+        #expect(walk.contains("case .lookAt:"),
+                "the shared walk ignores `look at`; the camera will not move on either path")
+        #expect(walk.contains("camera.frame(points:"),
+                "the shared walk no longer frames what `look at` names")
+        #expect(walk.contains("camera.look(from:"),
+                "§4's optional direction is gone from the shared walk")
     }
 
     /// A VERB THE APP CANNOT RUN IS A SILENT NO-OP.

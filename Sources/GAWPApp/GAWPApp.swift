@@ -88,12 +88,24 @@ final class FileRequests: ObservableObject {
 
     /// **CHROME.** Which question the sequence row answers. No sentence:
     /// the figure is identical either way.
-    /// **THE FIGURE'S OWN COLOURS BY DEFAULT.** Marc ruled on this on
-    /// 2026-11-24, with Fable's design: the row doubles as a legend for
-    /// the picture above it, so the panel and the figure always agree.
-    /// Chemistry answers a different and useful question and stays one
-    /// menu item away.
-    @Published var sequenceColouring: SequenceColouring = .figure
+    ///
+    /// **CHEMISTRY BY DEFAULT — REVERSED BY MARC ON 2026-11-25.** It was
+    /// `.figure` for a day, on Fable's design and Marc's ruling of the 24th:
+    /// the row doubles as a legend for the picture above it, so the panel
+    /// and the figure always agree.
+    ///
+    /// What the day showed is that it agrees by saying nothing. A freshly
+    /// loaded structure is one colour, so a figure-coloured row is one
+    /// colour too, and the first thing the panel does is tell the reader
+    /// something they can already see. Chemistry is information the picture
+    /// does NOT carry — which residues are charged, which are aromatic —
+    /// and it is there before any sentence has been written. The legend
+    /// reading is still right once a figure has colours in it, and it stays
+    /// one menu item away.
+    ///
+    /// Reversed cheaply because build 32 is the first on TestFlight and no
+    /// tester has formed a habit around either answer.
+    @Published var sequenceColouring: SequenceColouring = .chemistry
     /// Which dichromacy the viewport simulates, if any. Lives here with the
     /// other menu-driven state; it is a lens, not part of the figure.
     @Published var colourVision: ColourVision?
@@ -2816,6 +2828,11 @@ struct ShellView: View {
                                     detail: "export")]))
                         },
                         onStatement: submit,
+                        // The camera's own sentence, recorded by the
+                        // shell because the shell owns the script. See
+                        // `CanvasWorkspace.onCameraSentence`.
+                        onCameraSentence: recordCameraSentence,
+                        onCameraReset: { scene.dropTrailingTurn() },
                         onSelection: { subject, detail in
                             inspector.selectionChanged(
                                 subject: subject,
@@ -3391,6 +3408,22 @@ struct ShellView: View {
     /// second route would be a second place for §1's invariant to be
     /// forgotten, which is how the viewport click came to light a halo that
     /// no script line accounted for.
+    /// **A DRAG'S SENTENCE, RECORDED WITHOUT RE-RUNNING THE SCRIPT.**
+    ///
+    /// Not through `submit`: that compiles and runs, which for a camera
+    /// statement would re-apply the whole script and re-frame the view
+    /// mid-gesture, and it APPENDS where this must replace. The statement
+    /// still goes through the grammar — it is parsed here and refused if it
+    /// does not parse — so there is no second route into the script that
+    /// bypasses the language, which is what §1 actually forbids.
+    ///
+    /// The camera is already where the sentence says; this is the record
+    /// catching up with the gesture, not a command being executed.
+    private func recordCameraSentence(_ line: String) {
+        guard let st = try? Canon.parse(line), st.verb == .turn else { return }
+        scene.replaceTrailingTurn(st)
+    }
+
     private func submit(_ statement: String) {
         utterance = statement
         compile()
@@ -3438,6 +3471,12 @@ struct ShellView: View {
         // bindings entirely — so the app refused the remedy for a problem
         // it did not have, and had the problem the remedy exists for.
         .reResolve,
+        // **THE CAMERA'S TWO NEW VERBS.** Without them the app would say
+        // "`turn` is not applied in the viewport - it runs in a script",
+        // which is the exact inversion of the truth: the app is the binary
+        // with a live camera, and the sentence exists because a DRAG in
+        // this viewport writes it.
+        .turn, .save,
     ]
 
     /// SAYS WHEN A STATEMENT PARSED AND CHANGED NOTHING.
@@ -4823,6 +4862,20 @@ struct CanvasWorkspace: View {
     /// "do nothing" keeps every other call site working and makes a canvas
     /// that cannot write statements say so by construction.
     var onStatement: (String) -> Void = { _ in }
+    /// **THE DRAG'S SENTENCE, SENT UP RATHER THAN WRITTEN HERE.**
+    ///
+    /// Not `onStatement`: that submits through the command layer, which
+    /// APPENDS, and a drag's sentence replaces its predecessor. And not a
+    /// direct mutation either — `sceneState` arrives here as a `let`,
+    /// because "the viewport is a view OF the script" and a view that
+    /// rewrites what it is a view of is the second route into the state that
+    /// §1 forbids. So the viewport says what the camera is now and the
+    /// shell, which owns the script, decides how to record it.
+    var onCameraSentence: (String) -> Void = { _ in }
+    /// Reports when a drag has returned to where the script put the camera,
+    /// so the shell can take the sentence back out again. Separate from
+    /// `onCameraSentence` because "no rotation" has no sentence to send.
+    var onCameraReset: () -> Void = { }
     /// Reports what the last selection resolved to, for §2's inspector.
     ///
     /// **`InspectorState.selectionChanged` was modelled, tested five ways,
@@ -4883,6 +4936,30 @@ struct CanvasWorkspace: View {
     @State private var lastSpinTick = Date().timeIntervalSinceReferenceDate
     @State private var lastDrag: CGSize = .zero
     @State private var lastMagnification: CGFloat = 1
+
+    /// **THE ORIENTATION THE SCRIPT PUTS THE CAMERA AT.**
+    ///
+    /// A drag writes one sentence saying how far the view has turned FROM
+    /// here, so this is the zero that sentence is measured against. nil
+    /// until a structure is loaded and the script's camera statements have
+    /// been applied; see `applyCamera`, which is the only place it is set.
+    ///
+    /// Why a baseline at all: the alternative is a sentence per drag
+    /// increment, and a minute of orbiting would leave a script of two
+    /// hundred `turn` lines that no reader could follow and no diff could
+    /// show. One sentence, replaced, is Marc's ruling of 2026-11-25.
+    @State private var cameraBaseline: simd_quatf?
+
+    /// The angle the trailing drag sentence currently says, so it is
+    /// rewritten only when it would actually change.
+    ///
+    /// A `DragGesture` delivers a change per frame, and each rewrite is a
+    /// script mutation that the margin, the status line and the
+    /// `onChange(of: script.count)` observers all react to. Rewriting at
+    /// 120 Hz to say `0.3 degrees` instead of `0.2 degrees` is work nobody
+    /// asked for; a tenth of a degree is also the resolution the sentence
+    /// is written at, so below that there is nothing to say.
+    @State private var dragSentenceAngle: Float?
 
     /// Holds the Metal objects that must outlive a redraw. `MetalLayerHost`
     /// owns the device, the three command queues and the ProMotion scheduler
@@ -4965,6 +5042,19 @@ struct CanvasWorkspace: View {
         /// The scale a property-coloured figure needs, if the scene has one.
         var legend: Legend?
         var camera: Camera
+        /// **THE ORIENTED DEFAULT, kept so the script can be re-applied.**
+        ///
+        /// `Camera.orient` runs once on load and the script's camera
+        /// statements compose onto it. Re-applying the script therefore has
+        /// to start from here and not from wherever the camera now is, or
+        /// `turn the view 90 degrees about y` turns ANOTHER ninety degrees
+        /// every time the script changes — which is what a drag sentence
+        /// would have done on the next keystroke.
+        ///
+        /// Only the ORIENTATION is restored from it. A pan moves `target`
+        /// and a zoom changes `distance`, and neither has a sentence in the
+        /// language yet, so neither is the script's to undo.
+        var home: simd_quatf?
         /// §2's tier state machine — **the one that already existed.**
         ///
         /// I hand-rolled a `setTier(_:)` with the same logic while
@@ -5147,14 +5237,30 @@ struct CanvasWorkspace: View {
             // whatever orientation it was deposited in — 1BNA facing the
             // camera down its own helix axis.
             //
-            // On LOAD and not on every `apply`, because `apply` runs for each
-            // statement the user types and re-orienting there would snap the
-            // camera back every time, undoing an orbit they had just made by
-            // hand. §1 exempts the camera from "no state change without a
-            // script line" precisely because orbiting does not change the
-            // figure; that exemption cuts both ways, and an orbit is theirs
-            // to keep.
+            // On LOAD and not on every `apply`: re-ORIENTING on each
+            // statement would recompute the principal axes and snap the view
+            // somewhere the user never asked for.
+            //
+            // **THE EXEMPTION THIS COMMENT USED TO CLAIM IS GONE.** It said
+            // §1 "exempts the camera from 'no state change without a script
+            // line' precisely because orbiting does not change the figure".
+            // That was wrong, and measuring it is what showed it: for a
+            // binding-site figure the orientation IS the figure, and a
+            // script that did not record it could not regenerate the
+            // picture it claims to. Marc ruled on 2026-11-25 that a drag
+            // writes one `turn the view …` sentence, replaced as the drag
+            // continues. So the script now says the orientation, `home` is
+            // the zero it is said relative to, and `applyCamera` restores
+            // `home` before re-applying the script.
+            //
+            // A PAN AND A ZOOM ARE STILL EXEMPT, because the language has
+            // no sentence for either. That is a gap, stated here rather than
+            // papered over: a figure's centring and scale still do not
+            // travel in its script.
             camera.orient(points)
+            // The zero the script's camera statements compose onto, and the
+            // orientation `applyCamera` restores before re-applying them.
+            home = camera.orientation
             // 4:3, because the viewport's real aspect is not known until
             // the first draw and this runs on load. A window WIDER than 4:3
             // — which most are — then frames slightly small rather than
@@ -5428,49 +5534,117 @@ struct CanvasWorkspace: View {
         onStatement("select \(phrase)")
     }
 
-    /// A `look at X` STATEMENT MOVES THE CAMERA.
+    /// **EVERY CAMERA STATEMENT, THROUGH THE WALK THE CLI USES.**
     ///
-    /// **The app did not handle `lookAt` at all.** It worked in a script and
-    /// did nothing in the viewport — silently — which in an interactive
-    /// viewer is worse than in a batch tool, because `look at the ligand` is
-    /// one of the most natural things a user types.
+    /// This was `applyLookAt`, which handled `look at NOUN [from
+    /// DIRECTION]` and nothing else, beside a second copy of the same logic
+    /// in `gawp-cli`. Its own comment said why that was dangerous: "a script
+    /// and the viewport disagreeing about where `look at the ligand` points
+    /// would be a figure that cannot be reproduced from its own script."
     ///
-    /// Through `Camera.frame(on:in:)`, extracted from the CLI rather than
-    /// reimplemented: a script and the viewport disagreeing about where
-    /// `look at the ligand` points would be a figure that cannot be
-    /// reproduced from its own script.
+    /// Four more camera statements arrived on 2026-11-25 - `turn the view`,
+    /// `look along`, `save the view as` and `use the ... view` - so the two
+    /// copies became `ViewStatements.apply`, called from here and from the
+    /// CLI. Both also took the LAST `look at` and ignored every earlier
+    /// line, which is wrong the moment a `turn` can follow one.
     ///
-    /// Here rather than in the shell because this is where the camera is —
-    /// reaching into the engine from the shell would be the second route into
-    /// the viewport that `SceneRenderer` exists to prevent.
-    private func applyLookAt() {
+    /// Here rather than in the shell because this is where the camera is -
+    /// reaching into the engine from the shell would be the second route
+    /// into the viewport that `SceneRenderer` exists to prevent.
+    private func applyCamera() {
         guard let engine, let s = structure else { return }
-        // The LAST one in the script wins, as it does in the CLI: a later
-        // `look at` is the user changing their mind, not adding a second
-        // camera.
-        for line in sceneState.script.reversed() {
-            guard let st = try? Canon.parse(line), st.verb == .lookAt,
-                  let object = st.object else { continue }
-            guard let sel = try? SelectionEngine(structure: s)
-                    .resolve(object) else { return }
-            let atoms = (0..<s.atomCount).filter(sel.contains)
-            _ = engine.camera.frame(on: atoms, in: s)
-            // §4's optional direction, through the same `Camera.look` the
-            // CLI calls — so `look at ATP from the top` points the same way
-            // on screen as it does in the exported figure. Handling it in
-            // only one of the two is the divergence this app has produced
-            // eight times today.
-            if let d = st.modifiers.first(where: { $0.kind == .fromDirection }),
-               let name = d.operands.first {
-                engine.camera.look(from: name)
+        // **FROM THE ORIENTED DEFAULT, NOT FROM WHERE THE CAMERA IS.**
+        //
+        // `turn` composes, so re-applying the script onto an already-turned
+        // camera turns it again. The first version did exactly that and the
+        // symptom was absurd: typing any statement after a drag spun the
+        // molecule by the same amount again.
+        if let home = engine.home { engine.camera.orientation = home }
+        let selection = SelectionEngine(structure: s)
+        // **THE TRAILING `turn` IS SPLIT OFF**, because it is the drag's own
+        // sentence and the baseline a drag is measured from is the
+        // orientation BEFORE it. Measuring from after it would make each
+        // drag write an increment, and the script would grow one `turn` line
+        // per gesture — the thing Marc's ruling chose against.
+        var lines = sceneState.script
+        var trailing: String?
+        if let last = lines.last, let st = try? Canon.parse(last),
+           st.verb == .turn {
+            trailing = last
+            lines.removeLast()
+        }
+        let resolve: (ObjectPhrase) -> [SIMD4<Float>]? = { object in
+            guard let sel = try? selection.resolve(object),
+                  sel.count > 0 else { return nil }
+            return Camera.spheres(of: Array(sel.atomIndices), in: s)
+        }
+        ViewStatements.apply(lines, to: &engine.camera, spheres: resolve)
+        // **THE BASELINE A DRAG IS MEASURED FROM.**
+        //
+        // A drag writes `turn the view <angle> degrees about <axis>`, and
+        // the angle is the net rotation from whatever the SCRIPT puts the
+        // camera at - not from wherever the last drag left it, or the
+        // sentence would say the increment and the script would accumulate
+        // one line per drag. See `writeDragSentence`.
+        //
+        // Recorded after the walk and before the trailing turn, which is
+        // the only moment it is true.
+        cameraBaseline = engine.camera.orientation
+        if let trailing {
+            ViewStatements.apply([trailing], to: &engine.camera,
+                                 spheres: resolve)
+            dragSentenceAngle = (try? Canon.parse(trailing))?.modifiers
+                .first(where: { $0.kind == .byAngle })?
+                .operands.first.flatMap(Float.init)
+        } else {
+            dragSentenceAngle = nil
+        }
+    }
+
+    /// **A DRAG WRITES ONE SENTENCE, AND REPLACES IT AS IT CONTINUES.**
+    ///
+    /// Marc's ruling of 2026-11-25, chosen over a sentence per gesture and
+    /// over leaving the camera unrecorded. The sentence says the NET
+    /// rotation from `cameraBaseline` — the orientation the rest of the
+    /// script puts the camera at — so a minute of orbiting leaves one line
+    /// and a readable diff instead of two hundred.
+    ///
+    /// Any two orientations differ by a single rotation about a single axis,
+    /// which is what makes one sentence enough however long or crooked the
+    /// drag was. `Camera.rotation(from:to:)` is that reduction, and it snaps
+    /// a near-axis-aligned result so a quarter turn reads `about y` rather
+    /// than `about the axis 0.001 1.000 -0.002`.
+    ///
+    /// Returning to the baseline REMOVES the sentence rather than writing
+    /// `turn the view 0 degrees about y`: a script should not carry a line
+    /// that does nothing, and a user who drags back to where they started
+    /// has asked for the view they started with.
+    private func writeDragSentence() {
+        guard let engine, let base = cameraBaseline else { return }
+        guard let r = Camera.rotation(from: base,
+                                      to: engine.camera.orientation) else {
+            if dragSentenceAngle != nil {
+                onCameraReset()
+                dragSentenceAngle = nil
             }
-            // Framed on what it covers, as the CLI frames it and as the
-            // default view is framed — after the turn, because turning
-            // changes which extents face the screen.
-            engine.camera.frame(points: Camera.spheres(of: atoms, in: s),
-                                aspect: 4.0 / 3.0)
             return
         }
+        // A tenth of a degree is the resolution the sentence is written at,
+        // so anything smaller has nothing new to say. See
+        // `dragSentenceAngle` for why that matters at 120 Hz.
+        if let said = dragSentenceAngle, abs(said - r.degrees) < 0.1 { return }
+        let line = "turn the view \(Self.degrees(r.degrees)) degrees "
+            + Camera.axisPhrase(r.axis)
+        guard (try? Canon.parse(line)) != nil else { return }
+        onCameraSentence(line)
+        dragSentenceAngle = r.degrees
+    }
+
+    /// The angle, spelled the way the grammar spells it: whole degrees with
+    /// no point, otherwise one decimal. `ParserClauses.consumeAngle` renders
+    /// the same way, so a sentence written here parses back to itself.
+    static func degrees(_ v: Float) -> String {
+        v == v.rounded() ? String(Int(v)) : String(v)
     }
 
     /// A `select` STATEMENT LIGHTS THE HALO.
@@ -6546,7 +6720,7 @@ struct CanvasWorkspace: View {
             .onChange(of: sceneState.script.count) { _, _ in
                 labelled = Self.labelledResidues(sceneState, structure)
                 applySelection()
-                applyLookAt()
+                applyCamera()
                 // THE OTHER HALF OF THE INTERACTION. A click on the plot
                 // writes a `select` line; a `select` line — however it was
                 // written — fills the matching points. Both directions go
@@ -6650,6 +6824,11 @@ struct CanvasWorkspace: View {
                         let dy = Float(v.translation.height - lastDrag.height) * k
                         engine.camera.orbit(dx: dx, dy: dy)
                         lastDrag = v.translation
+                        // **THE SENTENCE, REPLACED AS THE DRAG CONTINUES.**
+                        // See `writeDragSentence`; it is cheap because it
+                        // returns early until the angle it would say has
+                        // actually changed.
+                        writeDragSentence()
                     }
                     .onEnded { _ in
                         if tool == .lasso {
@@ -6657,6 +6836,10 @@ struct CanvasWorkspace: View {
                             return
                         }
                         lastDrag = .zero
+                        // AND ONCE MORE AT THE END, so the sentence states
+                        // where the drag finished rather than where its last
+                        // delivered frame did.
+                        writeDragSentence()
                         engine.settle()
                     }
             )

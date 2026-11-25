@@ -109,10 +109,31 @@ struct Parser {
         var verbPhrase: String?
         if matchPhrase(["call that"]) != nil { verbPhrase = "call that" }
         else if matchPhrase(["call those"]) != nil { verbPhrase = "call those" }
+        // **`look along the x axis` IS `look at` IN A SECOND PHRASE**, the
+        // way `call those` is a second phrase for `call that`, so §4's verb
+        // list does not grow for it. The two differ in what follows: `look
+        // at` takes a NOUN and frames it, `look along` takes an AXIS and
+        // orients without moving the centre.
+        else if matchPhrase(["look along"]) != nil { verbPhrase = "look along" }
 
         var verb: Verb
-        if verbPhrase != nil {
-            verb = .call
+        // **THE PHRASE DECIDES THE VERB, AND `verbPhrase != nil` DID NOT.**
+        //
+        // This read `if verbPhrase != nil { verb = .call }`, which was true
+        // while `call that` and `call those` were the only two phrases.
+        // `look along` made it false and nothing said so: the statement got
+        // the verb `.call`, and because `Renderer.statement` writes
+        // `verbPhrase ?? verb.canonical` it RENDERED CORRECTLY — `look
+        // along the x axis` in, `look along the x axis` out. So the parse
+        // looked right, the round-trip test passed, `gawp-cli parse` printed
+        // "verb look along" (which is also the phrase, not the verb), and
+        // the camera never moved, because the executor switches on the VERB.
+        //
+        // Found by rendering the figure and looking for the report line,
+        // not by reading this. Every instrument above the executor was
+        // showing the phrase.
+        if let phrase = verbPhrase {
+            verb = phrase == "look along" ? .lookAt : .call
         } else {
             guard let name = matchPhrase(Vocab.verbPhrases.map(\.0)),
                   let v = Vocab.verbPhrases.first(where: { $0.0 == name })?.1 else {
@@ -134,9 +155,67 @@ struct Parser {
         // `use the Elora style` names a SHEET, not a selection. The name is
         // whatever the author called their look, so it is taken literally —
         // the same treatment `re-resolve` and `unalign` give their arguments.
-        if verbPhrase != nil || verb == .reResolve || verb == .unalign
+        //
+        // **`verbPhrase != nil` WAS THE TEST AND IT WAS ONE PHRASE TOO
+        // WIDE.** `look along` is a verb phrase too, and it does not take a
+        // name: `look along the x axis` took "the x axis" as a LITERAL
+        // object and rendered back unchanged, so it looked built and named a
+        // selection no structure has. Named phrases now, so a third phrase
+        // added later has to say which it is.
+        if verbPhrase == "call that" || verbPhrase == "call those"
+            || verb == .reResolve || verb == .unalign
             || verb == .use {
             st.object = .literal(try consumeName())
+            return st
+        }
+
+        // **`look along AXIS`** — consumed here rather than by a modifier
+        // clause, because there is no object for a modifier to follow and
+        // the generic object branch would read `the x axis` as a noun
+        // phrase. It did exactly that for one build: `look along the x axis`
+        // parsed, rendered back as `look at the x axis`, and named a
+        // selection no structure has.
+        if verbPhrase == "look along" {
+            if isWord("the") { _ = advanceWord() }
+            guard let axis = cur, Vocab.axes.contains(axis.lower) else {
+                throw GrammarError.expected("an axis — x, y or z",
+                                            got: cur?.raw ?? "end")
+            }
+            _ = try advance()
+            // `axis` is optional in and present out: `look along x`
+            // canonicalises to `look along the x axis`, the same way `from
+            // top` canonicalises to `from the front`'s shape.
+            if isWord("axis") { _ = advanceWord() }
+            st.modifiers.append(Modifier(kind: .alongAxis,
+                                         canonical: "the \(axis.lower) axis",
+                                         operands: [axis.lower]))
+            guard done else {
+                throw GrammarError.expected("end of statement", got: cur!.raw)
+            }
+            return st
+        }
+
+        // **`turn the view ANGLE about AXIS` and `save the view as NAME`.**
+        //
+        // The noun is matched here rather than by `parseObjectPhrase`
+        // because what follows it is a bare number: `the view 90` reads as
+        // an entity with a LIST, so `turn the view 90 degrees about y` came
+        // back *Expected end of statement, found "90"* — the number had
+        // been swallowed into the noun and the angle was gone.
+        if verb == .turn || verb == .save {
+            if isWord("the") { _ = advanceWord() }
+            guard isWord("view") else {
+                throw GrammarError.expected("\"the view\"",
+                                            got: cur?.raw ?? "end")
+            }
+            _ = advanceWord()
+            st.object = .noun(NounPhrase(entity: .view, plural: false,
+                                         definite: true))
+            if verb == .turn { st.modifiers.append(try consumeAngle()) }
+            st.modifiers += try parseModifiers(verb: verb)
+            guard done else {
+                throw GrammarError.expected("end of statement", got: cur!.raw)
+            }
             return st
         }
 
@@ -166,6 +245,32 @@ struct Parser {
                     st.modifiers.append(Modifier(kind: .forTarget,
                                                  canonical: "\(head) \(scope)",
                                                  operands: [scope]))
+                }
+                // **A DISTANCE SCOPE: `measure contacts within 4 Å of ATP`.**
+                //
+                // One of Fable's eleven, and the refusal was oddly specific:
+                // `measure contacts between chain A and chain B` worked and
+                // `within 4 Å of ATP` came back *Expected end of statement,
+                // found "within"*. The measure object is a LITERAL — the
+                // kind's name — so it has no noun phrase for a filter to
+                // attach to, and `within` belongs to `filterHead` and never
+                // to `modifierHead`.
+                //
+                // Read here, where the kind has just been matched, and kept
+                // as `withinOf` rather than as `forTarget`: the `in`/`of`
+                // scope above names a STRUCTURE and this names a sphere
+                // around a selection, and an executor that read one as the
+                // other would measure the wrong thing and say so
+                // confidently.
+                else if isWord("within") {
+                    _ = advanceWord()
+                    let d = try consumeMeasure()
+                    try expect("of")
+                    let obj = try consumeName()
+                    st.modifiers.append(Modifier(
+                        kind: .withinOf,
+                        canonical: "within \(d) of \(obj)",
+                        operands: [d, obj]))
                 }
             } else if !done, modifierHead(afterObject: false) == nil {
                 st.object = .literal(try consumeName())

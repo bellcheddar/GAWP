@@ -85,9 +85,20 @@ func member(_ name: String, in members: [String: Structure]) -> Structure? {
 @MainActor
 func executeScript(_ script: Script, to outPath: String,
                    plan: ExportPlan, preset: JournalPreset,
-                   figure: FigureAppearance,
+                   figure figureIn: FigureAppearance,
                    stamp: ScriptStamp,
                    reportParity: Bool = false) throws {
+    // **THE SCRIPT SAYS THE GROUND NOW**, which closes GRAMMAR.md's open
+    // item of 2026-11-24 from the executing end. `--ground` was refused
+    // there and is still refused, for the reason the refusal gives: a flag
+    // that changes the figure without changing the script makes the figure
+    // irreproducible from the provenance embedded in it. A SENTENCE does not
+    // have that problem, because it travels in the script.
+    //
+    // Read before the walk rather than during it: the ground is a property
+    // of the whole figure and the last statement wins, like every other
+    // property, so there is nothing to interleave.
+    var figure = figureIn
     var scene = SceneState()
     var loaded: Structure?
     var frozenBindings = 0
@@ -622,6 +633,19 @@ func executeScript(_ script: Script, to outPath: String,
             // opacity §1 forbids, so the report names every statement the
             // sheet contributed. The script stays short; the record does not.
             guard let raw = statement.object?.text else { break }
+            // **`use the closed view` IS NOT A STYLE SHEET.**
+            //
+            // `use` names a thing the author made, and since 2026-11-25 that
+            // is either a style sheet or a saved view. Both are the same verb
+            // with the same literal object, told apart by the noun the phrase
+            // ends in — which is how a reader tells them apart too.
+            //
+            // Caught by running it: the camera walk restored the view
+            // correctly and this branch ALSO printed *no style sheet called
+            // 'home view'*, so the figure was right and the run said it was
+            // wrong. The view is applied by `ViewStatements.apply`, which is
+            // the only place the camera is touched.
+            if ViewStatements.viewName(of: statement) != nil { break }
             let wanted = StyleSheetStore.nameOf(raw)
             // The type is named rather than inferred so the sheet's shape is
             // visible at the one place it is applied — and so that
@@ -982,58 +1006,49 @@ func executeScript(_ script: Script, to outPath: String,
     // provenance makes any script change a file change even when the image
     // is identical. My first attempt at this check compared files and
     // reported that all four verbs worked.
-    if let target = scene.script.compactMap({ line -> Statement? in
-        guard let st = try? Canon.parse(line), st.verb == .lookAt else {
-            return nil
-        }
-        return st
-    }).last, let object = target.object, let s = loaded {
+    // **EVERY CAMERA STATEMENT, IN SCRIPT ORDER, THROUGH THE SHARED WALK.**
+    //
+    // This was a bespoke block that took the LAST `look at` and ignored
+    // everything else, with a second copy of the same logic in the app. Both
+    // handled §4's optional direction and neither could handle the four
+    // statements that arrived on 2026-11-25 — `turn the view …`, `look along
+    // …`, `save the view as …` and `use the … view`. `ViewStatements.apply`
+    // is that walk, called from both, so a script and the viewport cannot
+    // disagree about where the author was standing.
+    //
+    // Taking the last `look at` was also wrong once a `turn` can follow one:
+    // `look at the ligand` then `turn the view 90 degrees about y` means
+    // frame the ligand and then turn.
+    if let s = loaded {
         let engine = SelectionEngine(structure: s)
-        if let sel = try? engine.resolve(object), sel.count > 0 {
-            // THROUGH THE SHARED FRAMING, so a script and the viewport
-            // cannot disagree about where `look at the ligand` points. The
-            // app had no `lookAt` handling at all until this was extracted —
-            // the statement worked in a script and did nothing on screen.
-            guard let (centre, radius) = camera.frame(
-                on: Array(sel.atomIndices), in: s) else { return }
-            // §4's OPTIONAL DIRECTION. `Modifier.Kind.fromDirection` existed
-            // since Phase 1 with no clause producing it, so §4's own
-            // example `look at ATP from the front` did not parse — an R1
-            // violation. Parsing it without turning the camera would have
-            // replaced one silent no-op with another.
-            var facing = ""
-            if let d = target.modifiers.first(where: { $0.kind == .fromDirection }),
-               let name = d.operands.first {
-                camera.look(from: name)
-                facing = " from the \(name)"
+        let said = ViewStatements.apply(scene.script, to: &camera) { object in
+            guard let sel = try? engine.resolve(object), sel.count > 0 else {
+                return nil
             }
-            // AND FRAMED THE WAY THE DEFAULT VIEW IS FRAMED. `frame(on:in:)`
-            // fits a bounding sphere, so `look at the ligand` left its
-            // subject small in a wide margin while the default view filled
-            // the frame — two framings in one tool, and the worse one
-            // reached by an explicit statement. The direction has to be
-            // applied first: turning the camera changes which extents face
-            // the screen.
-            camera.frame(points: Camera.spheres(of: Array(sel.atomIndices),
-                                                in: s),
-                         aspect: 4.0 / 3.0)
-            print("look at   \(object.text)\(facing) · "
-                  + String(format: "centre %.1f %.1f %.1f, radius %.1f Å",
-                           centre.x, centre.y, centre.z, radius))
-        } else {
-            // LOUD: a `look at` that resolves to nothing would otherwise
-            // leave the camera where it was, and the script would claim a
-            // framing the figure does not have.
-            print("look at   \(object.text) selects nothing — "
-                  + "the camera still frames everything", to: &stdErr)
+            return Camera.spheres(of: Array(sel.atomIndices), in: s)
         }
+        for line in said { print("camera    \(line)") }
     }
 
     let height = Int(Double(plan.pixelWidth) * 0.75)
     // The FIGURE's ground, not the app's (STYLE.md §7). A figure exported on
     // the app's dark chrome would carry a background the journal never asked
     // for and the author never chose.
-    let g = figure.background == "white" ? Float(1) : Float(0.05)
+    // **THE GROUND'S ACTUAL COLOUR**, not a luminance guess. This was
+    // `background == "white" ? 1 : 0.05`, which was fine while the only two
+    // answers were white and the app's dark grey and became a silent wrong
+    // answer the moment the language could say `colour the background in
+    // light grey`. See `FigureAppearance.groundColour`.
+    // Taken from the APPLIED SCENE rather than re-read from the script:
+    // `SceneState` journals it when `colour the background in …` is applied,
+    // so there is one reader and the app cannot disagree with the CLI about
+    // a figure's ground.
+    if let phrase = scene.ground {
+        figure.background = phrase
+        print("ground    \(phrase) · \(figure.groundColour.hex)")
+    }
+    let ground = figure.groundColour
+    let g = ground.r
     // TIER B ON EXPORT. A still figure is the case that benefits most: it is
     // looked at for longer than any viewport frame, printed at 300 dpi, and
     // the aliasing on a ribbon edge survives into the PDF. Twenty samples cost
@@ -1155,7 +1170,8 @@ func executeScript(_ script: Script, to outPath: String,
         geometry: state.geometry, bonds: state.bonds, ribbon: state.ribbon,
         instances: state.instances, camera: camera,
         width: plan.pixelWidth, height: height,
-        clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+        clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                 Double(ground.b), 1),
         samples: samples, material: figureMaterial,
         lighting: figureLighting)
 
@@ -1175,7 +1191,8 @@ func executeScript(_ script: Script, to outPath: String,
             geometry: state.geometry, bonds: state.bonds, ribbon: mapRibbon,
             instances: state.instances, camera: camera,
             width: plan.pixelWidth, height: height,
-            clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+            clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                     Double(ground.b), 1),
             samples: samples)
         let blend = ImpostorRenderer.Frame.blended(frame, with: over,
                                                    alpha: 0.45)
@@ -1207,7 +1224,8 @@ func executeScript(_ script: Script, to outPath: String,
             geometry: state.geometry, bonds: state.bonds,
             ribbon: surfRibbon, instances: state.instances,
             camera: camera, width: plan.pixelWidth, height: height,
-            clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+            clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                     Double(ground.b), 1),
             samples: samples, material: figureMaterial,
             lighting: figureLighting)
         let blend = ImpostorRenderer.Frame.blended(frame, with: layer,
@@ -1232,7 +1250,8 @@ func executeScript(_ script: Script, to outPath: String,
             geometry: state.geometry, bonds: state.bonds,
             ribbon: sliceRibbon, instances: state.instances,
             camera: camera, width: plan.pixelWidth, height: height,
-            clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+            clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                     Double(ground.b), 1),
             samples: samples)
         let blend = ImpostorRenderer.Frame.blended(frame, with: over,
                                                    alpha: 0.85)
@@ -1278,7 +1297,8 @@ func executeScript(_ script: Script, to outPath: String,
             geometry: extra.geometry, bonds: extra.bonds,
             ribbon: extra.ribbon, instances: instances, camera: camera,
             width: plan.pixelWidth, height: height,
-            clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+            clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                     Double(ground.b), 1),
             samples: samples)
         frame = ImpostorRenderer.Frame.composited(frame, over: layer,
                                                   ground: Float(g))
@@ -1320,7 +1340,8 @@ func executeScript(_ script: Script, to outPath: String,
         frame, scene: scene, structure: structure,
         device: renderer.device, renderer: renderer, camera: camera,
         width: plan.pixelWidth, height: height,
-        clear: MTLClearColorMake(Double(g), Double(g), Double(g), 1),
+        clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                 Double(ground.b), 1),
         samples: samples, material: figureMaterial, lighting: figureLighting,
         surfaces: .mesh, selfName: memberOrder.first,
         peers: peerSet(members, alignments: alignments))
@@ -1581,7 +1602,7 @@ func executeScript(_ script: Script, to outPath: String,
         LegendRenderer.draw(legend, into: &pixels,
                             width: plan.pixelWidth, height: height,
                             points: legendPoints, dpi: plan.dpi,
-                            dark: figure.background != "white")
+                            dark: figure.groundColour.measuredLightness < 0.5)
         // Labels AFTER the legend, so a label never lands under the chip —
         // the legend is placed in a corner by rule and a label lands wherever
         // its atoms are, so whichever is drawn second wins, and the label is
@@ -1589,7 +1610,7 @@ func executeScript(_ script: Script, to outPath: String,
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
                            points: 7, dpi: plan.dpi,
-                           dark: figure.background != "white")
+                           dark: figure.groundColour.measuredLightness < 0.5)
         let legibility = TypeLegibility(
             labelPoints: legendPoints, preset: preset,
             composedWidthMillimetres: preset.widthMillimetres)
@@ -1682,7 +1703,7 @@ func executeScript(_ script: Script, to outPath: String,
             state: state, camera: camera, renderer: renderer,
             pixelWidth: plan.pixelWidth, pixelHeight: height,
             widthMillimetres: Double(preset.widthMillimetres),
-            ground: SIMD3<Float>(repeating: g), samples: samples,
+            ground: SIMD3(ground.r, ground.g, ground.b), samples: samples,
             provenance: record, to: outPath)
         print("layers    vector: \(layers.cartoonFacets) cartoon facets"
               + (layers.surfaceFacets == 0 ? ""
@@ -1708,7 +1729,7 @@ func executeScript(_ script: Script, to outPath: String,
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
                            points: 7, dpi: plan.dpi,
-                           dark: figure.background != "white")
+                           dark: figure.groundColour.measuredLightness < 0.5)
     }
 
     // THE SCRIPT TRAVELS WITH THE FIGURE. A PNG and its script can be

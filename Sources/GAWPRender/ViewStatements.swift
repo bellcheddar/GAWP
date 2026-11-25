@@ -1,0 +1,172 @@
+// ViewStatements.swift — the camera, read back out of the script.
+//
+// **THE LANGUAGE HAD NO VERB FOR THE CAMERA AT ALL**, which is what this
+// file is here to fix the other half of. Measured on 2026-11-25 before
+// anything was built: `view from the front`, `set the view to front` and
+// `orbit the view by 30 degrees` were all refused, and only `look at NOUN`
+// and `spin` recorded anything about where the author was standing. So a
+// saved script reproduced every part of a figure EXCEPT its orientation —
+// and for a binding-site figure the orientation IS the figure. INTERFACE.md
+// §1 promises a script that regenerates the picture; for orientation it
+// could not keep that promise.
+//
+// **ONE WALK, SHARED.** The CLI had a `look at` block and the app had its
+// own, written separately, and the comment in the app's copy says why that
+// is dangerous: "a script and the viewport disagreeing about where `look at
+// the ligand` points would be a figure that cannot be reproduced from its
+// own script". Both copies then handled `fromDirection` and neither handled
+// anything else. Four camera statements arriving at once is three more
+// chances for the two to diverge, so there is one walk and both call it.
+//
+// **IN SCRIPT ORDER, which the old code was not.** Both copies took the LAST
+// `look at` and ignored every earlier line. That is right for two `look at`s
+// — the second is the user changing their mind — and wrong the moment a
+// `turn` follows one: `look at the ligand` then `turn the view 90 degrees
+// about y` means frame the ligand and then turn, and taking only the last
+// camera statement would have dropped the framing.
+import Foundation
+import simd
+import GAWPGrammar
+
+public enum ViewStatements {
+
+    /// Whether a statement says anything about the camera.
+    ///
+    /// Exposed because the app has to know which lines to re-apply when the
+    /// script changes, and a second list of verbs there would drift from
+    /// this one.
+    public static func isCameraStatement(_ st: Statement) -> Bool {
+        switch st.verb {
+        case .lookAt, .turn, .save: return true
+        case .use: return viewName(of: st) != nil
+        default: return false
+        }
+    }
+
+    /// The view a `use` statement names, or nil if it names a style sheet.
+    ///
+    /// `use the Elora style` and `use the closed view` are the same verb with
+    /// the same literal object, so the two are told apart by the noun the
+    /// phrase ends in — which is also how a reader tells them apart.
+    public static func viewName(of st: Statement) -> String? {
+        guard st.verb == .use, case .literal(let text)? = st.object else {
+            return nil
+        }
+        var words = text.split(separator: " ").map(String.init)
+        guard words.last?.lowercased() == "view" else { return nil }
+        words.removeLast()
+        if words.first?.lowercased() == "the" { words.removeFirst() }
+        let name = words.joined(separator: " ")
+        return name.isEmpty ? nil : name
+    }
+
+    /// The name a `save the view as NAME` statement gives it.
+    public static func savedName(of st: Statement) -> String? {
+        guard st.verb == .save else { return nil }
+        return st.modifiers.first(where: { $0.kind == .asName })?
+            .operands.first
+    }
+
+    /// **Every camera statement in the script, applied in order.**
+    ///
+    /// **`spheres` RESOLVES A NOUN AND THE WALK DOES THE FRAMING.**
+    ///
+    /// Resolving a noun to atoms needs a structure and a selection engine,
+    /// neither of which belongs in a camera walk, so the caller supplies
+    /// that. The framing itself is here, and that split is not stylistic:
+    /// the first version took a `frame` closure that moved the camera, which
+    /// Swift refuses outright — "overlapping accesses to 'camera', but
+    /// modification requires exclusive access" — because the camera is
+    /// already `inout`. Returning the points instead keeps one writer.
+    ///
+    /// nil means the noun resolved to nothing, which is reported rather than
+    /// passed over: a `look at` that selects nothing would otherwise leave
+    /// the camera where it was while the script claimed a framing the figure
+    /// does not have.
+    ///
+    /// Returns one line per statement applied, for the CLI's report and the
+    /// app's instruments. An empty return means the script says nothing
+    /// about the camera, which is the common case and not a failure.
+    @discardableResult
+    public static func apply(_ script: [String], to camera: inout Camera,
+                             aspect: Float = 4.0 / 3.0,
+                             spheres: (ObjectPhrase) -> [SIMD4<Float>]?)
+        -> [String] {
+        var said: [String] = []
+        var saved: [String: Camera] = [:]
+        for line in script {
+            guard let st = try? Canon.parse(line) else { continue }
+            switch st.verb {
+            case .lookAt:
+                // `look along the x axis` — an ABSOLUTE orientation, and no
+                // object to frame. Handled before the framing branch
+                // because it shares the verb and shares nothing else.
+                if let a = st.modifiers.first(where: { $0.kind == .alongAxis }),
+                   let axis = a.operands.first {
+                    camera.look(along: axis)
+                    said.append("look along the \(axis) axis")
+                    continue
+                }
+                guard let object = st.object else { continue }
+                guard let points = spheres(object) else {
+                    said.append("look at \(object.text) selects nothing")
+                    continue
+                }
+                // **THE DIRECTION FIRST, THE FRAMING SECOND.** Turning the
+                // camera changes which extents face the screen, so a figure
+                // framed before the turn is framed for a view it is no
+                // longer showing. Both call sites used to frame, turn and
+                // frame again to get this right; here it is simply in the
+                // right order once.
+                if let d = st.modifiers.first(where: { $0.kind == .fromDirection }),
+                   let name = d.operands.first {
+                    camera.look(from: name)
+                    said.append("look at \(object.text) from the \(name)")
+                } else {
+                    said.append("look at \(object.text)")
+                }
+                // Framed the way the default view is framed, on the SCREEN
+                // extents. `frame(on:in:)` fits a bounding sphere, which
+                // left `look at the ligand` small in a wide margin while
+                // the default view filled the frame — two framings in one
+                // tool, and the worse one reached by an explicit statement.
+                camera.frame(points: points, aspect: aspect)
+            case .turn:
+                guard let angle = st.modifiers
+                        .first(where: { $0.kind == .byAngle })?
+                        .operands.first.flatMap(Float.init),
+                      let axisOperands = st.modifiers
+                        .first(where: { $0.kind == .aboutAxis })?.operands,
+                      let axis = Camera.axis(axisOperands) else {
+                    // A `turn` with no axis is not a rotation about a
+                    // default: it is a statement the parser should not have
+                    // produced, and guessing y would make a future spelling
+                    // a silent quarter turn.
+                    continue
+                }
+                camera.turn(byDegrees: angle, about: axis)
+                said.append("turn \(angle)° \(Camera.axisPhrase(axis))")
+            case .save:
+                guard let name = savedName(of: st) else { continue }
+                saved[name] = camera
+                said.append("save the view as \(name)")
+            case .use:
+                guard let name = viewName(of: st) else { continue }
+                guard let c = saved[name] else {
+                    // **LOUD, because the alternative is a no-op.** `use the
+                    // closed view` before any `save the view as closed` is a
+                    // typo or a reordered script, and leaving the camera
+                    // where it is would make the figure silently wrong in
+                    // the one way a reader cannot check.
+                    said.append("no view called \(name) has been saved")
+                    continue
+                }
+                camera = c
+                said.append("use the \(name) view")
+            default:
+                continue
+            }
+        }
+        return said
+    }
+}

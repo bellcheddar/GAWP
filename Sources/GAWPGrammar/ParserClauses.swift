@@ -266,6 +266,15 @@ extension Parser {
                let u = peek(2), u.lower == "sigma" {
                 return "at-sigma"
             }
+            // **`export the figure at 300 dpi`.** The same discrimination,
+            // one word along. Without it the `at` branch took `300` as a
+            // SIZE and left `dpi` behind, so the statement came back
+            // *Expected end of statement, found "dpi"* — while `at
+            // 1200x900` worked, which is how this looked built.
+            if let n = peek(1), n.kind == .number,
+               let u = peek(2), u.lower == "dpi" {
+                return "at-resolution"
+            }
             return filterHead() == nil ? "at" : nil
         default:
             // Bare colour shorthand: `colour them red` -> `colour them in red`.
@@ -645,7 +654,7 @@ extension Parser {
                 if let style = matchStyle() {
                     out.append(Modifier(kind: .asStyle, canonical: "as \(style)",
                                         operands: [style]))
-                } else if verb == .load || verb == .annotate {
+                } else if verb == .load || verb == .annotate || verb == .save {
                     // `annotate the catalytic triad as the nucleophile elbow`.
                     //
                     // A NAME, not a quoted string: the lexer has no quoted
@@ -835,6 +844,44 @@ extension Parser {
                                     operands: [a.text, b.text]))
             case "about":          // `around` arrives here too
                 i += 1
+                // **AN ARBITRARY AXIS, AS THREE NUMBERS.**
+                //
+                // `about y` is what a person types and covers `spin`
+                // entirely. It does NOT cover what decision 2 of 2026-11-25
+                // asks for: a camera drag produces an orientation that is a
+                // rotation about some axis in general position, and a
+                // sentence that can only say x, y or z cannot record it — so
+                // the drag would be approximated, and §1's promise that the
+                // script regenerates the figure would hold for everything
+                // except where the author was standing.
+                //
+                // Spelled `about the axis 0.31 0.52 0.79`. Not
+                // `about (0.31, 0.52, 0.79)`: `Parser.statement` throws
+                // `nestedBoolean` on any parenthesis in the input, which is
+                // GRAMMAR.md §5.2's rule and not something to carve an
+                // exception in for a camera. Three bare numbers after the
+                // word `axis` are unambiguous — nothing else in the grammar
+                // puts three numbers in a row — and an axis-aligned drag
+                // still collapses to `about y`, so the common case reads the
+                // way Fable wrote it.
+                if isWord("the"), let n = peek(1), n.lower == "axis" {
+                    i += 2
+                    var comps: [String] = []
+                    for _ in 0..<3 {
+                        guard let c = cur, c.kind == .number else {
+                            throw GrammarError.expected(
+                                "three numbers after \"the axis\"",
+                                got: cur?.raw ?? "end")
+                        }
+                        comps.append(c.raw)
+                        i += 1
+                    }
+                    out.append(Modifier(
+                        kind: .aboutAxis,
+                        canonical: "about the axis " + comps.joined(separator: " "),
+                        operands: comps))
+                    continue
+                }
                 let axis = try advance().raw
                 out.append(Modifier(kind: .aboutAxis, canonical: "about \(axis)", operands: [axis]))
             case "for":
@@ -865,6 +912,13 @@ extension Parser {
                 }
                 let d = words.joined(separator: " ")
                 out.append(Modifier(kind: .forDuration, canonical: "for \(d)", operands: [d]))
+            case "at-resolution":
+                i += 1
+                let n = try advance().raw
+                _ = try advance()                 // the word `dpi`
+                out.append(Modifier(kind: .atResolution,
+                                    canonical: "at \(n) dpi",
+                                    operands: [n]))
             case "at":
                 i += 1
                 let size = try advance().raw
@@ -883,6 +937,32 @@ extension Parser {
             throw GrammarError.expected("\"\(word)\"", got: cur?.raw ?? "end of statement")
         }
         i += 1
+    }
+
+    /// **One angle, as a `byAngle` modifier.**
+    ///
+    /// Accepts `90 degrees`, `90 deg`, `90°` and a bare `90`, and renders
+    /// one form: `90 degrees`. The lexer already folds every spelling of the
+    /// unit to `°` — `Vocab.units` — so this only has to decide what the
+    /// canonical English is, and `turn the view 90 ° about y` is not it.
+    ///
+    /// A bare number defaults to degrees for the same reason a bare number
+    /// in `within 5` defaults to ångströms: nobody means radians.
+    mutating func consumeAngle() throws -> Modifier {
+        guard let c = cur else { throw GrammarError.unexpectedEnd("an angle") }
+        var value: Double
+        if c.kind == .measure, c.unit == "°" { value = c.value!; i += 1 }
+        else if c.kind == .number {
+            value = c.value!
+            i += 1
+            if let u = cur, u.kind == .unit, u.unit == "°" { i += 1 }
+        } else {
+            throw GrammarError.expected("an angle in degrees", got: c.raw)
+        }
+        // Whole degrees lose the point; a dragged view keeps one decimal.
+        let n = value == value.rounded() ? String(Int(value)) : String(value)
+        return Modifier(kind: .byAngle, canonical: "\(n) degrees",
+                        operands: [n])
     }
 
     mutating func consumeMeasure() throws -> String {

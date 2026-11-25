@@ -527,14 +527,38 @@ do {
             // keep, and `ExportTests` covers that case.
             let labels = script.statements.contains { $0.verb == .label }
                 ? [7.0] : []
-            // `--dpi`, which was accepted and discarded here. See the note
-            // in `ExecuteScript.runScript`: passing it is also what makes
-            // `ExportError.dpiBelowPreset` reachable at all.
+            // **`export the figure at 300 dpi` — THE SCRIPT'S OWN
+            // RESOLUTION, and it beats the flag.**
+            //
+            // One of Fable's eleven sentences, and the refusal was oddly
+            // precise: `export the figure at 1200x900` parsed and `at 300
+            // dpi` came back *Expected end of statement, found "dpi"*, so
+            // the construction looked built. §1 makes the script the state,
+            // and a figure printed at a resolution only a flag knows is a
+            // figure that does not reproduce from its own provenance —
+            // which is the same argument that keeps `--ground` refused.
+            //
+            // So the script wins over `--dpi` and says so. `--dpi` is kept
+            // because it is what makes `ExportError.dpiBelowPreset`
+            // reachable at all, and because a one-off higher-resolution
+            // render of someone else's script is a reasonable thing to want.
+            let scriptDPI = script.statements.compactMap { st -> Int? in
+                guard st.verb == .export else { return nil }
+                return st.modifiers
+                    .first(where: { $0.kind == .atResolution })?
+                    .operands.first.flatMap(Int.init)
+            }.last
+            let flagDPI = Int(flagValue("--dpi") ?? "")
+            if let scriptDPI, let flagDPI, scriptDPI != flagDPI {
+                print("dpi       the script says \(scriptDPI) dpi and --dpi "
+                      + "says \(flagDPI); the script wins, because the "
+                      + "figure has to reproduce from it", to: &stdErr)
+            }
             let request = ExportRequest(
                 preset: preset,
                 composedWidthMillimetres: preset.widthMillimetres,
                 labelPoints: labels,
-                dpi: Int(flagValue("--dpi") ?? ""),
+                dpi: scriptDPI ?? flagDPI,
                 contents: [.cartoon, .label, .surface])
             let plan: ExportPlan
             do {
@@ -566,7 +590,15 @@ do {
                 print("          the script asks for \(asked); the preset "
                       + "wins, because it is what the journal requires")
             }
-            print("ground    \(figure.background) "
+            // **WHAT THE SCRIPT WILL SET, not the default.** This printed
+            // `ground white` unconditionally, and once the language could
+            // say `colour the background in light grey` that line
+            // contradicted the figure built two seconds later. Through
+            // `SceneState.declaredGround`, the same predicate `apply` uses,
+            // so the report and the figure cannot disagree.
+            let declared = script.statements
+                .compactMap(SceneState.declaredGround).last
+            print("ground    \(declared ?? figure.background) "
                   + "(app chrome \(FigureAppearance.appChrome), not exported)")
             // WHAT THE CONTAINER CAN CARRY, not what this figure contains.
             //

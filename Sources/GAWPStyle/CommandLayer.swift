@@ -49,6 +49,18 @@ public struct SceneState: Sendable {
     /// Statement lines in application order. This is the script.
     public private(set) var script: [String] = []
 
+    /// **The figure's ground, if the script said it.**
+    ///
+    /// nil means the script never said, and the caller keeps its own default
+    /// — white, because that is what journals want.
+    ///
+    /// Here rather than read back out of the script by each caller: the app
+    /// and the CLI reading the same lines with two parsers is how this
+    /// project produces figures that disagree with their own provenance.
+    /// `colour the background in …` is the only statement that writes it, so
+    /// the LAST one wins exactly as it does for every other property.
+    public private(set) var ground: String?
+
     /// Statements only — the script WITHOUT its frozen binding lines.
     ///
     /// `script` gained those lines so the record travels with a figure, and
@@ -271,6 +283,76 @@ public struct SceneState: Sendable {
         return (material, colour)
     }
 
+    /// Whether a noun phrase names the figure's ground.
+    ///
+    /// One predicate, because the pre-run report in `gawp-cli` has to say
+    /// the same thing `apply` will do, and two spellings of "is this the
+    /// background" is how the report and the figure come to disagree.
+    public static func namesTheBackground(_ key: String) -> Bool {
+        let k = key.lowercased()
+        return k == "the background" || k == "background"
+    }
+
+    /// The ground a statement declares, or nil if it declares none.
+    ///
+    /// Static so the CLI can ask a script what ground it will end up with
+    /// BEFORE applying it — the export report prints the ground above the
+    /// run, and it printed the default `white` while the script said
+    /// otherwise, which is a report contradicting the figure two lines
+    /// below it.
+    public static func declaredGround(_ s: Statement) -> String? {
+        guard s.verb == .colour, let key = s.object?.text,
+              namesTheBackground(key),
+              let m = s.modifiers.first(where: { $0.kind == .inColour })
+        else { return nil }
+        return m.operands.first
+    }
+
+    /// **THE ONE STATEMENT THAT MAY REPLACE ITS PREDECESSOR.**
+    ///
+    /// `apply` is deliberately append-only — "THE ONLY WAY IN", and there is
+    /// no `setStyle(_:for:)` for exactly that reason. A camera drag is the
+    /// single case where appending is wrong: one gesture produces one
+    /// orientation, and journalling every frame of it would leave hundreds
+    /// of `turn` lines describing a path nobody wants recorded. Marc ruled
+    /// on 2026-11-25 for one sentence, replaced as the drag continues.
+    ///
+    /// Narrow on purpose, in three ways: it takes only a `turn`, it replaces
+    /// only a trailing `turn`, and it appends otherwise. So it cannot be
+    /// reached for any other verb and cannot rewrite history — the worst it
+    /// can do is restate the camera, which is the whole job.
+    @discardableResult
+    public mutating func replaceTrailingTurn(_ s: Statement) -> SceneEffect {
+        guard s.verb == .turn else {
+            return SceneEffect(verb: s.verb, line: s.render())
+        }
+        if let last = script.last, let st = try? Canon.parse(last),
+           st.verb == .turn {
+            script.removeLast()
+            // **AND ITS EFFECT.** `JournalledScene.invariantHolds` asserts
+            // `script.count == mutations && effects.count == mutations`, so
+            // dropping a line and leaving its effect behind would break
+            // §1's observable invariant — which is the one assertion in this
+            // file that exists to catch a scene changing without a script
+            // line, and it would have started failing on the first drag.
+            if !effects.isEmpty { effects.removeLast() }
+        }
+        return apply(s)
+    }
+
+    /// Removes a trailing `turn`, for a drag that returned to where it
+    /// started.
+    ///
+    /// A script should not carry `turn the view 0 degrees about y`: it reads
+    /// as a deliberate statement about the camera and says nothing. Same
+    /// narrowness as above — a trailing `turn` and nothing else.
+    public mutating func dropTrailingTurn() {
+        guard let last = script.last, let st = try? Canon.parse(last),
+              st.verb == .turn else { return }
+        script.removeLast()
+        if !effects.isEmpty { effects.removeLast() }
+    }
+
     /// THE ONLY WAY IN. Takes a parsed statement, appends its canonical line,
     /// and applies its effect. There is deliberately no `setStyle(_:for:)` or
     /// similar — a direct setter is precisely the hole the invariant forbids.
@@ -470,6 +552,31 @@ public struct SceneState: Sendable {
             }
             hidden.insert(key)
         case .colour:
+            // **`colour the background in white` IS THE FIGURE'S GROUND, NOT
+            // A SELECTION'S COLOUR.**
+            //
+            // Caught by running it: the ground changed correctly and the
+            // renderer ALSO printed `colour the background: 'the background'
+            // is not an atom selection`, because the phrase had been
+            // journalled into `colours` like any other and the colour loop
+            // then tried to resolve it. A figure that is right beside a
+            // refusal that says it is wrong is worse than either.
+            //
+            // Recorded here rather than re-read from the script by each
+            // caller, so the app and the CLI cannot disagree about a
+            // figure's ground — and `return`ing before `colours` is touched
+            // is what keeps the renderer from seeing it at all.
+            if let phrase = Self.declaredGround(s) {
+                ground = phrase
+                return SceneEffect(verb: s.verb, line: line)
+            }
+            if Self.namesTheBackground(key) {
+                // `colour the background by chain` and the like: the noun is
+                // the ground and the clause is not a colour, so there is
+                // nothing to set and nothing to resolve either. Said out
+                // loud rather than journalled as a selection colour.
+                return SceneEffect(verb: s.verb, line: line)
+            }
             if let m = s.modifiers.first(where: { $0.kind == .inColour }) {
                 let (material, colour) = Self.splitMaterial(m.operands)
                 if let colour { colours[key] = colour }
@@ -534,6 +641,28 @@ public struct JournalledScene: Sendable {
                               atomsAffected: Int? = nil) -> SceneEffect {
         mutations += 1
         return scene.apply(s, locale: locale, atomsAffected: atomsAffected)
+    }
+
+    /// **A DRAG'S SENTENCE, REPLACING THE LAST ONE.**
+    ///
+    /// `mutations` moves with the LINE COUNT and not with the call, because
+    /// a replacement revises the last statement rather than adding one — and
+    /// `invariantHolds` asserts the two are equal. Counting a replacement as
+    /// a mutation would have made §1's observable invariant false on the
+    /// first camera drag, which is the opposite of what that counter is for.
+    @discardableResult
+    public mutating func replaceTrailingTurn(_ s: Statement) -> SceneEffect {
+        let before = scene.script.count
+        let e = scene.replaceTrailingTurn(s)
+        mutations += scene.script.count - before
+        return e
+    }
+
+    /// And taking it back out, for a drag that returned to its baseline.
+    public mutating func dropTrailingTurn() {
+        let before = scene.script.count
+        scene.dropTrailingTurn()
+        mutations -= before - scene.script.count
     }
 
     /// One script line per mutation, always. If this is ever false, something

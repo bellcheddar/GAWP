@@ -38,6 +38,14 @@ public enum Slot: String, Sendable, CaseIterable {
     /// class that task 3.2's whole design — synthesise the target first — exists
     /// to make impossible.
     case bfactor
+    /// An angle in whole degrees, for `turn the view {angle} degrees about
+    /// {axis}`.
+    ///
+    /// Its own slot rather than reusing `size`, for the same reason
+    /// `bfactor` is: `size` yields a bare integer in 10...90, so a shared
+    /// slot would never generate the quarter and half turns that are most of
+    /// what anyone types, and would generate 73 degrees as often as 90.
+    case angle
 }
 
 public struct Template: Sendable {
@@ -213,6 +221,22 @@ public enum Templates {
 
     private static func group2() -> [Template] {
         [
+            // **SECOND HOMES FOR `save`, `background` AND `dpi`.** The G1
+            // guard is the Gate G1 finding as a test: round 1's corpus had
+            // `the ligand` in exactly one template as the object of a
+            // `from` clause, holding that template out deleted the
+            // vocabulary item from training, and all twelve sealed-eval
+            // failures came from that one gap. Three of the words added on
+            // 2026-11-25 had the same shape, so each gets a second
+            // template in a different group.
+            Template(id: "save.view.alt",
+                     pattern: "save the view as {selectionName}",
+                     features: ["verb:save"]),
+            Template(id: "colour.background.alt",
+                     pattern: "colour the background in {colour}",
+                     features: ["verb:colour", "entity:background"]),
+            Template(id: "export.dpi.alt", pattern: "export at 600 dpi",
+                     features: ["verb:export", "mod:atResolution"]),
             Template(id: "colour.protein", pattern: "colour the protein in {colour}",
                      features: ["verb:colour", "entity:protein"]),
             Template(id: "colour.ligand", pattern: "colour the ligand in {colour}",
@@ -258,6 +282,15 @@ public enum Templates {
 
     private static func group3() -> [Template] {
         [
+            // **THE CAMERA, which until 2026-11-25 the language could not
+            // say.** `look along` needs no template of its own: it is a
+            // phrase for `look at`, already covered three lines below.
+            Template(id: "turn.view",
+                     pattern: "turn the view {angle} degrees about {axis}",
+                     features: ["verb:turn", "mod:byAngle", "mod:aboutAxis"]),
+            Template(id: "save.view",
+                     pattern: "save the view as {selectionName}",
+                     features: ["verb:save", "mod:asName"]),
             Template(id: "look.at.chain", pattern: "look at chain {chain}",
                      features: ["verb:lookAt", "filter:chain"]),
             Template(id: "label.names", pattern: "label chain {chain} with their names",
@@ -333,6 +366,21 @@ public enum Templates {
                      features: ["verb:show", "list"]),
             Template(id: "colour.by.iptm", pattern: "colour the predictions by ipTM",
                      features: ["verb:colour", "mod:byProperty"]),
+            // The three other constructions added on 2026-11-25. In the
+            // corpus because a sentence the grammar accepts and the training
+            // data never shows is one the translator will not produce — the
+            // same reason every other verb has a template.
+            Template(id: "colour.background",
+                     pattern: "colour the background in {colour}",
+                     features: ["verb:colour", "entity:background"]),
+            Template(id: "export.dpi", pattern: "export at 300 dpi",
+                     features: ["verb:export", "mod:atResolution"]),
+            Template(id: "measure.within",
+                     pattern: "measure contacts within {distance} of {ligand}",
+                     features: ["verb:measure", "mod:withinOf"]),
+            Template(id: "turn.view.alt",
+                     pattern: "turn the view {angle} degrees about {axis}",
+                     features: ["verb:turn", "mod:byAngle"]),
             Template(id: "select.below", pattern: "select residues with {property} below {size}",
                      features: ["verb:select", "filter:withProperty"]),
             Template(id: "show.surface", pattern: "show the protein as surface in {colour}",

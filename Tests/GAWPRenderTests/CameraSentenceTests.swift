@@ -1,0 +1,174 @@
+// CameraSentenceTests.swift — a drag must reproduce from the sentence it writes.
+import Testing
+import Foundation
+import simd
+@testable import GAWPRender
+import GAWPGrammar
+
+/// **THE WHOLE CLAIM, AS ONE ASSERTION.**
+///
+/// Marc ruled on 2026-11-25 that a camera drag writes one `turn the view …`
+/// sentence, replaced as the drag continues. That is worth having only if
+/// the sentence puts the camera back where the drag left it — otherwise the
+/// script records an orientation the figure does not have, which is worse
+/// than recording none, because a reader would believe it.
+///
+/// Measured rather than reasoned about: the camera is orbited exactly as a
+/// drag orbits it, the sentence is generated, PARSED BACK THROUGH THE REAL
+/// GRAMMAR, applied to a fresh camera at the baseline, and the two
+/// orientations are compared. Every step a drag takes is in the loop.
+@Suite("A drag's sentence reproduces the drag")
+struct CameraSentenceTests {
+
+    /// How far apart two orientations put the same direction, in degrees.
+    ///
+    /// Compared by what they DO to a vector rather than by their components:
+    /// `q` and `-q` are the same rotation and differ in every component, so a
+    /// component-wise comparison fails on half the correct answers.
+    static func disagreement(_ a: simd_quatf, _ b: simd_quatf) -> Float {
+        var worst: Float = 0
+        for v in [SIMD3<Float>(1, 0, 0), SIMD3<Float>(0, 1, 0),
+                  SIMD3<Float>(0, 0, 1), simd_normalize(SIMD3<Float>(1, 2, 3))] {
+            let pa = simd_act(a, v), pb = simd_act(b, v)
+            let d = min(max(simd_dot(pa, pb), -1), 1)
+            worst = max(worst, acos(d) * 180 / .pi)
+        }
+        return worst
+    }
+
+    /// The sentence a drag would write, built the way the app builds it.
+    static func sentence(from base: simd_quatf, to now: simd_quatf) -> String? {
+        guard let r = Camera.rotation(from: base, to: now) else { return nil }
+        let n = r.degrees == r.degrees.rounded()
+            ? String(Int(r.degrees)) : String(r.degrees)
+        return "turn the view \(n) degrees " + Camera.axisPhrase(r.axis)
+    }
+
+    @Test("every drag reproduces to within a tenth of a degree",
+          arguments: [
+            (0.4, 0.0), (0.0, 0.4), (0.3, 0.3), (-0.5, 0.2),
+            (1.5, 0.0), (0.0, -1.2), (2.0, 1.0), (-2.5, -1.7),
+            (3.1, 0.05), (0.05, 3.1),
+          ])
+    func reproduces(_ drag: (Double, Double)) throws {
+        var dragged = Camera(target: .zero, distance: 40)
+        let base = dragged.orientation
+        // Orbited in SEVERAL steps, because `orbit` pitches about the
+        // camera's CURRENT right — so a long drag introduces roll that a
+        // single step never would, and a sentence that can only say x, y or
+        // z would quietly lose it. This is the case the arbitrary-axis
+        // spelling exists for.
+        for _ in 0..<8 {
+            dragged.orbit(dx: Float(drag.0) / 8, dy: Float(drag.1) / 8)
+        }
+        guard let line = Self.sentence(from: base, to: dragged.orientation) else {
+            // A drag too small to say is a drag that changed nothing.
+            #expect(Self.disagreement(base, dragged.orientation) < 0.2,
+                    "no sentence was written for a rotation of \(Self.disagreement(base, dragged.orientation))°")
+            return
+        }
+        // THROUGH THE REAL PARSER. A sentence this suite composed and read
+        // back itself would prove only that the formatter and the reader
+        // agree, which is the easy half.
+        let st = try Canon.parse(line)
+        #expect(st.verb == .turn, "\(line) did not parse as a turn")
+        guard let angle = st.modifiers.first(where: { $0.kind == .byAngle })?
+                .operands.first.flatMap(Float.init),
+              let axisOperands = st.modifiers
+                .first(where: { $0.kind == .aboutAxis })?.operands,
+              let axis = Camera.axis(axisOperands) else {
+            Issue.record("\(line) carries no angle and axis the executor can read")
+            return
+        }
+        var replayed = Camera(target: .zero, distance: 40)
+        replayed.orientation = base
+        replayed.turn(byDegrees: angle, about: axis)
+        let off = Self.disagreement(replayed.orientation, dragged.orientation)
+        #expect(off < 0.1,
+                "\(line) replays \(off)° away from the drag it describes")
+    }
+
+    /// **AND IT ROUND-TRIPS THROUGH THE SCRIPT, not only through the AST.**
+    ///
+    /// The rendered form is what lands in the file, so it is what has to
+    /// parse back. An axis printed to three decimals is the step most likely
+    /// to lose precision, and this is where that would show.
+    @Test("the rendered sentence is the sentence that parses")
+    func rendersBackToItself() throws {
+        var c = Camera(target: .zero, distance: 40)
+        let base = c.orientation
+        for _ in 0..<8 { c.orbit(dx: 0.21, dy: 0.17) }
+        let line = try #require(Self.sentence(from: base, to: c.orientation))
+        let once = try Canon.parse(line).render()
+        let twice = try Canon.parse(once).render()
+        #expect(once == twice, "\(line) is not idempotent: \(once) then \(twice)")
+        #expect(once == line, "\(line) renders as \(once)")
+    }
+
+    /// A rotation back to the baseline has NO sentence, so the app can take
+    /// the line out rather than writing `turn the view 0 degrees about y`.
+    @Test("returning to the baseline writes nothing")
+    func baselineIsSilent() {
+        var c = Camera(target: .zero, distance: 40)
+        let base = c.orientation
+        c.orbit(dx: 0.5, dy: 0.3)
+        c.orbit(dx: -0.5, dy: 0)
+        c.orbit(dx: 0, dy: -0.3)
+        // Not exactly the identity — the two pitches are about different
+        // axes — so the test is that it is BELOW the resolution, which is
+        // what `rotation(from:to:)` promises.
+        let off = Self.disagreement(base, c.orientation)
+        if off < 0.1 {
+            #expect(Camera.rotation(from: base, to: c.orientation) == nil,
+                    "a rotation of \(off)° produced a sentence")
+        }
+    }
+
+    /// **A QUARTER TURN READS `about y`.** The arbitrary-axis spelling is
+    /// there for the drags that need it, and a sentence a person wrote by
+    /// hand must not come back as nine decimal places.
+    @Test("an axis-aligned turn keeps the friendly spelling")
+    func axisAlignedSpelling() throws {
+        var c = Camera(target: .zero, distance: 40)
+        let base = c.orientation
+        c.turn(byDegrees: 90, about: SIMD3(0, 1, 0))
+        let line = try #require(Self.sentence(from: base, to: c.orientation))
+        #expect(line == "turn the view 90 degrees about y", "\(line)")
+    }
+
+    /// `look along` is ABSOLUTE and does not compose, which is the whole
+    /// difference between it and `look at … from the front`. Applying it
+    /// twice must leave the camera where applying it once does.
+    @Test("look along does not compose")
+    func lookAlongIsAbsolute() {
+        var once = Camera(target: .zero, distance: 40)
+        var twice = Camera(target: .zero, distance: 40)
+        once.look(along: "x")
+        twice.look(along: "x")
+        twice.look(along: "x")
+        #expect(Self.disagreement(once.orientation, twice.orientation) < 1e-3,
+                "look along the x axis composed instead of setting")
+        // And the three axes are three different views.
+        var y = Camera(target: .zero, distance: 40)
+        y.look(along: "y")
+        #expect(Self.disagreement(once.orientation, y.orientation) > 45,
+                "the x and y axes give the same view")
+    }
+
+    /// A zero axis must leave the camera alone rather than fill it with NaN.
+    /// A NaN quaternion makes every matrix NaN and the frame renders blank
+    /// with nothing in the log, which is a far worse answer than ignoring an
+    /// impossible sentence.
+    @Test("a degenerate axis is ignored, not normalised to NaN")
+    func degenerateAxis() {
+        var c = Camera(target: .zero, distance: 40)
+        let before = c.orientation
+        c.turn(byDegrees: 90, about: SIMD3(0, 0, 0))
+        #expect(c.orientation.vector == before.vector)
+        #expect(!c.orientation.vector.x.isNaN)
+        #expect(Camera.axis(["w"]) == nil)
+        #expect(Camera.axis([]) == nil)
+        #expect(Camera.axis(["1", "0"]) == nil)
+        #expect(Camera.axis(["0", "1", "0"]) == SIMD3(0, 1, 0))
+    }
+}

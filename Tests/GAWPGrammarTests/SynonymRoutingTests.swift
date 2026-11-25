@@ -195,6 +195,29 @@ struct AbbreviationRoutingTests {
         ("fetch", "load"), ("open", "load"),
         ("super", "align"), ("cealign", "align"),
         ("note", "annotate"), ("assert", "annotate"),
+        // Added 2026-11-25 with the camera and the ground.
+        ("rotate", "turn"), ("name", "call"), ("set", "colour"),
+    ]
+
+    /// **Operands to try, because `the protein` is not every verb's object.**
+    ///
+    /// The route test used `"\(word) the protein"` alone and skipped any
+    /// pair that did not parse with it — `continue`, silently. That was
+    /// fine while every synonym expanded to a verb that takes a noun, and
+    /// it stopped being fine the moment `rotate` → `turn` arrived, whose
+    /// object is `the view`: the pair would have been listed as covered by
+    /// the table and checked by nothing.
+    ///
+    /// So the operand is searched rather than assumed, and a pair that
+    /// matches NONE of these is a failure rather than a skip. That is the
+    /// difference between a guard and a comment.
+    static let routeOperands: [String] = [
+        "the protein",
+        "the view 90 degrees about y",       // turn
+        "the view as closed",                // save
+        "that the active site",              // call that / call those
+        "the ligand",                        // look at
+        "1ubq",                              // load, re-resolve, unalign
     ]
 
     @Test("every entity abbreviation resolves to the entity it names")
@@ -215,15 +238,22 @@ struct AbbreviationRoutingTests {
     func verbAbbreviationsRoute() {
         var wrong: [String] = []
         for (word, means) in Self.verbMeanings {
-            // A verb needs an object; `the protein` is accepted by all of
-            // these and is itself pinned by the entity test above.
-            guard let got = (try? Canon.parse("\(word) the protein"))?.render(),
-                  let canonical = (try? Canon.parse("\(means) the protein"))?
-                    .render() else {
-                continue   // forms needing other operands are covered elsewhere
+            // The first operand BOTH spellings accept. See `routeOperands`:
+            // a pair that no operand reaches is reported, not skipped.
+            var checked = false
+            for operand in Self.routeOperands {
+                guard let got = (try? Canon.parse("\(word) \(operand)"))?
+                        .render(),
+                      let canonical = (try? Canon.parse("\(means) \(operand)"))?
+                        .render() else { continue }
+                checked = true
+                if got != canonical {
+                    wrong.append("\(word) \(operand) → \(got), expected \(canonical)")
+                }
+                break
             }
-            if got != canonical {
-                wrong.append("\(word) → \(got), expected \(canonical)")
+            if !checked {
+                wrong.append("\(word) → \(means) could not be exercised by any operand in routeOperands, so nothing checks it")
             }
         }
         #expect(wrong.isEmpty, "mis-routed verb abbreviations: \(wrong)")

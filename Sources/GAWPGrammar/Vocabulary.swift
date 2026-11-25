@@ -23,6 +23,19 @@ enum Vocab {
         // STYLE.md §10: `use the Elora style`. 20 verbs now, counted in
         // GRAMMAR.md's decision log for the same reason as the last two.
         ("use", .use),
+        // **THE CAMERA, which had no verb of its own.** Marc ruled on
+        // 2026-11-25. Measured before asking: `view from the front`, `set
+        // the view to front` and `orbit the view by 30 degrees` were all
+        // refused, so a script recorded every part of a figure except the
+        // orientation. 22 verbs now; the count lives in GRAMMAR.md's
+        // decision log, as it has for the last four.
+        //
+        // `look along` is listed here too and is NOT a verb: it is a second
+        // phrase for `look at`, the way `call those` is a second phrase for
+        // `call that`. Longest-first matching puts it before `look at`
+        // without either shadowing the other, since neither is a prefix of
+        // the other.
+        ("turn", .turn), ("save", .save), ("look along", .lookAt),
     ]
 
     /// Input-only abbreviations and legacy synonyms (GRAMMAR.md §2).
@@ -35,6 +48,23 @@ enum Vocab {
         "reresolve": "re-resolve",
         // `note` is what a user reaches for first; it means annotate.
         "note": "annotate", "assert": "annotate",
+        // `rotate` is what every other viewer calls `turn`.
+        "rotate": "turn",
+        // **`name that X` IS `call that X`.** One of Fable's eleven test
+        // sentences, and the only one of the seven refusals that needed no
+        // new idea at all: the construction was already there under another
+        // word. `call that the active site` has always parsed; `name that
+        // the active site` came back *"name" is not one of the 20 verbs*,
+        // which is true and useless.
+        "name": "call",
+        // **`set the background to white` IS `colour the background in
+        // white`.** GRAMMAR.md's open item of 2026-11-24 asked for a ruling
+        // between `export on black` and "a `set` verb §4 does not have".
+        // Neither: the ground is a colour and the language has a verb for
+        // colours, so `set` joins the synonym table and §4's list does not
+        // grow for it. See `Entity.background`, and the `to`→`in` line in
+        // `prepositionSynonyms` that lets the preposition follow.
+        "set": "colour",
     ]
 
     // MARK: Entities (GRAMMAR.md §5)
@@ -80,6 +110,9 @@ enum Vocab {
         ("the ramachandran", .ramachandran), ("ramachandran", .ramachandran),
         ("the ramachandran plot", .ramachandran),
         ("ramachandran plot", .ramachandran),
+        // Bare as well as articled, for the reason stated above.
+        ("the view", .view), ("view", .view),
+        ("the background", .background), ("background", .background),
     ]
 
     static let entitySynonyms: [String: String] = [
@@ -191,6 +224,14 @@ enum Vocab {
         // same idea, so a user who has just typed `colour the protein by
         // chain` reaches for it here too.
         .label:   ["by": "with"],
+        // **`colour X to Y` IS `colour X in Y`**, which is what makes Fable's
+        // `set the background to white` work: `set` expands to `colour` in
+        // `verbSynonyms`, leaving `to white` where §4 wants `in white`.
+        //
+        // The widening is real and is the point: `colour the protein to red`
+        // now parses too, and renders as `colour the protein in red`. One
+        // form out, as everywhere else in this table.
+        .colour:  ["to": "in"],
     ]
 
     /// The verbs whose canonical target preposition is `to`.
@@ -263,6 +304,22 @@ enum Vocab {
     static let directions: [String] = [
         "front", "back", "left", "right", "top", "bottom",
     ]
+
+    /// **The three coordinate axes, which are NOT six more directions.**
+    ///
+    /// `look at ATP from the front` turns the camera relative to what it is
+    /// already showing — the 2026-11-20 decision is explicit that "the top"
+    /// means the top of what the user is looking at, not +Y in the
+    /// depositors' frame. `look along the x axis` is the opposite: an
+    /// ABSOLUTE orientation in the coordinates' own frame, which is what a
+    /// reader who wants the view down a helix or a crystallographic
+    /// direction is asking for.
+    ///
+    /// Kept to the three axes. A symmetry axis (`look along the two-fold`)
+    /// still needs an axis the statement does not name, and that is the
+    /// decision the 2026-11-20 entry deliberately left open; it is left open
+    /// here too rather than guessed.
+    static let axes: [String] = ["x", "y", "z"]
 
     /// Legacy PyMOL/ChimeraX names, canonicalised (STYLE.md §1).
     static let legacyColours: [String: String] = [
@@ -384,5 +441,12 @@ enum Vocab {
     static let units: [String: String] = [
         "a": "Å", "å": "Å", "ang": "Å", "angstrom": "Å", "angstroms": "Å",
         "degree": "°", "degrees": "°", "deg": "°",
+        // **`90°` AS ONE CHUNK.** The standalone `°` is handled in the
+        // lexer's own early branch, but the SUFFIX path reads its unit from
+        // this table, so `turn the view 90° about y` — the spelling Fable
+        // wrote and the one a user copies out of a paper — came back
+        // *Expected an angle in degrees, found "90°"* while `90 degrees`
+        // worked.
+        "°": "°",
     ]
 }

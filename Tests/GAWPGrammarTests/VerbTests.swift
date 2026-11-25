@@ -23,7 +23,79 @@ struct VerbTests {
         // `STYLE.md` §11's grammar delta states it as a line of EBNF,
         // `verbs += "use" style-sheet`, rather than leaving it to be inferred
         // from an example. §10 gives the form: `use the Elora style`.
-        #expect(Verb.allCases.count == 20, "\(Verb.allCases.count)")
+        //
+        // **`turn` AND `save` ARE THE TWENTY-FIRST AND TWENTY-SECOND**, and
+        // they are the first two that answer a question rather than a spec.
+        // Measured on 2026-11-25, before asking: the language had **no verb
+        // for the camera at all**. `view from the front`, `set the view to
+        // front` and `orbit the view by 30 degrees` were all refused, and
+        // only `look at NOUN` and `spin` recorded anything about it — so a
+        // saved script reproduced every part of a figure EXCEPT the
+        // orientation its author chose, which for a binding-site figure is
+        // the figure. §1 promises a script that regenerates the picture, and
+        // for orientation it could not keep that promise. Marc ruled on it
+        // the same day.
+        //
+        // Two and not one: `turn the view …` moves the camera and `save the
+        // view as …` names where it is. Recall is `use the closed view`,
+        // which needed no verb at all — `use` already names a thing the
+        // author made.
+        //
+        // Three more constructions landed WITHOUT a verb, which is the point
+        // of recording the count here: `set the background to white` is a
+        // synonym routed to `colour`, `look along the x axis` is a second
+        // phrase for `look at`, and `name that X` is a synonym routed to
+        // `call`. A count that grew by five would have meant five decisions
+        // nobody weighed.
+        #expect(Verb.allCases.count == 22, "\(Verb.allCases.count)")
+    }
+
+    /// **THE CAMERA'S OWN SHAPES**, kept beside §4's because they are the
+    /// newest and the least covered by any spec example.
+    @Test("the camera's statements parse and render canonically", arguments: [
+        ("turn the view 90 degrees about y", "turn the view 90 degrees about y"),
+        ("rotate the view 45 degrees about x", "turn the view 45 degrees about x"),
+        ("turn the view 90° about y", "turn the view 90 degrees about y"),
+        ("turn the view 137.2 degrees about the axis 0.312 0.515 0.797",
+         "turn the view 137.2 degrees about the axis 0.312 0.515 0.797"),
+        ("save the view as closed", "save the view as closed"),
+        ("use the closed view", "use the closed view"),
+        ("look along the x axis", "look along the x axis"),
+        ("look along z", "look along the z axis"),
+        ("set the background to white", "colour the background in white"),
+        ("colour the background white", "colour the background in white"),
+        ("name that the active site", "call that the active site"),
+        ("export the figure at 300 dpi", "export the figure at 300 dpi"),
+        ("measure contacts within 4 Å of ATP",
+         "measure contacts within 4 Å of ATP"),
+    ])
+    func cameraShapes(_ pair: (String, String)) throws {
+        let got = try Canon.parse(pair.0).render()
+        #expect(got == pair.1, "\(pair.0) rendered as \(got)")
+    }
+
+    /// **AND THE WORDS THEY DID NOT TAKE.** Each of these was working before
+    /// 2026-11-25 and means something other than the camera, so a widening
+    /// that swallowed one would be a silent wrong answer rather than a
+    /// refusal.
+    @Test("the camera's words keep their other meanings", arguments: [
+        // `within` is a distance FILTER, and the measure scope must not have
+        // claimed it everywhere.
+        ("select residues within 5 Å of ATP", "select residues within 5 Å of ATP"),
+        // `at` is a SIZE for export and a CONTOUR for a map.
+        ("export the figure at 1200x900", "export the figure at 1200x900"),
+        ("show the difference map at 3 sigma", "show the map at 3 sigma"),
+        // `about` is still `spin`'s axis, and `around` still only spin's.
+        ("spin about y for 5 seconds", "spin about y for 5 seconds"),
+        // `to` is still a TARGET for align and compare, not a colour.
+        ("align the mutant to wild type", "align the mutant to wild type"),
+        ("compare 1ubi to 1ubq", "compare 1ubi to 1ubq"),
+        // `view` as a bare noun is still a noun, not a verb.
+        ("show the protein as cartoon", "show the protein as cartoon"),
+    ])
+    func controls(_ pair: (String, String)) throws {
+        let got = try Canon.parse(pair.0).render()
+        #expect(got == pair.1, "\(pair.0) rendered as \(got)")
     }
 
     @Test("verb shapes from §4 parse", arguments: [

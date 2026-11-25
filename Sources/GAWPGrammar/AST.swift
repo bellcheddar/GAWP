@@ -22,8 +22,33 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// makes it versioned, frozen and exportable — because §1 then carries it
     /// in the script with everything else.
     case annotate
+    /// **THE CAMERA, SAYABLE.** `turn the view 90 degrees about y`.
+    ///
+    /// Marc ruled on this on 2026-11-25, answering a question the grammar
+    /// had never been asked: measured first, there was **no `view` verb in
+    /// the language at all** — `view from the front`, `set the view to
+    /// front` and `orbit the view by 30 degrees` were all refused, and only
+    /// `look at NOUN` and `spin` recorded anything about the camera. So a
+    /// saved script reproduced every part of a figure EXCEPT the
+    /// orientation the author was looking at, which for a binding-site
+    /// figure is the figure. §1 promises a script that regenerates the
+    /// picture; for orientation it could not keep that promise.
+    ///
+    /// **NOT `spin`.** `spin` animates — §4 gives it `[for N seconds]` —
+    /// and a one-off rotation that borrowed the animation verb would make
+    /// `spin about y` mean two different things depending on whether a
+    /// duration followed. One new verb is cheaper to read than one
+    /// overloaded one.
+    case turn
+    /// `save the view as closed`, recalled by `use the closed view`.
+    ///
+    /// Recall deliberately reuses `use`, which already names a thing the
+    /// author made: `use the Elora style`. A second new verb for recall
+    /// would have been a word for something the language could already say.
+    case save
 
     public var canonical: String {
+
         switch self {
         case .lookAt: return "look at"
         case .reResolve: return "re-resolve"
@@ -63,6 +88,41 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// selection would make `show the ramachandran` draw nothing and report
     /// success.
     case ramachandran
+    /// **The camera, as a noun.** `turn the view 90 degrees about y`,
+    /// `save the view as closed`.
+    ///
+    /// A noun rather than a second camera verb, following `the map` and `the
+    /// ramachandran` exactly: the view is a thing you do something to, and
+    /// making it an entity means one verb (`turn`) and one naming verb
+    /// (`save`) cover it instead of a family.
+    ///
+    /// **NOT AN ATOM SELECTION**, and the engine says so rather than
+    /// returning an empty one — the same ruling `the ramachandran` got, for
+    /// the same reason: an empty selection is indistinguishable from
+    /// "nothing matched", so `show the view` would draw nothing and report
+    /// success.
+    case view
+    /// **The figure's ground, as a noun.** `colour the background white`.
+    ///
+    /// This closes GRAMMAR.md's open item of 2026-11-24, which recorded the
+    /// problem exactly: `STYLE.md` §7 makes the ground the figure's own
+    /// property and `gawp-cli render` takes `--ground`, but `run` had to
+    /// REFUSE the flag, because a figure made on black would regenerate
+    /// white and the script would not say otherwise. `colour the background
+    /// black` parsed and resolved to nothing, `the background` being no
+    /// noun §5 defined.
+    ///
+    /// The entry offered two spellings and asked for a ruling: `export on
+    /// black`, "which already parses as `export on in black` and is
+    /// nonsense", or "a `set` verb §4 does not have". Marc chose neither on
+    /// 2026-11-25 and chose the third: the ground is a COLOUR, and the
+    /// language already has a verb for colours. `set the background to
+    /// white` is accepted and canonicalises to `colour the background in
+    /// white`, so Fable's spelling types and §4's verb list is unchanged by
+    /// it.
+    ///
+    /// Not an atom selection either, for the reason above.
+    case background
 
     public var canonical: String {
         switch self {
@@ -72,6 +132,8 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .pocket: return "the pocket"
         case .map: return "the map"
         case .ramachandran: return "the ramachandran"
+        case .view: return "the view"
+        case .background: return "the background"
         default: return rawValue
         }
     }
@@ -218,6 +280,38 @@ public struct Modifier: Equatable, Sendable {
         case throughPoint
         /// `show the difference map at 3 sigma` (SYMMETRY_MAPS.md §2.2).
         case atSigma
+        /// `turn the view 90 degrees about y` — the angle of one rotation.
+        /// Separate from `forDuration` on purpose: `spin for 2 seconds` is a
+        /// time and this is an arc, and the executor must not read one as
+        /// the other.
+        case byAngle
+        /// `export the figure at 300 dpi`.
+        ///
+        /// Separate from `atSize`, which carries `1200x900`. Both are
+        /// written `at N`, and a print resolution and a pixel count are not
+        /// interchangeable: 300 dpi means nothing without a physical width,
+        /// which the journal preset supplies. Reading one as the other would
+        /// have exported a 300-pixel-wide figure and reported success.
+        case atResolution
+        /// `measure contacts within 4 Å of ATP` — the scope of a
+        /// measurement, as a distance rather than as a structure.
+        ///
+        /// `forTarget` already carries `measure clashes in the mutant`,
+        /// where the operand names a STRUCTURE. A distance scope is a
+        /// different thing to resolve and the executor must not confuse
+        /// them, so it is a kind of its own rather than a `forTarget` whose
+        /// operand happens to have two parts.
+        case withinOf
+        /// `look along the x axis` — an absolute orientation in the
+        /// coordinates' own frame.
+        ///
+        /// NOT `fromDirection`, which is the six faces and is relative to
+        /// what the camera is already showing ("the top" means the top of
+        /// what you are looking at). An axis is absolute: `look along the z
+        /// axis` means the depositors' +Z, whatever the view. Two ideas, two
+        /// kinds — sharing one would have made `along the x axis` turn the
+        /// camera by a quarter turn from wherever it happened to be.
+        case alongAxis
     }
     public var kind: Kind
     public var canonical: String

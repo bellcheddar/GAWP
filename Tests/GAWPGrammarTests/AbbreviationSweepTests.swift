@@ -17,12 +17,25 @@ struct AbbreviationSweepTests {
         var checked = 0
         var broken: [String] = []
         for (abbrev, full) in Vocab.verbSynonyms {
-            // Each expansion must itself be a verb the parser opens with.
+            // Each expansion must itself be a verb the parser opens with,
+            // OR the first word of one.
+            //
+            // **THE SECOND HALF WAS MISSING AND IT REJECTED A CORRECT
+            // SYNONYM.** `name` expands to `call`, which is right — `name
+            // that the active site` parses and renders as `call that the
+            // active site` — but `call` is not an opening on its own,
+            // because §4 gives the verb only as the two-word phrases `call
+            // that` and `call those`. The sweep therefore reported a working
+            // abbreviation as broken, and the fix it was asking for would
+            // have been to delete it.
+            //
+            // The claim the sweep is making is that the expansion is legal
+            // VOCABULARY, and the first word of a legal phrase is. Checked
+            // against the opening set rather than against a list, so a verb
+            // added as a phrase is covered without anyone remembering this.
             let openings = Set(Continuations.allowed(after: []))
-            guard openings.contains(full) else {
-                // `export` and `look at` are multi-word or take no object in
-                // some forms; the claim is only that the EXPANSION is legal
-                // vocabulary, which the opening set answers.
+            let isPhraseHead = openings.contains { $0.hasPrefix(full + " ") }
+            guard openings.contains(full) || isPhraseHead else {
                 broken.append("\(abbrev) → \(full) is not an opening")
                 continue
             }

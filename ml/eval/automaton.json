@@ -90,6 +90,18 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "turn",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "save",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "look along",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "call that",
           "to" : "afterVerb"
         },
@@ -313,6 +325,22 @@
         },
         {
           "symbol" : "ramachandran plot",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the view",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "view",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the background",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "background",
           "to" : "afterEntity"
         },
         {
@@ -675,6 +703,22 @@
         },
         {
           "symbol" : "ramachandran plot",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the view",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "view",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the background",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "background",
           "to" : "afterEntity"
         },
         {
@@ -1856,7 +1900,11 @@
       "the ramachandran",
       "ramachandran",
       "the ramachandran plot",
-      "ramachandran plot"
+      "ramachandran plot",
+      "the view",
+      "view",
+      "the background",
+      "background"
     ],
     "flags" : [
       "aromatic",
@@ -1990,6 +2038,9 @@
       "slice",
       "annotate",
       "use",
+      "turn",
+      "save",
+      "look along",
       "call that",
       "call those",
       "work on"

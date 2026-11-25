@@ -77,6 +77,24 @@ public struct MeasureResult: Sendable, Equatable {
 
     public var count: Int { pairs.count }
 
+    /// **The same measurement, with its SCOPE written into the criteria.**
+    ///
+    /// `measure contacts within 4 Å of ATP` restricts the partner to ATP's
+    /// 4 Å neighbourhood, and the contact test itself is unchanged — so the
+    /// count depends on a number the criteria did not mention. §3 decision ②
+    /// is the whole reason this file states criteria at all: "PyMOL,
+    /// ChimeraX and PISA report different H-bond counts for the same
+    /// structure because their cutoffs differ, and none of them state it."
+    /// A scope is a cutoff, so it is stated.
+    public func scoped(_ note: String) -> MeasureResult {
+        var out = MeasureResult(kind: kind, subject: subject, value: value,
+                                pairs: pairs,
+                                criteria: criteria + ", " + note,
+                                frozen: frozen)
+        out.endpoints = endpoints
+        return out
+    }
+
     /// The frozen-record line, in `SYMMETRY_MAPS.md` §3's own worked format:
     ///
     ///     4 bonds · donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120°         [frozen]

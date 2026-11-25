@@ -217,6 +217,24 @@ struct SequenceColouringTests {
                 "the panel no longer maps palette indices to colours the way the renderer does")
     }
 
+    /// **THE DEFAULT IS A DECISION, SO IT IS PINNED.**
+    ///
+    /// It was `.figure` for one day and `.chemistry` before that, and in
+    /// neither case did any test say which. A default nothing asserts is a
+    /// default that can be changed by an editing accident and reported by
+    /// nobody — and this one decides what a reader sees in the first second
+    /// after a structure opens.
+    ///
+    /// Read from the source rather than from a live `FileRequests`, because
+    /// constructing one here would drag the whole app's observable object
+    /// into a style test.
+    @Test("the row answers chemistry until asked otherwise")
+    func defaultIsChemistry() throws {
+        let app = try Self.app()
+        #expect(app.contains("var sequenceColouring: SequenceColouring = .chemistry"),
+                "the sequence row's default colouring has changed; Marc reversed this to chemistry on 2026-11-25 because a freshly loaded structure is one colour and a figure-coloured row then says nothing")
+    }
+
     /// Both modes must exist and be reachable.
     @Test("both modes exist and the row honours them")
     func bothModes() throws {

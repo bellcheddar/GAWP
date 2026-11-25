@@ -314,6 +314,190 @@ public struct Camera: Sendable, Equatable {
         orientation = simd_normalize(orientation * turn)
     }
 
+    /// **`turn the view 90 degrees about y` — ONE ROTATION, IN THE WORLD
+    /// FRAME.**
+    ///
+    /// Pre-multiplied, because that is what `orbit` does and the two must
+    /// agree: `orbit` builds `pitch * yaw * orientation`, so a drag rotates
+    /// the eye's WORLD-space offset about world Y and about the camera's
+    /// current right. A `turn` that post-multiplied would rotate in the
+    /// molecule's frame instead, and a drag recorded as a sentence would
+    /// replay to a different view than the one it was recorded from — which
+    /// is the whole failure this exists to fix.
+    ///
+    /// That also makes `about y` mean what a user expects of it: for a
+    /// freshly oriented molecule world +Y is the screen vertical, so `turn
+    /// the view 90 degrees about y` is the quarter turn a horizontal drag
+    /// would give.
+    ///
+    /// **A ZERO AXIS LEAVES THE CAMERA ALONE** rather than normalising to
+    /// NaN. `simd_normalize` of a zero vector is NaN in every component, a
+    /// NaN quaternion makes every matrix NaN, and the frame then renders
+    /// blank with nothing in the log — which is a much worse answer than
+    /// ignoring a sentence that asks for a rotation about nothing.
+    public mutating func turn(byDegrees angle: Float, about axis: SIMD3<Float>) {
+        let length = simd_length(axis)
+        guard length > 1e-6, angle.isFinite else { return }
+        let q = simd_quatf(angle: angle * .pi / 180, axis: axis / length)
+        orientation = simd_normalize(q * orientation)
+    }
+
+    /// The named axis a `turn` or a `look along` statement carries.
+    ///
+    /// One place, because the parser hands both the same operand list —
+    /// `["y"]` or three number strings — and two decoders of one wire format
+    /// drift. Returns nil for anything else, so an unparseable axis is a
+    /// statement that does nothing rather than a rotation about a guess.
+    public static func axis(_ operands: [String]) -> SIMD3<Float>? {
+        if operands.count == 1 {
+            switch operands[0].lowercased() {
+            case "x": return SIMD3(1, 0, 0)
+            case "y": return SIMD3(0, 1, 0)
+            case "z": return SIMD3(0, 0, 1)
+            default: return nil
+            }
+        }
+        guard operands.count == 3 else { return nil }
+        let v = operands.compactMap { Float($0) }
+        guard v.count == 3 else { return nil }
+        return SIMD3(v[0], v[1], v[2])
+    }
+
+    /// **`look along the x axis` — AN ABSOLUTE ORIENTATION, in the
+    /// coordinates' own frame.**
+    ///
+    /// The opposite of `look(from:)`, deliberately. The six faces turn the
+    /// camera relative to what it is already showing — the 2026-11-20
+    /// decision is explicit that "the top" means the top of what the user is
+    /// looking at — so they compose, and `from the top` twice is half a turn.
+    /// An axis does not compose: `look along the z axis` is the depositors'
+    /// +Z whatever the camera was doing, which is what a reader asking for
+    /// the view down a helix or a crystallographic direction means.
+    ///
+    /// `eye` is `target + orientation · (0, 0, distance)`, so the identity
+    /// orientation already looks along z, and the other two are the quarter
+    /// turns that carry +Z onto +X and +Y. The TARGET IS NOT TOUCHED: this
+    /// orients, it does not frame, so `look along` keeps whatever the camera
+    /// was centred on. Framing after it is the caller's business, exactly as
+    /// it is for `look(from:)`.
+    public mutating func look(along axis: String) {
+        let quarter = Float.pi / 2
+        switch axis.lowercased() {
+        case "z": orientation = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0))
+        case "x": orientation = simd_quatf(angle: quarter, axis: SIMD3(0, 1, 0))
+        case "y": orientation = simd_quatf(angle: -quarter, axis: SIMD3(1, 0, 0))
+        // As in `look(from:)`: an unknown axis leaves the camera alone, so a
+        // fourth one added without a case here fails visibly instead of
+        // quietly showing z.
+        default: return
+        }
+    }
+
+    /// **The net rotation from a baseline orientation to this one, as one
+    /// sentence's worth of axis and angle.**
+    ///
+    /// This is what makes a camera drag sayable. Any two orientations differ
+    /// by a single rotation about a single axis, so a drag of any length and
+    /// any path collapses to `turn the view <angle> degrees about <axis>` —
+    /// one statement, replaced as the drag continues, rather than a trail of
+    /// them.
+    ///
+    /// Returns nil when the two are the same to within a tenth of a degree,
+    /// which is the resolution the sentence is written at: below that the
+    /// statement would say `turn the view 0 degrees` and mean nothing.
+    ///
+    /// **THE AXIS IS SNAPPED ONLY WHEN SNAPPING REPRODUCES THE VIEW**, and
+    /// that is not a refinement — it is a bug this comment used to describe
+    /// as a feature. The first version snapped on `dot > 0.999`, a fixed
+    /// 2.5° of axis error, which is harmless near 0° and ruinous near 180°:
+    /// the orientation error from an axis error δ grows as 2·sin(θ/2)·δ, so
+    /// at θ = 177.6° a drag replayed **2.86° away from where it finished**.
+    /// Found by the round-trip test, not by reading this. So the snapped
+    /// candidate is now built and CHECKED against the real rotation, and
+    /// kept only if it is within the same tenth of a degree the angle is
+    /// written at.
+    ///
+    /// A rotation about the NEGATIVE of an axis is written as the long way
+    /// round the positive one — 270° about y rather than −90° — because the
+    /// grammar has no `about -y` and `turn the view -90 degrees` is worse
+    /// English than either.
+    public static func rotation(from base: simd_quatf, to now: simd_quatf)
+        -> (degrees: Float, axis: SIMD3<Float>)? {
+        let q = simd_normalize(now * base.inverse)
+        // `simd_quatf.angle` is 2·acos(w) and loses sign near the identity,
+        // so the axis is taken from the vector part and the sign handled here.
+        let w = min(max(q.real, -1), 1)
+        var degrees = 2 * acos(abs(w)) * 180 / .pi
+        guard degrees.isFinite else { return nil }
+        var axis = q.imag
+        // A negative real part is the same rotation written the long way
+        // round; flipping both keeps the angle in [0, 180].
+        if w < 0 { axis = -axis }
+        let length = simd_length(axis)
+        guard length > 1e-6, degrees >= 0.1 else { return nil }
+        axis /= length
+        degrees = (degrees * 10).rounded() / 10
+        for unit in [SIMD3<Float>(1, 0, 0), SIMD3<Float>(0, 1, 0),
+                     SIMD3<Float>(0, 0, 1)] {
+            for (candidateAxis, candidateAngle) in
+                [(unit, degrees), (unit, 360 - degrees)] {
+                // The cheap test first, so the quaternion is only built for
+                // an axis that is plausibly the right one.
+                let aligned = candidateAngle == degrees ? unit : -unit
+                guard simd_dot(axis, aligned) > 0.99 else { continue }
+                let snapped = simd_quatf(angle: candidateAngle * .pi / 180,
+                                         axis: candidateAxis)
+                if deviation(snapped, q) < 0.1 {
+                    return (candidateAngle, candidateAxis)
+                }
+            }
+        }
+        return (degrees, axis)
+    }
+
+    /// **How far apart two rotations put the same directions, in degrees.**
+    ///
+    /// Compared by what they DO rather than by their components, because `q`
+    /// and `-q` are the same rotation and differ in every component — a
+    /// component-wise comparison calls half the correct answers wrong.
+    ///
+    /// Three basis vectors and one in general position: the basis alone
+    /// misses a rotation about a basis axis itself, since that axis is
+    /// fixed by it.
+    public static func deviation(_ a: simd_quatf, _ b: simd_quatf) -> Float {
+        var worst: Float = 0
+        for v in [SIMD3<Float>(1, 0, 0), SIMD3<Float>(0, 1, 0),
+                  SIMD3<Float>(0, 0, 1),
+                  simd_normalize(SIMD3<Float>(1, 2, 3))] {
+            let d = min(max(simd_dot(simd_act(a, v), simd_act(b, v)), -1), 1)
+            worst = max(worst, acos(d) * 180 / .pi)
+        }
+        return worst
+    }
+
+    /// The axis half of that rotation, spelled the way the grammar spells it.
+    ///
+    /// `about y` when it is axis-aligned and `about the axis a b c` when it
+    /// is not — the two forms `ParserClauses` accepts. Here rather than in
+    /// the app because the CLI's `--run` reporting wants the same string, and
+    /// two formatters of one sentence drift.
+    ///
+    /// A negative axis takes the general form rather than a `-y` the grammar
+    /// cannot read. `rotation(from:to:)` never produces one, since it writes
+    /// the long way round the positive axis instead; this is here so a
+    /// caller passing one still gets a sentence that parses.
+    public static func axisPhrase(_ axis: SIMD3<Float>) -> String {
+        for (name, unit) in [("x", SIMD3<Float>(1, 0, 0)),
+                             ("y", SIMD3<Float>(0, 1, 0)),
+                             ("z", SIMD3<Float>(0, 0, 1))] {
+            if simd_dot(axis, unit) > 0.9999 { return "about \(name)" }
+        }
+        return "about the axis "
+            + [axis.x, axis.y, axis.z]
+                .map { String(format: "%.3f", $0) }
+                .joined(separator: " ")
+    }
+
     /// Orients the camera along the molecule's principal axes.
     ///
     /// **`frame` centres and scales and never rotates**, so the view was

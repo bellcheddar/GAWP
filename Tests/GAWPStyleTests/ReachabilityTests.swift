@@ -164,10 +164,19 @@ struct ReachabilityTests {
              "`use` applies a saved look on one path and is a no-op on the other"),
             ("ColourVision",
              "a figure can be checked for colour vision on one path only"),
-            ("lookAt",
-             "`look at the ligand` frames the figure on one path and not the other"),
-            ("camera.look(from:",
-             "`look at ATP from the top` turns the camera on one path only"),
+            // **ONE WALK FOR THE WHOLE CAMERA**, since 2026-11-25. The two
+            // entries this replaces named `lookAt` and `camera.look(from:`
+            // individually, which was the right check while those were the
+            // only two camera capabilities and became a check that passed
+            // while four new ones existed on one path: `turn the view …`,
+            // `look along …`, `save the view as …` and `use the … view`.
+            //
+            // Naming the WALK instead is why that cannot happen again — a
+            // camera statement added inside `ViewStatements` is reachable
+            // from both paths the moment it is written, and a path that
+            // stops calling the walk fails here.
+            ("ViewStatements.apply",
+             "the camera is driven by one path's own copy of the logic, so a script and the viewport disagree about where the author was standing"),
             ("legend",
              "a property-coloured figure carries its scale on one path only"),
         ]

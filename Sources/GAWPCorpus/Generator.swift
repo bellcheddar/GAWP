@@ -109,6 +109,12 @@ public struct Generator {
                 .randomElement(using: &rng) ?? 50
             let sign = Int.random(in: 0...3, using: &rng) == 0 ? "" : "-"
             return "\(sign)\(magnitude) Å²"
+        // The turns people actually ask for, weighted towards the quarter
+        // and half turns, with a few odd ones so the model does not learn
+        // that only multiples of 45 are legal.
+        case .angle:
+            return pick(["15", "30", "45", "60", "90", "90", "120", "180",
+                         "180", "270", "10", "5"])
         case .measureKind: return pick(GrammarVocabulary.measureKinds)
         case .decoration: return pick(Self.decorations)
         case .material: return pick(GrammarVocabulary.materials)

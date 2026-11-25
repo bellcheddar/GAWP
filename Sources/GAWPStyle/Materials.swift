@@ -167,6 +167,27 @@ public struct FigureAppearance: Sendable, Equatable {
     /// exported.
     public static let appChrome = "dark grey"
 
+    /// **The ground as a colour, resolved one way for every caller.**
+    ///
+    /// `background` is a PHRASE because that is what the script says and
+    /// what travels in the provenance — `colour the background in light
+    /// grey` has to come back out of a figure as the words it went in as.
+    /// Resolving it was duplicated: `gawp-cli render` had a switch over
+    /// white, black and the hue table, and the figure path had
+    /// `background == "white" ? 1 : 0.05`, which collapsed every other
+    /// answer to one dark grey. So `colour the background in light grey`
+    /// and `in black` would have produced the same pixels, and the figure
+    /// would have disagreed with its own script in the only direction
+    /// nobody checks.
+    ///
+    /// Falls back to white rather than throwing: the phrase came from the
+    /// grammar's own colour vocabulary, so an unresolvable one is a
+    /// vocabulary gap rather than a user error, and a journal figure on
+    /// white is the safe answer to it.
+    public var groundColour: Colour {
+        (try? ColourParser.parse(background)) ?? Palette.white
+    }
+
     /// What export writes. §7: "What you compose is what exports."
     public var exportedBackground: String { background }
 

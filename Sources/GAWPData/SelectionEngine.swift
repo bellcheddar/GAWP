@@ -359,6 +359,29 @@ public struct SelectionEngine {
                     + "`show the ramachandran` turns it on; clicking a point "
                     + "writes the `select` line for that residue.")
 
+        case .view:
+            // **THE CAMERA IS NOT A SET OF ATOMS**, and the two nouns added
+            // with it get the same ruling as `the map` and `the
+            // ramachandran` for the same reason: an empty selection reads as
+            // "nothing matched" and `colour the view red` would report
+            // success having done nothing.
+            //
+            // `turn the view …` and `save the view as …` never reach here —
+            // they are camera statements, executed by the camera — so an
+            // arrival at this case means a verb was pointed at the wrong
+            // noun, which is exactly what should be said out loud.
+            throw SelectionError.notAnAtomSelection(
+                "the view",
+                because: "it is the camera. `turn the view 90 degrees about "
+                    + "y` and `save the view as <name>` move and name it; "
+                    + "`look at <noun>` points it at something.")
+
+        case .background:
+            throw SelectionError.notAnAtomSelection(
+                "the background",
+                because: "it is the figure's ground, not part of the "
+                    + "molecule. `colour the background white` sets it.")
+
         case .protein:
             return s.selection { isPolymerAminoAcid(s.residue(ofAtom: $0)) }
 

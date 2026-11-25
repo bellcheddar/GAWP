@@ -44,8 +44,41 @@ public enum LoadDefaults {
     /// "clashes" — and the two subjects from its `between … and …` modifier,
     /// so the script says what is measured and nothing is passed in beside
     /// it.
+    /// **`measure contacts within 4 Å of ATP` — THE SCOPE, AS A SENTENCE.**
+    ///
+    /// Read here rather than inside the dispatch so the note it produces can
+    /// be put into the frozen criteria afterwards, which is the half that
+    /// matters: the scope changes the count, and a count whose criteria do
+    /// not mention it is exactly what §3 decision ② forbids.
+    ///
+    /// The reading is the literal one: contacts between the named thing and
+    /// the atoms within that distance of it. The contact test itself is
+    /// unchanged — `within 4 Å` is the NEIGHBOURHOOD, not a van der Waals
+    /// tolerance, because that is what the English says and because
+    /// redefining the vdW criterion from a distance would give two different
+    /// meanings to one number.
+    static func scope(of statement: Statement) -> (operands: [String],
+                                                   note: String)? {
+        guard let m = statement.modifiers
+                .first(where: { $0.kind == .withinOf }),
+              m.operands.count == 2 else { return nil }
+        let (distance, subject) = (m.operands[0], m.operands[1])
+        return ([subject, "atoms within \(distance) of \(subject)"],
+                "between \(subject) and atoms within \(distance) of it")
+    }
+
     @MainActor
-    public static func evaluate(_ statement: Statement,
+    public static func evaluate(_ statement: Statement, in s: Structure,
+                                antecedent: String? = nil) -> MeasureResult? {
+        guard let r = measure(statement, in: s, antecedent: antecedent) else {
+            return nil
+        }
+        guard let note = scope(of: statement)?.note else { return r }
+        return r.scoped(note)
+    }
+
+    @MainActor
+    static func measure(_ statement: Statement,
                          in s: Structure,
                          /// What a pronoun in an operand refers to.
                          ///
@@ -72,6 +105,12 @@ public enum LoadDefaults {
            let target = statement.modifiers
                .first(where: { $0.kind == .forTarget })?.operands.first {
             operands = [target]
+        }
+        // `within 4 Å of X` names one thing and its neighbourhood, which is
+        // two selections. See `scope(of:)` for why the distance scopes the
+        // partner rather than the contact test.
+        if operands.isEmpty, let scoped = Self.scope(of: statement) {
+            operands = scoped.operands
         }
         func resolve(_ text: String) -> Selection? {
             // A pronoun, or a pronoun with its noun: `them`, `those
