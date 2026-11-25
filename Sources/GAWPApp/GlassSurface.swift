@@ -39,8 +39,15 @@ struct GlassSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         if GAWPApp.isRenderingSnapshot {
+            // **THE SAME SHAPE, NOT ONLY THE SAME COLOUR.** This branch
+            // took the colour and dropped the radius, so the command
+            // capsule was a capsule on screen and a rectangle in every
+            // stored figure and screenshot. A snapshot that does not look
+            // like the app is a snapshot nobody can check the app against,
+            // and this one is how the capsule was reviewed.
             content.background(
-                swiftUIColour(theme.glass).opacity(opacity))
+                swiftUIColour(theme.glass).opacity(opacity),
+                in: .rect(cornerRadius: radius))
         } else {
             content.glassEffect(.regular, in: .rect(cornerRadius: radius))
         }

@@ -62,6 +62,27 @@ public struct SessionContents: Sendable, Equatable {
 
 public enum Shell {
 
+    // MARK: - The command capsule (Fable step 5)
+
+    /// **BOTTOM-CENTRE, NOT FULL WIDTH.** The command bar was a strip
+    /// across the whole window, which put the input as far from the
+    /// molecule as the window allowed and spent that width on a line of
+    /// text rarely more than a few words long.
+    ///
+    /// 480 to 720: narrow enough to sit under the figure rather than
+    /// against the window's edges, wide enough for the longest sentence
+    /// the grammar routinely produces — `measure the distance between
+    /// residue 10 of chain A and residue 20 of chain A` is about 500 pt
+    /// at 13 pt.
+    ///
+    /// `Float`, like every other number in this file, because `GAWPStyle`
+    /// imports Foundation and not SwiftUI: geometry kept where only the
+    /// view can see it is geometry nothing checks.
+    public static let capsuleMinWidth: Float = 480
+    public static let capsuleMaxWidth: Float = 720
+    /// A capsule reads as one object rather than as a panel edge.
+    public static let capsuleCornerRadius: Float = 18
+
 
     /// The eight constant actions, in §2's order and grouping.
     ///

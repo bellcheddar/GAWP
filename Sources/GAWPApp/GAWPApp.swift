@@ -56,6 +56,20 @@ final class FileRequests: ObservableObject {
     /// in the file.
     @Published var exportRequested = false
 
+    /// **THE THREE CHROME TOGGLES**, Fable steps 5 and 6: show or hide the
+    /// script (⌥⌘I), show or hide the sequence panel (⌥⌘B), and Focus mode
+    /// (⇧⌘F), which is the figure and nothing else.
+    ///
+    /// Counters rather than booleans. A `CommandMenu` is static and cannot
+    /// read the shell's state, so a menu item cannot be a two-way binding;
+    /// bumping a counter says "the user asked once more" and the shell
+    /// flips its own state on the change. A boolean here would need the
+    /// menu to already know the answer, which is how a menu item and the
+    /// thing it controls drift apart.
+    @Published var toggleScript = 0
+    @Published var toggleSequence = 0
+    @Published var toggleFocus = 0
+
     /// **A SENTENCE A MENU ITEM ASKED FOR.**
     ///
     /// §1: the click is a way of TYPING. A menu item does not touch the
@@ -547,6 +561,22 @@ struct GAWPApp: App {
                 }
                 Divider()
                 Self.items(MenuCatalogue.view)
+                Divider()
+                // **CHROME, SO NO SENTENCE**, by the same rule: hiding the
+                // script does not change the figure, and an export is
+                // identical either way. The shortcuts are Fable's.
+                Button("Show or Hide Script") {
+                    FileRequests.shared.toggleScript += 1
+                }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                Button("Show or Hide Sequence") {
+                    FileRequests.shared.toggleSequence += 1
+                }
+                .keyboardShortcut("b", modifiers: [.command, .option])
+                Button("Focus Mode") {
+                    FileRequests.shared.toggleFocus += 1
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
                 Divider()
                 Button("Appearance: System") {
                     FileRequests.shared.appearance = nil
@@ -1252,16 +1282,19 @@ struct ShellView: View {
         // workspace tabs are both "which mode am I in", so they are one
         // row, and the viewport reaches the window.
         VStack(spacing: 0) {
-            HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-                WorkspaceTabs(available: Shell.availableWorkspaces(contents),
-                              selection: $workspace, theme: theme)
-                Divider().frame(height: CGFloat(IconMetrics.size))
-                ToolRail(theme: theme, active: toolMode) { tool in
-                    useTool(tool)
+            if !focusMode {
+                HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                    WorkspaceTabs(
+                        available: Shell.availableWorkspaces(contents),
+                        selection: $workspace, theme: theme)
+                    Divider().frame(height: CGFloat(IconMetrics.size))
+                    ToolRail(theme: theme, active: toolMode) { tool in
+                        useTool(tool)
+                    }
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 1.5)
             }
-            .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 1.5)
             VStack(spacing: 0) {
                 // **THE CONTEXT BAR** — interface concept C, chosen
                 // 2026-11-22. One row that changes with the selection and
@@ -1272,7 +1305,8 @@ struct ShellView: View {
                 // overlay in the top trailing corner with nothing arbitrating
                 // space between it and the labels drawn wherever residues
                 // happened to project.
-                ContextBarView(
+                if contextBarVisible {
+                    ContextBarView(
                     model: ContextBar.model(
                         structure: structureName,
                         polymerSubject: structure.map {
@@ -1285,6 +1319,7 @@ struct ShellView: View {
                         hasMap: volumeMap != nil),
                     theme: theme,
                     onStatement: submit)
+                }
                 ZStack(alignment: .topLeading) {
                     swiftUIColour(theme.viewportGround).ignoresSafeArea()
                     switch workspace {
@@ -1445,7 +1480,12 @@ struct ShellView: View {
                 // never give. It also avoids the `HStack` that collapsed the
                 // whole shell to the top half of the window.
                 .safeAreaInset(edge: .trailing, spacing: 0) {
-                    if workspace == .canvas {
+                    // **AND IT OBEYS ⌥⌘I AND FOCUS MODE.** A
+                    // `safeAreaInset` that is conditionally absent gives
+                    // the width back to the viewport, which is the whole
+                    // point of being able to hide it; an overlay would
+                    // only have stopped drawing.
+                    if workspace == .canvas, scriptVisible {
                         MarginView(
                             script: GAWPApp.snapshotScript
                                 ?? scene.scene.script,
@@ -1471,6 +1511,33 @@ struct ShellView: View {
         // double-clicked, a drop. `onAppear` fires once and would leave every
         // later request ignored, which looks exactly like the menu item doing
         // nothing.
+        // **THE THREE CHROME TOGGLES ARRIVE AS COUNTER BUMPS.** A static
+        // `CommandMenu` cannot hold a binding to this view's state, so the
+        // menu says "asked again" and the shell flips its own.
+        .onChange(of: requests.toggleScript) { _, _ in
+            // Asking for the script while in Focus mode means leaving it —
+            // otherwise the item appears to do nothing, which is how a
+            // user concludes a feature is broken.
+            if focusMode { leaveFocusMode() }
+            showScript.toggle()
+        }
+        .onChange(of: requests.toggleSequence) { _, _ in
+            if focusMode { leaveFocusMode() }
+            showSequence.toggle()
+        }
+        .onChange(of: requests.toggleFocus) { _, _ in
+            if focusMode {
+                leaveFocusMode()
+            } else {
+                // **REMEMBER WHAT THEY HAD.** Leaving Focus mode must put
+                // the window back as the reader left it, not at a default
+                // they never chose — someone who had hidden the script
+                // before pressing ⇧⌘F should not find it back afterwards.
+                focusRestoreScript = showScript
+                focusRestoreSequence = showSequence
+                focusMode = true
+            }
+        }
         .onChange(of: requests.toOpen) { _, url in
             if let url { open(url) }
         }
@@ -1643,7 +1710,7 @@ struct ShellView: View {
     /// `canvasFurniture`.
     @ViewBuilder private var bottomStripContent: some View {
                 VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-                    if let ribbon, workspace == .canvas {
+                    if let ribbon, workspace == .canvas, sequenceVisible {
                         RibbonView(ribbon: ribbon, theme: theme,
                                    colouring: requests.sequenceColouring,
                                    figureColours: figureResidueColours,
@@ -1657,16 +1724,28 @@ struct ShellView: View {
                                 cornerRadius:
                                     CGFloat(IconMetrics.gridUnit) / 2))
                     }
+                    // **THE COMMAND CAPSULE** — Fable step 5. It was a
+                    // full-width strip across the bottom of the window,
+                    // which put the input as far from the molecule as the
+                    // window allowed and spent the whole width on a line
+                    // of text that is rarely more than a few words.
+                    //
+                    // Bottom-centre, 480 to 720 pt, so it sits under the
+                    // figure and grows only as far as a sentence needs.
+                    // Glass, which is the one place Fable asks for it:
+                    // "GlassEffectContainer with .glassEffect for the
+                    // command capsule and selection popover only".
                     CommandBar(utterance: $utterance, cards: cards,
                                pending: pending,
                                workspace: workspace, theme: theme,
                                focused: $commandFocused,
                                onCompile: submitLine)
-                        .background(swiftUIColour(theme.chromeGround)
-                                        .opacity(0.92))
-                        .clipShape(RoundedRectangle(
-                            cornerRadius:
-                                CGFloat(IconMetrics.gridUnit) / 2))
+                        .frame(minWidth: CGFloat(Shell.capsuleMinWidth),
+                               maxWidth: CGFloat(Shell.capsuleMaxWidth))
+                        .glassSurface(
+                            theme,
+                            radius: CGFloat(Shell.capsuleCornerRadius),
+                            opacity: 0.92)
                         // Typing is what asks for completions. Not
                         // `onChange` of the compiled echo: the list has
                         // to keep up with the characters, and compiling
@@ -1735,6 +1814,45 @@ struct ShellView: View {
         // So this finds the first marked column, sends it through
         // `handleRibbon` exactly as a pointer would, and prints what ended
         // up selected and which line got written.
+        // `--chrome script|sequence|focus` fires a chrome toggle through
+        // the SAME channel the menu item uses, then prints what is on
+        // screen. A toggle that flips a flag no view reads looks identical
+        // from outside, and that is this project's commonest defect.
+        if let i = CommandLine.arguments.firstIndex(of: "--chrome"),
+           i + 1 < CommandLine.arguments.count {
+            let which = CommandLine.arguments[i + 1]
+            // **BEFORE THE SHOT, NOT AFTER IT.** At 2.5 s the storeshot had
+            // already been written and the app had exited, so the image
+            // showed the chrome the toggle was supposed to have hidden and
+            // the instrument printed nothing at all. With a shot coming,
+            // flip it on the next runloop turn.
+            let delay = CommandLine.arguments.contains("--storeshot")
+                ? 0.2 : 2.5
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                let before = "script=\(scriptVisible)"
+                    + " sequence=\(sequenceVisible)"
+                    + " contextBar=\(contextBarVisible)"
+                print("chrome    before  " + before)
+                switch which {
+                case "script":   requests.toggleScript += 1
+                case "sequence": requests.toggleSequence += 1
+                case "focus":    requests.toggleFocus += 1
+                default:
+                    print("chrome    unknown toggle \(which)"); exit(2)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    let after = "script=\(scriptVisible)"
+                        + " sequence=\(sequenceVisible)"
+                        + " contextBar=\(contextBarVisible)"
+                    print("chrome    after   " + after)
+                    // With `--storeshot` the point is to SEE the result,
+                    // so leave the app running and let the shot be taken.
+                    if !CommandLine.arguments.contains("--storeshot") {
+                        exit(before == after ? 1 : 0)
+                    }
+                }
+            }
+        }
         if CommandLine.arguments.contains("--sitetest") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
                 guard let r = ribbon else {
@@ -1959,6 +2077,42 @@ struct ShellView: View {
     }
     /// Measured, not assumed. See `BottomStripHeightKey`.
     @State private var bottomStrip: CGFloat = 0
+
+    // MARK: - What is on screen (Fable steps 5 and 6)
+
+    /// **THE OVERLAY BUDGET, AS STATE RATHER THAN AS A HABIT.**
+    ///
+    /// Fable's written rule: "at most three persistent things sit on the
+    /// viewport, none in the top half", and "any new overlay has to
+    /// displace one of these". These three toggles are what lets a reader
+    /// spend the budget differently from the default.
+    ///
+    /// **CHROME, NOT SCENE**, by Fable's own test: *would the exported
+    /// figure, or the session on reload, differ?* Hiding the script does
+    /// not change the figure, so none of these writes a sentence and none
+    /// is restored from one. An exported figure is identical either way.
+    @State private var showScript = true
+    @State private var showSequence = true
+    /// What is actually shown, once Focus mode has had its say. Every
+    /// site reads these rather than the raw toggles, so Focus mode cannot
+    /// be half-applied by a view that forgot about it.
+    private var scriptVisible: Bool { showScript && !focusMode }
+    private var sequenceVisible: Bool { showSequence && !focusMode }
+    /// The context bar is chrome too, and in the top half, which is the
+    /// half Fable's rule protects most.
+    private var contextBarVisible: Bool { !focusMode }
+
+    /// What the reader had before Focus mode, restored on the way out.
+    @State private var focusRestoreScript = true
+    @State private var focusRestoreSequence = true
+
+    /// Focus mode: the figure and nothing else. ⇧⌘F.
+    ///
+    /// Not a fourth independent toggle — it OVERRIDES the other two while
+    /// it is on and restores them when it goes off, so leaving Focus mode
+    /// puts the window back as the reader had it rather than at some
+    /// default they never chose.
+    @State private var focusMode = false
     /// The axis the figure is turning about, or nil when it is still.
     @State private var spinAxis: SIMD3<Float>?
     /// **EVERY STRUCTURE THE SCRIPT LOADED, not just the latest.**
@@ -2312,6 +2466,12 @@ struct ShellView: View {
             guard let phrase = a.phrase(in: s) else { return nil }
             return (a.label, a.evidence, "select \(phrase)")
         }
+    }
+
+    private func leaveFocusMode() {
+        focusMode = false
+        showScript = focusRestoreScript
+        showSequence = focusRestoreSequence
     }
 
     private func announceAnnotations(for s: Structure) {
@@ -3968,9 +4128,13 @@ struct CommandBar: View {
             .padding(CGFloat(IconMetrics.gridUnit))
             .glassSurface(theme)
             .padding(CGFloat(IconMetrics.gridUnit * 2))
-            .frame(maxWidth: 720)
+            // **THE CAPSULE OWNS THE SURFACE NOW.** This ended with
+            // `.frame(maxWidth: .infinity)` and an opaque square
+            // background, which painted a rectangle over the glass the
+            // caller had just put behind it — the capsule was a capsule in
+            // the layout and a rectangle on screen. The 720 was a second
+            // copy of `Shell.capsuleMaxWidth` besides.
             .frame(maxWidth: .infinity)
-            .background(swiftUIColour(theme.chromeGround))
     }
 
 }
