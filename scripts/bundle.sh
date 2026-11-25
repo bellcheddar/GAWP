@@ -57,7 +57,25 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/GAWP"
 
-cat > "$APP/Contents/Info.plist" <<PLIST
+# **THE DELIMITER IS QUOTED AND THE TWO VALUES ARE SUBSTITUTED BY `sed`.**
+# It was `<<PLIST`, unquoted, which is command substitution as well as
+# variable substitution — and the plist below is full of prose comments that
+# quote identifiers in backticks. Every build therefore RAN them:
+#
+#     ./scripts/bundle.sh: line 60: GAWPMigrate: command not found
+#     ./scripts/bundle.sh: line 60: DCDReader: command not found
+#
+# and, because command substitution replaces the text with the command's
+# output, every backticked word was DELETED from the comment that explains
+# it. `grep -c Package.swift build/GAWP.app/Contents/Info.plist` returned 0.
+#
+# Harmless while the words are not commands, and not harmless at all the
+# first time one is: a comment mentioning `date` would inject a date into the
+# XML, and one mentioning a command that prints `-->` would end the comment
+# early and corrupt the plist. The quoted delimiter removes the whole class.
+# Two placeholders cost one `sed`; a shell that evaluates documentation costs
+# a build you cannot explain.
+cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -68,8 +86,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>com.mdeller.gawp</string>
   <key>CFBundleExecutable</key><string>GAWP</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-  <key>CFBundleVersion</key><string>${BUILD_NUMBER}</string>
+  <key>CFBundleShortVersionString</key><string>__GAWP_VERSION__</string>
+  <key>CFBundleVersion</key><string>__GAWP_BUILD_NUMBER__</string>
   <!-- **MUST MATCH `Package.swift`'s platform.** It said 14.0 while the
        binary was built for macOS 26 and strongly linked FoundationModels,
        which means the installer would have let a macOS 14 machine install
@@ -161,6 +179,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+# The two values the plist genuinely needs, put in after the fact so the
+# heredoc itself can stay literal. `|` as the delimiter because a version
+# cannot contain one, and both are validated above as digits and dots.
+sed -i '' -e "s|__GAWP_VERSION__|$VERSION|" \
+          -e "s|__GAWP_BUILD_NUMBER__|$BUILD_NUMBER|" \
+          "$APP/Contents/Info.plist"
 
 # STRIP EXTENDED ATTRIBUTES BEFORE SIGNING.
 #
