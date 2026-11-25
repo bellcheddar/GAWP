@@ -1486,7 +1486,16 @@ struct ShellView: View {
                         selection: scene.scene.selected,
                         selectionDetail: selectionDetail,
                         pendingMeasurement: pendingMeasurement,
-                        provenance: structure.map(ContextBar.provenance),
+                        // **AND WHETHER A LENS IS ON.** See
+                        // `ContextBar.provenance`: this sentence lived in a
+                        // view nothing composed, so the one caveat that
+                        // says "what you are looking at is not the figure"
+                        // had never been drawn.
+                        provenance: structure.map {
+                            ContextBar.provenance(
+                                $0,
+                                simulating: requests.colourVision?.rawValue)
+                        },
                         hasMap: volumeMap != nil),
                     theme: theme,
                     onStatement: submit)
@@ -7501,25 +7510,6 @@ struct InspectorView: View {
     }
 }
 
-/// §2: "Structure badge top left." Says what is loaded — and says so plainly
-/// when nothing is, per R2.
-struct StructureBadge: View {
-    let name: String?
-    let theme: Theme
-
-    var body: some View {
-        Text(name ?? "no structure")
-            .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                          weight: .semibold))
-            .foregroundStyle(swiftUIColour(
-                name == nil ? theme.secondaryText : theme.text))
-            .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
-            .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
-            .background(swiftUIColour(theme.chip))
-            .padding(CGFloat(IconMetrics.gridUnit * 2))
-    }
-}
-
 /// §2: "Scale bar bottom right." A figure without one states no dimension, and
 /// a reader cannot tell 10 Å from 100.
 struct ScaleBar: View {
@@ -8299,101 +8289,6 @@ struct TrackRow: View {
 /// anything else would be a second colour pipeline to be wrong.
 func swiftUIColour(_ c: Colour) -> Color {
     Color(.sRGB, red: Double(c.r), green: Double(c.g), blue: Double(c.b))
-}
-
-/// WHAT IS LOADED, AND WHAT IS WRONG WITH IT.
-///
-/// The facts a reader needs before believing a figure, which GAWP already
-/// computes for its captions and until now showed only there: method, extent,
-/// and the two things that silently change what a picture means.
-///
-/// UNOBSERVED RESIDUES appear only when there are some. A cartoon runs
-/// straight through a disordered loop, so a reader sees continuous chain where
-/// the experiment saw nothing, and nothing on screen says so. §9 treats that
-/// as the figure's central honesty problem; this is the viewport saying it out
-/// loud.
-///
-/// A PREDICTED MODEL says so unconditionally. A prediction shown with the same
-/// confidence as a 1.8 Å structure is the one dishonesty this project exists
-/// to refuse.
-///
-/// Chrome, not content: never reaches an export, and it cannot say anything
-/// the figure's own caption does not.
-struct ProvenanceOverlay: View {
-    let structure: Structure
-    let theme: Theme
-    /// The simulation currently over the viewport, if any.
-    ///
-    /// A LENS YOU CANNOT SEE IS ON IS ITS OWN DISHONESTY. Leave
-    /// deuteranopia running, forget, and every colour judgement afterwards is
-    /// made against a picture that is not the figure — the author would be
-    /// tuning a figure they cannot see. It is marked in the same corner as
-    /// the unobserved-residue and predicted-model caveats because it belongs
-    /// to the same family: things that change what the picture means and
-    /// would otherwise go unsaid.
-    var colourVision: ColourVision?
-
-    /// Built OUTSIDE the body. Written inline, four concatenated terms mixing
-    /// interpolation with a ternary defeated the Swift type checker outright —
-    /// "unable to type-check this expression in reasonable time", which names
-    /// no cause and points at the wrong line.
-    /// AUTHOR CHAINS, because that is what the grammar addresses.
-    ///
-    /// `chains.count` counts `label_asym_id`, which splits a polymer and its
-    /// waters into separate entities — so this first read **"2 chains · 134
-    /// residues" for 1UBQ**, a one-chain 76-residue protein with 58 waters.
-    /// A user who writes `chain A` and reads `2 chains` has been told two
-    /// different things about the same file by the same program, which is
-    /// the §9.1 numbering-frame problem wearing a different hat.
-    ///
-    /// Waters are counted separately rather than folded in or dropped:
-    /// folding them in is the 134 that caused this, and dropping them
-    /// silently would hide solvent a figure may well be showing.
-    var extent: String {
-        let n = Set(structure.chains.map(\.authAsymID)).count
-        var parts = [n == 1 ? "1 chain" : "\(n) chains"]
-        let waters = structure.residues.lazy
-            .filter { ["HOH", "DOD", "WAT"].contains($0.compID) }.count
-        parts.append("\(structure.residueCount - waters) residues")
-        if waters > 0 { parts.append("\(waters) waters") }
-        parts.append("\(structure.atomCount) atoms")
-        return parts.joined(separator: " · ")
-    }
-
-    var unobserved: String? {
-        let n = structure.unobservedResidueCount
-        return n > 0 ? "\(n) residues not modelled" : nil
-    }
-
-    var body: some View {
-        VStack(alignment: .trailing,
-               spacing: CGFloat(IconMetrics.gridUnit / 4)) {
-            Text("\(structure.id) · \(structure.method.displayLabel)")
-                .foregroundStyle(swiftUIColour(theme.text))
-            Text(extent)
-                .foregroundStyle(swiftUIColour(theme.secondaryText))
-            if let unobserved {
-                Text(unobserved)
-                    .foregroundStyle(swiftUIColour(theme.warning))
-            }
-            if structure.method.isPredicted {
-                Text("predicted — no experimental data")
-                    .foregroundStyle(swiftUIColour(theme.warning))
-            }
-            if let colourVision {
-                Text("simulating \(colourVision.rawValue) — not the figure")
-                    .foregroundStyle(swiftUIColour(theme.warning))
-            }
-        }
-        .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                      design: .monospaced))
-        .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
-        .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
-        .background(
-            RoundedRectangle(cornerRadius: CGFloat(IconMetrics.gridUnit / 2))
-                .fill(swiftUIColour(theme.chromeGround).opacity(0.9)))
-        .padding(CGFloat(IconMetrics.gridUnit * 1.5))
-    }
 }
 
 /// What to do with an empty viewport.

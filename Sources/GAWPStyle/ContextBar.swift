@@ -181,7 +181,25 @@ public extension ContextBar {
     ///
     /// It is in `GAWPStyle` because arithmetic a reader will believe needs a
     /// test, and `GAWPApp` is an executable target no test bundle can import.
-    static func provenance(_ s: Structure) -> String {
+    /// **AND THE LENS, WHEN ONE IS ON.**
+    ///
+    /// `simulating deuteranopia — not the figure` used to be drawn by
+    /// `ProvenanceOverlay`, a view NOTHING EVER COMPOSED. A test asserted
+    /// the sentence was in the source and it was — inside dead code. So the
+    /// one caveat that says "the picture you are judging is not the figure"
+    /// had been unprintable for as long as the overlay has been unreachable,
+    /// and the test guarding it could not fail.
+    ///
+    /// Found by deleting the dead view and watching that test go red, which
+    /// is the only thing that could have found it: every other route reads
+    /// the source, and the source was right.
+    ///
+    /// Here because this is the surface that already carries the caveats of
+    /// the same family — `not modelled`, the predicted-model note — and
+    /// because a lens left on is exactly the thing that goes unsaid until
+    /// a figure has been tuned against a picture nobody else will see.
+    static func provenance(_ s: Structure,
+                           simulating lens: String? = nil) -> String {
         var parts = [s.method.displayLabel]
         let chains = Set(s.chains.map(\.authAsymID)).count
         parts.append(chains == 1 ? "1 chain" : "\(chains) chains")
@@ -197,6 +215,12 @@ public extension ContextBar {
         // modelled", for the same residues.
         if unobserved > 0 {
             parts.append("\(unobserved) not modelled")
+        }
+        // LAST, because it is about the PICTURE and everything before it is
+        // about the molecule, and because a reader scanning for the lens
+        // should find it in the same place every time.
+        if let lens {
+            parts.append("simulating \(lens) — not the figure")
         }
         return parts.joined(separator: " · ")
     }

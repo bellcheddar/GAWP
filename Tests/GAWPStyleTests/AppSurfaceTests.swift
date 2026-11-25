@@ -841,8 +841,26 @@ struct StructureLoadingTests {
         // corner as the unobserved-residue and predicted-model caveats
         // because it belongs to the same family: things that change what the
         // picture means and would otherwise go unsaid.
-        #expect(src.contains("simulating \\(colourVision.rawValue)"),
+        // **ASSERTED WHERE IT IS DRAWN, NOT WHERE IT IS WRITTEN.**
+        //
+        // This read the app's source for the sentence and found it — inside
+        // `ProvenanceOverlay`, a view NOTHING EVER COMPOSED. So the test
+        // passed for as long as the overlay was unreachable, which was its
+        // whole life, and the one caveat that says "the picture you are
+        // judging is not the figure" had never been drawn. The guard could
+        // not fail; deleting the dead view is what made it.
+        //
+        // `ContextBar.provenance` is in `GAWPStyle`, so the sentence can be
+        // asserted by CALLING it rather than by reading for it — which is
+        // the difference between a test and a comment.
+        let s1 = try ProvenanceLineTests.structure("1crn.cif")
+        let lit = ContextBar.provenance(s1, simulating: "deuteranopia")
+        #expect(lit.contains("simulating deuteranopia — not the figure"),
                 "an active simulation is not marked on screen")
+        #expect(!ContextBar.provenance(s1).contains("simulating"),
+                "the bar claims a simulation when none is running")
+        #expect(src.contains("simulating: requests.colourVision?.rawValue"),
+                "the app never passes the lens to the bar, so the caveat cannot appear")
 
         // And the renderer applies it on the drawable path, not the offscreen
         // one the export uses.
