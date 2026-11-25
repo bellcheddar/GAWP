@@ -87,3 +87,54 @@ struct PixelFormatTests {
                 "the resolve pipeline is not built for its destination")
     }
 }
+
+@Suite("the surface pass matches its target too")
+struct SurfaceFormatTests {
+
+    /// **THE SURFACE HAD BOTH FAULTS AND A THIRD OF ITS OWN.** Swept with
+    /// Metal's validation layer after the live path was fixed:
+    ///
+    ///     For color attachment 0 … (BGRA8Unorm) does not match … (RGBA16Float)
+    ///     For color attachment 1 … (MTLPixelFormatInvalid) does not match … (R32Uint)
+    ///
+    /// The second one matters beyond the flash: the live pass binds an ID
+    /// texture to attachment 1 and the surface pipeline did not declare
+    /// it, so the ID buffer's surface fragments were UNDEFINED. Picking
+    /// reads that buffer, so clicking a surface could return whatever was
+    /// in memory — a random atom, confidently. R2's exact failure.
+    @Test("the surface declares both attachments and takes a format")
+    func surfaceDeclaresBoth() throws {
+        let src = try PixelFormatTests
+            .source("Sources/GAWPRender/SurfaceRaymarch.swift")
+        #expect(src.contains("d.colorAttachments[1].pixelFormat = ImpostorRenderer.idFormat"),
+                "the surface pipeline does not declare the ID attachment")
+        #expect(src.contains("uint atomID [[color(1)]];"),
+                "the surface shader writes no ID, leaving it undefined")
+        #expect(src.contains("func pipeline(for format: MTLPixelFormat)"),
+                "the surface has one pipeline for two target formats")
+        // And the live pass hands it the target's format.
+        let imp = try PixelFormatTests
+            .source("Sources/GAWPRender/ImpostorRenderer.swift")
+        #expect(imp.contains("uniforms: surfaceUniforms,"),
+                "the live surface call has changed shape")
+        guard let r = imp.range(of: "surface?.encode(into: enc") else {
+            Issue.record("the live surface encode is gone")
+            return
+        }
+        let call = String(imp[r.lowerBound...].prefix(400))
+        #expect(call.contains("format: sceneTarget.pixelFormat"),
+                "the live surface does not use its target's format")
+    }
+
+    /// A surface fragment reports the sentinel, so clicking one selects
+    /// nothing — deterministically, rather than from undefined memory.
+    @Test("a surface fragment is not a selectable atom")
+    func surfaceIsNotAnAtom() throws {
+        let src = try PixelFormatTests
+            .source("Sources/GAWPRender/SurfaceRaymarch.swift")
+        #expect(src.contains("out.atomID = 0xFFFFFFFFu"),
+                "the surface writes something other than the sentinel")
+        // 0xFFFFFFFF is `Frame.bondSentinel`, which `pickLive` skips.
+        #expect(ImpostorRenderer.Frame.bondSentinel == 0xFFFF_FFFF)
+    }
+}

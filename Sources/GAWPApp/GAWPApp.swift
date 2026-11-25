@@ -1939,12 +1939,23 @@ struct ShellView: View {
             return CommandLine.arguments[i + 1]
         }
         if !runs.isEmpty {
-            // Before the shot, which is the fourth instrument to need
-            // this: a `--storeshot` is written on its own timer and had
-            // already been taken by the time the statement ran, so the
-            // image showed the figure without it.
-            let d = CommandLine.arguments.contains("--storeshot") ? 0.4 : 2.0
-            DispatchQueue.main.asyncAfter(deadline: .now() + d) {
+            // **WAIT FOR THE STRUCTURE, DO NOT GUESS A DELAY.**
+            //
+            // Two fixed delays were tried and both were wrong in opposite
+            // directions: 2.0 s ran after the `--storeshot` had already
+            // been written, and 0.4 s ran before the structure had
+            // loaded, so `show the protein as surface` had no subject and
+            // was refused — and the image showed a cartoon, which looks
+            // exactly like the statement having done nothing.
+            //
+            // A structure either is there or is not, so ask.
+            func runWhenReady(_ attempt: Int) {
+                guard structure != nil || attempt > 40 else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        runWhenReady(attempt + 1)
+                    }
+                    return
+                }
                 for line in runs { submit(line) }
                 if ProcessInfo.processInfo
                     .environment["GAWP_ARGV_DEBUG"] != nil {
@@ -1955,6 +1966,7 @@ struct ShellView: View {
                           + ", pairs: \(measurements.reduce(0) { $0 + $1.pairs.count })")
                 }
             }
+            runWhenReady(0)
         }
         if CommandLine.arguments.contains("--seqwindow") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {

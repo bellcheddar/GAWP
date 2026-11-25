@@ -1130,7 +1130,11 @@ public final class ImpostorRenderer {
         // pocket is occluded by the surface around it, and the surface is
         // occluded by anything in front of it, because both wrote depth.
         surface?.encode(into: enc, camera: camera, width: width,
-                        height: height, uniforms: surfaceUniforms)
+                        height: height, uniforms: surfaceUniforms,
+                        // The live pass renders into the drawable or the
+                        // accumulation target, and the surface pipeline
+                        // must match whichever it is.
+                        format: sceneTarget.pixelFormat)
         enc.endEncoding()
 
         if let accumulation {

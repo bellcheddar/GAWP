@@ -131,6 +131,24 @@ public final class SurfaceRaymarch {
 
     private let device: MTLDevice
     private let pipeline: MTLRenderPipelineState
+    /// Kept so the pipeline can be rebuilt for the accumulation target's
+    /// colour format, which is not the drawable's. See the same note on
+    /// `ImpostorRenderer.hdrPipelines`.
+    private let descriptor: MTLRenderPipelineDescriptor
+    private var hdrPipeline: MTLRenderPipelineState?
+
+    /// The pipeline for a target of `format`, built on first use.
+    func pipeline(for format: MTLPixelFormat) throws
+        -> MTLRenderPipelineState {
+        if format == ImpostorRenderer.colourFormat { return pipeline }
+        if let p = hdrPipeline { return p }
+        descriptor.colorAttachments[0].pixelFormat = format
+        let p = try device.makeRenderPipelineState(descriptor: descriptor)
+        descriptor.colorAttachments[0].pixelFormat =
+            ImpostorRenderer.colourFormat
+        hdrPipeline = p
+        return p
+    }
     private let depthState: MTLDepthStencilState
     public private(set) var field: MTLTexture?
     public private(set) var fieldOrigin: SIMD3<Float> = .zero
@@ -144,8 +162,10 @@ public final class SurfaceRaymarch {
         d.vertexFunction = library.makeFunction(name: "surface_vertex")
         d.fragmentFunction = library.makeFunction(name: "surface_fragment")
         d.colorAttachments[0].pixelFormat = ImpostorRenderer.colourFormat
+        d.colorAttachments[1].pixelFormat = ImpostorRenderer.idFormat
         d.depthAttachmentPixelFormat = ImpostorRenderer.depthFormat
         pipeline = try device.makeRenderPipelineState(descriptor: d)
+        descriptor = d
 
         let ds = MTLDepthStencilDescriptor()
         // The surface writes depth and tests against it, so atoms drawn by the
@@ -266,8 +286,12 @@ public final class SurfaceRaymarch {
 
     /// Draws the surface into an existing pass.
     public func encode(into enc: MTLRenderCommandEncoder, camera: Camera,
-                       width: Int, height: Int, uniforms u: Uniforms) {
+                       width: Int, height: Int, uniforms u: Uniforms,
+                       // The format of the target being rendered into: the
+                       // drawable's, or the accumulation target's.
+                       format: MTLPixelFormat = ImpostorRenderer.colourFormat) {
         guard let field else { return }
+        guard let pipe = try? pipeline(for: format) else { return }
         let aspect = Float(width) / Float(max(height, 1))
         let vp = camera.viewProjection(aspect: aspect)
         let e = camera.eye
@@ -298,7 +322,7 @@ public final class SurfaceRaymarch {
             fillLight: SIMD4(rig.fill, rig.fillIntensity),
             rimLight: SIMD4(rig.rim, rig.rimIntensity),
             ambient: SIMD4(rig.ambient, 0, 0, 0))
-        enc.setRenderPipelineState(pipeline)
+        enc.setRenderPipelineState(pipe)
         enc.setDepthStencilState(depthState)
         enc.setVertexBytes(&s, length: MemoryLayout<ShaderUniforms>.stride,
                            index: 0)
@@ -340,7 +364,24 @@ public final class SurfaceRaymarch {
         return o;
     }
 
-    struct FOut { float4 colour [[color(0)]]; float depth [[depth(any)]]; };
+    // **THE ID ATTACHMENT IS DECLARED AND WRITTEN.**
+    //
+    // The live pass binds an `r32Uint` ID texture to attachment 1, and
+    // this pipeline declared only attachment 0 — which Metal reports as
+    // `(MTLPixelFormatInvalid) does not match (MTLPixelFormatR32Uint)`,
+    // and which left the ID buffer's surface fragments UNDEFINED. Picking
+    // reads that buffer, so clicking a surface could return whatever
+    // happened to be in memory: a random atom, confidently.
+    //
+    // `bondSentinel` means "something was drawn here, but it is not an
+    // atom you can select" — the value the bond geometry already uses and
+    // that `pickLive` already skips. A surface that resolved to its
+    // nearest atom would be better still and is not what this fixes.
+    struct FOut {
+        float4 colour [[color(0)]];
+        uint atomID [[color(1)]];
+        float depth [[depth(any)]];
+    };
 
     // Trilinear sample in world space. Returns the field value, or a large
     // positive number outside the volume — outside is SOLVENT, and a sampler
@@ -369,6 +410,7 @@ public final class SurfaceRaymarch {
                                    texture3d<float> fieldTex [[texture(0)]]) {
         FOut out;
         out.colour = float4(0.0);
+        out.atomID = 0xFFFFFFFFu;   // drawn, but not a selectable atom
         out.depth = 1.0;
 
         // The ray through this pixel, from the inverse view-projection. Two
@@ -544,6 +586,7 @@ public final class SurfaceRaymarch {
         }
         float ao = mix(1.0, visibility, u.surface.z);
         out.colour = float4(base * diffuse * ao + float3(spec), u.params.z);
+        out.atomID = 0xFFFFFFFFu;   // `Frame.bondSentinel`: not an atom
         return out;
     }
     """
