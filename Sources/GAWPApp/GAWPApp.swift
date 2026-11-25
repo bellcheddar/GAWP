@@ -1243,13 +1243,26 @@ struct ShellView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ToolRail(theme: theme, active: toolMode) { tool in
-                useTool(tool)
-            }
-            VStack(spacing: 0) {
+        // **ONE TOOLBAR, NOT A RAIL AND A TAB ROW.**
+        //
+        // Fable's third finding: a 60 pt column down the left held seven
+        // icons, and a separate row above held two words, so the window
+        // spent a full column and a full row on about nine controls and
+        // the figure started 60 pt from the left edge. The tools and the
+        // workspace tabs are both "which mode am I in", so they are one
+        // row, and the viewport reaches the window.
+        VStack(spacing: 0) {
+            HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
                 WorkspaceTabs(available: Shell.availableWorkspaces(contents),
                               selection: $workspace, theme: theme)
+                Divider().frame(height: CGFloat(IconMetrics.size))
+                ToolRail(theme: theme, active: toolMode) { tool in
+                    useTool(tool)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 1.5)
+            VStack(spacing: 0) {
                 // **THE CONTEXT BAR** — interface concept C, chosen
                 // 2026-11-22. One row that changes with the selection and
                 // the active tool, rather than the five floating overlays
@@ -2272,10 +2285,11 @@ struct ShellView: View {
         // `DerivedAnnotation` through inference alone.
         let all: [DerivedAnnotation] = DerivedAnnotations.all(in: s)
         guard !all.isEmpty else { return }
-        var byKind: [String: Int] = [:]
-        for a in all { byKind[a.kind.rawValue, default: 0] += 1 }
-        let parts = byKind.sorted { $0.key < $1.key }
-            .map { "\($0.value) \($0.key)" }
+        var byKind: [DerivedAnnotation.Kind: Int] = [:]
+        for a in all { byKind[a.kind, default: 0] += 1 }
+        let parts = DerivedAnnotation.Kind.allCases.compactMap { k in
+            byKind[k].map { k.counted($0) }
+        }
         recordNotices(["sites    " + parts.joined(separator: " · ")])
     }
 
@@ -3650,7 +3664,11 @@ struct ToolRail: View {
     let use: (Shell.Tool) -> Void
 
     var body: some View {
-        VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+        // **HORIZONTAL SINCE THE RAIL BECAME A TOOLBAR.** It was a 60 pt
+        // column down the left of the window; the tools and the workspace
+        // tabs answer the same question, so they share one row and the
+        // viewport gets the column back.
+        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
             // Grouped exactly as `Shell.Tool.group` says, with separators
             // between groups — the grouping is the model's, not the view's.
             ForEach(0...2, id: \.self) { group in
@@ -3678,17 +3696,16 @@ struct ToolRail: View {
                     .buttonStyle(.plain)
                     .help(tool.rawValue)
                 }
+                // The separator turned with the rail: a 1 pt rule the
+                // height of an icon, not the width of one.
                 if group < 2 {
                     Rectangle()
                         .fill(swiftUIColour(theme.border))
-                        .frame(width: CGFloat(IconMetrics.size), height: 1)
+                        .frame(width: 1, height: CGFloat(IconMetrics.size))
                 }
             }
-            Spacer()
         }
-        .padding(.vertical, CGFloat(IconMetrics.gridUnit))
-        .frame(width: CGFloat(Shell.toolRailWidth))
-        .background(swiftUIColour(theme.chromeGround))
+        .padding(.vertical, CGFloat(IconMetrics.gridUnit) / 2)
     }
 }
 
@@ -3712,11 +3729,14 @@ struct WorkspaceTabs: View {
                     .keyboardShortcut(KeyEquivalent(
                         Character("\(w.shortcutIndex)")), modifiers: .command)
             }
-            Spacer()
+            // **NO TRAILING SPACER SINCE THE TABS JOINED THE TOOLBAR.**
+            // It used to own a full-width row, so a spacer held the tabs
+            // left. In a shared row it pushed everything after it — the
+            // tools — to the far right of the window, which is where they
+            // appeared in the first render after the merge. The toolbar
+            // owns the spacing now.
         }
-        .padding(.horizontal, CGFloat(IconMetrics.gridUnit * 2))
         .padding(.vertical, CGFloat(IconMetrics.gridUnit))
-        .background(swiftUIColour(theme.chromeGround))
     }
 }
 

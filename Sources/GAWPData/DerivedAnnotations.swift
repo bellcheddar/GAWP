@@ -37,6 +37,23 @@ public struct DerivedAnnotation: Sendable, Equatable {
         case disulphide, metalSite, ligandContact
         case motif, modifiedResidue, chainBreak
 
+        /// What to call a number of them, in English rather than in the
+        /// case name. The margin printed "3 ligandContact · 2 metalSite",
+        /// which is a raw identifier leaking into the one surface the
+        /// house style governs most strictly.
+        public func counted(_ n: Int) -> String {
+            let one: String
+            switch self {
+            case .disulphide:      one = "disulphide"
+            case .metalSite:       one = "metal site"
+            case .ligandContact:   one = "ligand site"
+            case .motif:           one = "motif"
+            case .modifiedResidue: one = "modified residue"
+            case .chainBreak:      one = "gap"
+            }
+            return "\(n) \(one)\(n == 1 ? "" : "s")"
+        }
+
         /// How the sequence panel marks it. Shape carries the meaning, so a
         /// colour-blind reader loses nothing — the same rule the selection
         /// highlight follows.

@@ -77,7 +77,9 @@ struct ShellTests {
     /// accepts a ninth item has already started down that road.
     @Test("the tool rail is seven tools in three groups at 47px")
     func toolRail() {
-        #expect(Shell.toolRailWidth == 47)
+        // The rail is a row in the toolbar since 2026-11-24, so there is
+        // no column width to fix. What §2 still promises is that the tools
+        // ACT, which `ToolStatementTests` asserts.
         // §2 names: select · lasso · measure — cartoon · sticks · surface — map
         #expect(Shell.Tool.allCases.count == 7)
         let groups = Dictionary(grouping: Shell.Tool.allCases, by: \.group)

@@ -157,7 +157,6 @@ struct AppSurfaceTests {
         #expect(src.contains("IconMetrics.size"))
         #expect(src.contains("TypeScale.size"))
         #expect(src.contains("Shell.availableWorkspaces"))
-        #expect(src.contains("Shell.toolRailWidth"))
         #expect(src.contains("Theme.of"))
         // And the one mutation path goes through the command layer, with the
         // invariant asserted at the call site.
@@ -557,7 +556,8 @@ struct CanvasFurnitureTests {
     @Test("the rail is seven tools at the spec's width")
     func railMatchesTheSpec() {
         #expect(Shell.Tool.allCases.count == 7)
-        #expect(Shell.toolRailWidth == 47)
+        // `toolRailWidth` retired 2026-11-24: the rail became a row in
+        // the top toolbar, and a fixed width is what a column needs.
     }
 }
 

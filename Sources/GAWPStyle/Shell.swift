@@ -62,8 +62,6 @@ public struct SessionContents: Sendable, Equatable {
 
 public enum Shell {
 
-    /// Tool rail width (`INTERFACE.md` §2).
-    public static let toolRailWidth: Float = 47
 
     /// The eight constant actions, in §2's order and grouping.
     ///
