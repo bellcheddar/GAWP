@@ -182,3 +182,121 @@ public extension ViewportLabels {
         return out.sorted { $0.depth > $1.depth }
     }
 }
+
+/// **A MEASUREMENT, DRAWN.** `INTERFACE.md` open item 8.
+///
+/// `measure the distance between residue 10 of chain A and residue 20 of
+/// chain A` reported `27.47 Å · centroid to centroid` and the figure showed
+/// nothing; `measure hydrogen bonds between the ligand and those sidechains`
+/// on 1ATP reported fifteen bonds and drew none. Two types already expected
+/// this — `MeasuredPair` says it is "for drawing a dashed line between two
+/// atoms", and `FigureContent.measurementLine` is classified `.vector` for
+/// export beside cartoon and label — and nothing consumed either.
+///
+/// For a binding-site figure this is the difference between GAWP and PyMOL
+/// in the one place a reviewer looks.
+///
+/// **NOT DEPTH-TESTED, AND SAID SO.** PyMOL draws its distance lines in the
+/// scene, so the protein hides the far ones. These are placed the way the
+/// residue labels are placed — projected to the viewport and drawn over it —
+/// so a line whose midpoint is behind the molecule is still visible. That is
+/// the labels' existing behaviour and this matches it rather than inventing a
+/// second rule; a depth-tested primitive is a renderer change and is recorded
+/// as still open.
+public enum MeasurementLines {
+
+    /// One line to draw: both ends and the midpoint, in viewport fractions.
+    public struct Placed: Sendable, Equatable {
+        public let ax: Double, ay: Double
+        public let bx: Double, by: Double
+        /// What to typeset at the midpoint, already formatted.
+        public let text: String
+        /// Distance from the eye at the midpoint, so the nearest draws last.
+        public let depth: Double
+
+        public var midX: Double { (ax + bx) / 2 }
+        public var midY: Double { (ay + by) / 2 }
+
+        public init(ax: Double, ay: Double, bx: Double, by: Double,
+                    text: String, depth: Double) {
+            self.ax = ax; self.ay = ay
+            self.bx = bx; self.by = by
+            self.text = text
+            self.depth = depth
+        }
+    }
+
+    /// **A WHOLE RESULT, PAIRS OR ENDPOINTS.**
+    ///
+    /// A hydrogen-bond measurement is fifteen atom pairs; a distance
+    /// between two residues is one line between two CENTROIDS and no atom
+    /// pair at all. Both are "a measurement to draw", and a caller that
+    /// had to know which kind it held would get it wrong for exactly the
+    /// case this was written for — measured: `measure the distance
+    /// between residue 10 and residue 30` reported one result with zero
+    /// pairs, so the first version of this drew nothing.
+    public static func place(_ results: [MeasureResult], in s: Structure,
+                             camera: Camera, aspect: Float) -> [Placed] {
+        var out: [Placed] = []
+        for r in results {
+            let unit = r.kind == .angle ? "°" : "Å"
+            out += place(r.pairs, in: s, camera: camera,
+                         aspect: aspect, unit: unit)
+            guard r.pairs.isEmpty, r.endpoints.count == 2,
+                  let v = r.value else { continue }
+            let vp = camera.viewProjection(aspect: aspect)
+            guard let a = project(r.endpoints[0], vp),
+                  let b = project(r.endpoints[1], vp) else { continue }
+            out.append(Placed(ax: a.x, ay: a.y, bx: b.x, by: b.y,
+                              text: format(v, unit: unit),
+                              depth: (a.z + b.z) / 2))
+        }
+        return out.sorted { $0.depth > $1.depth }
+    }
+
+    /// Project each pair's two atoms.
+    ///
+    /// **A PAIR WITH EITHER END BEHIND THE CAMERA IS DROPPED.** The
+    /// perspective divide flips such a point to the opposite side, so the
+    /// line would cross the whole viewport to somewhere it does not go —
+    /// a drawn measurement that is simply wrong, which is worse than an
+    /// absent one.
+    public static func place(_ pairs: [MeasuredPair], in s: Structure,
+                             camera: Camera, aspect: Float,
+                             unit: String = "Å") -> [Placed] {
+        guard !pairs.isEmpty else { return [] }
+        let vp = camera.viewProjection(aspect: aspect)
+        var out: [Placed] = []
+        for p in pairs {
+            guard p.a >= 0, p.a < s.atomCount,
+                  p.b >= 0, p.b < s.atomCount else { continue }
+            let wa = SIMD3<Float>(s.atoms.x[p.a], s.atoms.y[p.a], s.atoms.z[p.a])
+            let wb = SIMD3<Float>(s.atoms.x[p.b], s.atoms.y[p.b], s.atoms.z[p.b])
+            guard let a = project(wa, vp), let b = project(wb, vp) else {
+                continue
+            }
+            out.append(Placed(ax: a.x, ay: a.y, bx: b.x, by: b.y,
+                              text: format(p.value, unit: unit),
+                              depth: (a.z + b.z) / 2))
+        }
+        // Nearest last, so a close measurement lands on top of a far one —
+        // the rule the labels already follow.
+        return out.sorted { $0.depth > $1.depth }
+    }
+
+    /// Two decimals for an ångström, one for a degree: the precision a
+    /// crystallographer writes, not the precision a Float can hold.
+    public static func format(_ value: Float, unit: String) -> String {
+        unit == "°" ? String(format: "%.1f°", value)
+                    : String(format: "%.2f %@", value, unit)
+    }
+
+    private static func project(_ w: SIMD3<Float>, _ vp: simd_float4x4)
+        -> (x: Double, y: Double, z: Double)? {
+        let clip = vp * SIMD4<Float>(w, 1)
+        guard clip.w > 0 else { return nil }
+        let ndc = SIMD3<Float>(clip.x, clip.y, clip.z) / clip.w
+        return (Double((ndc.x + 1) / 2), Double((1 - ndc.y) / 2),
+                Double(clip.w))
+    }
+}

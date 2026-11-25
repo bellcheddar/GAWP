@@ -1354,66 +1354,7 @@ struct ShellView: View {
                     swiftUIColour(theme.viewportGround).ignoresSafeArea()
                     switch workspace {
                     case .canvas:
-                        CanvasWorkspace(structure: structure,
-                                        sceneState: scene.scene,
-                                        assertions: assertions,
-                                        bottomInset: bottomStrip,
-                                        spinAxis: spinAxis,
-                                        structureName: structureName,
-                                        peers: structures,
-                                        memberOrder: memberOrder,
-                                        alignments: alignments,
-                                        theme: theme,
-                                        // **NOT CARDS OVER THE FIGURE.**
-                                        //
-                                        // Three of these stacked in the top
-                                        // left of the viewport after every
-                                        // command — a debug log in the most
-                                        // valuable part of the window,
-                                        // named after a subsystem and
-                                        // written in implementation
-                                        // vocabulary ("2834 samples, 2
-                                        // segments"). Fable put it sixth in
-                                        // its diagnosis and the fix is to
-                                        // send each kind where it belongs.
-                                        //
-                                        // A renderer notice is the
-                                        // CONSEQUENCE of the statement that
-                                        // just ran, so it belongs under
-                                        // that statement, in the margin,
-                                        // set quieter than the sentence —
-                                        // where it is still there when you
-                                        // come back to the figure tomorrow,
-                                        // which a transient card is not.
-                                        onRendererNotice: recordNotices,
-                                        onExportRefused: { line in
-                                            cards.append(CommandLayer.Card(
-                                                title: "Export",
-                                                body: .note(line),
-                                                chips: [CommandLayer.Chip(
-                                                    source: .computed,
-                                                    detail: "export")]))
-                                        },
-                                        onStatement: submit,
-                                        onSelection: { subject, detail in
-                                            inspector.selectionChanged(
-                                                subject: subject,
-                                                detail: detail)
-                                            // Only the detail is kept. The
-                                            // SUBJECT comes from the script:
-                                            // a click writes a `select`
-                                            // statement (§1 allows no state
-                                            // change without one), so
-                                            // `scene.scene.selected` is
-                                            // already the phrase, and a
-                                            // second copy here was written
-                                            // and never read.
-                                            selectionDetail = detail
-                                        },
-                                        tool: toolMode,
-                                        map: volumeMap,
-                                        onMeasurePending: { pendingMeasurement = $0 },
-                                        colourVision: requests.colourVision)
+                        canvasView
                     case .script:
                         ScriptWorkspaceView(workspace: $script, theme: theme,
                                             onChange: rebuildFromScript)
@@ -1541,14 +1482,7 @@ struct ShellView: View {
                     // point of being able to hide it; an overlay would
                     // only have stopped drawing.
                     if workspace == .canvas, scriptVisible {
-                        MarginView(
-                            script: GAWPApp.snapshotScript
-                                ?? scene.scene.script,
-                            theme: theme,
-                            snapshot: GAWPApp.isRenderingSnapshot,
-                            notices: rendererNotices,
-                            annotations: marginAnnotations,
-                            onStatement: submit)
+                        marginColumn
                     }
                 }
         }
@@ -1989,6 +1923,39 @@ struct ShellView: View {
         // `--seqwindow` prints the panel's window and the cell width it
         // implies, which is the only way to tell "windowed but still
         // unreadable" from "not windowed" — they look identical.
+        // `--run "<statement>"` submits one line through the real
+        // `submit`, the same path the command bar uses, after the
+        // structure has loaded. Repeatable, so a figure can be built up.
+        //
+        // Added because verifying anything that needs a STATEMENT — a
+        // measurement drawn, a selection styled — had no route: `--script`
+        // and `--open` are mutually exclusive at launch, and `--script`
+        // was running the load and stopping.
+        let runs = CommandLine.arguments.enumerated().compactMap {
+            i, a -> String? in
+            guard a == "--run", i + 1 < CommandLine.arguments.count else {
+                return nil
+            }
+            return CommandLine.arguments[i + 1]
+        }
+        if !runs.isEmpty {
+            // Before the shot, which is the fourth instrument to need
+            // this: a `--storeshot` is written on its own timer and had
+            // already been taken by the time the statement ran, so the
+            // image showed the figure without it.
+            let d = CommandLine.arguments.contains("--storeshot") ? 0.4 : 2.0
+            DispatchQueue.main.asyncAfter(deadline: .now() + d) {
+                for line in runs { submit(line) }
+                if ProcessInfo.processInfo
+                    .environment["GAWP_ARGV_DEBUG"] != nil {
+                    for (i, l) in scene.scene.script.enumerated() {
+                        print("after     \(i + 1). \(l)")
+                    }
+                    print("after     measurements: \(measurements.count)"
+                          + ", pairs: \(measurements.reduce(0) { $0 + $1.pairs.count })")
+                }
+            }
+        }
         if CommandLine.arguments.contains("--seqwindow") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
                 guard let r = ribbon else { print("seq       no ribbon"); exit(2) }
@@ -2761,6 +2728,95 @@ struct ShellView: View {
         // edge pointing at nothing.
         guard f.x > 0, f.x < 1, f.y > 0, f.y < 1 else { return nil }
         return CGPoint(x: CGFloat(f.x), y: CGFloat(f.y))
+    }
+
+    /// **EXTRACTED FOR THE TYPE-CHECKER.** Adding the measurements
+    /// argument put the whole workspace `switch` over the budget:
+    /// "unable to type-check this expression in reasonable time",
+    /// reported first against the margin and then against this,
+    /// neither of which had grown. A `switch` of views is one
+    /// expression to the compiler however it reads to a person.
+    @ViewBuilder private var canvasView: some View {
+        CanvasWorkspace(structure: structure,
+                        sceneState: scene.scene,
+                        // **THE MEASUREMENTS, TO DRAW.**
+                        // Open item 8: these produced a
+                        // number and a frozen binding and
+                        // nothing in the figure at all.
+                        measurements: measurements,
+                        assertions: assertions,
+                        bottomInset: bottomStrip,
+                        spinAxis: spinAxis,
+                        structureName: structureName,
+                        peers: structures,
+                        memberOrder: memberOrder,
+                        alignments: alignments,
+                        theme: theme,
+                        // **NOT CARDS OVER THE FIGURE.**
+                        //
+                        // Three of these stacked in the top
+                        // left of the viewport after every
+                        // command — a debug log in the most
+                        // valuable part of the window,
+                        // named after a subsystem and
+                        // written in implementation
+                        // vocabulary ("2834 samples, 2
+                        // segments"). Fable put it sixth in
+                        // its diagnosis and the fix is to
+                        // send each kind where it belongs.
+                        //
+                        // A renderer notice is the
+                        // CONSEQUENCE of the statement that
+                        // just ran, so it belongs under
+                        // that statement, in the margin,
+                        // set quieter than the sentence —
+                        // where it is still there when you
+                        // come back to the figure tomorrow,
+                        // which a transient card is not.
+                        onRendererNotice: recordNotices,
+                        onExportRefused: { line in
+                            cards.append(CommandLayer.Card(
+                                title: "Export",
+                                body: .note(line),
+                                chips: [CommandLayer.Chip(
+                                    source: .computed,
+                                    detail: "export")]))
+                        },
+                        onStatement: submit,
+                        onSelection: { subject, detail in
+                            inspector.selectionChanged(
+                                subject: subject,
+                                detail: detail)
+                            // Only the detail is kept. The
+                            // SUBJECT comes from the script:
+                            // a click writes a `select`
+                            // statement (§1 allows no state
+                            // change without one), so
+                            // `scene.scene.selected` is
+                            // already the phrase, and a
+                            // second copy here was written
+                            // and never read.
+                            selectionDetail = detail
+                        },
+                        tool: toolMode,
+                        map: volumeMap,
+                        onMeasurePending: { pendingMeasurement = $0 },
+                        colourVision: requests.colourVision)
+    }
+
+    /// **EXTRACTED FOR THE TYPE-CHECKER, NOT FOR TIDINESS.** Adding one
+    /// argument to the canvas put this whole `safeAreaInset` chain over
+    /// the budget: "unable to type-check this expression in reasonable
+    /// time", reported against the margin, which had not changed. It is
+    /// one expression to the compiler however it reads to a person.
+    @ViewBuilder private var marginColumn: some View {
+        MarginView(
+            script: GAWPApp.snapshotScript ?? scene.scene.script,
+            theme: theme,
+            snapshot: GAWPApp.isRenderingSnapshot,
+            notices: rendererNotices,
+            annotations: marginAnnotations,
+            onStatement: submit)
     }
 
     /// Opens the panel on a readable window of this chain.
@@ -4686,6 +4742,9 @@ struct CanvasWorkspace: View {
     /// The user's own frozen claims, drawn ON the molecule rather than only
     /// as a lane under it. Passed in because they are recorded by the shell,
     /// which owns the script, and drawn here, which owns the camera.
+    /// Results to draw as dashed lines with their values. Empty until
+    /// the user measures something.
+    var measurements: [MeasureResult] = []
     var assertions: [AssertedAnnotation] = []
     /// How much of the bottom of the panel the floating strip occupies,
     /// MEASURED from the strip itself rather than recomputed here.
@@ -6423,6 +6482,18 @@ struct CanvasWorkspace: View {
             // structure appeared only as a stripe a thousand pixels from the
             // thing it names. "annotations not displaying", exactly.
             .overlay {
+                // **EVERY PAIR OF EVERY MEASUREMENT.** A hydrogen-bond
+                // measurement is fifteen lines, not one, which is why
+                // `MeasureResult` carries `pairs` and not a single value.
+                if let structure, !measurements.isEmpty {
+                    MeasurementOverlay(
+                        structure: structure,
+                        results: measurements,
+                        camera: { engine.camera },
+                        theme: theme)
+                }
+            }
+            .overlay {
                 if let structure, !assertions.isEmpty {
                     ViewportAnnotationOverlay(
                         structure: structure,
@@ -7919,6 +7990,68 @@ struct BottomStripHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())
+    }
+}
+
+/// **MEASUREMENTS, DRAWN ON THE FIGURE.** `INTERFACE.md` open item 8.
+///
+/// A dashed line between the two atoms with the value at its midpoint, which
+/// is what a binding-site figure is for and what GAWP reported in numbers
+/// and drew not at all.
+///
+/// Built like `ViewportAnnotationOverlay` beside it: the same projection,
+/// the same `TimelineView` so it follows the camera, the same
+/// `allowsHitTesting(false)` so it never takes a click meant for the
+/// molecule. Not depth-tested, which the labels are not either.
+struct MeasurementOverlay: View {
+    let structure: Structure
+    /// **WHOLE RESULTS, NOT PAIRS.** A distance between two residues is a
+    /// line between two centroids and carries no atom pair, so a view
+    /// given only `pairs` drew nothing for the commonest measurement
+    /// there is.
+    let results: [MeasureResult]
+    let camera: () -> Camera
+    let theme: Theme
+
+    var body: some View {
+        GeometryReader { geo in
+            TimelineView(.animation) { _ in
+                let aspect = Float(geo.size.width / max(geo.size.height, 1))
+                let placed = MeasurementLines.place(
+                    results, in: structure, camera: camera(),
+                    aspect: aspect)
+                Canvas { context, size in
+                    for p in placed {
+                        var path = Path()
+                        path.move(to: CGPoint(x: p.ax * size.width,
+                                              y: p.ay * size.height))
+                        path.addLine(to: CGPoint(x: p.bx * size.width,
+                                                 y: p.by * size.height))
+                        // Dashed, which is how every structural figure
+                        // since the 1980s has drawn a distance that is not
+                        // a bond. A solid line would read as a bond.
+                        context.stroke(
+                            path,
+                            with: .color(swiftUIColour(theme.text)),
+                            style: StrokeStyle(lineWidth: 1.5,
+                                               dash: [4, 3]))
+                    }
+                }
+                ForEach(Array(placed.enumerated()), id: \.offset) { _, p in
+                    Text(p.text)
+                        .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                      weight: .medium,
+                                      design: .monospaced))
+                        .foregroundStyle(swiftUIColour(theme.chromeGround))
+                        .padding(.horizontal, CGFloat(IconMetrics.gridUnit) / 2)
+                        .background(Capsule()
+                            .fill(swiftUIColour(theme.text)))
+                        .position(x: p.midX * geo.size.width,
+                                  y: p.midY * geo.size.height)
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

@@ -35,6 +35,17 @@ public struct MeasuredPair: Sendable, Equatable {
     /// Set when the geometric test used a real hydrogen rather than the
     /// heavy-atom fallback, so a figure caption can be honest.
     public let usedHydrogen: Bool
+
+    /// **PUBLIC SINCE THE LINES ARE DRAWN.** The type was public and its
+    /// fields were, but its memberwise initialiser was not, so nothing
+    /// outside `GAWPData` could make one — including the tests for the
+    /// renderer that now draws them.
+    public init(a: Int, b: Int, value: Float, usedHydrogen: Bool) {
+        self.a = a
+        self.b = b
+        self.value = value
+        self.usedHydrogen = usedHydrogen
+    }
 }
 
 /// A named, frozen result (`SYMMETRY_MAPS.md` §3 invariant ①).
@@ -48,6 +59,18 @@ public struct MeasureResult: Sendable, Equatable {
     /// The single number, when there is one.
     public let value: Float?
     public let pairs: [MeasuredPair]
+    /// **THE TWO POINTS THE NUMBER IS BETWEEN**, when there are two.
+    ///
+    /// `distance` works between CENTROIDS whenever either side is more
+    /// than one atom, which is what "the distance between the ligand and
+    /// the site" has to mean — so there is no atom pair to put in `pairs`,
+    /// and the figure had nothing to draw. The two points were computed
+    /// and thrown away; they are kept now, and `INTERFACE.md` open item 8
+    /// is why.
+    ///
+    /// Empty for a measurement that is not between two places — a radius
+    /// of gyration, a count. Two elements otherwise, never one.
+    public var endpoints: [SIMD3<Float>] = []
     /// The criteria, verbatim, so the count can be reproduced or disputed.
     public let criteria: String
     public let frozen: String
@@ -536,10 +559,13 @@ public enum Measure {
             return (v * v).sum().squareRoot()
         } }
         let single = a.count == 1 && b.count == 1
-        return MeasureResult(
+        var r = MeasureResult(
             kind: .distance, subject: "", value: d, pairs: [],
             criteria: single ? "atom to atom" : "centroid to centroid",
             frozen: frozen)
+        // The points the number is between, so the figure can draw it.
+        if let p = ca, let q = cb { r.endpoints = [p, q] }
+        return r
     }
 
     public static func radiusOfGyration(_ s: Structure, of sel: Selection,
