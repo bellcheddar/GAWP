@@ -62,6 +62,31 @@ public final class ImpostorRenderer {
     private let pipeline: MTLRenderPipelineState
     private let cylinderPipeline: MTLRenderPipelineState
     private let ribbonPipeline: MTLRenderPipelineState
+
+    /// **THE SAME PIPELINES, BUILT FOR THE OTHER COLOUR FORMAT.**
+    ///
+    /// Marc: "screen still flashes magenta after rotation". The scene
+    /// renders into the DRAWABLE (`bgra8Unorm`) when there is no
+    /// accumulation, and into an `rgba16Float` target when there is — and
+    /// every pipeline above was built for `bgra8Unorm` only. Metal's
+    /// validation layer says it exactly:
+    ///
+    ///     For color attachment 0, the render pipeline's pixelFormat
+    ///     (MTLPixelFormatBGRA8Unorm) does not match the framebuffer's
+    ///     pixelFormat (MTLPixelFormatRGBA16Float).
+    ///
+    /// Without the validation layer that is not an error, it is undefined
+    /// behaviour, and what it looked like was a magenta flash. It appeared
+    /// AFTER a rotation because accumulation starts when the camera stops
+    /// — which is why fixing the pick race last time did not fix this.
+    ///
+    /// Built on first use and kept, because a pipeline is expensive to
+    /// make and there are only ever two formats.
+    private var hdrPipelines: (impostor: MTLRenderPipelineState,
+                               cylinder: MTLRenderPipelineState,
+                               ribbon: MTLRenderPipelineState)?
+    /// The descriptors, kept so the second set can be built from them.
+    private let pipelineDescriptors: [MTLRenderPipelineDescriptor]
     private let depthState: MTLDepthStencilState
     private let palette: MTLTexture
 
@@ -145,6 +170,9 @@ public final class ImpostorRenderer {
         rdesc.colorAttachments[1].pixelFormat = Self.idFormat
         rdesc.depthAttachmentPixelFormat = Self.depthFormat
         ribbonPipeline = try device.makeRenderPipelineState(descriptor: rdesc)
+        // Kept so the same three can be rebuilt for the accumulation
+        // target's format the first time a frame needs it.
+        pipelineDescriptors = [desc, cdesc, rdesc]
 
         let dd = MTLDepthStencilDescriptor()
         // Impostors write their own depth, so the test must be less-than and
@@ -668,7 +696,8 @@ public final class ImpostorRenderer {
         }
         encodeScene(into: enc, geometry: geometry, bonds: bonds,
                     ribbon: ribbon, instances: instances,
-                    uniforms: &uniforms, instanceCount: instanceCount)
+                    uniforms: &uniforms, instanceCount: instanceCount,
+                    format: Self.colourFormat)
         enc.endEncoding()
         cmd.commit()
         cmd.waitUntilCompleted()
@@ -819,13 +848,49 @@ public final class ImpostorRenderer {
     /// Two copies would be two places to get the pipeline order, the buffer
     /// indices or the instance arithmetic wrong — and the on-screen one is the
     /// copy nobody would notice was wrong, because no test reads a window.
+    /// The three scene pipelines for `format`, building them the first
+    /// time a frame needs that format.
+    ///
+    /// Not a dictionary: there are exactly two formats, the drawable's and
+    /// the accumulation target's, and naming them is clearer than a lookup
+    /// that can miss.
+    private func pipelines(for format: MTLPixelFormat) throws
+        -> (impostor: MTLRenderPipelineState,
+            cylinder: MTLRenderPipelineState,
+            ribbon: MTLRenderPipelineState) {
+        if format == Self.colourFormat {
+            return (pipeline, cylinderPipeline, ribbonPipeline)
+        }
+        if let built = hdrPipelines { return built }
+        var made: [MTLRenderPipelineState] = []
+        for d in pipelineDescriptors {
+            d.colorAttachments[0].pixelFormat = format
+            made.append(try device.makeRenderPipelineState(descriptor: d))
+        }
+        // Put the descriptors back, so a later build for the drawable's
+        // format is not quietly given the accumulation target's.
+        for d in pipelineDescriptors {
+            d.colorAttachments[0].pixelFormat = Self.colourFormat
+        }
+        let built = (made[0], made[1], made[2])
+        hdrPipelines = built
+        return built
+    }
+
     private func encodeScene(into enc: MTLRenderCommandEncoder,
                              geometry: GPUGeometry, bonds: BondGeometry?,
                              ribbon: RibbonMesh?,
                              instances: InstanceTransforms?,
                              uniforms: inout CameraUniforms,
-                             instanceCount: Int) {
-        enc.setRenderPipelineState(pipeline)
+                             instanceCount: Int,
+                             // The format of the thing being rendered INTO,
+                             // which is the drawable's or the accumulation
+                             // target's. A pipeline built for the wrong one
+                             // is undefined behaviour, and looked like a
+                             // magenta flash.
+                             format: MTLPixelFormat) {
+        guard let pipes = try? pipelines(for: format) else { return }
+        enc.setRenderPipelineState(pipes.impostor)
         enc.setDepthStencilState(depthState)
         enc.setVertexBuffer(geometry.positionRadius, offset: 0, index: 0)
         enc.setVertexBuffer(geometry.colourIndex, offset: 0, index: 1)
@@ -863,7 +928,7 @@ public final class ImpostorRenderer {
                                instanceCount: geometry.atomCount * instanceCount)
         }
         if let bonds, bonds.bondCount > 0 {
-            enc.setRenderPipelineState(cylinderPipeline)
+            enc.setRenderPipelineState(pipes.cylinder)
             enc.setVertexBuffer(bonds.endpoints, offset: 0, index: 0)
             enc.setVertexBytes(&uniforms,
                                length: MemoryLayout<CameraUniforms>.stride, index: 3)
@@ -879,7 +944,7 @@ public final class ImpostorRenderer {
         }
         if let ribbon, let vb = ribbon.vertices, let ib = ribbon.indices,
            ribbon.indexCount > 0 {
-            enc.setRenderPipelineState(ribbonPipeline)
+            enc.setRenderPipelineState(pipes.ribbon)
             // Bound to the FRAGMENT stage as well: the material is read
             // where the shading happens.
             enc.setFragmentBytes(&uniforms,
@@ -1043,7 +1108,8 @@ public final class ImpostorRenderer {
         }
         encodeScene(into: enc, geometry: geometry, bonds: bonds,
                     ribbon: ribbon, instances: instances,
-                    uniforms: &uniforms, instanceCount: instanceCount)
+                    uniforms: &uniforms, instanceCount: instanceCount,
+                    format: sceneTarget.pixelFormat)
         // **THE OTHER STRUCTURES, into the SAME pass.**
         //
         // Sharing the depth buffer is what makes this correct: each peer is
@@ -1055,7 +1121,8 @@ public final class ImpostorRenderer {
             encodeScene(into: enc, geometry: peer.geometry,
                         bonds: peer.bonds, ribbon: peer.ribbon,
                         instances: peer.instances, uniforms: &uniforms,
-                        instanceCount: peer.instances?.count ?? 1)
+                        instanceCount: peer.instances?.count ?? 1,
+                        format: sceneTarget.pixelFormat)
         }
         // AFTER the atoms, into the same pass, sharing the same depth buffer.
         // A separate pass would need the depth texture carried across and
@@ -1068,20 +1135,17 @@ public final class ImpostorRenderer {
 
         if let accumulation {
             let mean = try accumulation.accumulate(sceneTarget, in: cmd)
-            guard let blit = cmd.makeBlitCommandEncoder() else {
-                throw RenderError.noCommandQueue
-            }
-            // Blitted rather than drawn through another full-screen pass: the
-            // formats differ but the dimensions match, and a blit costs no
-            // pipeline state.
-            blit.copy(from: mean, sourceSlice: 0, sourceLevel: 0,
-                      sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                      sourceSize: MTLSize(width: width, height: height,
-                                          depth: 1),
-                      to: drawable.texture, destinationSlice: 0,
-                      destinationLevel: 0,
-                      destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-            blit.endEncoding()
+            // **A FULL-SCREEN PASS, NOT A BLIT.**
+            //
+            // This was `blit.copy`, justified in a comment as "the formats
+            // differ but the dimensions match, and a blit costs no
+            // pipeline state". A Metal blit REQUIRES matching pixel
+            // formats and does not convert — the accumulation target is
+            // `rgba16Float` and the drawable is `bgra8Unorm`. The
+            // validation layer says so in one line, and without it the
+            // behaviour is undefined: the screen flashed magenta after a
+            // rotation, because accumulation starts when the camera stops.
+            try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
         }
         // Presented on the command buffer, not after waiting for it: waiting
         // would serialise the CPU against the GPU and give up the triple
@@ -1185,16 +1249,11 @@ public extension ImpostorRenderer {
         tracer.trace(into: target, camera: camera, sampleIndex: sampleIndex,
                      bounces: bounces, background: background, in: cmd)
         let mean = try accumulation.accumulate(target, in: cmd)
-        guard let blit = cmd.makeBlitCommandEncoder() else {
-            throw RenderError.noCommandQueue
-        }
-        blit.copy(from: mean, sourceSlice: 0, sourceLevel: 0,
-                  sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                  sourceSize: MTLSize(width: width, height: height, depth: 1),
-                  to: drawable.texture, destinationSlice: 0,
-                  destinationLevel: 0,
-                  destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-        blit.endEncoding()
+        // **THE SAME FORMAT MISMATCH AS THE LIVE PATH HAD.** The ray
+        // tracer accumulates into `rgba16Float` and the drawable is
+        // `bgra8Unorm`, and a Metal blit does not convert. Found by the
+        // test written for the live path, which read the whole file.
+        try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
         cmd.present(drawable)
         cmd.commit()
     }

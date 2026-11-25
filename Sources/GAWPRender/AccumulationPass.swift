@@ -27,7 +27,14 @@ public final class AccumulationPass {
     /// identical to the unaccumulated frame.
     public static let format: MTLPixelFormat = .rgba16Float
 
+    /// Pipelines that write the accumulated frame to a destination of a
+    /// given format. Cached, because there is only ever the drawable's.
+    private var resolvePipelines: [UInt: MTLRenderPipelineState] = [:]
+
     private let device: MTLDevice
+    /// Kept so the resolve pipeline can be built when a destination format
+    /// is first seen, rather than guessed at construction.
+    private let library: MTLLibrary
     private let pipeline: MTLRenderPipelineState
     private var target: MTLTexture?
     public private(set) var samples = 0
@@ -52,7 +59,9 @@ public final class AccumulationPass {
 
     public init(device: MTLDevice) throws {
         self.device = device
-        let library = try device.makeLibrary(source: Self.shader, options: nil)
+        let library = try device.makeLibrary(source: Self.shader,
+                                             options: nil)
+        self.library = library
         let d = MTLRenderPipelineDescriptor()
         d.vertexFunction = library.makeFunction(name: "accumulate_vertex")
         d.fragmentFunction = library.makeFunction(name: "accumulate_fragment")
@@ -86,6 +95,40 @@ public final class AccumulationPass {
     /// The weight is `1/(n+1)`, so the target holds a true mean at every step
     /// rather than a sum that must be divided later — a sum would overflow the
     /// half-float target long before twenty frames.
+    /// **WRITE THE ACCUMULATED FRAME ONTO A TARGET OF ANOTHER FORMAT.**
+    ///
+    /// Replaces a `blit.copy`, which cannot convert between formats and
+    /// was undefined behaviour every frame the camera was still. See
+    /// `resolve_fragment`.
+    public func resolve(_ frame: MTLTexture, onto target: MTLTexture,
+                        in buffer: MTLCommandBuffer) throws {
+        let key = UInt(target.pixelFormat.rawValue)
+        let pipe: MTLRenderPipelineState
+        if let p = resolvePipelines[key] {
+            pipe = p
+        } else {
+            guard let vfn = library.makeFunction(name: "accumulate_vertex"),
+                  let ffn = library.makeFunction(name: "resolve_fragment")
+            else { throw RenderError.missingShaderFunction }
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = vfn
+            d.fragmentFunction = ffn
+            d.colorAttachments[0].pixelFormat = target.pixelFormat
+            pipe = try device.makeRenderPipelineState(descriptor: d)
+            resolvePipelines[key] = pipe
+        }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let enc = buffer.makeRenderCommandEncoder(descriptor: pass)
+        else { throw RenderError.noCommandQueue }
+        enc.setRenderPipelineState(pipe)
+        enc.setFragmentTexture(frame, index: 0)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        enc.endEncoding()
+    }
+
     public func accumulate(_ frame: MTLTexture,
                            in buffer: MTLCommandBuffer) throws -> MTLTexture {
         let t = try ensureTarget(width: frame.width, height: frame.height)
@@ -129,6 +172,27 @@ public final class AccumulationPass {
         o.position = float4(p * 2.0 - 1.0, 0.0, 1.0);
         o.uv = float2(p.x, 1.0 - p.y);
         return o;
+    }
+
+    // **RESOLVE: THE ACCUMULATED FRAME ONTO THE DRAWABLE.**
+    //
+    // This used to be a `blit.copy`, with a comment explaining that "the
+    // formats differ but the dimensions match, and a blit costs no
+    // pipeline state". A Metal blit REQUIRES matching pixel formats and
+    // does not convert; the validation layer says so plainly:
+    //
+    //     [sourceTexture pixelFormat](MTLPixelFormatRGBA16Float) must
+    //     equal [destinationTexture pixelFormat](MTLPixelFormatBGRA8Unorm)
+    //
+    // Without the layer it is undefined behaviour, and what Marc saw was
+    // the screen flashing magenta after a rotation — accumulation starts
+    // when the camera stops.
+    //
+    // A sample and a write, which is the conversion a blit cannot do.
+    fragment float4 resolve_fragment(VOut in [[stage_in]],
+                                     texture2d<float> frame [[texture(0)]]) {
+        constexpr sampler s(filter::nearest);
+        return frame.sample(s, in.uv);
     }
 
     fragment float4 accumulate_fragment(VOut in [[stage_in]],
