@@ -114,6 +114,72 @@ public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {
         }
     }
 
+    /// **WHAT THE ROW HOLDS, FOR A READER WHO DOES NOT ALREADY KNOW.**
+    ///
+    /// Marc, 2026-11-25: *"add hoverover/tooltips to ruler, sites,
+    /// sequence, secondary, B-factor"*. Six rows of coloured band, labelled
+    /// with the jargon — `sites`, `secondary`, `confidence` — and nothing
+    /// anywhere saying what any of them is. The glyph codes are the worst
+    /// of it: `S M L * + /` is unreadable without a key, and the key was in
+    /// a source comment.
+    ///
+    /// Here rather than in the view because the view is at the
+    /// type-checker's limit and because `DerivedAnnotations` owns the glyph
+    /// alphabet — a second copy of it in a tooltip would drift from the one
+    /// that draws.
+    ///
+    /// `confidence` takes the kind, because B-factor and pLDDT run opposite
+    /// ways and one sentence for both would invert one of them. That is the
+    /// sentence `goodEnd` used to put permanently under the row.
+    public func tooltip(confidence: ConfidenceKind = .bFactor) -> String {
+        switch self {
+        case .ruler:
+            return "Author numbering — the residue numbers a paper cites "
+                 + "and the ones `residue 170 of chain E` means. Click or "
+                 + "drag any row to select."
+        case .sites:
+            return "What the structure says about itself, computed on load. "
+                 + "S disulphide · M metal site · L ligand contact · "
+                 + "* sequence motif · + modified residue · / chain break. "
+                 + "Shapes rather than colours, so nothing is lost to "
+                 + "colour blindness."
+        case .sequence:
+            return "One letter per residue, in the author's numbering. A "
+                 + "dimmed letter is a residue the file names and does not "
+                 + "place — present in the construct, absent from the "
+                 + "coordinates."
+        case .secondary:
+            return "Secondary structure from DSSP, computed from the "
+                 + "coordinates rather than read from the file's own "
+                 + "HELIX and SHEET records."
+        case .confidence:
+            switch confidence {
+            case .bFactor:
+                return "Mean B-factor per residue. LOW IS ORDERED: a small "
+                     + "B is an atom the density placed confidently, a "
+                     + "large one is a loop that moves or was modelled "
+                     + "loosely."
+            case .pLDDT:
+                return "pLDDT per residue, from a predicted model. HIGH IS "
+                     + "CONFIDENT: above 90 is reliable to the side chain, "
+                     + "below 50 should not be read as a structure at all."
+            }
+        case .asserted:
+            return "Your own annotations — whatever `annotate … as …` has "
+                 + "claimed in this script. They travel in the script, so "
+                 + "they survive export and reload."
+        case .domains:
+            return "Domain boundaries, when a Pfam or SIFTS mapping is "
+                 + "loaded."
+        case .motifs:
+            return "Sequence motifs, when a motif resolver is configured."
+        case .conservation:
+            return "Per-residue conservation, when an alignment is loaded."
+        case .variants:
+            return "Known variants, when a variant source is loaded."
+        }
+    }
+
     /// What a track needs when it is not intrinsic. Shown to the user instead
     /// of an empty lane, so "nothing here" and "not loaded" are distinguishable
     /// — which §10's "never silently pick" principle demands of absence too.

@@ -118,3 +118,58 @@ public struct SequenceWindow: Sendable, Equatable {
                 Double(range.count) / Double(total))
     }
 }
+
+/// **ONE GEOMETRY FOR THE RIBBON'S ROWS, because there were four.**
+///
+/// The sequence panel drew its colour band, its glyphs and its ruler in three
+/// separate loops and hit tested clicks in a fourth place. Three of them were
+/// window-relative and one was not, which is a bug you cannot see by reading
+/// any one of them: Marc found it from the outside — *"in the ruler i clicked
+/// on residue 50 and residue 81 is selected"* — and the offset was exactly
+/// the window's first column.
+///
+/// So the mapping lives here, once, with a test that walks every column in a
+/// window and asserts the hit test returns the column the drawing put there.
+/// That assertion is the one nothing was making.
+public enum SequenceRowGeometry {
+
+    /// The centre of a column's cell, in the row's own coordinates.
+    ///
+    /// Relative to the window's first column: a windowed panel draws its
+    /// window across the whole row, so column `shown.lowerBound` sits at
+    /// x = 0 and not at its absolute index.
+    public static func centreX(ofColumn i: Int, shown: ClosedRange<Int>,
+                              width: CGFloat) -> CGFloat {
+        let w = cellWidth(shown: shown, width: width)
+        return CGFloat(i - shown.lowerBound) * w + w / 2
+    }
+
+    /// The left edge of a column's cell.
+    public static func leadingX(ofColumn i: Int, shown: ClosedRange<Int>,
+                               width: CGFloat) -> CGFloat {
+        CGFloat(i - shown.lowerBound) * cellWidth(shown: shown, width: width)
+    }
+
+    /// One cell's width. The WINDOW's share of the row, never the chain's:
+    /// dividing by the whole chain keeps the cells unreadable and draws only
+    /// the window's fraction of the row, which looks like a panel that has
+    /// lost most of its data.
+    public static func cellWidth(shown: ClosedRange<Int>,
+                                width: CGFloat) -> CGFloat {
+        width / CGFloat(max(1, shown.count))
+    }
+
+    /// Which column a point falls in, or nil when the row has no columns.
+    ///
+    /// Clamped to the window rather than to the chain, so a click at the
+    /// extreme right edge lands on the last VISIBLE column and not on the
+    /// last one in the file.
+    public static func column(atX x: CGFloat, shown: ClosedRange<Int>,
+                             columns: Int, width: CGFloat) -> Int? {
+        guard width > 0, columns > 0 else { return nil }
+        let fraction = max(0, min(x / width, 0.999))
+        let inWindow = Int(fraction * CGFloat(shown.count))
+        return min(columns - 1, min(shown.upperBound,
+                                    shown.lowerBound + inWindow))
+    }
+}

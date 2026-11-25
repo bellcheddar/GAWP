@@ -132,7 +132,9 @@ struct MarginStateWiringTests {
     @Test("the header is computed from the scene at the call site")
     func headerIsDerived() throws {
         let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(app.contains("state: MarginState.rows(of: scene.scene)"),
+        // `shownScene` is `scene.scene` plus a snapshot fallback; the claim
+        // is that the header is DERIVED at the call site rather than stored.
+        #expect(app.contains("state: MarginState.rows(of: shownScene)"),
                 "the state header is not derived from the scene")
         // And nothing holds it between draws.
         #expect(!app.contains("@State private var marginState"),

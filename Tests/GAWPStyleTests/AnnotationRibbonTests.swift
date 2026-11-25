@@ -223,8 +223,21 @@ struct ConfidenceLabelTests {
                 "the confidence kind is no longer read from the file")
         #expect(app.contains("ribbon.confidenceKind.label"),
                 "the row no longer names its quantity")
-        #expect(app.contains("ribbon.confidenceKind.goodEnd"),
-                "the row no longer says which end is good")
+        // **`goodEnd` IS IN THE TOOLTIP NOW, NOT UNDER THE ROW.** Marc,
+        // 2026-11-25: *"remove 'low = ordered'"*. The claim this test makes
+        // is unchanged — the row must say which end is good, because
+        // B-factor and pLDDT run opposite ways and a reader who has them
+        // the wrong way round reads the figure backwards. What changed is
+        // where it says it, and the sentence is now in `RibbonTrack.tooltip`
+        // where it can be longer and say why.
+        let ribbon = try AppSurfaceTests.code(
+            at: "Sources/GAWPStyle/AnnotationRibbon.swift")
+        #expect(ribbon.contains("LOW IS ORDERED"),
+                "the B-factor row no longer says which end is good")
+        #expect(ribbon.contains("HIGH IS "),
+                "the pLDDT row no longer says which end is good")
+        #expect(app.contains(".help(Self.tooltip(for: track, ribbon: ribbon))"),
+                "the rows carry no tooltip, so nothing says what they hold")
     }
 }
 

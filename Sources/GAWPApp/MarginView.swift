@@ -235,7 +235,13 @@ struct MarginView: View {
     }
 
     @ViewBuilder private var lineViews: some View {
-        stateSection
+        // **`stateSection` IS NOT HERE ANY MORE.** Marc, 2026-11-25:
+        // *"make the in force box sticky at the top of the margin"*. It
+        // scrolled away with the script, which is exactly backwards: the
+        // script is the history and scrolls, while what is IN FORCE is the
+        // answer to "what am I looking at" and is wanted most when you have
+        // scrolled far enough to lose track. It is pinned above the scroll
+        // view now; see `body`.
         filterNote
         annotationSection
             // **THE FILTER KEEPS EACH LINE'S OWN NUMBER.** Renumbering
@@ -259,7 +265,14 @@ struct MarginView: View {
     }
 
     var body: some View {
-        column
+        VStack(alignment: .leading, spacing: 0) {
+            // **PINNED.** Outside the scroll view, so it stays put. The
+            // vertical padding matches `lines`, so pinning it did not move
+            // it: it sits exactly where it sat when it scrolled.
+            stateSection
+                .padding(.top, CGFloat(IconMetrics.gridUnit))
+            column
+        }
         // `maxHeight: .infinity` is not decoration. A `ScrollView` has no
         // intrinsic height, so inside an HStack it sizes to its content and
         // drags the whole row short with it -- which collapsed the chrome to
@@ -330,19 +343,68 @@ private struct MarginLine: View {
     /// set quieter and indented rather than numbered again.
     private var isContinuation: Bool { line.hasPrefix(" ") }
 
+    /// **THE NOTES START CLOSED.** Marc, 2026-11-25: *"so only the main
+    /// title item is shown, with an option to collapse"*.
+    ///
+    /// A single `load` produced four lines of renderer notes under it —
+    /// atom counts, ribbon samples, the ramp's distinct-colour count — and
+    /// at three statements the margin was already more note than script.
+    /// The notes are worth keeping; what they are not worth is being the
+    /// first thing read. The script is the subject of this column, and
+    /// INTERFACE.md §3 calls it "set like marginalia in a lab notebook",
+    /// which is sentences with annotations under them rather than the
+    /// reverse.
+    ///
+    /// Per line, in the line's own `@State`, so opening one leaves the
+    /// others as they were — opening a note is a question about THAT
+    /// statement.
+    @State private var showNotes = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             statement
-            // **THE CONSEQUENCE, UNDER ITS CAUSE.** Indented to the text
-            // column and set at caption size in the secondary colour, so it
-            // reads as a note on the sentence rather than as another one.
-            ForEach(notices, id: \.self) { n in
-                Text(n)
-                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
-                    .padding(.leading, 18 + CGFloat(IconMetrics.gridUnit))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if showNotes {
+                // **THE CONSEQUENCE, UNDER ITS CAUSE.** Indented to the
+                // text column and set at caption size in the secondary
+                // colour, so it reads as a note on the sentence rather
+                // than as another one.
+                ForEach(notices, id: \.self) { n in
+                    Text(n)
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        .padding(.leading, 18 + CGFloat(IconMetrics.gridUnit))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
+        }
+    }
+
+    /// The disclosure control, shown only when there is something under the
+    /// line to disclose.
+    ///
+    /// A count rather than a bare chevron: `3 notes` says what opening it
+    /// will cost, and a chevron on its own in a column of sentences reads
+    /// as punctuation.
+    @ViewBuilder private var notesToggle: some View {
+        if !notices.isEmpty {
+            Button {
+                withAnimation(.easeOut(duration: 0.12)) { showNotes.toggle() }
+            } label: {
+                HStack(spacing: 2) {
+                    Image(systemName: showNotes
+                          ? "chevron.down" : "chevron.right")
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))
+                                      - 2))
+                    Text(showNotes ? "hide"
+                         : "\(notices.count) note"
+                           + (notices.count == 1 ? "" : "s"))
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                }
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+            .buttonStyle(.plain)
+            .help(showNotes ? "Hide what the renderer said about this line"
+                  : "What the renderer said about this line")
         }
     }
 
@@ -365,6 +427,7 @@ private struct MarginLine: View {
             // The swatch, in the margin of the margin: a line that sets a
             // colour shows that colour, so "why is this grey?" is answered
             // without reading.
+            notesToggle
             if let c = Self.colour(of: line) {
                 Circle()
                     .fill(Color(red: Double(c.r), green: Double(c.g),

@@ -714,8 +714,31 @@ public enum RibbonShaders {
             // builds its own mesh.
             float luma = dot(lit, float3(0.2126, 0.7152, 0.0722));
             float3 toward = (luma > 0.5) ? float3(0.0) : float3(1.0);
-            lit = mix(lit, toward, 0.30);
-            lit = mix(lit, toward, rim * 0.70);
+            // **A NEON HALO, AS MOL\* DRAWS ONE.** Marc, 2026-11-25:
+            // *"Use neon halos for selected residues like Mol\* does"*.
+            //
+            // The achromatic lift stays and is reduced to a third of what
+            // it was: it is what keeps the cue visible to the ~8% of men
+            // with red-green CVD, and it is what keeps a selection legible
+            // on a pale cartoon on a white page — the case Marc reported as
+            // "selections still not working" the last time this changed.
+            // Hue is now the loud part and luminance is the reliable part,
+            // rather than luminance alone doing both jobs badly.
+            //
+            // ADDITIVE and unlit, so it glows rather than shades: a halo
+            // that took the three-point rig would go dark on the shadowed
+            // side of a helix, which is where a selection most needs to
+            // read. The same cyan the impostor halo uses, so a selected
+            // residue drawn as spheres and one drawn as cartoon are
+            // recognisably the same mark rather than two conventions.
+            //
+            // The exponent is 1.5 rather than 2: Mol\*'s highlight reaches
+            // further in from the silhouette than a specular rim does, and
+            // at 2 the glow was a hairline on a thin ribbon edge.
+            float glow = pow(1.0 - facing, 1.5);
+            lit = mix(lit, toward, 0.10);
+            lit = mix(lit, toward, rim * 0.25);
+            lit += float3(0.25, 0.85, 1.0) * glow * 1.35;
         }
         out.colour = float4(lit, 1.0);
         // **THE CARTOON IS PICKABLE NOW.** This wrote 0 — "not a pickable

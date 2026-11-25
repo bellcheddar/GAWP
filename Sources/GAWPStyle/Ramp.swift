@@ -187,6 +187,21 @@ public struct Legend: Sendable, Equatable {
     public let title: String
     public let entries: [Entry]
     public let note: String?
+    /// **Whether the figure needs this legend to be readable.**
+    ///
+    /// A B-factor ramp does: nobody can read 23 Å² off a colour without a
+    /// scale, and §4 rule ② says so outright — "a property-coloured figure
+    /// without a scale is uninterpretable". A rainbow down a chain does
+    /// not: blue to red along a backbone is the one ramp in structural
+    /// biology that needs no key, and the box saying so appeared over every
+    /// single-chain figure anyone opened.
+    ///
+    /// The VIEWPORT honours this and the EXPORT does not, because they have
+    /// different readers. The person at the viewport chose the ramp a
+    /// second ago and has the script line in the margin beside them; a
+    /// reader of a published figure has neither, and §7's provenance
+    /// promise is about them.
+    public var isSelfEvident: Bool = false
 
     public var text: String {
         ([title] + entries.map { "  \($0.colour.hex)  \($0.label)" }

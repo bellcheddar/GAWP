@@ -265,7 +265,20 @@ public enum ColourScheme {
                       // Said because it changes what the figure means: a
                       // spectrum run across a whole multimer would make two
                       // identical protomers different colours.
-                      note: "restarts at each chain")
+                      note: "restarts at each chain",
+                      // **NOT IN THE VIEWPORT.** Marc, 2026-11-25:
+                      // *"remove the position in chain box"*. A single-chain
+                      // structure loads with `colour the protein by
+                      // rainbow`, so this box appeared over every figure
+                      // anyone opened — three lines of chrome saying what a
+                      // blue-to-red ramp down a chain already says.
+                      //
+                      // It stays in the EXPORT, because the two have
+                      // different readers: the person at the viewport chose
+                      // the ramp a second ago and can see the script line
+                      // that set it, and a reader of a published figure has
+                      // neither.
+                      isSelfEvident: true)
     }
 
     /// Kyte–Doolittle hydropathy indices.

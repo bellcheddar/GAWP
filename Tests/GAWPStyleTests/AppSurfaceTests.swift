@@ -1414,12 +1414,34 @@ struct ViewportLoadTests {
         #expect(Shell.scaleBarLabel(10) == "10 Å")
     }
 
-    /// The bar must read the camera, not a constant.
-    @Test("the scale bar is wired to the camera")
+    /// **The bar must read the camera, AND READ IT AGAIN.**
+    ///
+    /// Checking the call alone was not enough, and that is the whole
+    /// lesson: the call was there, the arithmetic was right, and the bar
+    /// still stood still at whatever zoom the structure loaded at. `engine`
+    /// is a plain `@State` CLASS, so mutating `engine.camera` publishes
+    /// nothing and SwiftUI never re-evaluated the closure. Marc reported it
+    /// as *"the 10 Å marker should resize on zoom"* — which it had never
+    /// done, under a test asserting it was wired.
+    ///
+    /// So both halves are asserted: the camera is read, and it is read
+    /// inside a `TimelineView`, which is the only thing that makes a view
+    /// re-evaluate against an unobservable class. Matched without the
+    /// indentation this time, because a test that breaks when a line is
+    /// re-wrapped is measuring the formatting.
+    @Test("the scale bar is wired to the camera, and re-read as it changes")
     func scaleBarIsWired() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("pointsPerAngstrom(\n"
-                             + "                                engine.camera"),
+        guard let r = src.range(of: "ScaleBar(theme: theme,") else {
+            Issue.record("the scale bar is gone")
+            return
+        }
+        let placement = String(src[src.index(r.lowerBound, offsetBy: -1200)
+                                   ..< r.upperBound])
+        #expect(placement.contains("TimelineView(.animation)"),
+                "the scale bar is not inside a TimelineView, so it reads the camera once and never again — which is the fixed bar it replaced, arrived at from the other direction")
+        let after = String(src[r.upperBound...].prefix(300))
+        #expect(after.contains("engine.camera"),
                 "the scale bar is placed without a camera")
         #expect(!src.contains("var angstroms: Int = 10"),
                 "the scale bar still carries a hard-coded length")

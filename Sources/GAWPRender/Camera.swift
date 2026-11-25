@@ -171,9 +171,26 @@ public struct Camera: Sendable, Equatable {
     /// three-quarters of a turn.
     public static let radiansPerPoint: Float = 0.25 * .pi / 180
 
+    /// **THE MOLECULE FOLLOWS THE CURSOR, and for a year it did not.**
+    ///
+    /// Marc, 2026-11-25: *"rotations are backwards"*. He is right, and it is
+    /// measurable: with a camera looking down −Z at the origin, a 200 pt
+    /// drag to the right moved the front face from x = 0.50 to x = 0.29 on
+    /// screen, and a drag down moved it from y = 0.50 to y = 0.21. Both
+    /// axes. PyMOL, ChimeraX, Mol\* and Coot all do the opposite, which is
+    /// also what a hand expects: the face you are pushing goes where you
+    /// push it.
+    ///
+    /// The sign error is the one this kind of code invites. `orbit` rotates
+    /// the EYE, and an eye that swings right makes the molecule appear to
+    /// swing left — so the rotation applied to the camera is the INVERSE of
+    /// the one the user is asking for. Reasoning about it from the
+    /// quaternion algebra is what produced the wrong answer twice;
+    /// `OrbitDirectionTests` asserts it through the projection instead, in
+    /// terms of where a point lands on screen.
     public mutating func orbit(dx: Float, dy: Float) {
-        let yaw = simd_quatf(angle: dx, axis: SIMD3(0, 1, 0))
-        let pitch = simd_quatf(angle: dy, axis: simd_normalize(right))
+        let yaw = simd_quatf(angle: -dx, axis: SIMD3(0, 1, 0))
+        let pitch = simd_quatf(angle: -dy, axis: simd_normalize(right))
         orientation = simd_normalize(pitch * yaw * orientation)
     }
 
@@ -338,7 +355,15 @@ public struct Camera: Sendable, Equatable {
     public mutating func turn(byDegrees angle: Float, about axis: SIMD3<Float>) {
         let length = simd_length(axis)
         guard length > 1e-6, angle.isFinite else { return }
-        let q = simd_quatf(angle: angle * .pi / 180, axis: axis / length)
+        // **THE OBJECT TURNS, NOT THE EYE**, by the right-hand rule about
+        // the named axis — so `turn the view 90 degrees about y` carries the
+        // front face to the right, which is the same direction a rightward
+        // drag carries it and the direction the sentence reads as. Rotating
+        // the object by R means rotating the camera by R⁻¹, which is the
+        // negated angle. Same sign error as `orbit` had, and it had to be
+        // fixed in both or the drag's own sentence would have replayed the
+        // drag backwards.
+        let q = simd_quatf(angle: -angle * .pi / 180, axis: axis / length)
         orientation = simd_normalize(q * orientation)
     }
 
@@ -423,7 +448,13 @@ public struct Camera: Sendable, Equatable {
     /// English than either.
     public static func rotation(from base: simd_quatf, to now: simd_quatf)
         -> (degrees: Float, axis: SIMD3<Float>)? {
-        let q = simd_normalize(now * base.inverse)
+        // **THE ROTATION `turn` WOULD NEED, not the one between the two
+        // orientations.** `turn` applies the inverse of what it is given,
+        // because it turns the object and the camera holds the eye — so the
+        // sentence has to carry that inverse, or a drag replays backwards.
+        // `base * now⁻¹` and not `now * base⁻¹` for exactly that reason, and
+        // `CameraSentenceTests` is what would catch it being the other way.
+        let q = simd_normalize(base * now.inverse)
         // `simd_quatf.angle` is 2·acos(w) and loses sign near the identity,
         // so the axis is taken from the vector part and the sign handled here.
         let w = min(max(q.real, -1), 1)

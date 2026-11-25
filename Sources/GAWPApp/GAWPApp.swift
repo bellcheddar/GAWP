@@ -244,6 +244,21 @@ struct GAWPApp: App {
     /// EMPTY would be advertising the wrong thing. Nil in every normal run,
     /// and read only where the live script would otherwise be.
     @MainActor static var snapshotScript: [String]?
+    /// **THE STRUCTURE AND SCENE A SNAPSHOT SHOULD SHOW.**
+    ///
+    /// Without these a screenshot is a shell with no structure: no sequence
+    /// panel, no state header, no sites row — and those are exactly the
+    /// surfaces Marc reviews from screenshots. Every chrome shot taken
+    /// during this project has shown the figure and the margin and nothing
+    /// else, so the panel under the figure has never once been looked at in
+    /// an image, which is how a ruler that selected the wrong residue
+    /// survived.
+    ///
+    /// The shell's `@State` properties take their INITIAL values from
+    /// these, because a snapshot runs through `ImageRenderer` and
+    /// `onAppear` never fires — so there is no load path to set them later.
+    @MainActor static var snapshotStructure: Structure?
+    @MainActor static var snapshotScene: JournalledScene?
 
     /// True while `ImageRenderer` is rasterising the shell.
     ///
@@ -307,6 +322,40 @@ struct GAWPApp: App {
                         .utf8))
             }
         }
+        // **AND THE STRUCTURE THE SCRIPT LOADS**, so a screenshot shows
+        // the sequence panel, the state header and the sites row rather
+        // than a shell with a picture in it. See `snapshotStructure`.
+        //
+        // The scene is built by APPLYING the script through the real
+        // `SceneState`, not by setting state by hand: a screenshot of a
+        // hand-set state is a screenshot of something the app cannot
+        // produce, which is worse than no screenshot.
+        if let lines = GAWPApp.snapshotScript {
+            var built = JournalledScene()
+            for line in lines {
+                guard let st = try? Canon.parse(line) else { continue }
+                if st.verb == .load, let object = st.object,
+                   GAWPApp.snapshotStructure == nil {
+                    let path = object.text
+                        .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+                    GAWPApp.snapshotStructure =
+                        try? StructureFile.read(
+                            contentsOf: URL(fileURLWithPath: path))
+                }
+                built.apply(st)
+            }
+            // The load defaults too, or the panel shows a structure with no
+            // style on it — which is not what opening a file looks like.
+            if let st = GAWPApp.snapshotStructure {
+                for line in Defaults.scriptLines(
+                    chainCount: LoadDefaults.polymerChainCount(st),
+                    isPredicted: LoadDefaults.looksPredicted(st),
+                    subject: LoadDefaults.polymerSubject(st)) {
+                    if let parsed = try? Canon.parse(line) { built.apply(parsed) }
+                }
+            }
+            GAWPApp.snapshotScene = built
+        }
         let scheme: ColorScheme =
             args.count > i + 2 && args[i + 2] == "light" ? .light : .dark
         // AN OPTIONAL `WxH`, IN POINTS, because the store will not take the
@@ -336,6 +385,25 @@ struct GAWPApp: App {
             // grey" beside a figure coloured by rainbow. A screenshot whose
             // words contradict its picture is worse than one with no words.
             GAWPApp.snapshotScript = Self.storeShotScript
+            // And the PANEL's structure, which must be the one the figure
+            // was rendered from — `storeFigure` reads 1ubq, so a panel
+            // showing the `--script` structure would put one chain's
+            // sequence under another's picture.
+            GAWPApp.snapshotStructure = try? StructureFile.read(
+                contentsOf: URL(fileURLWithPath: "fixtures/cif/1ubq.cif"))
+            if let st = GAWPApp.snapshotStructure {
+                var built = JournalledScene()
+                for line in Self.storeShotScript {
+                    if let parsed = try? Canon.parse(line) { built.apply(parsed) }
+                }
+                for line in Defaults.scriptLines(
+                    chainCount: LoadDefaults.polymerChainCount(st),
+                    isPredicted: LoadDefaults.looksPredicted(st),
+                    subject: LoadDefaults.polymerSubject(st)) {
+                    if let parsed = try? Canon.parse(line) { built.apply(parsed) }
+                }
+                GAWPApp.snapshotScene = built
+            }
             // THE FIGURE FIRST, because the chrome render reads the static.
             // A failure here is reported and NOT papered over: a store
             // screenshot with a placeholder in it is exactly what this flag
@@ -813,6 +881,38 @@ struct ShellView: View {
     /// ribbon are all views OF it — keeping separate copies is how they end up
     /// disagreeing about what is on screen.
     @State private var structure: Structure?
+
+    /// **WHAT A SNAPSHOT SHOWS, when the live state has not been filled in.**
+    ///
+    /// A `--screenshot` render goes through `ImageRenderer`, so `onAppear`
+    /// never fires and nothing ever loads: every chrome shot this project
+    /// has taken showed a shell with a figure pasted into it and no sequence
+    /// panel, no state header and no sites row. Those are the surfaces being
+    /// reviewed from screenshots, and none of them had ever appeared in one
+    /// — which is how a ruler that selected the wrong residue survived.
+    ///
+    /// Read at BODY time rather than as a `@State` default, which is what I
+    /// tried first and what did not work: the window group constructs a
+    /// `ShellView` before `applicationDidFinishLaunching` sets the statics,
+    /// so the default had already been captured as nil. A computed fallback
+    /// has no ordering to get wrong.
+    ///
+    /// The live value always wins, so this is invisible in the running app.
+    private var shownStructure: Structure? {
+        structure ?? (GAWPApp.isRenderingSnapshot
+                      ? GAWPApp.snapshotStructure : nil)
+    }
+    private var shownRibbon: AnnotationRibbon? {
+        if let ribbon { return ribbon }
+        guard GAWPApp.isRenderingSnapshot,
+              let s = GAWPApp.snapshotStructure else { return nil }
+        return Self.ribbon(for: s)
+    }
+    private var shownScene: SceneState {
+        if !scene.scene.script.isEmpty { return scene.scene }
+        return GAWPApp.isRenderingSnapshot
+            ? (GAWPApp.snapshotScene?.scene ?? scene.scene) : scene.scene
+    }
     /// `--open <accession>` loads a structure at launch.
     ///
     /// Added to make the viewport VERIFIABLE: `ImageRenderer` cannot capture a
@@ -1727,7 +1827,8 @@ struct ShellView: View {
     /// `canvasFurniture`.
     @ViewBuilder private var bottomStripContent: some View {
                 VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-                    if let ribbon, workspace == .canvas, sequenceVisible {
+                    if let ribbon = shownRibbon, workspace == .canvas,
+                       sequenceVisible {
                         VStack(spacing: 0) {
                         RibbonView(ribbon: ribbon, theme: theme,
                                    colouring: requests.sequenceColouring,
@@ -1767,7 +1868,32 @@ struct ShellView: View {
                                         }
                                     }
                             })
-                        searchField
+                        // **THE COLOURING TOGGLE, ON THE PANEL.** Marc,
+                        // 2026-11-25: *"add toggle to sequence so it can
+                        // show chemistry (default on load), and current
+                        // coloring"*.
+                        //
+                        // It existed, on the View menu, where nobody looking
+                        // at the sequence row would think to look for it —
+                        // the same gap as every other thing this project has
+                        // built and not wired: reachable, and reachable from
+                        // the wrong place. It belongs beside the row it
+                        // changes.
+                        //
+                        // STILL CHROME, so it still writes no sentence: the
+                        // exported figure and the reloaded session are
+                        // identical either way, which is the test §1 applies
+                        // to everything that is not a statement.
+                        sequenceColouringToggle
+                        // **THE FIND BOX IS NOT HERE ANY MORE.** Marc,
+                        // 2026-11-25: *"move the find box to the left of
+                        // the 'ask…' panel and make it the same style as
+                        // the ask box"*. It sat under the tracks, which
+                        // made the panel two things — a reading surface
+                        // and an input — and put the only other text
+                        // field in the window as far from the command bar
+                        // as the panel is tall. Both fields are inputs;
+                        // they belong on the same row.
                         }
                             .background(swiftUIColour(theme.chromeGround)
                                             .opacity(0.92))
@@ -1786,17 +1912,30 @@ struct ShellView: View {
                     // Glass, which is the one place Fable asks for it:
                     // "GlassEffectContainer with .glassEffect for the
                     // command capsule and selection popover only".
-                    CommandBar(utterance: $utterance, cards: cards,
-                               pending: pending,
-                               workspace: workspace, theme: theme,
-                               focused: $commandFocused,
-                               onCompile: submitLine)
-                        .frame(minWidth: CGFloat(Shell.capsuleMinWidth),
-                               maxWidth: CGFloat(Shell.capsuleMaxWidth))
-                        .glassSurface(
-                            theme,
-                            radius: CGFloat(Shell.capsuleCornerRadius),
-                            opacity: 0.92)
+                    HStack(alignment: .center,
+                           spacing: CGFloat(IconMetrics.gridUnit)) {
+                        // **FIND, TO THE LEFT OF ASK, IN THE SAME SKIN.**
+                        // Marc's item 6 of 2026-11-25. One capsule each,
+                        // the same radius and the same glass, so the two
+                        // read as the pair of inputs they are.
+                        searchField
+                            .frame(width: CGFloat(Shell.capsuleMinWidth) / 2)
+                            .glassSurface(
+                                theme,
+                                radius: CGFloat(Shell.capsuleCornerRadius),
+                                opacity: 0.92)
+                        CommandBar(utterance: $utterance, cards: cards,
+                                   pending: pending,
+                                   workspace: workspace, theme: theme,
+                                   focused: $commandFocused,
+                                   onCompile: submitLine)
+                            .frame(minWidth: CGFloat(Shell.capsuleMinWidth),
+                                   maxWidth: CGFloat(Shell.capsuleMaxWidth))
+                            .glassSurface(
+                                theme,
+                                radius: CGFloat(Shell.capsuleCornerRadius),
+                                opacity: 0.92)
+                    }
                         // Typing is what asks for completions. Not
                         // `onChange` of the compiled echo: the list has
                         // to keep up with the characters, and compiling
@@ -2694,6 +2833,35 @@ struct ShellView: View {
     /// have typed rather than as "the search result". When the matches
     /// cannot be said as one phrase they are outlined and Return does
     /// nothing: an outline is an observation, a selection is a claim.
+    /// The sequence row's colouring, as two words you can click.
+    ///
+    /// A segmented picker rather than a switch, because the two answers are
+    /// not on and off: they are two different questions the row can answer,
+    /// and a switch labelled "chemistry" would imply the other state has no
+    /// name.
+    @ViewBuilder private var sequenceColouringToggle: some View {
+        if !GAWPApp.isRenderingSnapshot {
+            HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                Spacer(minLength: 0)
+                Picker("", selection: Binding(
+                    get: { requests.sequenceColouring },
+                    set: { requests.sequenceColouring = $0 })) {
+                    ForEach(SequenceColouring.allCases, id: \.self) { c in
+                        Text(c.label).tag(c)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: CGFloat(IconMetrics.gridUnit * 28))
+                .help("What the sequence row's colours mean: residue "
+                      + "chemistry, or the colours the figure itself is "
+                      + "using. Neither changes the figure.")
+            }
+            .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 2)
+            .padding(.bottom, CGFloat(IconMetrics.gridUnit) / 2)
+        }
+    }
+
     @ViewBuilder private var searchField: some View {
         // **NOT IN A SNAPSHOT.** A `TextField` is an `NSViewRepresentable`
         // and cannot be rasterised: it came out as SwiftUI's yellow
@@ -2782,8 +2950,8 @@ struct ShellView: View {
     /// neither of which had grown. A `switch` of views is one
     /// expression to the compiler however it reads to a person.
     @ViewBuilder private var canvasView: some View {
-        CanvasWorkspace(structure: structure,
-                        sceneState: scene.scene,
+        CanvasWorkspace(structure: shownStructure,
+                        sceneState: shownScene,
                         // **THE MEASUREMENTS, TO DRAW.**
                         // Open item 8: these produced a
                         // number and a frozen binding and
@@ -2871,9 +3039,9 @@ struct ShellView: View {
             // because a stored summary is a second copy of the truth and
             // disagrees the first time something changes without going
             // through it.
-            state: MarginState.rows(of: scene.scene),
+            state: MarginState.rows(of: shownScene),
             filter: marginFilter,
-            subjects: MarginState.subjects(in: scene.scene.script),
+            subjects: MarginState.subjects(in: shownScene.script),
             onFilter: { marginFilter = $0 })
     }
 
@@ -4607,8 +4775,20 @@ struct CommandBar: View {
             }
         }
             .padding(CGFloat(IconMetrics.gridUnit))
-            .glassSurface(theme)
-            .padding(CGFloat(IconMetrics.gridUnit * 2))
+            // **ONE GLASS SURFACE, NOT TWO.**
+            //
+            // Marc, 2026-11-25: *"remove the outer beveled border from the
+            // 'ask…' box"*. There were two. This view wrapped itself in
+            // `.glassSurface(theme)` — radius 0, so a SQUARE pane — and the
+            // call site wrapped the result again at the capsule's radius.
+            // Liquid Glass draws a bevelled rim on every surface, so the
+            // capsule carried two of them, one of which was the wrong shape.
+            //
+            // The caller's is the one that survives, because it is the one
+            // that knows the capsule's radius and its width constraints. The
+            // padding stays: it is the gap between the text and the rim, and
+            // it was doing that job before the glass went under it.
+            .padding(CGFloat(IconMetrics.gridUnit))
             // **THE CAPSULE OWNS THE SURFACE NOW.** This ended with
             // `.frame(maxWidth: .infinity)` and an opaque square
             // background, which painted a rectangle over the glass the
@@ -6742,9 +6922,28 @@ struct CanvasWorkspace: View {
             // overlap that started this whole pass, in the other direction.
             .overlay(alignment: .bottomTrailing) {
                 GeometryReader { geo in
-                    ScaleBar(theme: theme,
-                             pointsPerAngstrom: Self.pointsPerAngstrom(
-                                engine.camera, height: geo.size.height))
+                    // **INSIDE A `TimelineView`, OR IT NEVER UPDATES.**
+                    //
+                    // Marc, 2026-11-25: *"the 10 Å marker should resize on
+                    // zoom, so it matches the structure"*. `Shell.scaleBar`
+                    // has computed the length from the camera since the day
+                    // the fixed `10 Å` was removed, and the arithmetic is
+                    // right — but `engine` is a plain `@State` CLASS, so
+                    // mutating `engine.camera` publishes nothing and SwiftUI
+                    // never re-evaluated this closure. The bar was computed
+                    // once, at whatever zoom the structure loaded at, and
+                    // then stood still.
+                    //
+                    // Which is the same dishonest bar as before, arrived at
+                    // from the other direction: correct code, read once. The
+                    // label overlay a few lines below has always been
+                    // wrapped this way for exactly this reason, and the
+                    // scale bar was not.
+                    TimelineView(.animation) { _ in
+                        ScaleBar(theme: theme,
+                                 pointsPerAngstrom: Self.pointsPerAngstrom(
+                                    engine.camera, height: geo.size.height))
+                    }
                 }
                 .padding(.bottom, bottomInset)
             }
@@ -6763,7 +6962,8 @@ struct CanvasWorkspace: View {
             // figure puts it in — and with the chip gone it has that corner
             // to itself.
             .overlay(alignment: .bottomLeading) {
-                if let legend = engine.legend, !legend.entries.isEmpty {
+                if let legend = engine.legend, !legend.entries.isEmpty,
+                   !legend.isSelfEvident {
                     ViewportLegendOverlay(legend: legend, theme: theme)
                         .padding(.bottom, bottomInset)
                 }
@@ -7315,73 +7515,69 @@ struct RibbonView: View {
     /// obviously broken.
     @State private var rowWidth: CGFloat = 0
 
-    /// Which sequence column a point falls in.
-    private func column(at point: CGPoint, width: CGFloat) -> Int? {
-        guard width > 0, ribbon.columns.count > 0 else { return nil }
-        let fraction = max(0, min(point.x / width, 0.999))
-        // **WITHIN THE WINDOW, THEN BACK TO AN ABSOLUTE COLUMN.** Mapping
-        // the pointer against the whole chain while the panel shows a
-        // window would select a residue the user cannot see — and the
-        // further from the start of the window, the further wrong.
-        let shown = window.map { $0.range }
-            ?? 0...max(0, ribbon.columns.count - 1)
-        let inWindow = Int(fraction * CGFloat(shown.count))
-        return min(ribbon.columns.count - 1, shown.lowerBound + inWindow)
+    /// The columns the panel is showing, which is what the rows draw and
+    /// what a click is resolved against. Same expression as the row's own,
+    /// because they have to be the same range or the panel hit tests a
+    /// window the rows did not draw.
+    private var shown: ClosedRange<Int> {
+        window.map { $0.range } ?? 0...max(0, ribbon.columns.count - 1)
     }
 
-    /// **THE MINIMAP**, Fable step 4, and only when there is something to
-    /// map: a view of the whole chain under a panel showing the whole
-    /// chain is furniture claiming to be information.
+    /// Which sequence column a point falls in.
     ///
-    /// The whole chain as one thin strip, with the window outlined on it.
-    /// Clicking or dragging moves the window there, which is the only way
-    /// to cross 350 residues without hunting.
-    @ViewBuilder private var minimap: some View {
-        if let win = window, !win.isWholeChain {
-            Canvas { context, size in
-                let ink = swiftUIColour(theme.secondaryText)
-                // The chain, as the sequence row's own colours, so the map
-                // and the panel are recognisably the same chain.
-                let w = size.width / CGFloat(max(1, ribbon.columns.count))
-                for (i, c) in ribbon.columns.enumerated() {
-                    let k = ResidueColouring.colour(
-                        ResidueColouring.chemistry(ofOneLetter: c.oneLetter))
-                    context.fill(
-                        Path(CGRect(x: CGFloat(i) * w, y: 0,
-                                    width: max(w, 0.5), height: size.height)),
-                        with: .color(Color(red: Double(k.r),
-                                           green: Double(k.g),
-                                           blue: Double(k.b)).opacity(0.55)))
-                }
-                let f = win.mapFraction
-                let rect = CGRect(x: f.start * size.width, y: 0.5,
-                                  width: max(2, f.width * size.width),
-                                  height: size.height - 1)
-                context.stroke(Path(rect), with: .color(ink), lineWidth: 1.5)
-            }
-            .frame(height: CGFloat(IconMetrics.gridUnit) * 1.5)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { v in
-                        onScrub(max(0, min(1, v.location.x / mapWidth)))
-                    })
-            .background(GeometryReader { g in
-                Color.clear.onAppear { mapWidth = g.size.width }
-                    .onChange(of: g.size.width) { _, x in mapWidth = x }
-            })
-        }
+    /// Through `SequenceRowGeometry`, which is also what draws the cells, the
+    /// glyphs and the ruler. Four copies of this mapping is how clicking
+    /// residue 50 came to select residue 81.
+    private func column(at point: CGPoint, width: CGFloat) -> Int? {
+        SequenceRowGeometry.column(atX: point.x, shown: shown,
+                              columns: ribbon.columns.count, width: width)
     }
+
+    /// **THE MINIMAP IS GONE.** Marc, 2026-11-25: *"remove colored border
+    /// above the ruler panel"*.
+    ///
+    /// It was a thin strip of the whole chain in residue colours, drawn
+    /// above the ruler with the window outlined on it — which from outside
+    /// reads as exactly what he called it: a coloured border over the
+    /// panel. It appeared only on a chain long enough to be windowed, which
+    /// is why it is absent from every screenshot of ubiquitin and present
+    /// on the 350-residue receptor he was looking at.
+    ///
+    /// **WHAT GOES WITH IT, STATED RATHER THAN DISCOVERED LATER:** it was
+    /// the only way to move the window along a long chain by pointing. The
+    /// window still follows the selection and still follows a search hit —
+    /// `⌥⌘F`, then Return — so a long chain is still navigable by NAME,
+    /// which is how anyone looking for a particular residue would do it
+    /// anyway. If scrubbing is wanted back, a neutral track with no chain
+    /// colours in it would answer the instruction and keep the gesture.
+    ///
+    /// `onScrub` is kept and still called by nothing in this view, because
+    /// the shell owns it and it is how the window would be re-wired.
 
     /// The minimap's measured width, so a drag can be turned into a
     /// fraction of the CHAIN rather than of whatever the gesture reports.
     @State private var mapWidth: CGFloat = 1
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-            minimap
-            ForEach(tracks, id: \.self) { track in
-                HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+    /// The row's tooltip, from the track's own text.
+    ///
+    /// A thin pass-through so the view never has to know that `confidence`
+    /// needs the kind and the others do not.
+    static func tooltip(for track: RibbonTrack,
+                        ribbon: AnnotationRibbon) -> String {
+        track.tooltip(confidence: ribbon.confidenceKind)
+    }
+
+    /// **ONE TRACK'S LABEL AND BAND, lifted out of the body.**
+    ///
+    /// Not a style choice: adding the `.help` for item 9 tipped this view's
+    /// body over the type-checker's budget — *"unable to type-check this
+    /// expression in reasonable time"*, reported against a line inside the
+    /// gesture that had not changed. The third view in this file to hit
+    /// that wall, and the fix is the same each time: a `@ViewBuilder`
+    /// method is a separate expression however it reads to a person.
+    @ViewBuilder private func trackRow(_ track: RibbonTrack) -> some View {
+        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+
                     // **THE ROW NAMES THE QUANTITY, NOT THE CONCEPT.**
                     // "confidence" on a band of colour told a reader
                     // nothing; "B-factor low = ordered" tells them what
@@ -7402,17 +7598,22 @@ struct RibbonView: View {
                             .font(.system(
                                 size: CGFloat(TypeScale.size(.caption))))
                             .foregroundStyle(swiftUIColour(theme.secondaryText))
-                        if track == .confidence {
-                            Text(ribbon.confidenceKind.goodEnd)
-                                .font(.system(
-                                    size: CGFloat(TypeScale.size(.caption)) - 2))
-                                .foregroundStyle(
-                                    swiftUIColour(theme.secondaryText)
-                                        .opacity(0.7))
-                        }
+                        // **`low = ordered` IS A TOOLTIP NOW, NOT A
+                        // SUBTITLE.** Marc, 2026-11-25: *"remove 'low =
+                        // ordered'"*. It is true and it is worth knowing
+                        // once; a permanent second line under one row of
+                        // six is a caption competing with the data it
+                        // explains. It moved into the row's `.help`, which
+                        // is also what item 9 asked for.
                     }
                     .frame(width: CGFloat(IconMetrics.gridUnit * 10),
                            alignment: .leading)
+                    // **ITEM 9: EVERY ROW SAYS WHAT IT IS.** Six rows of
+                    // coloured band with a one-word label each, and the
+                    // words are the jargon — "sites", "secondary",
+                    // "confidence". A reader who does not already know what
+                    // a row holds has nowhere to find out.
+                    .help(Self.tooltip(for: track, ribbon: ribbon))
                     TrackRow(ribbon: ribbon, track: track, theme: theme,
                              hovered: hovered, selected: selected,
                              outlined: outlined, window: window)
@@ -7451,7 +7652,13 @@ struct RibbonView: View {
                                         to: max(start, c))))
                                 }
                         )
-                }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            ForEach(tracks, id: \.self) { track in
+                trackRow(track)
             }
         }
         .padding(CGFloat(IconMetrics.gridUnit))
@@ -7486,7 +7693,8 @@ struct TrackRow: View {
                 // A tick at every fifth, with no label, so the eye can count
                 // between the numbers.
                 if n % max(step / 2, 1) == 0, w >= 4 {
-                    let x = CGFloat(i) * w + w / 2
+                    let x = SequenceRowGeometry.centreX(
+                        ofColumn: i, shown: shown, width: size.width)
                     context.stroke(
                         Path { $0.move(to: CGPoint(x: x, y: size.height - 3))
                                $0.addLine(to: CGPoint(x: x, y: size.height)) },
@@ -7494,7 +7702,11 @@ struct TrackRow: View {
                 }
                 continue
             }
-            let x = CGFloat(i) * w + w / 2
+            // Window-relative, like the glyphs and the hit test. See the
+            // note on the colour band: this line is why clicking residue 50
+            // selected residue 81.
+            let x = SequenceRowGeometry.centreX(ofColumn: i, shown: shown,
+                                           width: size.width)
             context.draw(
                 Text("\(n)")
                     .font(.system(size: CGFloat(TypeScale.size(.caption)),
@@ -7526,7 +7738,8 @@ struct TrackRow: View {
             // **RELATIVE TO THE WINDOW'S FIRST COLUMN.** Using the
             // absolute index would draw a windowed panel off the right of
             // its own row, which is the obvious way to get this wrong.
-            let x = CGFloat(i - shown.lowerBound) * w + w / 2
+            let x = SequenceRowGeometry.centreX(ofColumn: i, shown: shown,
+                                           width: size.width)
             let cellRGB = cellRGBFor(column)
             switch track {
             case .sequence:
@@ -7613,12 +7826,30 @@ struct TrackRow: View {
             // whole chain would keep the cells at their unreadable size
             // and draw only the window's share of the row, which looks
             // exactly like a panel that has lost most of its data.
-            let w = size.width / CGFloat(max(1, shown.count))
-            for (i, column) in ribbon.columns.enumerated() {
-                let rect = CGRect(x: CGFloat(i) * w, y: 0,
-                                  width: max(w, 0.5), height: size.height)
+            let w = SequenceRowGeometry.cellWidth(shown: shown, width: size.width)
+            // **RELATIVE TO THE WINDOW'S FIRST COLUMN, AND ONLY THE
+            // WINDOW'S COLUMNS.**
+            //
+            // This was `ribbon.columns.enumerated()` at `CGFloat(i) * w`:
+            // every column in the chain, drawn at its ABSOLUTE position,
+            // while `drawGlyphs` drew window-relative and `column(at:)` hit
+            // tested window-relative. Marc found it from the outside —
+            // *"in the ruler i clicked on residue 50 and residue 81 is
+            // selected"* — and the arithmetic says it exactly: the window
+            // began at column 31, so the band and the ruler put residue 50
+            // where the hit test reads 31 + 50.
+            //
+            // Three drawing paths and one hit test over one geometry, and
+            // the one with the comment explaining the correction was the
+            // one that had it. `shown` is now the loop, so a column outside
+            // the window cannot be drawn at all.
+            for i in shown where i >= 0 && i < ribbon.columns.count {
+                let rect = CGRect(
+                    x: SequenceRowGeometry.leadingX(ofColumn: i, shown: shown,
+                                               width: size.width),
+                    y: 0, width: max(w, 0.5), height: size.height)
                 context.fill(Path(rect),
-                             with: .color(colour(for: column)))
+                             with: .color(colour(for: ribbon.columns[i])))
             }
             // **THE SEQUENCE, AS LETTERS.** Marc: "these panels need
             // fleshing out with more annotation and actual sequences with

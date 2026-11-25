@@ -88,7 +88,14 @@ struct ChromeToggleTests {
         let src = try Self.app()
         #expect(src.contains("workspace == .canvas, scriptVisible"),
                 "the script column does not obey focus mode")
-        #expect(src.contains("workspace == .canvas, sequenceVisible"),
+        // **MATCHED ON COLLAPSED WHITESPACE.** The condition was re-wrapped
+        // when the colouring toggle went into the panel, and this failed —
+        // on the wrap, not on the claim. A fixed-indentation needle
+        // measures the formatting, which is a trap this suite has fallen
+        // into more than once.
+        let flat = src.split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        #expect(flat.contains("workspace == .canvas, sequenceVisible"),
                 "the sequence panel does not obey focus mode")
         #expect(src.contains("if contextBarVisible {"),
                 "the context bar does not obey focus mode")
