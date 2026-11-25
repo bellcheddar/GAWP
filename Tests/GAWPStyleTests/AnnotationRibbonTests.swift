@@ -280,3 +280,104 @@ struct MarginAnnotationTests {
                 "a row with no phrase would render as a dead control")
     }
 }
+
+/// **THE WHOLE-CHAIN ROW**, which was removed and put back the same day.
+///
+/// It went out on 2026-11-25 as *"colored border above the ruler panel"* —
+/// an unlabelled coloured strip above the ruler, present on a long chain and
+/// absent on a short one, with nothing saying what it was. Marc had it back
+/// within the hour, *"thicker, labelled and more annotated … underneath all
+/// the other ruler items"*.
+///
+/// The tests are about the SECOND half of that instruction. A row that is
+/// back but draws only what the old strip drew would satisfy nobody and
+/// would look identical to a reader of the source, so each annotation he
+/// asked for is asserted to be drawn rather than merely described in a
+/// comment above the function. This project's commonest defect is a feature
+/// that exists in prose.
+@Suite("the whole-chain row is drawn, labelled and annotated")
+struct ChainOverviewTests {
+
+    static func app() throws -> String {
+        try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+    }
+
+    @Test("it is a row under the tracks, not a strip above them")
+    func underneath() throws {
+        let src = try Self.app()
+        guard let tracks = src.range(of: "ForEach(tracks, id: \\.self) { track in"),
+              let overview = src.range(of: "chainOverview\n") else {
+            Issue.record("the whole-chain row is gone")
+            return
+        }
+        #expect(tracks.lowerBound < overview.lowerBound,
+                "the whole-chain row is drawn before the tracks again; Marc asked for it underneath them")
+    }
+
+    @Test("it is labelled, counted and explained")
+    func labelled() throws {
+        let src = try Self.app()
+        #expect(src.contains("Text(\"whole chain\")"),
+                "the row has no label, which is what made it read as a border")
+        #expect(src.contains("\\(ribbon.columns.count) residues"),
+                "the row does not say how long the chain is")
+        guard let r = src.range(of: "Text(\"whole chain\")") else { return }
+        let block = String(src[r.lowerBound...].prefix(1400))
+        #expect(block.contains(".help("),
+                "the row has no tooltip")
+    }
+
+    /// Each of the five things it draws, by the call that draws it. A
+    /// comment claiming a site tick is not a site tick.
+    @Test("it draws the chain, the sites, the selection, the numbers and the window")
+    func drawsEverything() throws {
+        let src = try Self.app()
+        guard let r = src.range(of: "static func drawChainOverview") else {
+            Issue.record("the drawing is gone")
+            return
+        }
+        let body = String(src[r.lowerBound...].prefix(4500))
+        for (needle, what) in [
+            ("c.secondary", "secondary structure as the band"),
+            ("!c.isObserved", "gaps where the file places no coordinates"),
+            ("c.site != nil", "a tick for every site in the chain"),
+            ("for i in selected", "a mark for the selection"),
+            ("c.authorNumber", "author numbers along the bottom"),
+            ("window.mapFraction", "the window outlined on it"),
+        ] {
+            #expect(body.contains(needle), "the row no longer draws \(what)")
+        }
+    }
+
+    /// **AND THE PANEL GIVES IT ROOM.** The row's own `frame(height:)` was
+    /// honoured in the layout and squeezed in the draw, because the panel
+    /// was pinned at ten grid units and six rows already filled it — so the
+    /// residue numbers were clipped off the bottom of a band 14 pt tall
+    /// instead of 32. Found by rendering it and looking at it, which is the
+    /// only thing that shows a row being compressed rather than absent.
+    @Test("the panel is taller when there is a whole-chain row, and only then")
+    func panelHasRoom() throws {
+        let src = try Self.app()
+        // Whitespace collapsed: a needle carrying the indentation measures
+        // the formatting, which this suite has been caught doing before.
+        let flat = src.split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        #expect(flat.contains("!$0.isWholeChain } == true ? 14 : 10"),
+                "the panel's height no longer depends on whether a whole-chain row is drawn; either the row is squeezed or a chain that fits is paying 32 pt of viewport for a row that is not there")
+    }
+
+    /// It appears only on a chain the panel has to window. A map of the
+    /// whole chain under a panel already showing the whole chain says
+    /// nothing the rows above do not.
+    @Test("it appears only when the panel is windowed")
+    func onlyWhenWindowed() throws {
+        let src = try Self.app()
+        guard let r = src.range(of: "private var chainOverview: some View {") else {
+            Issue.record("the whole-chain row is gone")
+            return
+        }
+        let head = String(src[r.upperBound...].prefix(120))
+        #expect(head.contains("!win.isWholeChain"),
+                "the row is drawn for a chain that fits, where it repeats the rows above it")
+    }
+}

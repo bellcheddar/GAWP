@@ -385,10 +385,9 @@ struct GAWPApp: App {
             // grey" beside a figure coloured by rainbow. A screenshot whose
             // words contradict its picture is worse than one with no words.
             GAWPApp.snapshotScript = Self.storeShotScript
-            // And the PANEL's structure, which must be the one the figure
-            // was rendered from — `storeFigure` reads 1ubq, so a panel
-            // showing the `--script` structure would put one chain's
-            // sequence under another's picture.
+            // The PANEL's structure must be the one the FIGURE was rendered
+            // from, or the image puts one chain's sequence under another's
+            // picture.
             GAWPApp.snapshotStructure = try? StructureFile.read(
                 contentsOf: URL(fileURLWithPath: "fixtures/cif/1ubq.cif"))
             if let st = GAWPApp.snapshotStructure {
@@ -1842,8 +1841,23 @@ struct ShellView: View {
                                            on: seqWindow?.column(
                                                atFraction: f) ?? 0)
                                    })
-                            .frame(height:
-                                    CGFloat(IconMetrics.gridUnit * 10))
+                            // **THE PANEL IS TALLER FOR THE WHOLE-CHAIN
+                            // ROW.** It was pinned at 10 grid units, which
+                            // six rows and a label column already filled —
+                            // so the new row's `frame(height:)` was
+                            // honoured in the layout and squeezed in the
+                            // draw, and its residue numbers were clipped
+                            // off the bottom of a band 14 pt tall instead
+                            // of 32. Measured by rendering it and looking,
+                            // which is the only thing that shows a row
+                            // being compressed rather than absent.
+                            // ONLY WHEN THERE IS A WHOLE-CHAIN ROW. A
+                            // chain that fits has none, and taking 32 pt
+                            // of viewport for a row that is not drawn is
+                            // the kind of furniture §2 refuses.
+                            .frame(height: CGFloat(IconMetrics.gridUnit)
+                                   * (seqWindow.map { !$0.isWholeChain }
+                                      == true ? 14 : 10))
                             // **THE WINDOW IS ESTABLISHED FROM A REAL
                             // WIDTH**, not guessed: how many residues read
                             // at a readable size is a question about the
@@ -7533,26 +7547,179 @@ struct RibbonView: View {
                               columns: ribbon.columns.count, width: width)
     }
 
-    /// **THE MINIMAP IS GONE.** Marc, 2026-11-25: *"remove colored border
-    /// above the ruler panel"*.
+    /// **THE WHOLE CHAIN, AS THE LAST ROW.**
     ///
-    /// It was a thin strip of the whole chain in residue colours, drawn
-    /// above the ruler with the window outlined on it — which from outside
-    /// reads as exactly what he called it: a coloured border over the
-    /// panel. It appeared only on a chain long enough to be windowed, which
-    /// is why it is absent from every screenshot of ubiquitin and present
-    /// on the 350-residue receptor he was looking at.
+    /// It was a thin strip of residue colours ABOVE the ruler with the
+    /// window outlined on it, and Marc had it out on 2026-11-25 — *"remove
+    /// colored border above the ruler panel"* — because that is what it
+    /// read as from outside: an unlabelled coloured band over the panel,
+    /// present on a long chain and absent on a short one, with nothing
+    /// saying what it was.
     ///
-    /// **WHAT GOES WITH IT, STATED RATHER THAN DISCOVERED LATER:** it was
-    /// the only way to move the window along a long chain by pointing. The
-    /// window still follows the selection and still follows a search hit —
-    /// `⌥⌘F`, then Return — so a long chain is still navigable by NAME,
-    /// which is how anyone looking for a particular residue would do it
-    /// anyway. If scrubbing is wanted back, a neutral track with no chain
-    /// colours in it would answer the instruction and keep the gesture.
+    /// Back the same day, on his instruction: *"Put it back, make it
+    /// thicker, labelled and more annotated … maybe put it underneath all
+    /// the other ruler items for consistency"*. So it is a ROW now, with a
+    /// label in the same column as the others, a tooltip, twice the height,
+    /// and at the bottom of the stack where a summary belongs.
     ///
-    /// `onScrub` is kept and still called by nothing in this view, because
-    /// the shell owns it and it is how the window would be re-wired.
+    /// **WHAT IT SHOWS, which is the "more annotated" part.** The old strip
+    /// drew per-residue chemistry, which at one pixel per residue across 350
+    /// of them is noise — twelve hues averaging to mud. This draws what is
+    /// legible at that scale and worth knowing before you go there:
+    ///
+    ///   - SECONDARY STRUCTURE as the band, in the same magenta and yellow
+    ///     the `secondary` row uses, so the two are recognisably one chain.
+    ///   - GAPS, where the file names a residue and does not place it, in
+    ///     the chip colour — the one thing you want to see coming.
+    ///   - SITES as ticks above the band: every disulphide, metal site,
+    ///     ligand contact, motif, modified residue and chain break in the
+    ///     chain at once, which the `sites` row can only show a window of.
+    ///   - THE SELECTION as marks below it, so a selection off the end of
+    ///     the window is still visible — the question "where did it go" has
+    ///     an answer on screen rather than needing a scroll.
+    ///   - AUTHOR NUMBERS along the bottom, so it is a ruler for the chain
+    ///     as the `ruler` row is for the window.
+    ///   - THE WINDOW, outlined, which is what it was always for.
+    ///
+    /// Still only when the panel is WINDOWED. A map of the whole chain under
+    /// a panel already showing the whole chain says nothing the rows above
+    /// do not, and the sites row at full width says it better.
+    @ViewBuilder private var chainOverview: some View {
+        if let win = window, !win.isWholeChain {
+            HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("whole chain")
+                        .font(.system(
+                            size: CGFloat(TypeScale.size(.caption))))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        .fixedSize()
+                    Text("\(ribbon.columns.count) residues")
+                        .font(.system(
+                            size: CGFloat(TypeScale.size(.caption)) - 2))
+                        .foregroundStyle(
+                            swiftUIColour(theme.secondaryText).opacity(0.8))
+                        .fixedSize()
+                }
+                .frame(width: CGFloat(IconMetrics.gridUnit * 10),
+                       alignment: .leading)
+                .help("The whole chain at once, with the part the panel is "
+                      + "showing outlined on it. Helices and sheets as the "
+                      + "band, gaps where the file places no coordinates, "
+                      + "ticks for every site, marks for the selection. "
+                      + "Click or drag to move the window.")
+                Canvas { context, size in
+                    Self.drawChainOverview(
+                        context: context, size: size, ribbon: ribbon,
+                        window: win, selected: selected, theme: theme)
+                }
+                // Taller than the strip it replaces (1.5) by Marc's own
+                // instruction, and taller than the 3 it was first built at:
+                // four bands and a row of numbers need the room, and at 3
+                // the numbers were drawn below the row and clipped.
+                .frame(height: CGFloat(IconMetrics.gridUnit) * 4)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { v in
+                            onScrub(max(0, min(1, v.location.x / mapWidth)))
+                        })
+                .background(GeometryReader { g in
+                    Color.clear.onAppear { mapWidth = g.size.width }
+                        .onChange(of: g.size.width) { _, x in mapWidth = x }
+                })
+            }
+        }
+    }
+
+    /// The overview's drawing, static and taking everything it needs, for
+    /// the same reason `drawRuler` and `drawGlyphs` are: this view's body is
+    /// at the type-checker's budget and a `Canvas` closure counts toward it.
+    ///
+    /// Laid out in three bands of the row's height: ticks on the top fifth,
+    /// the chain itself in the middle, selection marks and numbers below.
+    static func drawChainOverview(context: GraphicsContext, size: CGSize,
+                                  ribbon: AnnotationRibbon,
+                                  window: SequenceWindow,
+                                  selected: Set<Int>, theme: Theme) {
+        let n = max(1, ribbon.columns.count)
+        let w = size.width / CGFloat(n)
+        let ink = swiftUIColour(theme.secondaryText)
+        // **THE NUMBERS NEED THE BOTTOM THIRD, and the first version did
+        // not give it to them.** The bands were laid out first and the
+        // labels were centred on what was left, which put their baseline
+        // below the row: seven residue numbers drawn and none of them
+        // visible. Rendered and looked at, which is the only way that shows.
+        let tickTop = size.height * 0.00, tickBottom = size.height * 0.16
+        let bandTop = size.height * 0.20, bandBottom = size.height * 0.50
+        let markTop = size.height * 0.54, markBottom = size.height * 0.66
+
+        // **THE CHAIN.** Secondary structure, because at a pixel a residue
+        // it is the only per-residue property with any structure left in it.
+        for (i, c) in ribbon.columns.enumerated() {
+            let fill: Color
+            if !c.isObserved {
+                fill = swiftUIColour(theme.chip)
+            } else {
+                switch c.secondary {
+                case "H": fill = swiftUIColour(
+                    Palette.colour(hue: "magenta", step: .base) ?? theme.text)
+                case "E": fill = swiftUIColour(
+                    Palette.colour(hue: "yellow", step: .base) ?? theme.text)
+                default: fill = ink.opacity(0.45)
+                }
+            }
+            context.fill(
+                Path(CGRect(x: CGFloat(i) * w, y: bandTop,
+                            width: max(w, 0.5), height: bandBottom - bandTop)),
+                with: .color(fill))
+        }
+        // **EVERY SITE IN THE CHAIN**, which is the thing the windowed
+        // `sites` row cannot show. A tick and not a glyph: at this scale a
+        // letter is three residues wide and would lie about where it is.
+        for (i, c) in ribbon.columns.enumerated() where c.site != nil {
+            let x = CGFloat(i) * w + max(w, 1) / 2
+            context.stroke(
+                Path { $0.move(to: CGPoint(x: x, y: tickTop))
+                       $0.addLine(to: CGPoint(x: x, y: tickBottom)) },
+                with: .color(swiftUIColour(theme.text).opacity(0.75)),
+                lineWidth: max(w, 1.2))
+        }
+        // **THE SELECTION, WHEREVER IT IS.** A selection that has scrolled
+        // out of the window is otherwise invisible, and "where did it go"
+        // is exactly the question a map of the chain should answer.
+        for i in selected where i >= 0 && i < n {
+            let x = CGFloat(i) * w
+            context.fill(
+                Path(CGRect(x: x, y: markTop, width: max(w, 1.5),
+                            height: markBottom - markTop)),
+                with: .color(swiftUIColour(theme.accent)))
+        }
+        // **AUTHOR NUMBERS**, at whatever interval fits, so this is a ruler
+        // for the chain as the `ruler` row is for the window. Same 1-2-5
+        // thinking as the ruler: the step grows until the labels stop
+        // colliding rather than overprinting at a fixed interval.
+        var step = 50
+        while CGFloat(step) * w < 34, step < 100000 { step *= 2 }
+        for (i, c) in ribbon.columns.enumerated() {
+            guard let a = c.authorNumber, a % step == 0 else { continue }
+            context.draw(
+                Text("\(a)")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)) - 2,
+                                  design: .monospaced))
+                    .foregroundStyle(ink),
+                at: CGPoint(x: CGFloat(i) * w + w / 2,
+                            y: size.height * 0.84))
+        }
+        // **THE WINDOW**, last so nothing draws over it. Two pixels wide at
+        // minimum: on a 2000-residue chain a 150-residue window is 7% of the
+        // row and a hairline outline is invisible.
+        let f = window.mapFraction
+        let rect = CGRect(x: f.start * size.width, y: 0.5,
+                          width: max(3, f.width * size.width),
+                          height: size.height - 1)
+        context.stroke(Path(roundedRect: rect, cornerRadius: 2),
+                       with: .color(swiftUIColour(theme.text)), lineWidth: 1.5)
+    }
 
     /// The minimap's measured width, so a drag can be turned into a
     /// fraction of the CHAIN rather than of whatever the gesture reports.
@@ -7660,6 +7827,10 @@ struct RibbonView: View {
             ForEach(tracks, id: \.self) { track in
                 trackRow(track)
             }
+            // **UNDERNEATH THE REST**, which is Marc's own instruction and
+            // is also where a summary belongs: the rows above are the
+            // window, and this is the chain they are a window onto.
+            chainOverview
         }
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
