@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,883 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,888 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an
@@ -1017,7 +1017,7 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 | 2 | Style sheets | **built** — `use the Elora style`, the twentieth verb |
 | 3 | Timeline / Sheet | **built** — both were complete behind gates nothing opened |
 | 4 | Quality rendering and raytracing | **built** — `with shadows` routes a figure through tier C, and refuses the styles it cannot draw |
-| 5 | molart styles | **two stages, two sheets, 2026-11-26** — `with hatching` and `use the Ink style`; `with halftone` and `use the Press style`. The remaining presets are not written |
+| 5 | molart styles | **three stages, three sheets, 2026-11-26** — hatching/`Ink`, halftone/`Press`, flat colour/`Cut`. The fourth pass the estimate names, a wash, and the presets beyond these three are not written |
 | 6 | Render quality | **built and ACCEPTED by Marc** — cartoons rebuilt from ButtFold's algorithm, the three G4 pairs re-run |
 | 7 | Monochrome not the default | **built** — rainbow N→C, plus two palette bugs |
 

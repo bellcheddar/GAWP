@@ -217,6 +217,16 @@ public enum Decoration: Sendable, Equatable, Hashable {
     /// **cannot move anything**; unlike hatching it reads as the press
     /// rather than the pen.
     case halftone
+    /// Flat colour: the figure reduced to a few flat areas of one colour.
+    ///
+    /// **NOT `toon`'s `posterise`, which is a boolean inside one material's
+    /// shader.** That reaches the toon material and nothing else; a surface,
+    /// a sphere field or a ramp-coloured cartoon cannot. This quantises the
+    /// FIGURE after everything is drawn, so every style and every colouring
+    /// reaches it. Lightness is quantised and chromaticity is not, or a
+    /// figure coloured by chain comes back with chains that no longer match
+    /// their legend.
+    case flatColour
     case shadows
     case ambientOcclusion
     case flatSheets
@@ -254,6 +264,7 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .outlines: "with outlines"
         case .hatching: "with hatching"
         case .halftone: "with halftone"
+        case .flatColour: "with flat colour"
         case .shadows: "with shadows"
         case .ambientOcclusion: "with ambient occlusion"
         case .flatSheets: "with flat sheets"
@@ -287,8 +298,8 @@ public enum Decoration: Sendable, Equatable, Hashable {
         // Hatching and halftone are screen-space passes over whatever was
         // drawn, so they apply to every style for the same reason `with
         // outlines` does: they read the frame, not the representation.
-        case .labels, .outlines, .hatching, .halftone, .shadows,
-             .ambientOcclusion, .transparency: true
+        case .labels, .outlines, .hatching, .halftone, .flatColour,
+             .shadows, .ambientOcclusion, .transparency: true
         }
     }
 }

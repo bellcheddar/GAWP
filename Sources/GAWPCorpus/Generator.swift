@@ -70,7 +70,8 @@ public struct Generator {
     private static let decorations = ["outlines", "shadows",
                                       "ambient occlusion", "sidechains",
                                       "labels", "flat sheets", "hydrogens",
-                                      "hatching", "halftone"]
+                                      "hatching", "halftone",
+                                      "flat colour"]
     private static let exportSizes = ["800x600", "1200x900", "1600x1200",
                                       "2400x1800"]
 

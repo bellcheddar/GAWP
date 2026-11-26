@@ -6594,11 +6594,13 @@ struct CanvasWorkspace: View {
                             layer.blendedPixels))
                     }
                 }
-                if pen.inked > 0 || pen.screened > 0 || pen.edged > 0 {
+                if pen.inked > 0 || pen.screened > 0 || pen.flattened > 0
+                    || pen.edged > 0 {
                     onExportRefused(
                         "Pen passes applied to the exported figure: "
                         + (pen.inked > 0 ? "\(pen.inked) hatched " : "")
                         + (pen.screened > 0 ? "\(pen.screened) screened " : "")
+                        + (pen.flattened > 0 ? "\(pen.flattened) flattened " : "")
                         + (pen.edged > 0 ? "\(pen.edged) outlined " : "")
                         + "pixels. These run at export; the viewport does "
                         + "not show them.")
@@ -6805,7 +6807,8 @@ struct CanvasWorkspace: View {
     /// 78,633 screened and 9,820 outlined pixels into a file that had
     /// neither until 2026-11-26; this is the same sentence on the same
     /// figure exported from the app.
-    static let penPasses = ["hatching", "halftone", "outlines"]
+    static let penPasses = ["hatching", "halftone", "flat colour",
+                            "outlines"]
 
     static func writeVector(engine: Engine, script: [String],
                             preset: JournalPreset, ground: Colour,
@@ -6880,7 +6883,7 @@ struct CanvasWorkspace: View {
                       measurements: [MeasurementLines.Placed],
                       pointsPerAngstrom: Double, ground: Colour,
                       to url: URL)
-        -> (inked: Int, screened: Int, edged: Int,
+        -> (inked: Int, screened: Int, flattened: Int, edged: Int,
             illegiblePoints: Double?) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -6916,14 +6919,15 @@ struct CanvasWorkspace: View {
         // of the figure different. The guard read this file alone, which is
         // why three statements of one rule could disagree.
         let decorations = Self.decorationWords(in: script)
-        var inked = 0, screened = 0, edged = 0
+        var inked = 0, screened = 0, flattened = 0, edged = 0
         var illegiblePoints: Double?
         //
         // BOTH INTERIOR PASSES RE-EXPRESS THE RENDERER'S SHADING, so the
         // tone is taken before either runs. Screening out of a buffer
         // hatching has drawn into would halftone the hatch lines as shade.
-        let shading = decorations.contains("halftone")
-            && decorations.contains("hatching") ? pixels : nil
+        let shading = Self.penPasses
+            .filter { $0 != "outlines" && decorations.contains($0) }
+            .count > 1 ? pixels : nil
         if decorations.contains("hatching") {
             inked = HatchPass.apply(to: &pixels, depth: frame.depth,
                                     width: frame.width, height: frame.height,
@@ -6938,6 +6942,12 @@ struct CanvasWorkspace: View {
                                           width: frame.width,
                                           height: frame.height,
                                           dpi: dpi, source: shading)
+        }
+        if decorations.contains("flat colour") {
+            flattened = FlatColourPass.apply(to: &pixels, depth: frame.depth,
+                                             width: frame.width,
+                                             height: frame.height,
+                                             source: shading)
         }
         if decorations.contains("outlines") {
             edged = OutlinePass.apply(to: &pixels, depth: frame.depth,
@@ -6996,7 +7006,7 @@ struct CanvasWorkspace: View {
                 ? record : nil,
             container: container,
             to: url.path)
-        return (inked, screened, edged, illegiblePoints)
+        return (inked, screened, flattened, edged, illegiblePoints)
     }
 
     var body: some View {

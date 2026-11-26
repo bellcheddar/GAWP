@@ -1573,14 +1573,18 @@ func executeScript(_ script: Script, to outPath: String,
     // Screening the tone out of a buffer hatching has already drawn into
     // would halftone the hatch lines as though they were shade: the defect
     // this comment's first paragraph is about, in its other costume.
-    let shading = decorationsSeen.contains("halftone")
-        && decorationsSeen.contains("hatching") ? pixels : nil
+    // THE SHADING THE RENDERER COMPUTED, taken once, for whichever
+    // interior passes run. Every one of them re-expresses that tone and
+    // none re-expresses another's ink.
+    let interior = ["hatching", "halftone", "flat colour"]
+        .filter { decorationsSeen.contains($0) }
+    let shading = interior.count > 1 ? pixels : nil
     if !targetIsRaster {
         // SAID, NOT SILENT, in the idiom the rest of this block already
         // uses for a decoration that is legitimately nothing in context.
         // A screen-space pass has no vector layer to live in: it re-expresses
         // the tone of RENDERED PIXELS, and a hybrid PDF's cartoon is paths.
-        for word in ["hatching", "halftone", "outlines"]
+        for word in ["hatching", "halftone", "flat colour", "outlines"]
         where decorationsSeen.contains(word) {
             print("\(word.padding(toLength: 8, withPad: " ", startingAt: 0))"
                   + "  not applied: a .\(effectiveFormat) carries vector "
@@ -1602,13 +1606,21 @@ func executeScript(_ script: Script, to outPath: String,
         print("halftone  \(inked) inked pixels at \(plan.dpi) dpi "
               + "(interior shading as dot area, STYLE.md §3)")
     }
+    if targetIsRaster, decorationsSeen.contains("flat colour") {
+        let moved = FlatColourPass.apply(to: &pixels, depth: frame.depth,
+                                         width: plan.pixelWidth,
+                                         height: height, source: shading)
+        print("flat      \(moved) pixels moved to "
+              + "\(FlatColourPass.defaultLevels) bands "
+              + "(the figure as flat areas of colour, STYLE.md §3)")
+    }
     if targetIsRaster, decorationsSeen.contains("outlines") {
         let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: plan.pixelWidth, height: height)
         print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
     }
     for word in decorationsSeen.sorted() where word != "outlines"
-        && word != "hatching" && word != "halftone"
+        && word != "hatching" && word != "halftone" && word != "flat colour"
         && !word.hasSuffix("carbons") {
         // The three pen passes are reported above, applied or not.
         // Each of these has a reason it does nothing here, and the reason is

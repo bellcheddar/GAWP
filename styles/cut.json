@@ -1,0 +1,10 @@
+{
+  "id": "gawp.cut",
+  "name": "Cut",
+  "version": "1.0",
+  "publisher": "GAWP",
+  "statements": [
+    "show the protein as cartoon in deep orange with flat colour with outlines",
+    "show the nucleic acid as cartoon in deep orange with flat colour with outlines"
+  ]
+}

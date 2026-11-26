@@ -373,7 +373,7 @@ enum Vocab {
         // `automaton.json`, which had transitions for `outlines` and `flat
         // sheets` and none for `hatching`. `GrammarVocabularyTests` now
         // requires every decoration the parser accepts to be here.
-        "hatching", "halftone",
+        "hatching", "halftone", "flat colour",
         "filled bases", "base blocks", "base slabs", "base ladder",
         "ladder rungs", "ring fill", "bases",
         "hydrogen bonds", "contacts", "clashes",
@@ -423,7 +423,7 @@ enum Vocab {
         // Two idioms for one thing — the tone the renderer computed — and a
         // figure may carry either, or both, because each re-expresses the
         // shading rather than the other's ink.
-        "hatching", "halftone",
+        "hatching", "halftone", "flat colour",
         // THE NUCLEIC-ACID BASE OPTIONS, one per shape the three reference
         // packages draw. `bases` on its own is for the negative form,
         // `without bases` — §3's `without arrows` is the precedent for a

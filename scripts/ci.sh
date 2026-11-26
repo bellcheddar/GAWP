@@ -1299,6 +1299,44 @@ grep -q "^halftone  not applied" /tmp/gawp-ci-press-pdf.log || {
   grep -E "^(halftone|outlines)" /tmp/gawp-ci-press-pdf.log; exit 1; }
 echo "stylise   hatching inks, the sheet draws a cartoon, the legend follows"
 echo "stylise   the press sheet screens, and the pen goes round the shape last"
+# THE THIRD STAGE AND THE THIRD SHEET. `Cut` is the paper idiom: the figure
+# reduced to flat areas of one colour, with the same outline. Checked for the
+# same reason as the other two -- a decoration that parses, round-trips and
+# changes nothing is the shape of defect this whole stage was built under.
+cat > /tmp/gawp-ci-cut.gawp <<'SCRIPT'
+load 1ubq
+hide water
+use the Cut style
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-cut.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-cut.png \
+  > /tmp/gawp-ci-cut.log 2>&1 || { echo "the Cut style sheet failed"
+                                   tail -3 /tmp/gawp-ci-cut.log; exit 1; }
+grep -q "^flat      [0-9]* pixels moved" /tmp/gawp-ci-cut.log \
+  || { echo "\`with flat colour\` flattened nothing"; exit 1; }
+# AND THE FIGURE REALLY IS FLAT. The log line counts pixels it MOVED, which a
+# pass that moved them all by one would satisfy. `png-stats.py` reports the
+# dominant colours; a four-band figure on white has few of them, and the
+# un-flattened render of the same script has many.
+python3 - <<'BANDS'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("pngstats", "scripts/png-stats.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+# MERGED TO A COARSE GRID FIRST. Anti-aliasing puts (165,84,2), (166,84,1)
+# and (166,84,0) in the figure, which are one band ±1 and not three tones:
+# counted raw, the flattened render has 17 "tones" and the check would be
+# measuring the rasteriser. Merged, it has 6 against 18 for the same script
+# without the pass.
+merged = {}
+for f, c in m.decode("/tmp/gawp-ci-cut.png"):
+    key = tuple(v // 16 for v in c)
+    merged[key] = merged.get(key, 0) + f
+tones = [k for k, f in merged.items() if f > 0.002]
+if len(tones) > 10:
+    sys.exit(f"the flattened figure has {len(tones)} tones above 0.2%: "
+             "it is still a gradient")
+print(f"stylise   the cut sheet leaves {len(tones)} tones above 0.2%")
+BANDS
 echo "stylise   a PDF says which passes it cannot carry, instead of claiming them"
 # **AND THE FIGURE'S OWN FURNITURE REACHES THE VECTOR FILE.** §8 promises
 # that "labels and measurement lines export as true vectors" and the vector

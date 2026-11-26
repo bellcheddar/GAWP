@@ -1326,6 +1326,10 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "flat colour",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "filled bases",
           "to" : "afterEntity"
         },
@@ -1688,6 +1692,10 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "flat colour",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "filled bases",
           "to" : "afterEntity"
         },
@@ -1858,6 +1866,7 @@
       "names",
       "hatching",
       "halftone",
+      "flat colour",
       "filled bases",
       "base blocks",
       "base slabs",

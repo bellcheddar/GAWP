@@ -2381,6 +2381,8 @@ struct RenderPassWiringTests {
                 "with hatching does nothing to an exported figure")
         #expect(src.contains("HalftonePass.apply("),
                 "with halftone does nothing to an exported figure")
+        #expect(src.contains("FlatColourPass.apply("),
+                "with flat colour does nothing to an exported figure")
         #expect(src.contains("Pen passes applied to the exported figure"),
                 "the pen passes run silently, so a user cannot tell them from nothing")
         // **AND THE CARD NAMES WHAT IT COUNTS.** The halftone pass was first
@@ -2471,8 +2473,8 @@ struct RenderPassWiringTests {
         // threshold. A guard counting the wrong thing passes exactly when
         // it matters.
         let gated = cli.components(separatedBy: "if targetIsRaster,").count - 1
-        #expect(gated == 3,
-                "\(gated) of the three pen passes are gated on the target format")
+        #expect(gated == 4,
+                "\(gated) of the four pen passes are gated on the target format")
     }
 
     /// HATCHING FIRST, THEN OUTLINES. An outline is the subject's edge, and
@@ -2496,6 +2498,7 @@ struct RenderPassWiringTests {
         let src = try AppSurfaceTests.code(at: file)
         let hatch = try #require(src.range(of: "HatchPass.apply("))
         let halftone = try #require(src.range(of: "HalftonePass.apply("))
+        let flat = try #require(src.range(of: "FlatColourPass.apply("))
         let outline = try #require(src.range(of: "OutlinePass.apply("))
         #expect(hatch.lowerBound < outline.lowerBound,
                 "\(file) draws outlines before hatching, which re-inks the edge")
@@ -2504,6 +2507,8 @@ struct RenderPassWiringTests {
         // arriving beside these two cannot quietly hatch the edge.
         #expect(halftone.lowerBound < outline.lowerBound,
                 "\(file) draws outlines before halftone, which screens the edge")
+        #expect(flat.lowerBound < outline.lowerBound,
+                "\(file) draws outlines before flattening, which bands the edge")
     }
 }
 
