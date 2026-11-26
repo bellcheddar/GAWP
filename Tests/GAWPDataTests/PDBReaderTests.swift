@@ -165,6 +165,40 @@ struct PDBReaderTests {
         }
     }
 
+    /// **THE LATIN-1 FALLBACK HAD NEVER RUN, and no test could have caught
+    /// it by reading a fixture, because every fixture here is ASCII.**
+    ///
+    /// `try? String(…utf8) ?? String(…isoLatin1)` reads as "UTF-8, or
+    /// Latin-1 if that fails" and is neither: `try?` claims the whole
+    /// expression, so the `??` sees a non-optional left side and never
+    /// evaluates the right one. The compiler says so, in a warning only the
+    /// release build printed.
+    ///
+    /// A PDB file carrying a degree sign or an accented author name in a
+    /// REMARK is valid Latin-1 and not valid UTF-8, and was refused as
+    /// "not text GAWP can decode as a PDB entry" — a file the reader's own
+    /// code was written to accept.
+    @Test("a Latin-1 PDB file is read, not refused as unreadable")
+    func latin1IsRead() throws {
+        var bytes = try Data(contentsOf:
+            Self.root.appendingPathComponent("fixtures/pdb/1ubq.pdb"))
+        // 0xE9 is "é" in Latin-1 and an illegal lone continuation byte in
+        // UTF-8, which is exactly the file this fallback exists for.
+        bytes.insert(contentsOf: Array("REMARK   1 AUTHOR V".utf8) + [0xE9]
+                     + Array("ZQUEZ\n".utf8), at: 0)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("gawp-latin1-\(UUID().uuidString).pdb")
+        try bytes.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        // The fixture is doing its job only if UTF-8 genuinely refuses it.
+        #expect(String(data: bytes, encoding: .utf8) == nil,
+                "the bytes decode as UTF-8, so the fallback is not reached")
+
+        let s = try PDBReader.read(contentsOf: url)
+        #expect(s.atomCount == 660, "atoms: \(s.atomCount)")
+    }
+
     /// **The dispatch, not just the reader.** `StructureFile.read` is the one
     /// route; 12 call sites were doing their own extension check and would
     /// have kept refusing `.pdb` however good this reader was.

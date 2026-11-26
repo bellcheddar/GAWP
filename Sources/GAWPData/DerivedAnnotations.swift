@@ -241,7 +241,7 @@ public enum DerivedAnnotations {
         let skip: Set<String> = ["HOH", "DOD", "WAT"]
         let metals: Set<UInt8> = [11, 12, 19, 20, 25, 26, 27, 28, 29, 30]
         var out: [DerivedAnnotation] = []
-        for (r, res) in s.residues.enumerated() {
+        for res in s.residues {
             guard !skip.contains(res.compID), !res.atoms.isEmpty,
                   res.atoms.allSatisfy({ s.atoms.isHetatm[$0] }),
                   // A modified residue is peptide-bonded into the chain,

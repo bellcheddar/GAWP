@@ -43,8 +43,26 @@ public enum PDBReader {
     public static let readableExtensions = ["pdb", "ent"]
 
     public static func read(contentsOf url: URL) throws -> Structure {
-        guard let text = try? String(contentsOf: url, encoding: .utf8)
-                ?? String(contentsOf: url, encoding: .isoLatin1) else {
+        // **THE LATIN-1 FALLBACK WAS DEAD CODE, and the compiler said so.**
+        //
+        // `try? String(…utf8) ?? String(…isoLatin1)` reads as "UTF-8, or
+        // Latin-1 if that fails" and is neither: `try?` claims the whole
+        // expression, so the `??` sees a non-optional left side and the
+        // right side is never evaluated. A PDB file that is valid Latin-1
+        // and not valid UTF-8 — which is most of the ones carrying a degree
+        // sign or an accented author name — threw inside the `try?`, came
+        // out nil, and was refused as "not text GAWP can decode".
+        //
+        // The release build for 1.36 printed it, for the same reason it
+        // printed `ContextBar`'s dead binding before 1.35: an incremental
+        // build re-emits warnings only for the modules it recompiled.
+        let text: String
+        if let utf8 = try? String(contentsOf: url, encoding: .utf8) {
+            text = utf8
+        } else if let latin1 = try? String(contentsOf: url,
+                                           encoding: .isoLatin1) {
+            text = latin1
+        } else {
             throw Failure.notText
         }
         return try read(text, id: url.deletingPathExtension()
