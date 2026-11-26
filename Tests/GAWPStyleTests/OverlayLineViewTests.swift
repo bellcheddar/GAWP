@@ -119,3 +119,90 @@ struct OverlayLineViewTests {
                 "the line survives focus mode")
     }
 }
+
+/// **THE POINTER LEVEL, wired from the surfaces that already tracked one.**
+///
+/// Marc chose on 2026-11-25 that pointing beats the selection. Step 5 is
+/// where that choice became visible, and the wiring turned out to be
+/// shorter than expected: the sequence ribbon has emitted `.hover(span)`
+/// since the track rows were built, and its only consumer discarded it on
+/// the first line.
+@Suite("pointing names what is under the pointer")
+struct PointerLevelTests {
+
+    static func app() throws -> String {
+        try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+    }
+
+    /// **THE HOVER WAS BEING THROWN AWAY.** `RibbonGesture.mutatesState`
+    /// exists precisely to tell a hover from a click, and the handler used
+    /// it to ignore one of the two — `guard gesture.mutatesState else {
+    /// return }` on its first line, for as long as the rows have existed.
+    @Test("the ribbon's hover reaches the line instead of being discarded")
+    func ribbonHoverIsUsed() throws {
+        let src = try Self.app()
+        #expect(src.contains("if case .hover(let span) = gesture {"),
+                "the ribbon's hover is discarded again")
+        guard let g = src.range(of: "private func handleRibbon"),
+              let h = src.range(of: "if case .hover(let span) = gesture {"),
+              let m = src.range(of: "guard gesture.mutatesState else") else {
+            Issue.record("the ribbon handler has changed shape")
+            return
+        }
+        #expect(g.lowerBound < h.lowerBound && h.lowerBound < m.lowerBound,
+                "the hover is handled after the guard that discards it, so it is still thrown away")
+    }
+
+    /// Pointing at a residue that carries a site names the SITE. `CYS 6`
+    /// is true and `disulphide 6–127` is what the reader wanted to know.
+    @Test("a site wins the label, and the residue is still said")
+    func siteWinsTheLabel() {
+        let plain = RibbonColumn(
+            column: 0, residueIndex: 5, oneLetter: "C", secondary: "E",
+            isObserved: true, authorNumber: 6)
+        let p1 = plain.pointed(inChain: "A")
+        #expect(p1.label == "C6 of chain A")
+        #expect(p1.evidence?.contains("strand") == true)
+
+        let marked = RibbonColumn(
+            column: 0, residueIndex: 5, oneLetter: "C", secondary: "E",
+            isObserved: true, authorNumber: 6,
+            site: "S", siteLabel: "disulphide 6–127")
+        let p2 = marked.pointed(inChain: "A")
+        #expect(p2.label == "disulphide 6–127",
+                "the site did not win the label")
+        #expect(p2.evidence == "C6 of chain A",
+                "the residue is no longer said at all")
+    }
+
+    /// An unmodelled residue says so. It is the caveat the whole panel
+    /// exists to make visible, and the pointer is where someone asks.
+    @Test("an unmodelled residue says so under the pointer")
+    func unmodelledSaysSo() {
+        let gap = RibbonColumn(
+            column: 0, residueIndex: 9, oneLetter: "G", secondary: nil,
+            isObserved: false, authorNumber: 10)
+        #expect(gap.pointed(inChain: "B").evidence?
+            .contains("not modelled") == true)
+    }
+
+    /// **AND THE MARGIN'S SITES LIST IS GONE**, because `Sites ▾` on the
+    /// line carries the same rows writing the same statements. It sat at
+    /// the TOP of a scroll view that auto-scrolls to the newest line, so
+    /// in practice it was above the fold the moment a script had a few
+    /// statements in it.
+    @Test("the margin is purely the script again")
+    func marginIsTheScript() throws {
+        let margin = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/MarginView.swift")
+        #expect(!margin.contains("private var annotationSection"),
+                "the margin lists the sites again, which the line already does")
+        // And the rows did not simply vanish: the line offers them.
+        let view = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/OverlayLineView.swift")
+        #expect(view.contains("Menu(\"Sites ("),
+                "nothing offers the derived sites any more")
+        #expect(view.contains("onStatement(s.statement)"),
+                "the sites menu does not write the statements the margin's rows wrote")
+    }
+}

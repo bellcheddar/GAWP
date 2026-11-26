@@ -1775,6 +1775,25 @@ struct ShellView: View {
     }
 
     private func handleRibbon(_ gesture: RibbonGesture) {
+        // **THE HOVER WAS BEING THROWN AWAY.** The ribbon has emitted
+        // `.hover(span)` since the track rows were built, and this guard
+        // discarded it on the first line — `RibbonGesture.mutatesState`
+        // exists precisely to distinguish the two, and the only consumer
+        // used it to ignore one of them.
+        //
+        // It is Marc's pointer level now: pointing at a residue names it,
+        // and pointing at one that carries a site names the site instead,
+        // because `disulphide 6–127` is more use than `CYS 6`.
+        if case .hover(let span) = gesture {
+            guard let ribbon, span.from >= 0,
+                  span.from < ribbon.columns.count else {
+                pointed = nil
+                return
+            }
+            let p = ribbon.columns[span.from].pointed(inChain: ribbonChain)
+            pointed = .init(label: p.label, evidence: p.evidence)
+            return
+        }
         guard gesture.mutatesState else { return }
         // **A SITE MARKER SELECTS WHAT IT STANDS FOR.** A click on one
         // cysteine of a disulphide selects both; on one contact residue of
@@ -1842,6 +1861,16 @@ struct ShellView: View {
     /// place — a statement, an edit, Esc or a click, and NOT a pointer move,
     /// because reading the line is done with the pointer.
     @State private var problemDismissed = false
+
+    /// **WHAT THE POINTER IS OVER**, from any surface that tracks one.
+    ///
+    /// Marc chose, on 2026-11-25, that pointing beats the selection: the
+    /// reverse makes hover useless whenever anything is selected, which is
+    /// nearly always. It is safe because the selection keeps its halo and
+    /// its band while you point, so only the line changes — and it changes
+    /// back the moment the pointer leaves, which is what setting this to
+    /// nil does.
+    @State private var pointed: OverlayLine.Pointed?
 
     /// Attaches what the renderer said to the line that caused it.
     ///
@@ -2978,6 +3007,7 @@ struct ShellView: View {
             // line shows the number large and the criteria beside it rather
             // than dropping them: a count without its cutoffs is the
             // fourth unattributed opinion that decision objects to.
+            pointer: pointed,
             result: measurements.last.map { m in
                 let record = m.frozenRecord
                 let cut = record.range(of: " · ")
@@ -3239,7 +3269,11 @@ struct ShellView: View {
             state: MarginState.rows(of: shownScene),
             filter: marginFilter,
             subjects: MarginState.subjects(in: shownScene.script),
-            onFilter: { marginFilter = $0 })
+            onFilter: { marginFilter = $0 },
+            onPointed: { p in
+                pointed = p.map { .init(label: $0.label,
+                                        evidence: $0.evidence) }
+            })
     }
 
     /// Opens the panel on a readable window of this chain.

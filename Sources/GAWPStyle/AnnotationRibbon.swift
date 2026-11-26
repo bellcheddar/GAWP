@@ -218,6 +218,32 @@ public struct RibbonColumn: Sendable, Equatable {
     /// 2.03 Å ≤ 2.5 Å". Shown in the margin when the marker is clicked,
     /// so the claim arrives with its basis rather than on its own.
     public let siteLabel: String?
+
+    /// **WHAT TO SAY WHEN THE POINTER IS ON THIS COLUMN.**
+    ///
+    /// Marc's fifth ruling of 2026-11-25: pointing beats the selection, so
+    /// this is what the one line shows while a pointer is over the row. Here
+    /// rather than in the view because the viewport's pointer will want the
+    /// same sentence for the same residue, and two of them would drift.
+    ///
+    /// A site wins the label when there is one: `disulphide 6–127` is more
+    /// use than `CYS 6`, and the residue number is in it either way.
+    public func pointed(inChain chain: String) -> (label: String,
+                                                   evidence: String?) {
+        let number = authorNumber.map(String.init) ?? "?"
+        let residue = "\(oneLetter)\(number) of chain \(chain)"
+        if let siteLabel { return (siteLabel, residue) }
+        var parts: [String] = []
+        if !isObserved { parts.append("not modelled") }
+        switch secondary {
+        case "H": parts.append("helix")
+        case "E": parts.append("strand")
+        default: break
+        }
+        if let c = confidence { parts.append(String(format: "%.0f", c)) }
+        return (residue, parts.isEmpty ? nil
+                : parts.joined(separator: " · "))
+    }
     /// **WHAT A CLICK ON THE MARKER SELECTS**: the whole annotation, as a
     /// sentence. Clicking one cysteine of a disulphide selects both,
     /// because the annotation is the pair — selecting half of it would be
@@ -418,6 +444,32 @@ public struct ChainSequence: Sendable {
         /// The site marker for this residue, and what it is.
         public let site: Character?
         public let siteLabel: String?
+
+    /// **WHAT TO SAY WHEN THE POINTER IS ON THIS COLUMN.**
+    ///
+    /// Marc's fifth ruling of 2026-11-25: pointing beats the selection, so
+    /// this is what the one line shows while a pointer is over the row. Here
+    /// rather than in the view because the viewport's pointer will want the
+    /// same sentence for the same residue, and two of them would drift.
+    ///
+    /// A site wins the label when there is one: `disulphide 6–127` is more
+    /// use than `CYS 6`, and the residue number is in it either way.
+    public func pointed(inChain chain: String) -> (label: String,
+                                                   evidence: String?) {
+        let number = authorNumber.map(String.init) ?? "?"
+        let residue = "\(oneLetter)\(number) of chain \(chain)"
+        if let siteLabel { return (siteLabel, residue) }
+        var parts: [String] = []
+        if !isObserved { parts.append("not modelled") }
+        switch secondary {
+        case "H": parts.append("helix")
+        case "E": parts.append("strand")
+        default: break
+        }
+        if let c = confidence { parts.append(String(format: "%.0f", c)) }
+        return (residue, parts.isEmpty ? nil
+                : parts.joined(separator: " · "))
+    }
         public let siteSelection: String?
 
         public init(residueIndex: Int?, oneLetter: Character,

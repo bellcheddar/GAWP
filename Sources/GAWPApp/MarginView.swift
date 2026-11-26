@@ -91,6 +91,8 @@ struct MarginView: View {
     /// The subjects the script talks about, for the chips.
     var subjects: [String] = []
     var onFilter: (String?) -> Void = { _ in }
+    /// What the pointer is over, for the one line. Nil on leaving.
+    var onPointed: ((label: String, evidence: String)?) -> Void = { _ in }
 
     @ViewBuilder private var lines: some View {
         // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN.**
@@ -111,42 +113,18 @@ struct MarginView: View {
         }
     }
 
-    /// The sites section: a heading, then one clickable row each.
-    ///
-    /// Absent when the structure has none, rather than present and empty —
-    /// ubiquitin has no disulphides, no metals and no ligand, and a
-    /// heading over nothing is furniture claiming to be information.
-    @ViewBuilder private var annotationSection: some View {
-        if !annotations.isEmpty {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("what is here")
-                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                                  weight: .semibold))
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
-                    .padding(.bottom, 2)
-                ForEach(Array(annotations.enumerated()), id: \.offset) { _, a in
-                    Button { onStatement(a.statement) } label: {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(a.label)
-                                .font(.system(
-                                    size: CGFloat(TypeScale.size(.body))))
-                                .foregroundStyle(swiftUIColour(theme.text))
-                            Text(a.evidence)
-                                .font(.system(
-                                    size: CGFloat(TypeScale.size(.caption))))
-                                .foregroundStyle(
-                                    swiftUIColour(theme.secondaryText))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.vertical, 2)
-                }
-                Divider().padding(.vertical, 6)
-            }
-        }
-    }
+    // **THE SITES LIST IS GONE FROM THE MARGIN**, Marc 2026-11-25.
+    //
+    // It was a heading and one clickable row per derived site, at the
+    // TOP of a scroll view that auto-scrolls to the newest line — so in
+    // practice it sat above the fold the moment a script had a few
+    // statements in it, and the thing it listed is now marked on the
+    // molecule itself.
+    //
+    // `Sites ▾` on the one line carries the same rows, writing the same
+    // `select …` statements, and sits where the reader already is. The
+    // margin goes back to being purely the script: what is in force, the
+    // filter chips, the lines, and the notes under them.
 
     /// The lines the filter admits, each keeping its own index.
     private var visibleLines: [(offset: Int, element: String)] {
@@ -243,7 +221,6 @@ struct MarginView: View {
         // scrolled far enough to lose track. It is pinned above the scroll
         // view now; see `body`.
         filterNote
-        annotationSection
             // **THE FILTER KEEPS EACH LINE'S OWN NUMBER.** Renumbering
             // the visible lines 1, 2, 3 would make a filtered margin
             // indistinguishable from a three-statement script — the
@@ -260,6 +237,15 @@ struct MarginView: View {
                     .onHover { inside in
                         CanvasWorkspace.Engine.current?.previewHover(
                             inside ? MarginTokens.subject(of: line) : nil)
+                        // **AND THE LINE SAYS WHAT IT IS.** The halo
+                        // already lit up; nothing named it. Pointing at a
+                        // statement in the margin is the same question as
+                        // pointing at a residue in the sequence row, and it
+                        // gets the same answer in the same place.
+                        onPointed(inside
+                            ? MarginTokens.subject(of: line).map {
+                                ($0, "line \(i + 1)")
+                            } : nil)
                     }
             }
     }
