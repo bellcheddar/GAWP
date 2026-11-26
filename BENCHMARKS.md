@@ -15717,3 +15717,58 @@ transition count (432 → 443 when the camera became sayable) and the camera's
 own reporter line — and neither was caught before the upload, because the
 audits are the last thing `ci.sh` runs and an earlier gate was failing on a
 stale test count. A gate that reports late reports after the upload.
+
+## 2026-11-26 — Build 36 delivered, the build of repairs
+
+**1.36 (36), validated by Apple with no errors, 19,978,662 bytes in 4.6 s,
+Delivery UUID 1b7a6f1f-4bb7-42d5-8675-cc04247e7fef.** `VALID` at Apple
+within the minute, so TestFlight has it for internal testers with no review.
+Notes hand-written, attached to the build and read back from Apple after
+writing; the listing needed no change, having been refreshed with 35.
+
+**Ten commits, no features.** Every one is a repair, and the reason there is
+a build at all is `a034752`: build 35 shipped with roughly forty of the
+app's own messages reaching no screen. `note(…)` appended a `.note` card,
+`ResultCard` drew `.note` cards, and `ResultCard` lived inside the
+`StatusOverlay` deleted on 2026-11-25, leaving the view composed by nothing.
+The fetch receipt, every PyMOL, ChimeraX and trajectory import summary, the
+align and compare RMSDs, every `changed nothing` explanation and **the
+reason a line did not parse** were recorded and drawn nowhere.
+
+| Repair | What a tester saw in 35 |
+|---|---|
+| Forty-odd messages had no surface | A refusal with no reason, a fetch with no receipt |
+| A problem lasted the session | One refusal outranked every selection, hover and structure line after it, clearable only by hand |
+| A result never cleared | One measurement pinned the line to its number; nothing selected afterwards could reach it |
+| A problem did not say its kind | `Not run` to a question that needed a criterion, which is the app asking rather than refusing |
+| An edit was not an act | Disabling a line and replaying left an answer about the script as it was |
+| The margin's site rows | Looked right, did nothing: the parameters that carried the click survived the move to the one line with nothing reading them |
+
+### What the sequence says about the gates
+
+The defect behind the biggest item was found by **printing two things side by
+side**: `--script` reported what the app recorded, and now prints what the
+one LINE says beside it. They disagreed on nearly every statement, which is
+the whole signal. Reading either alone showed nothing wrong.
+
+`WiringTests` had read `GAWPApp.swift` alone, which was most of the app when
+it was written and less of it every week. Widened from the file to the rule,
+it found `MarginView.onStatement`, `MarginView.annotations` and
+`CommandBar.pending` at once, and `AnnotationRibbonTests` had been asserting
+that the app still passed two of them into a view that read neither.
+
+### Numbers
+
+| | |
+|---|---|
+| Tests | 1,869, 0 failures (`test-fast.sh`) |
+| Acceptance checks | 73 Phase 1–3, 82 Phase 4, 0 failed |
+| Store render | 0.00000 placeholder, gate refuses above 0.0002 |
+| Package | 19,978,662 bytes, 688 bytes smaller than 35 |
+
+**Every new guard was mutation-tested** — the banner restored, the frozen
+mark on everything, the answer never cleared, the head ignored, the edit
+unwired, a dead callback planted in a file the sweep could not have seen the
+day before, a menu outside the snapshot helper, the line without its fixed
+height, the capsule not overlaid, the view declared again. Each fails the
+right test and only that test.
