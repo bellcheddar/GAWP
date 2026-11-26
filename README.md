@@ -142,8 +142,12 @@ ground rather than the app's, with the legend drawn and the script embedded, so
 a reviewer can regenerate it from the file.
 
 Drag orbits, ⇧-drag pans, pinch zooms. A click selects the residue under it and
-the inspector names it, top right; clicking the background clears it. The scale
-bar bottom right reads the camera, so it is true at whatever zoom you are at.
+one line above the command bar names it, with the four verbs that act on it;
+clicking the background clears it. That line is the only chrome that speaks: it
+names a problem, an armed tool, what you are pointing at, the last answer, the
+selection or the structure, in that order, and the one beneath reappears when
+the one above it ends. The scale bar bottom right reads the camera, so it is
+true at whatever zoom you are at.
 
 It is sandboxed with no network entitlement, so it reads and writes only files
 you picked yourself. `--open <accession>` loads one of the bundled structures
