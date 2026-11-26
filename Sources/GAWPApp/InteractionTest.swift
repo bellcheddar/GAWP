@@ -267,6 +267,7 @@ enum InteractionTest {
         results.append(await dragRotatesTheCamera(window: window,
                                                   camera: camera))
         results.append(await sequenceClickSelectsItsOwnResidue(window: window))
+        results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
         }
@@ -421,4 +422,107 @@ extension InteractionTest {
 extension InteractionTest {
     /// The window the row used when it mapped the click.
     @MainActor static var lastShown: ClosedRange<Int> = 0...0
+}
+
+extension InteractionTest {
+
+    /// **A LOOP ROUND THE MOLECULE SELECTS IT, AND FINISHING THE LOOP DOES
+    /// NOT UNDO IT.**
+    ///
+    /// Marc, 2026-11-26: the lasso did not work. Three faults were in it,
+    /// and this check is aimed at the two that leave nothing selected:
+    ///
+    ///   - the loop was matched against residues in a rectangle 140 px from
+    ///     where it was drawn, so it selected what was to the LEFT of it and
+    ///     nothing where it actually was;
+    ///   - a loop ends within a few points of its own start, and the host
+    ///     view read that as a click, so the `select residues …` the lasso
+    ///     had just written was followed by `select nothing` in the same
+    ///     mouse-up.
+    ///
+    /// Both of those end with no selection, so the check is: draw a circle
+    /// round the middle of the viewport and require the LAST thing the app
+    /// did to be a selection of residues. A lasso that selects and is then
+    /// cleared fails, which the straightforward "did anything get selected"
+    /// version would not.
+    static func lassoRoundTheMoleculeSelectsIt(window: NSWindow)
+        async -> Result {
+        let name = "a lasso round the molecule selects it"
+        guard let metal = metalFrame(in: window),
+              let view = window.contentView else {
+            return Result(name: name, passed: false, note: "no viewport")
+        }
+        // Arm the lasso through the rail's own funnel. Without this the
+        // drag below is an orbit, and the check would pass or fail on
+        // something it is not about.
+        FileRequests.shared.toolRequested = .lasso
+        await settle(0.4)
+        let height = view.bounds.height
+        let centre = CGPoint(x: metal.midX, y: height - metal.midY)
+        let radius: CGFloat = 90
+        func onCircle(_ i: Int, of n: Int) -> CGPoint {
+            let a = 2 * Double.pi * Double(i) / Double(n)
+            return CGPoint(x: centre.x + radius * CGFloat(cos(a)),
+                           y: centre.y + radius * CGFloat(sin(a)))
+        }
+        statements.removeAll()
+        post(.leftMouseDown, at: onCircle(0, of: 24), in: window)
+        await settle(0.06)
+        for i in 1...24 {
+            post(.leftMouseDragged, at: onCircle(i, of: 24), in: window)
+            await settle(0.02)
+        }
+        post(.leftMouseUp, at: onCircle(0, of: 24), in: window)
+        await settle(0.4)
+        // **EXACTLY ONE LINE, and that is the whole point of counting.**
+        //
+        // "Did anything end up selected" is the version of this check that
+        // cannot fail: with the click-on-a-closed-loop defect planted, the
+        // mouse-up landed on an atom and wrote `select residue 38 of chain
+        // A`, so a loop whose selection had just been thrown away still
+        // reported ok. A lasso is one act and writes one sentence; a second
+        // sentence in the same gesture IS the defect, whatever it says.
+        let wrote = statements
+        let last = wrote.last ?? "nothing"
+        // **AND THE SAME LOOP OVER A HIDDEN MOLECULE MUST SELECT NOTHING.**
+        //
+        // The lasso projected every residue in the structure and tested the
+        // projections, so it took what the user could not see: fable drew a
+        // loop after `hide everything` on 2026-11-26 and got residue 11 and
+        // four waters. A click has always gone through the ID buffer and
+        // answered correctly, so the two disagreed about the same pixels.
+        // Nothing drawn, nothing under the loop, nothing selected.
+        FileRequests.shared.statementRequested = "hide everything"
+        await settle(0.6)
+        statements.removeAll()
+        post(.leftMouseDown, at: onCircle(0, of: 24), in: window)
+        await settle(0.06)
+        for i in 1...24 {
+            post(.leftMouseDragged, at: onCircle(i, of: 24), in: window)
+            await settle(0.02)
+        }
+        post(.leftMouseUp, at: onCircle(0, of: 24), in: window)
+        await settle(0.4)
+        let afterHiding = statements
+        let tookHidden = afterHiding.contains { $0.hasPrefix("select residue") }
+        statements = wrote
+        let oneLine = wrote.count == 1
+        let selected = last.hasPrefix("select ") && last != "select nothing"
+        return Result(
+            name: name, passed: oneLine && selected && !tookHidden,
+            note: tookHidden
+                ? "IT SELECTS WHAT IS NOT THERE: after `hide everything` the "
+                  + "same loop wrote "
+                  + afterHiding.joined(separator: " / ")
+                : oneLine && selected
+                ? "one line: `\(last)`, and the same loop over a hidden "
+                  + "molecule selected nothing"
+                : wrote.count > 1
+                ? "THE GESTURE WROTE \(wrote.count) LINES, so closing the "
+                  + "loop fired a click that replaced what the lasso had "
+                  + "just selected: " + wrote.joined(separator: " / ")
+                : "THE LOOP SELECTED NOTHING — the app's last act was "
+                  + "`\(last)`. The loop is being matched against a "
+                  + "different rectangle from the one it was drawn in.")
+    }
 }

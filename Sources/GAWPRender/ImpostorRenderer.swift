@@ -190,6 +190,11 @@ public final class ImpostorRenderer {
     /// See the note where it is bound.
     private var liveIDTexture: MTLTexture?
 
+    /// The same buffer, for the polygon query in `Picking.swift`. The
+    /// storage stays private; this is its one reader outside this file, and
+    /// it exists so a lasso and a click cannot consult different pictures.
+    var liveIDPickTexture: MTLTexture? { liveIDTexture }
+
     /// **PICK FROM THE FRAME ON SCREEN**, without drawing another one.
     ///
     /// Reads back only the neighbourhood of the click — `tolerance` pixels

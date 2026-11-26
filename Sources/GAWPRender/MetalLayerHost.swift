@@ -200,6 +200,10 @@ public struct MetalCanvas: NSViewRepresentable {
         /// fails in front of someone.
         public var onClick: ((Int, Int) -> Void)?
         private var pressedAt: CGPoint?
+        /// How far the pointer has travelled since `mouseDown`, along its
+        /// path rather than from end to end. See `mouseUp`.
+        private var travelled: CGFloat = 0
+        private var lastDragPoint: CGPoint?
 
         /// A CLICK IS A PRESS THAT DID NOT TURN INTO A DRAG.
         ///
@@ -219,6 +223,8 @@ public struct MetalCanvas: NSViewRepresentable {
         public override func mouseDown(with event: NSEvent) {
             guard onClick != nil else { super.mouseDown(with: event); return }
             pressedAt = convert(event.locationInWindow, from: nil)
+            travelled = 0
+            lastDragPoint = pressedAt
         }
 
         public override func mouseUp(with event: NSEvent) {
@@ -228,7 +234,21 @@ public struct MetalCanvas: NSViewRepresentable {
             pressedAt = nil
             let p = convert(event.locationInWindow, from: nil)
             let moved = hypot(p.x - down.x, p.y - down.y)
-            guard moved <= Self.dragThreshold else { return }
+            // **A LOOP ENDS WHERE IT STARTED, AND IT IS NOT A CLICK.**
+            //
+            // The straight-line distance between down and up is not enough
+            // to tell a press from a gesture: a lasso drawn round something
+            // comes back to within a few points of its own start, so this
+            // fired `onClick` at the end of every closed loop. Measured in
+            // the app on 2026-11-26: a loop round four residues wrote its
+            // `select residues …` line and then, in the same mouse-up,
+            // `select nothing` — the selection the user had just drawn,
+            // cleared by the act of finishing the drawing.
+            //
+            // The PATH is what distinguishes them. A press that wandered
+            // 10 pt has travelled 10 pt; a loop has travelled hundreds.
+            guard moved <= Self.dragThreshold,
+                  travelled <= Self.dragThreshold else { return }
             let scale = window?.backingScaleFactor ?? 1
             onClick(Int((p.x * scale).rounded()),
                     Int((p.y * scale).rounded()))
@@ -298,6 +318,12 @@ public struct MetalCanvas: NSViewRepresentable {
             super.mouseDragged(with: event)
             dwell?.invalidate()
             dwell = nil
+            // The path length, for `mouseUp` above.
+            let p = convert(event.locationInWindow, from: nil)
+            if let last = lastDragPoint {
+                travelled += hypot(p.x - last.x, p.y - last.y)
+            }
+            lastDragPoint = p
         }
 
         public override func makeBackingLayer() -> CALayer {

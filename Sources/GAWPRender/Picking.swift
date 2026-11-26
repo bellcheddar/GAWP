@@ -18,6 +18,7 @@
 // comes almost for nothing — and why `RENDERER.md` pairs them in one task.
 
 import Foundation
+import Metal
 import simd
 import GAWPData
 
@@ -132,5 +133,57 @@ public extension ImpostorRenderer {
     /// selections and can be named by `call that X`.
     func selection(from atoms: Set<Int>, universe: Int) -> Selection {
         Selection(universe: universe, atoms: atoms)
+    }
+}
+
+public extension ImpostorRenderer {
+
+    /// **EVERY ATOM THE FRAME ON SCREEN CAN SEE INSIDE A POLYGON.**
+    ///
+    /// `Frame.atoms(inLasso:)` has existed since task 2.7 and the app never
+    /// called it: `finishLasso` projected every residue in the structure and
+    /// tested the projections against the path, so a lasso selected what was
+    /// hidden, what was behind the molecule, and the waters — a loop round
+    /// four residues of 1UBQ came back with residues 100 to 134 of a protein
+    /// that has 76. A click, which goes through `pickLive`, had always
+    /// answered correctly, so the two disagreed about what was under the
+    /// same pixels.
+    ///
+    /// This is `pickLive` with a polygon instead of a point: the same ID
+    /// buffer, the same definition of visible, read back once over the
+    /// polygon's bounding box.
+    ///
+    /// The polygon is in DRAWABLE PIXELS, like `pickLive`'s x and y.
+    func pickLive(inLasso polygon: [SIMD2<Float>]) -> Set<Int> {
+        guard polygon.count >= 3, let tex = liveIDPickTexture else { return [] }
+        var minX = Float.greatestFiniteMagnitude, minY = minX
+        var maxX = -Float.greatestFiniteMagnitude, maxY = maxX
+        for p in polygon {
+            minX = min(minX, p.x); maxX = max(maxX, p.x)
+            minY = min(minY, p.y); maxY = max(maxY, p.y)
+        }
+        let x0 = max(0, Int(minX.rounded(.down)))
+        let y0 = max(0, Int(minY.rounded(.down)))
+        let x1 = min(tex.width - 1, Int(maxX.rounded(.up)))
+        let y1 = min(tex.height - 1, Int(maxY.rounded(.up)))
+        guard x0 <= x1, y0 <= y1 else { return [] }
+        let w = x1 - x0 + 1, h = y1 - y0 + 1
+        var ids = [UInt32](repeating: 0, count: w * h)
+        ids.withUnsafeMutableBytes {
+            tex.getBytes($0.baseAddress!, bytesPerRow: w * 4,
+                         from: MTLRegionMake2D(x0, y0, w, h), mipmapLevel: 0)
+        }
+        var found = Set<Int>()
+        for y in y0...y1 {
+            for x in x0...x1 {
+                let v = ids[(y - y0) * w + (x - x0)]
+                // 0 is nothing and the sentinel is a bond, the same two
+                // exclusions `pickLive` and `Frame.atom(x:y:)` make.
+                guard v != 0, v != Frame.bondSentinel else { continue }
+                let p = SIMD2(Float(x) + 0.5, Float(y) + 0.5)
+                if Frame.contains(polygon, p) { found.insert(Int(v) - 1) }
+            }
+        }
+        return found
     }
 }

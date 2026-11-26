@@ -267,3 +267,45 @@ struct PickingTests {
         #expect(sel.inverted().count == n - atoms.count)
     }
 }
+
+/// **THE POLYGON TEST THE LASSO ACTUALLY USES.**
+///
+/// These two cases lived in `GAWPStyleTests` against `LassoPath`, a second
+/// point-in-polygon written because `GAWPApp` is an executable target no test
+/// bundle can import. On 2026-11-26 the lasso moved onto the ID buffer, which
+/// brought it to `Frame.contains` — the one in this module — and left
+/// `LassoPath` with no callers at all. `ReachabilityTests` said so within the
+/// minute, which is the whole reason that guard exists.
+///
+/// So the cases move to the implementation that is now in the path, rather
+/// than keeping a tested copy nothing runs beside an untested one that does.
+@Suite("lasso polygons")
+struct LassoPolygonTests {
+
+    /// EVEN-ODD, because a freehand path is not convex. A half-plane test is
+    /// wrong for any shape with a hook in it, which freehand paths have
+    /// constantly.
+    @Test("point-in-polygon handles a non-convex path")
+    func nonConvexPath() {
+        // An L shape: the notch must be outside.
+        let l: [SIMD2<Float>] = [SIMD2(0, 0), SIMD2(10, 0), SIMD2(10, 4),
+                                 SIMD2(4, 4), SIMD2(4, 10), SIMD2(0, 10)]
+        #expect(ImpostorRenderer.Frame.contains(l, SIMD2(2, 2)),
+                "a point in the corner of an L read as outside")
+        #expect(ImpostorRenderer.Frame.contains(l, SIMD2(8, 2)),
+                "a point in the foot of an L read as outside")
+        #expect(!ImpostorRenderer.Frame.contains(l, SIMD2(8, 8)),
+                "the notch of an L read as inside")
+        #expect(!ImpostorRenderer.Frame.contains(l, SIMD2(20, 20)),
+                "a point far outside read as inside")
+    }
+
+    @Test("a path with fewer than three points contains nothing")
+    func degeneratePath() {
+        #expect(!ImpostorRenderer.Frame.contains([], SIMD2(1, 1)),
+                "an empty path contained a point")
+        #expect(!ImpostorRenderer.Frame.contains([SIMD2(0, 0), SIMD2(1, 1)],
+                                                 SIMD2(0.5, 0.5)),
+                "a two-point path contained a point")
+    }
+}

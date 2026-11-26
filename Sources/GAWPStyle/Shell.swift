@@ -276,35 +276,6 @@ public enum SelectionPhrase {
     }
 }
 
-/// **Is a projected residue inside the lasso?**
-///
-/// Even-odd, because a freehand path is not convex: a half-plane test is
-/// wrong for any shape with a hook in it, and freehand paths have hooks
-/// constantly.
-///
-/// In `GAWPStyle` rather than in the view for the reason this whole v1.2
-/// audit keeps finding: `GAWPApp` is an executable target and no test bundle
-/// can import it, so geometry kept there is geometry nothing checks.
-public enum LassoPath {
-    /// `path` and `point` must share a coordinate space; the caller
-    /// normalises both. Fewer than three points contains nothing — a
-    /// two-pixel stray drag must not select anything.
-    public static func contains(_ path: [(x: Double, y: Double)],
-                                x: Double, y: Double) -> Bool {
-        guard path.count >= 3 else { return false }
-        var inside = false
-        var j = path.count - 1
-        for i in 0..<path.count {
-            let a = path[i], b = path[j]
-            if (a.y > y) != (b.y > y),
-               x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x {
-                inside.toggle()
-            }
-            j = i
-        }
-        return inside
-    }
-}
 
 
 public extension Shell {

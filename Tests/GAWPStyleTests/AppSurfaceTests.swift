@@ -2278,44 +2278,31 @@ struct ToolModeTests {
                 "a half-finished measurement is never cleared")
     }
 
-    @Test("the lasso draws a path and writes one select statement")
+    /// **THIS TEST WAS NAMED FOR SOMETHING IT NEVER CHECKED.**
+    ///
+    /// It read "the lasso draws a path and writes one select statement" and
+    /// consisted of four `src.contains` checks. No path was drawn — the
+    /// points were accumulated and consumed and nothing rendered them — and
+    /// nothing here could have noticed, because a substring in a file says
+    /// only that somebody typed it.
+    ///
+    /// What a source sweep can honestly assert is WIRING: that the lasso
+    /// reads the ID buffer rather than projecting every residue in the
+    /// structure. Whether the gesture then selects what is inside it, writes
+    /// exactly one line, and takes nothing that is hidden, is measured by
+    /// `--interactiontest` against the running app, which is the only place
+    /// those can be measured at all.
+    @Test("the lasso is wired to the buffer a click reads")
     func lassoWritesAStatement() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(src.contains("if tool == .lasso"),
                 "a drag in lasso mode still orbits the camera")
         #expect(src.contains("SelectionPhrase.residues"),
                 "the lasso does not write a legal selection phrase")
-        #expect(src.contains("LassoPath.contains("),
-                "the lasso hit test is not the shared one")
-        #expect(src.contains("ViewportLabels.place("),
-                "the lasso projects residues by some other route than the labels")
+        #expect(src.contains("pickLive(inLasso:"),
+                "the lasso is not reading the live ID buffer, so it can select residues that are hidden or behind the molecule — which a click never does")
     }
 
-    /// EVEN-ODD, because a freehand path is not convex. A half-plane test is
-    /// wrong for any shape with a hook in it, which freehand paths have
-    /// constantly.
-    @Test("point-in-polygon handles a non-convex path")
-    func nonConvexPath() {
-        // An L shape: the notch must be outside.
-        let l: [(x: Double, y: Double)] = [(0, 0), (10, 0), (10, 4),
-                                           (4, 4), (4, 10), (0, 10)]
-        #expect(LassoPath.contains(l, x: 2, y: 2),
-                "a point in the corner of an L read as outside")
-        #expect(LassoPath.contains(l, x: 8, y: 2),
-                "a point in the foot of an L read as outside")
-        #expect(!LassoPath.contains(l, x: 8, y: 8),
-                "the notch of an L read as inside")
-        #expect(!LassoPath.contains(l, x: 20, y: 20),
-                "a point far outside read as inside")
-    }
-
-    @Test("a path with fewer than three points contains nothing")
-    func degeneratePath() {
-        #expect(!LassoPath.contains([], x: 1, y: 1),
-                "an empty path contained a point")
-        #expect(!LassoPath.contains([(0, 0), (1, 1)], x: 0.5, y: 0.5),
-                "a two-point path contained a point")
-    }
 }
 
 /// **v1.1's headline items were inert in the app.**

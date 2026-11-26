@@ -86,6 +86,19 @@ final class FileRequests: ObservableObject {
     /// which is the defect this project keeps finding.
     @Published var statementRequested: String?
 
+    /// **ARM A TOOL, THROUGH THE RAIL'S OWN FUNNEL.**
+    ///
+    /// The lasso and the measure tool are MODES: they change what a drag
+    /// does rather than what the figure is, so nothing they do appears in
+    /// the script and no instrument could reach them. `--interactiontest`
+    /// could post a loop at the viewport all day and get an orbit, because
+    /// the select tool is the one in force at launch.
+    ///
+    /// Set this and `useTool` runs, which is the same function the rail
+    /// button calls. Not a second route into the mode: the only route,
+    /// asked for from somewhere else.
+    @Published var toolRequested: Shell.Tool?
+
     /// **CHROME.** Which question the sequence row answers. No sentence:
     /// the figure is identical either way.
     ///
@@ -1723,6 +1736,11 @@ struct ShellView: View {
             guard let line, !line.isEmpty else { return }
             requests.statementRequested = nil
             submit(line)
+        }
+        .onChange(of: requests.toolRequested) { _, tool in
+            guard let tool else { return }
+            requests.toolRequested = nil
+            useTool(tool)
         }
         .onAppear { onShellAppear() }
         // AND WHILE THE APP IS ALREADY RUNNING: ⌘O, a second file
@@ -6250,18 +6268,38 @@ struct CanvasWorkspace: View {
         // drawable's, which differ by the backing scale.
         let size = viewSize
         guard size.width > 1, size.height > 1 else { return }
-        let path = lasso.map {
-            (x: Double($0.x / size.width), y: Double($0.y / size.height))
+        // **THE ID BUFFER, WHICH IS WHAT A CLICK ALREADY USES.**
+        //
+        // This projected EVERY residue in the structure and tested the
+        // projections against the path, so the lasso selected what the user
+        // could not see: residues hidden by `hide everything`, residues
+        // behind the molecule, and the waters. A loop round four residues of
+        // 1UBQ came back naming residues 100 to 134 of a 76-residue protein.
+        // A click has always gone through `pickLive` and answered correctly,
+        // so the two disagreed about what was under the same pixels.
+        //
+        // `pickLive(inLasso:)` is that query over a polygon. It has existed
+        // in `Picking.swift` since task 2.7 as `Frame.atoms(inLasso:)` and
+        // nothing had ever called it — `RENDERER.md` pairs the point and the
+        // polygon in one task precisely because they are the same query.
+        //
+        // The path goes to DRAWABLE PIXELS, which is the space the buffer is
+        // in and the space `pickLive(x:y:)` takes: view points times the
+        // backing scale.
+        let scale = CGFloat(vw) / size.width
+        let polygon = lasso.map {
+            SIMD2(Float($0.x * scale), Float($0.y * scale))
         }
-        let placed = ViewportLabels.place(
-            residues: Array(0..<s.residueCount), in: s,
-            camera: engine.camera,
-            aspect: Float(vw) / Float(vh))
         var numbers: [Int] = []
         var chain: String?
-        for p in placed
-        where LassoPath.contains(path, x: p.x, y: p.y) {
-            let res = s.residues[p.residue]
+        var seen = Set<Int>()
+        for atom in engine.renderer.pickLive(inLasso: polygon).sorted() {
+            guard atom >= 0, atom < s.atomCount else { continue }
+            let r = Int(s.atoms.residueIndex[atom])
+            guard r >= 0, r < s.residueCount, seen.insert(r).inserted else {
+                continue
+            }
+            let res = s.residues[r]
             guard let n = res.authSeqID else { continue }
             let c = s.chains[Int(res.chainIndex)].authAsymID
             // ONE CHAIN. The grammar's phrase names a chain, and a lasso
