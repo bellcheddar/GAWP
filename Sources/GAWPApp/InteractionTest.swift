@@ -280,6 +280,7 @@ enum InteractionTest {
         results.append(await theFigureIsCentredOnTheCanvas(window: window))
         results.append(await aPanMovesAsFarAsThePointer(window: window))
         results.append(await zoomKeepsTheFigure(window: window))
+        results.append(await theCommandBarFitsTheWindow(window: window))
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         for r in results {
@@ -955,4 +956,47 @@ extension InteractionTest {
     /// How many points the lasso overlay last drew. Zero means the overlay
     /// never ran, which is what "the lasso draws no path" means from inside.
     @MainActor static var lassoPathPoints = 0
+}
+
+extension InteractionTest {
+    /// The command capsule's rectangle in window coordinates.
+    @MainActor static var commandCapsule: CGRect = .zero
+
+    /// **THE COMMAND BAR FITS INSIDE THE WINDOW.**
+    ///
+    /// It asked for `capsuleMinWidth * 1.5` — 720 pt — and the canvas left
+    /// of the margin is 680 at the default window. SwiftUI gives a view the
+    /// width it demands and CENTRES it in the space available, so the
+    /// capsule overhung by 20 pt at each end and the left one was clipped by
+    /// the window: the readout said `UBQ` for `1UBQ`, and the placeholder
+    /// said `nd residue number` for `find residue number`.
+    ///
+    /// Nothing could see that. It is not a crash, not a failed assertion and
+    /// not a wrong pixel in the figure — it is one character of chrome,
+    /// which is exactly the kind of thing a person notices immediately and a
+    /// test suite never does.
+    static func theCommandBarFitsTheWindow(window: NSWindow) async -> Result {
+        let name = "the command bar fits inside the window"
+        let capsule = commandCapsule
+        guard capsule != .zero, let view = window.contentView else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: the command capsule never reported its "
+                    + "geometry, so there is nothing to check.")
+        }
+        // The canvas left of the margin, which is what the strip is laid
+        // out in — not the window, which would pass a capsule that merely
+        // disappeared under the glass instead of off the edge.
+        let room = view.bounds.width - ChromeInsets.trailing
+        let over = max(0, -capsule.minX) + max(0, capsule.maxX - room)
+        return Result(
+            name: name, passed: over < 0.5,
+            note: over < 0.5
+                ? String(format: "%.0f pt wide at x %.0f, inside a canvas "
+                         + "%.0f pt across", capsule.width, capsule.minX, room)
+                : String(format: "CLIPPED BY %.0f pt: the capsule is %.0f pt "
+                         + "wide from x %.0f, in a canvas %.0f pt across, so "
+                         + "its ends are cut off and the text inside them "
+                         + "with it", over, capsule.width, capsule.minX, room))
+    }
 }

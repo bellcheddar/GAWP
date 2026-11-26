@@ -2215,8 +2215,33 @@ struct ShellView: View {
                                        onCompile: submitLine)
                         }
                     }
-                    .frame(minWidth: CGFloat(Shell.capsuleMinWidth) * 1.5,
-                           maxWidth: CGFloat(Shell.capsuleMaxWidth))
+                    // **NO MINIMUM, BECAUSE IT WAS WIDER THAN THE WINDOW
+                    // GIVES.**
+                    //
+                    // This read `minWidth: capsuleMinWidth * 1.5`, which is
+                    // 720 pt, and the canvas left of the margin is 680 at
+                    // the default window. A view that demands more than it
+                    // is offered gets it anyway and is CENTRED in the space,
+                    // so the capsule overhung by 20 pt at each end and the
+                    // window clipped the left one: the readout read `UBQ`
+                    // for `1UBQ` and the command bar's placeholder read `nd
+                    // residue number` for `find residue number`.
+                    //
+                    // The maximum is what this frame is really for — a
+                    // command bar the full width of a 27-inch display is
+                    // unreadable — and with a flexible child the capsule
+                    // still fills whatever it is given up to that.
+                    .frame(maxWidth: CGFloat(Shell.capsuleMaxWidth))
+                    .background(GeometryReader { geo in
+                        Color.clear
+                            .onAppear {
+                                InteractionTest.commandCapsule =
+                                    geo.frame(in: .global)
+                            }
+                            .onChange(of: geo.frame(in: .global)) { _, f in
+                                InteractionTest.commandCapsule = f
+                            }
+                    })
                     .glassSurface(
                         theme,
                         radius: CGFloat(Shell.capsuleCornerRadius),
