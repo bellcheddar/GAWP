@@ -15772,3 +15772,67 @@ unwired, a dead callback planted in a file the sweep could not have seen the
 day before, a menu outside the snapshot helper, the line without its fixed
 height, the capsule not overlaid, the view declared again. Each fails the
 right test and only that test.
+
+## 2026-11-26 (later) — Two pen passes, one order, and the second stylisation stage
+
+**The order of the two pen passes disagreed between the two exporters, and
+the figure shows it.** `gawp-cli` applied `with outlines` and then `with
+hatching`; `GAWPApp` applied them the other way round and cited *"the CLI's"*
+order as its authority; the guard read `GAWPApp.swift` alone, under a doc
+comment calling the rule "the CLI's own rule". Three statements of one rule,
+one of them executable, and the executable one disagreed with the other two.
+
+| 1ubq, toon cartoon, both decorations | inked | note |
+|---|---|---|
+| Hatching then outlines | 28,549 | the pen goes round the shape last |
+| Outlines then hatching | 33,569 | the extra 5,020 is half the figure's 9,987 outline pixels, re-inked |
+
+`png-diff` puts **1.20% of the figure** between the two orders. Guarded in
+pixels (`theEdgeSurvivesTheHatching` applies both orders itself and requires
+the wrong one to differ, so it fails if the rule ever stops mattering) and in
+source at every call site.
+
+### The second stage, because one stage is not a stage
+
+v1.1 item 5's own conclusion is that the painter styles need *"a post-process
+pass first — halftone, ink wash, brush direction, flat-colour segmentation —
+and the presets after it"*. With one pass the remaining presets would be
+combinations of a single effect with the seven materials and five lightings,
+which is the item's own "fifteen combinations wearing painters' names"
+failure arriving from the other direction.
+
+`with halftone` screens the interior as dot area at a 45° ruling. Halftone
+rather than brush direction, of the three left, on hatching's own criterion
+applied to the choice of effect: it **cannot move anything**, and brush
+direction is the one of the four that would.
+
+**Area carries the tone, and the difference is measurable**, over three
+greys whose tones are 0.129, 0.442 and 0.826 of full:
+
+| radius from | pale | mid | deep |
+|---|---|---|---|
+| √tone (shipped) | 0.200 | 0.697 | 0.982 |
+| tone | 0.026 | 0.306 | 0.936 |
+
+The second row is a figure that is pale everywhere but the shadows: a mid
+grey screened at a quarter coverage instead of half. `use the Press style` is
+the first sheet on the stage, `Ink`'s sibling — the press idiom rather than
+the pen.
+
+### Two findings from the release build, again
+
+The release build for 1.36 printed what four incremental builds had hidden,
+exactly as 1.35's did, and for the reason the gate's own comment states.
+
+- **The PDB reader's Latin-1 fallback was dead code.** `try? String(…utf8) ??
+  String(…isoLatin1)` reads as "UTF-8, or Latin-1 if that fails" and is
+  neither: `try?` claims the whole expression, the `??` sees a non-optional
+  left side, and the right side is never evaluated. Any PDB file carrying a
+  degree sign or an accented author name was refused as unreadable. No
+  fixture could have caught it — every PDB fixture in the tree is ASCII — so
+  the test builds the bytes and asserts first that UTF-8 genuinely refuses
+  them.
+- An unused binding in `DerivedAnnotations.ligandContacts`.
+
+**That is twice in two builds that the dead-binding gate has reported a build
+late**, which is now a property of the gate rather than an incident.
