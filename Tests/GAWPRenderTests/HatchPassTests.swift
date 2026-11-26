@@ -150,4 +150,59 @@ struct HatchPassTests {
         let why = "75 dpi inked \(at75), 300 dpi inked \(at300)"
         #expect(at75 > at300, "\(why)")
     }
+
+    /// **THE PEN GOES ROUND THE SHAPE LAST, and until 2026-11-26 one of the
+    /// two exporters did it the other way.**
+    ///
+    /// Both call sites carried a comment saying hatching runs first because
+    /// an outline drawn before it is hatched over, and the app's test asserted
+    /// it — *reading the app's source, while its own doc comment called the
+    /// rule "the CLI's own rule"*. `gawp-cli` ran outlines first. The guard
+    /// covered the file the rule was written in rather than the rule, which
+    /// is the shape `WiringTests` was widened for two days ago.
+    ///
+    /// Asserted in PIXELS here rather than only in source order, because the
+    /// claim is about the figure: every pixel the outline pass inks reads as
+    /// the outline's own ink when the pen goes last, and some of them do not
+    /// when it goes first.
+    @Test("outlines drawn last keep the ink the outline pass gave them")
+    func theEdgeSurvivesTheHatching() {
+        let w = 64, h = 32
+        // Mid-dark, so there is tone at the edge for hatching to re-express.
+        // A pale subject would hatch nowhere near the edge and the two orders
+        // would agree, which would make this test pass for the wrong reason.
+        let (plain, depth) = HatchPassTests.frame(width: w, height: h,
+                                                  luma: 90, subject: 8..<56)
+
+        // The edge mask, measured rather than assumed: the pixels the outline
+        // pass changes when it runs on its own.
+        var edgesOnly = plain
+        let edged = OutlinePass.apply(to: &edgesOnly, depth: depth,
+                                      width: w, height: h)
+        let mask = (0..<(w * h)).filter { i in
+            (0..<3).contains { edgesOnly[i * 4 + $0] != plain[i * 4 + $0] }
+        }
+        #expect(edged > 0 && mask.count == edged,
+                "the fixture has no edge, so this test cannot see the order")
+
+        // The order both comments describe, and the one the app had.
+        var pen = plain
+        HatchPass.apply(to: &pen, depth: depth, width: w, height: h)
+        OutlinePass.apply(to: &pen, depth: depth, width: w, height: h)
+        let uniform = mask.filter { i in
+            (0..<3).allSatisfy { pen[i * 4 + $0] == 40 }
+        }
+        #expect(uniform.count == mask.count,
+                "\(mask.count - uniform.count) of \(mask.count) edge pixels are not the outline's ink, with the pen drawn last")
+
+        // The order `gawp-cli` had, which hatches the edge it has just drawn.
+        var reversed = plain
+        OutlinePass.apply(to: &reversed, depth: depth, width: w, height: h)
+        HatchPass.apply(to: &reversed, depth: depth, width: w, height: h)
+        let hatchedOver = mask.filter { i in
+            (0..<3).contains { reversed[i * 4 + $0] != 40 }
+        }
+        #expect(!hatchedOver.isEmpty,
+                "hatching after outlines left every edge pixel alone, so the order does not matter and this rule should go")
+    }
 }

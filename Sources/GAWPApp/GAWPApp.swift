@@ -6834,10 +6834,20 @@ struct CanvasWorkspace: View {
         // §7's "what you compose is what exports" and is stated rather than
         // hidden — the card below says so every time it happens.
         //
-        // ORDER MATTERS AND IS THE CLI'S: hatching, then outlines. An
-        // outline is the subject's edge, and hatching drawn over it would
-        // break the line into dashes. It is also how the idiom works on
-        // paper: the pen goes round the shape, then fills it.
+        // ORDER MATTERS: hatching, then outlines. An outline is the
+        // subject's edge at a flat ink value, and hatching drawn afterwards
+        // reads that ink as deep interior shade and re-inks the line it has
+        // just been given. It is also how the idiom works on paper: the pen
+        // goes round the shape, then fills it.
+        //
+        // **THIS COMMENT USED TO CITE "THE CLI'S" ORDER AS ITS AUTHORITY,
+        // and the CLI ran them the other way round** — for as long as both
+        // passes have existed, under a comment of its own saying the
+        // opposite. 1ubq as a toon cartoon with both: 33,569 inked pixels
+        // the wrong way against 28,549 the right way, the extra 5,020 being
+        // half of the figure's 9,987 outline pixels hatched over, and 1.20%
+        // of the figure different. The guard read this file alone, which is
+        // why three statements of one rule could disagree.
         let decorations = Set(script.compactMap { line -> [String]? in
             guard let st = try? Canon.parse(line) else { return nil }
             return st.modifiers.filter { $0.kind == .withDecoration }

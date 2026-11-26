@@ -2384,15 +2384,28 @@ struct RenderPassWiringTests {
     }
 
     /// HATCHING FIRST, THEN OUTLINES. An outline is the subject's edge, and
-    /// hatching drawn over it would break the line into dashes — the CLI's
-    /// own rule, and the only ordering question here.
-    @Test("hatching runs before outlines")
-    func penOrder() throws {
-        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+    /// hatching drawn over it re-inks the line it has just drawn.
+    ///
+    /// **THIS TEST READ ONE OF THE TWO EXPORTERS, and called the rule "the
+    /// CLI's own rule" while never opening the CLI.** `gawp-cli` ran outlines
+    /// FIRST, under a comment stating the opposite — so the two exporters
+    /// disagreed about the figure, and the guard covered the file the rule was
+    /// written in rather than the rule. The same shape `WiringTests` was
+    /// widened for on 2026-11-26, found the same day, hours apart.
+    ///
+    /// `HatchPassTests.theEdgeSurvivesTheHatching` holds the consequence in
+    /// pixels; this holds the order at every call site, so a third exporter
+    /// cannot arrive with it reversed.
+    @Test("hatching runs before outlines, in both exporters", arguments: [
+        "Sources/GAWPApp/GAWPApp.swift",
+        "Sources/gawp-cli/ExecuteScript.swift",
+    ])
+    func penOrder(file: String) throws {
+        let src = try AppSurfaceTests.code(at: file)
         let hatch = try #require(src.range(of: "HatchPass.apply("))
         let outline = try #require(src.range(of: "OutlinePass.apply("))
         #expect(hatch.lowerBound < outline.lowerBound,
-                "outlines are drawn before hatching, which breaks the edge into dashes")
+                "\(file) draws outlines before hatching, which re-inks the edge")
     }
 }
 

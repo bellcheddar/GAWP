@@ -1,51 +1,50 @@
-GAWP 1.35 (35) — recent changes
+GAWP 1.36 (36) — recent changes
 
-The chrome collapses into one line.
+The app had gone quiet, and this build gives it its voice back.
 
-Six surfaces are gone: the bar across the top of the viewport, the capsule
-that floated beside a selection, the status cards in the corner, the glass
-inspector, the structure badge and the margin's list of sites. In their place
-is a single line above the command bar, which names whatever matters most at
-that moment: a problem, the tool you have armed, what you are pointing at,
-the answer to the last question, your selection, or the structure. When the
-top one ends the one beneath it comes back unchanged, and a verb is only ever
-offered beside the thing it would act on.
+Build 35 shipped with roughly forty of its own messages going nowhere. They
+were recorded, and they were drawn by a view that nothing composed any more,
+so they reached no screen at all: the fetch receipt, every PyMOL, ChimeraX
+and trajectory import summary, "no style sheet called that", "spin is not
+applied in the viewport", the RMSD from an align or a compare, the
+re-transformed B-factor note, every "changed nothing" explanation, and the
+reason a line did not parse. Typing something the parser could not read
+produced a refusal with no reason attached to it. All of them now speak on
+the one line above the command bar.
 
-Pointing at the molecule names what is under the pointer. Stop on a residue
-and the line says what it is; if that residue carries a site, it names the
-site, "disulphide 6-127", with the residue beside it as the evidence. The
-sequence row and the statements in the margin answer in the same words.
+A problem used to last forever. The line is meant to carry a problem for one
+act and then let the level beneath it come back, so a refusal cannot become a
+banner. It carried it for the rest of the session instead: one complaint
+outranked every selection, hover and structure line after it until you
+dismissed it by hand. A problem now clears on your next statement, edit,
+escape or click.
 
-What the file says about itself is drawn on the file. Disulphides, metal
-sites, ligand contacts and motifs are marked on the structure itself, in the
-same small alphabet the sites row uses, named under the pointer with the
-criterion that found them, and a click writes the select sentence for that
-site.
+A problem also says what kind it is. The app has always distinguished a
+statement that is out of scope from one it could not parse from one that
+needs a criterion, and the line said "Not run" to all three. "Needs a
+criterion" is the app asking you for something, not refusing what you asked,
+and the two now read differently. Try "make it pretty": it reads "Not
+understood", with the reason beside it.
 
-Measurements and the scale bar export. An exported figure used to carry the
-molecule and not the measurement, and no figure GAWP had ever exported
-carried a scale bar at all. Both are true vectors in the file now, and their
-ink follows the figure's own background rather than the app's appearance, so
-an app in dark mode no longer puts dark text on a white figure.
+An answer clears too. A measurement used to pin the line to its number, so
+nothing you selected afterwards could reach it.
 
-The echo and the completions sit directly above what you are typing, instead
-of in the far corner of the window.
+Editing a line counts as an act. Disabling a statement and replaying the
+script left the previous answer standing, describing the script as it was
+rather than as it now is.
 
-A failure is a problem now, not a progress note. "Could not be fetched",
-"could not be opened" and "could not be read as a map" were filed as data
-results, in the same queue as progress messages, where the next few cards
-pushed them out of sight before anyone read them. They take the top of the
-line, hold until your next act, and you dismiss them yourself.
+An answer reads as a claim with its reason beside it, split at the first
+colon, the way a measurement already did.
 
-An armed tool talks you through it: what the next click will do, and what it
-will measure once the first pick is made.
+Sites in the margin write their select sentence again. The parameters that
+carried that click survived the move to the one line while nothing read them,
+so the rows looked right and did nothing.
 
-Fixed: the caveat saying that a colour-vision simulation is not the figure
-had never been drawn. Leave the lens on, forget, and every colour judgement
-after it is made against a picture nobody else will see. It is on the line
-now, last, after everything that is about the molecule.
+Under the bonnet: the one line had never appeared in a store screenshot with
+any of its controls, because a screenshot pass runs no load, and the check
+that watches for unrendered controls was a hundred times too loose to see it.
+Both are fixed, and the dead code left behind by the interface consolidation
+is gone: a little over two hundred lines that nothing called, including two
+tests that passed by asserting nobody used the view sitting in the file.
 
-Under the bonnet, --script could report a refused statement without saying
-why it was refused.
-
-This is 1.35, build 35.
+This is 1.36, build 36.

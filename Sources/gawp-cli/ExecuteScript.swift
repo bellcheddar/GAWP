@@ -1501,22 +1501,35 @@ func executeScript(_ script: Script, to outPath: String,
     // reader to wonder which.
     // `shadows` is not among them: it routed to tier C above and returned.
     let decorationsSeen = decorationsAsked
-    if decorationsSeen.contains("outlines") {
-        let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
-                                      width: plan.pixelWidth, height: height)
-        print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
-    }
-    // HATCHING BEFORE OUTLINES WOULD BE WRONG, and the order is the only
-    // thing to get right here: an outline is the subject's edge, and hatching
-    // drawn over it would break the line into dashes. Outlines last is also
-    // how the idiom works on paper — the pen goes round the shape, then fills
-    // it.
+    // HATCHING FIRST, THEN OUTLINES, and **this file had it the other way
+    // round for as long as both passes have existed.**
+    //
+    // The comment that stood here said hatching-before-outlines would be
+    // wrong, and the code below it ran outlines first — so the paragraph
+    // described the right rule and the lines under it broke it. `GAWPApp`
+    // ran them the right way round, citing *"the CLI's"* order as its
+    // authority, and the test that guarded the order read `GAWPApp.swift`
+    // alone. Three statements of the rule, one of them executable, and the
+    // executable one disagreed.
+    //
+    // An outline is the subject's edge, drawn at a flat ink value. Hatching
+    // afterwards sees that ink as deep interior shade, so it re-inks the
+    // line it has just been given and darkens it in bands:
+    // `HatchPassTests.theEdgeSurvivesTheHatching` measures exactly which
+    // edge pixels stop being the outline's own ink. Outlines last is also
+    // how the idiom works on paper — the pen goes round the shape, then
+    // fills it.
     if decorationsSeen.contains("hatching") {
         let inked = HatchPass.apply(to: &pixels, depth: frame.depth,
                                     width: plan.pixelWidth, height: height,
                                     dpi: plan.dpi)
         print("hatching  \(inked) inked pixels at \(plan.dpi) dpi "
               + "(interior shading as line density, STYLE.md §3)")
+    }
+    if decorationsSeen.contains("outlines") {
+        let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
+                                      width: plan.pixelWidth, height: height)
+        print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
     }
     for word in decorationsSeen.sorted() where word != "outlines"
         && word != "hatching" && !word.hasSuffix("carbons") {
