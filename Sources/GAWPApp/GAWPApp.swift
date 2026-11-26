@@ -7438,6 +7438,25 @@ struct CanvasWorkspace: View {
                         // and must not read like one. Nil puts back whatever
                         // the script actually selected.
                         engine.previewHover(Self.residuePhrase(r, in: s))
+                    },
+                    // **THE WHEEL ZOOMS.** There was no `scrollWheel` in the
+                    // whole of `Sources/`: the only way to change the
+                    // camera's distance was the trackpad pinch, so on a Mac
+                    // Studio with a mouse the viewport could not be zoomed
+                    // at all. Through `Camera.zoom`, which is the same call
+                    // the pinch makes and now moves the clip planes with it.
+                    //
+                    // NO TIER DROP, unlike the pinch. `beginInteraction`
+                    // exists to hold the renderer at interactive quality
+                    // for the length of a continuous gesture, and
+                    // `AppSurfaceTests.dropIsImmediate` requires every drop
+                    // to sit inside an `onChanged` for exactly that reason.
+                    // A wheel notch is a discrete event with no end to
+                    // settle at: dropping the tier and restoring it in the
+                    // same statement would cost a frame and buy nothing.
+                    onZoom: { factor in
+                        engine.camera.zoom(factor: factor)
+                        engine.settle()
                     })
                 }
             }

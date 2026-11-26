@@ -279,6 +279,7 @@ enum InteractionTest {
         results.append(await sequenceClickSelectsItsOwnResidue(window: window))
         results.append(await theFigureIsCentredOnTheCanvas(window: window))
         results.append(await aPanMovesAsFarAsThePointer(window: window))
+        results.append(await theWheelZooms(window: window, camera: camera))
         results.append(await zoomKeepsTheFigure(window: window))
         results.append(await theCommandBarFitsTheWindow(window: window))
         results.append(await pointingNamesWhatIsUnderIt(window: window))
@@ -998,5 +999,58 @@ extension InteractionTest {
                          + "wide from x %.0f, in a canvas %.0f pt across, so "
                          + "its ends are cut off and the text inside them "
                          + "with it", over, capsule.width, capsule.minX, room))
+    }
+}
+
+extension InteractionTest {
+
+    /// **THE SCROLL WHEEL ZOOMS.**
+    ///
+    /// There was no `scrollWheel` anywhere in `Sources/` until 2026-11-26:
+    /// the only route to the camera's distance was the trackpad pinch, so on
+    /// a Mac Studio with a mouse the viewport could not be zoomed at all.
+    /// Fable found it by search and said so — "by search, not by run" —
+    /// which is exactly the claim this turns into a measurement.
+    ///
+    /// A real scroll event, posted to the HID tap at the viewport, because
+    /// an `NSEvent` of this kind cannot be built by hand and a check that
+    /// called `camera.zoom` would be testing the function the gesture is
+    /// supposed to reach rather than the reaching.
+    static func theWheelZooms(window: NSWindow, camera: @escaping () -> Camera)
+        async -> Result {
+        let name = "the scroll wheel zooms"
+        guard let metal = metalFrame(in: window),
+              let view = window.contentView else {
+            return Result(name: name, passed: false, note: "no viewport")
+        }
+        let before = camera().distance
+        let onScreen = window.convertPoint(
+            toScreen: CGPoint(x: metal.midX,
+                              y: view.bounds.height - metal.midY))
+        guard let main = NSScreen.screens.first else {
+            return Result(name: name, passed: false, note: "no screen")
+        }
+        moveCursor(to: CGPoint(x: onScreen.x,
+                               y: main.frame.height - onScreen.y))
+        await settle(0.15)
+        for _ in 0..<4 {
+            guard let e = CGEvent(scrollWheelEvent2Source: nil,
+                                  units: .line, wheelCount: 1, wheel1: -3,
+                                  wheel2: 0, wheel3: 0) else { continue }
+            e.post(tap: .cghidEventTap)
+            await settle(0.08)
+        }
+        await settle(0.4)
+        let after = camera().distance
+        let moved = abs(after - before) / max(before, 0.001)
+        return Result(
+            name: name, passed: moved > 0.02,
+            note: moved > 0.02
+                ? String(format: "four notches moved the camera from "
+                         + "%.2f to %.2f", before, after)
+                : String(format: "THE WHEEL DOES NOTHING: four notches over "
+                         + "the viewport left the distance at %.2f. A mouse "
+                         + "has no pinch, so this is the only way to zoom "
+                         + "on a machine without a trackpad.", after))
     }
 }

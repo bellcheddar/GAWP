@@ -311,6 +311,30 @@ public struct MetalCanvas: NSViewRepresentable {
             Task { @MainActor in self.onPointerRest(nil) }
         }
 
+        /// **THE SCROLL WHEEL ZOOMS, which it did not.**
+        ///
+        /// There was no `scrollWheel` anywhere in `Sources/`: the only way
+        /// to change the camera's distance was the trackpad pinch, and a Mac
+        /// Studio with a mouse has no pinch. So on the machine this is built
+        /// on, the viewport could not be zoomed at all.
+        ///
+        /// A notch is a few percent, multiplicative like the pinch, so each
+        /// one feels the same at every scale. `hasPreciseScrollingDeltas`
+        /// separates a trackpad's continuous stream — many small deltas —
+        /// from a mouse wheel's discrete notches, which arrive as 1 and
+        /// would be a 10× jump on the trackpad's scale.
+        public var onZoom: (Float) -> Void = { _ in }
+
+        public override func scrollWheel(with event: NSEvent) {
+            let delta = Float(event.scrollingDeltaY)
+            guard delta != 0 else { super.scrollWheel(with: event); return }
+            let step: Float = event.hasPreciseScrollingDeltas ? 0.004 : 0.08
+            // Scrolling UP (positive delta) zooms IN, which is what every
+            // other molecular viewer does and the opposite of what a naive
+            // `distance * (1 + delta)` gives.
+            onZoom(exp(-delta * step))
+        }
+
         /// A press cancels a pending dwell: a drag is not a question about
         /// what is under the pointer, and reporting one mid-orbit would
         /// name whatever the molecule happened to be showing.
@@ -356,15 +380,20 @@ public struct MetalCanvas: NSViewRepresentable {
     /// Where the pointer came to rest, or nil when it left. See
     /// `LayerBackedView.onPointerRest` for the dwell and why there is one.
     public var onPointerRest: ((Int, Int)?) -> Void = { _ in }
+    /// A scroll notch, as a multiplicative zoom factor. See
+    /// `LayerBackedView.scrollWheel`.
+    public var onZoom: (Float) -> Void = { _ in }
 
     public init(host: MetalLayerHost,
                 draw: @escaping (FrameToken, CAMetalDrawable) -> Void,
                 onClick: ((Int, Int) -> Void)? = nil,
-                onPointerRest: @escaping ((Int, Int)?) -> Void = { _ in }) {
+                onPointerRest: @escaping ((Int, Int)?) -> Void = { _ in },
+                onZoom: @escaping (Float) -> Void = { _ in }) {
         self.host = host
         self.draw = draw
         self.onClick = onClick
         self.onPointerRest = onPointerRest
+        self.onZoom = onZoom
     }
 
     public func makeNSView(context: Context) -> LayerBackedView {
@@ -373,6 +402,7 @@ public struct MetalCanvas: NSViewRepresentable {
         view.draw = draw
         view.onClick = onClick
         view.onPointerRest = onPointerRest
+        view.onZoom = onZoom
         view.wantsLayer = true
         return view
     }
@@ -388,6 +418,7 @@ public struct MetalCanvas: NSViewRepresentable {
         view.onClick = onClick
         // Same reason again: it captures the structure it names.
         view.onPointerRest = onPointerRest
+        view.onZoom = onZoom
     }
 }
 

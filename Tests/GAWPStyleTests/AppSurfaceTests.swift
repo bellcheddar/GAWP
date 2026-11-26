@@ -1966,9 +1966,24 @@ struct AppTierTests {
         }
         let drops = calls("beginInteraction()")
         let restores = calls("settle()")
-        // Three gestures plus the scheduler's own method declaration.
+        // **THREE CONTINUOUS GESTURES DROP, AND FOUR THINGS RESTORE.**
+        //
+        // The orbit, the pan and the pinch are continuous: they hold the
+        // renderer at interactive quality for as long as the fingers are
+        // down, so each drops the tier on its first change and restores it
+        // on end.
+        //
+        // The scroll wheel, added 2026-11-26, is DISCRETE. There is no end
+        // to settle at, and dropping the tier and restoring it in the same
+        // statement would cost a frame and buy nothing — so it only
+        // restores, which is also what resets the accumulation after the
+        // camera has moved. An unpaired DROP would still be the defect this
+        // test is named for; an unpaired restore is not.
         #expect(drops == 3, "\(drops) gestures drop the tier, expected 3")
-        #expect(restores == 3, "\(restores) gestures restore it, expected 3")
+        #expect(restores == 4,
+                "\(restores) things restore it, expected 4 — three gestures and the wheel")
+        #expect(restores >= drops,
+                "\(drops) gestures drop the tier and only \(restores) restore it, so one leaves the renderer at interactive quality")
     }
 
     /// The tier is set on the FIRST change, not a separate began event:
