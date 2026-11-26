@@ -1,0 +1,10 @@
+{
+  "id": "gawp.wash",
+  "name": "Wash",
+  "version": "1.0",
+  "publisher": "GAWP",
+  "statements": [
+    "show the protein as cartoon in deep teal with a wash",
+    "show the nucleic acid as cartoon in deep teal with a wash"
+  ]
+}

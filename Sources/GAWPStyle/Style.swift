@@ -227,6 +227,15 @@ public enum Decoration: Sendable, Equatable, Hashable {
     /// figure coloured by chain comes back with chains that no longer match
     /// their legend.
     case flatColour
+    /// An ink wash: the figure's modelling softened.
+    ///
+    /// The fourth treatment of one quantity — line density, dot area,
+    /// bands, and now softness — and the only one that needed narrowing to
+    /// keep the rule the other three share. A blur over COLOUR bleeds a
+    /// ligand's orange into the protein around it, and the legend stops
+    /// being exact at the boundaries a reader is looking at. Blurring the
+    /// LIGHTNESS alone cannot.
+    case wash
     case shadows
     case ambientOcclusion
     case flatSheets
@@ -265,6 +274,7 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .hatching: "with hatching"
         case .halftone: "with halftone"
         case .flatColour: "with flat colour"
+        case .wash: "with a wash"
         case .shadows: "with shadows"
         case .ambientOcclusion: "with ambient occlusion"
         case .flatSheets: "with flat sheets"
@@ -298,7 +308,7 @@ public enum Decoration: Sendable, Equatable, Hashable {
         // Hatching and halftone are screen-space passes over whatever was
         // drawn, so they apply to every style for the same reason `with
         // outlines` does: they read the frame, not the representation.
-        case .labels, .outlines, .hatching, .halftone, .flatColour,
+        case .labels, .outlines, .hatching, .halftone, .flatColour, .wash,
              .shadows, .ambientOcclusion, .transparency: true
         }
     }

@@ -1337,6 +1337,27 @@ if len(tones) > 10:
              "it is still a gradient")
 print(f"stylise   the cut sheet leaves {len(tones)} tones above 0.2%")
 BANDS
+# **AND THE FOURTH SHEET, WHOSE DECORATION CARRIES AN ARTICLE.** `with a
+# wash` arrives at the exporter as `a wash`, so an equality test against
+# `wash` is false: on its first run the statement parsed, round-tripped,
+# printed "decoration with a wash: not applied in v1" and changed nothing.
+# That failure mode is invisible to a parser test, which is why it is checked
+# here, on the figure's own report.
+cat > /tmp/gawp-ci-wash.gawp <<'SCRIPT'
+load 1ubq
+hide water
+use the Wash style
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-wash.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-wash.png \
+  > /tmp/gawp-ci-wash.log 2>&1 || { echo "the Wash style sheet failed"
+                                    tail -3 /tmp/gawp-ci-wash.log; exit 1; }
+grep -q "^wash      [0-9]* pixels softened" /tmp/gawp-ci-wash.log \
+  || { echo "\`with a wash\` softened nothing"; exit 1; }
+grep -q "not applied in v1" /tmp/gawp-ci-wash.log && {
+  echo "a decoration the exporter supports was reported as unsupported"
+  grep "not applied" /tmp/gawp-ci-wash.log; exit 1; }
+echo "stylise   the wash sheet softens, article and all"
 echo "stylise   a PDF says which passes it cannot carry, instead of claiming them"
 # **AND THE FIGURE'S OWN FURNITURE REACHES THE VECTOR FILE.** §8 promises
 # that "labels and measurement lines export as true vectors" and the vector

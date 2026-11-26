@@ -71,7 +71,7 @@ public struct Generator {
                                       "ambient occlusion", "sidechains",
                                       "labels", "flat sheets", "hydrogens",
                                       "hatching", "halftone",
-                                      "flat colour"]
+                                      "flat colour", "a wash"]
     private static let exportSizes = ["800x600", "1200x900", "1600x1200",
                                       "2400x1800"]
 

@@ -6595,12 +6595,13 @@ struct CanvasWorkspace: View {
                     }
                 }
                 if pen.inked > 0 || pen.screened > 0 || pen.flattened > 0
-                    || pen.edged > 0 {
+                    || pen.softened > 0 || pen.edged > 0 {
                     onExportRefused(
                         "Pen passes applied to the exported figure: "
                         + (pen.inked > 0 ? "\(pen.inked) hatched " : "")
                         + (pen.screened > 0 ? "\(pen.screened) screened " : "")
                         + (pen.flattened > 0 ? "\(pen.flattened) flattened " : "")
+                        + (pen.softened > 0 ? "\(pen.softened) softened " : "")
                         + (pen.edged > 0 ? "\(pen.edged) outlined " : "")
                         + "pixels. These run at export; the viewport does "
                         + "not show them.")
@@ -6792,6 +6793,15 @@ struct CanvasWorkspace: View {
     /// the raster path to run the pen passes, the vector path to say that it
     /// cannot. A second copy here would be the thing `VectorFigure` was
     /// pulled out of this file to prevent.
+    /// Whether a script asked for this decoration, article and all.
+    ///
+    /// `with a wash` arrives as `a wash`, so an equality test is false and
+    /// the pass does nothing while the statement round-trips. The CLI makes
+    /// the same match for the same reason.
+    static func asked(_ word: String, in decorations: Set<String>) -> Bool {
+        decorations.contains { $0 == word || $0.hasSuffix(" \(word)") }
+    }
+
     static func decorationWords(in script: [String]) -> Set<String> {
         Set(script.compactMap { line -> [String]? in
             guard let st = try? Canon.parse(line) else { return nil }
@@ -6807,7 +6817,7 @@ struct CanvasWorkspace: View {
     /// 78,633 screened and 9,820 outlined pixels into a file that had
     /// neither until 2026-11-26; this is the same sentence on the same
     /// figure exported from the app.
-    static let penPasses = ["hatching", "halftone", "flat colour",
+    static let penPasses = ["hatching", "halftone", "flat colour", "wash",
                             "outlines"]
 
     static func writeVector(engine: Engine, script: [String],
@@ -6851,7 +6861,8 @@ struct CanvasWorkspace: View {
             // worth a sentence, or the user reads the facet count as
             // confirmation that everything they asked for is in the file.
             let asked = Self.decorationWords(in: script)
-            let dropped = Self.penPasses.filter { asked.contains($0) }
+            let dropped = Self.penPasses
+                .filter { Self.asked($0, in: asked) }
             if !dropped.isEmpty {
                 say("\(dropped.joined(separator: ", ")) not applied: a PDF "
                     + "carries vector paths and a screen-space pass has "
@@ -6883,8 +6894,8 @@ struct CanvasWorkspace: View {
                       measurements: [MeasurementLines.Placed],
                       pointsPerAngstrom: Double, ground: Colour,
                       to url: URL)
-        -> (inked: Int, screened: Int, flattened: Int, edged: Int,
-            illegiblePoints: Double?) {
+        -> (inked: Int, screened: Int, flattened: Int, softened: Int,
+            edged: Int, illegiblePoints: Double?) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let dpi = preset.minimumDPI
@@ -6919,21 +6930,21 @@ struct CanvasWorkspace: View {
         // of the figure different. The guard read this file alone, which is
         // why three statements of one rule could disagree.
         let decorations = Self.decorationWords(in: script)
-        var inked = 0, screened = 0, flattened = 0, edged = 0
+        var inked = 0, screened = 0, flattened = 0, softened = 0, edged = 0
         var illegiblePoints: Double?
         //
         // BOTH INTERIOR PASSES RE-EXPRESS THE RENDERER'S SHADING, so the
         // tone is taken before either runs. Screening out of a buffer
         // hatching has drawn into would halftone the hatch lines as shade.
         let shading = Self.penPasses
-            .filter { $0 != "outlines" && decorations.contains($0) }
+            .filter { $0 != "outlines" && Self.asked($0, in: decorations) }
             .count > 1 ? pixels : nil
-        if decorations.contains("hatching") {
+        if Self.asked("hatching", in: decorations) {
             inked = HatchPass.apply(to: &pixels, depth: frame.depth,
                                     width: frame.width, height: frame.height,
                                     dpi: dpi)
         }
-        if decorations.contains("halftone") {
+        if Self.asked("halftone", in: decorations) {
             // COUNTED APART FROM THE HATCHING, because the card below names
             // what it counts. Folded into one number it would report
             // screened pixels as hatched ones -- a sentence that is wrong
@@ -6943,13 +6954,19 @@ struct CanvasWorkspace: View {
                                           height: frame.height,
                                           dpi: dpi, source: shading)
         }
-        if decorations.contains("flat colour") {
+        if Self.asked("flat colour", in: decorations) {
             flattened = FlatColourPass.apply(to: &pixels, depth: frame.depth,
                                              width: frame.width,
                                              height: frame.height,
                                              source: shading)
         }
-        if decorations.contains("outlines") {
+        if Self.asked("wash", in: decorations) {
+            softened = WashPass.apply(to: &pixels, depth: frame.depth,
+                                      width: frame.width,
+                                      height: frame.height,
+                                      dpi: dpi, source: shading)
+        }
+        if Self.asked("outlines", in: decorations) {
             edged = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: frame.width, height: frame.height)
         }
@@ -7006,7 +7023,8 @@ struct CanvasWorkspace: View {
                 ? record : nil,
             container: container,
             to: url.path)
-        return (inked, screened, flattened, edged, illegiblePoints)
+        return (inked, screened, flattened, softened, edged,
+                illegiblePoints)
     }
 
     var body: some View {

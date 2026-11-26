@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,888 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,893 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an
@@ -815,8 +815,31 @@ narrowed it to:
    anything**, and brush direction is the one of the four that would. Dot
    AREA carries the tone rather than dot darkness, which is what makes it a
    screen rather than a texture — the mistake hatching made in its first
-   version, in its second costume. Ink wash and flat-colour segmentation are
-   what is left of the four, and they are build tasks, not decisions.
+   version, in its second costume.
+
+   **Finished the same day: flat colour, a wash, and with them the
+   machinery.** The four stages are ONE QUANTITY TREATED FOUR WAYS —
+   lightness as line density, as dot area, in bands, and softened — and
+   none of them touches chromaticity, so a figure coloured by chain is
+   still coloured by chain under any of them and its legend still means
+   what it says. That is not a convention observed four times; it is the
+   reason each effect was picked over the one it beat, and it is what makes
+   this a stage rather than a drawer of filters.
+
+   The wash is the one that had to be NARROWED to keep the rule. A wash is
+   a blur, and a blur over colour bleeds a ligand's orange into the protein
+   beside it, so the legend stops being exact at the boundaries a reader is
+   looking at. Blurring the lightness alone cannot.
+
+   **Brush direction is refused**, and by this item's own criterion rather
+   than by preference: it is the one of the estimate's four that would move
+   ink across the figure.
+
+   So what remains of item 5 is SHEETS, and sheets are a matter of taste.
+   `Ink`, `Press`, `Cut` and `Wash` are one per stage, named for what they
+   do rather than for a painter — the "fifteen combinations wearing
+   painters' names" this item warns about is a naming decision as much as a
+   technical one.
 
    **Shipped from this item earlier: `frosted`.** molart has `glass` and
    `frosted` as separate looks and GAWP had only the first, so a figure could
@@ -1017,7 +1040,7 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 | 2 | Style sheets | **built** — `use the Elora style`, the twentieth verb |
 | 3 | Timeline / Sheet | **built** — both were complete behind gates nothing opened |
 | 4 | Quality rendering and raytracing | **built** — `with shadows` routes a figure through tier C, and refuses the styles it cannot draw |
-| 5 | molart styles | **three stages, three sheets, 2026-11-26** — hatching/`Ink`, halftone/`Press`, flat colour/`Cut`. The fourth pass the estimate names, a wash, and the presets beyond these three are not written |
+| 5 | molart styles | **the machinery is complete, 2026-11-26** — four stages and four sheets: hatching/`Ink`, halftone/`Press`, flat colour/`Cut`, a wash/`Wash`. Brush direction, the fifth name on the estimate's list, is refused by this item's own criterion. Further sheets are a matter of taste, not of machinery |
 | 6 | Render quality | **built and ACCEPTED by Marc** — cartoons rebuilt from ButtFold's algorithm, the three G4 pairs re-run |
 | 7 | Monochrome not the default | **built** — rainbow N→C, plus two palette bugs |
 

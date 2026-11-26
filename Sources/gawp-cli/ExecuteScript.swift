@@ -1576,37 +1576,47 @@ func executeScript(_ script: Script, to outPath: String,
     // THE SHADING THE RENDERER COMPUTED, taken once, for whichever
     // interior passes run. Every one of them re-expresses that tone and
     // none re-expresses another's ink.
-    let interior = ["hatching", "halftone", "flat colour"]
-        .filter { decorationsSeen.contains($0) }
+    // **THE ARTICLE IS PART OF THE OPERAND.** `with a wash` arrives as
+    // `a wash`, the way `with a base ladder` arrives as `a base ladder`, so
+    // an equality test against `wash` is false and the pass silently did
+    // nothing while the statement parsed and round-tripped — this file's
+    // signature defect, found by rendering rather than by reading. Matched
+    // the way `probe` and `carbons` already are, so the next decoration
+    // with an article in front of it cannot repeat it.
+    func asked(_ word: String) -> Bool {
+        decorationsSeen.contains { $0 == word || $0.hasSuffix(" \(word)") }
+    }
+    let interior = ["hatching", "halftone", "flat colour", "wash"]
+        .filter { asked($0) }
     let shading = interior.count > 1 ? pixels : nil
     if !targetIsRaster {
         // SAID, NOT SILENT, in the idiom the rest of this block already
         // uses for a decoration that is legitimately nothing in context.
         // A screen-space pass has no vector layer to live in: it re-expresses
         // the tone of RENDERED PIXELS, and a hybrid PDF's cartoon is paths.
-        for word in ["hatching", "halftone", "flat colour", "outlines"]
-        where decorationsSeen.contains(word) {
+        for word in ["hatching", "halftone", "flat colour", "wash",
+                     "outlines"] where asked(word) {
             print("\(word.padding(toLength: 8, withPad: " ", startingAt: 0))"
                   + "  not applied: a .\(effectiveFormat) carries vector "
                   + "paths and a screen-space pass has none — export to .png "
                   + "for it")
         }
     }
-    if targetIsRaster, decorationsSeen.contains("hatching") {
+    if targetIsRaster, asked("hatching") {
         let inked = HatchPass.apply(to: &pixels, depth: frame.depth,
                                     width: plan.pixelWidth, height: height,
                                     dpi: plan.dpi)
         print("hatching  \(inked) inked pixels at \(plan.dpi) dpi "
               + "(interior shading as line density, STYLE.md §3)")
     }
-    if targetIsRaster, decorationsSeen.contains("halftone") {
+    if targetIsRaster, asked("halftone") {
         let inked = HalftonePass.apply(to: &pixels, depth: frame.depth,
                                        width: plan.pixelWidth, height: height,
                                        dpi: plan.dpi, source: shading)
         print("halftone  \(inked) inked pixels at \(plan.dpi) dpi "
               + "(interior shading as dot area, STYLE.md §3)")
     }
-    if targetIsRaster, decorationsSeen.contains("flat colour") {
+    if targetIsRaster, asked("flat colour") {
         let moved = FlatColourPass.apply(to: &pixels, depth: frame.depth,
                                          width: plan.pixelWidth,
                                          height: height, source: shading)
@@ -1614,13 +1624,21 @@ func executeScript(_ script: Script, to outPath: String,
               + "\(FlatColourPass.defaultLevels) bands "
               + "(the figure as flat areas of colour, STYLE.md §3)")
     }
-    if targetIsRaster, decorationsSeen.contains("outlines") {
+    if targetIsRaster, asked("wash") {
+        let moved = WashPass.apply(to: &pixels, depth: frame.depth,
+                                   width: plan.pixelWidth, height: height,
+                                   dpi: plan.dpi, source: shading)
+        print("wash      \(moved) pixels softened at \(plan.dpi) dpi "
+              + "(the modelling as a wash, STYLE.md §3)")
+    }
+    if targetIsRaster, asked("outlines") {
         let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: plan.pixelWidth, height: height)
         print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
     }
-    for word in decorationsSeen.sorted() where word != "outlines"
-        && word != "hatching" && word != "halftone" && word != "flat colour"
+    for word in decorationsSeen.sorted()
+        where !["hatching", "halftone", "flat colour", "wash", "outlines"]
+            .contains(where: { word == $0 || word.hasSuffix(" \($0)") })
         && !word.hasSuffix("carbons") {
         // The three pen passes are reported above, applied or not.
         // Each of these has a reason it does nothing here, and the reason is

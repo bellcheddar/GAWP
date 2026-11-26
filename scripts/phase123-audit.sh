@@ -276,6 +276,8 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # produce. Four transitions for two words, which is this list's own shape.
 # 447 -> 449 on 2026-11-26, `flat colour`, the third stylisation stage -- two
 # transitions for one word, because a multi-word head is one symbol.
+# 449 -> 451 on 2026-11-26, `wash`, the fourth and last stage the v1.1
+# estimate's list permits.
 #
 # **IT DID FAIL HERE FIRST, AND NOBODY RAN IT.** The number was stale from
 # that commit through build 1.35 (35), because the audits sit at the END of
@@ -287,7 +289,7 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # below; this one guards against an EMPTY export, which is what a broken
 # builder produces.
 check 1.14 "the automaton exports with states and transitions" \
-  "8 states, 449 transitions" \
+  "8 states, 451 transitions" \
   $G automaton "$T/automaton.json"
 
 # AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.
