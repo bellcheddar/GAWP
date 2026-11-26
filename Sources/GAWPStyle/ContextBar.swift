@@ -227,36 +227,12 @@ public extension ContextBar {
 }
 
 
-public extension ContextBar {
-
-    /// **What the floating inspector may still say once the bar has spoken.**
-    ///
-    /// Concept C put a context bar under the title bar carrying the subject
-    /// and its size. The floating inspector in the top-right corner went on
-    /// saying the same thing: a chrome render of a selected patch read
-    /// `residues from 44 to 50 of chain A · 54 atoms` in the bar and
-    /// `7 residues / 54 atoms` in the corner, 1,900 pixels apart, with the
-    /// atom count in both.
-    ///
-    /// That is "screen overlays overlapping" in its purest form — not two
-    /// panels fighting for a position, but two panels saying one fact twice.
-    /// The bar is the one the user chose, so the bar wins and the corner
-    /// keeps only what the bar does NOT carry.
-    ///
-    /// Returns nil when the inspector should not appear at all.
-    static func inspectorDetail(subject: String?, detail: String?,
-                                barSubject: String?,
-                                barDetail: String?) -> (subject: String,
-                                                        detail: String?)? {
-        guard let subject, !subject.isEmpty else { return nil }
-        // Same subject AND same detail: the bar has said all of it.
-        let sameSubject = barSubject == subject
-        let sameDetail = detail != nil && barDetail == detail
-        if sameSubject && (detail == nil || sameDetail) { return nil }
-        // The detail alone duplicates: keep the subject, drop the repeat.
-        // `7 residues` beside the bar's phrase is genuinely more than the
-        // bar carries, because the bar names the SELECTION and this counts
-        // what it resolved to.
-        return (subject, sameDetail ? nil : detail)
-    }
-}
+// **`inspectorDetail` WAS HERE.** It took the subject and detail the glass
+// inspector wanted to show, compared them against what the context bar was
+// already saying, and returned nil when the bar had said all of it — a
+// function whose entire purpose was to suppress a duplicate.
+//
+// A function like that is an argument for deleting one of the two surfaces,
+// which is what eventually happened: the bar went on 2026-11-25 and the
+// inspector with it. Nothing now needs telling what another surface has
+// already said, because there is one surface.

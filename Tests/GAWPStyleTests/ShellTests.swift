@@ -93,34 +93,12 @@ struct ShellTests {
                     "surface", "map"])
     }
 
-    /// Transient is the whole specification. §7.3 lists "tabbed property
-    /// panels" as a Python tell, and the defence is that there is no state in
-    /// which the inspector is visible with nothing selected.
-    @Test("the inspector cannot be open over an empty selection")
-    func inspectorIsTransient() {
-        var i = InspectorState()
-        #expect(!i.isVisible)
-
-        i.selectionChanged(subject: "ASP113/A", detail: "3 contacts")
-        #expect(i.isVisible)
-        #expect(i.subject == "ASP113/A")
-
-        // It follows what was picked.
-        i.selectionChanged(subject: "TYR316/A")
-        #expect(i.subject == "TYR316/A")
-
-        // Clearing the selection dismisses it — the same path as an explicit
-        // dismiss, so there is no way to leave it pinned over nothing.
-        i.selectionChanged(subject: nil)
-        #expect(!i.isVisible)
-        #expect(i.subject == nil)
-
-        i.selectionChanged(subject: "LYS72/A")
-        i.dismiss()
-        #expect(!i.isVisible)
-
-        // An empty string is an empty selection, not a nameless subject.
-        i.selectionChanged(subject: "")
-        #expect(!i.isVisible)
-    }
+    // **`inspectorIsTransient` WAS HERE**, five assertions that
+    // `InspectorState` could not be visible with nothing selected — §7.3's
+    // "tabbed property panels" tell, answered by a card that could not be
+    // pinned. The card is deleted (2026-11-25) and the rule moved rather
+    // than went: `OverlayLine.resolve` returns a selection line only when
+    // there is a selection, which `OverlayLineTests` sweeps over all 64
+    // combinations of live contexts. §7.3 is answered more completely by
+    // there being no panel than by a panel that closes itself.
 }

@@ -890,9 +890,6 @@ struct ShellView: View {
     /// mode. **⌘K in any workspace.**" The shortcut focuses the field; it does
     /// not open or move anything, because the layer never moves.
     @FocusState private var commandFocused: Bool
-    /// §2's transient glass inspector. Modelled since task 2.14 and never
-    /// drawn — the same gap as the script panel and the command cards.
-    @State private var inspector = InspectorState()
     /// §2: "Structure badge top left." Empty until something is loaded.
     @State private var structureName: String?
     /// `ANNOTATION.md` §9's track ribbon. Modelled by task 4.10 and never
@@ -1550,9 +1547,10 @@ struct ShellView: View {
                 // it bottom-leading, where it landed on top of the LEGEND —
                 // the precise complaint that started this work. The legend
                 // and the scale bar are figure CONTENT: they appear in the
-                // exported figure and own the bottom corners. The inspector
-                // holds the top-trailing one. Top-leading is the corner the
-                // structure badge vacated, and chrome belongs there.
+                // exported figure and own the bottom corners. The
+                // Ramachandran plot holds the top-trailing one. Top-leading
+                // is the corner the structure badge vacated, and chrome
+                // belongs there.
                 // **THE STATUS OVERLAY IS GONE**, Marc 2026-11-25.
                 //
                 // It carried three things in the top-left corner: result
@@ -1884,12 +1882,6 @@ struct ShellView: View {
     /// `CanvasWorkspace` did: adding one `@State` failed the build on
     /// an untouched line 70 above.
 
-    /// The inspector and the furniture that sit over the canvas,
-    /// lifted out of the body for the same reason as
-    /// `onShellAppear`: this view's body is at the type-checker's
-    /// limit and every addition fails the build on an untouched
-    /// neighbour.
-
     /// The sequence panel and the command bar, which float over the
     /// bottom of the viewport. Lifted out for the same reason as
     /// `canvasFurniture`.
@@ -2071,22 +2063,6 @@ struct ShellView: View {
                     Color.clear.preference(key: BottomStripHeightKey.self,
                                            value: g.size.height)
                 })
-    }
-
-    @ViewBuilder private var canvasFurniture: some View {
-                if workspace == .canvas {
-                    if inspector.isVisible {
-                        InspectorView(
-                            state: inspector, theme: theme,
-                            // The bar's own subject and detail, so the
-                            // corner can tell what is already said.
-                            barSubject: scene.scene.selected
-                                        ?? structureName,
-                            barDetail: selectionDetail) {
-                            inspector.dismiss()
-                        }
-                    }
-                }
     }
 
     private func onShellAppear() {
@@ -3228,19 +3204,14 @@ struct ShellView: View {
                         // `CanvasWorkspace.onCameraSentence`.
                         onCameraSentence: recordCameraSentence,
                         onCameraReset: { scene.dropTrailingTurn() },
-                        onSelection: { subject, detail in
-                            inspector.selectionChanged(
-                                subject: subject,
-                                detail: detail)
-                            // Only the detail is kept. The
-                            // SUBJECT comes from the script:
-                            // a click writes a `select`
-                            // statement (§1 allows no state
-                            // change without one), so
-                            // `scene.scene.selected` is
-                            // already the phrase, and a
-                            // second copy here was written
-                            // and never read.
+                        onSelection: { _, detail in
+                            // **ONLY THE DETAIL.** The SUBJECT
+                            // comes from the script: a click
+                            // writes a `select` statement (§1
+                            // allows no state change without
+                            // one), so `scene.scene.selected`
+                            // is already the phrase and this
+                            // would be a second copy of it.
                             selectionDetail = detail
                         },
                         tool: toolMode,
@@ -5238,14 +5209,16 @@ struct CanvasWorkspace: View {
     /// so the shell can take the sentence back out again. Separate from
     /// `onCameraSentence` because "no rotation" has no sentence to send.
     var onCameraReset: () -> Void = { }
-    /// Reports what the last selection resolved to, for §2's inspector.
+    /// Reports what the last selection RESOLVED to, which is the detail
+    /// half of the one line's selection level.
     ///
-    /// **`InspectorState.selectionChanged` was modelled, tested five ways,
-    /// and called from nothing.** §2 promises a "transient glass inspector,
-    /// top right: appears on selection, follows what was picked, names the
-    /// residues" — it was drawn when visible and never became visible,
-    /// because the one function that makes it visible had no caller. The
-    /// eighth of this shape today.
+    /// The subject is not taken from here. A click writes a `select`
+    /// statement, so the script already holds the phrase, and the line reads
+    /// it from there — this carries only the count the phrase does not
+    /// state. It fed the glass inspector until that was deleted on
+    /// 2026-11-25; the inspector had been modelled, tested five ways and
+    /// made visible by nothing, and once the line existed its one remaining
+    /// job was to say the same two facts in a second corner.
     var onSelection: (String?, String) -> Void = { _, _ in }
     /// **Which rail mode is active.**
     ///
@@ -5346,7 +5319,7 @@ struct CanvasWorkspace: View {
         var lastStructure: Structure?
 
         /// **THE HOVER, APPLIED.** Writes the halo and nothing else: it
-        /// deliberately does not touch the inspector, because the pointer
+        /// deliberately does not touch the SELECTION, because the pointer
         /// crossing a line is not a selection and must not read like one.
         ///
         /// Nil restores whatever the script actually selected, so leaving
@@ -6502,18 +6475,19 @@ struct CanvasWorkspace: View {
         } else if residues.isEmpty {
             onSelection(nil, "")
         } else {
-            // **THE COUNT GOES IN THE BAR, NOT IN A CORNER.**
+            // **THE COUNT GOES IN THE LINE, NOT IN A CORNER.**
             //
-            // The floating inspector kept "N residues" because the bar
-            // named the SELECTION and this counts what it RESOLVED to —
+            // The floating inspector kept "N residues" because the phrase
+            // names the SELECTION and this counts what it RESOLVED to —
             // genuinely different, and worth saying. But it said it in the
             // TOP HALF of the viewport, and the overlay budget allows
             // nothing there: legend bottom-left, capsule bottom-centre,
             // scale bar bottom-right, and that is the whole list.
             //
-            // So the bar carries both. `select residues 3 and 40 of chain
-            // A` now reads `2 residues · 12 atoms`, which is the same two
-            // facts 1,900 pixels closer together and one overlay fewer.
+            // So the one line carries both. `select residues 3 and 40 of
+            // chain A` reads `2 residues · 12 atoms` beside its phrase,
+            // which is the same two facts 1,900 pixels closer together and
+            // one overlay fewer.
             onSelection("\(residues.count) residues",
                         "\(residues.count) residues · \(atoms.count) atoms")
         }
@@ -7097,11 +7071,12 @@ struct CanvasWorkspace: View {
             }
             // **THE RAMACHANDRAN, BESIDE THE MOLECULE.**
             //
-            // Top-trailing, under the inspector: the bottom corners belong
-            // to the figure's own furniture (legend, scale bar) and the
-            // top-leading corner to the status overlay. A plot that landed
-            // on the legend would recreate the complaint that started the
-            // v1.2 interface pass.
+            // Top-trailing, and it has the corner to itself now that the
+            // inspector is gone: the bottom corners belong to the figure's
+            // own furniture (legend, scale bar) and the bottom-centre to
+            // the capsule and its line. A plot that landed on the legend
+            // would recreate the complaint that started the v1.2 interface
+            // pass.
             .overlay(alignment: .topTrailing) { ramachandranOverlay }
             // **THE ANNOTATIONS, ON THE MOLECULE.** They recorded a frozen
             // assertion and added a lane to the sequence ribbon, and drew
@@ -7213,16 +7188,15 @@ struct CanvasWorkspace: View {
                         .padding(.bottom, bottomInset)
                 }
             }
-            // THE CHIP IS GONE; §2 NAMES THE INSPECTOR.
+            // THE CHIP IS GONE, AND SO IS THE INSPECTOR THAT REPLACED IT.
             //
             // A bottom-left chip lived here because the glass inspector was
-            // modelled and never drawn. Once the inspector works the two say
-            // the same thing in two corners, which is the furniture §2
-            // refuses. The spec names one selection surface — "transient
-            // glass inspector, top right: appears on selection, follows what
-            // was picked, names the residues" — and keeping both would be
-            // the app disagreeing with its own specification about where a
-            // reader looks.
+            // modelled and never drawn. Drawing the inspector made the two
+            // say one thing in two corners, which is the furniture §2
+            // refuses, so the chip went. The inspector then said it twice
+            // over with the one line, so it went too, on 2026-11-25. There
+            // is now exactly one surface that names a selection, and it is
+            // the line above the field the user types in.
             // ORBIT, PAN, ZOOM. `Camera` has had all three since task 2.x and
             // nothing called them: a protein viewer you cannot turn around is
             // not a viewer, whatever its tests say.
@@ -7576,84 +7550,6 @@ struct Placeholder: View {
     }
 }
 
-/// §2: "Transient glass inspector, top right: appears on selection, follows
-/// what was picked, names the residues. **Dismisses when the selection
-/// clears.**"
-///
-/// `InspectorState` has modelled this since task 2.14 — including that an empty
-/// selection takes the same path as dismissing, "so there is no way to have it
-/// open over nothing". Nothing drew it, which is the third view-shaped gap
-/// found by reading §2 against the code.
-struct InspectorView: View {
-    let state: InspectorState
-    let theme: Theme
-    /// What the context bar is already saying, so this does not say it
-    /// again. See `ContextBar.inspectorDetail`.
-    var barSubject: String? = nil
-    var barDetail: String? = nil
-    let onDismiss: () -> Void
-
-    var body: some View {
-        // THE BAR HAS FIRST CLAIM. A chrome render showed `54 atoms` in the
-        // context bar and `54 atoms` again in this corner — one fact, twice,
-        // at opposite ends of the window.
-        let detail: String? = {
-            if case .showing(_, let d) = state.presentation, !d.isEmpty {
-                return d
-            }
-            return nil
-        }()
-        let kept = ContextBar.inspectorDetail(
-            subject: state.subject, detail: detail,
-            barSubject: barSubject, barDetail: barDetail)
-        return VStack(alignment: .leading,
-                      spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-            if let kept {
-                Text(kept.subject)
-                    .font(.system(size: CGFloat(TypeScale.size(.emphasis)),
-                                  weight: .semibold))
-                    .foregroundStyle(swiftUIColour(theme.text))
-                if let d = kept.detail {
-                    Text(d)
-                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                                      design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
-                }
-            }
-        }
-        .padding(CGFloat(IconMetrics.gridUnit * 2))
-        // Glass: §7.1's "translucent inspectors that sample what sits behind
-        // them", which is also tell 2's replacement for a bevelled header.
-        .glassSurface(theme, opacity: 0.92)
-        // **THE TAP IS ON THE CARD, NOT ON THE WHOLE VIEWPORT.**
-        //
-        // This modifier used to come AFTER the infinite frame below, so its
-        // hit area was the entire canvas. A `TapGesture` on top claims the
-        // mouse-down, and the viewport's `DragGesture` underneath never
-        // starts — so ROTATION, SELECTION, the lasso and every measurement
-        // pick died together, in builds 7 to 16. Nothing caught it because
-        // the app still launched, loaded, rendered and held 60 fps: every
-        // instrument this project has measures frames and pixels, and none
-        // of them touches the mouse.
-        //
-        // `.opacity(0)` was the other half. It does NOT stop hit testing, so
-        // when the inspector moved from `if inspector.isVisible { … }` to
-        // always-present-and-transparent, the dead zone became permanent
-        // rather than appearing only while a card was up.
-        .onTapGesture(perform: onDismiss)
-        // Hidden means hidden: no hits at all when there is nothing to show.
-        .opacity(kept == nil ? 0 : 1)
-        .allowsHitTesting(kept != nil)
-        .frame(maxWidth: .infinity, maxHeight: .infinity,
-               alignment: .topTrailing)
-        .padding(CGFloat(IconMetrics.gridUnit * 2))
-        // NOTHING BELOW THIS LINE MAY TAKE A HIT. The frame above is the
-        // full canvas; a gesture or a background added after it is the bug
-        // this comment exists to prevent, and `AppSurfaceTests` asserts the
-        // order by source.
-    }
-}
 
 /// §2: "Scale bar bottom right." A figure without one states no dimension, and
 /// a reader cannot tell 10 Å from 100.

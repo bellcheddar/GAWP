@@ -77,7 +77,12 @@ struct PythonTellsTests {
     }
 
     /// Tell 3 — "tabbed property panels, tree widgets with disclosure
-    /// triangles" → "transient inspectors, progressive workspaces".
+    /// triangles" → "one context-sensitive line, progressive workspaces".
+    ///
+    /// §7.3 read "transient inspectors" until 2026-11-25. The transient
+    /// inspector was deleted that day: a card that closes itself is a weaker
+    /// answer to the tell than no card, and the line that replaced it cannot
+    /// be pinned open because it is not a panel.
     ///
     /// §3's own risk note is the test: "nobody who just wants to spin a
     /// structure ever sees a code panel." So the tab list is DERIVED from

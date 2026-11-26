@@ -3,52 +3,17 @@ import Foundation
 @testable import GAWPStyle
 
 
-/// **The corner inspector stops repeating the context bar.**
-@Suite("the inspector does not repeat the bar")
-struct InspectorDuplicationTests {
-
-    /// The case seen in a chrome render on 2026-11-22: the atom count in
-    /// both the bar and the corner.
-    @Test("a duplicated count is dropped from the corner")
-    func dropsTheRepeatedCount() {
-        let r = ContextBar.inspectorDetail(
-            subject: "7 residues", detail: "54 atoms",
-            barSubject: "residues from 44 to 50 of chain A",
-            barDetail: "54 atoms")
-        #expect(r?.subject == "7 residues",
-                "the count of what it resolved to is not in the bar")
-        #expect(r?.detail == nil,
-                "the corner repeated the bar's atom count: \(String(describing: r?.detail))")
-    }
-
-    /// Both the same: the corner has nothing left to add.
-    @Test("an inspector with nothing of its own does not appear")
-    func suppressedEntirely() {
-        #expect(ContextBar.inspectorDetail(
-            subject: "the protein", detail: "602 atoms",
-            barSubject: "the protein", barDetail: "602 atoms") == nil,
-                "a wholly duplicated inspector was still shown")
-    }
-
-    /// POSITIVE CONTROL. An inspector carrying something the bar does not
-    /// must survive, or this rule has simply deleted a feature.
-    @Test("an inspector that adds something is kept whole")
-    func keepsWhatIsNew() {
-        let r = ContextBar.inspectorDetail(
-            subject: "LYS48/A", detail: "B 12.4",
-            barSubject: "residues from 44 to 50 of chain A",
-            barDetail: "54 atoms")
-        #expect(r?.subject == "LYS48/A", "the picked atom was dropped")
-        #expect(r?.detail == "B 12.4", "its B-factor was dropped: \(String(describing: r?.detail))")
-    }
-
-    @Test("no subject means no inspector")
-    func noSubject() {
-        #expect(ContextBar.inspectorDetail(subject: nil, detail: "x",
-                                           barSubject: nil, barDetail: nil) == nil,
-                "an inspector with no subject was shown")
-    }
-}
+// **`InspectorDuplicationTests` WAS HERE**, four tests of a function whose
+// only job was to stop the corner inspector repeating the context bar: the
+// chrome render of 2026-11-22 showed the same atom count in both, 1,900
+// pixels apart.
+//
+// A suppressor is an argument for deleting one of the two surfaces. Both are
+// deleted now (the bar and the inspector, 2026-11-25) and
+// `ContextBar.inspectorDetail` with them. The duplication this suite guarded
+// against cannot recur, because there is one surface; what guards THAT is
+// `AppSurfaceTests.oneSelectionSurface`, which fails if a second one
+// appears.
 
 /// **The viewer panel is the whole area, and every overlay is inside it.**
 ///

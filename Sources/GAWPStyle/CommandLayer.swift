@@ -166,8 +166,8 @@ public struct SceneState: Sendable {
     ///
     /// Set only by the `select` verb, which is §5's way of saying "this is my
     /// selection", and cleared by `select nothing`. Everything that draws a
-    /// highlight reads this: the atom halo, the cartoon's rim, and the
-    /// inspector that names what was picked.
+    /// highlight reads this: the atom halo, the cartoon's rim, the sequence
+    /// row's band, and the one line that names what was picked.
     ///
     /// Separate from `lastSelection` because the two answer different
     /// questions and happened to agree only while nothing drew a highlight

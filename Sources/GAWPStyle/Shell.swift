@@ -10,8 +10,9 @@
 //    panel" — so the tab list is derived from session state, never a fixed set
 //    with disabled members.
 //  - The tool rail is exactly the eight constant actions, at 47px.
-//  - The inspector is transient: it appears on selection and dismisses when the
-//    selection clears. It is not a panel that can be left open.
+//  - Nothing that names a selection may be left open. The transient glass
+//    inspector that satisfied this was deleted on 2026-11-25 once the one
+//    line said the same thing beside the field the user types in.
 //  - ⌘K is never the only route to a feature (§2's managed risk), which means
 //    every workspace must also be reachable from a visible tab.
 
@@ -213,46 +214,22 @@ public enum Shell {
     }
 }
 
-/// The transient glass inspector (`INTERFACE.md` §2).
-///
-/// Transient is the whole specification: it appears on selection, follows what
-/// was picked, and dismisses when the selection clears. §7.3 lists "tabbed
-/// property panels" as a Python tell, and the defence is that this cannot be
-/// pinned open — there is no state in which it is visible with nothing
-/// selected.
-public struct InspectorState: Sendable, Equatable {
-    public enum Presentation: Sendable, Equatable {
-        case hidden
-        case showing(subject: String, detail: String)
-    }
-
-    public private(set) var presentation: Presentation = .hidden
-
-    public init() {}
-
-    public var isVisible: Bool {
-        if case .showing = presentation { return true }
-        return false
-    }
-
-    /// Called when a selection resolves. An empty selection hides it, which is
-    /// the same code path as dismissing — so there is no way to have it open
-    /// over nothing.
-    public mutating func selectionChanged(subject: String?, detail: String = "") {
-        guard let subject, !subject.isEmpty else {
-            presentation = .hidden
-            return
-        }
-        presentation = .showing(subject: subject, detail: detail)
-    }
-
-    public mutating func dismiss() { presentation = .hidden }
-
-    public var subject: String? {
-        if case .showing(let s, _) = presentation { return s }
-        return nil
-    }
-}
+// **`InspectorState` WAS HERE, AND IS GONE.** §2 asked for a "transient glass
+// inspector, top right: appears on selection, follows what was picked, names
+// the residues", and this modelled it from task 2.14: five tests, including
+// one asserting that an empty selection took the same path as dismissing so
+// it could never be open over nothing. Nothing drew it for twenty-odd builds.
+//
+// Drawn, it was a duplicate. `ContextBar.inspectorDetail` existed only to
+// suppress whatever the bar had already said, and once `OverlayLine` named
+// the selection above the command field the card's whole content was the two
+// strings the line was already printing. It also carried the dead-viewport
+// defect of builds 7 to 16 in its dismiss tap, which is why
+// `HitTestingTests` exists.
+//
+// Deleted 2026-11-25, Marc's ruling. `OverlayLine.Level.selection` is the one
+// surface that names a selection now, and §7.3's objection to a panel that
+// can be pinned open is answered by there being no panel.
 
 /// **The shortest legal phrase naming a set of residues.**
 ///

@@ -49,16 +49,17 @@ struct HitTestingTests {
                 "Sources/GAWPApp/GAWPApp.swift"), encoding: .utf8)
     }
 
-    /// The inspector's body, from its `return VStack` to the end of the
-    /// computed property.
-    static func inspectorBody(_ src: String) throws -> String {
-        guard let start = src.range(of: "struct InspectorView") else {
-            throw TestFailure.notFound("struct InspectorView")
+    /// A named view's source, from its declaration to the next top-level
+    /// one.
+    static func viewBody(_ src: String, _ name: String) throws -> String {
+        guard let start = src.range(of: "struct \(name): View") else {
+            throw TestFailure.notFound("struct \(name)")
         }
-        // TO THE NEXT TOP-LEVEL DECLARATION, not to the tap: slicing up to
-        // the tap put the frame outside the window once the tap moved before
-        // it, so the order test could not see both and silently recorded an
-        // "it has changed shape" issue instead of checking anything.
+        // TO THE NEXT TOP-LEVEL DECLARATION, not to the thing being looked
+        // for: slicing up to the gesture put the frame outside the window the
+        // moment the gesture moved before it, so the order test could not see
+        // both and silently recorded an "it has changed shape" issue instead
+        // of checking anything.
         let after = src[start.upperBound...]
         if let next = after.range(of: "\nstruct ") ?? after.range(of: "\nextension ") {
             return String(after[..<next.lowerBound])
@@ -68,27 +69,58 @@ struct HitTestingTests {
 
     enum TestFailure: Error { case notFound(String) }
 
-    /// **THE RULE: no gesture after an infinite frame.**
-    @Test("the inspector's tap is attached before its full-canvas frame")
-    func tapBeforeFrame() throws {
-        let body = try Self.inspectorBody(try Self.app())
-        guard let tap = body.range(of: ".onTapGesture(perform: onDismiss)"),
-              let frame = body.range(of: "maxHeight: .infinity") else {
-            Issue.record("the inspector no longer has both a dismiss tap and a full-canvas frame; if that is deliberate, this test needs rewriting rather than deleting")
+    /// **THE RULE, ON THE SURFACE THAT STILL COVERS THE CANVAS.**
+    ///
+    /// The inspector this suite was written for was deleted on 2026-11-25.
+    /// The hazard was not: `ViewportSiteOverlay` is a `GeometryReader` the
+    /// size of the viewport with a tap on every site marker, the same shape
+    /// the inspector had, and it would kill the same four gestures if its tap
+    /// were attached to the reader instead of to the positioned marker.
+    ///
+    /// So the rule is about WHICH VIEW the tap hangs off, and the two views
+    /// are separate declarations: `body`, which is the full-size reader, and
+    /// `marker`, which is positioned. Every gesture belongs in the second.
+    ///
+    /// **THE FIRST VERSION OF THIS TEST COULD NOT FAIL.** It asserted that
+    /// each tap had a `.position(` somewhere before it in the source, which
+    /// any tap below the marker function satisfies -- including one moved
+    /// onto the reader. Breaking the source on purpose passed it. Asserted
+    /// by SLICE now, so the two views are checked separately.
+    @Test("the site overlay's taps are on its markers, not on the canvas")
+    func tapsArePositioned() throws {
+        let view = try Self.viewBody(try Self.app(), "ViewportSiteOverlay")
+        guard let split = view.range(of: "private func marker(") else {
+            Issue.record("ViewportSiteOverlay no longer has a separate marker view; this test needs rewriting rather than deleting")
             return
         }
-        #expect(tap.lowerBound < frame.lowerBound,
-                "THE INSPECTOR'S TAP IS BACK AFTER ITS INFINITE FRAME: its hit area is the whole canvas, which kills rotation, selection, the lasso and every measurement pick -- the defect that shipped in builds 7 to 16.")
+        let reader = view[view.startIndex..<split.lowerBound]
+        let marker = view[split.upperBound...]
+
+        for gesture in [".onTapGesture", ".gesture(", ".contentShape("] {
+            #expect(!reader.contains(gesture),
+                    "ViewportSiteOverlay's BODY attaches \(gesture): the body is a GeometryReader the size of the viewport, so that hit area is the whole canvas and rotation, selection, the lasso and every measurement pick die with it -- the defect that shipped in builds 7 to 16.")
+        }
+        // And the marker, which may take hits, is positioned before it does.
+        guard let tap = marker.range(of: ".onTapGesture") else {
+            Issue.record("the site markers are no longer clickable; this test needs rewriting rather than deleting")
+            return
+        }
+        #expect(marker[marker.startIndex..<tap.lowerBound].contains(".position("),
+                "the site marker takes a tap before it is positioned, so its hit area is whatever space the overlay gave it rather than the marker")
     }
 
-    /// **`.opacity(0)` is not enough**, because it does not stop hit testing.
-    @Test("a hidden inspector takes no hits")
-    func hiddenMeansNoHits() throws {
-        let body = try Self.inspectorBody(try Self.app())
-        if body.contains("opacity(kept == nil ? 0 : 1)") {
-            #expect(body.contains("allowsHitTesting(kept != nil)"),
-                    "the inspector is hidden with .opacity(0) and never disables hit testing, so it keeps swallowing clicks while invisible")
-        }
+    /// **DECORATION SAYS SO.**
+    ///
+    /// `.opacity(0)` does not stop hit testing, which was the second half of
+    /// the builds 7 to 16 defect. The lesson generalises to anything drawn
+    /// over the whole viewport that is not meant to be touched, and
+    /// `ViewportAnnotationOverlay` is exactly that: labels placed over the
+    /// molecule, which must never eat a drag.
+    @Test("a label overlay refuses hits outright")
+    func decorationTakesNoHits() throws {
+        let body = try Self.viewBody(try Self.app(), "ViewportAnnotationOverlay")
+        #expect(body.contains("allowsHitTesting(false)"),
+                "ViewportAnnotationOverlay covers the viewport and no longer refuses hits, so its labels swallow drags that should reach the molecule")
     }
 
     /// **THE GENERAL FORM**, so the next view to do this is caught too.

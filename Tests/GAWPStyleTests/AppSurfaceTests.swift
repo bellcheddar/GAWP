@@ -502,15 +502,21 @@ struct CanvasFurnitureTests {
     /// glass inspector top right, a scale bar bottom right, and a structure
     /// badge top left. **Only the rail existed.**
     ///
-    /// `InspectorState` had modelled the inspector since task 2.14, including
-    /// the property that matters — an empty selection takes the same path as
-    /// dismissing, "so there is no way to have it open over nothing". Nothing
-    /// drew it. That is the fourth view-shaped gap today, and they all look
-    /// identical from the test suite: the model is right, tested and passing.
-    @Test("the shell draws the inspector, badge and scale bar")
+    /// Three of the four are now deliberate deviations, each recorded where
+    /// it was made. The badge went on 2026-11-22 (three surfaces naming the
+    /// structure at once), the inspector on 2026-11-25: it was modelled from
+    /// task 2.14, drawn by nothing for twenty builds, and a duplicate of the
+    /// one line from the moment it was drawn.
+    ///
+    /// **The claim this test makes is unchanged** — something must name the
+    /// structure, and something must name a selection — and it is asserted
+    /// against whatever surface does. That is the difference between a test
+    /// of an interface and a test of a file list.
+    @Test("something names the structure, the selection and the scale")
     func furnitureExists() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("struct InspectorView"), "no transient inspector")
+        #expect(!src.contains("struct InspectorView"),
+                "the glass inspector is back; it says what the one line says, in the opposite corner")
         // THE BADGE IS GONE, and §2's "structure badge top left" with it.
         // It named the structure while the provenance overlay named it again
         // top right and the context bar named it a third time above both —
@@ -532,23 +538,36 @@ struct CanvasFurnitureTests {
         #expect(src.contains("ZStack(alignment: .topLeading)"))
     }
 
-    /// The inspector must be driven by the MODEL's visibility, not by a
-    /// separate boolean the view keeps. Two sources of truth for "is it open"
-    /// is how it ends up open over an empty selection.
-    @Test("the inspector's visibility comes from InspectorState")
-    func inspectorFollowsTheModel() throws {
+    /// **ONE SURFACE NAMES A SELECTION, and the rule it has to keep.**
+    ///
+    /// This asserted that the inspector's visibility came from
+    /// `InspectorState` rather than from a second boolean, because two
+    /// sources of truth for "is it open" is how a card ends up open over an
+    /// empty selection. The card is gone, so the rule moves to the surface
+    /// that took its job: `OverlayLine.resolve` returns a selection line only
+    /// when there IS a selection, which is structurally the same guarantee
+    /// and is swept over all 64 combinations in `OverlayLineTests`.
+    ///
+    /// What is left here is the thing those tests cannot see: that no second
+    /// selection surface has reappeared in the app.
+    @Test("no second surface names the selection")
+    func oneSelectionSurface() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("inspector.isVisible"))
-        #expect(src.contains("inspector.dismiss()"))
+        #expect(!src.contains("InspectorState"),
+                "the inspector's model is back, and it has only ever had one job")
+        #expect(!src.contains("SelectionPopover"),
+                "the selection popover is back; it drifted across the molecule as it rotated")
+        #expect(src.contains("OverlayLineView("),
+                "nothing names the selection at all")
 
-        // And the model's own rule: an empty selection hides it.
-        var s = InspectorState()
-        s.selectionChanged(subject: "A:45–52", detail: "7 residues")
-        #expect(s.isVisible)
-        s.selectionChanged(subject: nil)
-        #expect(!s.isVisible, "an empty selection left the inspector open")
-        s.selectionChanged(subject: "")
-        #expect(!s.isVisible, "an empty subject left the inspector open")
+        // The one surface's own rule, called rather than read: a selection
+        // line exists only where there is a selection.
+        let withSelection = OverlayLine.resolve(.init(
+            selection: .init(phrase: "residue 50 of chain E",
+                             detail: "1 residue · 9 atoms")))
+        #expect(withSelection?.level == .selection)
+        #expect(OverlayLine.resolve(.init()) == nil,
+                "a line appeared with nothing selected and nothing loaded")
     }
 
     /// R2 again: the badge says "no structure" rather than rendering blank,
@@ -1359,29 +1378,31 @@ struct ViewportLoadTests {
                 "the bundler does not ship the fixtures the hint promises")
     }
 
-    /// **The glass inspector never became visible.**
+    /// **WHAT A SELECTION RESOLVED TO STILL REACHES THE LINE.**
     ///
-    /// §2: *"Transient glass inspector, top right: appears on selection,
-    /// follows what was picked, names the residues. Dismisses when the
-    /// selection clears."* `InspectorState.selectionChanged` was modelled,
-    /// tested five ways in `ShellTests` and here, drawn when visible — and
-    /// **called from nothing**, so it never became visible. The eighth defect
-    /// of that shape today.
+    /// This test was written because `InspectorState.selectionChanged` was
+    /// modelled, tested five ways, and called from nothing — the eighth
+    /// defect of that shape in one day. The inspector is deleted; the
+    /// reporting path is not, because the count of what a selection resolved
+    /// to is genuinely more than the phrase states, and it is the detail half
+    /// of the line's selection level.
     ///
-    /// The chip that stood in for it is gone with the same change: once the
-    /// inspector works, two corners say the same thing, which is the
-    /// furniture §2 refuses. The spec names one selection surface and the app
-    /// should not disagree with it about where a reader looks.
-    @Test("a selection reaches the inspector")
-    func selectionReachesTheInspector() throws {
+    /// So the guard moves down one link: the viewport must still report, and
+    /// the shell must still read what it reports.
+    @Test("a selection's resolved count reaches the line")
+    func selectionReachesTheLine() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("inspector.selectionChanged("),
-                "nothing ever makes the inspector visible")
         #expect(src.contains("onSelection(nil, \"\")"),
-                "clearing the selection does not dismiss the inspector")
+                "an empty selection reports nothing, so a stale count outlives it")
+        #expect(src.contains("residues · \\(atoms.count) atoms"),
+                "the resolved count is no longer assembled")
+        #expect(src.contains("selectionDetail = detail"),
+                "the viewport reports what it resolved and the shell drops it on the floor")
+        #expect(src.contains("detail: selectionDetail ?? \"\""),
+                "the resolved count never reaches the line")
         // ONE SURFACE. The chip was a second answer to the same question.
         #expect(!src.contains("@State private var selected: String?"),
-                "the selection chip is back beside the inspector")
+                "the selection chip is back")
     }
 
     /// **The scale bar was a constant.**
