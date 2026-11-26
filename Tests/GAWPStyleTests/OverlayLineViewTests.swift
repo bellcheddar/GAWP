@@ -206,3 +206,86 @@ struct PointerLevelTests {
                 "the sites menu does not write the statements the margin's rows wrote")
     }
 }
+
+/// **THE VIEWPORT'S OWN POINTER**, step 6 and the only part of the
+/// consolidation that is new plumbing rather than rewiring.
+///
+/// Hover existed on the sequence rows and on margin lines. The molecule —
+/// the thing people spend the day pointing at — had none, so Marc's ruling
+/// that pointing beats the selection was true everywhere except the surface
+/// it matters most on.
+@Suite("the molecule answers the pointer")
+struct ViewportPointerTests {
+
+    static func app() throws -> String {
+        try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+    }
+    static func host() throws -> String {
+        try AppSurfaceTests.code(at: "Sources/GAWPRender/MetalLayerHost.swift")
+    }
+
+    /// **A DWELL, NOT EVERY MOVE.** Each report costs a pick, and a pick
+    /// reads the frame's ID buffer. Crossing a molecule at speed would fire
+    /// one per frame and flicker the line through twenty residues nobody
+    /// asked about.
+    @Test("the pointer reports on rest, not on every movement")
+    func dwells() throws {
+        let src = try Self.host()
+        #expect(src.contains("func mouseMoved(with event: NSEvent)"),
+                "the viewport does not track the pointer")
+        #expect(src.contains("withTimeInterval: 0.15"),
+                "there is no dwell, so the line flickers through every residue the pointer crosses")
+        #expect(src.contains("dwell?.invalidate()"),
+                "a pending dwell is never cancelled, so a report arrives after the pointer has moved on")
+    }
+
+    /// Leaving reports nil, which is what gives the selection back. Marc's
+    /// ruling is only safe because the pointer level is COVERED, never
+    /// cancelling: a hover that did not clear itself would leave the line
+    /// naming something the reader has stopped pointing at.
+    @Test("leaving the viewport gives the line back")
+    func leavingClears() throws {
+        let src = try Self.host()
+        #expect(src.contains("func mouseExited(with event: NSEvent)"),
+                "nothing notices the pointer leaving")
+        guard let r = src.range(of: "func mouseExited(with event: NSEvent)") else {
+            return
+        }
+        let body = String(src[r.upperBound...].prefix(400))
+        #expect(body.contains("onPointerRest(nil)"),
+                "leaving does not clear the pointer, so the line names what is no longer under it")
+    }
+
+    /// A drag cancels a pending dwell. A drag is not a question about what
+    /// is under the pointer, and reporting one mid-orbit would name
+    /// whatever the molecule happened to be showing.
+    @Test("orbiting does not ask what is under the pointer")
+    func dragCancels() throws {
+        let src = try Self.host()
+        guard let r = src.range(of: "func mouseDragged(with event: NSEvent)") else {
+            Issue.record("a drag no longer cancels the dwell")
+            return
+        }
+        let body = String(src[r.upperBound...].prefix(300))
+        #expect(body.contains("dwell?.invalidate()"),
+                "a dwell survives a drag, so an orbit names a residue")
+    }
+
+    /// **THE SAME PICK THE CLICK USES**, so pointing at an atom and
+    /// clicking it cannot disagree about which residue it is — and the
+    /// same sentence the sequence row uses, so the two surfaces one above
+    /// the other name a residue identically.
+    @Test("the pointer and the click resolve the same way")
+    func sharesThePick() throws {
+        let src = try Self.app()
+        guard let r = src.range(of: "onPointerRest: { at in") else {
+            Issue.record("the viewport's pointer is not wired")
+            return
+        }
+        let body = String(src[r.upperBound...].prefix(900))
+        #expect(body.contains("engine.renderer.pickLive("),
+                "the pointer has its own picking, which can disagree with the click's")
+        #expect(body.contains("Self.pointed(at: r, in: s)"),
+                "the viewport writes its own sentence rather than the one the sequence row uses")
+    }
+}

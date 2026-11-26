@@ -3246,6 +3246,10 @@ struct ShellView: View {
                         tool: toolMode,
                         map: volumeMap,
                         onMeasurePending: { pendingMeasurement = $0 },
+                        onPointed: { p in
+                            pointed = p.map { .init(label: $0.label,
+                                                    evidence: $0.evidence) }
+                        },
                         colourVision: requests.colourVision)
     }
 
@@ -5258,6 +5262,8 @@ struct CanvasWorkspace: View {
     /// say so. A tool that silently waits for a second click is
     /// indistinguishable from one that ignored the first.
     var onMeasurePending: (String?) -> Void = { _ in }
+    /// What the pointer is resting on in the figure, for the one line.
+    var onPointed: ((label: String, evidence: String?)?) -> Void = { _ in }
     /// The first pick of a measurement, waiting for its partner.
     @State private var measureFrom: Int?
     /// The lasso's path, in view coordinates, while the drag is in progress.
@@ -5877,6 +5883,29 @@ struct CanvasWorkspace: View {
         guard let n = res.authSeqID else { return nil }
         let chain = s.chains[Int(res.chainIndex)].authAsymID
         return "residue \(n) of chain \(chain)"
+    }
+
+    /// **WHAT TO SAY ABOUT THE RESIDUE UNDER THE POINTER.**
+    ///
+    /// Built from a `RibbonColumn` so the viewport and the sequence row
+    /// produce the SAME sentence for the same residue — two of them would
+    /// drift, and the two surfaces sit one above the other where a reader
+    /// would see them disagree.
+    ///
+    /// A derived site is not known here, so a residue in one is named as a
+    /// residue; the site's own marker is what names the site in the figure,
+    /// and it carries its criterion in its tooltip.
+    static func pointed(at r: Int, in s: Structure)
+        -> (label: String, evidence: String?)? {
+        guard r >= 0, r < s.residueCount else { return nil }
+        let res = s.residues[r]
+        let chain = s.chains[Int(res.chainIndex)].authAsymID
+        let column = RibbonColumn(
+            column: 0, residueIndex: r,
+            oneLetter: Aligner.oneLetter(res.compID) ?? "X",
+            secondary: nil, isObserved: res.isObserved,
+            authorNumber: res.authSeqID.map { Int($0) })
+        return column.pointed(inChain: chain)
     }
 
     private func clickSelect(_ residue: Int?) {
@@ -6961,6 +6990,31 @@ struct CanvasWorkspace: View {
                     return
                 }
                 clickSelect(r)
+                    },
+                    // **THE MOLECULE GETS A POINTER**, which is the one
+                    // surface that had none: hover worked on the sequence
+                    // rows and on margin lines, and the thing people spend
+                    // the day pointing at reported nothing.
+                    //
+                    // The SAME pick the click uses, so pointing at an atom
+                    // and clicking it cannot disagree about which residue
+                    // it is — and the same sentence the sequence row uses,
+                    // from `RibbonColumn.pointed(inChain:)`, so the two
+                    // surfaces name a residue identically.
+                    onPointerRest: { at in
+                        guard let at, let s = structure,
+                              let atom = engine.renderer.pickLive(
+                                x: at.0, y: at.1),
+                              atom < s.atomCount else {
+                            onPointed(nil)
+                            return
+                        }
+                        let r = Int(s.atoms.residueIndex[atom])
+                        guard r >= 0, r < s.residueCount else {
+                            onPointed(nil)
+                            return
+                        }
+                        onPointed(Self.pointed(at: r, in: s))
                     })
                 }
             }

@@ -234,6 +234,72 @@ public struct MetalCanvas: NSViewRepresentable {
                     Int((p.y * scale).rounded()))
         }
 
+        /// **WHERE THE POINTER IS, WHEN IT HAS STOPPED MOVING.**
+        ///
+        /// Marc's fifth ruling of 2026-11-25 made pointing beat the
+        /// selection on the one readout, and the viewport was the one
+        /// surface with no pointer at all: hover existed on the sequence
+        /// rows and on margin lines, and the molecule — the thing people
+        /// spend the day pointing at — had none.
+        ///
+        /// **A DWELL, NOT EVERY MOVE.** Each report costs a pick, and a
+        /// pick reads the frame's ID buffer. Crossing a molecule at speed
+        /// would fire one per frame and make the line flicker through
+        /// twenty residues nobody was asking about. 150 ms is long enough
+        /// that it only fires where someone has stopped and short enough
+        /// that it does not feel delayed.
+        ///
+        /// Nil is reported when the pointer leaves, so the line goes back
+        /// to whatever it was showing. That is what makes the ruling safe:
+        /// the selection is covered, never cancelled.
+        public var onPointerRest: ((Int, Int)?) -> Void = { _ in }
+        private var dwell: Timer?
+        private var tracking: NSTrackingArea?
+
+        public override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let tracking { removeTrackingArea(tracking) }
+            let area = NSTrackingArea(
+                rect: bounds,
+                options: [.mouseMoved, .mouseEnteredAndExited,
+                          .activeInKeyWindow, .inVisibleRect],
+                owner: self)
+            addTrackingArea(area)
+            tracking = area
+        }
+
+        public override func mouseMoved(with event: NSEvent) {
+            super.mouseMoved(with: event)
+            let p = convert(event.locationInWindow, from: nil)
+            let scale = window?.backingScaleFactor ?? 1
+            dwell?.invalidate()
+            dwell = Timer.scheduledTimer(withTimeInterval: 0.15,
+                                         repeats: false) { [weak self] _ in
+                guard let self else { return }
+                Task { @MainActor in
+                    self.onPointerRest((Int((p.x * scale).rounded()),
+                                        Int((p.y * scale).rounded())))
+                }
+            }
+        }
+
+        public override func mouseExited(with event: NSEvent) {
+            super.mouseExited(with: event)
+            dwell?.invalidate()
+            dwell = nil
+            // The pointer has gone, so the line gives the selection back.
+            Task { @MainActor in self.onPointerRest(nil) }
+        }
+
+        /// A press cancels a pending dwell: a drag is not a question about
+        /// what is under the pointer, and reporting one mid-orbit would
+        /// name whatever the molecule happened to be showing.
+        public override func mouseDragged(with event: NSEvent) {
+            super.mouseDragged(with: event)
+            dwell?.invalidate()
+            dwell = nil
+        }
+
         public override func makeBackingLayer() -> CALayer {
             host?.layer ?? CALayer()
         }
@@ -261,13 +327,18 @@ public struct MetalCanvas: NSViewRepresentable {
     /// Optional with a default so every existing call site keeps working and
     /// a canvas that does not want clicks does not have to say so.
     public let onClick: ((Int, Int) -> Void)?
+    /// Where the pointer came to rest, or nil when it left. See
+    /// `LayerBackedView.onPointerRest` for the dwell and why there is one.
+    public var onPointerRest: ((Int, Int)?) -> Void = { _ in }
 
     public init(host: MetalLayerHost,
                 draw: @escaping (FrameToken, CAMetalDrawable) -> Void,
-                onClick: ((Int, Int) -> Void)? = nil) {
+                onClick: ((Int, Int) -> Void)? = nil,
+                onPointerRest: @escaping ((Int, Int)?) -> Void = { _ in }) {
         self.host = host
         self.draw = draw
         self.onClick = onClick
+        self.onPointerRest = onPointerRest
     }
 
     public func makeNSView(context: Context) -> LayerBackedView {
@@ -275,6 +346,7 @@ public struct MetalCanvas: NSViewRepresentable {
         view.host = host
         view.draw = draw
         view.onClick = onClick
+        view.onPointerRest = onPointerRest
         view.wantsLayer = true
         return view
     }
@@ -288,6 +360,8 @@ public struct MetalCanvas: NSViewRepresentable {
         // has to be refreshed for the same reason `draw` does — a stale one
         // would select against the structure that was loaded first.
         view.onClick = onClick
+        // Same reason again: it captures the structure it names.
+        view.onPointerRest = onPointerRest
     }
 }
 
