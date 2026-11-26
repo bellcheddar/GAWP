@@ -986,6 +986,36 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # `--surface` LAST, deliberately: see the adjacency note in `frame_check`.
   frame_check surface ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --open 1ubq --frametest 3 --surface
+  # ── THE MOUSE, which nothing else in this file touches ─────────────
+  #
+  # **`InteractionTest` existed for ten builds and `ci.sh` never ran it.**
+  # It was written because builds 7 to 16 shipped with every viewport
+  # interaction dead while every check in this file stayed green, and then
+  # it joined them: a harness nothing invokes is a harness that cannot fail,
+  # which is this project's commonest defect wearing a lab coat.
+  #
+  # On 2026-11-26 Marc listed five interaction defects an hour after a green
+  # release. Four were one number — the figure and the things drawn over it
+  # were laid out in two different rectangles, 140 px apart — and nothing
+  # here could see it, because every check in this file renders a PNG, counts
+  # frames or runs a statement, and none of them touches the mouse.
+  #
+  # THE FLAG ORDER MATTERS: `--interactiontest --open 1ubq` launches with no
+  # window and hangs; `--open 1ubq --interactiontest` works. And the app must
+  # be ad-hoc signed to launch at all, which is why `appstore.sh` now reads
+  # the signature back rather than reporting what it meant to do.
+  echo "── interaction ──"
+  it_log=/tmp/gawp-ci-interaction.log
+  if timeout 180 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open 1ubq --interactiontest \
+       > "$it_log" 2>&1; then
+    grep -E '^(ok|FAIL) ' "$it_log" | sed 's/^/mouse     /'
+  else
+    echo "the interaction harness failed. Its output:" >&2
+    grep -vE 'ApplePersistenceIgnoreState' "$it_log" >&2
+    exit 1
+  fi
+
   echo "── frames (outside the checkout) ──"
   ( cd / && frame_check outside \
       "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \

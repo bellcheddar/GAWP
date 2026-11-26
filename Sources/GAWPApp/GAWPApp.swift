@@ -7283,16 +7283,40 @@ struct CanvasWorkspace: View {
                     })
                 }
             }
-            // THE SNAPSHOT IMAGE STAYS INSIDE THE CANVAS. `.ignoresSafeArea()`
-            // lets the Metal layer run under the window chrome, which is
-            // right for the live viewport and wrong for a flat image: it
-            // spread over the workspace tab bar, so the store screenshot had
-            // no "Canvas" tab in it and did not look like the app.
-            .ignoresSafeArea(edges: GAWPApp.snapshotFigure == nil ? .all : [])
+            // **`.ignoresSafeArea` USED TO BE HERE, AND THAT WAS THE BUG.**
+            //
+            // Applied to the canvas alone it expands the canvas alone: the
+            // Metal view gets the full 960 pt of the window while every
+            // `.background` and `.overlay` attached after it is still laid
+            // out in the 680 pt the `.safeAreaInset` margin leaves. An
+            // overlay 680 wide, left-aligned over a 960-wide figure, draws
+            // its centre at window x 340 while the figure's centre is at
+            // x 480 — so everything drawn over the molecule landed 140 px
+            // to the left of the molecule, which is half the 280 pt margin.
+            //
+            // Marc reported that as four separate defects on 2026-11-26:
+            // displaced measurement lines, a lasso that selects what is
+            // 140 px left of the loop, displaced ruler clicks and a figure
+            // that pivots right of centre. `InteractionTest`'s
+            // `oneViewportRectangle` measures the two rectangles against
+            // each other and printed exactly that: `(140, 0)`.
+            //
+            // It now sits at the END of the chain, so the canvas, every
+            // overlay and both gestures expand together and there is ONE
+            // rectangle. The snapshot exception is unchanged and is still
+            // the reason the modifier is conditional at all: a flat image
+            // must stay inside the canvas or it spreads over the workspace
+            // tab bar and the store screenshot stops looking like the app.
             .background(GeometryReader { geo in
                 Color.clear
-                    .onAppear { viewSize = geo.size }
-                    .onChange(of: geo.size) { _, new in viewSize = new }
+                    .onAppear {
+                        viewSize = geo.size
+                        InteractionTest.overlayFrame = geo.frame(in: .global)
+                    }
+                    .onChange(of: geo.size) { _, new in
+                        viewSize = new
+                        InteractionTest.overlayFrame = geo.frame(in: .global)
+                    }
             })
             // AN EMPTY VIEWPORT SAYS WHAT TO DO WITH IT.
             //
@@ -7566,6 +7590,14 @@ struct CanvasWorkspace: View {
                         engine.settle()
                     }
             )
+            // **ONE RECTANGLE FOR THE FIGURE AND EVERYTHING OVER IT.** See
+            // the long note where this modifier used to sit, above the
+            // viewport's `.background`. Here it expands the composed view —
+            // canvas, overlays and gestures together — so the space the GPU
+            // draws into and the space the overlays are positioned in are
+            // the same rectangle. `InteractionTest.oneViewportRectangle` is
+            // the check; it fails if these ever diverge again.
+            .ignoresSafeArea(edges: GAWPApp.snapshotFigure == nil ? .all : [])
             // THE LOADED STRUCTURE REACHES THE VIEWPORT.
             //
             // The load path set the badge and the ribbon and stopped there, so
