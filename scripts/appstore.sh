@@ -209,19 +209,28 @@ fi
 if [ -z "${GAWP_KEEP_RELEASE_BUNDLE:-}" ]; then
   if env -u GAWP_SIGN_IDENTITY -u GAWP_INSTALLER_IDENTITY -u GAWP_PROFILE \
          ./scripts/bundle.sh >/dev/null 2>&1; then
-    if codesign -dv --verbose=2 build/GAWP.app 2>&1 | grep -q 'Signature=adhoc'
-    then
+    # **CAPTURED, THEN MATCHED, because `grep -q` under `pipefail` refuses
+    # the thing it was checking.** `grep -q` exits the moment it matches,
+    # which closes the pipe; `codesign` then dies of SIGPIPE; `set -o
+    # pipefail` reports the pipeline as failed. So this guard refused every
+    # correctly ad-hoc bundle on its first CI run, with the signature it was
+    # complaining about sitting right there and reading `Signature=adhoc`.
+    # One string, read once, matched twice.
+    sig=$(codesign -dv --verbose=2 build/GAWP.app 2>&1 || true)
+    case "$sig" in
+      *"Signature=adhoc"*)
       echo "appstore  build/GAWP.app re-signed ad-hoc so it runs here"
       echo "appstore  (GAWP_KEEP_RELEASE_BUNDLE=1 keeps the store signature)"
-    else
-      who=$(codesign -dv --verbose=2 build/GAWP.app 2>&1 \
-            | sed -n 's/^Authority=//p' | head -1)
+      ;;
+      *)
+      who=$(printf '%s\n' "$sig" | sed -n 's/^Authority=//p' | head -1)
       echo "appstore  REFUSED: build/GAWP.app is signed '$who', not ad-hoc." >&2
       echo "appstore  It will hang in _libsecinit_initializer before main:" >&2
       echo "appstore  no window, no output, and every instrument timing out." >&2
       echo "appstore  The .pkg above is fine; this is the local copy." >&2
       exit 4
-    fi
+      ;;
+    esac
   else
     echo "appstore  WARNING: could not restore a runnable build/GAWP.app;" >&2
     echo "appstore  run ./scripts/bundle.sh before launching it." >&2
