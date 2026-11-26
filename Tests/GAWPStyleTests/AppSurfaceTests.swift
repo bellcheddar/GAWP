@@ -2391,6 +2391,50 @@ struct RenderPassWiringTests {
                 "the export card calls screened pixels hatched ones")
     }
 
+    /// **A PDF CARRIES NONE OF THE THREE, AND HAS TO SAY SO.**
+    ///
+    /// The pen passes ink the raster buffer; a vector target throws that
+    /// buffer away and rebuilds the figure out of facets. `gawp-cli`
+    /// announced 78,633 screened and 9,820 outlined pixels into a file that
+    /// had neither, which is worse than the silence the pass reporting was
+    /// written to end — a user reading the facet count takes it as
+    /// confirmation that what they asked for is in the file.
+    ///
+    /// Both exporters now say it, and both read ONE list of the passes and
+    /// ONE parse of the decorations, because the two halves of this rule
+    /// disagreeing is how the pen ORDER went wrong in the first place.
+    @Test("the vector export says which passes it cannot carry")
+    func vectorSaysWhatItDropped() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("static let penPasses"),
+                "the app has no list of the passes a PDF cannot carry")
+        #expect(app.contains("not applied: a PDF"),
+                "the app writes a PDF without saying the pen passes were dropped")
+        // ONE parse of the decorations, reached from both paths.
+        #expect(app.components(separatedBy: "$0.kind == .withDecoration").count == 2,
+                "the decoration parse is duplicated; the two export paths can drift")
+
+        let cli = try AppSurfaceTests.code(at: "Sources/gawp-cli/ExecuteScript.swift")
+        let gate = try #require(cli.range(of: "let targetIsRaster"))
+        let hatch = try #require(cli.range(of: "HatchPass.apply("))
+        #expect(gate.lowerBound < hatch.lowerBound,
+                "the format is resolved after the passes run, which is how this started")
+        // **ALL THREE PASSES, not whichever one was gated first.** The first
+        // version of this test asserted only that the gate EXISTED and came
+        // before the hatching, and passed with the hatching block's own gate
+        // deleted — the other two kept the word alive. One definition and
+        // three uses.
+        //
+        // Counted on the gate's own `if`, not on the identifier: the first
+        // count was of every occurrence and the "say it instead" branch
+        // uses the word too, so removing one gate left the total at the
+        // threshold. A guard counting the wrong thing passes exactly when
+        // it matters.
+        let gated = cli.components(separatedBy: "if targetIsRaster,").count - 1
+        #expect(gated == 3,
+                "\(gated) of the three pen passes are gated on the target format")
+    }
+
     /// HATCHING FIRST, THEN OUTLINES. An outline is the subject's edge, and
     /// hatching drawn over it re-inks the line it has just drawn.
     ///

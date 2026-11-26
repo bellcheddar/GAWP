@@ -1490,6 +1490,34 @@ func executeScript(_ script: Script, to outPath: String,
     // §4 RULE ②: the legend. A property-coloured figure without a scale is
     // uninterpretable, and every one this project has produced went out
     // without one.
+    // §14 defines `FORMAT := png | pdf | svg | tiff`. TIFF is written now;
+    // SVG is refused, because a raster named `.svg` sent to a journal that
+    // asked for vector is the most expensive silent wrong answer this
+    // exporter could produce.
+    let askedFormat = script.statements
+        .filter { $0.verb == .export }
+        .compactMap { st -> String? in
+            st.modifiers.first { $0.kind == .asName }?.operands.first
+        }
+        .last { ["png", "pdf", "svg", "tiff"].contains($0.lowercased()) }
+    // The path decides, falling back to the script's clause when `--out`
+    // carries no extension to decide with.
+    let onDiskExt = (outPath as NSString).pathExtension.lowercased()
+    let effectiveFormat = onDiskExt.isEmpty
+        ? (askedFormat?.lowercased() ?? "png") : onDiskExt
+
+    // **RESOLVED HERE, ABOVE THE PEN PASSES, and that is the whole point of
+    // moving it.**
+    //
+    // The passes below ink `pixels`; a `.pdf` target throws `pixels` away
+    // and rebuilds the figure out of vector facets. So `--out figure.pdf`
+    // with `with hatching` printed *"28,549 inked pixels"* and wrote a file
+    // with none of them — a report that is positively wrong about the file
+    // beside it, which is worse than the silence this block was written to
+    // end. Measured on `use the Press style`: 78,633 screened and 9,820
+    // outlined pixels announced, and a plain shaded ribbon in the PDF.
+    let targetIsRaster = effectiveFormat != "pdf"
+
     var pixels = frame.colour
 
     // §3's DECORATIONS: applied, or said to be unapplied.
@@ -1527,21 +1555,34 @@ func executeScript(_ script: Script, to outPath: String,
     // this comment's first paragraph is about, in its other costume.
     let shading = decorationsSeen.contains("halftone")
         && decorationsSeen.contains("hatching") ? pixels : nil
-    if decorationsSeen.contains("hatching") {
+    if !targetIsRaster {
+        // SAID, NOT SILENT, in the idiom the rest of this block already
+        // uses for a decoration that is legitimately nothing in context.
+        // A screen-space pass has no vector layer to live in: it re-expresses
+        // the tone of RENDERED PIXELS, and a hybrid PDF's cartoon is paths.
+        for word in ["hatching", "halftone", "outlines"]
+        where decorationsSeen.contains(word) {
+            print("\(word.padding(toLength: 8, withPad: " ", startingAt: 0))"
+                  + "  not applied: a .\(effectiveFormat) carries vector "
+                  + "paths and a screen-space pass has none — export to .png "
+                  + "for it")
+        }
+    }
+    if targetIsRaster, decorationsSeen.contains("hatching") {
         let inked = HatchPass.apply(to: &pixels, depth: frame.depth,
                                     width: plan.pixelWidth, height: height,
                                     dpi: plan.dpi)
         print("hatching  \(inked) inked pixels at \(plan.dpi) dpi "
               + "(interior shading as line density, STYLE.md §3)")
     }
-    if decorationsSeen.contains("halftone") {
+    if targetIsRaster, decorationsSeen.contains("halftone") {
         let inked = HalftonePass.apply(to: &pixels, depth: frame.depth,
                                        width: plan.pixelWidth, height: height,
                                        dpi: plan.dpi, source: shading)
         print("halftone  \(inked) inked pixels at \(plan.dpi) dpi "
               + "(interior shading as dot area, STYLE.md §3)")
     }
-    if decorationsSeen.contains("outlines") {
+    if targetIsRaster, decorationsSeen.contains("outlines") {
         let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: plan.pixelWidth, height: height)
         print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
@@ -1549,6 +1590,7 @@ func executeScript(_ script: Script, to outPath: String,
     for word in decorationsSeen.sorted() where word != "outlines"
         && word != "hatching" && word != "halftone"
         && !word.hasSuffix("carbons") {
+        // The three pen passes are reported above, applied or not.
         // Each of these has a reason it does nothing here, and the reason is
         // what a user needs — not silence.
         let why: String
@@ -1673,16 +1715,6 @@ func executeScript(_ script: Script, to outPath: String,
     // script said one thing and the file was another — §1 makes the script
     // the state, and here the filename was.
     //
-    // §14 defines `FORMAT := png | pdf | svg | tiff`. TIFF is written now;
-    // SVG is refused, because a raster named `.svg` sent to a journal that
-    // asked for vector is the most expensive silent wrong answer this
-    // exporter could produce.
-    let askedFormat = script.statements
-        .filter { $0.verb == .export }
-        .compactMap { st -> String? in
-            st.modifiers.first { $0.kind == .asName }?.operands.first
-        }
-        .last { ["png", "pdf", "svg", "tiff"].contains($0.lowercased()) }
     if let asked = askedFormat?.lowercased() {
         let onDisk = (outPath as NSString).pathExtension.lowercased()
         if !onDisk.isEmpty, onDisk != asked {
@@ -1704,12 +1736,6 @@ func executeScript(_ script: Script, to outPath: String,
                   + "same way `--export` overrides `at WxH`", to: &stdErr)
         }
     }
-    // The path decides, falling back to the script's clause when `--out`
-    // carries no extension to decide with.
-    let onDiskExt = (outPath as NSString).pathExtension.lowercased()
-    let effectiveFormat = onDiskExt.isEmpty
-        ? (askedFormat?.lowercased() ?? "png") : onDiskExt
-
     // **REFUSED HERE, WHERE THE FORMAT IS SETTLED, not at one of the two
     // places it can be asked for.**
     //

@@ -6767,6 +6767,29 @@ struct CanvasWorkspace: View {
     /// Taking more here would make the PDF's raster layer quieter than the
     /// PNG beside it from the same scene, which is a difference no one asked
     /// for and nothing would have announced.
+    /// The decoration words a script asks for.
+    ///
+    /// ONE COPY, because both export paths need it and they need to agree:
+    /// the raster path to run the pen passes, the vector path to say that it
+    /// cannot. A second copy here would be the thing `VectorFigure` was
+    /// pulled out of this file to prevent.
+    static func decorationWords(in script: [String]) -> Set<String> {
+        Set(script.compactMap { line -> [String]? in
+            guard let st = try? Canon.parse(line) else { return nil }
+            return st.modifiers.filter { $0.kind == .withDecoration }
+                .compactMap { $0.operands.first }
+        }.flatMap { $0 })
+    }
+
+    /// The three screen-space passes, in the order they would run.
+    ///
+    /// A PDF carries none of them: they re-express the tone of RENDERED
+    /// PIXELS, and a hybrid PDF's cartoon is paths. `gawp-cli` announced
+    /// 78,633 screened and 9,820 outlined pixels into a file that had
+    /// neither until 2026-11-26; this is the same sentence on the same
+    /// figure exported from the app.
+    static let penPasses = ["hatching", "halftone", "outlines"]
+
     static func writeVector(engine: Engine, script: [String],
                             preset: JournalPreset, ground: Colour,
                             pixelWidth: Int, pixelHeight: Int, to url: URL,
@@ -6800,6 +6823,17 @@ struct CanvasWorkspace: View {
                 + (layers.rasterAtoms.map {
                       " · raster layer: \($0) atoms"
                    } ?? " · no raster layer: this figure is entirely vector"))
+            // AND WHAT IT IS NOT MADE OF. The same honesty, one step
+            // further: a decoration that cannot survive this format is
+            // worth a sentence, or the user reads the facet count as
+            // confirmation that everything they asked for is in the file.
+            let asked = Self.decorationWords(in: script)
+            let dropped = Self.penPasses.filter { asked.contains($0) }
+            if !dropped.isEmpty {
+                say("\(dropped.joined(separator: ", ")) not applied: a PDF "
+                    + "carries vector paths and a screen-space pass has "
+                    + "none. Export to .png for it.")
+            }
         } catch {
             // A FAILED EXPORT IS NOT A SILENT ONE. The raster path above
             // uses `try?` and that is already one swallowed error too many
@@ -6850,11 +6884,7 @@ struct CanvasWorkspace: View {
         // half of the figure's 9,987 outline pixels hatched over, and 1.20%
         // of the figure different. The guard read this file alone, which is
         // why three statements of one rule could disagree.
-        let decorations = Set(script.compactMap { line -> [String]? in
-            guard let st = try? Canon.parse(line) else { return nil }
-            return st.modifiers.filter { $0.kind == .withDecoration }
-                .compactMap { $0.operands.first }
-        }.flatMap { $0 })
+        let decorations = Self.decorationWords(in: script)
         var inked = 0, screened = 0, edged = 0
         var illegiblePoints: Double?
         //

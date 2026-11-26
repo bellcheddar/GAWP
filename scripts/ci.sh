@@ -1281,8 +1281,25 @@ lines = [l.split()[0] for l in pathlib.Path(sys.argv[1]).read_text().splitlines(
 if lines != ["halftone", "outlines"]:
     sys.exit(f"the pen passes ran in the order {lines}, not interior then edge")
 ORDER
+# **AND A PDF SAYS WHAT IT CANNOT CARRY.** The pen passes ink the raster
+# buffer; a `.pdf` target throws that buffer away and rebuilds the figure out
+# of vector facets. Until 2026-11-26 the same script announced 78,633
+# screened and 9,820 outlined pixels and wrote a file with neither -- a
+# report positively wrong about the file beside it.
+./.build/release/gawp-cli run /tmp/gawp-ci-press.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-press.pdf \
+  > /tmp/gawp-ci-press-pdf.log 2>&1 || { echo "the Press sheet failed as PDF"
+                                         tail -3 /tmp/gawp-ci-press-pdf.log
+                                         exit 1; }
+grep -q "inked pixels" /tmp/gawp-ci-press-pdf.log && {
+  echo "the PDF export reported ink it then discarded"
+  grep -E "^(halftone|hatching|outlines)" /tmp/gawp-ci-press-pdf.log; exit 1; }
+grep -q "^halftone  not applied" /tmp/gawp-ci-press-pdf.log || {
+  echo "the PDF dropped the halftone pass without saying so"
+  grep -E "^(halftone|outlines)" /tmp/gawp-ci-press-pdf.log; exit 1; }
 echo "stylise   hatching inks, the sheet draws a cartoon, the legend follows"
 echo "stylise   the press sheet screens, and the pen goes round the shape last"
+echo "stylise   a PDF says which passes it cannot carry, instead of claiming them"
 # TASK 4.3 — a raymarched density isosurface, contour as a uniform.
 # A REAL MULTIMERIC ASSEMBLY. Every other fixture is a monomer whose assembly
 # is the identity, so until 1HHO was committed nothing could catch a pass that
