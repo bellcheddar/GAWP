@@ -47,9 +47,17 @@ public enum VectorFigure {
                              pixelWidth: Int,
                              pixelHeight: Int,
                              widthMillimetres: Double,
-                             ground: SIMD3<Float>,
+                             ground: Colour,
                              samples: Int,
                              provenance: FigureProvenance?,
+                             // **NO DEFAULT, DELIBERATELY.** `RibbonMesh`
+                             // took `arrows: Bool = true` and all five call
+                             // sites used the default, so a decoration that
+                             // could not be typed could also not have worked
+                             // — STYLE.md's 2026-11-21 row. A figure's
+                             // furniture is exactly that shape of argument,
+                             // and it reached the PDF path through nobody.
+                             measurements: [MeasurementLines.Placed],
                              to path: String) throws -> Layers {
         let aspect = Float(pixelWidth) / Float(pixelHeight)
         var facets: [VectorExport.Facet] = []
@@ -119,11 +127,30 @@ public enum VectorFigure {
                 geometry: state.geometry, bonds: state.bonds, ribbon: nil,
                 instances: state.instances, camera: camera,
                 width: pixelWidth, height: pixelHeight,
-                clear: MTLClearColorMake(Double(ground.x), Double(ground.y),
-                                         Double(ground.z), 1),
+                clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                         Double(ground.b), 1),
                 samples: samples)
             rasterPixels = bare.colour
         }
+
+        // **THE FIGURE'S OWN FURNITURE, which this path carried none of.**
+        //
+        // §8 promises that "labels and measurement lines export as true
+        // vectors", and the format that promise is about was the one
+        // without them: `FigureFurniture` was written into the raster
+        // exporter on 2026-11-25 and reached here through nobody, so a PNG
+        // of a measured figure stated the distance and the PDF of the same
+        // script stated nothing. The scale bar likewise.
+        //
+        // Drawn from the same placement the raster path uses, in points,
+        // because the PDF's user space IS points.
+        let heightMillimetres = widthMillimetres
+            * Double(pixelHeight) / Double(pixelWidth)
+        let halfHeight = Double(camera.distance)
+            * tan(Double(camera.fieldOfView) * .pi / 360)
+        let pointsPerMillimetre = 72.0 / 25.4
+        let pointsPerAngstrom = halfHeight > 0
+            ? heightMillimetres * pointsPerMillimetre / (2 * halfHeight) : 0
 
         try VectorExport.writePDF(
             raster: needsRaster ? rasterPixels : nil,
@@ -131,8 +158,10 @@ public enum VectorFigure {
             rasterHeight: needsRaster ? pixelHeight : 0,
             facets: surfaceFacets + facets, legend: state.legend,
             widthMillimetres: widthMillimetres,
-            heightMillimetres: widthMillimetres
-                * Double(pixelHeight) / Double(pixelWidth),
+            heightMillimetres: heightMillimetres,
+            measurements: measurements,
+            pointsPerAngstrom: pointsPerAngstrom,
+            ground: ground,
             provenance: provenance, to: path)
 
         return Layers(cartoonFacets: facets.count,

@@ -77,45 +77,59 @@ public enum ScaleBarRenderer {
                             dpi: Int = 300,
                             ground: Colour) {
         guard pixels.count >= width * height * 4 else { return }
-        // **THE BAR IS MEASURED IN THE FIGURE'S OWN PIXELS.** The app's
-        // `pointsPerAngstrom` is in screen points; here a "point" is the
-        // export's, so the ångström figure is converted once and the bar's
-        // length comes back in pixels.
-        let pxPerPoint = CGFloat(dpi) / 72
+        pixels.withUnsafeMutableBytes { raw in
+            guard let ctx = FigureFurniture.bitmap(raw, width, height) else {
+                return
+            }
+            draw(in: ctx, width: CGFloat(width), height: CGFloat(height),
+                 scale: CGFloat(dpi) / 72,
+                 pointsPerAngstrom: pointsPerAngstrom,
+                 points: points, ground: ground)
+        }
+    }
+
+    /// The same bar, into any context.
+    ///
+    /// **SPLIT OUT BECAUSE THE PDF HAD NO SCALE BAR AT ALL.** This drawing
+    /// was already `CGContext` work; the only thing tying it to a raster was
+    /// the bitmap the caller wrapped around a pixel buffer. `VectorFigure`
+    /// therefore wrote a figure with no dimension on it while the PNG of the
+    /// same script carried one — §8's promise is specifically about the
+    /// VECTOR file, so the format the promise names was the one without it.
+    ///
+    /// `scale` is the device units per typographic point: `dpi / 72` for a
+    /// raster, and 1 for a PDF, whose user space IS points. Everything else
+    /// is identical, including the y-up convention, which `CGContext` gives
+    /// both.
+    public static func draw(in ctx: CGContext,
+                            width: CGFloat, height: CGFloat,
+                            scale: CGFloat,
+                            pointsPerAngstrom: Double,
+                            points: Double = 7,
+                            ground: Colour) {
         let bar = Shell.scaleBar(pointsPerAngstrom: pointsPerAngstrom,
                                  target: 96)
         guard bar.points > 0, bar.angstroms > 0 else { return }
-        let barPx = CGFloat(bar.points) * pxPerPoint
-        guard barPx > 4, barPx < CGFloat(width) * 0.45 else { return }
+        let barLength = CGFloat(bar.points) * scale
+        guard barLength > 4 * scale, barLength < width * 0.45 else { return }
 
-        let size = CGFloat(points) * pxPerPoint
+        let size = CGFloat(points) * scale
         let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
         let label = Shell.scaleBarLabel(bar.angstroms)
         let ink = FigureInk.grey(on: ground)
         let margin = size * 1.6
-        let thickness = max(1, pxPerPoint * 1.6)
+        let thickness = max(scale, scale * 1.6)
 
-        pixels.withUnsafeMutableBytes { raw in
-            guard let base = raw.baseAddress,
-                  let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let ctx = CGContext(
-                    data: base, width: width, height: height,
-                    bitsPerComponent: 8, bytesPerRow: width * 4,
-                    space: space,
-                    bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
-                        | CGBitmapInfo.byteOrder32Little.rawValue)
-            else { return }
-            let textWidth = measure(label, font: font)
-            let gap = size * 0.5
-            let total = barPx + gap + textWidth
-            let x = CGFloat(width) - total - margin
-            let y = margin
-            ctx.setFillColor(red: ink, green: ink, blue: ink, alpha: 1)
-            ctx.fill(CGRect(x: x, y: y, width: barPx, height: thickness))
-            draw(label, in: ctx, at: CGPoint(x: x + barPx + gap,
-                                             y: y - size * 0.3),
-                 font: font, ink: ink)
-        }
+        let textWidth = measure(label, font: font)
+        let gap = size * 0.5
+        let total = barLength + gap + textWidth
+        let x = width - total - margin
+        let y = margin
+        ctx.setFillColor(red: ink, green: ink, blue: ink, alpha: 1)
+        ctx.fill(CGRect(x: x, y: y, width: barLength, height: thickness))
+        draw(label, in: ctx, at: CGPoint(x: x + barLength + gap,
+                                         y: y - size * 0.3),
+             font: font, ink: ink)
     }
 
     static func measure(_ s: String, font: CTFont) -> CGFloat {
@@ -156,53 +170,75 @@ public enum MeasurementRenderer {
                             dpi: Int = 300,
                             ground: Colour) {
         guard !placed.isEmpty, pixels.count >= width * height * 4 else { return }
-        let pxPerPoint = CGFloat(dpi) / 72
-        let size = CGFloat(points) * pxPerPoint
+        pixels.withUnsafeMutableBytes { raw in
+            guard let ctx = FigureFurniture.bitmap(raw, width, height) else {
+                return
+            }
+            draw(placed, in: ctx, width: CGFloat(width),
+                 height: CGFloat(height), scale: CGFloat(dpi) / 72,
+                 points: points, ground: ground)
+        }
+    }
+
+    /// The same lines, into any context — see `ScaleBarRenderer.draw(in:)`
+    /// for why this split exists and what `scale` means.
+    public static func draw(_ placed: [MeasurementLines.Placed],
+                            in ctx: CGContext,
+                            width: CGFloat, height: CGFloat,
+                            scale: CGFloat,
+                            points: Double = 7,
+                            ground: Colour) {
+        guard !placed.isEmpty else { return }
+        let size = CGFloat(points) * scale
         let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
         let ink = FigureInk.grey(on: ground)
-        let dash = max(2, pxPerPoint * 2.5)
+        let dash = max(2 * scale, scale * 2.5)
 
-        pixels.withUnsafeMutableBytes { raw in
-            guard let base = raw.baseAddress,
-                  let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let ctx = CGContext(
-                    data: base, width: width, height: height,
-                    bitsPerComponent: 8, bytesPerRow: width * 4,
-                    space: space,
-                    bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
-                        | CGBitmapInfo.byteOrder32Little.rawValue)
-            else { return }
-            ctx.setStrokeColor(red: ink, green: ink, blue: ink, alpha: 1)
-            ctx.setLineWidth(max(1, pxPerPoint))
-            ctx.setLineDash(phase: 0, lengths: [dash, dash])
-            for p in placed {
-                // **THE PLACER'S Y IS SCREEN-DOWN AND A BITMAP IS UP.** The
-                // app draws into SwiftUI, whose y grows downward;
-                // `CGContext` over a pixel buffer has y growing upward. A
-                // line drawn without the flip is a line mirrored about the
-                // middle of the figure, which looks plausible and connects
-                // the wrong atoms.
-                let a = CGPoint(x: CGFloat(p.ax) * CGFloat(width),
-                                y: CGFloat(1 - p.ay) * CGFloat(height))
-                let b = CGPoint(x: CGFloat(p.bx) * CGFloat(width),
-                                y: CGFloat(1 - p.by) * CGFloat(height))
-                ctx.move(to: a)
-                ctx.addLine(to: b)
-            }
-            ctx.strokePath()
-            ctx.setLineDash(phase: 0, lengths: [])
-            // The numbers after the lines, so a value is never under a rule.
-            for p in placed {
-                let mid = CGPoint(
-                    x: (CGFloat(p.ax) + CGFloat(p.bx)) / 2 * CGFloat(width),
-                    y: (CGFloat(1 - p.ay) + CGFloat(1 - p.by)) / 2
-                        * CGFloat(height) + size * 0.3)
-                let w = ScaleBarRenderer.measure(p.text, font: font)
-                ScaleBarRenderer.draw(
-                    p.text, in: ctx,
-                    at: CGPoint(x: mid.x - w / 2, y: mid.y),
-                    font: font, ink: ink)
-            }
+        ctx.setStrokeColor(red: ink, green: ink, blue: ink, alpha: 1)
+        ctx.setLineWidth(max(scale, scale))
+        ctx.setLineDash(phase: 0, lengths: [dash, dash])
+        for p in placed {
+            // **THE PLACER'S Y IS SCREEN-DOWN AND A CONTEXT IS UP.** The app
+            // draws into SwiftUI, whose y grows downward; `CGContext` has y
+            // growing upward, for a bitmap and for a PDF page alike. A line
+            // drawn without the flip is a line mirrored about the middle of
+            // the figure, which looks plausible and connects the wrong atoms.
+            let a = CGPoint(x: CGFloat(p.ax) * width,
+                            y: CGFloat(1 - p.ay) * height)
+            let b = CGPoint(x: CGFloat(p.bx) * width,
+                            y: CGFloat(1 - p.by) * height)
+            ctx.move(to: a)
+            ctx.addLine(to: b)
         }
+        ctx.strokePath()
+        ctx.setLineDash(phase: 0, lengths: [])
+        // The numbers after the lines, so a value is never under a rule.
+        for p in placed {
+            let mid = CGPoint(
+                x: (CGFloat(p.ax) + CGFloat(p.bx)) / 2 * width,
+                y: (CGFloat(1 - p.ay) + CGFloat(1 - p.by)) / 2 * height
+                    + size * 0.3)
+            let w = ScaleBarRenderer.measure(p.text, font: font)
+            ScaleBarRenderer.draw(
+                p.text, in: ctx,
+                at: CGPoint(x: mid.x - w / 2, y: mid.y),
+                font: font, ink: ink)
+        }
+    }
+}
+
+enum FigureFurniture {
+    /// A context over a pixel buffer, in one place rather than two.
+    static func bitmap(_ raw: UnsafeMutableRawBufferPointer,
+                       _ width: Int, _ height: Int) -> CGContext? {
+        guard let base = raw.baseAddress,
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else {
+            return nil
+        }
+        return CGContext(
+            data: base, width: width, height: height,
+            bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                | CGBitmapInfo.byteOrder32Little.rawValue)
     }
 }

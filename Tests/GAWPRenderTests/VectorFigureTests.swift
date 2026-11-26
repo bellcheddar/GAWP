@@ -57,8 +57,8 @@ struct VectorFigureTests {
         let layers = try VectorFigure.write(
             state: state, camera: camera, renderer: renderer,
             pixelWidth: 600, pixelHeight: 450,
-            widthMillimetres: 89, ground: SIMD3<Float>(repeating: 1),
-            samples: 1, provenance: nil, to: path)
+            widthMillimetres: 89, ground: Palette.white,
+            samples: 1, provenance: nil, measurements: [], to: path)
         guard let bytes = FileManager.default.contents(atPath: path) else {
             Issue.record("no file at \(path)")
             return nil

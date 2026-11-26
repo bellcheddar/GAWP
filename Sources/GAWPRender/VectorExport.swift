@@ -372,6 +372,9 @@ public enum VectorExport {
                                 legend: Legend?,
                                 widthMillimetres: Double,
                                 heightMillimetres: Double,
+                                measurements: [MeasurementLines.Placed],
+                                pointsPerAngstrom: Double,
+                                ground: Colour,
                                 provenance: FigureProvenance?,
                                 to path: String) throws {
         let pointsPerMillimetre = 72.0 / 25.4
@@ -429,6 +432,20 @@ public enum VectorExport {
         }
 
         if let legend { drawLegend(legend, in: ctx, box: box) }
+
+        // **THE FURNITURE, AS VECTORS, which is what §8 promises about this
+        // format and what this format alone did not have.** A PDF's user
+        // space is points, so the scale is 1: the same drawing the raster
+        // exporter does at `dpi / 72`.
+        MeasurementRenderer.draw(measurements, in: ctx,
+                                 width: box.width, height: box.height,
+                                 scale: 1, ground: ground)
+        if pointsPerAngstrom > 0 {
+            ScaleBarRenderer.draw(in: ctx, width: box.width,
+                                  height: box.height, scale: 1,
+                                  pointsPerAngstrom: pointsPerAngstrom,
+                                  ground: ground)
+        }
 
         ctx.endPDFPage()
         ctx.closePDF()

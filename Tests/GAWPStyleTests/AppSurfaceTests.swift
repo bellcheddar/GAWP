@@ -2391,6 +2391,46 @@ struct RenderPassWiringTests {
                 "the export card calls screened pixels hatched ones")
     }
 
+    /// **THE APP EXPORTED NEITHER THE MEASUREMENT NOR THE SCALE BAR, IN
+    /// EITHER FORMAT.**
+    ///
+    /// `FigureFurniture` was written for the 2026-11-25 release, announced
+    /// to testers as *"measurements and the scale bar export"*, and
+    /// referenced by `gawp-cli` and by nothing in the app. The app drew its
+    /// measurements in the VIEWPORT, through `MeasurementOverlay`, which is
+    /// the distinction the furniture file was created to erase and which
+    /// reappeared one layer up: a figure exported from the app showed the
+    /// molecule and no sign that anything had been measured.
+    ///
+    /// Both parameters are required at both call sites rather than
+    /// defaulted, which is this repository's own lesson: `RibbonMesh` took
+    /// `arrows: Bool = true` and all five call sites used the default, so
+    /// the decoration could not have worked even once it could be typed.
+    @Test("the app exports the figure's own furniture, in both formats")
+    func appExportsTheFurniture() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("MeasurementRenderer.draw("),
+                "the app's raster export carries no measurement line")
+        #expect(src.contains("ScaleBarRenderer.draw("),
+                "the app's raster export carries no scale bar")
+        #expect(src.contains("MeasurementLines.place("),
+                "the app never places its measurements for export")
+        // **BOTH PATHS, COUNTED.** The vector one is the format §8's
+        // promise is about and the one that had neither, and a check for
+        // the phrase ANYWHERE passed with the vector call handed `[]`,
+        // because the raster call still carried it. One placement, two
+        // call sites, two uses.
+        let handed = src.components(separatedBy: "measurements: placed").count - 1
+        #expect(handed == 2,
+                "\(handed) of the app's two export paths are handed the placed measurements")
+        // AND NO DEFAULT on either, at either exporter.
+        for signature in ["measurements: [MeasurementLines.Placed] = ",
+                          "pointsPerAngstrom: Double = "] {
+            #expect(!src.contains(signature),
+                    "\(signature) is defaulted, which is how a call site forgets it and compiles")
+        }
+    }
+
     /// **A PDF CARRIES NONE OF THE THREE, AND HAS TO SAY SO.**
     ///
     /// The pen passes ink the raster buffer; a vector target throws that

@@ -6538,11 +6538,27 @@ struct CanvasWorkspace: View {
             // The SAVE PANEL is what makes the destination writable: a
             // sandboxed app has no path of its own, and the entitlement
             // covers only what the user picked here.
+            // PLACED ONCE, for whichever path runs: the same projection
+            // the viewport overlay uses, so the file and the screen agree
+            // about where a measurement is.
+            let placed = structure.map {
+                MeasurementLines.place(
+                    measurements, in: $0, camera: engine.camera,
+                    aspect: Float(width) / Float(max(height, 1)))
+            } ?? []
+            let halfHeight = Double(engine.camera.distance)
+                * tan(Double(engine.camera.fieldOfView) * .pi / 360)
+            let perAngstrom = halfHeight > 0
+                ? Double(height) / (2 * halfHeight)
+                    * 72 / Double(asked.preset.minimumDPI) : 0
             if let container, let frame {
                 let pen = Self.write(frame, legend: engine.legend,
                                      script: sceneState.script,
                                      preset: asked.preset,
-                                     container: container, to: url)
+                                     container: container,
+                                     measurements: placed,
+                                     pointsPerAngstrom: perAngstrom,
+                                     ground: g, to: url)
                 // SAID OUT LOUD, because these run on export only: the
                 // live path never reads its depth buffer back, so the
                 // viewport cannot show them and a user comparing the two
@@ -6591,6 +6607,7 @@ struct CanvasWorkspace: View {
                 Self.writeVector(engine: engine, script: sceneState.script,
                                  preset: asked.preset, ground: g,
                                  pixelWidth: width, pixelHeight: height,
+                                 measurements: placed,
                                  to: url, say: onExportRefused)
             }
     }
@@ -6792,7 +6809,9 @@ struct CanvasWorkspace: View {
 
     static func writeVector(engine: Engine, script: [String],
                             preset: JournalPreset, ground: Colour,
-                            pixelWidth: Int, pixelHeight: Int, to url: URL,
+                            pixelWidth: Int, pixelHeight: Int,
+                            measurements: [MeasurementLines.Placed],
+                            to url: URL,
                             say: (String) -> Void) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -6810,8 +6829,9 @@ struct CanvasWorkspace: View {
                 renderer: engine.renderer,
                 pixelWidth: pixelWidth, pixelHeight: pixelHeight,
                 widthMillimetres: Double(preset.widthMillimetres),
-                ground: SIMD3<Float>(ground.r, ground.g, ground.b),
+                ground: ground,
                 samples: ExportSampling.settle, provenance: record,
+                measurements: measurements,
                 to: url.path)
             // WHAT THE FIGURE IS MADE OF, said out loud, because "vector" is
             // the claim a journal is being given and the honest answer is
@@ -6848,7 +6868,18 @@ struct CanvasWorkspace: View {
     @discardableResult
     static func write(_ frame: ImpostorRenderer.Frame, legend: Legend?,
                       script: [String], preset: JournalPreset,
-                      container: RasterExport.Container, to url: URL)
+                      container: RasterExport.Container,
+                      // **THE FIGURE'S OWN FURNITURE, and no default on
+                      // either.** `FigureFurniture` was written for the
+                      // 2026-11-25 release and reached `gawp-cli` alone, so
+                      // a figure exported FROM THE APP carried neither the
+                      // measurement it was made to show nor a scale bar --
+                      // including the PNG, where the CLI has drawn both
+                      // since the day the file was written. A default here
+                      // is how it would happen again.
+                      measurements: [MeasurementLines.Placed],
+                      pointsPerAngstrom: Double, ground: Colour,
+                      to url: URL)
         -> (inked: Int, screened: Int, edged: Int,
             illegiblePoints: Double?) {
         let scoped = url.startAccessingSecurityScopedResource()
@@ -6911,6 +6942,17 @@ struct CanvasWorkspace: View {
         if decorations.contains("outlines") {
             edged = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: frame.width, height: frame.height)
+        }
+        // The furniture before the legend, so a legend box is never drawn
+        // under a dashed rule -- the raster exporter's own order.
+        MeasurementRenderer.draw(measurements, into: &pixels,
+                                 width: frame.width, height: frame.height,
+                                 points: 7, dpi: dpi, ground: ground)
+        if pointsPerAngstrom > 0 {
+            ScaleBarRenderer.draw(into: &pixels, width: frame.width,
+                                  height: frame.height,
+                                  pointsPerAngstrom: pointsPerAngstrom,
+                                  points: 7, dpi: dpi, ground: ground)
         }
         if let legend, !legend.entries.isEmpty {
             // **AND IS THE TYPE ACTUALLY READABLE AT THAT SIZE?**

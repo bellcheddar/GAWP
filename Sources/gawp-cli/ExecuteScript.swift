@@ -1518,6 +1518,26 @@ func executeScript(_ script: Script, to outPath: String,
     // outlined pixels announced, and a plain shaded ribbon in the PDF.
     let targetIsRaster = effectiveFormat != "pdf"
 
+    // **THE FIGURE'S FURNITURE, PLACED BEFORE THE FORMAT BRANCHES.**
+    //
+    // Both of these were computed below the `.pdf` early return, so the
+    // vector exporter -- the format §8's "labels and measurement lines
+    // export as true vectors" is actually about -- carried neither. A PNG
+    // of a measured figure stated the distance; the PDF of the same script
+    // stated nothing, and said nothing about stating nothing.
+    let placedMeasurements: [MeasurementLines.Placed] = {
+        guard !measured.isEmpty, let s = loaded else { return [] }
+        return MeasurementLines.place(
+            measured, in: s, camera: camera,
+            aspect: Float(plan.pixelWidth) / Float(height))
+    }()
+    let pointsPerAngstrom: Double = {
+        let halfHeight = Double(camera.distance)
+            * tan(Double(camera.fieldOfView) * .pi / 360)
+        guard halfHeight > 0 else { return 0 }
+        return Double(height) / (2 * halfHeight) * 72 / Double(plan.dpi)
+    }()
+
     var pixels = frame.colour
 
     // §3's DECORATIONS: applied, or said to be unapplied.
@@ -1766,8 +1786,9 @@ func executeScript(_ script: Script, to outPath: String,
             state: state, camera: camera, renderer: renderer,
             pixelWidth: plan.pixelWidth, pixelHeight: height,
             widthMillimetres: Double(preset.widthMillimetres),
-            ground: SIMD3(ground.r, ground.g, ground.b), samples: samples,
-            provenance: record, to: outPath)
+            ground: ground, samples: samples,
+            provenance: record, measurements: placedMeasurements,
+            to: outPath)
         print("layers    vector: \(layers.cartoonFacets) cartoon facets"
               + (layers.surfaceFacets == 0 ? ""
                  : ", \(layers.surfaceFacets) surface facets")
@@ -1776,6 +1797,14 @@ func executeScript(_ script: Script, to outPath: String,
                     " · raster: \($0) atoms"
                     + (layers.rasterIncludesSurface ? " + surface" : "")
                  } ?? " · raster: none — this figure is entirely vector"))
+        // THE FURNITURE, SAID HERE TOO. The raster branch has announced its
+        // measurement lines since they were written; this branch drew none
+        // and said nothing, which is the pair of silences that let it go
+        // unnoticed.
+        if !placedMeasurements.isEmpty {
+            print("measure   \(placedMeasurements.count) line(s) drawn on "
+                  + "the figure, as vectors")
+        }
         print("wrote     \(outPath)  "
               + String(format: "%.1f×%.1f mm",
                        Double(preset.widthMillimetres),
@@ -1808,17 +1837,13 @@ func executeScript(_ script: Script, to outPath: String,
     //
     // Through `MeasurementLines.place`, the same projection the app uses,
     // so the file and the screen agree about where a measurement is.
-    if !measured.isEmpty, let s = loaded {
-        let placed = MeasurementLines.place(
-            measured, in: s, camera: camera,
-            aspect: Float(plan.pixelWidth) / Float(height))
-        if !placed.isEmpty {
-            MeasurementRenderer.draw(placed, into: &pixels,
-                                     width: plan.pixelWidth, height: height,
-                                     points: 7, dpi: plan.dpi,
-                                     ground: figure.groundColour)
-            print("measure   \(placed.count) line(s) drawn on the figure")
-        }
+    if !placedMeasurements.isEmpty {
+        MeasurementRenderer.draw(placedMeasurements, into: &pixels,
+                                 width: plan.pixelWidth, height: height,
+                                 points: 7, dpi: plan.dpi,
+                                 ground: figure.groundColour)
+        print("measure   \(placedMeasurements.count) line(s) drawn on the "
+              + "figure")
     }
 
     // **AND THE SCALE BAR**, which no exported figure has ever carried.
@@ -1830,17 +1855,11 @@ func executeScript(_ script: Script, to outPath: String,
     //
     // From the same camera the figure was rendered with, so the bar
     // measures the figure rather than an assumption about it.
-    if let s = loaded {
-        _ = s
-        let halfHeight = Double(camera.distance)
-            * tan(Double(camera.fieldOfView) * .pi / 360)
-        if halfHeight > 0 {
-            ScaleBarRenderer.draw(
-                into: &pixels, width: plan.pixelWidth, height: height,
-                pointsPerAngstrom: Double(height) / (2 * halfHeight)
-                    * 72 / Double(plan.dpi),
-                points: 7, dpi: plan.dpi, ground: figure.groundColour)
-        }
+    if loaded != nil, pointsPerAngstrom > 0 {
+        ScaleBarRenderer.draw(
+            into: &pixels, width: plan.pixelWidth, height: height,
+            pointsPerAngstrom: pointsPerAngstrom,
+            points: 7, dpi: plan.dpi, ground: figure.groundColour)
     }
 
     // THE SCRIPT TRAVELS WITH THE FIGURE. A PNG and its script can be

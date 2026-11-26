@@ -1300,6 +1300,37 @@ grep -q "^halftone  not applied" /tmp/gawp-ci-press-pdf.log || {
 echo "stylise   hatching inks, the sheet draws a cartoon, the legend follows"
 echo "stylise   the press sheet screens, and the pen goes round the shape last"
 echo "stylise   a PDF says which passes it cannot carry, instead of claiming them"
+# **AND THE FIGURE'S OWN FURNITURE REACHES THE VECTOR FILE.** §8 promises
+# that "labels and measurement lines export as true vectors" and the vector
+# format was the one carrying neither them nor a scale bar: `FigureFurniture`
+# was written into the raster exporter on 2026-11-25 and reached the PDF path
+# through nobody.
+echo "── furniture ──"
+cat > /tmp/gawp-ci-furniture.gawp <<'SCRIPT'
+load 1ubq
+hide water
+show the protein as cartoon in deep blue
+measure the distance between residue 10 and residue 40
+SCRIPT
+for ext in png pdf; do
+  ./.build/release/gawp-cli run /tmp/gawp-ci-furniture.gawp \
+    --export nature-single --out "/tmp/gawp-ci-furniture.$ext" \
+    > "/tmp/gawp-ci-furniture-$ext.log" 2>&1 \
+    || { echo "the measured figure failed as $ext"
+         tail -3 "/tmp/gawp-ci-furniture-$ext.log"; exit 1; }
+  grep -qE "^measure   1 line\(s\) drawn on the figure" \
+    "/tmp/gawp-ci-furniture-$ext.log" || {
+      echo "the $ext export drew no measurement line"
+      grep -E "^measure" "/tmp/gawp-ci-furniture-$ext.log"; exit 1; }
+done
+# THE PDF'S OWN INK IS CHECKED IN THE SUITE, not here:
+# `FigureFurnitureTests.vectorCarriesTheFurniture` renders the page back and
+# counts dark pixels in the top half and bottom right, because a line nobody
+# can see would satisfy the greps above. Measuring it here instead would need
+# a regional decoder; `png-stats.py` aggregates and discards position, and the
+# whole-figure ink moves from 0.0300 to 0.0305 when the furniture is added --
+# a threshold no honest person would trust.
+echo "furniture the measurement and the bar reach both formats"
 # TASK 4.3 — a raymarched density isosurface, contour as a uniform.
 # A REAL MULTIMERIC ASSEMBLY. Every other fixture is a monomer whose assembly
 # is the identity, so until 1HHO was committed nothing could catch a pass that

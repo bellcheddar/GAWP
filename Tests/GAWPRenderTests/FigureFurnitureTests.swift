@@ -2,6 +2,7 @@
 import Testing
 import Foundation
 import simd
+import CoreGraphics
 @testable import GAWPRender
 import GAWPStyle
 import GAWPData
@@ -88,6 +89,70 @@ struct FigureFurnitureTests {
         #expect(top > 0, "nothing was drawn at all")
         #expect(top > bottom,
                 "the line landed in the bottom half (\(top) vs \(bottom) marked pixels): the y flip is wrong and every measurement is mirrored")
+    }
+
+    /// **AND IN THE VECTOR FILE, which is the format §8's promise is about
+    /// and the one that had neither.**
+    ///
+    /// `STYLE.md` §8: *"labels and measurement lines export as true
+    /// vectors"*. `FigureFurniture` was written into the raster exporter on
+    /// 2026-11-25 and reached `VectorFigure` through nobody, so a PNG of a
+    /// measured figure stated the distance and the PDF of the same script
+    /// stated nothing — and said nothing about stating nothing.
+    ///
+    /// Asserted by RENDERING THE PDF and looking at its pixels, not by
+    /// inspecting the call: a PDF whose content stream holds a path nobody
+    /// can see would satisfy any weaker check.
+    @Test("a PDF carries the measurement line and the scale bar")
+    func vectorCarriesTheFurniture() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("gawp-furniture-\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        // A line across the TOP of the figure in screen coordinates, as the
+        // raster test uses, so the two can be compared directly.
+        let placed = [MeasurementLines.Placed(
+            ax: 0.2, ay: 0.1, bx: 0.8, by: 0.1, text: "9.9 Å", depth: 0)]
+        try VectorExport.writePDF(
+            raster: nil, rasterWidth: 0, rasterHeight: 0,
+            facets: [], legend: nil,
+            widthMillimetres: 89, heightMillimetres: 66.75,
+            measurements: placed, pointsPerAngstrom: 4,
+            ground: Palette.white, provenance: nil, to: url.path)
+
+        let doc = try #require(CGPDFDocument(url as CFURL))
+        let page = try #require(doc.page(at: 1))
+        let media = page.getBoxRect(.mediaBox)
+        let w = Int(media.width.rounded()), h = Int(media.height.rounded())
+        var pixels = [UInt8](repeating: 255, count: w * h * 4)
+        pixels.withUnsafeMutableBytes { raw in
+            guard let base = raw.baseAddress,
+                  let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let ctx = CGContext(
+                    data: base, width: w, height: h, bitsPerComponent: 8,
+                    bytesPerRow: w * 4, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                        | CGBitmapInfo.byteOrder32Little.rawValue)
+            else { return }
+            ctx.setFillColor(gray: 1, alpha: 1)
+            ctx.fill(CGRect(x: 0, y: 0, width: CGFloat(w), height: CGFloat(h)))
+            ctx.drawPDFPage(page)
+        }
+        func dark(x: Range<Int>, y: Range<Int>) -> Int {
+            var n = 0
+            for row in y {
+                for col in x where pixels[(row * w + col) * 4 + 1] < 128 {
+                    n += 1
+                }
+            }
+            return n
+        }
+        // The page is y-up here as it is in the writer, so the measurement
+        // across the top of the SCREEN is in the top rows of the render.
+        let line = dark(x: 0..<w, y: 0..<(h / 2))
+        #expect(line > 0, "the PDF carries no measurement line")
+        // And the bar, bottom right, where §2 puts it.
+        let bar = dark(x: (w / 2)..<w, y: (h * 3 / 4)..<h)
+        #expect(bar > 0, "the PDF carries no scale bar")
     }
 
     /// Nothing to draw draws nothing, rather than opening a context and a
