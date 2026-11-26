@@ -200,7 +200,12 @@ struct PointerLevelTests {
         // And the rows did not simply vanish: the line offers them.
         let view = try AppSurfaceTests.code(
             at: "Sources/GAWPApp/OverlayLineView.swift")
-        #expect(view.contains("Menu(\"Sites ("),
+        // THROUGH THE SNAPSHOT-AWARE HELPER, lower-case `menu(`: a real
+        // `Menu` here would rasterise as a yellow placeholder in every
+        // store screenshot, which is the defect `StoreShotTests` caught on
+        // the line on 2026-11-26. Asserting the helper rather than `Menu(`
+        // pins the rows AND the way they are drawn.
+        #expect(view.contains("menu(\"Sites ("),
                 "nothing offers the derived sites any more")
         #expect(view.contains("onStatement(s.statement)"),
                 "the sites menu does not write the statements the margin's rows wrote")

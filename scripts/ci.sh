@@ -914,8 +914,22 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # passes a picture that is 83% "could not render".
   store="$HOME/Library/Containers/$shot_id/Data/gawp-ci-store.png"
   rm -f "$store"
+  # **WITH A SELECTION IN IT, which is what makes the check below able to
+  # fail.** Without one the line sits at its structure level and offers no
+  # controls, so the image contains no menu and the placeholder rule has
+  # nothing to be true or false about. A selection puts `Show as` and
+  # `Colour` on the line -- the two AppKit menus that rasterise as yellow
+  # blocks if they are not drawn as text.
+  #
+  # The script goes in the CONTAINER for the same reason the png does: the
+  # app is sandboxed and cannot read the project directory. The structure is
+  # the bundle's own fixture, which it can.
+  store_script="$HOME/Library/Containers/$shot_id/Data/gawp-ci-store.gawp"
+  printf 'load "%s"\nshow the protein as cartoon\nselect residues 3 to 7 of chain A\n' \
+    "$PWD/build/GAWP.app/Contents/Resources/fixtures/cif/1crn.cif" > "$store_script"
   timeout 180 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
-    --storeshot "$store" dark 1440x900 > /tmp/gawp-ci-store.log 2>&1 || true
+    --storeshot "$store" dark 1440x900 --script "$store_script" \
+    > /tmp/gawp-ci-store.log 2>&1 || true
   ./scripts/shot-check.sh "$store" 2880x1800 || {
     echo "the store screenshot did not render. Its output:" >&2
     cat /tmp/gawp-ci-store.log >&2
@@ -923,11 +937,21 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # NO PLACEHOLDER AT ALL, which is the difference from the chrome render.
   # systemYellow and systemRed are macOS's "cannot draw this view" pair and
   # GAWP's palettes contain neither, so any of it is a regression.
+  #
+  # **THE THRESHOLD WAS 0.005 AND LET A REAL DEFECT THROUGH.** It was set
+  # against the chrome render, which is 83% placeholder when the canvas does
+  # not draw -- a whole-viewport failure. The failure this gate actually has
+  # to catch now is a MENU rendered as AppKit: measured on 2026-11-26, the
+  # one line's two verb menus drawn as real `Menu`s are 0.0014 of the image,
+  # three and a half times UNDER the old limit, and they sit in the part of
+  # the picture a buyer reads. The same render with them drawn as text is
+  # 0.00000 in both buckets, so there is no judgement call here: the clean
+  # value is zero and anything above a rounding error is a placeholder.
   ph=$(python3 scripts/png-stats.py "$store" 10 | awk '
     ($2>=250 && $3>=199 && $3<=209 && $4<=6) { s += $1 }
     ($2>=250 && $3>=51 && $3<=61 && $4>=55 && $4<=65) { s += $1 }
     END { printf "%.4f", s+0 }')
-  if awk "BEGIN{exit !($ph > 0.005)}"; then
+  if awk "BEGIN{exit !($ph > 0.0002)}"; then
     echo "store     the store screenshot is $(printf '%.1f%%' "$(awk "BEGIN{print $ph*100}")") render placeholder;" >&2
     echo "          the figure or the command line did not draw." >&2
     exit 1

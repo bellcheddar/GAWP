@@ -532,6 +532,8 @@ struct CanvasFurnitureTests {
                 "nothing names the structure at all")
         #expect(!src.contains("ContextBarView("),
                 "the top bar is back; the line and the bar would name the structure twice, which is the duplication this replaced")
+        #expect(!src.contains("struct ContextBarView"),
+                "`ContextBarView` is declared again: these two tests asserted only that nobody CONSTRUCTED it, which a dead 103-line view satisfied for four builds")
         #expect(src.contains("struct ScaleBar"), "no scale bar")
         // Drawn over the viewport, not docked beside it — §2: "no docked panel
         // stack".
@@ -2320,79 +2322,43 @@ struct RenderPassWiringTests {
     }
 }
 
-/// **The context bar, interface concept C.**
-///
-/// Marc, 2026-11-22: "the GUI is a mess, screen overlays overlapping … more
-/// intuitive and context sensitive menus at the top". He chose concept C: a
-/// slim bar under the title bar whose contents change with the selection and
-/// the active tool.
-///
-/// Every assertion here is about one of two rules. §1: a control writes a
-/// STATEMENT, and the line it writes is the line the user could have typed —
-/// which is what makes a menu legitimate in an app whose whole claim is that
-/// the script is the state. §7.3 tell 1: the bar is one row that changes, and
-/// stays one row only if the model refuses to grow.
-@Suite("the context bar follows the selection")
-struct ContextBarTests {
+// **`ContextBarTests` WAS HERE: seven tests of a model nothing draws.**
+//
+// Marc chose interface concept C on 2026-11-22 — "the GUI is a mess, screen
+// overlays overlapping … more intuitive and context sensitive menus at the
+// top" — and ruled the bar away again on 2026-11-25. `ContextBar.model` and
+// `ContextBarView` were kept for four builds after that, so these tests
+// went on passing against a surface that had no way of reaching a reader.
+//
+// **THAT IS WORSE THAN NO TESTS, and this suite is the clearest case of it
+// the project has produced.** Seven green tests, each a true statement about
+// a `Model` value, standing where a reader would look for evidence that the
+// chrome works. The same shape as `ProvenanceOverlay`'s caveat, which a test
+// asserted by reading source that nothing composed.
+//
+// Each rule is held on the live surface, which is why the tests go rather
+// than move:
+//
+//   bar is empty with nothing loaded   OverlayLineTests.emptySaysNothing
+//   names the structure, offers verbs  …atRest, …verbsOnlyBesideSelection
+//   a selection retargets statements   ContextMenuTests (the menu builds
+//                                      every sentence against the selection
+//                                      and names it in each title), and
+//                                      AppSurfaceTests.selectionReachesTheLine
+//   a half-finished measurement shows  OverlayLineTests.armedTool
+//   the bar stays one row              `OverlayLine.Controls` is one enum
+//                                      with one trailing slot: the type, not
+//                                      an asserted ceiling
+//   every option parses                OverlayLineViewTests.everyStatementParses
+//
+// One test does not go, because what it reads is still live: the polymer
+// fallback the CONTEXT MENU uses. It never touched the model.
 
-    func bar(structure: String? = "1UBQ", subject: String = "the protein",
-             selection: String? = nil, detail: String? = nil,
-             pending: String? = nil) -> ContextBar.Model {
-        ContextBar.model(structure: structure, polymerSubject: subject,
-                         selection: selection, selectionDetail: detail,
-                         pendingMeasurement: pending)
-    }
+/// **The fallback noun, which writes a statement that selects nothing when
+/// it is wrong.**
+@Suite("the statements name the polymer that is there")
+struct PolymerSubjectTests {
 
-    /// NOTHING LOADED IS NOT AN EMPTY BAR WITH MENUS IN IT. Offering "show as
-    /// cartoon" with no structure writes a statement that selects nothing and
-    /// reports success, which is the failure this project refuses everywhere.
-    @Test("with nothing loaded the bar is empty")
-    func emptyWithNoStructure() {
-        let m = bar(structure: nil)
-        #expect(m.isEmpty, "the bar offered \(m.menus.count) menus with nothing loaded")
-    }
-
-    @Test("with a structure the bar names it and offers the figure's verbs")
-    func structureLevel() {
-        let m = bar()
-        #expect(m.subject == "1UBQ", "subject: \(String(describing: m.subject))")
-        // **THE BAR CARRIES NO VERB MENUS NOW.** "Show as" and "Colour by"
-        // sat at its far right, the longest pointer trip from the molecule,
-        // with nothing on screen saying what they would act on. Both verbs
-        // moved to the menu bar and to the viewport's context menu, whose
-        // titles name their subject. `Contour` may still appear, with a map.
-        #expect(!m.menus.map(\.label).contains("Show as"),
-                "the far-right Show as dropdown is back: \(m.menus.map(\.label))")
-        #expect(!m.menus.map(\.label).contains("Colour by"),
-                "the far-right Colour by dropdown is back: \(m.menus.map(\.label))")
-    }
-
-    /// THE POINT OF THE WHOLE THING: the same menu means something different
-    /// depending on what is selected.
-    @Test("a selection retargets every statement in the bar")
-    func selectionRetargets() {
-        let m = bar(selection: "residues 10 to 20 of chain A",
-                    detail: "11 residues")
-        #expect(m.subject == "residues 10 to 20 of chain A",
-                "subject: \(String(describing: m.subject))")
-        #expect(m.detail == "11 residues", "detail was dropped")
-        // **AND THE RETARGETING ITSELF MOVED, IT DID NOT GO.** The claim —
-        // the same menu means something different depending on what is
-        // selected — is now the context menu's, which builds every sentence
-        // against `sceneState.selected ?? "the protein"` and names the
-        // subject in each title. `ContextMenuTests` asserts it there.
-        //
-        // What this test still protects is the bar's half: it must carry
-        // the selection, because that is what the context menu reads.
-        #expect(m.subject == "residues 10 to 20 of chain A",
-                "the bar no longer carries the selection the menus retarget on")
-    }
-
-    /// Without a selection the statements are about the polymer the structure
-    /// actually contains — "the protein" on a protein and "the nucleic acid"
-    /// on a duplex. Naming the wrong one writes a statement that selects
-    /// nothing, which is the defect `Defaults` already records for the
-    /// Drew-Dickerson dodecamer.
     /// **THE CLAIM MOVED TO THE CONTEXT MENU WITH THE VERBS.** The bar no
     /// longer carries "Show as", so the fallback that matters is the one
     /// the context menu uses when nothing is selected. Hardcoding "the
@@ -2409,46 +2375,6 @@ struct ContextBarTests {
         let app = try? AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(app?.contains("structure.map(LoadDefaults.polymerSubject)") == true,
                 "the context menu hardcodes a polymer instead of reading the structure's")
-    }
-
-    @Test("a half-finished measurement is shown, not silently held")
-    func pendingMeasurement() {
-        let m = bar(pending: "LYS48/A")
-        #expect(m.note == "measuring from LYS48/A",
-                "note: \(String(describing: m.note))")
-        #expect(bar().note == nil, "a note appeared with nothing pending")
-    }
-
-    /// §7.3 TELL 1 IS A TOOLBAR THAT GROWS. The cap is asserted rather than
-    /// intended: this is exactly the kind of limit that erodes one useful
-    /// addition at a time.
-    @Test("the bar stays one row")
-    func staysOneRow() {
-        #expect(bar().menus.count <= ContextBar.maximumMenus,
-                "the bar carries \(bar().menus.count) menus")
-        #expect(ContextBar.maximumMenus <= 3,
-                "the cap itself has grown to \(ContextBar.maximumMenus)")
-        // And no menu is a list nobody reads.
-        for menu in bar().menus {
-            #expect(menu.options.count <= 8,
-                    "\(menu.label) offers \(menu.options.count) options")
-        }
-    }
-
-    /// EVERY OPTION IS A LEGAL STATEMENT. A menu that writes a line the
-    /// parser refuses is worse than no menu: the click appears to work and
-    /// the script carries a line that cannot run.
-    @Test("every option the bar offers parses")
-    func everyOptionParses() {
-        for selection in [nil, "residues 10 to 20 of chain A"] {
-            let m = bar(selection: selection)
-            for menu in m.menus {
-                for option in menu.options {
-                    #expect((try? Canon.parse(option.statement)) != nil,
-                            "the bar offers an unparseable statement: \(option.statement)")
-                }
-            }
-        }
     }
 }
 
@@ -2613,49 +2539,19 @@ struct MapWiringTests {
 /// `show the map at 1.5 sigma` has parsed and worked since Phase 4, and there
 /// was no way to change the level without retyping the line. Nobody works
 /// with density that way: you turn the level up and down while looking at it.
-@Suite("the bar contours a map that is open")
+///
+/// **THREE OF THIS SUITE'S FOUR TESTS ASKED THE DELETED BAR**, through a
+/// `ContextBar.model` helper, and went with it on 2026-11-26: no map means
+/// no contour menu, a map offers five parseable levels, and the row stays
+/// one row. All three are claims about the LIVE surface now —
+/// `OverlayLineTests.noSitesNoMenu`, `…mapOffersContour` and
+/// `OverlayLineViewTests.everyStatementParses`, which walks
+/// `ContextBar.offeredContours` and parses every sentence built from it.
+///
+/// What is left is the one test that reads the wiring, and it is the one
+/// that earned the suite its keep in the first place.
+@Suite("the contour control survived the bar")
 struct ContourControlTests {
-    func bar(hasMap: Bool) -> ContextBar.Model {
-        ContextBar.model(structure: "1UBQ", polymerSubject: "the protein",
-                         selection: nil, selectionDetail: nil,
-                         pendingMeasurement: nil, hasMap: hasMap)
-    }
-
-    /// A SIGMA MENU WITH NO DENSITY BEHIND IT writes a statement about a map
-    /// that is not there — which is exactly what the rail's `map` tool did
-    /// for an entire release.
-    @Test("no map, no contour menu")
-    func absentWithoutAMap() {
-        #expect(!bar(hasMap: false).menus.contains { $0.label == "Contour" },
-                "a contour menu appeared with no map open")
-    }
-
-    @Test("with a map, the levels are offered and each one parses")
-    func presentWithAMap() throws {
-        let menu = try #require(
-            bar(hasMap: true).menus.first { $0.label == "Contour" })
-        #expect(menu.options.count == ContextBar.offeredContours.count,
-                "offered \(menu.options.count) levels")
-        for option in menu.options {
-            #expect((try? Canon.parse(option.statement)) != nil,
-                    "the contour menu offers an unparseable statement: \(option.statement)")
-        }
-        #expect(menu.options.contains { $0.statement.contains("1.5 sigma") },
-                "1.5 sigma is not offered: \(menu.options.map(\.statement))")
-    }
-
-    /// AND THE BAR STAYS ONE ROW. The cap is a CEILING, not a target: with
-    /// "Show as" and "Colour by" moved to the menu bar and the context
-    /// menu, the map case carries one menu rather than three, and asserting
-    /// equality would have made removing a dropdown look like a regression.
-    @Test("the bar never exceeds one row of menus")
-    func stillOneRow() {
-        let m = bar(hasMap: true)
-        #expect(m.menus.count <= ContextBar.maximumMenus,
-                "with a map the bar carries \(m.menus.count) menus")
-        #expect(m.menus.contains { $0.label == "Contour" },
-                "the contour menu does not appear with a map")
-    }
 
     /// **THE CONTOUR MENU NEARLY WENT MISSING WITH THE BAR.** It lived
     /// there, the bar was deleted on 2026-11-25, and this test is what
@@ -2813,13 +2709,25 @@ struct FailureChannelTests {
 /// in both the empty and the loaded chrome render.
 @Suite("the viewer panel does not move")
 struct FixedViewportTests {
-    @Test("the context bar holds its row whether or not it has content")
-    func barHoldsItsRow() throws {
+    /// **THE BAR'S ROW WENT BACK TO THE FIGURE**, which is a stronger
+    /// answer to Marc's requirement than the fixed height this test used to
+    /// assert. The bar took 40 pt from the viewport permanently and gave it
+    /// back as `EmptyView` with nothing loaded, moving the figure; the line
+    /// that replaced it is inside the command capsule, which is an OVERLAY
+    /// on the viewport, so it can appear and disappear without the figure
+    /// changing size at all.
+    ///
+    /// So the claim is now about where the capsule is drawn, plus the line's
+    /// own fixed height — which stops the capsule reflowing as the subject
+    /// changes length, the same failure one level down.
+    @Test("the line floats over the figure and holds its own height")
+    func lineHoldsItsRow() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(!src.contains("if model.isEmpty {\n            EmptyView()"),
-                "the context bar collapses when empty, moving the viewport")
-        #expect(src.contains(".frame(height: CGFloat(IconMetrics.gridUnit * 5))"),
-                "the context bar has no fixed height")
+        #expect(src.contains(".overlay(alignment: .bottom) { bottomStripContent }"),
+                "the command capsule is no longer an overlay on the viewport, so everything in it takes space from the figure as the deleted bar did")
+        let view = try AppSurfaceTests.code(at: "Sources/GAWPApp/OverlayLineView.swift")
+        #expect(view.contains(".frame(height: CGFloat(IconMetrics.gridUnit) * 4)"),
+                "the line has no fixed height, so the capsule reflows as the subject's length changes")
     }
 
     /// FOUR TRACKS IS THE MOST §9 CAN SHOW from the coordinates alone, so

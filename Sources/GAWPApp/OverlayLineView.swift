@@ -99,15 +99,13 @@ struct OverlayLineView: View {
         case .structure(let n, let hasMap):
             HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
                 if n > 0 {
-                    Menu("Sites (\(n))") {
+                    menu("Sites (\(n))") {
                         ForEach(Array(sites.enumerated()), id: \.offset) { _, s in
                             Button("\(s.label) — \(s.evidence)") {
                                 onStatement(s.statement)
                             }
                         }
                     }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
                 }
                 // **THE CONTOUR MENU, which nearly went missing.** It lived
                 // on the deleted context bar, and that bar's own test is
@@ -115,7 +113,7 @@ struct OverlayLineView: View {
                 // to contour it. The levels come from `ContextBar`, which
                 // still owns them, rather than from a second list here.
                 if hasMap {
-                    Menu("Contour") {
+                    menu("Contour") {
                         ForEach(ContextBar.offeredContours, id: \.self) { c in
                             Button(String(format: "%.1f σ", c)) {
                                 onStatement(String(
@@ -123,12 +121,40 @@ struct OverlayLineView: View {
                             }
                         }
                     }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
                 }
             }
             .font(.system(size: CGFloat(TypeScale.size(.secondary))))
             .foregroundStyle(swiftUIColour(theme.accent))
+        }
+    }
+
+    /// **A `Menu` IS APPKIT-BACKED AND `ImageRenderer` CANNOT DRAW IT.**
+    ///
+    /// It rasterises as the yellow "no entry" placeholder the Metal canvas
+    /// and the `TextField` already leave, so every chrome render and every
+    /// App Store screenshot that showed the deleted context bar carried two
+    /// broken-looking blocks in the top right — in the images used to SELL
+    /// the app. `--storeshot`'s own header describes drawing the command
+    /// line as text for the same reason.
+    ///
+    /// **THE LINE INHERITED THE DEFECT AND NOT THE FIX, for four builds.**
+    /// The bar's menus went through this branch; the line's four did not,
+    /// and the only thing that noticed was the bar's own snapshot test
+    /// failing when `ContextBarView` was deleted on 2026-11-26. Had that
+    /// test been deleted with its subject, the next store screenshot would
+    /// have carried a placeholder where `Sites (7)` should be, and nothing
+    /// in the tree would have said so.
+    ///
+    /// The label keeps the disclosure chevron a menu shows, so the image
+    /// says "this is a menu" rather than quietly inventing a button.
+    @ViewBuilder private func menu<Content: View>(
+        _ label: String, @ViewBuilder content: () -> Content) -> some View {
+        if GAWPApp.isRenderingSnapshot {
+            Text("\(label)  ⌄").fixedSize()
+        } else {
+            Menu(label, content: content)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
         }
     }
 
@@ -145,24 +171,20 @@ struct OverlayLineView: View {
     @ViewBuilder private var verbs: some View {
         let subject = line.subject
         HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-            Menu("Show as") {
+            menu("Show as") {
                 ForEach(MenuCatalogue.styles, id: \.self) { style in
                     Button(style.capitalized) {
                         onStatement("show \(subject) as \(style)")
                     }
                 }
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            Menu("Colour") {
+            menu("Colour") {
                 ForEach(MenuCatalogue.ramps, id: \.self) { ramp in
                     Button(ramp.capitalized) {
                         onStatement("colour \(subject) \(ramp)")
                     }
                 }
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
             Button("Hide") { onStatement("hide \(subject)") }
                 .buttonStyle(.plain)
             Button("Look at") { onStatement("look at \(subject)") }

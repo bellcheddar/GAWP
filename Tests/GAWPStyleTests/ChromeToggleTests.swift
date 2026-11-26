@@ -104,6 +104,8 @@ struct ChromeToggleTests {
                 "the one line does not obey focus mode")
         #expect(!src.contains("ContextBarView("),
                 "the context bar is back")
+        #expect(!src.contains("struct ContextBarView"),
+                "`ContextBarView` is declared again: these two tests asserted only that nobody CONSTRUCTED it, which a dead 103-line view satisfied for four builds")
         #expect(src.contains("if !focusMode {\n                HStack"),
                 "the toolbar does not obey focus mode")
     }

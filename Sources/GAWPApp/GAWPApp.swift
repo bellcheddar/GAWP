@@ -948,6 +948,28 @@ struct ShellView: View {
               let s = GAWPApp.snapshotStructure else { return nil }
         return Self.ribbon(for: s)
     }
+    /// **THE SITES A SNAPSHOT CAN SEE**, the same shape as `shownRibbon`
+    /// above and for the same reason: `derivedSites` is `@State` filled by
+    /// the load path, and an `ImageRenderer` pass never runs it.
+    ///
+    /// **WITHOUT THIS THE ONE LINE COULD ONLY EVER REACH ITS STRUCTURE
+    /// LEVEL IN A CHROME RENDER** — no `Sites ▾`, and with the selection
+    /// below no verbs either. So the surface that replaced five others was
+    /// being reviewed from images that could show a third of it, by the
+    /// instrument this project uses to look at its own interface. Found on
+    /// 2026-11-26 by rendering a store shot to check something else and
+    /// seeing the capsule with no line above it at all.
+    ///
+    /// It also made `StoreShotTests`' menu rule unreachable: the menus it
+    /// guards against rasterising as placeholders were never drawn in a
+    /// snapshot, so neither the defect nor the fix could show up in an
+    /// image. Recomputed rather than cached because a snapshot renders once.
+    private var shownSites: [DerivedAnnotation] {
+        if !derivedSites.isEmpty { return derivedSites }
+        guard GAWPApp.isRenderingSnapshot,
+              let s = GAWPApp.snapshotStructure else { return [] }
+        return DerivedAnnotations.all(in: s)
+    }
     private var shownScene: SceneState {
         if !scene.scene.script.isEmpty { return scene.scene }
         return GAWPApp.isRenderingSnapshot
@@ -1527,10 +1549,16 @@ struct ShellView: View {
                 // reader already is instead of as far from it as the window
                 // allows, and the viewport keeps the 40 pt permanently.
                 //
-                // `ContextBar.provenance` and `ContextBar.model` stay: the
-                // first assembles the sentence this line shows, and both are
-                // in `GAWPStyle` because arithmetic a reader will believe
-                // needs a test.
+                // `ContextBar.provenance` stays, because it assembles the
+                // sentence this line shows, and it is in `GAWPStyle`
+                // because arithmetic a reader will believe needs a test.
+                //
+                // `ContextBar.model` DID NOT, though this comment said it
+                // did for four builds. It built the deleted bar's `Model`
+                // and was called by nothing but its own tests; it and
+                // `ContextBarView` went on 2026-11-26, found by the release
+                // build's warning about a binding inside it that the two
+                // moved menus used to read.
                 ZStack(alignment: .topLeading) {
                     swiftUIColour(theme.viewportGround).ignoresSafeArea()
                     switch workspace {
@@ -3024,7 +3052,11 @@ struct ShellView: View {
                     criteria: cut.map { String(record[$0.upperBound...]) }
                         ?? "")
             },
-            selection: scene.scene.selected.map {
+            // **THE SHOWN SCENE, NOT THE LIVE ONE**, so a snapshot of a
+            // script that selects something shows the verbs beside what it
+            // selected. The live scene always wins; this is invisible in
+            // the running app, like `shownStructure` and `shownRibbon`.
+            selection: shownScene.selected.map {
                 .init(phrase: $0, detail: selectionDetail ?? "")
             },
             // **THE SAME SNAPSHOT FALLBACK THE CANVAS USES.** `structureName`
@@ -3038,15 +3070,15 @@ struct ShellView: View {
                               $0,
                               simulating: requests.colourVision?.rawValue)
                       } ?? "",
-                      siteCount: derivedSites.count,
+                      siteCount: shownSites.count,
                       hasMap: volumeMap != nil)
             }))
     }
 
     private var marginAnnotations:
         [(label: String, evidence: String, statement: String)] {
-        guard let s = structure else { return [] }
-        return derivedSites.compactMap { a in
+        guard let s = shownStructure else { return [] }
+        return shownSites.compactMap { a in
             guard let phrase = a.phrase(in: s) else { return nil }
             return (a.label, a.evidence, "select \(phrase)")
         }
@@ -9097,106 +9129,29 @@ struct ViewportLegendOverlay: View {
     }
 }
 
-/// **One row that changes with the selection** — interface concept C.
-///
-/// §2 bans "menu bar furniture, docked panel stack, object list, modal
-/// dialogs" INSIDE the window, and this is in-window chrome, so it earns its
-/// place only by staying one row and by writing statements rather than
-/// setting state. §7.3's first Python tell is "toolbars of 16px icons stacked
-/// three rows deep"; the model's `maximumMenus` is what keeps this from
-/// becoming that, one useful addition at a time.
-struct ContextBarView: View {
-    let model: ContextBar.Model
-    let theme: Theme
-    let onStatement: (String) -> Void
+// **`ContextBarView` WAS HERE**, interface concept C: one row under the
+// title bar whose contents changed with the selection, and the surface that
+// took over from the structure badge.
+//
+// Marc deleted the bar on 2026-11-25 and the view stopped being composed
+// that day. It was left in the file along with `ContextBar.model`, which
+// built the `Model` it drew, and the comment above the layout said the pair
+// "stay". Nothing drew it for the four builds after that, and TWO TESTS
+// ASSERTED EXACTLY THAT: one in `AppSurfaceTests` and one in
+// `ChromeToggleTests`, each reading this file for a construction of the view
+// and requiring its absence. So the tree held a 103-line view and
+// guaranteed in the same breath that nobody built it. Both now require the
+// DECLARATION to be absent too, which is the form dead code sitting here
+// cannot satisfy.
+//
+// Those needles are not spelled out in this comment, deliberately: quoting
+// one here would put it in the file the tests read, and a guard whose needle
+// appears in its own haystack cannot fail. The same trap as the
+// colour-vision caveat, approached from the other side.
+//
+// Its two rules live on the line that replaced it: the row is always
+// occupied, whatever is in it (Marc, 2026-11-22: "main viewer panel should
+// always stay the same full size" — a figure that reflows while you look at
+// it cannot be compared with the last one), and every control writes a
+// statement rather than setting state.
 
-    var body: some View {
-        // **THE BAR ALWAYS OCCUPIES ITS ROW**, even with nothing in it.
-        //
-        // It collapsed to `EmptyView` when empty, so the viewport was one row
-        // taller with nothing loaded and shrank the moment a structure
-        // arrived. Marc's rule, 2026-11-22: "main viewer panel should always
-        // stay the same full size". A figure that reflows while you are
-        // looking at it cannot be compared with the last one, and in an app
-        // whose output is a published image that matters more than the row of
-        // chrome it would save.
-        Group {
-            HStack(spacing: CGFloat(IconMetrics.gridUnit * 2)) {
-                if let subject = model.subject {
-                    Text(subject)
-                        .font(.system(size: CGFloat(TypeScale.size(.body)),
-                                      weight: .semibold))
-                        .foregroundStyle(swiftUIColour(theme.text))
-                        .textSelection(.enabled)
-                }
-                if let detail = model.detail {
-                    Text(detail)
-                        .font(.system(size: CGFloat(TypeScale.size(.secondary))))
-                        .monospacedDigit()
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
-                }
-                if let note = model.note {
-                    Text(note)
-                        .font(.system(size: CGFloat(TypeScale.size(.secondary))))
-                        .foregroundStyle(swiftUIColour(theme.accent))
-                }
-                // §9's MODEL HONESTY: the method and the extent, which used
-                // to be a floating overlay naming the structure a second
-                // time. Monospaced digits so the counts do not jitter as the
-                // scene changes.
-                if let provenance = model.provenance {
-                    Text(provenance)
-                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                                      design: .monospaced))
-                        .monospacedDigit()
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
-                        .textSelection(.enabled)
-                }
-                Spacer(minLength: 0)
-                ForEach(model.menus, id: \.label) { menu in
-                    if GAWPApp.isRenderingSnapshot {
-                        // **A `Menu` IS APPKIT-BACKED AND `ImageRenderer`
-                        // CANNOT DRAW IT.** It rasterises as the yellow
-                        // placeholder the Metal canvas and the `TextField`
-                        // already leave, so every chrome render and every
-                        // App Store screenshot carried two "no entry" blocks
-                        // in the top right. `--storeshot`'s own header
-                        // describes drawing the command line as text for
-                        // exactly this reason; this is the same trick for
-                        // the same reason.
-                        //
-                        // The label, with the disclosure chevron a menu
-                        // shows, so the image says "this is a menu" rather
-                        // than quietly inventing a button.
-                        Text("\(menu.label)  ⌄")
-                            .font(.system(size: CGFloat(TypeScale.size(.secondary))))
-                            .foregroundStyle(swiftUIColour(theme.secondaryText))
-                            .fixedSize()
-                    } else {
-                        Menu(menu.label) {
-                            ForEach(menu.options, id: \.statement) { option in
-                                // §1: the click is a way of TYPING. The line
-                                // this writes is the line the user could have
-                                // written, and it goes through the command
-                                // layer like any other.
-                                Button(option.label) {
-                                    onStatement(option.statement)
-                                }
-                            }
-                        }
-                        .menuStyle(.borderlessButton)
-                        .fixedSize()
-                        .font(.system(size: CGFloat(TypeScale.size(.secondary))))
-                    }
-                }
-            }
-            .padding(.horizontal, CGFloat(IconMetrics.gridUnit * 2))
-            .padding(.vertical, CGFloat(IconMetrics.gridUnit))
-        }
-        // ONE HEIGHT, WHATEVER IS IN IT. Naming the row's height here rather
-        // than letting the content decide is what keeps the viewport still.
-        .frame(height: CGFloat(IconMetrics.gridUnit * 5))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(swiftUIColour(theme.chromeGround))
-    }
-}

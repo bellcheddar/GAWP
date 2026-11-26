@@ -1,91 +1,57 @@
-// ContextBar.swift — what the bar under the title bar offers, right now.
+// ContextBar.swift — what is left of the bar: one sentence and five sigma
+// levels, both of them read by the line that replaced it.
 //
-// Marc chose interface concept C on 2026-11-22: "a slim bar under the title
-// bar whose contents change with the active tool and selection". His words
-// for the problem were "the GUI is a mess, screen overlays overlapping" and
-// "more intuitive and context sensitive menus at the top".
+// Marc chose interface concept C on 2026-11-22 — "a slim bar under the title
+// bar whose contents change with the active tool and selection" — for a GUI
+// that was "a mess, screen overlays overlapping". On 2026-11-25 he ruled the
+// bar itself away: its facts sit on the one line above the command bar now,
+// where the reader already is rather than as far from it as the window
+// allows, and the viewport keeps the 40 pt permanently.
 //
-// TWO RULES SHAPE EVERY ITEM HERE.
+// **WHAT SURVIVES IS WHAT THE LINE CALLS.** `provenance` assembles the
+// method-and-extent sentence the structure level prints, and
+// `offeredContours` is the set `OverlayLineView`'s Contour menu offers. Both
+// are here and not in the view because `GAWPApp` is an executable target no
+// test bundle can import, which is the reason any arithmetic a reader will
+// believe lives in `GAWPStyle`.
 //
-// §1: no state change without a script line. So a control does not "set the
-// style" — it WRITES A STATEMENT, and the line it writes is the line the user
-// could have typed. That is also what makes a menu legitimate in this app at
-// all: the click is a way of typing, not a way around typing.
+// **AND THE REST WENT ON 2026-11-26, FOUR BUILDS AFTER THE BAR.** `Menu`,
+// `Model`, `maximumMenus`, `offeredStyles`, `offeredColourings` and
+// `model(…)` were kept when the bar was deleted, on the strength of a comment
+// in `GAWPApp.swift` that said they stayed. They did not stay in use:
+// `ContextBarView` was composed by nothing — two tests asserted precisely
+// that it was never constructed — `model(…)` was called by its own tests and
+// by no other code, and `offeredStyles` and `offeredColourings` had no
+// reference anywhere in the tree, superseded by `MenuCatalogue.styles` and
+// `.ramps` when the Show and Colour verbs moved to the menu bar.
 //
-// §7.3 tell 1: "toolbars of 16px icons stacked three rows deep". A context
-// bar is one row that changes, which is the opposite of that tell, and it
-// stays one row only if the model refuses to grow. Hence a hard cap below,
-// asserted by a test rather than left to judgement.
+// **THE COMPILER HAD BEEN SAYING SO, AND THE GATE FOR IT COULD NOT SEE IT.**
+// Inside `model(…)`, `let target = selection ?? polymerSubject` was the
+// subject those two menus acted on, so it stopped being read the moment they
+// moved. `ci.sh` gained a gate on dead bindings on 2026-11-25 and this is
+// exactly its class, but an incremental build re-emits warnings only for the
+// modules it recompiled and `GAWPStyle` was not one of them. The RELEASE
+// build for 1.35 (35) recompiled everything and printed it — which is the
+// stated limit of that gate doing its job, one build later than it reads.
 //
-// The model is here and not in the view because `GAWPApp` is an executable
-// target no test bundle can import — the defect this entire v1.2 audit is
-// about, and the reason three other rules moved out of the view this week.
+// The rules the model held are held on the live surface, not lost with it:
+// a structure with no sites and no map offers no menu, a map offers its
+// contour menu, and a structure with both still offers one trailing control
+// (`OverlayLineTests`); every sentence the line can write parses, the five
+// contour levels among them (`OverlayLineViewTests.everyStatementParses`).
+// The `maximumMenus` cap is not replaced and does not need to be:
+// `OverlayLine.Controls` is one enum with one trailing slot, so §7.3's
+// "toolbars stacked three rows deep" is refused by the TYPE rather than by
+// an asserted ceiling that erodes one useful addition at a time.
+//
+// The name outlives the bar deliberately, for now: both survivors are about
+// the figure's chrome and a reader looks for them here. Renaming the type is
+// twelve call sites and two test suites, and is worth doing the next time
+// this file is opened for anything else.
 import Foundation
 import GAWPData
 
 public enum ContextBar {
-
-    /// One menu: a label and the statements its options write.
-    public struct Menu: Sendable, Equatable {
-        public struct Option: Sendable, Equatable {
-            public let label: String
-            /// The statement this option writes, verbatim.
-            public let statement: String
-            public init(label: String, statement: String) {
-                self.label = label
-                self.statement = statement
-            }
-        }
-        public let label: String
-        public let options: [Option]
-        public init(label: String, options: [Option]) {
-            self.label = label
-            self.options = options
-        }
-    }
-
-    public struct Model: Sendable, Equatable {
-        /// What the bar is about: the selection if there is one, otherwise
-        /// the structure. Nil when nothing is loaded.
-        public let subject: String?
-        /// A short count beside it, or nil.
-        public let detail: String?
-        /// A note from the active tool — a half-finished measurement, say.
-        public let note: String?
-        /// **Where the figure came from**, which §9's model honesty requires
-        /// be visible: the method, the extent, and anything unobserved.
-        ///
-        /// It lives in the bar because it used to be a floating overlay in
-        /// the top-right corner, naming the structure a SECOND time while a
-        /// badge in the top-left named it a third. Seen in a chrome render on
-        /// 2026-11-22, which is what "the GUI is a mess, screen overlays
-        /// overlapping" looks like when you finally take a picture of it.
-        public let provenance: String?
-        public let menus: [Menu]
-
-        public var isEmpty: Bool {
-            subject == nil && note == nil && provenance == nil && menus.isEmpty
-        }
-    }
-
-    /// §2 keeps the rail to eight icons because "a rail that accepts a ninth
-    /// item has already started down that road". The same argument applies
-    /// here, so the bar carries at most this many menus.
-    public static let maximumMenus = 3
-
-    /// The styles offered in the bar: the ones a figure actually starts from.
-    ///
-    /// NOT all fourteen. The full set is in the language and in ⌘K; a menu
-    /// listing fourteen items is a menu nobody reads, and §7.3's first tell
-    /// is precisely the interface that offers everything at once.
-    public static let offeredStyles = ["cartoon", "sticks", "spheres",
-                                       "surface", "ribbon", "trace"]
-
-    /// The colourings offered. Same argument: the common ones, not the
-    /// eleven properties `colour by` accepts.
-    public static let offeredColourings = ["chain", "element",
-                                           "secondary structure", "rainbow",
-                                           "B-factor"]
 
     /// **Contour levels, in sigma.**
     ///
@@ -99,72 +65,6 @@ public enum ContextBar {
     /// be taken seriously, so the set spans the range anyone actually uses
     /// rather than offering a continuum nobody reads.
     public static let offeredContours: [Double] = [1.0, 1.5, 2.0, 2.5, 3.0]
-
-    /// Builds the bar.
-    ///
-    /// - `structure`: what is loaded, or nil.
-    /// - `polymerSubject`: the noun this structure's figure is about — "the
-    ///   protein" or "the nucleic acid". Passing the wrong one produces
-    ///   statements that select nothing, which is the defect `Defaults`
-    ///   already records for the Drew-Dickerson duplex.
-    /// - `selection`: the phrase the user selected, if any.
-    /// - `selectionDetail`: "76 residues", say.
-    /// - `pendingMeasurement`: the first pick of a two-pick measurement.
-    public static func model(structure: String?,
-                             polymerSubject: String,
-                             selection: String?,
-                             selectionDetail: String?,
-                             pendingMeasurement: String?,
-                             provenance: String? = nil,
-                             /// True once a density map is open, which is
-                             /// when a contour control means anything.
-                             hasMap: Bool = false) -> Model {
-        guard let structure else {
-            // NOTHING LOADED IS NOT AN EMPTY BAR WITH MENUS IN IT. Offering
-            // "show as cartoon" with no structure writes a statement that
-            // selects nothing and reports success.
-            return Model(subject: nil, detail: nil, note: nil,
-                         provenance: nil, menus: [])
-        }
-        // The statements apply to the SELECTION when there is one, which is
-        // the whole point of a context bar: the same menu means "the protein"
-        // or "residues 10 to 20 of chain A" depending on what you picked.
-        let target = selection ?? polymerSubject
-        // **"SHOW AS" AND "COLOUR BY" ARE NOT HERE ANY MORE.**
-        //
-        // They sat at the far right of the bar — the longest pointer trip
-        // from the molecule — and nothing on screen said what they would
-        // act on. Fable's fourth finding: "a verb with an invisible noun is
-        // the opposite of the product's promise."
-        //
-        // Both verbs now have two homes that put them beside their object:
-        // the Show and Colour MENUS in the menu bar, and the viewport's
-        // CONTEXT MENU, whose titles name the subject ("Show residues 20 to
-        // 40 of chain E As"). Keeping a third copy at the far right would
-        // be the duplication §2 already removed from the structure badge.
-        //
-        // `Contour` stays: it appears only with a map, it has no menu-bar
-        // home, and a sigma is a value you scrub rather than a verb.
-        var menus: [Menu] = []
-        // THE CONTOUR CONTROL APPEARS WITH THE MAP AND NOT BEFORE. A sigma
-        // menu with no density behind it writes a statement about a map that
-        // is not there, which `show the map` already did for the rail's tool
-        // for an entire release.
-        if hasMap {
-            menus.append(Menu(label: "Contour", options: offeredContours.map {
-                Menu.Option(label: String(format: "%.1f σ", $0),
-                            statement: String(format: "show the map at %.1f sigma", $0))
-            }))
-        }
-        return Model(subject: selection ?? structure,
-                     detail: selectionDetail,
-                     note: pendingMeasurement.map { "measuring from \($0)" },
-                     // SHOWN ONLY WHEN THE BAR IS ABOUT THE STRUCTURE. With
-                     // a selection the bar is about the selection, and the
-                     // method of the whole file beside it is noise.
-                     provenance: selection == nil ? provenance : nil,
-                     menus: Array(menus.prefix(maximumMenus)))
-    }
 }
 
 public extension ContextBar {

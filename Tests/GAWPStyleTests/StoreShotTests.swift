@@ -80,28 +80,75 @@ struct StoreShotTests {
     ///
     /// A `Menu` is an AppKit popup button, and `ImageRenderer` rasterises it
     /// as the yellow "no entry" placeholder it already leaves for the Metal
-    /// canvas and the `TextField`. The context bar has two, so every chrome
+    /// canvas and the `TextField`. The context bar had two, so every chrome
     /// render and every App Store screenshot carried two broken-looking
     /// blocks in the top right — in the images used to SELL the app.
     ///
     /// The snapshot draws the labels as text instead, which is the same
     /// trick `--storeshot`'s own header describes for the command line.
-    @Test("the context bar's menus are drawn as text in a snapshot")
+    ///
+    /// **THIS TEST CHANGED SURFACE ON 2026-11-26 AND FOUND TWO THINGS.**
+    /// It read the context bar; the bar was deleted; rather than being
+    /// deleted with its subject the claim was asked of the surface that
+    /// carries menus now, which is the one line. `OverlayLineView` had FOUR
+    /// AppKit menus — `Sites (n)`, `Contour`, `Show as` and `Colour` — and
+    /// no snapshot branch at all.
+    ///
+    /// **AND NO RENDER COULD HAVE SHOWN THAT, which is the second thing.**
+    /// A snapshot pass never ran the load path, so `derivedSites` was empty
+    /// and `scene.scene.selected` was nil in every chrome render: the line
+    /// could only ever reach its STRUCTURE level, with no controls at all.
+    /// So the surface that replaced five others appeared in no screenshot
+    /// with any of its controls, and this rule had nothing to be true or
+    /// false about. Both were fixed together — `shownSites` and
+    /// `shownScene` in `GAWPApp.swift` — and only then could the defect be
+    /// photographed: two yellow "no entry" blocks where `Show as` and
+    /// `Colour` belong, 0.0014 of the image, against 0.00000 with the text
+    /// branch. `ci.sh`'s store-shot gate now renders WITH a selection and
+    /// refuses anything above 0.0002, having previously allowed 0.005.
+    @Test("the line's menus are drawn as text in a snapshot")
     func menusAreTextInSnapshots() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/OverlayLineView.swift")
+        let view = try String(contentsOf: url, encoding: .utf8)
+        // ONE HELPER, NOT FOUR BRANCHES. Every menu goes through it, so the
+        // fifth menu added to the line cannot be the one that forgets.
+        #expect(view.contains("GAWPApp.isRenderingSnapshot"),
+                "the line's menus render the same way in a snapshot, so a store screenshot shows a placeholder where a menu should be")
+        #expect(view.contains("Menu(label, content: content)"),
+                "the line no longer has real menus when it is not being rendered to an image")
+        // AND NO MENU BYPASSES IT. `Menu(` appears exactly once, inside the
+        // helper; anywhere else is a menu that draws as a yellow block.
+        let direct = view.components(separatedBy: "Menu(").count - 1
+        #expect(direct == 1,
+                "`Menu(` appears \(direct) times: a menu outside the snapshot-aware helper rasterises as a placeholder")
+    }
+
+    /// **AND THE LINE IS IN THE PICTURE AT ALL**, which is the rule the one
+    /// above could not have without this.
+    ///
+    /// A snapshot pass runs no `onAppear` and no load path, so every piece of
+    /// state the load fills is empty in it. `shownStructure` and
+    /// `shownRibbon` already had fallbacks for exactly that; the line's two
+    /// inputs did not, so a chrome render showed the capsule with nothing
+    /// above it and a store screenshot could not show a selection, a verb or
+    /// a site. Asserted by source because the render that proves it lives in
+    /// `ci.sh`, where it now runs with a selection in the script.
+    @Test("a chrome render can show the line with its controls")
+    func lineReachesSnapshots() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
         let app = try String(contentsOf: url, encoding: .utf8)
-        guard let r = app.range(of: "ForEach(model.menus") else {
-            Issue.record("the context bar no longer builds menus")
-            return
-        }
-        let block = String(app[r.lowerBound...].prefix(1800))
-        #expect(block.contains("GAWPApp.isRenderingSnapshot"),
-                "the menus are rendered the same way in a snapshot, so a store screenshot shows two placeholders")
-        #expect(block.contains("Menu(menu.label)"),
-                "the live context bar no longer has real menus")
+        #expect(app.contains("private var shownSites: [DerivedAnnotation]"),
+                "the sites have no snapshot fallback, so no render can show the line's Sites menu")
+        #expect(app.contains("siteCount: shownSites.count"),
+                "the line counts the live sites, which are empty in every chrome render")
+        #expect(app.contains("selection: shownScene.selected.map"),
+                "the line reads the live scene, so no screenshot can show a selection or the verbs beside it")
     }
 
     @Test("the flag renders a figure before the chrome")
