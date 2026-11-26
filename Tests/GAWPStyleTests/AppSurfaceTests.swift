@@ -427,6 +427,26 @@ struct CommandLayerSurfaceTests {
     ///
     /// Seen with `--script`, which prints the line beside the record: a
     /// refusal on line 4 was still on the line after line 5 applied.
+    /// **EVERY ACT THE MODEL NAMES HAS A SITE THAT ACTS ON IT**, or the
+    /// enum is a list of intentions.
+    ///
+    /// `.statement` is `submit`; `.edit` is `rebuildFromScript`, which went
+    /// unwired until 2026-11-26 and left an answer about a statement the
+    /// user had just disabled. `.click` deliberately has no site: §1 allows
+    /// no state change without a statement, so a click that changes anything
+    /// arrives through `submit` and is already covered. `.escape` is the
+    /// line's Dismiss control, which sets `problemDismissed`.
+    @Test("the acts the model names are consulted by the app")
+    func everyActIsConsulted() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        for act in ["statement", "edit"] {
+            #expect(src.contains("OverlayLine.clears(.\(act))"),
+                    "`.\(act)` is an act the model clears on and the app never asks about it")
+        }
+        #expect(src.contains("problemDismissed = true"),
+                "nothing dismisses a problem by hand, which is what `.escape` means here")
+    }
+
     @Test("a problem belongs to the act that raised it")
     func aProblemIsNotABanner() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
@@ -437,7 +457,7 @@ struct CommandLayerSurfaceTests {
         // And the two helpers the app speaks through are still distinct:
         // a statement that did not run is a problem, one that ran and did
         // nothing is an answer.
-        #expect(src.contains("private func problem(_ line: String)"),
+        #expect(src.contains("private func problem(_ line: String, head:"),
                 "the problem channel is gone")
         #expect(src.contains("liveAnswer = .said(line)"),
                 "a note no longer reaches the line, so the app is silent again")

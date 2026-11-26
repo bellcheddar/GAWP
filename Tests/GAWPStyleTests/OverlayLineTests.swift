@@ -149,6 +149,32 @@ struct OverlayLineTests {
         }
     }
 
+    /// **A QUESTION IS NOT A REFUSAL**, and the line said "Not run" to both.
+    ///
+    /// `CommandLayer` labels its cards — `Out of scope`, `Not understood`,
+    /// `Needs a criterion` — and the only reader of those labels was
+    /// `ResultCard`, drawn by nothing since the status overlay went. So the
+    /// app knew which kind of problem it had and the line said the same two
+    /// words to all four, including to the one that is the app ASKING the
+    /// user for a criterion rather than refusing what they asked for.
+    @Test("a problem says what kind it is")
+    func problemSaysItsKind() throws {
+        var i = OverlayLine.Input(structure: Self.loaded)
+        i.problem = "which chain?"
+        let plain = try #require(OverlayLine.resolve(i))
+        #expect(plain.subject == "Not run", "the default head is gone")
+        i.problemHead = "Needs a criterion"
+        let asked = try #require(OverlayLine.resolve(i))
+        #expect(asked.subject == "Needs a criterion",
+                "the line calls a question a refusal")
+        #expect(asked.detail == "which chain?")
+        #expect(asked.controls == .dismiss)
+        // An empty label is not a label.
+        i.problemHead = ""
+        #expect(try #require(OverlayLine.resolve(i)).subject == "Not run",
+                "an empty head leaves the line with no word at all")
+    }
+
     /// **THE `frozen` MARK IS A CLAIM, SO NOT EVERY ANSWER WEARS IT.**
     ///
     /// §3: a measurement is a claim with a method attached, and the mark

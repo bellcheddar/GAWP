@@ -61,20 +61,23 @@ struct MarginView: View {
     /// still there tomorrow.
     var notices: [Int: [String]] = [:]
 
-    /// **WHAT THE STRUCTURE SAYS ABOUT ITSELF, LISTED AND CLICKABLE.**
-    ///
-    /// Marc: "add more onscreen annotations for motifs and annotated
-    /// residues automatically when a structure loaded, all annotations
-    /// should be interactive with the structure."
-    ///
-    /// The sequence panel marks them, but a marker you have to hover to
-    /// identify is not a list of what is there — opening a structure
-    /// should TELL you it has three disulphides and an ATP site. Each row
-    /// submits its own `select`, so reading the list and acting on it are
-    /// the same gesture.
-    var annotations: [(label: String, evidence: String, statement: String)] = []
-    /// Submits a row's statement, through the same path a typed line takes.
-    var onStatement: (String) -> Void = { _ in }
+    // **`annotations` AND `onStatement` WERE HERE**, the sites list and the
+    // channel its rows wrote `select …` through. The list went on
+    // 2026-11-25 — it sat at the top of a scroll view that auto-scrolls to
+    // the newest line, so in practice it was above the fold the moment a
+    // script had a few statements in it, and what it listed is now marked
+    // on the molecule itself and offered by `Sites ▾` on the one line.
+    //
+    // The two PARAMETERS stayed for a day after the rows they fed, with the
+    // app still passing `annotations: marginAnnotations, onStatement:
+    // submit` and `AnnotationRibbonTests` asserting that it did — a test
+    // standing at one end of a wire that ends in nothing, which is the
+    // defect this project finds more often than any other. Its own comment
+    // said as much: "a call site that forgets it compiles, renders and
+    // silently does nothing".
+    //
+    // Found on 2026-11-26 by widening `WiringTests` to sweep the whole app
+    // target rather than `GAWPApp.swift` alone. This file was never in it.
 
     /// **WHAT IS IN FORCE** — item 10, option E, ruled 2026-11-25.
     ///

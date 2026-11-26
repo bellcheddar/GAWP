@@ -23,13 +23,37 @@ import Foundation
 @Suite("every control is wired to something")
 struct WiringTests {
 
+    /// **EVERY FILE IN THE APP TARGET, not just the big one.**
+    ///
+    /// This read `GAWPApp.swift` alone, which was most of the app when the
+    /// suite was written and is less of it every week: `OverlayLineView`,
+    /// `MarginView`, `GlassSurface` and `ToolIcons` are all views with
+    /// stored properties and all were outside the sweep. A guard that
+    /// covers the file the defect was found in, rather than the rule, finds
+    /// it exactly once.
+    ///
+    /// Joined rather than checked file by file, because `structs(_:)` cuts
+    /// at top-level declarations and a file boundary is one.
+    enum SweepFailure: Error { case lostTheDirectory(Int) }
+
     static func app() throws -> String {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-        return try String(
-            contentsOf: root.appendingPathComponent(
-                "Sources/GAWPApp/GAWPApp.swift"), encoding: .utf8)
+        let dir = root.appendingPathComponent("Sources/GAWPApp")
+        let files = try FileManager.default
+            .contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        // A sweep that silently reads one file is the failure mode this
+        // widening exists to prevent, so a single-file read is an error
+        // rather than a quiet pass.
+        guard files.count > 1 else {
+            throw SweepFailure.lostTheDirectory(files.count)
+        }
+        return try files
+            .map { try String(contentsOf: $0, encoding: .utf8) }
+            .joined(separator: "\n")
     }
 
     /// Top-level view structs, as (name, body) pairs.

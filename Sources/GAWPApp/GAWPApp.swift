@@ -2800,6 +2800,22 @@ struct ShellView: View {
     }
 
     private func rebuildFromScript() {
+        // **AN EDIT IS AN ACT**, and `OverlayLine.clears(_:)` has said so
+        // since it was written: the enum lists `.statement`, `.edit`,
+        // `.escape` and `.click`, and the app consulted it for `.statement`
+        // alone. Disabling a line and replaying the script leaves an answer
+        // about the script as it WAS -- `11.58 Å` from a measurement whose
+        // statement has just been switched off, sitting above the line that
+        // no longer runs.
+        //
+        // `.click` needs no site of its own: §1 allows no state change
+        // without a statement, so a click that changes anything arrives
+        // through `submit`. `.escape` is the line's own Dismiss control.
+        if OverlayLine.clears(.edit) {
+            liveAnswer = nil
+            problemDismissed = false
+            actBegan = cards.count
+        }
         var fresh = JournalledScene()
         for card in script.cards where card.enabled {
             // The card holds the parsed statement, so replay never re-parses
@@ -3006,7 +3022,11 @@ struct ShellView: View {
     /// Ten call sites moved from `note` to here on 2026-11-26 under that
     /// rule. They had been silent since the status overlay was deleted, so
     /// the choice between the two channels had not mattered for a while.
-    private func problem(_ line: String) {
+    /// `head` is the two-word label the line shows above the sentence, and
+    /// it is what `CommandLayer` has always put on its own cards. `Not run`
+    /// is right for a statement that was refused; a parse failure is `Not
+    /// understood`, which is what the card the run produces calls it.
+    private func problem(_ line: String, head: String = "Not run") {
         // **ONCE PER SENTENCE.** `use the Nonexistent style` is refused by
         // two guards — the one that records nothing and the one that applies
         // nothing — so the same sentence arrived twice for one statement.
@@ -3016,7 +3036,7 @@ struct ShellView: View {
         // applies more than once per statement.
         if case .error(let last)? = cards.last?.body, last == line { return }
         cards.append(CommandLayer.Card(
-            title: "Not run", body: .error(line), chips: []))
+            title: head, body: .error(line), chips: []))
     }
 
     /// The card is the RECORD; `liveAnswer` is the SURFACE. Both, because
@@ -3109,7 +3129,7 @@ struct ShellView: View {
     /// Held rather than derived so `Dismiss` has something to set: the card
     /// itself stays in `cards`, because the card stack is the record and
     /// dismissing is about the LINE.
-    private var liveProblem: String? {
+    private var liveProblem: (head: String, text: String)? {
         guard !problemDismissed else { return nil }
 
         // The most recent card OF THIS ACT that says something did not
@@ -3118,7 +3138,7 @@ struct ShellView: View {
         for card in cards[min(actBegan, cards.count)...].reversed() {
             switch card.body {
             case .error(let t), .refusal(let t), .question(let t):
-                return t
+                return (card.title, t)
             case .effects, .note:
                 continue
             }
@@ -3128,7 +3148,14 @@ struct ShellView: View {
 
     private var overlayLine: OverlayLine.Line? {
         OverlayLine.resolve(.init(
-            problem: liveProblem,
+            problem: liveProblem?.text,
+            // **AND WHAT KIND IT IS.** `CommandLayer` labels every card it
+            // makes -- `Out of scope`, `Not understood`, `Needs a criterion`
+            // -- and the only reader of those labels was `ResultCard`, drawn
+            // by nothing since the status overlay went. The line said `Not
+            // run` to all of them, which is wrong about a question: that is
+            // the app asking for a criterion, not refusing a statement.
+            problemHead: liveProblem?.head,
             // **THE ARMED TOOL, which used to be a card.** `.select` is
             // the resting tool and says nothing: a line reading "click a
             // residue" permanently would be the banner a problem is
@@ -3396,8 +3423,6 @@ struct ShellView: View {
             theme: theme,
             snapshot: GAWPApp.isRenderingSnapshot,
             notices: rendererNotices,
-            annotations: marginAnnotations,
-            onStatement: submit,
             // **DERIVED ON EVERY DRAW.** Item 10, option E: never stored,
             // because a stored summary is a second copy of the truth and
             // disagrees the first time something changes without going
@@ -4876,7 +4901,7 @@ struct ShellView: View {
         // act rather than the utterance. See the note at the top of `run`.
         if case .notUnderstood(let text) = echo.problem,
            let why = EchoView.reason(for: text) {
-            problem(why)
+            problem(why, head: "Not understood")
         }
         // The workspace holds the same statements as cards, which is what §3's
         // panel renders. Parsed from the echo's own canonical lines, so the

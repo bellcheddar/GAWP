@@ -250,20 +250,32 @@ struct MarginAnnotationTests {
     /// a call site that forgets it compiles, renders and silently does
     /// nothing — the shape of defect this project finds more often than any
     /// other. The app must pass the real submit.
-    @Test("the app hands the margin a real statement channel")
-    func marginSubmits() throws {
+    /// **THE ROWS MOVED TO THE LINE, AND THIS TEST FOLLOWED THEM.**
+    ///
+    /// It read the margin's call site for `annotations:` and
+    /// `onStatement:`. The margin's sites list was deleted on 2026-11-25 and
+    /// both parameters stayed, accepted by a view that read neither — so
+    /// this went on passing against a wire with nothing at the far end,
+    /// which is exactly the defect its own comment above describes. Found on
+    /// 2026-11-26 by widening `WiringTests` to the whole app target.
+    ///
+    /// `Sites ▾` on the one line carries the rows now, writing the same
+    /// `select …` statements through the same `submit`.
+    @Test("the app hands the site rows a real statement channel")
+    func sitesSubmit() throws {
         let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        guard let r = app.range(of: "MarginView(") else {
-            Issue.record("the margin is no longer constructed here")
+        guard let r = app.range(of: "OverlayLineView(") else {
+            Issue.record("the one line is no longer constructed here")
             return
         }
         let after = app[r.upperBound...]
-        let end = after.range(of: ")\n")?.lowerBound ?? after.endIndex
+        let end = after.range(of: "sites: marginAnnotations")?.upperBound
+            ?? after.endIndex
         let call = String(after[..<end])
-        #expect(call.contains("annotations: marginAnnotations"),
-                "the margin is given no annotations to list")
+        #expect(call.contains("sites: marginAnnotations"),
+                "the line is given no sites to offer")
         #expect(call.contains("onStatement: submit"),
-                "the margin's rows are not wired to anything")
+                "the site rows are not wired to anything")
     }
 
     /// And only annotations that can say themselves are listed: a row the

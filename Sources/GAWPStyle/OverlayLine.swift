@@ -239,16 +239,32 @@ public enum OverlayLine {
 
     public struct Input: Sendable, Equatable {
         public var problem: String?
+        /// **WHAT KIND OF PROBLEM IT IS**, in two or three words: `Not run`,
+        /// `Out of scope`, `Not understood`, `Needs a criterion`.
+        ///
+        /// The line hard-coded `Not run` for all four, which is wrong about
+        /// the one that matters most: a QUESTION is the app asking the user
+        /// for a criterion -- "which chain?" -- and `Not run` reads as a
+        /// refusal of something they asked for. `CommandLayer` has labelled
+        /// its cards from the start and the label was read by `ResultCard`,
+        /// which stopped being drawn when the status overlay went, so the
+        /// distinction existed in the record and reached no reader.
+        ///
+        /// Defaulted, because a head is a label and not a sentence: an app
+        /// that has nothing better to say than "Not run" still says it.
+        public var problemHead: String?
         public var tool: ArmedTool?
         public var pointer: Pointed?
         public var result: Answered?
         public var selection: Selected?
         public var structure: Loaded?
 
-        public init(problem: String? = nil, tool: ArmedTool? = nil,
+        public init(problem: String? = nil, problemHead: String? = nil,
+                    tool: ArmedTool? = nil,
                     pointer: Pointed? = nil, result: Answered? = nil,
                     selection: Selected? = nil, structure: Loaded? = nil) {
             self.problem = problem
+            self.problemHead = problemHead
             self.tool = tool
             self.pointer = pointer
             self.result = result
@@ -288,7 +304,8 @@ public enum OverlayLine {
     /// is the only case where two live contexts are about the same act.
     public static func resolve(_ i: Input) -> Line? {
         if let problem = i.problem, !problem.isEmpty {
-            return Line(level: .problem, subject: "Not run",
+            let head = i.problemHead.flatMap { $0.isEmpty ? nil : $0 }
+            return Line(level: .problem, subject: head ?? "Not run",
                         detail: problem, controls: .dismiss)
         }
         if let tool = i.tool {
