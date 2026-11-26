@@ -15943,3 +15943,83 @@ The release build for 1.36 printed what four incremental builds had hidden,
 exactly as 1.35's had: the PDB reader's dead Latin-1 fallback and an unused
 binding in `DerivedAnnotations`. That is now a property of the gate rather
 than an incident — **it reports a build late**, by its own stated limit.
+
+## 2026-11-26 (later) — Build 37 delivered, and what the upload is not evidence of
+
+**1.37 (37), validated by Apple with no errors, 19,990,854 bytes in 4.5 s,
+Delivery UUID 95ba47a7-470c-4b24-9826-60eb5a9809d6.** `VALID` at Apple inside
+the minute, so TestFlight has it for internal testers with no review. Notes
+hand-written, attached to build 37 and read back from Apple; the listing
+needed no change, having been refreshed with 35. Marc, asked: *"Ignore the
+5pt for now, put up 37"*.
+
+**Thirteen commits: four features and nine repairs.** The four features are
+one idea applied four times, which is the point of them.
+
+| | |
+|---|---|
+| Tests | 1,893, 0 failures (`test-fast.sh`) |
+| Acceptance checks | 73 Phase 1–3, 82 Phase 4, 0 failed |
+| Store render | 0.00000 placeholder, gate refuses above 0.0002 |
+| Package | 19,990,854 bytes, 12,192 bytes larger than 36 |
+| Release build | two new warnings, both `public` redundant in a public extension; no dead bindings |
+
+### And then Marc listed five things that still do not work
+
+**The upload is evidence about the package and about nothing else.** Within
+the hour of 37 going up: *"Still lots of things not working correctly,
+including lasso, hoverover/tooltips i requested, measurement dotted lines are
+displaced, ruler clicks are still displaced, structure rotation center not in
+the middle of the canvas etc etc etc."*
+
+Four of those five are a pointer-to-world mapping, which is the same quantity
+read twice — a displaced overlay and a displaced click are one fault seen
+from two sides if each path builds its own transform. **None of the five is
+covered by anything that runs.** 1,893 tests, 155 acceptance checks and a
+green `ci.sh` say nothing about them, and that is the finding worth keeping
+from this build rather than the delivery UUID.
+
+### Two measurements taken while answering a different question
+
+Marc asked whether the new corpus was worth a training round. Answering it
+required establishing what the app's English path actually is, and the answer
+was two defects:
+
+- **The app's `--translate` instrument produces no output and never exits.**
+  Three runs, 120 s and 180 s, with and without
+  `-ApplePersistenceIgnoreState YES`, redirected to a file so buffering is
+  not the explanation. Meanwhile `SystemLanguageModel.default.availability`
+  is `available` and a standalone binary gets an answer in **1.0 s**. The
+  handler is in `onShellAppear()`, so if that never runs under a headless
+  launch then every instrument inside it is unexercised, which changes what
+  the other interaction evidence means.
+- **The Foundation Models prompt never mentions the `with` clause.**
+  `OnDeviceTranslator.instructions` is built from `Vocab` at runtime — verbs,
+  nouns, `as` styles, `in` for colour, `by` for a ramp — and omits
+  decorations entirely. `GrammarVocabulary.decorationHeads` is public and
+  that prompt does not read it. So no decoration has ever been suggestable
+  from freeform English, including `with outlines`, which has shipped for
+  weeks. **This is the fourth list of decorations**, after the parser's, the
+  automaton's and the corpus generator's, and it drifted the same way.
+
+### The retraining answer, since it is a cost
+
+**No, and it would not have touched any of the above.** The shipped app does
+not use the trained model at all: a sandboxed store build cannot spawn Python
+or carry 3.2 GB, so `gawp_qwen3-1.7b_250k_r6_fused` is reachable only from
+`gawp-cli translate` on this machine.
+
+| | |
+|---|---|
+| A round | ~2 h 15 m training (r6: 13:23 → 15:38), ~30 min to fuse and quantise, plus the seven gates re-scored |
+| What it would buy | better freeform English in one CLI command |
+| What is already banked | 25,382 of 250,000 train examples carry a `with` clause, across 11 decorations: ~2,300 examples per new stage whenever a round does run |
+| What r6's own script says comes next | a shorter schedule, not a new corpus — train loss reached 0.000 by iteration 450 of 900 |
+
+### One trap, recorded because it cost three runs
+
+**The shell here is zsh, so `${PIPESTATUS[0]}` is always empty** — it is
+`$pipestatus[1]`. Every exit code I read that way today came back blank,
+including the two I reported during the release. And the app's output comes
+back empty through a pipe, or redirected if `timeout` then kills it: it has
+to go to a file and the app has to exit on its own.
