@@ -158,7 +158,8 @@ struct OverlayLineTests {
         i.tool = OverlayLine.ArmedTool(name: "measure")
         let first = try #require(OverlayLine.resolve(i))
         #expect(first.subject == "Measure")
-        #expect(first.detail == "click the first residue")
+        #expect(first.detail == "click two residues",
+                "the measure tool no longer volunteers what it does")
         #expect(first.controls == .cancel)
         i.tool = OverlayLine.ArmedTool(name: "measure", firstPick: "LYS 72 of chain E")
         let second = try #require(OverlayLine.resolve(i))

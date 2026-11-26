@@ -1553,11 +1553,22 @@ struct ShellView: View {
                 // exported figure and own the bottom corners. The inspector
                 // holds the top-trailing one. Top-leading is the corner the
                 // structure badge vacated, and chrome belongs there.
-                .overlay(alignment: .topLeading) {
-                    StatusOverlay(cards: cards, pending: pending,
-                                  theme: theme, onRun: run,
-                                  completions: completions, onAccept: accept)
-                }
+                // **THE STATUS OVERLAY IS GONE**, Marc 2026-11-25.
+                //
+                // It carried three things in the top-left corner: result
+                // and problem cards, the pre-run echo, and the accession
+                // completions. All three are now where the user is already
+                // looking — the problems on the line, the echo and the
+                // completions in the tray directly above the input they
+                // belong to.
+                //
+                // Its own comment argued that status "over the viewport is
+                // always visible and costs it nothing". True of the space
+                // and false of the attention: a card in the far corner is
+                // 1,900 pixels from the field that caused it, and the
+                // completions for what you are typing were the worst of
+                // them — a list of answers as far from the question as the
+                // window allows.
                 // **INSIDE THE PANEL, NOT BELOW IT.**
                 //
                 // §9 asks for the track ribbon "under the viewport" and §6
@@ -1825,6 +1836,13 @@ struct ShellView: View {
     /// corner of the viewport.
     @State private var rendererNotices: [Int: [String]] = [:]
 
+    /// Whether the reader has dismissed the problem currently on the line.
+    ///
+    /// Reset by the next act, which `OverlayLine.clears(_:)` defines in one
+    /// place — a statement, an edit, Esc or a click, and NOT a pointer move,
+    /// because reading the line is done with the pointer.
+    @State private var problemDismissed = false
+
     /// Attaches what the renderer said to the line that caused it.
     ///
     /// A method, not a closure in the body: a dictionary subscript with a
@@ -1955,11 +1973,37 @@ struct ShellView: View {
                     // would do; adding the line as a third would have been
                     // the fifteenth panel rather than the answer.
                     VStack(spacing: 0) {
+                        // **THE TRAY**, §6's "expands upward": the echo
+                        // before anything runs, and the completions while
+                        // you type. One at a time, with the echo winning —
+                        // a pending statement is a question already asked,
+                        // and completions are a question still being typed.
+                        if let pending, !focusMode {
+                            EchoView(echo: pending, theme: theme, onRun: run)
+                                .padding(CGFloat(IconMetrics.gridUnit))
+                            Divider().opacity(0.4)
+                        } else if !completions.isEmpty, !focusMode {
+                            CompletionList(completions: completions,
+                                           theme: theme, onAccept: accept)
+                            Divider().opacity(0.4)
+                        }
                         if let line = overlayLine, !focusMode {
                             OverlayLineView(
                                 line: line, theme: theme,
                                 onStatement: submit,
-                                onDismiss: { },
+                                onDismiss: {
+                                    // One control, two meanings, decided by
+                                    // what the line is showing: a problem is
+                                    // dismissed and an armed tool is
+                                    // cancelled. Both are chrome, so neither
+                                    // writes a sentence.
+                                    if line.isProblem {
+                                        problemDismissed = true
+                                    } else {
+                                        toolMode = .select
+                                        pendingMeasurement = nil
+                                    }
+                                },
                                 sites: marginAnnotations)
                             Divider().opacity(0.4)
                         }
@@ -2588,21 +2632,19 @@ struct ShellView: View {
             // are wired to gestures. A message that was honest when written
             // and is now false is worse than none, because a tester believes
             // it and stops trying.
-            switch tool {
-            case .lasso:
-                note("Lasso: drag a loop round the residues you want. It "
-                     + "writes a `select` line you could have typed.")
-            case .measure:
-                // `between … and …`, NOT `from … to …`. The first version
-                // of this line told the user a form the grammar refuses, so
-                // the one place the app volunteers syntax was the one place
-                // it was wrong.
-                note("Measure: click two residues. It writes "
-                     + "`measure the distance between … and …`.")
-            case .select:
-                note("Select: click a residue, or the background to clear.")
-            default: break
-            }
+            // **THE HINT IS THE LINE NOW, NOT A CARD.**
+            //
+            // These were `note(…)`, which posts a card titled "Data"
+            // carrying a chip reading `computed · network` — a mode hint
+            // filed as a data result, floating over the figure until three
+            // more cards pushed it off. The armed-tool level says the same
+            // thing above the input, stays for exactly as long as the tool
+            // is armed, and updates when the first operand is picked, which
+            // a card could never do.
+            //
+            // See `overlayLine`: the text lives in `OverlayLine` so the
+            // sentence a tool volunteers is in the same place as the rule
+            // about when it is shown.
             return
         }
         utterance = line
@@ -2660,7 +2702,7 @@ struct ShellView: View {
         // round trip that ends in a 404 someone has to interpret.
         switch Accession.classify(accession) {
         case .failure(let why):
-            note("\(accession): \(why)")
+            problem("\(accession): \(why)")
         case .success(let a):
             note("\(a.normalised) is not on this Mac; fetching it.")
             Task { await fetchStructure(a) }
@@ -2685,7 +2727,7 @@ struct ShellView: View {
             standingConsent: [.accession],
             allowedHosts: [manifest.host])
         guard let cache = Self.structureCache() else {
-            note("No cache directory, so nothing can be fetched.")
+            problem("No cache directory, so nothing can be fetched.")
             return
         }
         let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
@@ -2705,11 +2747,11 @@ struct ShellView: View {
         } catch {
             // THE AIR-GAP REFUSAL IS NOT A FAILURE, and must not read as one.
             if requests.airGapped {
-                note("\(accession.normalised) needs the network, and "
+                problem("\(accession.normalised) needs the network, and "
                      + "air-gap mode is on.")
             } else {
-                note("\(accession.normalised) could not be fetched.")
-                note("\(manifest.name) could not supply "
+                problem("\(accession.normalised) could not be fetched.")
+                problem("\(manifest.name) could not supply "
                      + "\(accession.normalised): \(error)")
             }
         }
@@ -2775,11 +2817,11 @@ struct ShellView: View {
             let readable = StructureFile.readableExtensions
                 .map { "." + $0 }.joined(separator: ", ")
             if !FileManager.default.isReadableFile(atPath: url.path) {
-                note("\(label) could not be opened. The file is missing, "
+                problem("\(label) could not be opened. The file is missing, "
                      + "or GAWP has no permission to read it. Opening it "
                      + "from the File menu grants that permission.")
             } else {
-                note("\(label) could not be read. GAWP reads \(readable), "
+                problem("\(label) could not be read. GAWP reads \(readable), "
                      + "and maps as .ccp4, .mrc and .mtz.")
             }
             return
@@ -2801,6 +2843,23 @@ struct ShellView: View {
     /// for: which host answered, how many bytes arrived, and whether the
     /// request left the machine at all. §7.1 bans modals and §2 bans panel
     /// furniture, so it goes where everything else the app has to say goes.
+    /// **A FAILURE IS A PROBLEM, NOT A NOTE.**
+    ///
+    /// These went through `note(…)`, which posts a card titled "Data" with
+    /// a chip reading `computed · network`. A file that could not be opened
+    /// is neither data nor computed, and filing it as both put it in the
+    /// same queue as progress messages — where three more cards pushed it
+    /// off the screen before anyone read it.
+    ///
+    /// A problem takes the top of the ladder, holds until the next act, and
+    /// is dismissible. It is the only state in which what the reader
+    /// believes about the scene is wrong, which is why it outranks
+    /// everything including an armed tool.
+    private func problem(_ line: String) {
+        cards.append(CommandLayer.Card(
+            title: "Not run", body: .error(line), chips: []))
+    }
+
     private func note(_ line: String) {
         cards.append(CommandLayer.Card(
             title: "Data", body: .note(line),
@@ -2880,8 +2939,54 @@ struct ShellView: View {
     /// Levels 1 to 4 (problem, armed tool, pointer, result) arrive with the
     /// tray; until then they are nil and the line rests on the selection and
     /// the structure, which is exactly what the deleted context bar showed.
+    /// The problem the line is showing, until it is dismissed or the next
+    /// act clears it. Nil when there is none to show.
+    ///
+    /// Held rather than derived so `Dismiss` has something to set: the card
+    /// itself stays in `cards`, because the card stack is the record and
+    /// dismissing is about the LINE.
+    private var liveProblem: String? {
+        guard !problemDismissed else { return nil }
+
+        // The most recent card that says something did not happen. A
+        // receipt and a renderer note are not problems, and `Applied` is
+        // the commonest card there is.
+        for card in cards.reversed() {
+            switch card.body {
+            case .error(let t), .refusal(let t), .question(let t):
+                return t
+            case .effects, .note:
+                continue
+            }
+        }
+        return nil
+    }
+
     private var overlayLine: OverlayLine.Line? {
         OverlayLine.resolve(.init(
+            problem: liveProblem,
+            // **THE ARMED TOOL, which used to be a card.** `.select` is
+            // the resting tool and says nothing: a line reading "click a
+            // residue" permanently would be the banner a problem is
+            // forbidden from becoming.
+            tool: toolMode == .select ? nil
+                : .init(name: toolMode.rawValue,
+                        firstPick: pendingMeasurement),
+            // **THE RESULT'S OWN HEAD AND ITS CRITERIA, SPLIT WHERE
+            // `frozenRecord` ALREADY JOINS THEM.** §3 decision ② makes the
+            // criteria part of the result rather than a tooltip, so the
+            // line shows the number large and the criteria beside it rather
+            // than dropping them: a count without its cutoffs is the
+            // fourth unattributed opinion that decision objects to.
+            result: measurements.last.map { m in
+                let record = m.frozenRecord
+                let cut = record.range(of: " · ")
+                return .init(
+                    value: cut.map { String(record[..<$0.lowerBound]) }
+                        ?? record,
+                    criteria: cut.map { String(record[$0.upperBound...]) }
+                        ?? "")
+            },
             selection: scene.scene.selected.map {
                 .init(phrase: $0, detail: selectionDetail ?? "")
             },
@@ -3511,7 +3616,7 @@ struct ShellView: View {
             // that was most thoroughly missing.
             submit("show the map")
         } catch {
-            note("\(url.lastPathComponent) could not be read as a map: \(error)")
+            problem("\(url.lastPathComponent) could not be read as a map: \(error)")
         }
     }
 
@@ -3532,7 +3637,7 @@ struct ShellView: View {
             return
         }
         guard let data = try? Data(contentsOf: url) else {
-            note("\(url.lastPathComponent) could not be read.")
+            problem("\(url.lastPathComponent) could not be read.")
             return
         }
         do {
@@ -3561,7 +3666,7 @@ struct ShellView: View {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let text = try? String(contentsOf: url, encoding: .utf8) else {
-            note("\(url.lastPathComponent) could not be read.")
+            problem("\(url.lastPathComponent) could not be read.")
             return
         }
         let result: PymolReader.Result
@@ -3599,7 +3704,7 @@ struct ShellView: View {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let text = try? String(contentsOf: url, encoding: .utf8) else {
-            note("\(url.lastPathComponent) could not be read.")
+            problem("\(url.lastPathComponent) could not be read.")
             return
         }
         let result: ChimeraXReader.Result
@@ -3635,7 +3740,7 @@ struct ShellView: View {
                     + "— a sandboxed app reaches only files you picked or "
                     + "files inside it\n"
             FileHandle.standardError.write(Data(why.utf8))
-            note("\(url.lastPathComponent) could not be read.")
+            problem("\(url.lastPathComponent) could not be read.")
             return
         }
         guard let parsed = try? Script.parse(text) else {
@@ -3685,6 +3790,10 @@ struct ShellView: View {
     }
 
     private func submit(_ statement: String) {
+        // A statement is an act, and an act clears the problem on the line.
+        // `OverlayLine.clears(_:)` is where what counts as an act is
+        // decided, so two views cannot disagree about it.
+        if OverlayLine.clears(.statement) { problemDismissed = false }
         utterance = statement
         compile()
         run()
@@ -4682,25 +4791,18 @@ struct WorkspaceTabs: View {
     }
 }
 
-/// §6: docked bottom-centre, expands upward, **the compiled canonical script
-/// echoed before anything runs**, and results as inspectable cards carrying
-/// provenance chips — never chat prose.
-/// **THE STATUS STACK, DRAWN OVER THE VIEWPORT.**
+/// **THE COMPLETION LIST, out of the corner and into the tray.**
 ///
-/// Cards, the echo and the completions used to sit INSIDE the command layer's
-/// own stack, so every card the app had something to say about made the layer
-/// taller and the viewport shorter. Marc, 2026-11-22: "All status overlays
-/// should be on screen and main viewer panel should always stay the same full
-/// size." Those are one requirement, not two — status that takes space from
-/// the figure is space the figure pays for.
+/// It was part of `StatusOverlay`, drawn top-left — a list of answers as far
+/// from the question being typed as the window allows. It sits directly
+/// above the field now, which is where every other completion list anyone
+/// has used sits.
 ///
-/// ITS OWN VIEW, not a property on `CommandBar`. Reaching into the command
-/// bar for it meant the type appeared twice in the layout, which broke a test
-/// that locates the command layer by source order — and that test was right
-/// to complain: two instantiations of a view that owns a text field, to draw
-/// something that is not a text field, is a worse shape than one more type.
-struct StatusOverlay: View {
-    /// Named rather than coloured: a user who cannot tell the two blues apart
+/// Each row says where it came from, because "this is on your disk" and
+/// "this exists somewhere on the internet" are different promises and
+/// opening them costs different amounts.
+struct CompletionList: View {
+    /// Named rather than coloured: a user who cannot tell two blues apart
     /// still needs to know whether opening this costs a download.
     static func label(for source: AccessionSuggester.Source) -> String {
         switch source {
@@ -4710,110 +4812,37 @@ struct StatusOverlay: View {
         }
     }
 
-    let cards: [CommandLayer.Card]
-    let pending: CommandLayer.Echo?
+    let completions: [AccessionSuggester.Suggestion]
     let theme: Theme
-    let onRun: () -> Void
-    var completions: [AccessionSuggester.Suggestion] = []
     var onAccept: (AccessionSuggester.Suggestion) -> Void = { _ in }
 
-    ///
-    /// Cards, the echo and the completions used to sit INSIDE the command
-    /// layer's own stack, so every card the app had something to say about
-    /// made the layer taller and the viewport shorter. Marc, 2026-11-22:
-    /// "All status overlays should be on screen and main viewer panel should
-    /// always stay the same full size." Those are one requirement, not two —
-    /// status that takes space from the figure is status the figure pays for.
-    ///
-    /// Over the viewport they are always visible and cost it nothing.
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit)) {
-            // Expands UPWARD: oldest card furthest from the field.
-            // THE USER'S ANSWERS OUTRANK THE RENDERER'S COMMENTARY. See
-            // `Shell.overlayCards`: three automatic notices used to bury the
-            // number somebody had asked a question to get.
-            // **A RECEIPT IS COMMENTARY TOO.** The first version of this
-            // counted only "Renderer" cards as notices, so three "Applied"
-            // receipts — one per statement, which every script produces —
-            // buried the computed answer just as the renderer's chatter had.
-            // What a glance should land on is a RESULT or a PROBLEM: the
-            // number somebody asked a question to get, or the reason they
-            // did not get it.
-            // **AND NOW THEY ARE NOT SHOWN AT ALL.**
-            //
-            // Deprioritising them was the right fix while the viewport was
-            // the only surface. It is not any more: the margin carries every
-            // statement, and the renderer's consequences sit under the line
-            // that caused them. An "Applied" receipt floating over the
-            // figure says what the margin already says, two feet to the
-            // right, permanently.
-            //
-            // What a glance should land on is what Fable's overlay budget
-            // allows: a RESULT or a PROBLEM — the number somebody asked a
-            // question to get, or the reason they did not get it.
-            ForEach(Array(Shell.overlayCards(
-                            cards.filter {
-                                $0.title != "Renderer" && $0.title != "Applied"
-                            }, limit: 3) { _ in false }
-                        .enumerated().reversed()),
-                    id: \.offset) { _, card in
-                ResultCard(card: card, theme: theme)
-            }
-
-            // THE ECHO, before anything runs.
-            if let pending {
-                EchoView(echo: pending, theme: theme, onRun: onRun)
-            }
-
-            // §6: "placeholder prompt changes per workspace; the layer itself
-            // never moves." The prompt comes from the model, which already
-            // knows it — a hard-coded string here was a second place deciding
-            // what each workspace asks for.
-            // ACCESSIONS THAT EXIST, OFFERED BEFORE THEY ARE TYPED WRONG.
-            //
-            // Marc: "make it so the accession ID autocomplete so only valid
-            // entries can be fetched". The list is the answer to that: every
-            // row is a real entry, either on this Mac already or returned by
-            // a search of RCSB, so accepting one cannot produce a 404.
-            //
-            // Each row says where it came from, because "this is on your
-            // disk" and "this exists somewhere on the internet" are different
-            // promises and opening them costs different amounts.
-            if !completions.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(completions, id: \.self) { hit in
-                        Button { onAccept(hit) } label: {
-                            HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-                                Text(hit.accession)
-                                    .font(.system(
-                                        size: CGFloat(TypeScale.size(.body)),
-                                        design: .monospaced))
-                                    .foregroundStyle(swiftUIColour(theme.text))
-                                Spacer(minLength: 0)
-                                Text(Self.label(for: hit.source))
-                                    .font(.system(size: CGFloat(
-                                        TypeScale.size(.secondary))))
-                                    .foregroundStyle(swiftUIColour(
-                                        theme.secondaryText))
-                            }
-                            .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
-                            .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(completions, id: \.self) { hit in
+                Button { onAccept(hit) } label: {
+                    HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                        Text(hit.accession)
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.body)),
+                                design: .monospaced))
+                            .foregroundStyle(swiftUIColour(theme.text))
+                        Spacer(minLength: 0)
+                        Text(Self.label(for: hit.source))
+                            .font(.system(size: CGFloat(
+                                TypeScale.size(.secondary))))
+                            .foregroundStyle(swiftUIColour(
+                                theme.secondaryText))
                     }
+                    .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 1.5)
+                    .padding(.vertical, CGFloat(IconMetrics.gridUnit / 2))
+                    .contentShape(Rectangle())
                 }
-                .glassSurface(theme)
+                .buttonStyle(.plain)
             }
-
         }
-        .padding(CGFloat(IconMetrics.gridUnit * 2))
-        // NARROWER THAN THE COMMAND FIELD. This is chrome lying over someone's
-        // figure, so it takes as little of it as it can and still be read.
-        .frame(maxWidth: 420, alignment: .leading)
+        .padding(.vertical, CGFloat(IconMetrics.gridUnit) / 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
-
-
 }
 
 struct CommandBar: View {
@@ -4931,7 +4960,11 @@ struct EchoView: View {
         }
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(theme)
+        // **NO GLASS OF ITS OWN.** It had one while it floated in the
+        // top-left corner. It is inside the command capsule now, and
+        // Fable's rule is explicit: "do not stack glass on glass". The
+        // capsule's single rim is the one the whole cluster shares, which
+        // is also what the test counting them asserts.
     }
 
     /// **A REFUSAL THAT SAYS ONLY WHAT WAS TYPED IS NOT A REFUSAL.**

@@ -83,16 +83,31 @@ struct OverlayLineViewTests {
     @Test("the line shares the command capsule's glass")
     func oneShape() throws {
         let app = try Self.app()
-        guard let r = app.range(of: "OverlayLineView(") else {
-            Issue.record("the line is not built anywhere")
+        // **STATED AS A RELATION, NOT AS A WINDOW.** Two earlier versions
+        // of this measured the formatting: one read a fixed 1400 characters
+        // after the line's construction, which the tray then pushed the
+        // capsule's surface past, and one tried to bound the enclosing
+        // block by its next doc comment, which ran 34,000 characters.
+        //
+        // The claim is a relation between three things, so it is asserted
+        // as one: the echo, the line and the input appear in that order,
+        // and NO glass surface appears between them. One rim around the
+        // cluster is the point, and Fable's rule is that glass is never
+        // stacked on glass.
+        guard let echo = app.range(of: "EchoView(echo: pending"),
+              let line = app.range(of: "OverlayLineView("),
+              let bar = app.range(of: "CommandBar(utterance:") else {
+            Issue.record("the capsule's three parts are not all there")
             return
         }
-        let after = String(app[r.upperBound...].prefix(1400))
-        #expect(after.contains("CommandBar("),
-                "the line is not in the same stack as the command bar")
-        let glasses = after.components(separatedBy: ".glassSurface(").count - 1
-        #expect(glasses == 1,
-                "the capsule carries \(glasses) glass surfaces; one shape was the point")
+        #expect(echo.lowerBound < line.lowerBound,
+                "the tray is below the line; §6 says it expands upward")
+        #expect(line.lowerBound < bar.lowerBound,
+                "the line is below the input it belongs to")
+        let between = String(app[echo.lowerBound..<bar.lowerBound])
+        let glasses = between.components(separatedBy: ".glassSurface(").count - 1
+        #expect(glasses == 0,
+                "\(glasses) glass surface(s) sit between the tray and the input; one rim around the cluster was the point")
     }
 
     /// Focus mode clears everything but the molecule, and the line is

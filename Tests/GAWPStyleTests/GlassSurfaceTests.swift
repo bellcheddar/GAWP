@@ -127,8 +127,15 @@ struct OverlayBudgetTests {
     @Test("renderer notices and receipts are not drawn over the figure")
     func noCommentaryOnTheViewport() throws {
         let app = try Self.app()
-        #expect(app.contains("$0.title != \"Renderer\" && $0.title != \"Applied\""),
-                "the renderer's commentary and the applied receipts are back on the viewport")
+        // **NOTHING FILTERS THEM NOW, BECAUSE NOTHING DRAWS THEM.** The
+        // filter lived in `StatusOverlay`, which is gone — Marc,
+        // 2026-11-25. Asserting the filter's text would be asserting the
+        // existence of the thing it protected against, so the claim is made
+        // the stronger way: no card stack is drawn over the viewport at all.
+        #expect(!app.contains("struct StatusOverlay: View"),
+                "the card stack is back on the viewport")
+        #expect(!app.contains("ResultCard(card: card, theme: theme)"),
+                "cards are being drawn over the figure again")
         // A notice goes to the margin instead, attached to its cause.
         #expect(app.contains("onRendererNotice: recordNotices"),
                 "renderer notices no longer reach the margin")

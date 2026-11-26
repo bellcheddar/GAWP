@@ -109,6 +109,32 @@ public enum OverlayLine {
             self.name = name
             self.firstPick = firstPick
         }
+
+        /// **WHAT THE TOOL VOLUNTEERS, BEFORE THE FIRST CLICK.**
+        ///
+        /// These were cards posted by `note(…)` — titled "Data", carrying a
+        /// chip reading `computed · network`, a mode hint filed as a data
+        /// result and pushed off screen by the next three cards. Here, so
+        /// the sentence is in the same place as the rule about when it is
+        /// shown, and so a test can read it.
+        ///
+        /// `between … and …`, NOT `from … to …`: the first version of the
+        /// measure hint told the user a form the grammar refuses, so the
+        /// one place the app volunteers syntax was the one place it was
+        /// wrong. It parses now, and `OverlayLineTests` checks that it
+        /// still does.
+        public var opening: String {
+            switch name {
+            case "lasso":
+                return "drag a loop round the residues you want"
+            case "measure":
+                return "click two residues"
+            case "select":
+                return "click a residue, or the background to clear"
+            default:
+                return "click the first residue"
+            }
+        }
     }
 
     /// What the pointer is over, in the figure or in the sequence row.
@@ -222,8 +248,7 @@ public enum OverlayLine {
         if let tool = i.tool {
             guard let first = tool.firstPick else {
                 return Line(level: .tool, subject: tool.name.capitalized,
-                            detail: "click the first residue",
-                            controls: .cancel)
+                            detail: tool.opening, controls: .cancel)
             }
             // The exception: the hover is the second operand, previewed.
             if let p = i.pointer {

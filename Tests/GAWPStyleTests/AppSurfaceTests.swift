@@ -2745,15 +2745,32 @@ struct FailureChannelTests {
     /// written and false since both were wired. A message that was honest
     /// when written and is now wrong is worse than none: a tester believes it
     /// and stops trying.
+    /// **THE SENTENCES MOVED OUT OF THE APP ON 2026-11-25.** They were
+    /// cards posted by `note(…)` — titled "Data", carrying a chip reading
+    /// `computed · network`, a mode hint filed as a data result and pushed
+    /// off screen by the next three cards. They are the armed-tool level of
+    /// the one line now, which stays for exactly as long as the tool is
+    /// armed and updates when the first operand is picked.
+    ///
+    /// Asserted by CALLING `ArmedTool.opening` rather than by reading the
+    /// app's source for the string, which is what this did and is the
+    /// weaker of the two: a sentence can sit in the source and be drawn by
+    /// nothing, as the colour-vision caveat did for its whole life.
     @Test("the rail no longer says its tools are unbuilt")
     func railIsNotStale() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(!src.contains("not built"),
                 "the rail still tells the user a built tool does not exist")
-        #expect(src.contains("drag a loop round the residues"),
+        #expect(OverlayLine.ArmedTool(name: "lasso").opening
+                    .contains("drag a loop round the residues"),
                 "the lasso does not say what it does")
-        #expect(src.contains("click two residues"),
+        #expect(OverlayLine.ArmedTool(name: "measure").opening
+                    .contains("click two residues"),
                 "measure does not say what it does")
+        // And the app reaches them, or the sentences are in a library
+        // nothing calls.
+        #expect(src.contains("name: toolMode.rawValue"),
+                "the line never learns which tool is armed")
     }
 }
 
@@ -2808,45 +2825,55 @@ struct FixedViewportTests {
                 "the ribbon has no fixed height, so its strip grows a row when an annotation adds a track")
     }
 
-    /// STATUS IS AN OVERLAY, so it is always visible and costs the figure
-    /// nothing.
-    @Test("status is drawn over the viewport, not inside the command layer")
-    func statusOverlays() throws {
+    /// **STATUS IS THE LINE AND THE TRAY NOW**, Marc 2026-11-25.
+    ///
+    /// `StatusOverlay` drew three things in the top-left corner: result and
+    /// problem cards, the pre-run echo, and the accession completions. Its
+    /// own comment argued that status "over the viewport is always visible
+    /// and costs it nothing" — true of the SPACE and false of the
+    /// ATTENTION. A card in the far corner is 1,900 pixels from the field
+    /// that caused it, and the completions for what you are typing were the
+    /// worst of them: a list of answers as far from the question as the
+    /// window allows.
+    ///
+    /// The claims survive their view. Status must still be visible without
+    /// taking space from the figure, and a text field must still appear
+    /// once — both are asserted below, against the surfaces that exist.
+    @Test("status is in the capsule, and the command field appears once")
+    func statusInTheCapsule() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        // ITS OWN VIEW. It began as a property on `CommandBar`, which put
-        // that type in the layout twice and broke a test locating the
-        // command layer by source order. The test was right: two
-        // instantiations of a view that owns a text field, to draw something
-        // that is not a text field, is a worse shape than one more type.
-        #expect(src.contains("struct StatusOverlay: View"),
-                "the status stack is not a view of its own")
+        #expect(!src.contains("struct StatusOverlay: View"),
+                "the floating status stack is back")
         // **COUNT THEM, DO NOT MATCH A SHAPE.** This forbade one exact
-        // string — `CommandBar(utterance: $utterance, cards: cards,` and a
-        // newline and 31 spaces — as a proxy for "instantiated twice". The
-        // proxy failed the moment the ONE legitimate instantiation was
-        // reindented by an unrelated extraction: the claim was unchanged
-        // and the test was measuring the formatting.
+        // string as a proxy for "instantiated twice", and the proxy failed
+        // the moment the one legitimate instantiation was reindented: the
+        // claim was unchanged and the test was measuring the formatting.
         let bars = src.components(separatedBy: "CommandBar(utterance:").count - 1
         #expect(bars == 1,
                 "CommandBar is instantiated \(bars) times; a view that owns a text field must appear once")
-        #expect(src.contains(".overlay(alignment: .topLeading)"),
-                "status is not overlaid on the viewport")
+        // The echo and the completions are above the input, inside the same
+        // capsule, rather than in a corner.
+        #expect(src.contains("EchoView(echo: pending, theme: theme, onRun: run)"),
+                "the echo is not in the tray")
+        #expect(src.contains("CompletionList(completions: completions,"),
+                "the completions are not in the tray")
     }
 
-    /// AND IT TAKES THE CORNER THE BADGE VACATED. The first attempt put it
-    /// bottom-leading, on top of the LEGEND — the exact complaint that
-    /// started this. The legend and the scale bar are figure CONTENT and own
-    /// the bottom corners; the inspector holds the top-trailing one.
+    /// **AND STATUS STILL COSTS THE FIGURE NOTHING.** Marc, 2026-11-22:
+    /// "All status overlays should be on screen and main viewer panel
+    /// should always stay the same full size." Those are one requirement,
+    /// not two — status that takes space from the figure is status the
+    /// figure pays for. The capsule floats over the viewport, so the
+    /// requirement holds the same way it did in the corner.
     @Test("status does not land on the legend")
     func statusClearOfTheLegend() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        // The legend keeps bottom-leading.
+        // The legend keeps bottom-leading; it is figure CONTENT and owns
+        // that corner, and the capsule is bottom-CENTRE.
         #expect(src.contains(".overlay(alignment: .bottomLeading)"),
                 "the legend no longer has its corner")
-        // And the status stack is narrower than the command field, because
-        // it lies over someone's figure.
-        #expect(src.contains(".frame(maxWidth: 420, alignment: .leading)"),
-                "the status overlay covers more of the figure than it needs")
+        #expect(src.contains(".overlay(alignment: .bottom) { bottomStripContent }"),
+                "the capsule no longer floats over the viewport, so it is taking space from the figure")
     }
 }
 
