@@ -1,50 +1,43 @@
-GAWP 1.36 (36) — recent changes
+GAWP 1.37 (37) — recent changes
 
-The app had gone quiet, and this build gives it its voice back.
+Build 36 gave the app its voice back. This one gives it four ways to put ink
+on a figure, and repairs three export paths that were quietly dropping work.
 
-Build 35 shipped with roughly forty of its own messages going nowhere. They
-were recorded, and they were drawn by a view that nothing composed any more,
-so they reached no screen at all: the fetch receipt, every PyMOL, ChimeraX
-and trajectory import summary, "no style sheet called that", "spin is not
-applied in the viewport", the RMSD from an align or a compare, the
-re-transformed B-factor note, every "changed nothing" explanation, and the
-reason a line did not parse. Typing something the parser could not read
-produced a refusal with no reason attached to it. All of them now speak on
-the one line above the command bar.
+There are now four stylisation stages, and they are one quantity treated four
+ways: how light a pixel is. "with hatching" turns lightness into line
+density, "with halftone" into dot area, "with flat colour" into bands, and
+"with a wash" softens it. None of them touches colour, so a figure keeps its
+hue through any of them. Try them on their own or in combination, on top of
+any colouring you like.
 
-A problem used to last forever. The line is meant to carry a problem for one
-act and then let the level beneath it come back, so a refusal cannot become a
-banner. It carried it for the rest of the session instead: one complaint
-outranked every selection, hover and structure line after it until you
-dismissed it by hand. A problem now clears on your next statement, edit,
-escape or click.
+Four style sheets ship, one per stage. Ink was already there; Press, Cut and
+Wash are new. Say "use the Press style", "use the Cut style" or "use the Wash
+style", or pick them from the style list.
 
-A problem also says what kind it is. The app has always distinguished a
-statement that is out of scope from one it could not parse from one that
-needs a criterion, and the line said "Not run" to all three. "Needs a
-criterion" is the app asking you for something, not refusing what you asked,
-and the two now read differently. Try "make it pretty": it reads "Not
-understood", with the reason beside it.
+"with hatching" was a word the app could not say. It has been in the parser
+since hatching shipped and was never added to the list the completion bar and
+the model draw on, so the one stage that was already built was the one you
+could not be offered. All four are now in both lists.
 
-An answer clears too. A measurement used to pin the line to its number, so
-nothing you selected afterwards could reach it.
+A PDF used to announce pen passes it had thrown away. "use the Press style"
+exported to .pdf reported 78,633 screened and 9,820 outlined pixels and wrote
+a plain shaded ribbon, because a halftone screen is a pass over pixels and a
+PDF carries paths. The passes are still refused for a vector export, which is
+correct, and the export card now says so and names them rather than claiming
+them.
 
-Editing a line counts as an act. Disabling a statement and replaying the
-script left the previous answer standing, describing the script as it was
-rather than as it now is.
+A vector figure carried neither its measurements nor its scale bar. Both were
+promised as true vectors and both were drawn only on the raster path, so a
+.pdf of a measured figure arrived with the measurement missing. The app's own
+export carried neither in a .png either. Both now appear in both.
 
-An answer reads as a claim with its reason beside it, split at the first
-colon, the way a measurement already did.
+The two export paths disagreed about the order of the pen passes. The command
+line drew hatching before outlines and the app drew outlines first, so the
+same statement gave two figures 1.2% of their pixels apart. Hatching first is
+the correct order, since an outline drawn over hatching stays unbroken.
 
-Sites in the margin write their select sentence again. The parameters that
-carried that click survived the move to the one line while nothing read them,
-so the rows looked right and did nothing.
+A PDB file written in Latin-1 was refused as unreadable. The fallback that was
+meant to catch it had been dead code since it was written, and the compiler
+had been saying so.
 
-Under the bonnet: the one line had never appeared in a store screenshot with
-any of its controls, because a screenshot pass runs no load, and the check
-that watches for unrendered controls was a hundred times too loose to see it.
-Both are fixed, and the dead code left behind by the interface consolidation
-is gone: a little over two hundred lines that nothing called, including two
-tests that passed by asserting nobody used the view sitting in the file.
-
-This is 1.36, build 36.
+This is 1.37, build 37.
