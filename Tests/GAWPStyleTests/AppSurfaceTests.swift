@@ -2383,6 +2383,12 @@ struct RenderPassWiringTests {
                 "with halftone does nothing to an exported figure")
         #expect(src.contains("Pen passes applied to the exported figure"),
                 "the pen passes run silently, so a user cannot tell them from nothing")
+        // **AND THE CARD NAMES WHAT IT COUNTS.** The halftone pass was first
+        // added to the hatching total, so a screened figure reported its
+        // dots as hatched pixels: a sentence that is wrong about the figure
+        // it is describing, which is worse than no sentence.
+        #expect(src.contains("screened "),
+                "the export card calls screened pixels hatched ones")
     }
 
     /// HATCHING FIRST, THEN OUTLINES. An outline is the subject's edge, and

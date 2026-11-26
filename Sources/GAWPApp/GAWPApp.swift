@@ -6578,10 +6578,11 @@ struct CanvasWorkspace: View {
                             layer.blendedPixels))
                     }
                 }
-                if pen.inked > 0 || pen.edged > 0 {
+                if pen.inked > 0 || pen.screened > 0 || pen.edged > 0 {
                     onExportRefused(
                         "Pen passes applied to the exported figure: "
                         + (pen.inked > 0 ? "\(pen.inked) hatched " : "")
+                        + (pen.screened > 0 ? "\(pen.screened) screened " : "")
                         + (pen.edged > 0 ? "\(pen.edged) outlined " : "")
                         + "pixels. These run at export; the viewport does "
                         + "not show them.")
@@ -6814,7 +6815,8 @@ struct CanvasWorkspace: View {
     static func write(_ frame: ImpostorRenderer.Frame, legend: Legend?,
                       script: [String], preset: JournalPreset,
                       container: RasterExport.Container, to url: URL)
-        -> (inked: Int, edged: Int, illegiblePoints: Double?) {
+        -> (inked: Int, screened: Int, edged: Int,
+            illegiblePoints: Double?) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let dpi = preset.minimumDPI
@@ -6853,7 +6855,7 @@ struct CanvasWorkspace: View {
             return st.modifiers.filter { $0.kind == .withDecoration }
                 .compactMap { $0.operands.first }
         }.flatMap { $0 })
-        var inked = 0, edged = 0
+        var inked = 0, screened = 0, edged = 0
         var illegiblePoints: Double?
         //
         // BOTH INTERIOR PASSES RE-EXPRESS THE RENDERER'S SHADING, so the
@@ -6867,10 +6869,14 @@ struct CanvasWorkspace: View {
                                     dpi: dpi)
         }
         if decorations.contains("halftone") {
-            inked += HalftonePass.apply(to: &pixels, depth: frame.depth,
-                                        width: frame.width,
-                                        height: frame.height,
-                                        dpi: dpi, source: shading)
+            // COUNTED APART FROM THE HATCHING, because the card below names
+            // what it counts. Folded into one number it would report
+            // screened pixels as hatched ones -- a sentence that is wrong
+            // about the figure it is describing.
+            screened = HalftonePass.apply(to: &pixels, depth: frame.depth,
+                                          width: frame.width,
+                                          height: frame.height,
+                                          dpi: dpi, source: shading)
         }
         if decorations.contains("outlines") {
             edged = OutlinePass.apply(to: &pixels, depth: frame.depth,
@@ -6918,7 +6924,7 @@ struct CanvasWorkspace: View {
                 ? record : nil,
             container: container,
             to: url.path)
-        return (inked, edged, illegiblePoints)
+        return (inked, screened, edged, illegiblePoints)
     }
 
     var body: some View {
