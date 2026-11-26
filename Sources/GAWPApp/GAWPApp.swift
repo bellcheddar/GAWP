@@ -1891,10 +1891,12 @@ struct ShellView: View {
             guard let ribbon, span.from >= 0,
                   span.from < ribbon.columns.count else {
                 pointed = nil
+                InteractionTest.pointedLabel = nil
                 return
             }
             let p = ribbon.columns[span.from].pointed(inChain: ribbonChain)
             pointed = .init(label: p.label, evidence: p.evidence)
+            InteractionTest.pointedLabel = p.label
             return
         }
         guard gesture.mutatesState else { return }
@@ -5523,16 +5525,25 @@ struct CanvasWorkspace: View {
         /// the margin puts the figure back.
         @MainActor func previewHover(_ text: String?) {
             previewing = text
+            // **WHAT IS BEING PREVIEWED, not how big the halo is.** A
+            // check that counted halo atoms could not tell a hover from the
+            // selection being restored underneath it: with the viewport's
+            // hover removed entirely, `previewHover(nil)` put back the nine
+            // atoms of the residue clicked two checks earlier and the count
+            // was identical. Nil here means "nothing is being pointed at".
+            InteractionTest.haloPreview = text
             guard let s = lastStructure, let scene = lastScene else { return }
             guard let key = text ?? scene.selected,
                   let sel = CanvasWorkspace.resolveKey(key, scene, s)
             else {
                 geometry.write(selectedIndices: [Int]())
+                InteractionTest.haloAtoms = 0
                 return
             }
             var atoms: [Int] = []
             for i in 0..<s.atomCount where sel.contains(i) { atoms.append(i) }
             geometry.write(selectedIndices: atoms)
+            InteractionTest.haloAtoms = atoms.count
         }
 
         /// **THE LIVE ENGINE, REACHED WITHOUT A VIEW PROPERTY, AND WHY.**
@@ -7321,19 +7332,37 @@ struct CanvasWorkspace: View {
                     // from `RibbonColumn.pointed(inChain:)`, so the two
                     // surfaces name a residue identically.
                     onPointerRest: { at in
+                        InteractionTest.pointerRests += 1
                         guard let at, let s = structure,
                               let atom = engine.renderer.pickLive(
                                 x: at.0, y: at.1),
                               atom < s.atomCount else {
                             onPointed(nil)
+                            engine.previewHover(nil)
                             return
                         }
+                        InteractionTest.pointerFoundAtoms += 1
                         let r = Int(s.atoms.residueIndex[atom])
                         guard r >= 0, r < s.residueCount else {
                             onPointed(nil)
+                            engine.previewHover(nil)
                             return
                         }
                         onPointed(Self.pointed(at: r, in: s))
+                        // **AND THE RESIDUE LIGHTS UP**, which is the half
+                        // Marc asked for and did not get. Pointing at an
+                        // atom named it on the one line and changed nothing
+                        // in the picture: measured on 2026-11-26, 0 canvas
+                        // pixels. Hovering a margin line has lit the halo
+                        // since the margin was built, through this same
+                        // function — the viewport simply never called it.
+                        //
+                        // `previewHover` writes the halo and does NOT touch
+                        // the selection, which is what makes it right here:
+                        // the pointer crossing an atom is not a selection
+                        // and must not read like one. Nil puts back whatever
+                        // the script actually selected.
+                        engine.previewHover(Self.residuePhrase(r, in: s))
                     })
                 }
             }
@@ -7707,8 +7736,18 @@ struct CanvasWorkspace: View {
                                 where: { $0.isVisible }) else {
                             print("FAIL no visible window to test"); exit(1)
                         }
-                        InteractionTest.run(window: w,
-                                            camera: { engine.camera })
+                        InteractionTest.run(
+                            window: w,
+                            camera: { engine.camera },
+                            // In DRAWABLE PIXELS, the space `pickLive`
+                            // takes. The hover check needs somewhere the
+                            // molecule actually IS: two test drags earlier
+                            // leave the middle of the viewport empty, and a
+                            // pointer over the background correctly
+                            // previews nothing.
+                            atomAt: { x, y in
+                                engine.renderer.pickLive(x: x, y: y) != nil
+                            })
                     }
                 }
                 if let n = stressAtoms {
@@ -8325,6 +8364,38 @@ struct RibbonView: View {
                                     recordForHarness(track, geo)
                                 }
                         })
+                        // **HOVER, WITHOUT THE BUTTON HELD DOWN.**
+                        //
+                        // The rows have emitted `.hover(span)` since they
+                        // were built, and the only thing that emitted it was
+                        // `DragGesture.onChanged` — which does not fire
+                        // until the mouse is DOWN. So a user had to drag
+                        // across the sequence to get the thing hover is for,
+                        // and dragging also writes a selection. Marc asked
+                        // for hover twice; this is why it was never there.
+                        // There is exactly one `.onHover` in the whole app,
+                        // and it belongs to a rail button.
+                        //
+                        // The same mapping as the click, so the row cannot
+                        // name one residue to the pointer and select
+                        // another.
+                        .onContinuousHover { phase in
+                            switch phase {
+                            case .active(let point):
+                                guard let c = column(at: point,
+                                                     width: rowWidth)
+                                else { return }
+                                onGesture(.hover(RibbonSpan(from: c, to: c)))
+                            case .ended:
+                                // A span outside the ribbon is how this
+                                // gesture says "nothing", which the one
+                                // consumer already reads as clearing the
+                                // pointer level.
+                                onGesture(.hover(RibbonSpan(from: -1, to: -1)))
+                            @unknown default:
+                                onGesture(.hover(RibbonSpan(from: -1, to: -1)))
+                            }
+                        }
                         .gesture(
                             DragGesture(minimumDistance: 0)
                                 .onChanged { v in

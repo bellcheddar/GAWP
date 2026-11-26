@@ -241,11 +241,16 @@ enum InteractionTest {
     /// queue until the harness has finished deciding that nothing arrived.
     /// Both versions of this file before 2026-11-26 did exactly that, which
     /// is why the drag check had never returned anything but INCONCLUSIVE.
-    static func run(window: NSWindow, camera: @escaping () -> Camera) {
+    static func run(window: NSWindow, camera: @escaping () -> Camera,
+                    atomAt: @escaping (Int, Int) -> Bool = { _, _ in false }) {
         Task { @MainActor in
+            InteractionTest.atomAt = atomAt
             await runChecks(window: window, camera: camera)
         }
     }
+
+    /// Whether the frame on screen has an atom at a drawable pixel.
+    @MainActor static var atomAt: (Int, Int) -> Bool = { _, _ in false }
 
     /// Sleeps, which yields to the application's event loop. The whole
     /// harness depends on this being a suspension and not a spin.
@@ -267,6 +272,7 @@ enum InteractionTest {
         results.append(await dragRotatesTheCamera(window: window,
                                                   camera: camera))
         results.append(await sequenceClickSelectsItsOwnResidue(window: window))
+        results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
@@ -525,4 +531,166 @@ extension InteractionTest {
                   + "`\(last)`. The loop is being matched against a "
                   + "different rectangle from the one it was drawn in.")
     }
+}
+
+extension InteractionTest {
+    /// What the pointer level last named, for the hover checks. The app's
+    /// own `pointed` is view state two levels down; this is the same value
+    /// where a harness can read it.
+    @MainActor static var pointedLabel: String?
+    /// How many atoms the halo was last asked to light.
+    @MainActor static var haloAtoms: Int = 0
+}
+
+extension InteractionTest {
+
+    /// **POINTING AT A RESIDUE NAMES IT, ON BOTH SURFACES.**
+    ///
+    /// Marc asked for hover twice and had it on neither: the sequence rows
+    /// emitted `.hover` only from `DragGesture.onChanged`, which does not
+    /// fire until the button is down, and the viewport named the residue on
+    /// the one line while changing nothing in the picture.
+    ///
+    /// A mouse-moved event is posted at a cell and at the middle of the
+    /// figure, and the check reads what each surface did: the pointer level
+    /// for the row, and the halo for the viewport. The halo is the one a
+    /// screenshot could in principle see; it is read as a count here because
+    /// "some pixels changed" cannot say WHICH residue lit up.
+    static func pointingNamesWhatIsUnderIt(window: NSWindow) async -> Result {
+        let name = "pointing at a residue names it"
+        guard let view = window.contentView, let metal = metalFrame(in: window)
+        else {
+            return Result(name: name, passed: false, note: "no viewport")
+        }
+        let height = view.bounds.height
+        var faults: [String] = []
+        // Kept, because moving on to the viewport clears it — correctly.
+        var rowSaid: String?
+        // Where the pointer was, to put it back afterwards.
+        let here = NSEvent.mouseLocation
+        let parked = CGPoint(x: here.x,
+                             y: (NSScreen.screens.first?.frame.height ?? 0)
+                                 - here.y)
+
+        // The sequence row, with no button down at all.
+        let row = sequenceRow
+        let shown = sequenceShown
+        if row != .zero, shown.count > 1 {
+            let column = shown.lowerBound + shown.count / 2
+            let step = row.width / CGFloat(shown.count)
+            let x = row.minX
+                + (CGFloat(column - shown.lowerBound) + 0.5) * step
+            pointedLabel = nil
+            warp(to: CGPoint(x: x, y: height - row.midY), in: window)
+            await settle(0.45)
+            rowSaid = pointedLabel
+            if rowSaid == nil {
+                faults.append("a sequence cell under the pointer named nothing")
+            }
+        } else {
+            faults.append("no sequence row reported its geometry")
+        }
+
+        // The viewport. `onPointerRest` waits for the pointer to stop, so
+        // the move is posted and then left alone.
+        haloAtoms = 0
+        haloPreview = nil
+        // **SOMEWHERE THE MOLECULE IS.** The middle of the viewport is empty
+        // after the drag checks have turned it, and a pointer over the
+        // background correctly previews nothing — so aiming at the centre
+        // tests the background. The drawable is searched outwards from the
+        // centre for a pixel the frame says has an atom on it.
+        let scale = CGFloat(metal.width) > 0
+            ? (window.backingScaleFactor) : 1
+        var target = CGPoint(x: metal.midX, y: metal.midY)
+        var found = false
+        search: for radius in stride(from: 0.0, through: 240.0, by: 24.0) {
+            for degrees in stride(from: 0.0, to: 360.0, by: 30.0) {
+                let a = degrees * Double.pi / 180
+                let p = CGPoint(x: metal.midX + CGFloat(cos(a)) * radius,
+                                y: metal.midY + CGFloat(sin(a)) * radius)
+                let inView = CGPoint(x: p.x - metal.minX, y: p.y - metal.minY)
+                if atomAt(Int(inView.x * scale), Int(inView.y * scale)) {
+                    target = p
+                    found = true
+                    break search
+                }
+                if radius == 0 { break }
+            }
+        }
+        guard found else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: nothing is drawn anywhere near the "
+                    + "middle of the viewport, so there was nothing to point "
+                    + "at. This says nothing about hover.")
+        }
+        warp(to: CGPoint(x: target.x, y: height - target.y), in: window)
+        await settle(1.2)
+        if haloPreview == nil {
+            faults.append("pointing at the middle of the figure previewed "
+                + "nothing (the dwell fired \(pointerRests) times and found "
+                + "an atom \(pointerFoundAtoms) times; the halo shows "
+                + "\(haloAtoms) atoms, which is the selection, not the "
+                + "pointer)")
+        }
+        moveCursor(to: parked)
+        return Result(
+            name: name, passed: faults.isEmpty,
+            note: faults.isEmpty
+                ? "the row named `\(rowSaid ?? "?")` with no button "
+                  + "down, and pointing at the figure previewed "
+                  + "`\(haloPreview ?? "?")` on \(haloAtoms) atoms"
+                : faults.joined(separator: "; "))
+    }
+
+    /// **THE REAL POINTER, because hover is not an event you can post.**
+    ///
+    /// A synthetic `.mouseMoved` goes into the application's queue and
+    /// updates nothing: AppKit's tracking areas and SwiftUI's
+    /// `onContinuousHover` both follow the CURSOR, so a posted move leaves
+    /// hover exactly as it was. The first version of this check posted moves
+    /// and reported both surfaces dead when one of them was already working.
+    ///
+    /// So the cursor is moved for real and put back where it was. That makes
+    /// this the one check in the harness with a side effect outside the app,
+    /// which is worth saying out loud.
+    static func warp(to windowPoint: CGPoint, in window: NSWindow) {
+        let onScreen = window.convertPoint(toScreen: windowPoint)
+        guard let main = NSScreen.screens.first else { return }
+        moveCursor(to: CGPoint(x: onScreen.x,
+                               y: main.frame.height - onScreen.y))
+    }
+
+    /// **A HID-LEVEL MOVE, NOT A WARP.**
+    ///
+    /// `CGWarpMouseCursorPosition` moves the cursor and generates NO event,
+    /// which is exactly half of what hover needs: the sequence row, whose
+    /// `onContinuousHover` SwiftUI re-evaluates against the cursor, answered
+    /// it, while the viewport's tracking area — which waits to be TOLD the
+    /// mouse moved — never fired once. Measured: dwell fired 0 times.
+    ///
+    /// A `.mouseMoved` CGEvent posted to the HID tap does both, and is the
+    /// same event a hand on the mouse produces.
+    static func moveCursor(to displayPoint: CGPoint) {
+        guard let e = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
+                              mouseCursorPosition: displayPoint,
+                              mouseButton: .left) else { return }
+        e.post(tap: .cghidEventTap)
+    }
+}
+
+extension InteractionTest {
+    /// How often the viewport's dwell fired, and how often it found an atom.
+    /// The two separate "the pointer never reached the canvas" from "it
+    /// reached it and there was nothing there", which look identical from
+    /// outside and need different fixes.
+    @MainActor static var pointerRests = 0
+    @MainActor static var pointerFoundAtoms = 0
+}
+
+extension InteractionTest {
+    /// The selection phrase the halo is PREVIEWING, or nil when the halo is
+    /// just showing the script's own selection. See `previewHover`.
+    @MainActor static var haloPreview: String?
 }
