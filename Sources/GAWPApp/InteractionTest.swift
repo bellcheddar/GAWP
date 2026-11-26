@@ -272,6 +272,7 @@ enum InteractionTest {
         results.append(await dragRotatesTheCamera(window: window,
                                                   camera: camera))
         results.append(await sequenceClickSelectsItsOwnResidue(window: window))
+        results.append(await theFigureIsCentredOnTheCanvas(window: window))
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         for r in results {
@@ -693,4 +694,60 @@ extension InteractionTest {
     /// The selection phrase the halo is PREVIEWING, or nil when the halo is
     /// just showing the script's own selection. See `previewHover`.
     @MainActor static var haloPreview: String?
+}
+
+extension InteractionTest {
+    /// Where the picture says the molecule is, in drawable pixels, with the
+    /// count of atom pixels behind it. Supplied by the app so the harness
+    /// reads the renderer's own answer. See `liveAtomCentroid`.
+    @MainActor static var figureCentre: () -> (x: Double, y: Double, count: Int)? = { nil }
+
+    /// **THE FIGURE IS IN THE MIDDLE OF WHAT YOU CAN SEE.**
+    ///
+    /// Marc, 2026-11-26: *"structure rotation center not in the middle of
+    /// the canvas"*. The canvas is full-bleed by design, so the glass margin
+    /// covers its right and the strip covers its bottom; a figure framed
+    /// about the VIEWPORT's centre therefore sits well right of and below
+    /// the middle of the visible rectangle. Measured before the fix: 140 px
+    /// right and 118 px down, which is half of each inset.
+    ///
+    /// The tolerance is 8% of the viewport, because a molecule is not
+    /// symmetrical and the centroid of its drawn pixels is not its centre —
+    /// 1UBQ with its waters lands about 4% off. The defect being guarded
+    /// against is 15% and the old behaviour fails this comfortably.
+    static func theFigureIsCentredOnTheCanvas(window: NSWindow)
+        async -> Result {
+        let name = "the figure is centred on the visible canvas"
+        guard let metal = metalFrame(in: window) else {
+            return Result(name: name, passed: false, note: "no viewport")
+        }
+        guard let c = figureCentre() else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: the live buffer holds no atoms, so "
+                    + "there is no figure to find. This says nothing about "
+                    + "the framing.")
+        }
+        let scale = window.backingScaleFactor
+        let drawn = CGPoint(x: c.x / scale, y: c.y / scale)
+        // The visible rectangle, in the viewport's own coordinates.
+        let visible = CGSize(width: metal.width - ChromeInsets.trailing,
+                             height: metal.height - ChromeInsets.bottom)
+        let want = CGPoint(x: visible.width / 2, y: visible.height / 2)
+        let dx = drawn.x - want.x, dy = drawn.y - want.y
+        let tolerance = metal.width * 0.08
+        let ok = abs(dx) <= tolerance && abs(dy) <= tolerance
+        return Result(
+            name: name, passed: ok,
+            note: String(
+                format: ok
+                    ? "the picture's %d atom pixels centre on (%.0f, %.0f); "
+                      + "the visible canvas centres on (%.0f, %.0f)"
+                    : "OFF CENTRE BY (%2$.0f, %3$.0f) minus (%4$.0f, %5$.0f): "
+                      + "the chrome hides %6$.0f pt on the right and %7$.0f "
+                      + "at the bottom, and the figure is framed about the "
+                      + "whole viewport instead of what is left",
+                c.count, drawn.x, drawn.y, want.x, want.y,
+                ChromeInsets.trailing, ChromeInsets.bottom))
+    }
 }

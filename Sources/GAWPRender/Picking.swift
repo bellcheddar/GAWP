@@ -187,3 +187,41 @@ public extension ImpostorRenderer {
         return found
     }
 }
+
+public extension ImpostorRenderer {
+
+    /// **WHERE THE FIGURE IS, ACCORDING TO THE PICTURE.**
+    ///
+    /// The average position of every pixel the live pass says has an atom on
+    /// it, in drawable pixels, with the count behind it.
+    ///
+    /// For `--interactiontest`'s framing check, and deliberately read from
+    /// the ID buffer rather than computed from the camera: a check that
+    /// projected the target with the same matrix the renderer used would
+    /// agree with itself whatever the matrix said. This is the picture's own
+    /// answer to "where did the molecule end up".
+    ///
+    /// One readback of the whole buffer, which is 2 MB at the default window
+    /// and is why this is an instrument and not something the app calls.
+    func liveAtomCentroid() -> (x: Double, y: Double, count: Int)? {
+        guard let tex = liveIDPickTexture, tex.width > 0, tex.height > 0
+        else { return nil }
+        let w = tex.width, h = tex.height
+        var ids = [UInt32](repeating: 0, count: w * h)
+        ids.withUnsafeMutableBytes {
+            tex.getBytes($0.baseAddress!, bytesPerRow: w * 4,
+                         from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        }
+        var sx = 0.0, sy = 0.0, n = 0
+        for y in 0..<h {
+            let row = y * w
+            for x in 0..<w {
+                let v = ids[row + x]
+                guard v != 0, v != Frame.bondSentinel else { continue }
+                sx += Double(x); sy += Double(y); n += 1
+            }
+        }
+        guard n > 0 else { return nil }
+        return (sx / Double(n), sy / Double(n), n)
+    }
+}

@@ -31,6 +31,35 @@ public struct Camera: Sendable, Equatable {
     /// comparable across the image.
     public var isOrthographic: Bool
 
+    /// **WHERE THE CENTRE OF THE PICTURE IS, when the chrome covers part of
+    /// the viewport.**
+    ///
+    /// The canvas is full-bleed (`INTERFACE.md` §28): the figure runs under
+    /// the glass margin on the right and the sequence panel at the bottom,
+    /// and the translucent panels sample what is behind them. The
+    /// consequence, which Marc reported on 2026-11-26 as *"structure
+    /// rotation center not in the middle of the canvas"*, is that a figure
+    /// framed about the middle of the VIEWPORT sits about 140 px right of
+    /// and 118 px below the middle of what you can actually see, and pivots
+    /// there.
+    ///
+    /// This shifts the frustum so the camera's target lands at the centre of
+    /// the VISIBLE rectangle instead. It is a shift of the picture, not of
+    /// the camera: `target` stays on the molecule, so an orbit still turns
+    /// about the molecule and not about a point beside it — which is exactly
+    /// what moving the target instead would have done.
+    ///
+    /// In NDC, so +x is right and +y is up, and it is in the same units and
+    /// applied by the same arithmetic as the temporal-AA jitter below: that
+    /// mechanism already existed and already reached every consumer.
+    ///
+    /// **IT BELONGS ON THE CAMERA so that nothing can be left out.** The
+    /// renderer, the ID buffer a click and a lasso read, `screenFraction`
+    /// for the overlays and the measurement placement all build their matrix
+    /// from here, so they shift together or not at all. An export must set
+    /// it to `.zero`: a PNG has no margin over it.
+    public var viewportShift: SIMD2<Float> = .zero
+
     public init(target: SIMD3<Float> = .zero, distance: Float = 50,
                 orientation: simd_quatf = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)),
                 fieldOfView: Float = 30, nearPlane: Float = 0.1,
@@ -49,6 +78,7 @@ public struct Camera: Sendable, Equatable {
             && a.orientation.vector == b.orientation.vector
             && a.fieldOfView == b.fieldOfView && a.nearPlane == b.nearPlane
             && a.farPlane == b.farPlane && a.isOrthographic == b.isOrthographic
+            && a.viewportShift == b.viewportShift
     }
 
     /// Where the eye is, derived rather than stored, so target and orientation
@@ -90,6 +120,10 @@ public struct Camera: Sendable, Equatable {
     public func projectionMatrix(aspect: Float,
                                  jitter: SIMD2<Float> = .zero) -> simd_float4x4 {
         var m = unjitteredProjection(aspect: aspect)
+        // The viewport shift is the same arithmetic as the jitter and is
+        // added to it, so a frame that is both jittered for temporal AA and
+        // shifted for the chrome gets one matrix rather than two opinions.
+        let jitter = jitter + viewportShift
         guard jitter != .zero else { return m }
         if isOrthographic {
             // Orthographic: the offset is a straight NDC translation.

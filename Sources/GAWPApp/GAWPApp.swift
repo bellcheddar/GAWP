@@ -1686,6 +1686,7 @@ struct ShellView: View {
                 .overlay(alignment: .bottom) { bottomStripContent }
                 .onPreferenceChange(BottomStripHeightKey.self) { h in
                     bottomStrip = h
+                    ChromeInsets.bottom = h
                 }
                 }
                 // **THE SCRIPT LIVES BESIDE THE FIGURE** (concept 1,
@@ -1725,6 +1726,18 @@ struct ShellView: View {
                     // only have stopped drawing.
                     if workspace == .canvas, scriptVisible {
                         marginColumn
+                            .background(GeometryReader { geo in
+                                Color.clear
+                                    .onAppear {
+                                        ChromeInsets.trailing = geo.size.width
+                                    }
+                                    .onDisappear {
+                                        ChromeInsets.trailing = 0
+                                    }
+                                    .onChange(of: geo.size.width) { _, w in
+                                        ChromeInsets.trailing = w
+                                    }
+                            })
                     }
                 }
         }
@@ -6269,6 +6282,21 @@ struct CanvasWorkspace: View {
     /// An empty lasso selects nothing and says nothing, rather than clearing
     /// the selection: a stray click-drag of two pixels should not silently
     /// discard what the user had.
+    /// **THE CAMERA AN EXPORT USES, which is not quite the one on screen.**
+    ///
+    /// `Camera.viewportShift` moves the picture's centre line so the figure
+    /// sits in the middle of what the chrome leaves visible. A PNG, a PDF
+    /// and a traced figure have no chrome over them, so they take the same
+    /// camera with the shift removed — otherwise every exported figure
+    /// would be off-centre by half the margin, which is the defect this
+    /// whole change is about, moved into the files.
+    private var exportCamera: Camera {
+        guard let engine else { return Camera() }
+        var c = engine.camera
+        c.viewportShift = .zero
+        return c
+    }
+
     private func finishLasso() {
         defer { lasso = [] }
         guard let engine, let s = structure, lasso.count >= 3 else { return }
@@ -6506,7 +6534,7 @@ struct CanvasWorkspace: View {
                 frame = try? engine.renderer.render(
                     geometry: engine.geometry, bonds: engine.bonds,
                     ribbon: engine.ribbon, instances: engine.instances,
-                    camera: engine.camera, width: width, height: height,
+                    camera: exportCamera, width: width, height: height,
                     clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                              Double(g.b), 1),
                     // **SETTLED, like the CLI's.** This was 1, so the
@@ -6535,7 +6563,7 @@ struct CanvasWorkspace: View {
                         let traced = try TracedFigure.render(
                             scene: sceneState, state: st,
                             renderer: engine.renderer,
-                            camera: engine.camera,
+                            camera: exportCamera,
                             width: width, height: height)
                         frame = traced.frame
                         // Both counts, for the reason the CLI states:
@@ -6578,7 +6606,7 @@ struct CanvasWorkspace: View {
                     let composed = TransparentFigure.compose(
                         f, scene: sceneState, structure: s,
                         device: engine.renderer.device,
-                        renderer: engine.renderer, camera: engine.camera,
+                        renderer: engine.renderer, camera: exportCamera,
                         width: width, height: height,
                         clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                                  Double(g.b), 1),
@@ -6608,7 +6636,7 @@ struct CanvasWorkspace: View {
             // about where a measurement is.
             let placed = structure.map {
                 MeasurementLines.place(
-                    measurements, in: $0, camera: engine.camera,
+                    measurements, in: $0, camera: exportCamera,
                     aspect: Float(width) / Float(max(height, 1)))
             } ?? []
             let halfHeight = Double(engine.camera.distance)
@@ -6901,9 +6929,14 @@ struct CanvasWorkspace: View {
             script: script.joined(separator: "\n"),
             stamp: ScriptStamp(locale: .enGB, authoredWith: nil),
             application: "GAWP", created: Date())
+        // The shift that centres the figure under the chrome has no meaning
+        // in a file: see `exportCamera`, which is the same two lines in the
+        // view that owns an engine.
+        var camera = engine.camera
+        camera.viewportShift = .zero
         do {
             let layers = try VectorFigure.write(
-                state: state, camera: engine.camera,
+                state: state, camera: camera,
                 renderer: engine.renderer,
                 pixelWidth: pixelWidth, pixelHeight: pixelHeight,
                 widthMillimetres: Double(preset.widthMillimetres),
@@ -7395,10 +7428,12 @@ struct CanvasWorkspace: View {
                     .onAppear {
                         viewSize = geo.size
                         InteractionTest.overlayFrame = geo.frame(in: .global)
+                        ChromeInsets.apply()
                     }
                     .onChange(of: geo.size) { _, new in
                         viewSize = new
                         InteractionTest.overlayFrame = geo.frame(in: .global)
+                        ChromeInsets.apply()
                     }
             })
             // AN EMPTY VIEWPORT SAYS WHAT TO DO WITH IT.
@@ -7748,6 +7783,9 @@ struct CanvasWorkspace: View {
                             atomAt: { x, y in
                                 engine.renderer.pickLive(x: x, y: y) != nil
                             })
+                        InteractionTest.figureCentre = {
+                            engine.renderer.liveAtomCentroid()
+                        }
                     }
                 }
                 if let n = stressAtoms {
@@ -9126,6 +9164,61 @@ struct RamachandranOverlay: View {
 /// A number that has to agree with a layout it cannot see is a number that
 /// drifts the first time either side is edited. This measures the strip and
 /// hands the figure's furniture the real height.
+/// **WHAT THE CHROME COVERS, MEASURED WHERE IT IS DRAWN.**
+///
+/// The canvas is full-bleed, so the figure runs under the glass margin and
+/// the bottom strip. `Camera.viewportShift` needs to know how much of the
+/// viewport they hide, and the two numbers are measured in two different
+/// views from the one that applies them — the margin is docked by the shell,
+/// the strip floats over the bottom of the panel, and the arithmetic belongs
+/// where the viewport's own size is known.
+///
+/// A shared record rather than a chain of bindings, and deliberately the
+/// only one: each value is written by a `GeometryReader` on the view it
+/// describes, so neither can be a number somebody typed. 280 is what the
+/// margin happens to measure today.
+@MainActor
+enum ChromeInsets {
+    /// The docked margin on the right, 0 when it is hidden.
+    static var trailing: CGFloat = 0 { didSet { apply() } }
+    /// The floating strip along the bottom: the sequence panel, the readout
+    /// and the command bar.
+    static var bottom: CGFloat = 0 { didSet { apply() } }
+
+    /// **THE FIGURE SITS IN THE MIDDLE OF WHAT YOU CAN SEE.**
+    ///
+    /// Marc, 2026-11-26: *"structure rotation center not in the middle of
+    /// the canvas"*. The viewport is the whole window and the chrome covers
+    /// its right and its bottom, so a figure framed about the viewport's
+    /// centre sat about 140 px right of and 118 px below the middle of the
+    /// visible rectangle, and pivoted there.
+    ///
+    /// His ruling, asked on the day, was to keep the figure full-bleed under
+    /// the glass — `INTERFACE.md` §28, and the translucent panels sample
+    /// what is behind them — and to move the camera's centre line instead.
+    /// So the frustum shifts by half of what each inset hides. NDC is two
+    /// units across, so a ratio of the full width IS the shift.
+    ///
+    /// Rotation is unaffected by design: `target` stays on the molecule, so
+    /// an orbit still turns about the molecule rather than about a point
+    /// beside it. Only where the picture lands moves.
+    ///
+    /// Called by the property observers above and by the viewport when it
+    /// resizes, because all three of those change the answer and any one of
+    /// them alone would leave it stale — which is how the two rectangles got
+    /// out of step in the first place.
+    static func apply() {
+        guard let engine = CanvasWorkspace.Engine.current else { return }
+        let (pw, ph) = engine.host.drawableSize
+        guard pw > 1, ph > 1 else { return }
+        let scale = Double(NSScreen.main?.backingScaleFactor ?? 1)
+        let w = Double(pw) / max(scale, 0.001)
+        let h = Double(ph) / max(scale, 0.001)
+        engine.camera.viewportShift = SIMD2(Float(-trailing / w),
+                                            Float(bottom / h))
+    }
+}
+
 struct BottomStripHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
