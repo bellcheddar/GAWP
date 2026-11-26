@@ -111,12 +111,20 @@ are printed as they are applied, and its name and version go into the figure's
 provenance — two panels made six months apart under one name are not
 necessarily the same look.
 
-Two sheets ship with GAWP, and they are what the stylisation passes are for:
-`use the Ink style` is the pen idiom — cel-shaded cartoon, outlines,
-cross-hatching — and `use the Press style` is the press one, a flat colour
-under a 45° halftone screen. Both re-express the shading the renderer
-computed and neither can move an atom, which is a property of the form rather
-than a promise:
+Four sheets ship with GAWP, one per stylisation stage, because a stage with
+one style on it is an effect and four is an idiom:
+
+| | `use the … style` | the stage under it |
+|---|---|---|
+| **Ink** | the pen | lightness as line density (`with hatching`) |
+| **Press** | the press | lightness as dot area (`with halftone`) |
+| **Cut** | paper | lightness in bands (`with flat colour`) |
+| **Wash** | water | lightness softened (`with a wash`) |
+
+**All four re-express one quantity and none of them touches colour**, so a
+figure coloured by chain is still coloured by chain under any of them and its
+legend still means what it says. Neither can a sheet move an atom, which is a
+property of the form rather than a promise:
 
 A sheet may use `show`, `colour` and `label` only. **It changes how a figure
 looks and never what it shows**: a house style that quietly hid waters would

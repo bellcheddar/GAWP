@@ -15900,3 +15900,46 @@ decoration the shipped `Ink` style sheet is built on.
 the subset guard now in place would have failed on the day. 443 → 447
 transitions. The corpus list is a change to the next training round and not
 to the shipped model, which has seen neither word.
+
+## 2026-11-26 (last) — v1.1 item 5's machinery, finished
+
+Four stages, four sheets, and the fifth candidate refused by the item's own
+criterion rather than deferred.
+
+| stage | lightness becomes | sheet | measured |
+|---|---|---|---|
+| `with hatching` | line density | Ink | 28,549 inked on 1ubq |
+| `with halftone` | dot area | Press | 78,633 screened |
+| `with flat colour` | bands | Cut | 98,155 moved, 6 tones above 0.2% |
+| `with a wash` | softened | Wash | 107,371 softened |
+
+**None of them touches chromaticity**, which is what makes this a stage
+rather than a drawer of filters: a figure coloured by chain survives all
+four and its legend still means what it says. It is the reason each effect
+was picked over the one it beat, not a convention observed four times.
+
+**Brush direction is refused.** It is the one of the estimate's four that
+would move ink across the figure, which is the criterion hatching was chosen
+under in the first place.
+
+### What each one caught on its first run
+
+Three of the four failed their own rule before they passed it, and each was
+caught by looking at the figure rather than at the branch:
+
+- **Flat colour banded to zero.** Bands at `i / (levels - 1)` make the
+  darkest band black, so every shadow pixel lost the colour it was carrying.
+  A deep blue came back with a red/blue ratio of 0.0. Bands are centres now.
+- **The wash was a silent no-op.** `with a wash` arrives at the exporter as
+  `a wash`, so an equality test against `wash` is false: the statement
+  parsed, round-tripped, printed "not applied in v1" and changed nothing.
+- **Halftone's silhouette guard could not fail**, because the fixture's
+  background was white and the highlight rule refused it before the depth
+  rule was reached.
+
+### And the dead-binding gate, twice in two builds
+
+The release build for 1.36 printed what four incremental builds had hidden,
+exactly as 1.35's had: the PDB reader's dead Latin-1 fallback and an unused
+binding in `DerivedAnnotations`. That is now a property of the gate rather
+than an incident — **it reports a build late**, by its own stated limit.
