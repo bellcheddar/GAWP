@@ -1890,6 +1890,11 @@ struct ShellView: View {
            let parsed = try? Canon.parse(site) {
             _ = scene.apply(parsed)
             _ = script.append(parsed)
+            // **A SECOND PATH THAT WRITES A LINE.** The command bar goes
+            // through `submit`; the ribbon applies and appends here. The
+            // harness has to see both or it reports that a click wrote
+            // nothing when it wrote the wrong thing.
+            InteractionTest.statements.append(parsed.render())
             contents.scriptStatementCount = scene.scene.statementCount
             // The annotation's own evidence, under the line the click
             // wrote. Without it the margin says a selection happened and
@@ -1905,6 +1910,7 @@ struct ShellView: View {
               let parsed = try? Canon.parse(line) else { return }
         _ = scene.apply(parsed)
         _ = script.append(parsed)
+        InteractionTest.statements.append(parsed.render())
         contents.scriptStatementCount = scene.scene.statementCount
     }
 
@@ -3999,6 +4005,16 @@ struct ShellView: View {
             actBegan = cards.count
         }
         utterance = statement
+        // **WHAT THE APP ACTUALLY DID, for the interaction harness.**
+        //
+        // A click on a sequence cell or a site marker is only correct if the
+        // line it writes names the thing under the pointer, and no check
+        // could read that from outside: `--printscript` prints the script
+        // after the fact and a screenshot cannot see a sentence. One append
+        // on the single funnel every statement passes through gives the
+        // harness the one fact it needs, and costs a string in a build that
+        // is not running it.
+        InteractionTest.statements.append(statement)
         compile()
         run()
     }
@@ -7973,6 +7989,22 @@ struct RibbonView: View {
     /// Through `SequenceRowGeometry`, which is also what draws the cells, the
     /// glyphs and the ruler. Four copies of this mapping is how clicking
     /// residue 50 came to select residue 81.
+    /// **ONE ROW, NAMED, FOR THE HARNESS TO AIM AT.**
+    ///
+    /// Every track row has the same width and a different y, and the first
+    /// version of this recorded whichever row drew last — the chain
+    /// overview, which shows the WHOLE chain where the tracks show a window
+    /// onto it. So the harness clicked a row that maps x to a different
+    /// residue and reported the tracks as displaced by the ratio between
+    /// the two mappings. The ruler is the row a user clicks to pick a
+    /// residue, so it is the row the check aims at.
+    private func recordForHarness(_ track: RibbonTrack,
+                                  _ geo: GeometryProxy) {
+        guard track == tracks.first else { return }
+        InteractionTest.sequenceRow = geo.frame(in: .global)
+        InteractionTest.sequenceShown = shown
+    }
+
     private func column(at point: CGPoint, width: CGFloat) -> Int? {
         SequenceRowGeometry.column(atX: point.x, shown: shown,
                               columns: ribbon.columns.count, width: width)
@@ -8216,6 +8248,45 @@ struct RibbonView: View {
                              hovered: hovered, selected: selected,
                              outlined: outlined, window: window)
                         .contentShape(Rectangle())
+                        // **MEASURED ON THE ROW, WHICH IS WHAT THE GESTURE
+                        // REPORTS AGAINST.**
+                        //
+                        // `rowWidth` was measured on the whole panel: the
+                        // `VStack` with `.padding(gridUnit)` and the leading
+                        // label column inside it. A `DragGesture` reports
+                        // `v.location` in the coordinate space of the view
+                        // it is attached to, which is this row — narrower
+                        // than the panel by the label column and the
+                        // padding, 560 pt against 664 at the default window.
+                        //
+                        // So `column(atX:)` divided a row-local x by a panel
+                        // width and every click landed short, by more the
+                        // further right it was: clicking the cell for
+                        // residue 10 selected 9, residue 30 selected 26,
+                        // residue 70 selected 60. Marc: "ruler clicks are
+                        // still displaced". It is the same class of mistake
+                        // as the viewport's two rectangles, one level down.
+                        .background(GeometryReader { geo in
+                            Color.clear
+                                .onAppear {
+                                    rowWidth = geo.size.width
+                                    recordForHarness(track, geo)
+                                }
+                                .onChange(of: geo.size.width) { _, w in
+                                    rowWidth = w
+                                    recordForHarness(track, geo)
+                                }
+                                // **AND WHEN THE WINDOW MOVES.** The panel
+                                // shows a window onto the chain and settles
+                                // on it after layout: 0...75 at launch and
+                                // 6...69 a moment later. A harness that
+                                // recorded the window once aimed its clicks
+                                // with the wrong one and reported the app as
+                                // displaced when it was the aim that was.
+                                .onChange(of: shown) { _, _ in
+                                    recordForHarness(track, geo)
+                                }
+                        })
                         .gesture(
                             DragGesture(minimumDistance: 0)
                                 .onChanged { v in
@@ -8240,6 +8311,10 @@ struct RibbonView: View {
                                     guard let c = column(at: v.location,
                                                          width: rowWidth)
                                     else { return }
+                                    InteractionTest.lastRowClick =
+                                        (v.location.x, rowWidth, c,
+                                         ribbon.columns.count)
+                                    InteractionTest.lastShown = shown
                                     guard let start = dragStart, start != c
                                     else {
                                         onGesture(.click(c))
@@ -8266,12 +8341,6 @@ struct RibbonView: View {
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(swiftUIColour(theme.chromeGround))
-        .background {
-            GeometryReader { geo in
-                Color.clear.onAppear { rowWidth = geo.size.width }
-                    .onChange(of: geo.size.width) { _, w in rowWidth = w }
-            }
-        }
     }
 }
 

@@ -266,6 +266,7 @@ enum InteractionTest {
         results.append(centreBelongsToTheViewport(window: window))
         results.append(await dragRotatesTheCamera(window: window,
                                                   camera: camera))
+        results.append(await sequenceClickSelectsItsOwnResidue(window: window))
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
         }
@@ -324,4 +325,100 @@ extension InteractionTest {
     /// `viewSize` so the harness reads the value the app itself uses rather
     /// than a second opinion about it.
     @MainActor static var overlayFrame: CGRect = .zero
+}
+
+extension InteractionTest {
+    /// The sequence TRACK ROW's rectangle in window coordinates, recorded by
+    /// the same `GeometryReader` that feeds `rowWidth`, so the harness aims
+    /// at the row the gesture measures itself against.
+    @MainActor static var sequenceRow: CGRect = .zero
+    /// The residue window those columns are showing.
+    @MainActor static var sequenceShown: ClosedRange<Int> = 0...0
+    /// Every statement the app has run, in order, appended by `submit`.
+    @MainActor static var statements: [String] = []
+}
+
+extension InteractionTest {
+
+    /// **CLICKING A RESIDUE'S CELL MUST SELECT THAT RESIDUE.**
+    ///
+    /// Marc, 2026-11-26: *"ruler clicks are still displaced"*. They were:
+    /// the gesture reported an x local to the row and `column(atX:)` divided
+    /// it by the width of the padded panel around it, so the error grew with
+    /// x — cell 10 selected residue 9, cell 30 selected 26, cell 70 selected
+    /// 60.
+    ///
+    /// **THE CHECK IS NOT "DOES IT SELECT SOMETHING", because the broken
+    /// version did.** It clicks four cells spread across the row and
+    /// requires each one to name its own residue. A scale error fails on the
+    /// second click and a constant offset fails on the first, which are the
+    /// two ways this can be wrong.
+    ///
+    /// 1UBQ's author numbering is 1 to 76 with no gaps, so column `c`
+    /// (0-based) is residue `c + 1`. That is a fact about the fixture the
+    /// harness opens, and it is the reason this check names a fixture at
+    /// all rather than asking the app what it thinks is under the pointer —
+    /// which is the circular version of this test.
+    static func sequenceClickSelectsItsOwnResidue(window: NSWindow)
+        async -> Result {
+        let name = "a sequence cell selects its own residue"
+        let row = sequenceRow
+        let shown = sequenceShown
+        guard row != .zero, shown.count > 1 else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: no sequence row reported its geometry, "
+                    + "so there was nothing to click. This says nothing "
+                    + "about the app.")
+        }
+        guard let view = window.contentView else {
+            return Result(name: name, passed: false, note: "no content view")
+        }
+        let height = view.bounds.height
+        var wrong: [String] = []
+        for column in [10, 30, 50, 70] where shown.contains(column) {
+            let step = row.width / CGFloat(shown.count)
+            let x = row.minX
+                + (CGFloat(column - shown.lowerBound) + 0.5) * step
+            // The row's rectangle is top-left origin; a posted event's
+            // location is bottom-left.
+            let p = CGPoint(x: x, y: height - row.midY)
+            statements.removeAll()
+            post(.leftMouseDown, at: p, in: window)
+            await settle(0.08)
+            post(.leftMouseUp, at: p, in: window)
+            await settle(0.35)
+            let want = "residue \(column + 1) "
+            let said = statements.last(where: { $0.hasPrefix("select") })
+            if said?.contains(want) != true {
+                wrong.append(String(
+                    format: "cell %d (posted x %.0f, row said x %.0f / %.0f "
+                        + "→ column %d of %d, window %d..%d) → ",
+                    column + 1, x, lastRowClick.x, lastRowClick.width,
+                    lastRowClick.column, lastRowClick.columns,
+                    lastShown.lowerBound, lastShown.upperBound)
+                    + (said ?? "nothing"))
+            }
+        }
+        return Result(
+            name: name, passed: wrong.isEmpty,
+            note: wrong.isEmpty
+                ? "cells 11, 31, 51 and 71 each selected their own residue"
+                : String(format: "DISPLACED: row %.0fx%.0f at (%.0f, %.0f), "
+                         + "showing %d..%d — ",
+                         row.width, row.height, row.minX, row.minY,
+                         shown.lowerBound, shown.upperBound)
+                    + wrong.joined(separator: "; "))
+    }
+}
+
+extension InteractionTest {
+    /// The x the row's own gesture reported, and the width it divided by.
+    @MainActor static var lastRowClick:
+        (x: CGFloat, width: CGFloat, column: Int, columns: Int) = (0, 0, 0, 0)
+}
+
+extension InteractionTest {
+    /// The window the row used when it mapped the click.
+    @MainActor static var lastShown: ClosedRange<Int> = 0...0
 }
