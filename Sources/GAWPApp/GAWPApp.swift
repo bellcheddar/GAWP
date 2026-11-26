@@ -1070,12 +1070,21 @@ struct ShellView: View {
             // is always the generic "Applied" echo, which masked the
             // informative card behind it: `compute the solvent accessible
             // surface` reported "Applied" and the area went unseen.
+            // **AND A PROBLEM IS THE APP SPEAKING TOO.** This read `.note`
+            // alone, so a statement answered with `No style sheet called
+            // Nonexistent.` -- an `.error` card, shown at the top of the
+            // line, dismissible -- was reported `silent` and counted in the
+            // closing "changed nothing and said nothing" tally, which is the
+            // suspect class this harness exists to narrow. Ten call sites
+            // moved from `note` to `problem` on 2026-11-26 and every one of
+            // them would have started reading as a silent failure here.
             let said = cards.count > cardsBefore
                 ? cards[cardsBefore...].compactMap { card -> String? in
-                      if case .note(let t) = card.body, t != "Applied" {
-                          return t
+                      switch card.body {
+                      case .note(let t): return t == "Applied" ? nil : t
+                      case .error(let t): return t
+                      case .refusal, .question, .effects: return nil
                       }
-                      return nil
                   }.joined(separator: " / ")
                 : ""
             // **AND THE ECHO'S PROBLEM**, which is a THIRD way the app
@@ -1167,12 +1176,31 @@ struct ShellView: View {
             // built here and never printed, which is how the gap stayed
             // invisible: the compiler's "never used" warning was the only
             // thing reporting it, in a build that prints dozens.
+            // **AND WHAT THE ONE LINE NOW SAYS, which is the only one of
+            // these a user can actually read.**
+            //
+            // `said` is assembled from CARDS, which is the app's record of
+            // what it decided to say. Between 2026-11-25 and 2026-11-26 the
+            // record and the screen were different things: the status
+            // overlay that drew `.note` cards was deleted and `ResultCard`
+            // was left composed by nothing, so a note was recorded, reported
+            // here as `said`, and shown nowhere. A harness that reads the
+            // record and calls it speech cannot see that.
+            //
+            // So the line is printed beside it. The two disagreeing is the
+            // signal: a statement the app records as having said something
+            // while the line says nothing is a message with no surface.
+            let onScreen = overlayLine.map {
+                "\($0.level) · \($0.subject)"
+                + ($0.detail.isEmpty ? "" : " · \($0.detail)")
+            } ?? "(the line says nothing)"
             let explanation = [said, refused,
                                affectedNothing ? "AFFECTED NO ATOMS" : ""]
                 .filter { !$0.isEmpty }.joined(separator: " / ")
             if !explanation.isEmpty {
                 print("           \(explanation.prefix(100))")
             }
+            print("           line: \(onScreen.prefix(100))")
             if outcome == .silent { inert.append(line) }
         }
         print("script    \(inert.count) statement(s) changed nothing and said nothing")
@@ -1919,6 +1947,52 @@ struct ShellView: View {
     /// because reading the line is done with the pointer.
     @State private var problemDismissed = false
 
+    /// **WHAT THE APP LAST SAID THAT WAS NOT A PROBLEM**, and nil once an
+    /// act has moved past it.
+    ///
+    /// `note(…)` writes a card, and from 2026-11-25 to 2026-11-26 nothing
+    /// drew a `.note` card: the status overlay that drew them was deleted
+    /// and `ResultCard` was left composed by nothing. Forty-odd messages
+    /// went into the record and onto no screen -- the fetch receipt, every
+    /// import summary, every "changed nothing" explanation, and the reason
+    /// behind a line that did not parse, which is the likeliest refusal a
+    /// user meets. Build 1.35 (35) shipped that way.
+    ///
+    /// It is a RESULT on the line, not a problem: `problem(…)` is for the
+    /// state where what the reader believes about the scene is wrong, and
+    /// the refusals that qualify are routed there instead. The rest are
+    /// answers, and §6 calls an answer a result.
+    ///
+    /// **AND IT CLEARS, WHICH THE MEASUREMENT RESULT DID NOT.**
+    /// `OverlayLine` documents the result as holding "until the next act"
+    /// and the app had no clearing at all: `measurements.last` is permanent
+    /// state, so one measurement pinned the line to its number for the rest
+    /// of the session and a selection made afterwards could never reach it,
+    /// the result level outranking selection. `OverlayLine.clears(_:)` says
+    /// what an act is; `submit` is where the app consults it.
+    @State private var liveAnswer: OverlayLine.Answered?
+
+    /// **WHERE THE CURRENT ACT STARTS IN `cards`.**
+    ///
+    /// `OverlayLine`'s own documentation: a problem "lasts one act, so it
+    /// cannot become a banner". It became a banner. `liveProblem` scanned
+    /// the WHOLE record in reverse, and `cards` is append-only, so one
+    /// refusal pinned the line to `Not run · make it pretty` for the rest of
+    /// the session: every selection, every hover and every structure line
+    /// after it was outranked by a complaint about a statement the user had
+    /// already moved on from. Only the Dismiss button cleared it.
+    ///
+    /// `submit` did the opposite of clearing it, and read as though it were
+    /// clearing: `if OverlayLine.clears(.statement) { problemDismissed =
+    /// false }` RE-ARMS a dismissed problem rather than retiring a live one.
+    ///
+    /// So an act records where it began, and the line considers only what
+    /// this act said. Verified with `--script`, which prints the line beside
+    /// the record: before, a refusal on line 4 was still on the line after
+    /// line 5 applied; after, line 5's selection reaches it.
+    @State private var actBegan = 0
+
+
     /// **WHAT THE POINTER IS OVER**, from any surface that tracks one.
     ///
     /// Marc chose, on 2026-11-25, that pointing beats the selection: the
@@ -2096,8 +2170,7 @@ struct ShellView: View {
                             Divider().frame(height:
                                 CGFloat(IconMetrics.gridUnit) * 3)
                                 .opacity(0.4)
-                            CommandBar(utterance: $utterance, cards: cards,
-                                       pending: pending,
+                            CommandBar(utterance: $utterance,
                                        workspace: workspace, theme: theme,
                                        focused: $commandFocused,
                                        onCompile: submitLine)
@@ -2919,15 +2992,42 @@ struct ShellView: View {
     /// is dismissible. It is the only state in which what the reader
     /// believes about the scene is wrong, which is why it outranks
     /// everything including an armed tool.
+    /// **WHICH OF THE TWO, DECIDED BY WHETHER THE STATEMENT RAN.**
+    ///
+    /// A problem is "the only state in which what the reader believes about
+    /// the scene is wrong", which is what earns it the top of the ladder and
+    /// a dismiss control. So: a statement that DID NOT RUN is a problem —
+    /// a refusal, a style sheet that does not exist, a map that is not
+    /// loaded, the reason a line did not parse. A statement that ran and did
+    /// nothing is an ANSWER: `colour the mutant by chain` set a colour map
+    /// and painted no atoms, and the sentence saying so is the reply to
+    /// "what did that do?", not a warning.
+    ///
+    /// Ten call sites moved from `note` to here on 2026-11-26 under that
+    /// rule. They had been silent since the status overlay was deleted, so
+    /// the choice between the two channels had not mattered for a while.
     private func problem(_ line: String) {
+        // **ONCE PER SENTENCE.** `use the Nonexistent style` is refused by
+        // two guards — the one that records nothing and the one that applies
+        // nothing — so the same sentence arrived twice for one statement.
+        // The line showed the newest and looked right; `--script` printed it
+        // twice, which is how it was seen. The margin's recorder has
+        // de-duplicated for the same reason since it was built: the scene
+        // applies more than once per statement.
+        if case .error(let last)? = cards.last?.body, last == line { return }
         cards.append(CommandLayer.Card(
             title: "Not run", body: .error(line), chips: []))
     }
 
+    /// The card is the RECORD; `liveAnswer` is the SURFACE. Both, because
+    /// the record is what `--script` reads and the surface is what a user
+    /// reads, and the whole defect this repairs was the two having silently
+    /// become different things.
     private func note(_ line: String) {
         cards.append(CommandLayer.Card(
             title: "Data", body: .note(line),
             chips: [CommandLayer.Chip(source: .computed, detail: "network")]))
+        liveAnswer = .said(line)
     }
 
     private func adopt(_ structure: Structure, named name: String) {
@@ -3012,10 +3112,10 @@ struct ShellView: View {
     private var liveProblem: String? {
         guard !problemDismissed else { return nil }
 
-        // The most recent card that says something did not happen. A
-        // receipt and a renderer note are not problems, and `Applied` is
-        // the commonest card there is.
-        for card in cards.reversed() {
+        // The most recent card OF THIS ACT that says something did not
+        // happen. A receipt and a renderer note are not problems, and
+        // `Applied` is the commonest card there is.
+        for card in cards[min(actBegan, cards.count)...].reversed() {
             switch card.body {
             case .error(let t), .refusal(let t), .question(let t):
                 return t
@@ -3043,15 +3143,13 @@ struct ShellView: View {
             // than dropping them: a count without its cutoffs is the
             // fourth unattributed opinion that decision objects to.
             pointer: pointed,
-            result: measurements.last.map { m in
-                let record = m.frozenRecord
-                let cut = record.range(of: " · ")
-                return .init(
-                    value: cut.map { String(record[..<$0.lowerBound]) }
-                        ?? record,
-                    criteria: cut.map { String(record[$0.upperBound...]) }
-                        ?? "")
-            },
+            // **THE LAST ANSWER, WHICH CLEARS.** This read
+            // `measurements.last`, which is permanent state: one measurement
+            // and the line showed that number for the rest of the session,
+            // outranking every selection made afterwards. `liveAnswer` holds
+            // the same split -- the value large, its criteria beside it, as
+            // §3 decision ② requires -- and is nil once an act moves past it.
+            result: liveAnswer,
             // **THE SHOWN SCENE, NOT THE LIVE ONE**, so a snapshot of a
             // script that selects something shows the verbs beside what it
             // selected. The live scene always wins; this is invisible in
@@ -3865,7 +3963,16 @@ struct ShellView: View {
         // A statement is an act, and an act clears the problem on the line.
         // `OverlayLine.clears(_:)` is where what counts as an act is
         // decided, so two views cannot disagree about it.
-        if OverlayLine.clears(.statement) { problemDismissed = false }
+        if OverlayLine.clears(.statement) {
+            problemDismissed = false
+            // BOTH BELONG TO THE ACT THAT RAISED THEM, and this is that
+            // act's beginning. The answer is cleared outright; the problem
+            // is retired by `liveProblem` reading only from here on, which
+            // keeps the record whole — `cards` is what `--script` compares
+            // across the two binaries.
+            liveAnswer = nil
+            actBegan = cards.count
+        }
         utterance = statement
         compile()
         run()
@@ -3978,7 +4085,7 @@ struct ShellView: View {
                       (try? Canon.parse(l))?.verb.rawValue
                   })) != nil
             else {
-                note("No style sheet called \(wanted).")
+                problem("No style sheet called \(wanted).")
                 continue
             }
             for statement in sheet.statements {
@@ -4028,6 +4135,13 @@ struct ShellView: View {
                 continue
             }
             measurements.append(result)
+            // THE SAME SLOT, so the newest answer wins rather than the
+            // newest MEASUREMENT winning forever over everything else.
+            let record = result.frozenRecord
+            let cut = record.range(of: " · ")
+            liveAnswer = .init(
+                value: cut.map { String(record[..<$0.lowerBound]) } ?? record,
+                criteria: cut.map { String(record[$0.upperBound...]) } ?? "")
         }
         contents.tableRowCount = measurements.count
     }
@@ -4119,7 +4233,7 @@ struct ShellView: View {
         let wanted = scene.scene.mapSharpenB
         guard wanted != mapSharpenB, let url = mapURL else { return }
         guard url.pathExtension.lowercased() == "mtz" else {
-            note("`sharpen` needs structure factors. "
+            problem("`sharpen` needs structure factors. "
                  + "\(url.lastPathComponent) is a map, not reflections, so "
                  + "there is nothing to transform again.")
             mapSharpenB = wanted
@@ -4302,7 +4416,7 @@ struct ShellView: View {
                 (try? Canon.parse($0))?.verb == .annotate
             }
             for line in asked {
-                note("`\(line)` could not be recorded: no structure is loaded")
+                problem("`\(line)` could not be recorded: no structure is loaded")
             }
             return
         }
@@ -4334,7 +4448,7 @@ struct ShellView: View {
             // have recorded something, and an empty assertion that says
             // nothing is the one case where silence actively misleads.
             if frozen.annotation.residues.isEmpty {
-                note("`\(name)` resolved to no residues — nothing was recorded")
+                problem("`\(name)` resolved to no residues — nothing was recorded")
                 continue
             }
             assertions.append(frozen.annotation)
@@ -4560,10 +4674,14 @@ struct ShellView: View {
         // Noted rather than printed, because a card is the surface the app
         // uses for everything it has to say — and `note` is what the script
         // report reads, so both surfaces gain the sentence at once.
-        if case .notUnderstood(let text) = echo.problem,
-           let why = EchoView.reason(for: text) {
-            note(why)
-        }
+        //
+        // **IT IS RAISED AFTER THE RUN, NOT HERE.** `CommandLayer.run` turns
+        // `.notUnderstood` into its own card carrying THE UTTERANCE, and the
+        // line shows the most recent problem of the act — so a reason raised
+        // here was immediately outranked by a card that repeats the words the
+        // echo is already showing. `make it pretty` read `Not run · make it
+        // pretty` with the sentence that explains why sitting one card
+        // earlier in the record. See `raiseParseReason`, called below.
 
         // A `load` statement is the ONE command that brings data in, and it
         // goes through here because §1's invariant allows no other route: the
@@ -4643,7 +4761,7 @@ struct ShellView: View {
         for line in echo.lines {
             guard let st = try? Canon.parse(line) else { continue }
             if let why = UnknownClause.refusal(for: st) {
-                note("`\(st.render())` REFUSED: \(why)")
+                problem("`\(st.render())` REFUSED: \(why)")
                 return
             }
             // **AN ALIGN NAMING A STRUCTURE NOBODY LOADED IS NOT RECORDED.**
@@ -4670,7 +4788,7 @@ struct ShellView: View {
                     .compactMap { $0 }
                 if let missing = names.first(where: {
                     structures.structure($0) == nil }) {
-                    note("`\(st.render())` REFUSED: `\(missing)` was never "
+                    problem("`\(st.render())` REFUSED: `\(missing)` was never "
                          + "loaded, so there is nothing to \(st.verb.canonical). "
                          + "Loaded: \(structures.names.sorted().joined(separator: ", ")).")
                     return
@@ -4721,7 +4839,7 @@ struct ShellView: View {
                    path.contains("/") || path.contains(".") {
                     let readable = StructureFile.readableExtensions
                         .map { "." + $0 }.joined(separator: ", ")
-                    note("`\(st.render())` REFUSED: GAWP does not read "
+                    problem("`\(st.render())` REFUSED: GAWP does not read "
                          + ".\(ext). It reads \(readable), maps as .ccp4, "
                          + ".mrc and .mtz, scripts as .gawp, .pml and .cxc, "
                          + "and trajectories as .dcd.")
@@ -4729,7 +4847,7 @@ struct ShellView: View {
                 }
             }
             if st.verb == .sharpen, volumeMap == nil {
-                note("`\(st.render())` NOT APPLIED — no map is loaded. "
+                problem("`\(st.render())` NOT APPLIED — no map is loaded. "
                      + "`load refine.mtz as the map` first "
                      + "(SYMMETRY_MAPS.md §2.1).")
                 return
@@ -4744,7 +4862,7 @@ struct ShellView: View {
                     })) != nil ? sh : nil
                 }
                 if usable == nil {
-                    note("No style sheet called \(wanted).")
+                    problem("No style sheet called \(wanted).")
                     return
                 }
             }
@@ -4754,6 +4872,12 @@ struct ShellView: View {
         // SAID FOR EVERY LINE THAT RAN, per criterion 1.4.
         for line in echo.lines { explainEmptyResult(line) }
         cards.append(card)
+        // AFTER THE CARD, so the explanation is the newest problem of this
+        // act rather than the utterance. See the note at the top of `run`.
+        if case .notUnderstood(let text) = echo.problem,
+           let why = EchoView.reason(for: text) {
+            problem(why)
+        }
         // The workspace holds the same statements as cards, which is what §3's
         // panel renders. Parsed from the echo's own canonical lines, so the
         // panel cannot show something the command layer did not run.
@@ -4919,8 +5043,19 @@ struct CompletionList: View {
 
 struct CommandBar: View {
     @Binding var utterance: String
-    let cards: [CommandLayer.Card]
-    let pending: CommandLayer.Echo?
+    // `cards` AND `pending` WERE HERE TOO, and are the same defect as the
+    // three closures below in a form the closure guard could not see: a
+    // stored `let` accepted by the view and read nowhere in its body.
+    //
+    // `cards` survived the cards moving out to `StatusOverlay` and then the
+    // overlay's deletion; `pending` survived the echo moving into the tray
+    // on 2026-11-25, where `EchoView` draws it directly above this field.
+    // Both were still being passed by the call site, which is what makes
+    // this shape worth a guard rather than a tidy-up: the caller reads as
+    // though the field shows the compiled echo, and it does not.
+    //
+    // Found by `WiringTests.noDeadData` on the run that added it — `cards`
+    // was the one I wrote it for and `pending` came back with it.
     let workspace: Workspace
     let theme: Theme
     @FocusState.Binding var focused: Bool
@@ -5075,90 +5210,30 @@ struct EchoView: View {
     }
 }
 
-/// §6: "results are inspectable cards … never chat prose. Every factual claim
-/// carries a provenance chip."
-struct ResultCard: View {
-    let card: CommandLayer.Card
-    let theme: Theme
+// **`ResultCard` WAS HERE**, §6's "results are inspectable cards … never
+// chat prose. Every factual claim carries a provenance chip."
+//
+// It drew a `CommandLayer.Card`: the title, the body's four cases, and the
+// provenance chips. Its own comment records the last time it was caught
+// dropping something -- the body cases were built and never drawn, found by
+// taking a screenshot for the App Store and looking at the lower third of
+// the window.
+//
+// It was drawn inside `StatusOverlay`, which Marc deleted on 2026-11-25, and
+// was left behind composed by nothing. So §6's rule was being asserted by
+// `AppSurfaceTests.resultsAreCards` against a view no user could reach, in
+// the same breath as `GlassSurfaceTests` asserting that nothing constructed
+// it -- one test requiring the declaration to exist and another requiring it
+// never to be used. Deleted here on 2026-11-26 with the rest of that pattern.
+//
+// **WHERE §6's RULE LIVES NOW.** A result is the one line's `result` level:
+// the value large with its criteria beside it, which is decision ②'s "the
+// criteria are part of the result, not a tooltip". A frozen record keeps its
+// mark there and nothing else wears it. The authored-with chip is drawn by
+// `EchoView` on the echo it belongs to. None of it is prose and none of it
+// is a panel.
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-            Text(card.title)
-                .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                              weight: .semibold))
-                .foregroundStyle(swiftUIColour(theme.text))
-            // THE BODY WAS BUILT AND NEVER DRAWN.
-            //
-            // `CommandLayer.Card` carries four body cases, every one of them
-            // constructed somewhere and NONE of them rendered: this view read
-            // `title` and `chips` and nothing else. So every applied command
-            // showed a card saying "Applied · computed · 1 statement(s)" with
-            // a blank space under it, a refusal said "Not understood" without
-            // saying what, and an error card carried its message to a view
-            // that threw it away.
-            //
-            // Found by taking a screenshot of the running app for the App
-            // Store and looking at it: the lower third of the first window a
-            // new user sees was three content-free cards. No test caught it
-            // because the data was correct at every layer, right up to the
-            // one that drops it.
-            cardBody
-            if !card.chips.isEmpty {
-                HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-                    ForEach(Array(card.chips.enumerated()), id: \.offset) { _, c in
-                        ChipView(chip: c, theme: theme)
-                    }
-                }
-            }
-        }
-        .padding(CGFloat(IconMetrics.gridUnit))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassSurface(theme)
-    }
 
-    @ViewBuilder
-    private var cardBody: some View {
-        switch card.body {
-        case .effects(let effects):
-            // THE CANONICAL LINE, which is the one that ran. `SceneEffect`
-            // carries it rather than letting a view reconstruct it from the
-            // verb, so what is shown here cannot drift from what was applied.
-            VStack(alignment: .leading,
-                   spacing: CGFloat(IconMetrics.gridUnit / 4)) {
-                ForEach(Array(effects.enumerated()), id: \.offset) { _, fx in
-                    HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-                        Text(fx.line)
-                            .font(.system(
-                                size: CGFloat(TypeScale.size(.caption)),
-                                design: .monospaced))
-                            .foregroundStyle(swiftUIColour(theme.text))
-                        if let atoms = fx.atomsAffected {
-                            Text("\(atoms) atoms")
-                                .font(.system(
-                                    size: CGFloat(TypeScale.size(.caption))))
-                                .foregroundStyle(
-                                    swiftUIColour(theme.secondaryText))
-                        }
-                    }
-                }
-            }
-        case .question(let text), .refusal(let text), .error(let text),
-             .note(let text):
-            // ALL THREE READ THE SAME WAY ON PURPOSE. A question, a refusal
-            // and an error differ in their title, and what the reader needs
-            // under it is identical: the sentence. Styling them apart would
-            // be decoration over a distinction the title already makes.
-            Text(text)
-                .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                .foregroundStyle(swiftUIColour(theme.text))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-/// A provenance chip. `GRAMMAR.md` §2: every factual claim says where it came
-/// from — computed here, read from the file, named by the user, or authored by
-/// a model and not yet executed.
 struct ChipView: View {
     let chip: CommandLayer.Chip
     let theme: Theme

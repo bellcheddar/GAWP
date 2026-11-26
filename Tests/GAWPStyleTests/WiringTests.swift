@@ -93,6 +93,41 @@ struct WiringTests {
                 "these views accept a closure and never call or forward it, so the control looks finished from both ends and does nothing: \(dead)")
     }
 
+    /// **AND THE SAME DEFECT IN A FORM THE CHECK ABOVE CANNOT SEE.**
+    ///
+    /// `CommandBar` took `let cards: [CommandLayer.Card]` and read it
+    /// nowhere. The closure check could not catch it — no `->` in the type —
+    /// and the compiler cannot, because a stored property is legitimately
+    /// allowed to be unused. So the caller passed every card the app had to
+    /// say, the view rendered, and the cards went nowhere. That is the same
+    /// shape as the three dead callbacks this suite was written for.
+    ///
+    /// Bindings and `@State` are excluded: they are read through `$name` and
+    /// by SwiftUI itself, and a binding written and never read is the other
+    /// test's business.
+    @Test("no view accepts data it never reads")
+    func noDeadData() throws {
+        let src = try Self.app()
+        var dead: [String] = []
+        for (name, body) in Self.structs(src) {
+            let lines = body.components(separatedBy: "\n")
+            for line in lines {
+                let t = line.trimmingCharacters(in: .whitespaces)
+                guard t.hasPrefix("let "), t.contains(":"),
+                      !t.contains("->"), !t.contains("@") else { continue }
+                guard let prop = t.dropFirst(4).components(separatedBy: ":")
+                        .first?.trimmingCharacters(in: .whitespaces),
+                      !prop.isEmpty, !prop.contains(" ") else { continue }
+                let uses = lines.filter {
+                    $0.contains(prop) && $0.trimmingCharacters(in: .whitespaces) != t
+                }.count
+                if uses == 0 { dead.append("\(name).\(prop)") }
+            }
+        }
+        #expect(dead.isEmpty,
+                "these views accept data and never read it, so the caller believes it is shown and it is not: \(dead)")
+    }
+
     /// **The companion check: a closure that is only ever called with a
     /// constant.** Not an error, but worth seeing — it usually means a
     /// parameter that wants to be a value.

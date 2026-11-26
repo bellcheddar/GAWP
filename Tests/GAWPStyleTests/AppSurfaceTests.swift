@@ -378,15 +378,69 @@ struct CommandLayerSurfaceTests {
 
     /// §6: "Results are inspectable cards … **never chat prose**. Every factual
     /// claim carries a provenance chip."
-    @Test("results are cards with provenance chips, not prose")
-    func resultsAreCards() throws {
+    ///
+    /// **THIS READ `struct ResultCard` AND PASSED FOR A VIEW NOBODY COULD
+    /// REACH.** The card was drawn inside `StatusOverlay`, deleted on
+    /// 2026-11-25, and left composed by nothing — while `GlassSurfaceTests`
+    /// asserted in the same suite run that nothing constructed it. One test
+    /// requiring a declaration to exist and another requiring it never to be
+    /// used is a rule guarding its own corpse.
+    ///
+    /// The rule is asserted against the surfaces a user reaches: an answer
+    /// is the line's result level, with its criteria beside the value rather
+    /// than in a tooltip (§3 decision ②), and the provenance chip is drawn
+    /// on the echo that carries an authored statement.
+    @Test("results are answers with their criteria, not prose")
+    func resultsAreAnswers() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("struct ResultCard"))
-        #expect(src.contains("struct ChipView"))
-        #expect(src.contains("card.chips"),
-                "result cards do not render their chips")
+        #expect(src.contains("struct ChipView"),
+                "nothing draws a provenance chip at all")
         #expect(src.contains("chip.source"),
                 "a chip does not say where its claim came from")
+        #expect(src.contains("ChipView(chip: .init(source: .authored"),
+                "an authored statement no longer carries its model's chip")
+        // THE ANSWER REACHES THE LINE, and does so through the slot that
+        // clears: `measurements.last` is permanent state and pinned the
+        // line to one number for the session.
+        #expect(src.contains("result: liveAnswer"),
+                "the line's answer is read from somewhere else")
+        #expect(!src.contains("result: measurements.last.map"),
+                "the line is back on permanent state, so one measurement outranks every selection made after it")
+        #expect(src.contains("liveAnswer = nil"),
+                "nothing clears the answer, which `OverlayLine` says holds only until the next act")
+    }
+
+    /// **A PROBLEM LASTS ONE ACT, WHICH IS WHAT KEEPS IT FROM BEING A
+    /// BANNER.**
+    ///
+    /// `OverlayLine`'s own documentation says so, and the app did the
+    /// opposite: `liveProblem` scanned the whole of `cards`, which is
+    /// append-only, so one refusal held the top of the ladder for the rest
+    /// of the session. Every selection, hover and structure line after it
+    /// was outranked by a complaint about a statement the user had moved on
+    /// from, and only the Dismiss button cleared it.
+    ///
+    /// Worse, the line that looks like the clearing is the re-arming:
+    /// `if OverlayLine.clears(.statement) { problemDismissed = false }`
+    /// makes a DISMISSED problem visible again. The act's own boundary is
+    /// what retires it.
+    ///
+    /// Seen with `--script`, which prints the line beside the record: a
+    /// refusal on line 4 was still on the line after line 5 applied.
+    @Test("a problem belongs to the act that raised it")
+    func aProblemIsNotABanner() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("for card in cards[min(actBegan, cards.count)...].reversed()"),
+                "the line's problem is read from the whole record again, so one refusal outranks everything until it is dismissed by hand")
+        #expect(src.contains("actBegan = cards.count"),
+                "nothing marks where the current act begins")
+        // And the two helpers the app speaks through are still distinct:
+        // a statement that did not run is a problem, one that ran and did
+        // nothing is an answer.
+        #expect(src.contains("private func problem(_ line: String)"),
+                "the problem channel is gone")
+        #expect(src.contains("liveAnswer = .said(line)"),
+                "a note no longer reaches the line, so the app is silent again")
     }
 
     /// §6: "Placeholder prompt changes per workspace; the layer itself never

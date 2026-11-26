@@ -149,6 +149,29 @@ struct OverlayLineTests {
         }
     }
 
+    /// **THE `frozen` MARK IS A CLAIM, SO NOT EVERY ANSWER WEARS IT.**
+    ///
+    /// §3: a measurement is a claim with a method attached, and the mark
+    /// says this number was frozen into the script. The app's other answers
+    /// — a fetch receipt, an import summary, the reason a statement changed
+    /// nothing — are not records of anything. They reached this level on
+    /// 2026-11-26, when `note(…)` was given a surface again, and they must
+    /// not arrive wearing a provenance mark that is false of them.
+    @Test("only a frozen record carries the frozen mark")
+    func onlyRecordsAreMarked() throws {
+        let frozen = try #require(OverlayLine.resolve(
+            .init(result: Self.answer, structure: Self.loaded)))
+        #expect(frozen.controls == .provenance)
+        let said = OverlayLine.Answered(
+            value: "No style sheet called Elora.", criteria: "",
+            isFrozen: false)
+        let note = try #require(OverlayLine.resolve(
+            .init(result: said, structure: Self.loaded)))
+        #expect(note.level == .result, "an answer that is not a record cannot reach the line")
+        #expect(note.controls == .none,
+                "a sentence that records nothing is wearing the frozen mark")
+    }
+
     /// An armed tool says what the next click will do, before and after the
     /// first pick.
     @Test("an armed tool talks the user through it")

@@ -155,9 +155,55 @@ public enum OverlayLine {
         public let value: String
         /// `distance, centroid to centroid · residue 10 – residue 30`.
         public let criteria: String
-        public init(value: String, criteria: String) {
+        /// **WHETHER THE `frozen` MARK IS TRUE OF THIS ANSWER.**
+        ///
+        /// §3: a measurement is a claim with a method attached, and the mark
+        /// says the number was frozen into the script and will not drift.
+        /// The app's other answers -- a fetch receipt, an import summary,
+        /// the reason a line changed nothing -- are not records of anything
+        /// and must not wear the mark. A chip that means "this is a dated
+        /// claim" on a sentence that is not one is the kind of unattributed
+        /// authority §3 decision ② exists to prevent.
+        ///
+        /// Defaulted so that the measurement call sites, which were the only
+        /// ones when this type was written, say what they always said.
+        public let isFrozen: Bool
+        public init(value: String, criteria: String, isFrozen: Bool = true) {
             self.value = value
             self.criteria = criteria
+            self.isFrozen = isFrozen
+        }
+
+        /// **A SENTENCE THE APP SAID, SPLIT WHERE IT ALREADY BREAKS.**
+        ///
+        /// The app's answers are sentences rather than numbers — "`colour
+        /// the mutant by chain` changed nothing: nothing in this structure
+        /// is called 'the mutant'" — and the line draws `value` large and
+        /// semibold with `criteria` beside it in secondary. A whole sentence
+        /// in the value truncates mid-clause and reads as a title; the
+        /// claim in front and the reason beside it is the same shape a
+        /// measurement already has, and is what §3 decision ② asks for.
+        ///
+        /// Split at the first `: ` or `. `, whichever comes first, when that
+        /// leaves a head short enough to be a claim. Otherwise the sentence
+        /// stands alone — a receipt like "Fetched 1ATP from RCSB · 1.2 MB"
+        /// has no reason to give and must not be cut at a full stop that is
+        /// part of a file name.
+        ///
+        /// Never frozen: these record nothing, so they wear no mark.
+        public static func said(_ sentence: String) -> Answered {
+            let head = [": ", ". "]
+                .compactMap { sentence.range(of: $0) }
+                .min { $0.lowerBound < $1.lowerBound }
+            guard let cut = head,
+                  sentence.distance(from: sentence.startIndex,
+                                    to: cut.lowerBound) <= 70 else {
+                return Answered(value: sentence, criteria: "", isFrozen: false)
+            }
+            return Answered(
+                value: String(sentence[..<cut.lowerBound]),
+                criteria: String(sentence[cut.upperBound...]),
+                isFrozen: false)
         }
     }
 
@@ -269,7 +315,8 @@ public enum OverlayLine {
         }
         if let r = i.result {
             return Line(level: .result, subject: r.value,
-                        detail: r.criteria, controls: .provenance)
+                        detail: r.criteria,
+                        controls: r.isFrozen ? .provenance : .none)
         }
         if let s = i.selection {
             return Line(level: .selection, subject: s.phrase,
