@@ -172,3 +172,51 @@ struct CameraSentenceTests {
         #expect(Camera.axis(["0", "1", "0"]) == SIMD3(0, 1, 0))
     }
 }
+
+/// **THE CLIP PLANES FOLLOW THE CAMERA.**
+///
+/// `frame` sets them from the extent it framed, and `zoom` used to change
+/// the distance and leave them. The symptom was the viewport going blank
+/// with no message past about 2.5× out — the molecule had fallen behind the
+/// far plane — and again past about 0.3× in, through the near one.
+///
+/// The app's `--interactiontest` measures this against the real picture
+/// (`zoomKeepsTheFigure`, which counts atom pixels). This is the same rule
+/// as arithmetic, where it can be checked at a hundred zoom levels in no
+/// time and where a `Camera` can be built without a GPU.
+@Suite("zoom and the clip planes")
+struct ZoomClipPlaneTests {
+
+    @Test("a molecule stays inside the slab at every zoom")
+    func theSlabFollows() {
+        var camera = Camera()
+        let radius: Float = 10
+        camera.frame(centre: .zero, radius: radius)
+        // What the molecule actually occupies, which does not change when
+        // the camera moves.
+        let extent = radius
+        var factor: Float = 1
+        for step in 0..<24 {
+            // Alternating in and out, compounding, so this reaches 100× in
+            // both directions rather than testing one notch.
+            factor = step.isMultiple(of: 2) ? 1.6 : 1 / 1.45
+            camera.zoom(factor: factor)
+            #expect(camera.nearPlane <= camera.distance - extent,
+                    "at distance \(camera.distance) the near plane is \(camera.nearPlane), which cuts into a molecule of radius \(extent)")
+            #expect(camera.farPlane >= camera.distance + extent,
+                    "at distance \(camera.distance) the far plane is \(camera.farPlane), so the back of a molecule of radius \(extent) is clipped away")
+            #expect(camera.farPlane > camera.nearPlane,
+                    "the slab has inverted at distance \(camera.distance)")
+        }
+    }
+
+    @Test("zoom still multiplies the distance")
+    func theDistanceStillMoves() {
+        var camera = Camera()
+        camera.frame(centre: .zero, radius: 10)
+        let before = camera.distance
+        camera.zoom(factor: 2)
+        #expect(abs(camera.distance - before * 2) < 0.001,
+                "zoom(factor: 2) moved the distance from \(before) to \(camera.distance)")
+    }
+}

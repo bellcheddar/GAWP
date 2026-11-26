@@ -7822,6 +7822,9 @@ struct CanvasWorkspace: View {
                         InteractionTest.figureCentre = {
                             engine.renderer.liveAtomCentroid()
                         }
+                        InteractionTest.zoomBy = { f in
+                            engine.camera.zoom(factor: f)
+                        }
                     }
                 }
                 if let n = stressAtoms {

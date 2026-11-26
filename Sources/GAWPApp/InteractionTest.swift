@@ -279,6 +279,7 @@ enum InteractionTest {
         results.append(await sequenceClickSelectsItsOwnResidue(window: window))
         results.append(await theFigureIsCentredOnTheCanvas(window: window))
         results.append(await aPanMovesAsFarAsThePointer(window: window))
+        results.append(await zoomKeepsTheFigure(window: window))
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         for r in results {
@@ -887,5 +888,47 @@ extension InteractionTest {
                   + "%.0f px down. `Camera.pan` takes fractions of the view's "
                   + "half-height, not points.",
                 Double(travel), movedX, movedY))
+    }
+}
+
+extension InteractionTest {
+    /// Zooms the live camera, which is the call the pinch gesture makes. A
+    /// real pinch cannot be posted, so this exercises the same function from
+    /// the same thread rather than pretending to be a trackpad.
+    @MainActor static var zoomBy: (Float) -> Void = { _ in }
+
+    /// **ZOOMING MUST NOT EMPTY THE CANVAS.**
+    ///
+    /// `Camera.frame` sets the clip planes from the extent it framed —
+    /// `near = distance - 2r`, `far = distance + 4r` — because a near plane
+    /// of 0.1 against a 500 Å distance wastes the depth buffer. `zoom`
+    /// changed `distance` and left both where they were, so past about 2×
+    /// out the molecule fell behind the far plane and past about 0.3× in it
+    /// went through the near one, and the viewport went blank with no
+    /// message. Measured by fable on 2026-11-26: 0 molecule pixels at 2.5×
+    /// out and at 0.3× in.
+    static func zoomKeepsTheFigure(window: NSWindow) async -> Result {
+        let name = "zooming does not empty the canvas"
+        guard figureCentre() != nil else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: nothing is drawn to zoom")
+        }
+        var gone: [String] = []
+        for (label, factor) in [("2.5× out", Float(2.5)),
+                                ("back in", Float(1 / 2.5)),
+                                ("0.3× in", Float(0.3)),
+                                ("back out", Float(1 / 0.3))] {
+            zoomBy(factor)
+            await settle(0.4)
+            let atoms = figureCentre()?.count ?? 0
+            if atoms == 0 { gone.append(label) }
+        }
+        return Result(
+            name: name, passed: gone.isEmpty,
+            note: gone.isEmpty
+                ? "the figure survives 2.5× out and 0.3× in"
+                : "THE CANVAS WENT BLANK at " + gone.joined(separator: ", ")
+                  + " — `zoom` moves the camera and leaves the clip planes "
+                  + "where `frame` put them")
     }
 }

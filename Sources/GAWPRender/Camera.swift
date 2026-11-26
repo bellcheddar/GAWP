@@ -237,8 +237,28 @@ public struct Camera: Sendable, Equatable {
 
     /// Multiplicative zoom, so each notch feels the same at every scale. An
     /// additive zoom crawls when far away and overshoots when close.
+    ///
+    /// **AND IT MOVES THE CLIP PLANES WITH IT.**
+    ///
+    /// `frame` sets them from the extent it framed — `near = distance - 2r`,
+    /// `far = distance + 4r` — because a near plane of 0.1 against a 500 Å
+    /// distance wastes almost all of the depth buffer and makes surfaces
+    /// z-fight. This changed `distance` and left both where they were, so
+    /// the molecule fell out of the slab: measured 2026-11-26, zero molecule
+    /// pixels at about 2.5× out and again at about 0.3× in, with the
+    /// viewport going blank and saying nothing.
+    ///
+    /// `r` is recovered from the planes rather than stored, because it is
+    /// already in them: `frame` put `near` exactly `2r` in front of the
+    /// target, and a molecule does not change size when the camera moves.
+    /// If `near` was clamped at framing — which happens when the camera is
+    /// inside the extent — the recovered `r` is the one implied by the
+    /// clamp, which is the best available and still larger than the figure.
     public mutating func zoom(factor: Float) {
+        let r = max((distance - nearPlane) / 2, 0.01)
         distance = max(0.01, distance * (factor <= 0 ? 1 : factor))
+        nearPlane = max(0.01, distance - r * 2)
+        farPlane = max(nearPlane + 0.02, distance + r * 4)
     }
 
     /// Frames a bounding sphere, which is what `look at` resolves to.
