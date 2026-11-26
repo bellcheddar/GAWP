@@ -139,9 +139,19 @@ This is the prediction-triage workflow nothing currently does well.
   better but covers the structure while working, and this is a tool people sit in
   for hours.
 - Expands **upward** on ⌘K into: the utterance, the **compiled canonical script
-  echoed before anything runs**, and a result card.
+  echoed before anything runs**, and a result card. *Built 2026-11-25 as the
+  tray: the echo and the completions sit directly above the field, and the
+  answer is the line above them rather than a card.*
 - Results are **inspectable cards** — a PAE matrix, residue chips, metrics — never
   chat prose. Every factual claim carries a provenance chip (`GRAMMAR.md` §2).
+  *Deviation, 2026-11-25 to 2026-11-26: the CARD is gone and the rule it carried
+  is not. An answer is the one line's `result` level — the value, its criteria
+  beside it rather than in a tooltip, and the `frozen` mark only on a claim that
+  is a dated record. `ResultCard` and the stack it lived in were deleted with the
+  other floating surfaces; the authored-with chip is drawn on the echo. What was
+  lost for one build was the SURFACE, not the rule: a card with no reader took
+  forty-odd messages with it, which is the 2026-11-26 row in the decision log.
+  Still not prose, and still not a panel.*
 - Placeholder prompt changes per workspace; the layer itself never moves.
 
 **Risk managed:** hostage to model latency and accuracy. Because it is a layer over
