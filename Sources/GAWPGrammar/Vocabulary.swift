@@ -408,7 +408,10 @@ enum Vocab {
         "shadows", "carve", "carbons", "probe",
         // v1.1 scope item 5. `with outlines` is the precedent: a decoration
         // that names a screen-space pass rather than a thing in the scene.
-        "hatching",
+        // Two idioms for one thing — the tone the renderer computed — and a
+        // figure may carry either, or both, because each re-expresses the
+        // shading rather than the other's ink.
+        "hatching", "halftone",
         // THE NUCLEIC-ACID BASE OPTIONS, one per shape the three reference
         // packages draw. `bases` on its own is for the negative form,
         // `without bases` — §3's `without arrows` is the precedent for a

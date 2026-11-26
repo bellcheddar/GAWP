@@ -2379,6 +2379,8 @@ struct RenderPassWiringTests {
                 "with outlines does nothing to an exported figure")
         #expect(src.contains("HatchPass.apply("),
                 "with hatching does nothing to an exported figure")
+        #expect(src.contains("HalftonePass.apply("),
+                "with halftone does nothing to an exported figure")
         #expect(src.contains("Pen passes applied to the exported figure"),
                 "the pen passes run silently, so a user cannot tell them from nothing")
     }
@@ -2403,9 +2405,15 @@ struct RenderPassWiringTests {
     func penOrder(file: String) throws {
         let src = try AppSurfaceTests.code(at: file)
         let hatch = try #require(src.range(of: "HatchPass.apply("))
+        let halftone = try #require(src.range(of: "HalftonePass.apply("))
         let outline = try #require(src.range(of: "OutlinePass.apply("))
         #expect(hatch.lowerBound < outline.lowerBound,
                 "\(file) draws outlines before hatching, which re-inks the edge")
+        // THE SAME RULE FOR THE SECOND INTERIOR PASS. Every pass that fills
+        // the subject runs before the pen goes round it, so a new one
+        // arriving beside these two cannot quietly hatch the edge.
+        #expect(halftone.lowerBound < outline.lowerBound,
+                "\(file) draws outlines before halftone, which screens the edge")
     }
 }
 

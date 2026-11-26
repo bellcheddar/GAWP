@@ -208,6 +208,15 @@ public enum Decoration: Sendable, Equatable, Hashable {
     /// avoid, and an effect with nowhere to hide a lie is the cheapest way
     /// to avoid it.
     case hatching
+    /// Halftone: interior shading re-expressed as dot area, at a 45° screen.
+    ///
+    /// Hatching's sibling and the second stage v1.1 item 5 needs, for the
+    /// reason the item itself gives: one pass makes the painter presets
+    /// combinations of a single effect with the materials and lightings,
+    /// which is the failure the item exists to avoid. Like hatching it
+    /// **cannot move anything**; unlike hatching it reads as the press
+    /// rather than the pen.
+    case halftone
     case shadows
     case ambientOcclusion
     case flatSheets
@@ -244,6 +253,7 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .sidechains: "with sidechains"
         case .outlines: "with outlines"
         case .hatching: "with hatching"
+        case .halftone: "with halftone"
         case .shadows: "with shadows"
         case .ambientOcclusion: "with ambient occlusion"
         case .flatSheets: "with flat sheets"
@@ -274,11 +284,11 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .filledBases, .baseBlocks, .baseLadder, .withoutBases:
             style == .cartoon || style == .ribbon
         case .carve, .probe: style.group == .surface
-        // Hatching is a screen-space pass over whatever was drawn, so it
-        // applies to every style for the same reason `with outlines` does:
-        // it reads the frame, not the representation.
-        case .labels, .outlines, .hatching, .shadows, .ambientOcclusion,
-             .transparency: true
+        // Hatching and halftone are screen-space passes over whatever was
+        // drawn, so they apply to every style for the same reason `with
+        // outlines` does: they read the frame, not the representation.
+        case .labels, .outlines, .hatching, .halftone, .shadows,
+             .ambientOcclusion, .transparency: true
         }
     }
 }

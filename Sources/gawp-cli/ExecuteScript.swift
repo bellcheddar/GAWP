@@ -1519,6 +1519,14 @@ func executeScript(_ script: Script, to outPath: String,
     // edge pixels stop being the outline's own ink. Outlines last is also
     // how the idiom works on paper — the pen goes round the shape, then
     // fills it.
+    //
+    // THE TWO INTERIOR PASSES BOTH RE-EXPRESS THE SHADING THE RENDERER
+    // COMPUTED, which is why `shading` is taken before either of them runs.
+    // Screening the tone out of a buffer hatching has already drawn into
+    // would halftone the hatch lines as though they were shade: the defect
+    // this comment's first paragraph is about, in its other costume.
+    let shading = decorationsSeen.contains("halftone")
+        && decorationsSeen.contains("hatching") ? pixels : nil
     if decorationsSeen.contains("hatching") {
         let inked = HatchPass.apply(to: &pixels, depth: frame.depth,
                                     width: plan.pixelWidth, height: height,
@@ -1526,13 +1534,21 @@ func executeScript(_ script: Script, to outPath: String,
         print("hatching  \(inked) inked pixels at \(plan.dpi) dpi "
               + "(interior shading as line density, STYLE.md §3)")
     }
+    if decorationsSeen.contains("halftone") {
+        let inked = HalftonePass.apply(to: &pixels, depth: frame.depth,
+                                       width: plan.pixelWidth, height: height,
+                                       dpi: plan.dpi, source: shading)
+        print("halftone  \(inked) inked pixels at \(plan.dpi) dpi "
+              + "(interior shading as dot area, STYLE.md §3)")
+    }
     if decorationsSeen.contains("outlines") {
         let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: plan.pixelWidth, height: height)
         print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
     }
     for word in decorationsSeen.sorted() where word != "outlines"
-        && word != "hatching" && !word.hasSuffix("carbons") {
+        && word != "hatching" && word != "halftone"
+        && !word.hasSuffix("carbons") {
         // Each of these has a reason it does nothing here, and the reason is
         // what a user needs — not silence.
         let why: String

@@ -1,0 +1,10 @@
+{
+  "id": "gawp.press",
+  "name": "Press",
+  "version": "1.0",
+  "publisher": "GAWP",
+  "statements": [
+    "show the protein as cartoon in toon deep magenta with halftone with outlines",
+    "show the nucleic acid as cartoon in toon deep magenta with halftone with outlines"
+  ]
+}

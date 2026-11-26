@@ -6855,10 +6855,22 @@ struct CanvasWorkspace: View {
         }.flatMap { $0 })
         var inked = 0, edged = 0
         var illegiblePoints: Double?
+        //
+        // BOTH INTERIOR PASSES RE-EXPRESS THE RENDERER'S SHADING, so the
+        // tone is taken before either runs. Screening out of a buffer
+        // hatching has drawn into would halftone the hatch lines as shade.
+        let shading = decorations.contains("halftone")
+            && decorations.contains("hatching") ? pixels : nil
         if decorations.contains("hatching") {
             inked = HatchPass.apply(to: &pixels, depth: frame.depth,
                                     width: frame.width, height: frame.height,
                                     dpi: dpi)
+        }
+        if decorations.contains("halftone") {
+            inked += HalftonePass.apply(to: &pixels, depth: frame.depth,
+                                        width: frame.width,
+                                        height: frame.height,
+                                        dpi: dpi, source: shading)
         }
         if decorations.contains("outlines") {
             edged = OutlinePass.apply(to: &pixels, depth: frame.depth,

@@ -1232,7 +1232,7 @@ SCRIPT
   > /tmp/gawp-ci-ink.log 2>&1 || { echo "the Ink style sheet failed"
                                    tail -3 /tmp/gawp-ci-ink.log; exit 1; }
 grep -q "^hatching  [0-9]* inked pixels" /tmp/gawp-ci-ink.log \
-  || { echo "`with hatching` inked nothing"; exit 1; }
+  || { echo "\`with hatching\` inked nothing"; exit 1; }
 grep -q "^cartoon " /tmp/gawp-ci-ink.log || {
   echo "the sheet says cartoon and the figure is not one — a polymer style"
   echo "that matched nothing displaced the one that did"
@@ -1255,7 +1255,34 @@ SCRIPT
 grep -qE "^legend    B-factor" /tmp/gawp-ci-ramp.log || {
   echo "a ramp applied last lost its legend — §4 rule 2 is now off"
   grep -E "^legend" /tmp/gawp-ci-ramp.log; exit 1; }
+# THE SECOND STAGE AND THE SECOND SHEET. `Press` is `Ink`'s sibling: the
+# press idiom rather than the pen, on the halftone pass rather than the hatch
+# one. Checked the same way, and for the same reason the Ink check exists —
+# a decoration that parses, round-trips and inks nothing is the shape of
+# defect this whole stage was built under.
+cat > /tmp/gawp-ci-press.gawp <<'SCRIPT'
+load 1ubq
+hide water
+use the Press style
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-press.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-press.png \
+  > /tmp/gawp-ci-press.log 2>&1 || { echo "the Press style sheet failed"
+                                     tail -3 /tmp/gawp-ci-press.log; exit 1; }
+grep -q "^halftone  [0-9]* inked pixels" /tmp/gawp-ci-press.log \
+  || { echo "\`with halftone\` inked nothing"; exit 1; }
+# AND THE PEN GOES ROUND THE SHAPE LAST. Both exporters claimed this order in
+# a comment and one of them ran the other way until 2026-11-26, so it is
+# asserted here on the figure's own report as well as in the sources.
+python3 - /tmp/gawp-ci-press.log <<'ORDER'
+import sys, pathlib
+lines = [l.split()[0] for l in pathlib.Path(sys.argv[1]).read_text().splitlines()
+         if l[:8].strip() in ("halftone", "outlines")]
+if lines != ["halftone", "outlines"]:
+    sys.exit(f"the pen passes ran in the order {lines}, not interior then edge")
+ORDER
 echo "stylise   hatching inks, the sheet draws a cartoon, the legend follows"
+echo "stylise   the press sheet screens, and the pen goes round the shape last"
 # TASK 4.3 — a raymarched density isosurface, contour as a uniform.
 # A REAL MULTIMERIC ASSEMBLY. Every other fixture is a monomer whose assembly
 # is the identity, so until 1HHO was committed nothing could catch a pass that

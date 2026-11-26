@@ -34,7 +34,7 @@ does not prove.
 | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
-| `swift test` | green, no skips | **1,870 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
+| `swift test` | green, no skips | **1,878 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |
 
 > **On "no skips".** This row read *700 tests, 0 failures, 0 skips* for most
 > of the build. The count is now 1,132, and the skip claim needed more than an
@@ -801,6 +801,23 @@ narrowed it to:
    machinery exists. What they are not is fifteen presets on the machinery
    that was there when the estimate was made.
 
+   **Built, 2026-11-26: the second stage, and the reason there had to be
+   one.** `with halftone` screens the interior as dot area at a 45° ruling,
+   and `use the Press style` is the first sheet on it. One stage would have
+   made every remaining preset a combination of a single effect with the
+   seven materials and five lightings — *"fifteen combinations wearing
+   painters' names"*, which is this item's own failure arriving from the
+   other direction, and the thing the paragraph above says the stage exists
+   to prevent. Two idioms on two stages is the shape the rest take.
+
+   Halftone rather than brush direction, of the three passes the estimate
+   names, for hatching's own reason applied to the choice: it **cannot move
+   anything**, and brush direction is the one of the four that would. Dot
+   AREA carries the tone rather than dot darkness, which is what makes it a
+   screen rather than a texture — the mistake hatching made in its first
+   version, in its second costume. Ink wash and flat-colour segmentation are
+   what is left of the four, and they are build tasks, not decisions.
+
    **Shipped from this item earlier: `frosted`.** molart has `glass` and
    `frosted` as separate looks and GAWP had only the first, so a figure could
    be transparent-and-sharp and not transparent-and-soft. It is a real
@@ -1000,7 +1017,7 @@ is Marc's to set, not mine to widen by finding it worthwhile.
 | 2 | Style sheets | **built** — `use the Elora style`, the twentieth verb |
 | 3 | Timeline / Sheet | **built** — both were complete behind gates nothing opened |
 | 4 | Quality rendering and raytracing | **built** — `with shadows` routes a figure through tier C, and refuses the styles it cannot draw |
-| 5 | molart styles | **the stage is built** — `with hatching`, and `use the Ink style` on it. The remaining painter presets are not written |
+| 5 | molart styles | **two stages, two sheets, 2026-11-26** — `with hatching` and `use the Ink style`; `with halftone` and `use the Press style`. The remaining presets are not written |
 | 6 | Render quality | **built and ACCEPTED by Marc** — cartoons rebuilt from ButtFold's algorithm, the three G4 pairs re-run |
 | 7 | Monochrome not the default | **built** — rainbow N→C, plus two palette bugs |
 
