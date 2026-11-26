@@ -480,12 +480,23 @@ extension InteractionTest {
                            y: centre.y + radius * CGFloat(sin(a)))
         }
         statements.removeAll()
+        lassoPathPoints = 0
         post(.leftMouseDown, at: onCircle(0, of: 24), in: window)
         await settle(0.06)
         for i in 1...24 {
             post(.leftMouseDragged, at: onCircle(i, of: 24), in: window)
             await settle(0.02)
         }
+        // **READ WITH THE BUTTON STILL DOWN**, because a lasso you cannot
+        // see while you draw it is the half of this Marc reported twice.
+        // The overlay records how many points it drew; zero means it was
+        // never composed, which is what "no path" means from inside.
+        //
+        // Held open for a moment first, so the loop is on screen long
+        // enough to be photographed from outside — which is how the path
+        // was confirmed to be VISIBLE and not merely composed.
+        await settle(1.5)
+        let drewMidDrag = lassoPathPoints
         post(.leftMouseUp, at: onCircle(0, of: 24), in: window)
         await settle(0.4)
         // **EXACTLY ONE LINE, and that is the whole point of counting.**
@@ -523,13 +534,20 @@ extension InteractionTest {
         let oneLine = wrote.count == 1
         let selected = last.hasPrefix("select ") && last != "select nothing"
         return Result(
-            name: name, passed: oneLine && selected && !tookHidden,
-            note: tookHidden
+            name: name,
+            passed: oneLine && selected && !tookHidden && drewMidDrag > 2,
+            note: drewMidDrag <= 2
+                ? "NOTHING WAS DRAWN: 24 points into the loop the overlay "
+                  + "had drawn \(drewMidDrag) of them, so the only feedback "
+                  + "is the selection appearing afterwards and a loop that "
+                  + "missed looks like a tool that is not listening"
+                : tookHidden
                 ? "IT SELECTS WHAT IS NOT THERE: after `hide everything` the "
                   + "same loop wrote "
                   + afterHiding.joined(separator: " / ")
                 : oneLine && selected
-                ? "one line: `\(last)`, and the same loop over a hidden "
+                ? "one line: `\(last)`, \(drewMidDrag) points drawn while "
+                  + "the loop was open, and the same loop over a hidden "
                   + "molecule selected nothing"
                 : wrote.count > 1
                 ? "THE GESTURE WROTE \(wrote.count) LINES, so closing the "
@@ -931,4 +949,10 @@ extension InteractionTest {
                   + " — `zoom` moves the camera and leaves the clip planes "
                   + "where `frame` put them")
     }
+}
+
+extension InteractionTest {
+    /// How many points the lasso overlay last drew. Zero means the overlay
+    /// never ran, which is what "the lasso draws no path" means from inside.
+    @MainActor static var lassoPathPoints = 0
 }

@@ -7725,6 +7725,43 @@ struct CanvasWorkspace: View {
                         engine.settle()
                     }
             )
+            // **THE LASSO YOU CAN SEE.**
+            //
+            // The points have been accumulated into `lasso` and consumed by
+            // `finishLasso` since the tool was wired, and NOTHING EVER DREW
+            // THEM: measured on 2026-11-26, 0 canvas pixels changed between
+            // the start of a loop and the middle of one with the button
+            // still held. So the only feedback was the selection appearing
+            // afterwards, and a loop that missed looked identical to a tool
+            // that was not listening — which is what Marc reported as the
+            // lasso not working, twice.
+            //
+            // Dashed, because it is a gesture in progress and not a mark on
+            // the figure, and closed back to its start so the shape being
+            // tested for containment is the shape on screen. It takes no
+            // hits: the drag underneath it must keep receiving the mouse.
+            .overlay {
+                if tool == .lasso, lasso.count > 1 {
+                    Path { path in
+                        path.move(to: lasso[0])
+                        for point in lasso.dropFirst() {
+                            path.addLine(to: point)
+                        }
+                        path.closeSubpath()
+                        // The overlay's own evidence that it ran. A view
+                        // that is never composed draws nothing and says
+                        // nothing, which is this project's commonest
+                        // defect; the harness reads this rather than a
+                        // substring in a file.
+                        InteractionTest.lassoPathPoints = lasso.count
+                    }
+                    .stroke(style: StrokeStyle(lineWidth: 1.5,
+                                               lineJoin: .round,
+                                               dash: [5, 4]))
+                    .foregroundStyle(swiftUIColour(theme.accent))
+                    .allowsHitTesting(false)
+                }
+            }
             // **ONE RECTANGLE FOR THE FIGURE AND EVERYTHING OVER IT.** See
             // the long note where this modifier used to sit, above the
             // viewport's `.background`. Here it expands the composed view —
