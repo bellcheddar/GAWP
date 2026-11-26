@@ -54,9 +54,23 @@ public struct Generator {
     private static let percents = ["20%", "30%", "40%", "50%", "60%", "70%",
                                    "80%"]
     private static let axes = ["X", "Y", "Z"]
+    // **A THIRD LIST OF DECORATIONS, and it drifted the same way as the
+    // second.** `Vocab.decorations` is what the parser accepts,
+    // `Vocab.decorationHeads` is what the automaton and the completions
+    // know, and this is what the model is TAUGHT. `hatching` was in the
+    // first alone from the day it shipped; adding it to the second lets the
+    // constrained decoder emit it, and adding it here is what gives the
+    // model a reason to.
+    //
+    // THAT IS A CHANGE TO THE NEXT TRAINING ROUND, not to the shipped
+    // model, which has never seen either word. Thirteen of the parser's
+    // decorations are absent from this list; most have a reason (`carbons`
+    // has its own templates, `carve` and `probe` take a number, the base
+    // options are nucleic-acid-specific), and these two had none.
     private static let decorations = ["outlines", "shadows",
                                       "ambient occlusion", "sidechains",
-                                      "labels", "flat sheets", "hydrogens"]
+                                      "labels", "flat sheets", "hydrogens",
+                                      "hatching", "halftone"]
     private static let exportSizes = ["800x600", "1200x900", "1600x1200",
                                       "2400x1800"]
 

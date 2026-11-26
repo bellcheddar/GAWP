@@ -362,6 +362,18 @@ enum Vocab {
         "yellow carbons", "cyan carbons", "carbons", "outlines", "shadows",
         "ambient occlusion", "carve", "probe", "hydrogens", "sidechains",
         "labels", "arrows", "flat sheets", "their names", "names",
+        // **THE TWO STYLISATION PASSES, which were in `decorations` and not
+        // here for as long as they have existed.**
+        //
+        // This list feeds the DECODING AUTOMATON and the command bar's
+        // completions; `decorations` feeds the parser. So `with hatching`
+        // shipped in 1.35, was used by the `Ink` style sheet, and could be
+        // typed by a user, never suggested to one, and never produced by the
+        // model: `ml/eval/constrained.py` masks logits with
+        // `automaton.json`, which had transitions for `outlines` and `flat
+        // sheets` and none for `hatching`. `GrammarVocabularyTests` now
+        // requires every decoration the parser accepts to be here.
+        "hatching", "halftone",
         "filled bases", "base blocks", "base slabs", "base ladder",
         "ladder rungs", "ring fill", "bases",
         "hydrogen bonds", "contacts", "clashes",

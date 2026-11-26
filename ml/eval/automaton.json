@@ -1318,6 +1318,14 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "hatching",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "halftone",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "filled bases",
           "to" : "afterEntity"
         },
@@ -1672,6 +1680,14 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "hatching",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "halftone",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "filled bases",
           "to" : "afterEntity"
         },
@@ -1840,6 +1856,8 @@
       "flat sheets",
       "their names",
       "names",
+      "hatching",
+      "halftone",
       "filled bases",
       "base blocks",
       "base slabs",

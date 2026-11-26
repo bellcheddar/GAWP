@@ -116,4 +116,27 @@ struct AutomatonSyncTests {
                     "\(late) is absent from the automaton")
         }
     }
+
+    /// **TWO LISTS OF DECORATIONS, AND A WORD IN ONLY ONE OF THEM IS A WORD
+    /// THE MODEL CANNOT SAY.**
+    ///
+    /// `Vocab.decorations` is what the PARSER accepts.
+    /// `Vocab.decorationHeads` feeds the automaton and the command bar's
+    /// completions. `with hatching` was in the first and not the second from
+    /// the day it shipped: typable, never suggested, and impossible for the
+    /// constrained decoder to produce, because `ml/eval/constrained.py` masks
+    /// logits with a machine that had transitions for `outlines` and `flat
+    /// sheets` and none for it. The `Ink` style sheet used it. `halftone`
+    /// arrived the same way and was caught by writing this.
+    ///
+    /// The other direction is deliberate and is NOT asserted: the heads list
+    /// also carries `yellow carbons`, `ambient occlusion` and the measure
+    /// kinds, which are phrases the parser reaches by other routes.
+    @Test("every decoration the parser accepts is one the model can say")
+    func bothListsAgree() {
+        let missing = Vocab.decorations.subtracting(Vocab.decorationHeads)
+            .sorted()
+        #expect(missing.isEmpty,
+                "\(missing.joined(separator: ", ")) parse and cannot be completed, suggested, or emitted by the constrained decoder")
+    }
 }

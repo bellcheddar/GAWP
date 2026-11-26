@@ -269,7 +269,11 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # here first. 424 -> 432 on 2026-11-23, when `the ramachandran` was added to
 # §5 as an entity. 432 -> 443 on 2026-11-25, when the camera became sayable
 # (`2b0c885`) -- `turn`, `look at` and `save the view` are statements now,
-# which is what took the verb count from 20 to 22.
+# which is what took the verb count from 20 to 22. 443 -> 447 on 2026-11-26,
+# when `hatching` and `halftone` joined `decorationHeads` -- they were in the
+# parser's list and not the automaton's, so `with hatching` shipped in 1.35
+# typable, un-suggestable, and impossible for the constrained decoder to
+# produce. Four transitions for two words, which is this list's own shape.
 #
 # **IT DID FAIL HERE FIRST, AND NOBODY RAN IT.** The number was stale from
 # that commit through build 1.35 (35), because the audits sit at the END of
@@ -281,7 +285,7 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # below; this one guards against an EMPTY export, which is what a broken
 # builder produces.
 check 1.14 "the automaton exports with states and transitions" \
-  "8 states, 443 transitions" \
+  "8 states, 447 transitions" \
   $G automaton "$T/automaton.json"
 
 # AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.
