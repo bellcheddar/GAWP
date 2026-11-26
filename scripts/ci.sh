@@ -79,7 +79,53 @@ fi
 echo $$ > "$lockdir/pid"
 trap 'rm -rf "$lockdir"' EXIT
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-echo "── build ──"; swift build
+echo "── build ──"
+# **A VALUE COMPUTED AND NEVER READ IS A FEATURE THAT IS NOT WIRED**, and the
+# compiler already says so.
+#
+# On 2026-11-25 the `--script` harness held THREE of them in one function:
+# `saidPart` and `refusedPart`, which assembled a refusal's reason that was
+# never printed, so a refused line reported the word `refused` and no cause;
+# and `changed`, the scene-fingerprint comparison, which a comment forty lines
+# below asserted "still decides between `said` and `silent`" and which nothing
+# read, so statements that demonstrably changed the scene were tallied under
+# "changed nothing and said nothing".
+#
+# All three had been reported on every build since they were written. They
+# survived because `swift build` prints the four unused-dependency warnings
+# first and nobody reads past them. So this stage reads past them: an unused
+# binding in OUR OWN sources stops the build, and the package-level noise is
+# left alone because it is not ours to fix here.
+#
+# THE WHOLE CLASS, not the three instances. "Built but not wired" is this
+# project's signature defect -- a view composed by nothing, a model with no
+# caller, a function tested five ways and never invoked -- and a dead local is
+# the one variety the compiler can see by itself.
+#
+# **WHAT IT DOES NOT CATCH, stated so nobody trusts it further than it goes:**
+# an INCREMENTAL build re-emits warnings only for modules it recompiled, so a
+# dead binding in an untouched module passes here. It is a gate on what
+# changed, which is what a CI run is for, and the clean release build later in
+# this script is what sees the rest. Verified on 2026-11-25 by building the
+# whole tree from a fresh scratch path: 374 steps, no dead bindings anywhere
+# in Sources or Tests.
+swift build 2>&1 | tee /tmp/gawp-ci-build.log
+# **THE COLOUR CODES, which made the first version of this gate silent.**
+# `swift build` writes SGR escapes even into a pipe, so the line reads
+# `warning: <ESC>[1;39minitialization of immutable value ...` and a pattern
+# expecting those two words adjacent matches nothing. Caught by planting a
+# dead binding on purpose and watching the gate pass. Stripped first, then
+# matched.
+dead=$(sed $'s/\x1b\\[[0-9;]*m//g' /tmp/gawp-ci-build.log \
+       | grep -E "^/Users/.*/(Sources|Tests)/.*warning: (initialization of immutable value|variable) .*(was never used|was written to, but never read)" \
+       | sort -u || true)
+if [ -n "$dead" ]; then
+  echo "error: values computed and never read, in our own sources:" >&2
+  echo "$dead" >&2
+  echo "       Each is either a feature that is not wired or a line to delete." >&2
+  echo "       Three of these hid a harness that could not report a refusal." >&2
+  exit 1
+fi
 # THE DOCUMENTED COUNTS ARE CHECKED AGAINST THE REAL ONE.
 #
 # `DocumentedCountTests` guards the README from inside the suite, but it can

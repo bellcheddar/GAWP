@@ -1009,16 +1009,26 @@ struct ShellView: View {
             submit(line)
             let after = sceneFingerprint()
             let changed = before != after
-            // HOW MANY ATOMS IT TOUCHED, when the scene recorded an effect.
-            // A statement that changes the scene while affecting zero atoms
-            // is the quiet failure -- `colour the mutant by chain` with no
-            // mutant loaded writes a line, changes the colour map and paints
-            // nothing.
+            // **THE QUIET FAILURE, which had no reporter at all.**
+            //
+            // A statement that records an effect and touches ZERO atoms is
+            // the case this harness exists for: `colour the mutant by chain`
+            // with no mutant loaded writes its line, changes the colour map
+            // and paints nothing. It reports `applied`, truthfully, and the
+            // figure is unchanged.
+            //
+            // A `"  \(n) atoms"` string was assembled here for exactly that
+            // and then never printed. The compiler said so -- "initialization
+            // of immutable value was never used" -- in a build that prints
+            // dozens of warnings, so the case it was built to catch went
+            // unreported for the harness's whole life. The COUNT belongs in
+            // the report's own field, where the CLI puts its own and the two
+            // are compared; what belongs here is the zero.
             let eff = scene.scene.effects
-            var atoms = ""
+            var affectedNothing = false
             if eff.count > effectsBefore,
                let n = eff[effectsBefore...].last?.atomsAffected {
-                atoms = "  \(n) atoms"
+                affectedNothing = n == 0
             }
             // **TWO SIGNALS, REPORTED SEPARATELY, because collapsing them
             // into one verdict made the instrument lie twice.**
@@ -1067,10 +1077,6 @@ struct ShellView: View {
             case .refused(let t):       "refused: \(t)"
             case nil:                   ""
             }
-            let saidPart = said.isEmpty ? ""
-                : "  said: \(said.prefix(70))"
-            let refusedPart = refused.isEmpty ? ""
-                : "  refused: \(refused.prefix(70))"
             // **THE SHARED REPORT FORMAT**, so `scripts/parity.sh` can diff
             // this against `gawp-cli script` instead of comparing two
             // different kinds of prose. See `ScriptReport`.
@@ -1093,11 +1099,22 @@ struct ShellView: View {
             //
             // The finer reading is not lost: `changed` still decides between
             // `said` and `silent` for a statement neither binary journalled.
+            //
+            // **IT DID NOT, UNTIL 2026-11-25.** `changed` was computed and
+            // never read, so a statement that moved the scene without
+            // journalling and without saying anything was filed as `silent`
+            // and listed in the "changed nothing and said nothing" tally at
+            // the end -- the suspect class, polluted with statements that
+            // demonstrably changed something. The comment above was the only
+            // place the behaviour existed. `.silent` is not compared against
+            // the CLI (see `ScriptReport.divergences`, which compares
+            // `applied` alone), so this changes what a reader is told and
+            // not what the two binaries are held to.
             let journalled = scene.mutations > mutationsBefore
             let outcome: ScriptReport.Outcome =
                 journalled ? .applied
                 : !refused.isEmpty ? .refused
-                : !said.isEmpty ? .said
+                : (!said.isEmpty || changed) ? .said
                 : .silent
             // **THE CANONICAL RENDER, not the line as typed.**
             //
@@ -1119,7 +1136,21 @@ struct ShellView: View {
             // visible to a reader and invisible to the comparison -- which
             // is the right split: what a binary SAID is for people, and what
             // it DID is what the two must agree on.
-            if !said.isEmpty { print("           \(said.prefix(100))") }
+            //
+            // **AND A REFUSAL IS AN EXPLANATION TOO.** This printed `said`
+            // and dropped `refused`, so a refused line reported the word
+            // `refused` and no reason -- in a harness whose whole purpose is
+            // to make the app and the CLI explain themselves the same way.
+            // Two bindings assembling `said:` and `refused:` prefixes were
+            // built here and never printed, which is how the gap stayed
+            // invisible: the compiler's "never used" warning was the only
+            // thing reporting it, in a build that prints dozens.
+            let explanation = [said, refused,
+                               affectedNothing ? "AFFECTED NO ATOMS" : ""]
+                .filter { !$0.isEmpty }.joined(separator: " / ")
+            if !explanation.isEmpty {
+                print("           \(explanation.prefix(100))")
+            }
             if outcome == .silent { inert.append(line) }
         }
         print("script    \(inert.count) statement(s) changed nothing and said nothing")
