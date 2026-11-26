@@ -16023,3 +16023,93 @@ or carry 3.2 GB, so `gawp_qwen3-1.7b_250k_r6_fused` is reachable only from
 including the two I reported during the release. And the app's output comes
 back empty through a pipe, or redirected if `timeout` then kills it: it has
 to go to a file and the app has to exit on its own.
+
+## 2026-11-26 (evening) — The five Marc listed, and why none of them could have been caught
+
+**An hour after 1.37 went up, with 1,893 tests and 155 acceptance checks
+green:** *"Still lots of things not working correctly, including lasso,
+hoverover/tooltips i requested, measurement dotted lines are displaced, ruler
+clicks are still displaced, structure rotation center not in the middle of
+the canvas etc etc etc. Use model fable to do another end to end check as we
+dont seem to be making much progress here."*
+
+### The number that explains the stall
+
+Fable planted **seven interaction defects at once** in `GAWPApp.swift` — the
+lasso selecting everything outside the loop, lasso x and y swapped, pan ×1000,
+sequence clicks ×3 wide, hover offset by (500, 300) px, a measurement line
+drawn 300 pt right, and orbit × 0 — and ran the suite:
+
+> `Test run with 746 tests in 168 suites passed`, exit 0.
+
+`GAWPApp` is an executable target, so no test bundle can import it. Its tests
+read the source as TEXT. And `InteractionTest`, written in build 17 precisely
+because "builds 7 to 16 shipped with every viewport interaction dead and every
+check this project owns stayed green", **was never invoked by `ci.sh`**. It had
+reported INCONCLUSIVE on every run it ever made.
+
+### The release defect underneath the review
+
+`appstore.sh` calls `bundle.sh` to leave a runnable local app; `bundle.sh`
+reads `GAWP_SIGN_IDENTITY` from the environment; a release has it set. So
+**every release since that step was added re-signed `build/GAWP.app` for the
+store** and printed that it had signed ad-hoc. A distribution-signed bundle
+hangs in `_libsecinit_initializer` before `main`: no window, no output, every
+argv instrument timing out.
+
+That cost fable most of its budget and cost me a false finding — I reported
+`--translate` as hanging after three runs when the app had never reached
+`main`. It answers in one second.
+
+### The five
+
+| Symptom | Cause | Measured |
+|---|---|---|
+| Measurement lines displaced | `.ignoresSafeArea` on the canvas alone: GPU 960 pt, overlays 680 | everything over the molecule 140 px left, half the margin |
+| Ruler clicks displaced | row-local x ÷ padded panel width (560 against 664) | cell 11 → residue 10, cell 51 → 44 |
+| Lasso | wrong rectangle; closing the loop fired a click; projected every residue instead of reading the ID buffer | loop wrote its select, then `select nothing`; took hidden residues and waters |
+| Hover | rows had no hover handler at all; viewport named the residue and lit nothing | 0 canvas pixels |
+| Rotation centre | figure framed about the viewport, chrome covers right and bottom | 140 px right, 118 px down |
+
+### Four checks that could not fail, each caught by planting the defect
+
+| The check as first written | Why it passed anyway |
+|---|---|
+| "a drag rotates the camera" | the first drag after a load lurches regardless; `orbit × 0` still moved the eye |
+| "the lasso selected something" | the stray click landed on an atom, so a thrown-away selection still looked like one |
+| "the halo lit N atoms" | `previewHover(nil)` restores the selection: identical count with hover removed |
+| "point at the middle of the viewport" | empty after the drag checks turn the molecule, so it tested the background |
+
+And three faults in the harness itself before it could measure anything:
+`window.sendEvent` delivers to the window while SwiftUI's gestures sit behind
+an application monitor (0 arrivals against 40); `RunLoop.main.run(until:)`
+holds NSApp's own loop shut, so posted events waited in the queue while the
+harness decided nothing had arrived; and `CGWarpMouseCursorPosition` moves the
+pointer without generating an event, so tracking areas never hear it.
+
+### And the guard that refused what it was guarding
+
+`codesign … | grep -q 'Signature=adhoc'` under `pipefail`: grep exits on the
+match, the pipe closes, codesign dies of SIGPIPE, the pipeline reports
+failure. The new signing guard refused a correctly ad-hoc bundle on its first
+CI run and took the whole gate down with it before the interaction stage ran.
+
+### Then seven more, because the instrument now existed
+
+Once `--interactiontest` could post events and read what the app did, the
+rest of fable's list fell to the same loop: write the check, watch it fail,
+fix, watch it pass, plant the defect, watch it fail again.
+
+| Fixed | What it was | Measured |
+|---|---|---|
+| The first drag lurched | `applyCamera` records `cameraBaseline` on a script change, and a load changes the script before `show` frames the structure | 51.8° against 15.1° for the same gesture; now 18.0° and 18.0° |
+| Shift-drag threw the molecule away | `Camera.pan` takes fractions of the view's half-height; the call site passed points | "the pan emptied the viewport entirely"; now 60 pt moves the picture 60 px |
+| Zoom blanked the canvas | `frame` sets the clip planes from the framed extent; `zoom` changed the distance and left them | 0 atom pixels at 2.5× out; now survives 2.5× out and 0.3× in |
+| The lasso drew nothing | the points were accumulated and consumed, never rendered | 0 canvas pixels mid-drag; now 24 points drawn, 105 accent pixels photographed on the loop's radius |
+| The command bar was clipped | it demanded 720 pt in a 680 pt canvas and SwiftUI centres what overflows | `1UBQ` read `UBQ`; now 664 pt at x 8 |
+| No scroll-wheel zoom | there was no `scrollWheel` in `Sources/` at all, so a mouse could not zoom | four notches now move the camera 97.59 → 254.89 |
+
+**The twelve checks in the stage are each mutation-tested**, and four of them
+could not fail when first written. That ratio is the thing to keep: a new
+check is a hypothesis about what would break, and it is worth exactly as much
+as the planted defect that proves it.
