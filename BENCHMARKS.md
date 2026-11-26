@@ -15836,3 +15836,67 @@ exactly as 1.35's did, and for the reason the gate's own comment states.
 
 **That is twice in two builds that the dead-binding gate has reported a build
 late**, which is now a property of the gate rather than an incident.
+
+## 2026-11-26 (later still) — What the export paths did not carry
+
+Two findings, one after the other, both found by exporting the same script
+twice and comparing the files rather than the code.
+
+### The pen passes were announced into a file that had none of them
+
+`with hatching`, `with halftone` and `with outlines` ink the raster buffer.
+A `.pdf` target discards that buffer and rebuilds the figure from vector
+facets, and the CLI resolved the format AFTER running them. `use the Press
+style` to a `.pdf` printed 78,633 screened and 9,820 outlined pixels and
+wrote a plain shaded ribbon.
+
+A report that is wrong about the file beside it is worse than the silence
+the pass reporting was written to end: a reader takes the facet count as
+confirmation that what they asked for reached the file.
+
+### And §8's promise about vectors was false of the vector format
+
+*"Labels and measurement lines export as true vectors."* `FigureFurniture`
+was written into the raster exporter on 2026-11-25, shipped in 1.35 as
+"measurements and the scale bar export", and referenced from nowhere else.
+
+| | measurement | scale bar |
+|---|---|---|
+| CLI, PNG | yes | yes |
+| CLI, PDF | no, and silent | no |
+| app, PNG | no | no |
+| app, PDF | no | no |
+
+The app drew its measurements in the VIEWPORT, through `MeasurementOverlay`
+— the distinction `FigureFurniture` exists to erase, one layer up.
+
+Both renderers were already `CGContext` work; only the bitmap the caller
+wrapped round a pixel buffer tied them to a raster. Split into
+`draw(in: ctx, …, scale:)`, a PDF draws the identical furniture at scale 1,
+its user space being points.
+
+### Three guards that passed with the rule half deleted
+
+Worth recording together, because the shape repeats:
+
+| guard | why it passed anyway |
+|---|---|
+| halftone's silhouette test | the fixture's background was white, so the HIGHLIGHT rule refused it before the depth rule was reached |
+| the CLI's raster gate | counted every occurrence of the identifier, and the "say it instead" branch uses it too |
+| the app's furniture wiring | looked for the phrase anywhere, and the raster call site kept it alive while the vector one was handed `[]` |
+
+Each was found by planting the defect, not by reading. Two of the three
+would have passed forever.
+
+### And a word the model could not say
+
+Three lists of decorations — the parser's, the automaton's, the corpus's —
+and `hatching` was in the first alone from the day it shipped. The committed
+`automaton.json` carried three transitions for `outlines`, three for `flat
+sheets` and none for it, so the constrained decoder could not produce the
+decoration the shipped `Ink` style sheet is built on.
+
+`decorations` minus `decorationHeads` was exactly `{hatching, halftone}`, so
+the subset guard now in place would have failed on the day. 443 → 447
+transitions. The corpus list is a change to the next training round and not
+to the shipped model, which has seen neither word.
