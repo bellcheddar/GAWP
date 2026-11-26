@@ -181,10 +181,47 @@ fi
 # The .pkg is built from a staged COPY, so re-signing the local bundle
 # ad-hoc costs nothing and cannot affect what was shipped. One rebuild
 # against an afternoon of confusion.
+#
+# **AND IT MUST BE CALLED WITH THE IDENTITY CLEARED, which is the whole
+# defect this comment now exists for.**
+#
+# `bundle.sh` line 292 is `IDENTITY="${GAWP_SIGN_IDENTITY:--}"`. A release is
+# run with `GAWP_SIGN_IDENTITY="Apple Distribution: …"` in the environment, so
+# the step above inherited it and re-signed the local bundle FOR THE STORE,
+# then printed that it had signed ad-hoc. It exited 0 doing it, so nothing
+# complained.
+#
+# Every release since this step was added therefore left `build/GAWP.app`
+# unlaunchable, and the failure mode is the silent one described above: no
+# window, no output, no error, every argv instrument timing out. On
+# 2026-11-26 that cost a subagent most of an end-to-end interaction review and
+# me a false finding -- I reported `--translate` as hanging when what was
+# hanging was `_libsecinit_initializer` before `main`.
+#
+# `env -u` rather than a subshell assignment, because `bundle.sh` also reads
+# the installer identity and the profile, and one of three cleared is the same
+# bug again.
+#
+# **AND THE RESULT IS READ, NOT ASSUMED.** A step that reports its intention
+# rather than its effect is what hid this for four releases. `codesign` says
+# `Signature=adhoc` for an ad-hoc signature and prints `Authority=` lines for
+# a real one, so the two are distinguishable from outside.
 if [ -z "${GAWP_KEEP_RELEASE_BUNDLE:-}" ]; then
-  if ./scripts/bundle.sh >/dev/null 2>&1; then
-    echo "appstore  build/GAWP.app re-signed ad-hoc so it runs here"
-    echo "appstore  (GAWP_KEEP_RELEASE_BUNDLE=1 keeps the store signature)"
+  if env -u GAWP_SIGN_IDENTITY -u GAWP_INSTALLER_IDENTITY -u GAWP_PROFILE \
+         ./scripts/bundle.sh >/dev/null 2>&1; then
+    if codesign -dv --verbose=2 build/GAWP.app 2>&1 | grep -q 'Signature=adhoc'
+    then
+      echo "appstore  build/GAWP.app re-signed ad-hoc so it runs here"
+      echo "appstore  (GAWP_KEEP_RELEASE_BUNDLE=1 keeps the store signature)"
+    else
+      who=$(codesign -dv --verbose=2 build/GAWP.app 2>&1 \
+            | sed -n 's/^Authority=//p' | head -1)
+      echo "appstore  REFUSED: build/GAWP.app is signed '$who', not ad-hoc." >&2
+      echo "appstore  It will hang in _libsecinit_initializer before main:" >&2
+      echo "appstore  no window, no output, and every instrument timing out." >&2
+      echo "appstore  The .pkg above is fine; this is the local copy." >&2
+      exit 4
+    fi
   else
     echo "appstore  WARNING: could not restore a runnable build/GAWP.app;" >&2
     echo "appstore  run ./scripts/bundle.sh before launching it." >&2
