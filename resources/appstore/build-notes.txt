@@ -1,37 +1,51 @@
-GAWP 1.34 (34) — recent changes
+GAWP 1.35 (35) — recent changes
 
-The camera is part of the figure now.
+The chrome collapses into one line.
 
-GAWP's whole claim is that a script regenerates the picture, and until this
-release it could not say where you were standing. "turn the view 90 degrees
-about y", "look along the x axis" and "save the view as closed" are language
-now, and turning the molecule by hand writes the sentence for you — one
-sentence, rewritten as you drag, so a script stays readable.
+Six surfaces are gone: the bar across the top of the viewport, the capsule
+that floated beside a selection, the status cards in the corner, the glass
+inspector, the structure badge and the margin's list of sites. In their place
+is a single line above the command bar, which names whatever matters most at
+that moment: a problem, the tool you have armed, what you are pointing at,
+the answer to the last question, your selection, or the structure. When the
+top one ends the one beneath it comes back unchanged, and a verb is only ever
+offered beside the thing it would act on.
 
-Rotations go the way your hand expects. Dragging right turns the molecule
-right, as it does in PyMOL, ChimeraX and Mol*. It used to do the opposite.
+Pointing at the molecule names what is under the pointer. Stop on a residue
+and the line says what it is; if that residue carries a site, it names the
+site, "disulphide 6-127", with the residue beside it as the evidence. The
+sequence row and the statements in the margin answer in the same words.
 
-Clicking a residue on the ruler selects that residue. On a long chain it
-used to select one further along, by exactly the number of residues scrolled
-off the left.
+What the file says about itself is drawn on the file. Disulphides, metal
+sites, ligand contacts and motifs are marked on the structure itself, in the
+same small alphabet the sites row uses, named under the pointer with the
+criterion that found them, and a click writes the select sentence for that
+site.
 
-The scale bar resizes as you zoom. It had been computing the right length
-and drawing it once.
+Measurements and the scale bar export. An exported figure used to carry the
+molecule and not the measurement, and no figure GAWP had ever exported
+carried a scale bar at all. Both are true vectors in the file now, and their
+ink follows the figure's own background rather than the app's appearance, so
+an app in dark mode no longer puts dark text on a white figure.
 
-The figure can say its own background: "colour the background white", or
-"set the background to white". That means a figure made on black regenerates
-on black, which it did not before.
+The echo and the completions sit directly above what you are typing, instead
+of in the far corner of the window.
 
-A chain too long to read at once gets a whole-chain row under the panel:
-helices and sheets across the entire chain, a tick for every disulphide,
-metal site and ligand contact in it, the gaps where the file places no
-coordinates, your selection wherever it is, and the part you are reading
-outlined on it. Drag it to move.
+A failure is a problem now, not a progress note. "Could not be fetched",
+"could not be opened" and "could not be read as a map" were filed as data
+results, in the same queue as progress messages, where the next few cards
+pushed them out of sight before anyone read them. They take the top of the
+line, hold until your next act, and you dismiss them yourself.
 
-Also: selected residues carry a neon halo on the cartoon, every row of the
-sequence panel explains itself on hover, the sequence row's colouring
-toggles between chemistry and the figure's own colours beside the row, find
-sits next to the command bar, "export at 300 dpi" works, and "measure
-contacts within 4 angstroms of ATP" measures what it says.
+An armed tool talks you through it: what the next click will do, and what it
+will measure once the first pick is made.
 
-The version number now carries the build number: this is 1.34, build 34.
+Fixed: the caveat saying that a colour-vision simulation is not the figure
+had never been drawn. Leave the lens on, forget, and every colour judgement
+after it is made against a picture nobody else will see. It is on the line
+now, last, after everything that is about the molecule.
+
+Under the bonnet, --script could report a refused statement without saying
+why it was refused.
+
+This is 1.35, build 35.
