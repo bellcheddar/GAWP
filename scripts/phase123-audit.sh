@@ -267,11 +267,21 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # THE TRANSITION COUNT MOVES WHEN THE GRAMMAR DOES, and that is the point of
 # stating it: adding a noun or a verb has to be a deliberate act that fails
 # here first. 424 -> 432 on 2026-11-23, when `the ramachandran` was added to
-# §5 as an entity. The check that actually guards the decoder is the
-# byte-for-byte comparison below; this one guards against an EMPTY export,
-# which is what a broken builder produces.
+# §5 as an entity. 432 -> 443 on 2026-11-25, when the camera became sayable
+# (`2b0c885`) -- `turn`, `look at` and `save the view` are statements now,
+# which is what took the verb count from 20 to 22.
+#
+# **IT DID FAIL HERE FIRST, AND NOBODY RAN IT.** The number was stale from
+# that commit through build 1.35 (35), because the audits sit at the END of
+# `ci.sh` and the run before them stopped on RELEASE_REVIEW's own stale test
+# count. A gate that is only reached after every other gate passes is a gate
+# that reports late; both numbers were fixed together on 2026-11-26.
+#
+# The check that actually guards the decoder is the byte-for-byte comparison
+# below; this one guards against an EMPTY export, which is what a broken
+# builder produces.
 check 1.14 "the automaton exports with states and transitions" \
-  "8 states, 432 transitions" \
+  "8 states, 443 transitions" \
   $G automaton "$T/automaton.json"
 
 # AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.

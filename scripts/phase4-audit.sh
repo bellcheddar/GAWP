@@ -264,7 +264,14 @@ check 4.16 "a label is drawn, named for its residue" "label     ATP355" \
   $G run "$T/look.gawp" --export nature-single-column --out "$T/4_16c.png"
 
 # `look at ATP` is GRAMMAR.md §12.1's worked example and framed nothing.
-check 4.15 "look at reframes the camera" "look at   the ligand" \
+#
+# **THE NEEDLE IS THE CAMERA'S OWN LINE NOW.** When the camera became
+# sayable on 2026-11-25 the reporter gave it a column of its own, so the
+# output went from `look at   the ligand` to `camera    look at the ligand`
+# and this check failed on the WORDING while the behaviour it guards was
+# working. Stale from that commit until 2026-11-26, for the same reason 1.14
+# was: the audits are the last thing `ci.sh` runs.
+check 4.15 "look at reframes the camera" "camera    look at the ligand" \
   $G run "$T/look.gawp" --export nature-single-column --out "$T/4_15c.png"
 
 check 4.15 "a chain legend lists the real chains" "chain, 2 entries" \
