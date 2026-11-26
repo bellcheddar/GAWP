@@ -23,6 +23,7 @@
 // is precisely the shape of the defect above.
 import AppKit
 import SwiftUI
+import simd
 import GAWPRender
 
 @MainActor
@@ -269,10 +270,15 @@ enum InteractionTest {
         await settle(0.3)
         var results = [oneViewportRectangle(window: window)]
         results.append(centreBelongsToTheViewport(window: window))
+        // BEFORE any other drag: the defect it looks for is spent by the
+        // first gesture, whichever check makes it.
+        results.append(await theFirstDragDoesNotLurch(window: window,
+                                                      camera: camera))
         results.append(await dragRotatesTheCamera(window: window,
                                                   camera: camera))
         results.append(await sequenceClickSelectsItsOwnResidue(window: window))
         results.append(await theFigureIsCentredOnTheCanvas(window: window))
+        results.append(await aPanMovesAsFarAsThePointer(window: window))
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         for r in results {
@@ -582,6 +588,16 @@ extension InteractionTest {
             let x = row.minX
                 + (CGFloat(column - shown.lowerBound) + 0.5) * step
             pointedLabel = nil
+            // **ARRIVE FROM SOMEWHERE ELSE.** The cursor is a property of
+            // the machine, not of the process: a run that ends with the
+            // pointer on the row leaves it there for the next one, and a
+            // move to where the pointer already is produces no movement and
+            // no hover. The check reported the row as dead for exactly that
+            // reason once the pan check started running before it. A real
+            // pointer always arrives from somewhere.
+            warp(to: CGPoint(x: metal.midX, y: height - metal.minY - 8),
+                 in: window)
+            await settle(0.15)
             warp(to: CGPoint(x: x, y: height - row.midY), in: window)
             await settle(0.45)
             rowSaid = pointedLabel
@@ -749,5 +765,127 @@ extension InteractionTest {
                       + "whole viewport instead of what is left",
                 c.count, drawn.x, drawn.y, want.x, want.y,
                 ChromeInsets.trailing, ChromeInsets.bottom))
+    }
+}
+
+extension InteractionTest {
+
+    /// **THE FIRST DRAG AFTER A LOAD TURNS AS FAR AS THE SECOND.**
+    ///
+    /// Fable measured three identical 5° drags on 2026-11-26 and got 43.1°,
+    /// 4.2°, 4.2°: the first gesture after a structure loads snaps the
+    /// camera somewhere else and then behaves. The first one also wrote
+    /// `turn the view 71.8 degrees about the axis 0.314 0.576 -0.755` into
+    /// the script, so the figure a reader regenerates is not the figure the
+    /// author saw.
+    ///
+    /// **THIS CHECK MUST RUN BEFORE ANY OTHER DRAG**, because the defect is
+    /// spent by the first one — which is also why `dragRotatesTheCamera`
+    /// could pass with `orbit` multiplied by zero.
+    ///
+    /// Angles are measured between the eye directions, so this says nothing
+    /// about how the rotation is represented and cannot be satisfied by a
+    /// quaternion that happens to compare equal.
+    static func theFirstDragDoesNotLurch(window: NSWindow,
+                                         camera: @escaping () -> Camera)
+        async -> Result {
+        let name = "the first drag turns as far as the second"
+        guard let view = window.contentView,
+              let metal = metalFrame(in: window) else {
+            return Result(name: name, passed: false, note: "no viewport")
+        }
+        let height = view.bounds.height
+        let mid = CGPoint(x: metal.midX, y: height - metal.midY)
+        func angleBetween(_ a: Camera, _ b: Camera) -> Double {
+            let u = simd_normalize(a.eye - a.target)
+            let v = simd_normalize(b.eye - b.target)
+            return Double(acos(max(-1, min(1, simd_dot(u, v))))) * 180 / .pi
+        }
+        let start = camera()
+        await dragOnce(from: mid, in: window)
+        let afterFirst = camera()
+        await dragOnce(from: mid, in: window)
+        let afterSecond = camera()
+        let first = angleBetween(start, afterFirst)
+        let second = angleBetween(afterFirst, afterSecond)
+        guard second > 0.01 else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: the second drag turned nothing, so "
+                    + "there is no reference to compare the first against.")
+        }
+        // Twice is generous: the defect is an order of magnitude.
+        let ok = first <= second * 2
+        return Result(
+            name: name, passed: ok,
+            note: String(format: ok
+                ? "two identical drags turned %.1f° and %.1f°"
+                : "THE FIRST DRAG LURCHED: %.1f° against the second's %.1f° "
+                  + "for the same gesture. The camera is snapping from a "
+                  + "baseline that was captured before the structure was "
+                  + "framed.", first, second))
+    }
+}
+
+extension InteractionTest {
+
+    /// **A PAN MOVES THE PICTURE AS FAR AS THE POINTER MOVED.**
+    ///
+    /// `Camera.pan(dx:dy:)` multiplies what it is given by
+    /// `distance * tan(fov/2)` — the half-height of the view in world units
+    /// — so its arguments are fractions of that half-height, not points. The
+    /// app handed it raw point deltas, so a 60 pt shift-drag at distance 7.5
+    /// moved the target about 120 Å and the molecule left the window.
+    ///
+    /// The check is in PIXELS, from the picture: shift-drag by a known
+    /// number of points and the atoms should move by about that many. It
+    /// cannot be satisfied by any arithmetic that happens to agree with the
+    /// call site, because neither end knows what the other did.
+    static func aPanMovesAsFarAsThePointer(window: NSWindow) async -> Result {
+        let name = "a pan moves the picture as far as the pointer"
+        guard let view = window.contentView,
+              let metal = metalFrame(in: window) else {
+            return Result(name: name, passed: false, note: "no viewport")
+        }
+        guard let before = figureCentre() else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: nothing is drawn to pan")
+        }
+        let height = view.bounds.height
+        let scale = Double(window.backingScaleFactor)
+        let travel: CGFloat = 60
+        let from = CGPoint(x: metal.midX - travel / 2, y: height - metal.midY)
+        post(.leftMouseDown, at: from, in: window, flags: [.shift])
+        await settle(0.06)
+        for step in 1...12 {
+            post(.leftMouseDragged,
+                 at: CGPoint(x: from.x + travel * CGFloat(step) / 12,
+                             y: from.y),
+                 in: window, flags: [.shift])
+            await settle(0.025)
+        }
+        post(.leftMouseUp, at: CGPoint(x: from.x + travel, y: from.y),
+             in: window, flags: [.shift])
+        await settle(0.5)
+        guard let after = figureCentre() else {
+            return Result(name: name, passed: false,
+                          note: "the pan emptied the viewport entirely")
+        }
+        let movedX = abs(after.x - before.x) / scale
+        let movedY = abs(after.y - before.y) / scale
+        // Generous: the centroid of a rotating molecule is not a fixed
+        // point, and the defect being guarded against is a factor of
+        // thousands.
+        let ok = movedX > Double(travel) * 0.4
+            && movedX < Double(travel) * 2.5
+            && movedY < Double(travel)
+        return Result(
+            name: name, passed: ok,
+            note: String(format: ok
+                ? "a %.0f pt shift-drag moved the picture %.0f px"
+                : "A %.0f pt SHIFT-DRAG MOVED THE PICTURE %.0f px across and "
+                  + "%.0f px down. `Camera.pan` takes fractions of the view's "
+                  + "half-height, not points.",
+                Double(travel), movedX, movedY))
     }
 }

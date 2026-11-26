@@ -6433,7 +6433,24 @@ struct CanvasWorkspace: View {
                     engine?.beginInteraction()
                     let dx = Float(v.translation.width - lastDrag.width)
                     let dy = Float(v.translation.height - lastDrag.height)
-                    engine?.camera.pan(dx: dx, dy: dy)
+                    // **IN FRACTIONS OF THE VIEW'S HALF-HEIGHT, NOT IN
+                    // POINTS.**
+                    //
+                    // `Camera.pan` multiplies what it is given by
+                    // `distance * tan(fov/2)`, which is the world-space
+                    // half-height of the view: its arguments are therefore
+                    // fractions of that, and one unit means "half a screen".
+                    // This passed raw point deltas, so a 60 pt shift-drag
+                    // at distance 7.5 moved the target about 120 Å and the
+                    // molecule left the window — measured 2026-11-26, and
+                    // the viewport came back empty.
+                    //
+                    // The HEIGHT for both axes, because that is the
+                    // dimension the half-height is of; using the width for
+                    // dx would make a pan diagonal on any window that is
+                    // not square.
+                    let half = Float(max(viewSize.height, 1)) / 2
+                    engine?.camera.pan(dx: dx / half, dy: dy / half)
                     lastDrag = v.translation
                 }
                 .onEnded { _ in
@@ -7736,6 +7753,25 @@ struct CanvasWorkspace: View {
                                         alignments: alignments,
                                         current: structureName)
                     onRendererNotice(engine.drainNotices())
+                    // **AND THE CAMERA'S BASELINE, NOW THAT THERE IS ONE.**
+                    //
+                    // `applyCamera` restores `engine.home` and records
+                    // `cameraBaseline` — the orientation a drag's sentence
+                    // is measured from. It runs on a change to the script,
+                    // and a load changes the script BEFORE `show` has
+                    // framed the structure and set `home`, so the baseline
+                    // was the unframed camera's.
+                    //
+                    // The first drag after a load then wrote the angle from
+                    // THERE: measured 2026-11-26, three identical gestures
+                    // turned 51.8°, 15.1° and 15.1°, and the first wrote
+                    // `turn the view 71.8 degrees about the axis 0.314
+                    // 0.576 -0.755` into the script — so the figure a
+                    // reader regenerates was not the figure the author saw.
+                    //
+                    // Called here, after `show`, it is the framed
+                    // orientation that becomes the zero.
+                    applyCamera()
                     // The scene changed, so what was accumulated is of a
                     // different molecule.
                     engine.accumulation?.reset()
@@ -7799,6 +7835,8 @@ struct CanvasWorkspace: View {
                                         alignments: alignments,
                                         current: structureName)
                     onRendererNotice(engine.drainNotices())
+                    // See the note at the other `show` call site.
+                    applyCamera()
                 }
             }
         } else {
