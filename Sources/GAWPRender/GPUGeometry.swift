@@ -394,3 +394,21 @@ public enum PaletteTexture {
         return t
     }
 }
+
+public extension GPUGeometry {
+    /// The atoms currently marked selected, read back from the bitmask.
+    ///
+    /// For carrying a selection across a scene rebuild: the geometry is
+    /// replaced when the figure changes, and the bits would otherwise go
+    /// with the object that is being thrown away.
+    func selectedAtomIndices() -> [Int] {
+        let bytes = (atomCount + 7) / 8
+        let raw = selection.contents().bindMemory(to: UInt8.self,
+                                                  capacity: bytes)
+        var out: [Int] = []
+        for i in 0..<atomCount where raw[i >> 3] & UInt8(1 << (i & 7)) != 0 {
+            out.append(i)
+        }
+        return out
+    }
+}

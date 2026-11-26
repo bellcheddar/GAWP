@@ -726,6 +726,29 @@ public final class ImpostorRenderer {
                               from: region, mipmapLevel: 0)
         }
         lastDepthTexture = depthTex
+        // **THE SELECTION OUTLINE, ON THE EXPORTED FRAME TOO.**
+        //
+        // The same rule as the viewport's compute kernel, over the same two
+        // things — the ID buffer this render just wrote and the selection
+        // bitmask the vertex stage was given. A figure that showed one
+        // outline on screen and another in the file would be the parity
+        // defect `ci.sh` has a whole stage for; the CLI and the app both
+        // come through here, so they cannot differ either.
+        if let bits = markingSelection {
+            let count = bits.length
+            let raw = bits.contents().bindMemory(to: UInt8.self,
+                                                 capacity: count)
+            var any = false
+            for i in 0..<count where raw[i] != 0 { any = true; break }
+            if any {
+                Marking.apply(to: &colour, ids: ids,
+                              width: width, height: height) { atom in
+                    let byte = atom >> 3
+                    guard atom >= 0, byte < count else { return false }
+                    return raw[byte] & UInt8(1 << (atom & 7)) != 0
+                }
+            }
+        }
         return Frame(width: width, height: height, colour: colour,
                      ids: ids, depth: depth)
     }
@@ -787,6 +810,8 @@ public final class ImpostorRenderer {
         // so this must be bound on every path that draws impostors or the
         // shader reads past the end of nothing.
         enc.setVertexBuffer(geometry.selection, offset: 0, index: 6)
+        // The marking pass needs the same buffer after this encoder ends.
+        markingSelection = geometry.selection
         enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                            index: 3)
         enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
@@ -905,6 +930,8 @@ public final class ImpostorRenderer {
         // so this must be bound on every path that draws impostors or the
         // shader reads past the end of nothing.
         enc.setVertexBuffer(geometry.selection, offset: 0, index: 6)
+        // The marking pass needs the same buffer after this encoder ends.
+        markingSelection = geometry.selection
         enc.setVertexBytes(&uniforms, length: MemoryLayout<CameraUniforms>.stride,
                            index: 3)
         enc.setFragmentBuffer(geometry.colourIndex, offset: 0, index: 1)
@@ -992,6 +1019,14 @@ public final class ImpostorRenderer {
     /// drawable path runs on the display link's thread and there is exactly
     /// one of it. A lock here would serialise a frame against nothing.
     nonisolated(unsafe) static var colourVisionPass: ColourVisionPass?
+    nonisolated(unsafe) static var markingPass: MarkingGPUPass?
+    nonisolated(unsafe) static var markingPassRefused = false
+
+    /// The selection bitmask the marking pass reads, kept here because the
+    /// pass runs after the scene's encoders have gone out of scope. Set
+    /// wherever the geometry is bound, so it is the same buffer the vertex
+    /// stage was given and cannot be a frame behind it.
+    var markingSelection: MTLBuffer?
 
     public func draw(into drawable: CAMetalDrawable,
                      geometry: GPUGeometry, bonds: BondGeometry? = nil,
@@ -1173,6 +1208,34 @@ public final class ImpostorRenderer {
         // on this path and no other — an exported file that had been quietly
         // simulated would carry colours nobody chose, which is far worse
         // than having no check at all.
+        // **THE SELECTION OUTLINE**, over everything and before the
+        // colour-blindness check, so a dichromat sees exactly what a viewer
+        // sees. See `MarkingPass.swift` for the rule and where it came from.
+        //
+        // The ID buffer this reads is the one the live pass has just
+        // written, which is also the one a click and a lasso read — so what
+        // is outlined and what is picked cannot disagree.
+        if let idTex = liveIDTexture, let selection = markingSelection {
+            if Self.markingPass == nil, !Self.markingPassRefused {
+                // **NOT `try?`.** A pass that fails to compile and says
+                // nothing is this project's commonest defect wearing a
+                // different hat: the selection would simply never be
+                // outlined, with no error anywhere. Once, loudly, then the
+                // frame carries on without it.
+                do {
+                    Self.markingPass = try MarkingGPUPass(device: device)
+                } catch {
+                    Self.markingPassRefused = true
+                    FileHandle.standardError.write(Data(
+                        "marking  the selection outline did not compile: \(error)\n".utf8))
+                }
+            }
+            Self.markingPass?.apply(
+                to: drawable.texture, ids: idTex, selection: selection,
+                scale: Marking.edgeScale
+                    * max(1, Int(drawable.texture.width / max(width, 1))),
+                in: cmd)
+        }
         if let kind = colourVision {
             if Self.colourVisionPass == nil {
                 Self.colourVisionPass = try? ColourVisionPass(device: device)

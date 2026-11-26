@@ -279,6 +279,7 @@ enum InteractionTest {
         results.append(await sequenceClickSelectsItsOwnResidue(window: window))
         results.append(await theFigureIsCentredOnTheCanvas(window: window))
         results.append(await aPanMovesAsFarAsThePointer(window: window))
+        results.append(await aSelectionReachesTheRenderer(window: window))
         results.append(await theWheelZooms(window: window, camera: camera))
         results.append(await zoomKeepsTheFigure(window: window))
         results.append(await theCommandBarFitsTheWindow(window: window))
@@ -1052,5 +1053,41 @@ extension InteractionTest {
                          + "the viewport left the distance at %.2f. A mouse "
                          + "has no pinch, so this is the only way to zoom "
                          + "on a machine without a trackpad.", after))
+    }
+}
+
+extension InteractionTest {
+    /// How many atoms the renderer's CURRENT geometry has marked selected.
+    @MainActor static var selectedAtoms: () -> Int = { 0 }
+
+    /// **A SELECTION SURVIVES THE REBUILD THAT THE STATEMENT CAUSES.**
+    ///
+    /// `Engine.apply` replaces `geometry` with a freshly built one, and the
+    /// selection bitmask the app had just written went with the object being
+    /// replaced. Every `select` statement rebuilds the scene, so the
+    /// highlight was written and discarded in the same breath: measured
+    /// 2026-11-26, the app wrote 39 atoms into one buffer while the renderer
+    /// drew from another with 0 bits set, on every frame.
+    ///
+    /// Two things hid it. Hovering a margin line writes the halo and returns
+    /// WITHOUT rebuilding, so the one path anybody had measured worked. And
+    /// the highlight was a grown-sphere rim, so "no highlight" read as a
+    /// styling choice rather than a dropped buffer.
+    static func aSelectionReachesTheRenderer(window: NSWindow) async -> Result {
+        let name = "a selection reaches the renderer"
+        statements.removeAll()
+        FileRequests.shared.statementRequested =
+            "select residues 22 to 26 of chain A"
+        await settle(0.8)
+        let marked = selectedAtoms()
+        return Result(
+            name: name, passed: marked > 0,
+            note: marked > 0
+                ? "the statement marked \(marked) atoms in the geometry "
+                  + "being drawn"
+                : "NOTHING IS MARKED: the statement ran and the renderer's "
+                  + "geometry has no selected atoms, so the outline has "
+                  + "nothing to draw. The scene rebuild replaces the "
+                  + "geometry; the selection has to come with it.")
     }
 }

@@ -96,21 +96,20 @@ public enum ImpostorShaders {
         bool visible = (visibility[atomIdx >> 3] & (1u << (atomIdx & 7u))) != 0;
         if (!visible) { r = 0.0; }
 
-        // A SELECTED ATOM GROWS, and the fragment paints the difference.
+        // **A SELECTED ATOM NO LONGER GROWS.** It used to: `r *= 1.22`
+        // here, with the fragment stage painting the shell between the true
+        // radius and the grown one as a cyan rim.
         //
-        // The quad is sized from `r` below, so growing it here is all the room
-        // the rim needs — no second draw, no extra geometry, and the halo
-        // inherits the analytic silhouette that makes these impostors smooth
-        // at any zoom.
+        // Two things were wrong with that, and the second is why it is gone.
+        // It marked ATOMS, one at a time, so selecting a residue drawn as a
+        // cartoon lit nothing — a ribbon writes no impostor. And it changed
+        // the GEOMETRY to show a UI state, so a selected atom's silhouette
+        // moved when you selected it.
         //
-        // A RADIUS MULTIPLE, not a screen-space width. Mol*'s neon is a
-        // constant number of pixels; this is a constant fraction of the atom,
-        // so it reads slightly heavier on a large atom. That is the cheaper
-        // half of the trade and it needs no new uniform — see the note on the
-        // halo colour in the fragment stage.
+        // The selection is a screen-space outline now, over whatever drew
+        // the pixel: see `MarkingPass.swift`. `trueR` stays because the
+        // fragment stage still uses it for the sphere's own intersection.
         float trueR = r;
-        bool selected = (selection[atomIdx >> 3] & (1u << (atomIdx & 7u))) != 0;
-        if (selected && r > 0.0) { r *= 1.22; }
 
         // The quad must cover the silhouette, which under perspective is larger
         // than the radius. Scaling by r alone clips the edges of near atoms.
@@ -236,29 +235,11 @@ public enum ImpostorShaders {
         float4 clip = cam.projection * float4(hit, 1.0);
         out.depth = clip.z / clip.w;
 
-        // THE RIM: this ray hit the grown sphere but misses the real atom.
-        //
-        // Same quadratic, smaller radius. A larger radius always gives a
-        // larger discriminant, so `discTrue < 0` means exactly "outside the
-        // atom, inside its halo shell" — the rim, with no tolerance to tune.
-        float cTrue = dot(oc, oc) - in.trueRadius * in.trueRadius;
-        float discTrue = b * b - cTrue;
-        if (in.trueRadius > 0.0 && discTrue < 0.0) {
-            // EMISSIVE, deliberately. A halo that takes the scene's lighting
-            // turns dark on the shadowed side of an atom and stops reading as
-            // a selection, which is the one thing it has to do.
-            //
-            // A FIXED COLOUR for now. `CameraUniforms` is declared in three
-            // Metal files that must match exactly, so adding a uniform means
-            // touching all three; this is the first version and the colour is
-            // the least interesting part of it. The next change to those
-            // uniforms should carry a halo colour and this constant should go.
-            out.colour = float4(0.25, 0.85, 1.0, 1.0);
-            // The halo still claims the atom for picking, so clicking the rim
-            // selects the thing it surrounds rather than whatever is behind.
-            out.atomID = in.atomID + 1u;
-            return out;
-        }
+        // **THE RIM IS GONE**, with the growth that made room for it. It
+        // painted the shell between the true radius and a 1.22× one in a
+        // fixed cyan, which marked atoms and could not mark a cartoon; the
+        // selection is a screen-space outline now, in Mol*'s own colour.
+        // See `MarkingPass.swift`, and the note in the vertex stage.
 
         float4 base = palette.read(uint(colourIdx[in.atomID]));
 

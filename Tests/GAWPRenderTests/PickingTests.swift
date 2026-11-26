@@ -309,3 +309,134 @@ struct LassoPolygonTests {
                 "a two-point path contained a point")
     }
 }
+
+/// **THE SELECTION OUTLINE'S RULE, WITHOUT A GPU.**
+///
+/// The viewport draws it in a compute kernel and an exported figure draws it
+/// in Swift, and the whole risk of having two implementations is that they
+/// stop agreeing. The Swift one is checked here against cases worked by
+/// hand; the kernel is written against the same four samples and says so in
+/// its comment.
+///
+/// The rule is Mol*'s, read from `canvas3d/passes/marking.ts` and its
+/// `overlay.frag` on 2026-11-26: a central difference either side of the
+/// pixel, so the band straddles the silhouette, and the half inside the
+/// marked region multiplied by `innerEdgeFactor` for contrast.
+@Suite("the selection outline")
+struct MarkingTests {
+
+    /// A 7×7 image with a 3×3 marked block in the middle, atom ids 1-based.
+    private func block() -> (ids: [UInt32], width: Int, height: Int) {
+        var ids = [UInt32](repeating: 0, count: 49)
+        for y in 2...4 {
+            for x in 2...4 { ids[y * 7 + x] = 1 }
+        }
+        return (ids, 7, 7)
+    }
+
+    private func edges(scale: Int = 1) -> [[Marking.Edge]] {
+        let (ids, w, h) = block()
+        func marked(_ x: Int, _ y: Int) -> Bool { ids[y * w + x] == 1 }
+        return (0..<h).map { y in
+            (0..<w).map { x in
+                Marking.edge(atX: x, y: y, width: w, height: h,
+                             scale: scale, marked: marked)
+            }
+        }
+    }
+
+    @Test("the band straddles the silhouette")
+    func straddles() {
+        let e = edges()
+        // One pixel outside the block, on its left edge: outer.
+        #expect(e[3][1] == .outer,
+                "the pixel just outside the marked block is \(e[3][1]), not an outer edge")
+        // The block's own left column: inside the mark, so the brighter half.
+        #expect(e[3][2] == .inner,
+                "the marked block's own edge pixel is \(e[3][2]), not an inner edge")
+        // The middle of the block has no boundary within reach.
+        #expect(e[3][3] == .none,
+                "the middle of a 3×3 block reported \(e[3][3])")
+        // Two pixels out is beyond a scale-1 central difference.
+        #expect(e[3][0] == .none,
+                "a pixel two out from the block reported \(e[3][0])")
+    }
+
+    @Test("the inner half is the brighter colour")
+    func innerIsBrighter() {
+        let outer = Marking.colour(for: .outer)
+        let inner = Marking.colour(for: .inner)
+        #expect(outer != nil && inner != nil, "an edge produced no colour")
+        #expect(outer! == Marking.edgeColour,
+                "the outer edge is \(outer!), not Mol*'s \(Marking.edgeColour)")
+        // 200 × 1.5 clamps to 255; 48 × 1.5 is 72; 107 × 1.5 is 161.
+        #expect(inner! == (255, 72, 161),
+                "the inner edge is \(inner!), expected the clamped 1.5× of \(Marking.edgeColour)")
+        #expect(Marking.colour(for: .none) == nil,
+                "a pixel with no edge was given a colour")
+    }
+
+    /// `edgeScale` is Mol*'s thickness control, multiplied by the backing
+    /// scale at the call site so the line is the same width in POINTS on a
+    /// Retina display as on this one. It THICKENS the band rather than
+    /// moving it — every pixel within `scale` of the boundary straddles it —
+    /// and a central difference is blind to any feature narrower than twice
+    /// the scale, because then both samples land on the same side.
+    @Test("a wider scale thickens the band and steps over small features")
+    func scaleWidens() {
+        let e = edges(scale: 2)
+        #expect(e[3][0] == .outer && e[3][1] == .outer,
+                "at scale 2 the two pixels outside the block are \(e[3][0]) and \(e[3][1]); the band should be two deep")
+        #expect(e[3][2] == .inner,
+                "at scale 2 the block's own left column is \(e[3][2])")
+        #expect(e[3][3] == .none,
+                "at scale 2 the centre of a 3-wide block is \(e[3][3]); both its samples land outside the block, which is what a kernel wider than the feature does")
+    }
+
+    @Test("nothing selected draws nothing")
+    func emptySelectionIsSilent() {
+        let (ids, w, h) = block()
+        var colour = [UInt8](repeating: 10, count: w * h * 4)
+        let painted = Marking.apply(to: &colour, ids: ids,
+                                    width: w, height: h) { _ in false }
+        #expect(painted == 0, "\(painted) pixels were outlined with nothing selected")
+        #expect(colour.allSatisfy { $0 == 10 }, "the image was touched")
+    }
+
+    @Test("the outline is painted around what is selected")
+    func paintsTheOutline() {
+        let (ids, w, h) = block()
+        var colour = [UInt8](repeating: 10, count: w * h * 4)
+        let painted = Marking.apply(to: &colour, ids: ids,
+                                    width: w, height: h) { $0 == 0 }
+        // **20, AND THE NUMBER IS THE POINT.** Twelve outside: three on
+        // each side of the block, and NOT the four diagonal corners, which
+        // have the same answer two pixels to their left as two to their
+        // right and so sit on no boundary at all. Eight inside: the block's
+        // own ring, every pixel but its centre. A central difference gives
+        // a band with a mitred corner, not a rounded one, and that is what
+        // Mol*'s looks like too.
+        #expect(painted == 20,
+                "\(painted) pixels outlined; a 3×3 block in a 7×7 image takes 12 outside and 8 inside")
+        // BGRA: the pixel left of the block carries the outer colour.
+        let o = (3 * w + 1) * 4
+        #expect(colour[o + 2] == Marking.edgeColour.r
+                && colour[o + 1] == Marking.edgeColour.g
+                && colour[o] == Marking.edgeColour.b,
+                "the outer edge pixel is BGRA \(colour[o]), \(colour[o + 1]), \(colour[o + 2])")
+    }
+
+    /// Bonds are not atoms, and nothing is nothing. Both are excluded from
+    /// the mask exactly as picking excludes them, or an outline would appear
+    /// around every bond that happens to touch a selected atom.
+    @Test("bonds and background are not marked")
+    func sentinelAndZero() {
+        var ids = [UInt32](repeating: 0, count: 25)
+        ids[12] = ImpostorRenderer.Frame.bondSentinel
+        var colour = [UInt8](repeating: 10, count: 25 * 4)
+        let painted = Marking.apply(to: &colour, ids: ids,
+                                    width: 5, height: 5) { _ in true }
+        #expect(painted == 0,
+                "\(painted) pixels outlined around a bond and an empty background")
+    }
+}

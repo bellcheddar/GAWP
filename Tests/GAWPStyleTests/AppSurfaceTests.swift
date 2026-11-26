@@ -1033,11 +1033,20 @@ struct StructureLoadingTests {
         // below asserts it cannot change `selected`, cannot journal a line,
         // and cannot survive the pointer leaving.
         //
-        // The number is not the point. If a FIFTH appears, read it: a new
+        // The number is not the point. If a SIXTH appears, read it: a new
         // writer that can change what the script means is the violation
         // this test exists for.
-        #expect(writes <= 4,
-                "\(writes) places write the selection bitmask; only applySelection and previewHover may")
+        //
+        // **THE FIFTH, READ ON 2026-11-26 AS THIS COMMENT ASKS.**
+        // `Engine.apply` carries the existing selection onto the geometry it
+        // has just rebuilt. It cannot change WHAT is selected — it reads the
+        // bits off the object being replaced and writes the same ones back,
+        // guarded by the atom count — so it is the opposite of the defect
+        // this test guards: without it a `select` statement's highlight was
+        // discarded by the rebuild the statement itself caused, and the app
+        // showed no selection at all.
+        #expect(writes <= 5,
+                "\(writes) places write the selection bitmask; only applySelection, previewHover and the rebuild's carry-over may")
         // The click emits a statement. The phrase itself moved into
         // `residuePhrase` on 2026-11-22 so the measure tool shares the
         // author-numbering rule rather than keeping a second copy of it.

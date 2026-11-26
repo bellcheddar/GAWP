@@ -6044,7 +6044,32 @@ struct CanvasWorkspace: View {
             // converged, path-traced picture of the WRONG FIGURE, and the
             // most convincing wrong answer this renderer could produce.
             tracedRevision = -1
+            // **THE SELECTION SURVIVES A REBUILD, which it did not.**
+            //
+            // `geometry` is REPLACED here: `SceneRenderer.build` returns a
+            // new `GPUGeometry`, and the selection bitmask the app had
+            // written went with the old object. Every `select` statement
+            // rebuilds the scene, so the highlight was written and thrown
+            // away in the same breath — measured 2026-11-26: the app wrote
+            // 39 atoms into one buffer and the renderer drew from another
+            // with 0 bits set, on every frame.
+            //
+            // It was invisible for two reasons. Hovering a margin line
+            // writes the halo and returns WITHOUT rebuilding, so the one
+            // path anybody had measured worked. And the old highlight was a
+            // grown-sphere rim, so "no highlight" looked like a styling
+            // choice rather than a dropped buffer.
+            //
+            // Carried across here rather than re-resolved by the app, so
+            // that nothing which rebuilds a scene has to remember to. The
+            // guard is the atom count: a different structure is a different
+            // selection, and the app writes that one itself.
+            let previousSelection = geometry.atomCount == built.geometry.atomCount
+                ? geometry.selectedAtomIndices() : []
             geometry = built.geometry
+            if !previousSelection.isEmpty {
+                geometry.write(selectedIndices: previousSelection)
+            }
             bonds = built.bonds
             ribbon = built.ribbon
             instances = built.instances
@@ -7905,6 +7930,9 @@ struct CanvasWorkspace: View {
                         }
                         InteractionTest.zoomBy = { f in
                             engine.camera.zoom(factor: f)
+                        }
+                        InteractionTest.selectedAtoms = {
+                            engine.geometry.selectedAtomIndices().count
                         }
                     }
                 }

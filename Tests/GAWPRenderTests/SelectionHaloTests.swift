@@ -4,28 +4,37 @@ import simd
 @testable import GAWPRender
 @testable import GAWPStyle
 
-/// A SELECTED ATOM WEARS A RIM, AND AN UNSELECTED ONE DOES NOT.
+/// A SELECTED ATOM IS OUTLINED, AND AN UNSELECTED ONE IS NOT.
 ///
-/// The halo is one pass: the vertex stage grows a selected atom's radius by
-/// 1.22 and the fragment stage solves the same quadratic against the true
-/// radius, painting the difference. A larger radius always gives a larger
-/// discriminant, so "outside the atom, inside its shell" is exact and has no
-/// tolerance to tune.
+/// **THESE TESTS OUTLIVED WHAT THEY WERE WRITTEN FOR, which is the best
+/// thing that can be said about a test.** They were written for a rim: the
+/// vertex stage grew a selected atom by 1.22 and the fragment stage painted
+/// the shell between the two radii in a fixed cyan. That marked ATOMS, so a
+/// residue drawn as a cartoon lit nothing, and it moved the geometry to show
+/// a UI state.
 ///
-/// Emissive on purpose — a halo that takes the scene's lighting goes dark on
-/// the shadowed side of an atom and stops reading as a selection, which is the
-/// one thing it has to do.
-@Suite("Selection halo")
+/// On 2026-11-26 the selection became a screen-space outline in Mol*'s own
+/// colours — see `MarkingPass.swift`. Every assertion below survived the
+/// change with only the colour altered, because each one asks about the
+/// PICTURE rather than about the mechanism: nothing selected draws nothing,
+/// the selected atom is marked and its neighbours are not, and the band
+/// straddles the silhouette instead of covering what it marks.
+@Suite("Selection outline")
 struct SelectionHaloTests {
 
-    /// The halo's colour, as the fragment stage writes it. BGRA on readback.
-    static let halo = (b: 255, g: 217, r: 64)
+    /// Mol*'s `highlightEdgeColor`, and the brighter inner half of the band
+    /// (`× innerEdgeFactor`, clamped). BGRA on readback.
+    static let outer = (b: 107, g: 48, r: 200)
+    static let inner = (b: 161, g: 72, r: 255)
 
     static func isHalo(_ f: ImpostorRenderer.Frame, _ x: Int, _ y: Int) -> Bool {
         let i = (y * f.width + x) * 4
         guard i + 3 < f.colour.count else { return false }
         let b = Int(f.colour[i]), g = Int(f.colour[i + 1]), r = Int(f.colour[i + 2])
-        return abs(b - halo.b) <= 6 && abs(g - halo.g) <= 6 && abs(r - halo.r) <= 6
+        func near(_ c: (b: Int, g: Int, r: Int)) -> Bool {
+            abs(b - c.b) <= 6 && abs(g - c.g) <= 6 && abs(r - c.r) <= 6
+        }
+        return near(outer) || near(inner)
     }
 
     /// Three atoms in a row, so a selected one sits beside unselected ones and
@@ -60,10 +69,10 @@ struct SelectionHaloTests {
         for y in 0..<size where y % 3 == 0 {
             for x in 0..<size where Self.isHalo(f, x, y) { haloPixels += 1 }
         }
-        #expect(haloPixels == 0, "\(haloPixels) halo pixels with nothing selected")
+        #expect(haloPixels == 0, "\(haloPixels) outline pixels with nothing selected")
     }
 
-    @Test("the selected atom gains a rim and its neighbours do not")
+    @Test("the selected atom is outlined and its neighbours are not")
     func onlySelectedGainsARim() throws {
         let r = try ImpostorRenderer()
         let (g, cam, n) = try Self.row(r)
@@ -80,17 +89,18 @@ struct SelectionHaloTests {
             let id = Int(f.ids[y * size + x])
             haloByAtom[id - 1, default: 0] += 1
         }
-        #expect((haloByAtom[1] ?? 0) > 0, "the selected atom has no rim")
+        #expect((haloByAtom[1] ?? 0) > 0, "the selected atom has no outline on it")
         for other in 0..<n where other != 1 {
             #expect((haloByAtom[other] ?? 0) == 0,
-                    "atom \(other) has \(haloByAtom[other] ?? 0) halo pixels")
+                    "atom \(other) has \(haloByAtom[other] ?? 0) outline pixels on it")
         }
     }
 
-    /// THE RIM IS OUTSIDE THE ATOM, not painted over it. If the halo covered
-    /// the atom the selection would hide what it selected, which is the
-    /// failure mode a thickness this small is meant to avoid.
-    @Test("the rim sits outside the atom, leaving its centre alone")
+    /// THE BAND STRADDLES THE SILHOUETTE, not the whole atom. If the
+    /// outline covered what it marks the selection would hide the thing
+    /// selected, which is the failure mode a one-pixel band avoids — and
+    /// why only the atom's own EDGE pixels take the brighter inner colour.
+    @Test("the outline sits on the silhouette, leaving the centre alone")
     func rimIsOutsideNotOver() throws {
         let r = try ImpostorRenderer()
         let (g, cam, _) = try Self.row(r)
@@ -102,10 +112,10 @@ struct SelectionHaloTests {
         let mid = try #require(xs.isEmpty ? nil : xs[xs.count / 2])
         // Dead centre of the selected atom is the atom, not the halo.
         #expect(!Self.isHalo(f, mid, y),
-                "the halo covered the atom's centre")
+                "the outline covered the atom's centre")
         // And the outermost pixels it claims are halo.
         let edge = try #require(xs.first)
         #expect(Self.isHalo(f, edge, y),
-                "the selected atom's outer edge is not halo")
+                "the selected atom's own silhouette pixel is not outlined")
     }
 }
