@@ -15663,3 +15663,57 @@ build actually adds had scrolled past `HEAD~8` and were absent. A
 hand-written `resources/appstore/release-notes.txt` now wins when present;
 delete it and the derived list returns, which stays right for an ordinary
 build.
+
+## 2026-11-26 — Build 35 delivered, and what the release build said on its way out
+
+**1.35 (35), validated by Apple with no errors, 19,979,350 bytes in 4.1 s,
+Delivery UUID 05f383b1-75da-40ff-9863-b79ee6767f3d.** The TestFlight notes
+are hand-written and attached to the build itself; `listing.sh` waited for
+the build to appear at Apple and read the note back after writing it. The
+store description was refreshed in the same pass, per Marc's standing
+instruction of 2026-11-23.
+
+Everything since build 34 in one build: the six surfaces collapsed into one
+line, pointing at the molecule or the sequence row naming what is under the
+pointer, derived annotations drawn on the structure, measurements and the
+scale bar reaching the exported figure, the tray, and failures promoted from
+progress notes to problems.
+
+### The release build printed what four incremental builds had hidden
+
+`swift build` for the package produced `let target = selection ??
+polymerSubject` — dead inside `ContextBar.model` since the Show and Colour
+verbs moved to the menu bar. The dead-binding gate added to `ci.sh` the day
+before is exactly that class and did not fire, for the reason its own
+comment states: an incremental build re-emits warnings only for the modules
+it recompiled, and `GAWPStyle` was not one of them. **The gate works and
+reports a build late**, which is worth knowing before trusting it.
+
+Three findings followed the warning, each a variety of the same defect:
+
+| Found | Shape |
+|---|---|
+| `ContextBarView`, 103 lines | Composed by nothing, while TWO tests asserted nothing constructed it |
+| The chrome render | Could not show the one line's controls at all: a snapshot runs no load path, so sites and selection were empty in every screenshot |
+| Forty-odd messages | `note(…)` wrote cards; the only view that drew them went with the status overlay |
+
+The third shipped in 35 and is the one a tester meets: a refusal that
+explains nothing, a fetch with no receipt, a problem that never clears.
+Fixed the same day, with the instrument first — `--script` now prints what
+the ONE LINE says beside what the app recorded, and the two disagreeing is
+the signal.
+
+### Numbers
+
+| | |
+|---|---|
+| Tests | 1,869, 0 failures (`test-fast.sh`, which is what `ci.sh` reads) |
+| Acceptance checks | 73 Phase 1–3, 82 Phase 4, 0 failed |
+| Store render | 0.00000 placeholder in both colour buckets; the gate refuses above 0.0002, having allowed 0.005 |
+| Whole-tree build | 374 steps, no dead bindings |
+
+**Two acceptance criteria had been stale since 2026-11-25** — the automaton's
+transition count (432 → 443 when the camera became sayable) and the camera's
+own reporter line — and neither was caught before the upload, because the
+audits are the last thing `ci.sh` runs and an earlier gate was failing on a
+stale test count. A gate that reports late reports after the upload.
