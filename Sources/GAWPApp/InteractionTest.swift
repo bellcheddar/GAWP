@@ -268,6 +268,45 @@ enum InteractionTest {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         await settle(0.3)
+        // **AND IF IT DID NOT BECOME ACTIVE, SAY THAT — DO NOT TEST.**
+        //
+        // On 2026-11-27 this instrument reported EIGHT FAILURES, including
+        // "the wheel does nothing" and "nothing was drawn", and build 39 —
+        // tagged, released, and green at 15/15 a few hours earlier —
+        // reported the same eight. Nothing had regressed. QuickTime Player
+        // was frontmost, and macOS 26 does not let a background launch take
+        // focus from a frontmost app, so `activate` was refused, SwiftUI's
+        // event monitor never read the queue, and every posted event was
+        // discarded.
+        //
+        // The old behaviour cost a bisect to a tagged release to learn
+        // something one line can say. An instrument that cannot tell "the
+        // app ignores the mouse" from "the app never got the mouse" reports
+        // a WRONG CAUSE, which is worse than reporting nothing: it sends
+        // somebody fixing code that works.
+        //
+        // `NSApp.sendEvent` was measured as an alternative and is dropped
+        // too — the monitor requires an active application, so there is no
+        // way to measure this without focus.
+        //
+        // Exit 2 is the distinct status for "could not measure", which
+        // `ci.sh` reports loudly and does not read as a defect.
+        if !NSApp.isActive || !window.isKeyWindow {
+            let other = NSWorkspace.shared.frontmostApplication?
+                .localizedName ?? "another application"
+            print("COULD NOT MEASURE — GAWP did not become active: "
+                  + "\(other) is frontmost and macOS does not let a "
+                  + "background launch take focus from it. SwiftUI's "
+                  + "gesture monitor only reads an active app's queue, so "
+                  + "every synthetic event would be discarded and every "
+                  + "check below would blame the app for a mouse it never "
+                  + "saw.")
+            print("          active \(NSApp.isActive), key "
+                  + "\(window.isKeyWindow). Re-run with GAWP able to come "
+                  + "to the front.")
+            print("interaction COULD NOT MEASURE")
+            exit(2)
+        }
         var results = [oneViewportRectangle(window: window)]
         results.append(centreBelongsToTheViewport(window: window))
         // BEFORE any other drag: the defect it looks for is spent by the
