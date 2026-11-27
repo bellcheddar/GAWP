@@ -16113,3 +16113,54 @@ fix, watch it pass, plant the defect, watch it fail again.
 could not fail when first written. That ratio is the thing to keep: a new
 check is a hypothesis about what would break, and it is worth exactly as much
 as the planted defect that proves it.
+
+## 2026-11-26 (night) — Four instructions, and what checking the first one found
+
+Marc, in one message: the selected residue should wear a neon outline like
+Mol*'s; fix the `look at` gap and add padding, pan and zoom; make the two
+entry boxes distinguishable and consistent, with `find` in the prompt; put up
+38. Then, separately: look at Mol*'s cartoon code and make helices and
+strands better.
+
+**Three of the five changes were found by checking the instruction rather
+than by doing it.**
+
+| Asked for | What checking it found |
+|---|---|
+| A neon outline on the selection | **Nothing was highlighted at all.** `Engine.apply` replaces `geometry` on every rebuild and the selection bitmask went with the object being replaced, so `select residues 22 to 26` wrote 39 atoms into one buffer while the renderer drew from another with 0 bits set |
+| Pan and zoom in the language | **The missing sentence was only half of it.** `Engine.apply` ended with `camera.frame(…)` on every rebuild, so the camera was refitted to the scene a frame after each line — with the new sentence written, a 60 pt pan still moved the picture 1 px |
+| Better helices and strands | The profile **stepped** from a helix's 1.35 Å half-width to a loop's 0.20 between adjacent samples: a square shoulder at every terminus |
+
+### Mol*, read rather than remembered
+
+The repository has been restructured into `packages/`, so every path I
+"knew" was a 404. What the real files say, at master on 2026-11-26:
+
+| | |
+|---|---|
+| `highlightEdgeColor` | `darken(rgb(255,102,153))` — Lab lightness − 18 by their own `Color.darken`, which is **#C8306B** |
+| `selectEdgeColor` | `darken(rgb(51,255,26))` = #00CA00 — their SELECT colour is green; the pink is the HOVER |
+| Marking edge | central difference on an antialiased mask, `edgeScale` 1 × pixel ratio, band straddles the silhouette |
+| `innerEdgeFactor` | 1.5, applied to the half of the band inside the marked region |
+| `ghostEdgeStrength` | 0.3 for marked geometry behind other geometry — **GAWP has none**: its ID buffer holds only the depth-test winner |
+| Cartoon | `sizeFactor` 0.2, `aspectRatio` 5, `arrowFactor` 1.5, `linearSegments` 8, `radialSegments` 16, `HelixTension` 0.9 against `StandardTension` 0.5 |
+
+GAWP's tessellation already matched (8 and 16), its proportions are PyMOL's
+rather than Mol*'s, its arrow already tapered 1.5 → 0 over the last 15% of a
+strand, and its helices are drawn with blended circular arcs rather than a
+tighter spline — a better answer to the same problem, since a 3.6-residue
+spiral is not something a cubic through four points can hold. What it did
+not have was `interpolateSizes`, and that is what changed.
+
+### The camera is in the script now
+
+`pan the view to 12.3 4.5 -6.7` and `zoom the view to 19.8 angstroms`, the
+23rd and 24th verbs, both absolute like `turn`'s net angle. The automaton
+went 451 → 453 transitions, the corpus gained two templates for each verb
+because a word in one template vanishes the moment that template is held
+out, and `INTERFACE.md`'s standing note that "a figure's centring and scale
+still do not travel in its script" is no longer true.
+
+**And framing became a default rather than an override**, which is the half
+nobody had looked for: a script that names no camera statement gets the
+scene fitted to the window; one that does owns the camera.

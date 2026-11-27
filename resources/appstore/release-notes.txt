@@ -53,6 +53,13 @@ no longer empties the canvas past about 2.5x out, and the scroll wheel
 zooms. There was no scroll-wheel handler at all, so with a mouse rather than
 a trackpad there was no way to zoom.
 
+Helices and strands come out of their ends properly. A cartoon helix is
+nearly seven times the width of the loop after it, and the two met between
+one sample and the next, so every helix and every strand ended in a square
+shoulder. The profile now ramps across the junction, over half a residue
+either side, the way Mol* does it. Strand arrowheads are unchanged: full
+width to the last residue, then a taper to the point.
+
 The two boxes at the bottom are two boxes. Find and Ask are in their own
 wells now, in the same monospaced font the script and the echo already use,
 and "find" is the prompt inside the box rather than a label beside it. The
