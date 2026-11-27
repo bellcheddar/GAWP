@@ -1,0 +1,532 @@
+import SwiftUI
+import GAWPData
+import GAWPStyle
+
+/// **THE THREE DOORS.**
+///
+/// Marc, 2026-11-27, choosing fable's concept 2 from five: *"Let's go with
+/// concept 2, three doors, also add the dark/light switcher at the top and
+/// make dark the default"*.
+///
+/// What was there before was four lines of grey text in the middle of an
+/// empty canvas: "Drop a structure here", "or press ⌘O", the readable
+/// extensions, and a note that structures are built in. Every word of it was
+/// true and none of it was a way IN — a user with no structure had to know to
+/// type before anything could happen.
+///
+/// The three doors are the three places a structure actually comes from: the
+/// PDB, AlphaFold DB, and this Mac. Each one takes what it needs, in a field
+/// sized for it, with examples that work.
+///
+/// **EVERY DOOR COMPILES TO SENTENCES.** A field does not call a loader; it
+/// writes `load 1ubq`, then the two lines that make the stated appearance
+/// true, and hands them to the same `onStatement` the command bar uses. That
+/// is §1 — "no visible state change without a statement" — applied to the
+/// one screen that previously had no statements at all, and it means the
+/// splash's own promise ("Opens as a rainbow cartoon") is kept BY the script
+/// the user can then read, undo and save.
+///
+/// **THE EXAMPLES ARE READ FROM THE BUNDLE, NOT TYPED.** fable's mock-up
+/// offered 1ubq, 1atp, 4hhb and 6vxx. Four hard-coded accessions is a promise
+/// about what is inside the app, made in the file least likely to be updated
+/// when that changes — and three of those four would have been a network
+/// fetch on a train. `GAWPApp.bundledSamples` reads the bundle, so the chips
+/// in the first bay cannot offer something that is not there.
+struct SplashDoors: View {
+    let theme: Theme
+    let onStatement: (String) -> Void
+    /// **OBSERVED HERE, NOT PASSED DOWN.**
+    ///
+    /// `CanvasWorkspace` does not see `FileRequests`, and widening its
+    /// initialiser is the specific move that exhausted this file's
+    /// type-checker budget on 2026-11-27 ("the compiler is unable to
+    /// type-check this expression in reasonable time" on adding one
+    /// parameter to `onClick`). `Shell` already observes the same singleton
+    /// the same way, so this is the established route rather than a new one.
+    @ObservedObject private var requests = FileRequests.shared
+
+    private var unit: CGFloat { CGFloat(IconMetrics.gridUnit) }
+
+    /// The bundled accessions, in a stable order, with the demo one first.
+    ///
+    /// `1atp` is the structure §7's demo script uses and the one every
+    /// sentence at the foot of this screen is written against, so it leads
+    /// when it is present rather than wherever the alphabet puts it.
+    private var samples: [String] {
+        let all = GAWPApp.bundledSamples
+        guard let demo = all.first(where: { $0.lowercased() == "1atp" })
+        else { return all }
+        return [demo] + all.filter { $0 != demo }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            topStrip
+            Divider().overlay(swiftUIColour(theme.border))
+            HStack(alignment: .top, spacing: 0) {
+                pdbBay
+                Divider().overlay(swiftUIColour(theme.border))
+                alphafoldBay
+                Divider().overlay(swiftUIColour(theme.border))
+                localBay
+            }
+            .frame(maxHeight: .infinity)
+            Divider().overlay(swiftUIColour(theme.border))
+            footer
+        }
+        .padding(.top, unit * 5)
+        // **KEEP OUT FROM UNDER THE SCRIPT MARGIN.**
+        //
+        // The canvas is the whole window — the margin is a `safeAreaInset`
+        // on the shell and the Metal view beneath it ignores the safe area
+        // — so without this the three doors are equal thirds of the WINDOW
+        // and the third sits behind the script column. Measured: bays at
+        // 730 pt each in a 2,200 pt window with the right one cut off at
+        // 1,640. Published rather than read from `ChromeInsets.trailing`,
+        // because SwiftUI does not observe a static.
+        .padding(.trailing, requests.marginWidth)
+        // **AND CLEAR THE COMMAND BAR.** Same mechanism as the margin: the
+        // bottom strip floats over the canvas, so the splash's last row was
+        // drawn beneath it.
+        .padding(.bottom, requests.bottomStripHeight)
+    }
+
+    // MARK: - The strip along the top
+
+    private var topStrip: some View {
+        HStack(alignment: .firstTextBaseline, spacing: unit * 3) {
+            Text("GAWP")
+                .font(.system(size: CGFloat(TypeScale.size(.display)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.text))
+            Text("A molecular structure viewer driven by plain English "
+                 + "sentences. Open a structure, then say what you want to "
+                 + "see. Every sentence is kept in a script that redraws "
+                 + "the figure.")
+                .font(.system(size: CGFloat(TypeScale.size(.body))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 520, alignment: .leading)
+            Spacer(minLength: unit * 2)
+            Button { onStatement("help") } label: {
+                Text("help")
+                    .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                  design: .monospaced))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(swiftUIColour(theme.accent))
+            .help("What you can say")
+            // NO SWITCH HERE. `Shell` draws one at the top of the window
+            // and it is visible on this screen too, 60 pt above and to the
+            // right of this strip — two copies of one control, which is the
+            // duplication §2 removes wherever it appears.
+        }
+        .padding(.horizontal, unit * 4)
+        .padding(.bottom, unit * 3)
+    }
+
+    // MARK: - Door one: the PDB
+
+    private var pdbBay: some View {
+        Bay(theme: theme,
+            kicker: "Experimental",
+            title: "Protein Data Bank",
+            blurb: "A deposited structure by its accession. Opens as a "
+                 + "rainbow cartoon, N to C terminus.") {
+            AccessionField(
+                theme: theme, placeholder: samples.first ?? "1ubq",
+                // **THE SENTENCES THAT MAKE THE BLURB TRUE.**
+                //
+                // A bare `load` draws what the file suggests, which is not
+                // always a rainbow cartoon — so saying "opens as a rainbow
+                // cartoon" and emitting one line would have been a promise
+                // the next screen quietly broke. Three lines, in the script,
+                // where the user can see exactly which of them did what.
+                statements: { acc in
+                    ["load \(acc)",
+                     "show the protein as cartoon",
+                     "colour the protein by rainbow"]
+                },
+                onStatement: onStatement)
+            if !samples.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    ForEach([4, 3, 2, 1], id: \.self) { n in
+                        ChipRow(theme: theme, label: "Built in",
+                                chips: Array(samples.prefix(n))) { acc in
+                            onStatement("load \(acc)")
+                            onStatement("show the protein as cartoon")
+                            onStatement("colour the protein by rainbow")
+                        }
+                    }
+                }
+                Text("\(samples.count) structures ship inside GAWP and open "
+                     + "with the network off.")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+        }
+    }
+
+    // MARK: - Door two: AlphaFold DB
+
+    private var alphafoldBay: some View {
+        Bay(theme: theme,
+            kicker: "Predicted",
+            title: "AlphaFold DB",
+            blurb: "A predicted model by UniProt accession. Opens coloured "
+                 + "by pLDDT, so you see which parts to believe.") {
+            AccessionField(
+                theme: theme, placeholder: "P69905",
+                statements: { acc in
+                    ["load \(acc)",
+                     "show the protein as cartoon",
+                     "colour the protein by pLDDT"]
+                },
+                onStatement: onStatement)
+            // **THE LEGEND IS THE RAMP, NOT A PICTURE OF IT.**
+            //
+            // Read from `Ramps.pLDDT.bands`, which is what the viewer
+            // actually draws with. A hand-written legend beside a ramp is
+            // two statements of the same fact that drift apart, and the one
+            // on the splash screen is the copy nobody re-checks.
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Ramps.pLDDT.bands.reversed(), id: \.label) { band in
+                    HStack(spacing: unit) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(swiftUIColour(band.colour))
+                            .frame(width: 10, height: 10)
+                        Text(band.label)
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption))))
+                            .foregroundStyle(
+                                swiftUIColour(theme.secondaryText))
+                    }
+                }
+            }
+            .padding(.top, 2)
+            Text("Fetched from alphafold.ebi.ac.uk the first time, then "
+                 + "cached. The ledger records it.")
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+        }
+    }
+
+    // MARK: - Door three: this Mac
+
+    private var localBay: some View {
+        Bay(theme: theme,
+            kicker: "Yours",
+            title: "A file on this Mac",
+            blurb: "Your own model, map or saved session. Nothing leaves "
+                 + "the machine.") {
+            HStack(spacing: unit * 2) {
+                Button { GAWPApp.presentOpenPanel() } label: {
+                    Text("Browse…")
+                        .font(.system(size: CGFloat(TypeScale.size(.body))))
+                        .padding(.horizontal, unit * 2)
+                        .padding(.vertical, unit)
+                }
+                .buttonStyle(.plain)
+                .background(
+                    RoundedRectangle(cornerRadius: unit * 1.5)
+                        .fill(swiftUIColour(theme.chip)))
+                .overlay(
+                    RoundedRectangle(cornerRadius: unit * 1.5)
+                        .strokeBorder(swiftUIColour(theme.border)))
+                .foregroundStyle(swiftUIColour(theme.text))
+                Text("⌘O")
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                  design: .monospaced))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+            Text("or drop a file anywhere in this window")
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            // **TAKEN FROM THE READER, NOT TYPED.** The note this replaces
+            // carried the same comment and the same reason: offering an
+            // extension the app cannot read is a false claim made at the one
+            // moment a user with nothing loaded is choosing what to drag in.
+            // A dropped `.pdb` answers "could not be read".
+            Text(StructureFile.readableExtensions
+                    .map { "." + $0 }.joined(separator: " · "))
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              design: .monospaced))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+                .padding(.top, 2)
+        }
+    }
+
+    // MARK: - The foot: sentences, then who made it
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: unit * 2) {
+            if let demo = samples.first {
+                Text("Or start with a sentence. These open the built-in "
+                     + "\(demo.uppercased()) and run on it.")
+                    .font(.system(size: CGFloat(TypeScale.size(.body))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                // **FOUR SENTENCES THAT PARSE.** Each was run through the
+                // real grammar before it was put here; a splash screen that
+                // teaches a sentence the app refuses is worse than one that
+                // teaches nothing, and `SplashDoorsTests` parses all four on
+                // every build so they cannot rot.
+                Grid(alignment: .leading, horizontalSpacing: unit * 2,
+                     verticalSpacing: unit) {
+                    GridRow {
+                        sentenceChip(Self.sentences[0], on: demo)
+                        sentenceChip(Self.sentences[1], on: demo)
+                    }
+                    GridRow {
+                        sentenceChip(Self.sentences[2], on: demo)
+                        sentenceChip(Self.sentences[3], on: demo)
+                    }
+                }
+            }
+            HStack(spacing: unit * 2) {
+                ForEach(Self.links, id: \.title) { link in
+                    Link(link.title, destination: URL(string: link.url)!)
+                        .font(.system(
+                            size: CGFloat(TypeScale.size(.secondary))))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                }
+                Spacer()
+                // **READ, NOT TYPED.** "GAWP 1.41" in a string literal is
+                // a version number in the one file nobody edits at release
+                // time, and `scripts/version.sh` makes the build number the
+                // minor version precisely so there is a single source for
+                // it. This reads the bundle the user is running.
+                Text("GAWP \(Self.version) · Marc C. Deller, D.Phil.")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+        }
+        .padding(.horizontal, unit * 4)
+        .padding(.vertical, unit * 3)
+    }
+
+    private func sentenceChip(_ sentence: String,
+                              on demo: String) -> some View {
+        Chip(theme: theme, text: sentence, mono: true) {
+            onStatement("load \(demo)")
+            onStatement(sentence)
+        }
+    }
+
+    /// The running bundle's short version, or nothing rather than a guess.
+    static var version: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"]
+            as? String) ?? ""
+    }
+
+    /// The four sentences offered at the foot, checked by the test suite.
+    static let sentences = [
+        "show the protein as cartoon",
+        "colour the ligand by element",
+        // **`water`, NOT `waters`, AND `pLDDT`, NOT `plddt`.**
+        //
+        // `SplashSentenceTests` canonicalises every string on this screen
+        // and compares it with what is shown. Both of these failed it: a
+        // chip reading `count the waters …` puts `count the water …` in the
+        // script, and `plddt` becomes `pLDDT`. Each difference is tiny and
+        // each is a lie told at first contact, on the one screen whose job
+        // is to teach the language. The pLDDT one reads better canonical
+        // anyway, which is the capitalisation AlphaFold itself uses.
+        "count the water within 5 Å of the ligand",
+        "mutate residue 45 of chain E to alanine",
+    ]
+
+    /// Marc's own four, per his instruction of 2026-11-27, and his address
+    /// on his own ruling that it is public: *"Email is not private and is
+    /// allowed"*.
+    static let links: [(title: String, url: String)] = [
+        ("mdeller.com", "https://mdeller.com"),
+        ("marcdeller.com", "https://marcdeller.com"),
+        ("structural-biology.com", "https://structural-biology.com"),
+        ("github.com/bellcheddar/GAWP",
+         "https://github.com/bellcheddar/GAWP"),
+        ("marc@marcdeller.com", "mailto:marc@marcdeller.com"),
+    ]
+}
+
+/// One of the three bays: a kicker, a title, a blurb of fixed height so the
+/// three fields line up, and whatever the door needs underneath.
+private struct Bay<Content: View>: View {
+    let theme: Theme
+    let kicker: String
+    let title: String
+    let blurb: String
+    @ViewBuilder let content: Content
+
+    private var unit: CGFloat { CGFloat(IconMetrics.gridUnit) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: unit) {
+            Text(kicker.uppercased())
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: .semibold))
+                .tracking(0.6)
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            Text(title)
+                .font(.system(size: CGFloat(TypeScale.size(.title)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.text))
+            Text(blurb)
+                .font(.system(size: CGFloat(TypeScale.size(.body))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+                .fixedSize(horizontal: false, vertical: true)
+                // THE SAME HEIGHT IN ALL THREE, so the fields align across
+                // the bays. Without it the shortest blurb pulls its field up
+                // and the row reads as three unrelated panels.
+                //
+                // `minHeight`, NOT `height`: a fixed 40 pt fitted two lines
+                // and the bays are a third of the canvas, so the AlphaFold
+                // blurb wrapped to three and lost the word "believe" — the
+                // one word in it that carries the meaning. Alignment is
+                // worth a lot and not worth a truncated sentence.
+                .frame(minHeight: unit * 7, alignment: .top)
+            content
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, unit * 3)
+        .padding(.vertical, unit * 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// An accession field that writes sentences.
+///
+/// `onSubmit` rather than a button: the field is the only thing in the bay
+/// that takes typing, so ↵ is unambiguous, and a user who types an accession
+/// has already told you what they want.
+private struct AccessionField: View {
+    let theme: Theme
+    let placeholder: String
+    let statements: (String) -> [String]
+    let onStatement: (String) -> Void
+
+    @State private var text = ""
+    private var unit: CGFloat { CGFloat(IconMetrics.gridUnit) }
+
+    var body: some View {
+        HStack(spacing: unit) {
+            TextField(placeholder, text: $text)
+                .textFieldStyle(.plain)
+                .font(.system(size: CGFloat(TypeScale.size(.title)),
+                              design: .monospaced))
+                .foregroundStyle(swiftUIColour(theme.text))
+                .onSubmit(go)
+            Button(action: go) {
+                Text("↵")
+                    .font(.system(size: CGFloat(TypeScale.size(.body))))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(swiftUIColour(
+                text.isEmpty ? theme.secondaryText : theme.accent))
+            .disabled(text.isEmpty)
+        }
+        .padding(.horizontal, unit * 2)
+        .frame(height: unit * 6)
+        .background(RoundedRectangle(cornerRadius: unit * 1.5)
+            .fill(swiftUIColour(theme.chromeGround)))
+        .overlay(RoundedRectangle(cornerRadius: unit * 1.5)
+            .strokeBorder(swiftUIColour(theme.border)))
+    }
+
+    private func go() {
+        let acc = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !acc.isEmpty else { return }
+        for line in statements(acc) { onStatement(line) }
+        text = ""
+    }
+}
+
+/// A labelled row of example chips.
+private struct ChipRow: View {
+    let theme: Theme
+    let label: String
+    let chips: [String]
+    let action: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+            Text(label)
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            ForEach(chips, id: \.self) { chip in
+                Chip(theme: theme, text: chip, mono: true) { action(chip) }
+            }
+        }
+    }
+}
+
+/// A pill that runs something when clicked.
+private struct Chip: View {
+    let theme: Theme
+    let text: String
+    let mono: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(text)
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              design: mono ? .monospaced : .default))
+                .padding(.horizontal, CGFloat(IconMetrics.gridUnit))
+                .padding(.vertical, 3)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(swiftUIColour(theme.text))
+        .background(Capsule().fill(swiftUIColour(theme.chip)))
+        .overlay(Capsule().strokeBorder(swiftUIColour(theme.border)))
+    }
+}
+
+/// **THE DARK/LIGHT SWITCH.**
+///
+/// Marc asked for it at the top, and it is in two places for one reason: a
+/// switch that lives only on the splash can be reached only while there is
+/// nothing to look at, which is the one moment the palette does not matter.
+/// So the splash carries it in its top strip, and `Shell` carries the same
+/// view at the top of the window for every other moment.
+///
+/// TWO STATES, not three. `Theme.Appearance?` has a third — `nil`, follow
+/// macOS — and it stays in the Appearance menu, where someone who wants it
+/// will look. A three-way control called a dark/light switch is a menu
+/// wearing a switch's clothes.
+struct AppearanceSwitch: View {
+    let theme: Theme
+    @ObservedObject private var requests = FileRequests.shared
+
+    private var unit: CGFloat { CGFloat(IconMetrics.gridUnit) }
+    /// What is drawn right now, so the control reads correctly under `nil`
+    /// (following macOS) as well as under an explicit choice.
+    private var showing: Theme.Appearance { theme.appearance }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            half(.light, symbol: "sun.max")
+            half(.dark, symbol: "moon")
+        }
+        .background(Capsule().fill(swiftUIColour(theme.chromeGround)))
+        .overlay(Capsule().strokeBorder(swiftUIColour(theme.border)))
+        .help(showing == .dark ? "Dark. Click the sun for light."
+                               : "Light. Click the moon for dark.")
+    }
+
+    private func half(_ which: Theme.Appearance,
+                      symbol: String) -> some View {
+        let on = showing == which
+        return Button { requests.appearance = which } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .medium))
+                .frame(width: unit * 3.5, height: unit * 3)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(swiftUIColour(on ? theme.text
+                                          : theme.secondaryText))
+        .background(on ? AnyView(Capsule()
+            .fill(swiftUIColour(theme.chip))) : AnyView(EmptyView()))
+        .accessibilityLabel(which == .dark ? "Dark appearance"
+                                           : "Light appearance")
+    }
+}

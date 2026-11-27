@@ -2,7 +2,7 @@
 
 > **A molecular viewer you drive in plain English. PyMOL and ChimeraX, without the command language.**
 
-![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/app-no%20network%20entitlement-00897B) ![tests](https://img.shields.io/badge/tests-2%2C065%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
+![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-2%2C065%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
 
 <table>
 <tr>
@@ -97,8 +97,9 @@ open build/GAWP.app
 ```
 
 Four ways in: **drop** a structure on the viewport, **⌘O**, double-click a
-`.cif`, `.mmcif` or `.bcif` in the Finder, or type `load 1ubq`. Reference
-structures ship inside the bundle, so it works with the network off.
+`.cif`, `.mmcif` or `.bcif` in the Finder, or type `load 1ubq`. An accession
+is resolved from the bundle, then the cache, then the PDB or AlphaFold DB in
+that order, so the reference structures open with the network off.
 
 Drag orbits, ⇧-drag pans, the wheel or a pinch zooms. A click opens the residue
 under it. ⌘E exports at the journal preset's pixel width rather than the
@@ -226,7 +227,13 @@ standing consent for sequence or coordinates is dropped at construction rather
 than trusted, and the User-Agent is fixed with no setter: your name, your
 address and your file names never appear in an outbound request. A cache hit
 logs `local` at 0 bytes; air-gap mode logs `blockedByAirGap` and exits
-non-zero. The app itself is sandboxed with no network entitlement at all.
+non-zero.
+
+The app is sandboxed and carries `com.apple.security.network.client`, which is
+a client entitlement and not a server one: GAWP can make requests and cannot
+accept them. It reaches exactly four hosts, each named in `DATASOURCES.md`
+with its licence, and it looks in the bundle and then the cache before it
+reaches any of them, so a reference structure costs no request at all.
 
 ```bash
 scripts/ci.sh                 # build, the whole suite, the acceptance checks

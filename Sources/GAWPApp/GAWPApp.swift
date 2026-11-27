@@ -156,7 +156,18 @@ final class FileRequests: ObservableObject {
     /// reachable, by changing the appearance of the user's whole Mac. A
     /// preference that exists in the model and has no control is the same
     /// not-wired defect as the rest of v1.2, wearing a smaller hat.
-    @Published var appearance: Theme.Appearance?
+    ///
+    /// **DARK BY DEFAULT**, Marc 2026-11-27: *"make dark the default"*. Not
+    /// `nil`/follow-macOS, which is what it was: a structure viewer is looked
+    /// at for hours and the figure is the only bright thing on the screen
+    /// that should be.
+    ///
+    /// NOT PERSISTED, and deliberately. Nothing else in GAWP is — no window
+    /// state, no preferences file — and a stored appearance would put machine
+    /// state inside every `--storeshot` render and every interaction check,
+    /// so a screenshot would depend on what the last person clicked. Every
+    /// launch starts dark; the switch lasts the session.
+    @Published var appearance: Theme.Appearance? = .dark
     /// **Nothing leaves this Mac while this is on.**
     ///
     /// `DATASOURCES.md` §1.2. Off by default, because the app now fetches
@@ -164,6 +175,27 @@ final class FileRequests: ObservableObject {
     /// it. On, every connector refuses and says so in the ledger — a blocked
     /// request is as interesting to an auditor as one that was made.
     @Published var airGapped = false
+    /// **HOW WIDE THE SCRIPT MARGIN IS, PUBLISHED SO A VIEW CAN SEE IT.**
+    ///
+    /// `ChromeInsets.trailing` already holds this and the camera reads it,
+    /// but it is a plain static: SwiftUI does not observe one, so a view
+    /// that read it would lay itself out once against whatever value
+    /// happened to be there. That is the exact defect this session already
+    /// fixed twice — the sequence row reading `Engine.current`, and two
+    /// stale captures in the interaction harness.
+    ///
+    /// The splash needs it because the canvas spans the whole window: the
+    /// margin is a `safeAreaInset` on the shell, and the Metal view under it
+    /// ignores the safe area, so an overlay on the canvas is laid out across
+    /// the full width and the margin then covers its right third. The three
+    /// doors were equal thirds of the WINDOW, and the third one was behind
+    /// the script.
+    @Published var marginWidth: CGFloat = 0
+    /// The floating strip along the bottom — sequence, readout, command bar
+    /// — published for the same reason as `marginWidth`. The splash's links
+    /// row was drawn underneath it: "Marc C. Deller, D.Phil." reduced to a
+    /// "c C." visible past the command bar's right edge.
+    @Published var bottomStripHeight: CGFloat = 0
 }
 
 /// Receives files opened from the Finder, the Dock and `open(1)`.
@@ -844,6 +876,26 @@ struct GAWPApp: App {
     /// read the file at all: the entitlement permits user-selected files, and
     /// the panel is what makes a file user-selected.
     @MainActor
+    /// **THE STRUCTURES SHIPPED INSIDE THE APP, READ RATHER THAN LISTED.**
+    ///
+    /// A new user with no PDB file to hand is stuck on an empty canvas, so
+    /// the splash offers what is already there. Read from the bundle every
+    /// time: a hard-coded list of accessions is a claim about the app's own
+    /// contents made in the file least likely to be updated when they
+    /// change, and the chips on the splash are the copy nobody re-checks.
+    ///
+    /// Was a static on `EmptyCanvasHint`, which the three-door splash
+    /// replaced. Two views read it now, so it belongs to the app.
+    static var bundledSamples: [String] {
+        guard let res = Bundle.main.resourceURL else { return [] }
+        let dir = res.appendingPathComponent("fixtures/cif")
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "cif" }
+            .map { $0.deletingPathExtension().lastPathComponent }
+            .sorted()
+    }
+
     static func presentOpenPanel() {
         let panel = NSOpenPanel()
         // EXACTLY WHAT THE APP CAN READ, taken from the reader itself.
@@ -1815,6 +1867,7 @@ struct ShellView: View {
                 .onPreferenceChange(BottomStripHeightKey.self) { h in
                     bottomStrip = h
                     ChromeInsets.bottom = h
+                    requests.bottomStripHeight = h
                 }
                 }
                 // **THE SCRIPT LIVES BESIDE THE FIGURE** (concept 1,
@@ -1858,16 +1911,38 @@ struct ShellView: View {
                                 Color.clear
                                     .onAppear {
                                         ChromeInsets.trailing = geo.size.width
+                                        requests.marginWidth = geo.size.width
                                     }
                                     .onDisappear {
                                         ChromeInsets.trailing = 0
+                                        requests.marginWidth = 0
                                     }
                                     .onChange(of: geo.size.width) { _, w in
                                         ChromeInsets.trailing = w
+                                        requests.marginWidth = w
                                     }
                             })
                     }
                 }
+        }
+        // **THE SWITCH AT THE TOP, FOR EVERY MOMENT AFTER THE SPLASH.**
+        //
+        // Marc asked for a dark/light switch "at the top". The splash's top
+        // strip carries one, and that alone would have been reachable only
+        // while there is nothing to look at — the one moment the palette
+        // does not matter. The same view sits over the top of the window,
+        // so the figure's own appearance can be changed while looking at it.
+        //
+        // TOP TRAILING, because `.windowStyle(.hiddenTitleBar)` floats the
+        // traffic lights over the top LEADING corner. The band it sits in is
+        // already reserved: `ramachandranOverlay` insets itself by nine grid
+        // units from the top for exactly this strip.
+        .overlay(alignment: .topTrailing) {
+            if GAWPApp.snapshotFigure == nil {
+                AppearanceSwitch(theme: theme)
+                    .padding(.trailing, CGFloat(IconMetrics.gridUnit) * 2)
+                    .padding(.top, CGFloat(IconMetrics.gridUnit) * 2)
+            }
         }
         .background(swiftUIColour(theme.chromeGround))
         // **A MENU ITEM'S SENTENCE, THROUGH THE COMMAND BAR'S OWN PATH.**
@@ -8572,7 +8647,7 @@ struct CanvasWorkspace: View {
                 // "Drop a structure here" was printed across the middle of
                 // the ubiquitin cartoon in the first store screenshot.
                 if structure == nil, GAWPApp.snapshotFigure == nil {
-                    EmptyCanvasHint(theme: theme)
+                    SplashDoors(theme: theme, onStatement: onStatement)
                 }
             }
             // DROP A STRUCTURE ON THE VIEWPORT.
@@ -10125,77 +10200,6 @@ struct TrackRow: View {
 /// anything else would be a second colour pipeline to be wrong.
 func swiftUIColour(_ c: Colour) -> Color {
     Color(.sRGB, red: Double(c.r), green: Double(c.g), blue: Double(c.b))
-}
-
-/// What to do with an empty viewport.
-///
-/// Shown only when nothing is loaded. It names the two routes that need no
-/// prior knowledge: drop a file, or ⌘O. The Finder double-click is the third
-/// and needs no telling, since someone doing it has already done it.
-struct EmptyCanvasHint: View {
-    let theme: Theme
-
-    /// The structures shipped inside the bundle, counted rather than stated.
-    ///
-    /// **A new user with no PDB file to hand was stuck on this screen.** The
-    /// app ships every committed fixture in `Resources/fixtures`, reachable
-    /// by typing `load 1ubq` — and nothing anywhere said so, so the only
-    /// routes in were a file the user already had or a trip into the app
-    /// bundle through the open panel. That is the first screen of a tool
-    /// being a dead end for the person most likely to be looking at it.
-    ///
-    /// COUNTED, because the alternative is a number in a string that drifts
-    /// the moment a fixture is added or dropped — the scale bar's mistake in
-    /// a different costume. A build with none says nothing rather than
-    /// offering something that is not there.
-    static var bundledSamples: [String] {
-        guard let res = Bundle.main.resourceURL else { return [] }
-        let dir = res.appendingPathComponent("fixtures/cif")
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: dir, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "cif" }
-            .map { $0.deletingPathExtension().lastPathComponent }
-            .sorted()
-    }
-
-    var body: some View {
-        let samples = Self.bundledSamples
-        VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-            Text("Drop a structure here")
-                .font(.system(size: CGFloat(TypeScale.size(.title))))
-                .foregroundStyle(swiftUIColour(theme.text))
-            Text("or press ⌘O")
-                .font(.system(size: CGFloat(TypeScale.size(.body))))
-                .foregroundStyle(swiftUIColour(theme.secondaryText))
-            // **NOT `.pdb`. THERE IS NO LEGACY-PDB READER IN GAWP.**
-            //
-            // `presentOpenPanel` fifty lines up already says so, and says
-            // why: offering an extension the app cannot read is "the
-            // Info.plist's false claim repeated at the one moment the user
-            // is choosing". This line made the same claim at the one moment
-            // a user with nothing loaded is deciding what to drag in, and a
-            // dropped `.pdb` answers "could not be read".
-            //
-            // Taken from the READER rather than typed, so the two cannot
-            // drift again.
-            Text(StructureFile.readableExtensions
-                    .map { "." + $0 }.joined(separator: " · "))
-                .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                              design: .monospaced))
-                .foregroundStyle(swiftUIColour(theme.secondaryText))
-            if let first = samples.first {
-                Text("\(samples.count) structures are built in — "
-                     + "⌘K, then `load \(first)`")
-                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
-                    .padding(.top, CGFloat(IconMetrics.gridUnit))
-            }
-        }
-        .padding(CGFloat(IconMetrics.gridUnit * 4))
-        // No border and no card. A dashed drop-zone rectangle is the kind of
-        // furniture §2 refuses, and the viewport ground is already the
-        // target — the whole canvas accepts the drop, not a box inside it.
-    }
 }
 
 /// LABELS, DRAWN WHERE THE RESIDUES ARE.
