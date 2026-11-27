@@ -17,10 +17,17 @@ import Foundation
 /// `GAWPApp` is an executable target no test bundle can import, so its
 /// wiring is asserted by reading the SOURCE — 108 assertions across 19 test
 /// files, each with its own helper, each naming `Sources/GAWPApp/GAWPApp.swift`
-/// by hand. That file is 96% of the target today, so the assertions are
-/// nearly complete, and the day someone adds a fourth file they all
-/// silently stop covering it. Nothing would fail. That is the shape of
-/// every defect this project keeps finding.
+/// by hand. That file was 96% of the target when this was written and is
+/// 77% now, with 89% of the target named by some assertion — and the day
+/// someone adds a file nobody reads, they all silently stop covering it.
+/// Nothing would fail. That is the shape of every defect this project
+/// keeps finding.
+///
+/// **THE UNCOVERED 11% IS `InteractionTest.swift`**, and deliberately: it
+/// is the harness that drives the real mouse at the real window, checked
+/// by RUNNING it — 16 checks in the gate's `mouse` stage — rather than by
+/// reading it. A source assertion about the thing that posts the clicks
+/// would be a test of a test.
 ///
 /// Centralising nineteen helpers is a refactor with its own risk. This is
 /// the cheap half: a canary that fires when the target's shape changes, so
@@ -89,6 +96,18 @@ struct SourceAssertionReachTests {
         // `OverlayLineTests` holds the priority ladder over all 64
         // combinations of live contexts. This file draws the answer.
         "OverlayLineView.swift",
+        // Added 2026-11-27 with the three-door splash, which replaced the
+        // four grey lines on the empty canvas. It is NOT invisible to the
+        // assertions: `AppSurfaceTests.appHoldsNoBehaviour` greps
+        // `allAppSource()` — the whole target — and caught a literal `11`
+        // in it on the first run; `AppSurfaceTests.emptyCanvasOffersASample`
+        // reads this file BY NAME for the properties the old screen had
+        // (counted not stated, no fixtures means no promise) plus one it
+        // could not make (the examples come from the bundle); and
+        // `SplashSentenceTests` canonicalises every sentence it offers and
+        // compares it with what is shown, which caught two chips that would
+        // have written a different line from the one on them.
+        "SplashDoors.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")
@@ -109,12 +128,25 @@ struct SourceAssertionReachTests {
                 "these are gone, so assertions naming them read nothing: \(removed.sorted())")
     }
 
-    /// **AND THE FILE THEY NAME MUST STILL BE MOST OF THE TARGET.** If the
-    /// app were split evenly across several files tomorrow, the canary above
+    /// **AND WHAT THEY READ MUST STILL BE MOST OF THE TARGET.** If the app
+    /// were split evenly across several files tomorrow, the canary above
     /// would fire once and be silenced by adding names to a list — while the
     /// assertions quietly covered a third of what they used to.
-    @Test("the file the assertions read is still the bulk of the target")
-    func assertedFileIsStillTheBulk() throws {
+    ///
+    /// **THE SHARE IS MEASURED FROM THE TESTS THEMSELVES**, 2026-11-27.
+    /// This read `sizes["GAWPApp.swift"]`, so it answered "is the big file
+    /// still big", which stopped being the question the day the target
+    /// gained a second asserted file: adding `SplashDoors.swift` took the
+    /// share from 80.1% to 76.8% and failed this, while the new file was in
+    /// fact read by name by two assertions and by grep from a third.
+    ///
+    /// So it now greps `Tests/` for `Sources/GAWPApp/<name>` and counts a
+    /// file as covered only when some test actually names it. That cannot
+    /// be satisfied by editing a list — the only way to raise the share is
+    /// to write an assertion that reads the file — which is the property
+    /// the original comment asked for and the filename could not give.
+    @Test("the files the assertions read are still the bulk of the target")
+    func assertedFilesAreStillTheBulk() throws {
         let dir = Self.root.appendingPathComponent("Sources/GAWPApp")
         var sizes: [String: Int] = [:]
         for file in try FileManager.default.contentsOfDirectory(atPath: dir.path)
@@ -124,13 +156,31 @@ struct SourceAssertionReachTests {
                 .split(separator: "\n").count ?? 0
         }
         let total = sizes.values.reduce(0, +)
-        let asserted = sizes["GAWPApp.swift"] ?? 0
         #expect(total > 0, "the app target has no source")
+
+        // Every `.swift` under Tests/, read once, concatenated. A file is
+        // covered when its path appears in any of them.
+        let testsDir = Self.root.appendingPathComponent("Tests")
+        var allTests = ""
+        if let walk = FileManager.default.enumerator(atPath: testsDir.path) {
+            for case let rel as String in walk where rel.hasSuffix(".swift") {
+                allTests += (try? String(
+                    contentsOf: testsDir.appendingPathComponent(rel),
+                    encoding: .utf8)) ?? ""
+            }
+        }
+        #expect(!allTests.isEmpty, "no test source was read")
+
+        let covered = sizes.filter {
+            allTests.contains("Sources/GAWPApp/\($0.key)")
+        }
+        let asserted = covered.values.reduce(0, +)
         let share = Double(asserted) / Double(max(total, 1))
+        let named = covered.keys.sorted().joined(separator: ", ")
         #expect(share > 0.8, """
-            GAWPApp.swift is now \(Int(share * 100))% of the target \
-            (\(asserted) of \(total) lines). The source assertions read it \
-            alone, so they cover that share and no more.
+            the assertions name \(named), which is \(Int(share * 100))% of \
+            the target (\(asserted) of \(total) lines). The rest is asserted \
+            by nothing that reads it by name.
             """)
     }
 

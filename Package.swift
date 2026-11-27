@@ -115,7 +115,14 @@ let package = Package(
                            "GAWPData", "GAWPMigrate"]
         ),
 
-        .testTarget(name: "GAWPGrammarTests", dependencies: ["GAWPGrammar"]),
+        // GAWPCorpus for `SeededRNG` alone: `ContinuationTests` samples a
+        // random walk and was unseeded, so its two statistical thresholds
+        // were dice. It failed the gate on 2026-11-27 and passed three
+        // standalone runs of the same commit. A seed makes the measurement
+        // reproducible; the duplicate splitmix64 it replaces would have been
+        // a second copy of a generator this package already has.
+        .testTarget(name: "GAWPGrammarTests",
+                    dependencies: ["GAWPGrammar", "GAWPCorpus"]),
         .testTarget(name: "GAWPCoreTests", dependencies: ["GAWPCore"],
                     resources: [.copy("Fixtures")]),
         .testTarget(name: "GAWPMigrateTests", dependencies: ["GAWPMigrate"]),

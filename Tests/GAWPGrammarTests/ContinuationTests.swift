@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import GAWPGrammar
+import GAWPCorpus
 
 @Suite("Constrained decoding")
 struct ContinuationTests {
@@ -11,9 +12,21 @@ struct ContinuationTests {
     /// 100% is true BY CONSTRUCTION, because every step consulted the parser
     /// rather than an approximation of it. That is the point: the Phase 1
     /// automaton managed only 35%.
+    /// **SEEDED, 2026-11-27.** This used `SystemRandomNumberGenerator`, so
+    /// the two thresholds below were dice: the walk's abandonment rate
+    /// varies run to run, and the gate failed on `produced > 60` and
+    /// `abandoned < produced` for a commit that then passed three standalone
+    /// runs in a row. `invalid == 0` — the criterion the test exists for —
+    /// held in every one of them, which is how it was clear the failure was
+    /// the instrument rather than the grammar.
+    ///
+    /// A test that fails on a build that is fine is the same defect as one
+    /// that passes on a build that is not; it just costs differently. With a
+    /// seed the thresholds are facts about the mask rather than about the
+    /// afternoon, and a change that genuinely moves them still fails.
     @Test("every constrained sample parses")
     func allSamplesParse() {
-        var rng = SystemRandomNumberGenerator()
+        var rng = SeededRNG(seed: 20_261_127)
         var produced = 0, invalid = 0, abandoned = 0
         for _ in 0..<120 {
             guard let words = Continuations.randomStatement(
