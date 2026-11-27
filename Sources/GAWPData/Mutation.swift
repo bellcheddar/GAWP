@@ -127,6 +127,31 @@ public enum Mutation {
                 + "Three carbons placed without touching the backbone would "
                 + "be a residue that looks like a proline and is not one.")
         }
+        // **AN ENSEMBLE IS REFUSED, and finding out why took asking what a
+        // mutation does to 1D3Z.**
+        //
+        // An NMR ensemble is ten models of the SAME molecule. Its residues
+        // are one per model, so a sentence naming residue 45 names ten of
+        // them, and mutating the first leaves nine originals overlaid on it:
+        // measured on 1D3Z, `mutate residue 45 of chain A to alanine`
+        // changed model 1 and then reported "CB overlaps PHE45 CB by 2.71 Å"
+        // — the new atom clashing with the residue it had just replaced, in
+        // another model.
+        //
+        // A figure showing one mutant and nine originals is not a model of
+        // anything, so this refuses and says so. Mutating all ten is the
+        // other defensible answer and is a decision, not a repair: each
+        // model would be rebuilt at its own backbone and the report would be
+        // ten reports. Recorded rather than guessed.
+        if s.modelNumbers.count > 1 {
+            throw Refusal(reason:
+                "\(s.id) has \(s.modelNumbers.count) models, which are "
+                + "alternative conformations of the same molecule. A "
+                + "mutation in one of them would leave "
+                + "\(s.modelNumbers.count - 1) copies of the original "
+                + "residue overlaid on it, which is not a model of anything. "
+                + "GAWP will not guess whether you meant all of them.")
+        }
         let old = s.residues[r]
         guard let rows = AminoAcidGeometry.build[code] else {
             throw Refusal(reason: "no geometry for \(code).")
@@ -181,9 +206,15 @@ public enum Mutation {
         }
         // Every heavy atom that is not this residue's, for the clash test.
         var others: [(p: SIMD3<Float>, z: UInt8, label: String)] = []
+        let model = kept.first.map { s.atoms.modelNumber[$0] } ?? 1
         for a in 0..<s.atomCount {
             guard !old.atoms.contains(a) else { continue }
             guard s.atoms.elementZ[a] != 1 else { continue }
+            // **ONE MODEL, and one alternate conformation.** A clash test
+            // against another model's atoms measures the ensemble's own
+            // spread, not a steric problem — see the refusal above, which
+            // is what this would otherwise be papering over.
+            guard s.atoms.modelNumber[a] == model else { continue }
             let alt = s.atoms.altLoc[a]
             guard alt == 0 || alt == UInt8(ascii: "A") else { continue }
             let res = s.residue(ofAtom: a)

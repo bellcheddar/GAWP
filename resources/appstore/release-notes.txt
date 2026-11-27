@@ -81,4 +81,4 @@ exactly what you asked; that was five false reports in the one place you
 read, and it is fixed.
 
 Coverage of those 323 sentences is 64.7% understood, with the band that
-parses and silently does nothing at 15.8%. 2,047 tests.
+parses and silently does nothing at 15.8%. 2,048 tests.

@@ -271,6 +271,37 @@ struct MutationTests {
         }
     }
 
+    /// **AN ENSEMBLE IS REFUSED**, and this is the test for the defect that
+    /// asking about one found.
+    ///
+    /// An NMR ensemble is ten models of the same molecule, and its residues
+    /// are one per model — so a sentence naming residue 45 names ten of
+    /// them. Mutating the first left nine originals overlaid on it, and the
+    /// report then read "CB overlaps PHE45 CB by 2.71 Å": the new atom
+    /// clashing with the residue it had just replaced, in another model.
+    @Test("a multi-model structure is refused, naming the count")
+    func ensembleIsRefused() throws {
+        let s = try Self.structure("fixtures/cif/1d3z.cif")
+        #expect(s.modelNumbers.count == 10, "1D3Z should have ten models")
+        let r = try Self.residue(45, "A", in: s)
+        do {
+            _ = try Mutation.mutate(s, residue: r, to: "alanine")
+            Issue.record("an ensemble was mutated")
+        } catch let e as Mutation.Refusal {
+            #expect(e.reason.contains("10 models"), "got \(e.reason)")
+            #expect(e.reason.contains("not a model of anything"),
+                    "the refusal does not say why: \(e.reason)")
+        }
+        // A single-model structure is unaffected.
+        let one = try Self.structure("fixtures/cif/1crn.cif")
+        #expect(one.modelNumbers.count == 1)
+        #expect(throws: Never.self) {
+            _ = try Mutation.mutate(
+                one, residue: try Self.residue(22, "A", in: one),
+                to: "alanine")
+        }
+    }
+
     /// Mutating AWAY from proline is allowed: the ring is deleted like any
     /// other sidechain, and only BUILDING one needs the backbone changed.
     @Test("a proline can be mutated away from")
