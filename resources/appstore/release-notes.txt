@@ -1,41 +1,66 @@
-Build 36 gave the app its voice back. This one gives it four ways to put ink
-on a figure, and repairs three export paths that were quietly dropping work.
+This build is about the mouse, and about a selection you can see.
 
-There are now four stylisation stages, and they are one quantity treated four
-ways: how light a pixel is. "with hatching" turns lightness into line
-density, "with halftone" into dot area, "with flat colour" into bands, and
-"with a wash" softens it. None of them touches colour, so a figure keeps its
-hue through any of them. Try them on their own or in combination, on top of
-any colouring you like.
+The selected residue is outlined in neon, the way Mol* does it. It was not
+highlighted at all: every statement rebuilds the figure, and the selection
+was being thrown away with the old one, so `select residues 22 to 26` lit
+nothing. The outline is a screen-space edge in Mol*'s own colour, so it
+traces a cartoon as readily as a sphere, where the old highlight could only
+swell an atom.
 
-Four style sheets ship, one per stage. Ink was already there; Press, Cut and
-Wash are new. Say "use the Press style", "use the Cut style" or "use the Wash
-style", or pick them from the style list.
+Everything drawn over the molecule was 140 px to the left of it. The canvas
+runs the full width of the window, under the glass margin, and everything
+drawn on top of it was laid out in the narrower space the margin leaves. So
+a measurement's dashed line, the selection popover and the lasso's own hit
+test all sat half a margin away from the figure. They share one rectangle
+now.
 
-"with hatching" was a word the app could not say. It has been in the parser
-since hatching shipped and was never added to the list the completion bar and
-the model draw on, so the one stage that was already built was the one you
-could not be offered. All four are now in both lists.
+The lasso works, and you can see it. It drew no path at all while you were
+drawing it, so a loop that missed looked exactly like a tool that was not
+listening. It now draws a dashed loop as you go. It selected what was 140 px
+to the left of the loop; it selected residues that were hidden, behind the
+molecule, or waters; and closing the loop fired a click that threw away the
+selection you had just made. It reads the same picture a click reads, so it
+takes what you can see and nothing else.
 
-A PDF used to announce pen passes it had thrown away. "use the Press style"
-exported to .pdf reported 78,633 screened and 9,820 outlined pixels and wrote
-a plain shaded ribbon, because a halftone screen is a pass over pixels and a
-PDF carries paths. The passes are still refused for a vector export, which is
-correct, and the export card now says so and names them rather than claiming
-them.
+Clicking a residue in the sequence row selects that residue. It was off by
+more the further right you clicked: the cell for residue 10 selected 9, and
+the cell for residue 70 selected 60.
 
-A vector figure carried neither its measurements nor its scale bar. Both were
-promised as true vectors and both were drawn only on the raster path, so a
-.pdf of a measured figure arrived with the measurement missing. The app's own
-export carried neither in a .png either. Both now appear in both.
+Pointing at things names them. The sequence rows only answered the pointer
+while a button was held down, which is not pointing, and the viewport named
+the residue under the pointer without lighting it up. Both work now.
 
-The two export paths disagreed about the order of the pen passes. The command
-line drew hatching before outlines and the app drew outlines first, so the
-same statement gave two figures 1.2% of their pixels apart. Hatching first is
-the correct order, since an outline drawn over hatching stays unbroken.
+The figure sits in the middle of the canvas and turns about its own centre.
+It was framed about the middle of the window, so it sat low and to the right
+of what you were looking at. It still paints under the glass.
 
-A PDB file written in Latin-1 was refused as unreadable. The fallback that was
-meant to catch it had been dead code since it was written, and the compiler
-had been saying so.
+The camera travels in the script. You can now write `pan the view to 12.3
+4.5 -6.7` and `zoom the view to 19.8 angstroms`, and panning or zooming by
+hand writes those lines for you. Before this, the camera was refitted to the
+scene after every statement, so a zoom you had just made was undone by the
+next line you typed.
 
-This is 1.37, build 37.
+`look at` leaves room around what it looks at. Looking at a single residue
+filled the window with it and showed you nothing of where it sits.
+
+The first drag after opening a structure no longer lurches. The same gesture
+turned the view 52 degrees and then 15 for the next identical one, and the
+line it wrote in the script was the wrong angle, so a saved script rebuilt a
+different view.
+
+Shift-drag to pan no longer throws the molecule out of the window, zooming
+no longer empties the canvas past about 2.5x out, and the scroll wheel
+zooms. There was no scroll-wheel handler at all, so with a mouse rather than
+a trackpad there was no way to zoom.
+
+The two boxes at the bottom are two boxes. Find and Ask are in their own
+wells now, in the same monospaced font the script and the echo already use,
+and "find" is the prompt inside the box rather than a label beside it. The
+readout no longer loses its first character either: it read "UBQ" for
+"1UBQ", because the bar asked for 720 points of width in a 680 point canvas.
+
+Under the bonnet: the app's own mouse harness existed for ten builds and
+nothing ever ran it. It runs in CI now, with fifteen checks, and every one
+of them has been proved to fail by planting the defect it is meant to catch.
+
+This is 1.38, build 38.

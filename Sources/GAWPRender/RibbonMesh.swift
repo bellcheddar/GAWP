@@ -81,10 +81,12 @@ public final class RibbonMesh {
     /// had solved it before I started.
     static func crossSectionNormals(_ s: RibbonSample, style: Style,
                                     arrows: Bool,
-                                    sides: Int = RibbonMesh.defaultSides)
+                                    sides: Int = RibbonMesh.defaultSides,
+                                    dimensions: (Float, Float)? = nil)
         -> [SIMD3<Float>] {
-        var (halfWidth, halfThickness) = RibbonProfile.dimensions(
-            style: style, kind: s.kind, nucleic: s.isNucleic)
+        var (halfWidth, halfThickness) = dimensions
+            ?? RibbonProfile.dimensions(style: style, kind: s.kind,
+                                        nucleic: s.isNucleic)
         halfWidth *= RibbonProfile.widthScale(kind: s.kind,
                                               runFraction: s.runFraction,
                                               arrows: arrows)
@@ -112,10 +114,12 @@ public final class RibbonMesh {
 
     static func crossSection(_ s: RibbonSample, style: Style,
                              arrows: Bool,
-                             sides: Int = RibbonMesh.defaultSides)
+                             sides: Int = RibbonMesh.defaultSides,
+                             dimensions: (Float, Float)? = nil)
         -> [SIMD3<Float>] {
-        var (halfWidth, halfThickness) = RibbonProfile.dimensions(
-            style: style, kind: s.kind, nucleic: s.isNucleic)
+        var (halfWidth, halfThickness) = dimensions
+            ?? RibbonProfile.dimensions(style: style, kind: s.kind,
+                                        nucleic: s.isNucleic)
         halfWidth *= RibbonProfile.widthScale(kind: s.kind,
                                               runFraction: s.runFraction,
                                               arrows: arrows)
@@ -317,12 +321,20 @@ public final class RibbonMesh {
         let sides = Self.defaultSides
         verts.reserveCapacity(ribbon.samples.count * sides * 8)
 
+        // The profile, blended across every secondary-structure boundary.
+        // See `blendedDimensions`: without it the ribbon steps from a
+        // helix's 1.35 Å half-width to a loop's 0.20 between two adjacent
+        // samples, which is a square shoulder at every terminus.
+        let profile = Self.blendedDimensions(ribbon.samples, style: style)
         for segment in ribbon.segments {
             guard segment.count >= 2 else { continue }
             let base = UInt32(verts.count / 8)
             for (offset, i) in segment.enumerated() {
                 let sample = ribbon.samples[i]
-                let corners = Self.crossSection(sample, style: style, arrows: arrows)
+                let dims = i < profile.count ? profile[i] : nil
+                let corners = Self.crossSection(sample, style: style,
+                                                arrows: arrows,
+                                                dimensions: dims)
                 let colour = Float(colourFor(sample.residueIndex))
                 // **TWO VALUES IN ONE FLOAT, AND NO FORMAT CHANGE.**
                 //
@@ -337,7 +349,7 @@ public final class RibbonMesh {
                 let sel = selectedResidue(sample.residueIndex) ? 1 : 0
                 let chosen = Float((a + 1) * 2 + sel)
                 let normals = Self.crossSectionNormals(
-                    sample, style: style, arrows: arrows)
+                    sample, style: style, arrows: arrows, dimensions: dims)
                 for (k, c) in corners.enumerated() {
                     // THE GRADIENT OF THE SECTION'S IMPLICIT FORM. The radial
                     // direction shades a flat slab as a tube — the sausage.
@@ -752,4 +764,59 @@ public enum RibbonShaders {
         return out;
     }
     """#
+}
+
+extension RibbonMesh {
+
+    /// **THE CROSS-SECTION ACROSS A SECONDARY-STRUCTURE BOUNDARY.**
+    ///
+    /// Every sample takes its own residue's kind, so the profile STEPS where
+    /// the kind changes: a cartoon helix is 1.35 Å of half-width and the
+    /// loop after it is 0.20, and those two numbers used to meet between
+    /// adjacent samples. The ribbon ended in a square shoulder seven times
+    /// its own thickness, at every helix and strand terminus in the figure.
+    ///
+    /// **MOL* INTERPOLATES INSTEAD**, read from
+    /// `packages/graphics/src/repr/structure/visual/polymer-trace-mesh.ts`
+    /// on 2026-11-26: it takes the size of the PREVIOUS residue, this one
+    /// and the NEXT (`w0`, `w1`, `w2`), and `interpolateSizes` ramps between
+    /// them along the segment, with its half-residue shift putting the
+    /// transition across the junction rather than inside either run.
+    ///
+    /// This is that, as a tent filter over half a residue either side of
+    /// each sample. A long helix is unchanged — every sample in the window
+    /// has the same size — and only the samples within half a residue of a
+    /// boundary move, which is exactly where the step was.
+    ///
+    /// The arrow is NOT smoothed with it: `widthScale` multiplies the result
+    /// per sample, so a strand keeps its full width to its last residue and
+    /// then the arrowhead tapers, as `ExtrudeCGOSurfaceStrand` and Mol*'s
+    /// `arrowFactor` both do.
+    static func blendedDimensions(_ samples: [RibbonSample], style: Style)
+        -> [(Float, Float)] {
+        let raw = samples.map {
+            RibbonProfile.dimensions(style: style, kind: $0.kind,
+                                     nucleic: $0.isNucleic)
+        }
+        // Half a residue of samples either side. `RibbonBuilder.subdivisions` is
+        // the number of samples a residue is drawn with, so this is the
+        // same half-residue Mol*'s shift of 0.5 describes.
+        let reach = max(1, RibbonBuilder.subdivisions / 2)
+        var out = raw
+        for j in 0..<raw.count {
+            var w: Float = 0, t: Float = 0, total: Float = 0
+            for k in max(0, j - reach)...min(raw.count - 1, j + reach) {
+                // A tent: full weight at the sample, falling to zero at the
+                // edge of the window. A box filter would move the profile
+                // of a long run's END residue as much as its middle.
+                let weight = 1 - Float(abs(k - j)) / Float(reach + 1)
+                w += raw[k].halfWidth * weight
+                t += raw[k].halfThickness * weight
+                total += weight
+            }
+            guard total > 0 else { continue }
+            out[j] = (w / total, t / total)
+        }
+        return out
+    }
 }

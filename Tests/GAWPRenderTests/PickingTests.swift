@@ -440,3 +440,70 @@ struct MarkingTests {
                 "\(painted) pixels outlined around a bond and an empty background")
     }
 }
+
+/// **THE CARTOON'S PROFILE ACROSS A SECONDARY-STRUCTURE BOUNDARY.**
+///
+/// A cartoon helix is 1.35 Å of half-width and the loop after it is 0.20.
+/// Every sample takes its own residue's kind, so those two numbers used to
+/// meet between adjacent samples: a square shoulder nearly seven times the
+/// ribbon's own thickness, at every helix and strand terminus in a figure.
+///
+/// Mol* ramps between the previous, current and next residue's sizes along
+/// each segment instead (`polymer-trace-mesh.ts`, `interpolateSizes`, read
+/// 2026-11-26). `blendedDimensions` is that as a tent filter over half a
+/// residue either side.
+@Suite("the cartoon's profile")
+struct RibbonProfileBlendTests {
+
+    /// Eight samples per residue, as `RibbonBuilder.subdivisions` says: six
+    /// residues of helix followed by six of loop.
+    private func samples() -> [RibbonSample] {
+        var out: [RibbonSample] = []
+        for residue in 0..<12 {
+            let kind: SecondaryStructureKind = residue < 6 ? .alphaHelix : .coil
+            for _ in 0..<RibbonBuilder.subdivisions {
+                out.append(RibbonSample(
+                    position: .zero, tangent: SIMD3(1, 0, 0),
+                    normal: SIMD3(0, 1, 0), binormal: SIMD3(0, 0, 1),
+                    kind: kind, residueIndex: Int32(residue),
+                    runFraction: 0, isNucleic: false))
+            }
+        }
+        return out
+    }
+
+    @Test("the profile ramps across the junction instead of stepping")
+    func itRamps() {
+        let blended = RibbonMesh.blendedDimensions(samples(), style: .cartoon)
+        var biggestStep: Float = 0
+        for j in 1..<blended.count {
+            biggestStep = max(biggestStep,
+                              abs(blended[j].0 - blended[j - 1].0))
+        }
+        // The raw step is 1.35 − 0.20 = 1.15. Spread over the window it is
+        // a fraction of that; anything close to the raw step means the
+        // blend is not happening.
+        #expect(biggestStep < 0.35,
+                "the widest single-sample change is \(biggestStep) Å, against a raw step of 1.15 — the profile is still stepping")
+        #expect(biggestStep > 0.05,
+                "the widest change is \(biggestStep) Å, so the profile is not moving at all and the helix and the loop are the same width")
+    }
+
+    @Test("a long run keeps its own width")
+    func theMiddleIsUntouched() {
+        let blended = RibbonMesh.blendedDimensions(samples(), style: .cartoon)
+        // Residue 2 of six is far from the junction: every sample in its
+        // window is helix, so the tent returns the helix's own width.
+        let middle = blended[2 * RibbonBuilder.subdivisions]
+        let helix = RibbonProfile.dimensions(style: .cartoon,
+                                             kind: .alphaHelix, nucleic: false)
+        #expect(abs(middle.0 - helix.halfWidth) < 0.001,
+                "the middle of a helix is \(middle.0) Å wide, not the \(helix.halfWidth) its kind asks for")
+        // And the far end of the loop is the loop's own width.
+        let tail = blended[blended.count - 1]
+        let loop = RibbonProfile.dimensions(style: .cartoon, kind: .coil,
+                                            nucleic: false)
+        #expect(abs(tail.0 - loop.halfWidth) < 0.01,
+                "the end of the loop is \(tail.0) Å wide, not the \(loop.halfWidth) its kind asks for")
+    }
+}
