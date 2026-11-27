@@ -1459,15 +1459,28 @@ struct ViewportLoadTests {
     /// a fixture is added or dropped — the scale bar's mistake in a different
     /// costume — and a build carrying none must say nothing rather than
     /// offer something that is not there.
+    /// **THE SCREEN THIS GUARDS CHANGED ON 2026-11-27** — from four lines
+    /// of grey text to fable's three doors, which Marc picked from five
+    /// concepts. The guard did its job across that change: it failed,
+    /// naming a string that no longer exists, instead of passing over a
+    /// screen it was no longer reading.
+    ///
+    /// What it asserts is unchanged, because the property is: the first
+    /// screen says what ships inside the app, COUNTED rather than stated,
+    /// and a build carrying no fixtures offers none rather than promising
+    /// one that is not there.
     @Test("the empty canvas names the structures the app ships")
     func emptyCanvasOffersASample() throws {
-        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("structures are built in"),
-                "the empty canvas never mentions the bundled fixtures")
+        let src = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/SplashDoors.swift")
+        #expect(src.contains("structures ship inside GAWP"),
+                "the first screen never mentions the bundled fixtures")
         #expect(src.contains("samples.count"),
                 "the count is written into the string rather than measured")
-        #expect(src.contains("if let first = samples.first"),
+        #expect(src.contains("if !samples.isEmpty"),
                 "a build with no fixtures would still offer one")
+        #expect(src.contains("GAWPApp.bundledSamples"),
+                "the examples are typed rather than read from the bundle")
         // AND THEY MUST ACTUALLY SHIP. A hint naming samples that the
         // bundler does not copy is worse than no hint.
         let bundle = try AppSurfaceTests.code(at: "scripts/bundle.sh")

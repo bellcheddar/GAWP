@@ -518,7 +518,11 @@ struct AppearanceSwitch: View {
         let on = showing == which
         return Button { requests.appearance = which } label: {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .medium))
+                // FROM THE SCALE. §7.3 names "11px system font" as the tell
+                // of a generic app, and `AppSurfaceTests` greps the whole
+                // target for the literal — which is how this was caught.
+                .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                              weight: .medium))
                 .frame(width: unit * 3.5, height: unit * 3)
         }
         .buttonStyle(.plain)
