@@ -285,6 +285,7 @@ enum InteractionTest {
         results.append(await theWheelZooms(window: window, camera: camera))
         results.append(await zoomKeepsTheFigure(window: window))
         results.append(await theCommandBarFitsTheWindow(window: window))
+        results.append(await theTwoEntryBoxesAreDistinct(window: window))
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         for r in results {
@@ -1137,5 +1138,58 @@ extension InteractionTest {
                 : "THE STATEMENT RESET THE CAMERA: %.2f Å before it and "
                   + "%.2f Å after, so the author's zoom is discarded by the "
                   + "next line they type", zoomed, after))
+    }
+}
+
+extension InteractionTest {
+    /// The two typed fields in the bottom strip, as drawn.
+    @MainActor static var findField: CGRect = .zero
+    @MainActor static var commandField: CGRect = .zero
+
+    /// **TWO ENTRY BOXES, AND YOU CAN TELL THEM APART.**
+    ///
+    /// Marc, 2026-11-26: *"in the bottom glass panel, make the two entry
+    /// boxes distinguishable from each other, use the same fonts and styles
+    /// so they are consistent"*. They were a labelled field and an
+    /// unlabelled one in two different fonts, divided by a hairline, inside
+    /// one capsule — one input with furniture in it, rather than two places
+    /// to type.
+    ///
+    /// What a harness can check about that is geometry: two wells, side by
+    /// side, not overlapping, the same height, and both inside the capsule
+    /// that holds them. The fonts are one call to `entryWell` and one
+    /// `design: .monospaced`, which a source sweep can see and a person can
+    /// read; the shapes are what moves when somebody changes a frame.
+    static func theTwoEntryBoxesAreDistinct(window: NSWindow) async -> Result {
+        let name = "the two entry boxes are two boxes"
+        let find = findField, command = commandField
+        guard find != .zero, command != .zero else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: the strip's fields did not report their "
+                    + "geometry, so there is nothing to compare.")
+        }
+        var faults: [String] = []
+        if find.intersects(command) {
+            faults.append(String(
+                format: "they overlap: find at %.0f…%.0f, command at %.0f…%.0f",
+                find.minX, find.maxX, command.minX, command.maxX))
+        }
+        if abs(find.height - command.height) > 1 {
+            faults.append(String(format: "different heights, %.0f and %.0f",
+                                 find.height, command.height))
+        }
+        let capsule = commandCapsule
+        if capsule != .zero,
+           !capsule.insetBy(dx: -2, dy: -2).contains(find) {
+            faults.append("the find box is outside the capsule")
+        }
+        return Result(
+            name: name, passed: faults.isEmpty,
+            note: faults.isEmpty
+                ? String(format: "find %.0f×%.0f at x %.0f, command %.0f×%.0f "
+                         + "at x %.0f", find.width, find.height, find.minX,
+                         command.width, command.height, command.minX)
+                : faults.joined(separator: "; "))
     }
 }

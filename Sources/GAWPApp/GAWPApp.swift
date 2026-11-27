@@ -2202,13 +2202,30 @@ struct ShellView: View {
                         }
                         HStack(alignment: .center,
                                spacing: CGFloat(IconMetrics.gridUnit)) {
-                            // **FIND, TO THE LEFT OF ASK.** Marc's item 6.
+                            // **TWO BOXES THAT LOOK LIKE TWO BOXES.**
+                            //
+                            // Marc, 2026-11-26: *"in the bottom glass
+                            // panel, make the two entry boxes
+                            // distinguishable from each other, use the same
+                            // fonts and styles so they are consistent"*.
+                            // They were a labelled field and an unlabelled
+                            // one with a hairline divider between them, in
+                            // two different fonts, inside one capsule —
+                            // which reads as one input with some furniture
+                            // in it rather than as two places to type.
+                            //
+                            // Each has its own rounded well now, drawn by
+                            // `entryWell`, and the divider is gone: a
+                            // boundary that is already a shape does not
+                            // need a line as well.
+                            // Wide enough for its own prompt: at 240 pt
+                            // the monospaced `find residue number, name or
+                            // motif` was cut off mid-word, which is a worse
+                            // way to say what a field takes than not saying
+                            // it at all.
                             searchField
                                 .frame(width:
-                                        CGFloat(Shell.capsuleMinWidth) / 2)
-                            Divider().frame(height:
-                                CGFloat(IconMetrics.gridUnit) * 3)
-                                .opacity(0.4)
+                                        CGFloat(Shell.capsuleMinWidth) * 0.6)
                             CommandBar(utterance: $utterance,
                                        workspace: workspace, theme: theme,
                                        focused: $commandFocused,
@@ -3318,10 +3335,14 @@ struct ShellView: View {
         // outlines it produces are drawn by `Canvas` and still appear.
         if !GAWPApp.isRenderingSnapshot {
         HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-            Text("find")
-                .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                .foregroundStyle(swiftUIColour(theme.secondaryText))
-            TextField("residue number, name or motif", text: $searchQuery)
+            // **`find` IS THE PROMPT, NOT A LABEL BESIDE THE BOX.**
+            //
+            // Marc, 2026-11-26: *"remove 'find' text from outside, include
+            // it in the box prefill"*. A word in front of a field is one
+            // more thing on a crowded strip, and it stayed on screen after
+            // you had started typing, when it had nothing left to say. In
+            // the prompt it disappears the moment it is no longer true.
+            TextField("find a residue, name or motif", text: $searchQuery)
                 .textFieldStyle(.plain)
                 .font(.system(size: CGFloat(TypeScale.size(.body)),
                               design: .monospaced))
@@ -3331,12 +3352,19 @@ struct ShellView: View {
                 }
             if let r = searchResult, !searchQuery.isEmpty {
                 Text(r.summary)
-                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  design: .monospaced))
                     .foregroundStyle(swiftUIColour(theme.secondaryText))
             }
         }
-        .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 2)
-        .padding(.vertical, CGFloat(IconMetrics.gridUnit) / 2)
+        .entryWell(theme)
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { InteractionTest.findField = geo.frame(in: .global) }
+                .onChange(of: geo.frame(in: .global)) { _, f in
+                    InteractionTest.findField = f
+                }
+        })
         }
     }
 
@@ -5189,7 +5217,8 @@ struct CommandBar: View {
             if let line = GAWPApp.snapshotUtterance {
                 Text(line.isEmpty
                      ? CommandLayer.placeholder(for: workspace) : line)
-                    .font(.system(size: CGFloat(TypeScale.size(.body))))
+                    .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                  design: .monospaced))
                     .foregroundStyle(swiftUIColour(
                         line.isEmpty ? theme.secondaryText : theme.text))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -5197,13 +5226,33 @@ struct CommandBar: View {
                 TextField(CommandLayer.placeholder(for: workspace),
                           text: $utterance)
                     .textFieldStyle(.plain)
-                    .font(.system(size: CGFloat(TypeScale.size(.body))))
+                    // **MONOSPACED, LIKE EVERYTHING ELSE THE LANGUAGE IS
+                    // WRITTEN IN.** The compiled echo directly beneath this
+                    // field, the script in the margin and the accession
+                    // completions are all monospaced; the one place a user
+                    // actually TYPES a statement was not, so the sentence
+                    // changed shape between being written and being read
+                    // back. Marc asked for the two entry boxes to share
+                    // their fonts and styles; this is the font they share,
+                    // and it is the one the rest of the app already uses
+                    // for GAWP's own sentences.
+                    .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                  design: .monospaced))
                     .foregroundStyle(swiftUIColour(theme.text))
                     .focused($focused)
                     .onSubmit(onCompile)
             }
         }
-            .padding(CGFloat(IconMetrics.gridUnit))
+            .entryWell(theme)
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear {
+                        InteractionTest.commandField = geo.frame(in: .global)
+                    }
+                    .onChange(of: geo.frame(in: .global)) { _, f in
+                        InteractionTest.commandField = f
+                    }
+            })
             // **ONE GLASS SURFACE, NOT TWO.**
             //
             // Marc, 2026-11-25: *"remove the outer beveled border from the

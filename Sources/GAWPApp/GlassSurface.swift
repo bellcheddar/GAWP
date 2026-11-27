@@ -53,3 +53,39 @@ struct GlassSurface: ViewModifier {
         }
     }
 }
+
+extension View {
+
+    /// **THE WELL A TYPED FIELD SITS IN.**
+    ///
+    /// Marc, 2026-11-26: *"in the bottom glass panel, make the two entry
+    /// boxes distinguishable from each other, use the same fonts and styles
+    /// so they are consistent"*. They were a labelled field and an
+    /// unlabelled one, in two different fonts, separated by a hairline, all
+    /// inside one glass capsule — which reads as a single input with some
+    /// furniture in it.
+    ///
+    /// One modifier for both, so "consistent" is a fact about the code and
+    /// not a thing to keep remembering: the same inset, the same corner, the
+    /// same hairline. The fill is faint on purpose — it has to separate two
+    /// fields on glass without becoming a second pane competing with the
+    /// capsule around them.
+    func entryWell(_ theme: Theme) -> some View {
+        self
+            .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 1.5)
+            .padding(.vertical, CGFloat(IconMetrics.gridUnit) * 0.75)
+            .background(
+                RoundedRectangle(cornerRadius:
+                                    CGFloat(IconMetrics.gridUnit) * 1.2,
+                                 style: .continuous)
+                    .fill(swiftUIColour(theme.chromeGround).opacity(0.55))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius:
+                                    CGFloat(IconMetrics.gridUnit) * 1.2,
+                                 style: .continuous)
+                    .strokeBorder(swiftUIColour(theme.border).opacity(0.7),
+                                  lineWidth: 1)
+            )
+    }
+}
