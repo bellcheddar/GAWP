@@ -63,7 +63,11 @@ struct VerbTests {
         // `zoom` remains a synonym for `look at` when an object follows it,
         // because that is what the word means in every other viewer. The
         // count grows by two, not three.
-        #expect(Verb.allCases.count == 24, "\(Verb.allCases.count)")
+        // **AND `count`, 2026-11-27.** Marc picked it off fable's E.7
+        // list: a question about the figure rather than a statement about
+        // it, which is why it is the one verb `CommandLayer.run` answers
+        // and does not apply. 25.
+        #expect(Verb.allCases.count == 25, "\(Verb.allCases.count)")
     }
 
     /// **THE CAMERA'S OWN SHAPES**, kept beside §4's because they are the

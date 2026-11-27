@@ -110,6 +110,10 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "count",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "call that",
           "to" : "afterVerb"
         },
@@ -2746,6 +2750,7 @@
       "look along",
       "pan",
       "zoom",
+      "count",
       "call that",
       "call those",
       "work on"

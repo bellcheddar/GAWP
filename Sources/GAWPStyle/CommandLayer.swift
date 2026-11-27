@@ -1039,7 +1039,19 @@ public enum CommandLayer {
     ///   line over 0.
     public static func run(_ echo: Echo, on scene: inout JournalledScene,
                            locale: ScriptLocale = .enGB,
-                           atomsIn: ((Statement) -> Int?)? = nil) throws -> Card {
+                           atomsIn: ((Statement) -> Int?)? = nil,
+                           /// **THE ANSWER TO A `count`**, from whoever holds
+                           /// the structure. See `Verb.count`: a count is a
+                           /// question about the figure, so it is answered and
+                           /// NOT applied — nothing about the figure changes
+                           /// and nothing goes into its script.
+                           ///
+                           /// Nil means there is nothing loaded to count, and
+                           /// the card says so rather than answering zero.
+                           /// Zero is a real answer to "how many waters" and
+                           /// must not also mean "no structure".
+                           tallyOf: ((Statement) -> String?)? = nil)
+        throws -> Card {
         if let p = echo.problem {
             switch p {
             case .question(let q):
@@ -1058,6 +1070,22 @@ public enum CommandLayer {
             }
         }
         guard echo.isRunnable else { throw RunError.notRunnable }
+
+        // **A COUNT IS ANSWERED, NOT APPLIED.** It must come before the
+        // loop below, which would write it into the script.
+        if echo.lines.count == 1,
+           let s = try? Canon.parse(echo.lines[0]), s.verb == .count {
+            guard let answer = tallyOf?(s) else {
+                return Card(title: "Nothing to count",
+                            body: .note("there is no structure loaded, so "
+                                + "\"\(echo.lines[0])\" has nothing to "
+                                + "count. Zero would be an answer, and it is "
+                                + "not this one."),
+                            chips: [Chip(source: .computed, detail: "count")])
+            }
+            return Card(title: answer, body: .note(echo.lines[0]),
+                        chips: [Chip(source: .computed, detail: "count")])
+        }
 
         var applied: [SceneEffect] = []
         /// Styles the grammar accepts and the v1 renderer cannot draw.

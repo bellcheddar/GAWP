@@ -169,6 +169,7 @@ struct Parser {
                 ], at: i + 1)
             }
         }
+        rewriteHowMany()
         rewriteOnOffSwitches()
         rewriteSelectionAlgebra()
         try rewriteCameraLeniency()
@@ -1371,6 +1372,56 @@ extension Parser {
     ///
     /// Each is a rewrite rather than a new rule in the grammar, because
     /// §5's shapes are already there — what was missing was the English.
+    /// **`how many waters are there` IS `count the water`.**
+    ///
+    /// The question people actually ask. `count` was added on 2026-11-27
+    /// because Marc picked it off fable's E.7 list, and nobody walks up to a
+    /// viewer and says "count the waters" first — they say "how many".
+    ///
+    /// Three shapes, and nothing else:
+    ///
+    ///     how many waters                   → count waters
+    ///     how many waters are there         → count waters
+    ///     how many waters are near the ATP  → count waters near the ATP
+    ///
+    /// **THE COPULA IS DROPPED ONLY BEFORE A FILTER WORD.** `are` and `is`
+    /// are not in the language, so leaving one in produces `unknown word`,
+    /// and removing every one of them would be a rule about a word the
+    /// grammar does not have. The list is the words that can begin a filter
+    /// — `near`, `within`, `in`, `of`, `touching` and the rest — read from
+    /// nothing, written out, because a wrong entry here deletes a word in a
+    /// sentence that was fine.
+    ///
+    /// `how` with anything but `many` after it is left alone. `how far is
+    /// the ATP from the catalytic lysine` is a measurement and a different
+    /// question, and guessing at it would be the plausible wrong answer.
+    mutating func rewriteHowMany() {
+        guard let first = cur, first.lower == "how",
+              peek(1)?.lower == "many", i + 2 < t.count else { return }
+        t.replaceSubrange(i...(i + 1), with: [
+            Token(kind: .word, raw: "count", lower: "count",
+                  value: nil, unit: nil),
+        ])
+        // A trailing `are there` / `is there` is the question's own tail and
+        // names nothing.
+        if t.count >= 2, ["there"].contains(t[t.count - 1].lower),
+           ["are", "is"].contains(t[t.count - 2].lower) {
+            t.removeSubrange((t.count - 2)...(t.count - 1))
+        }
+        // The copula before a filter.
+        let filterWords: Set<String> = [
+            "near", "close", "within", "in", "inside", "of", "on", "at",
+            "touching", "contacting", "bonded", "coordinating",
+            "coordinated", "next", "present", "around", "beyond", "outside",
+            "between", "from", "with", "part", "buried", "exposed",
+        ]
+        if let at = t.indices.dropFirst(i + 1).first(where: {
+            ["are", "is"].contains(t[$0].lower)
+        }), at + 1 < t.count, filterWords.contains(t[at + 1].lower) {
+            t.remove(at: at)
+        }
+    }
+
     mutating func rewriteFamiliarSpellings() {
         func word(_ s: String) -> Token {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)

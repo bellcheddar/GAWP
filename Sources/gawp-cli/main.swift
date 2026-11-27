@@ -242,6 +242,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       translate "<English>"    freeform English to a canonical statement, run nothing
       parity <app> <cli>       compare two script reports, fail on divergence
       select <file> <phrase>   resolve a selection against a structure
+      count <file> <phrase>    how many — in the unit the noun asks about
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
       connectors               list connectors with their egress class and licence
@@ -841,6 +842,35 @@ do {
             print("  first          \(shown.joined(separator: " "))"
                   + (residues.count > 20 ? " …" : ""))
         }
+
+    // **`count the waters` — A QUESTION, ANSWERED IN THE RIGHT UNIT.**
+    //
+    // See `Tally`: the unit comes from the NOUN, because "how many waters"
+    // is not a question about atoms. A water is one oxygen in most files and
+    // three atoms in a neutron structure, so answering in atoms would be
+    // arithmetically correct and useless.
+    //
+    // Here as well as in the app so that the number has a route that does
+    // not involve a window — which is also how it is tested.
+    case "count":
+        guard rest.count >= 2 else { usage() }
+        let url = URL(fileURLWithPath: rest[0])
+        let structure = ["bcif", "bin"].contains(url.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: url)
+            : try StructureFile.read(contentsOf: url)
+        let phrase = rest.dropFirst().joined(separator: " ")
+        let statement = try Canon.parse(
+            phrase.hasPrefix("count ") ? phrase : "count " + phrase)
+        guard let object = statement.object else { usage() }
+        var engine = SelectionEngine(structure: structure)
+        engine.rankingProperty = statement.modifiers
+            .first { $0.kind == .byProperty }?
+            .canonical.replacingOccurrences(of: "by ", with: "")
+        let sel = try engine.resolve(object)
+        let entity = object.nounPhrase?.entity ?? .atoms
+        let t = structure.tally(sel, as: Tally.unit(for: entity))
+        print("\(statement.render())")
+        print("  \(t.sentence(noun: Tally.noun(for: entity)))")
 
     case "align":
         guard rest.count >= 2 else { usage() }

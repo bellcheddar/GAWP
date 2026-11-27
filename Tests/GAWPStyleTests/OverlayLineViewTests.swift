@@ -287,7 +287,13 @@ struct ViewportPointerTests {
             Issue.record("the viewport's pointer is not wired")
             return
         }
-        let body = String(src[r.upperBound...].prefix(900))
+        // **1,600 CHARACTERS, NOT 900.** The window has to reach the end of
+        // the closure or the check asserts about how far down the file a
+        // line sits. It was 900 and the hover diagnostics added on
+        // 2026-11-27 — the pixel the dwell was given, and which clause of
+        // the guard refused — pushed `pointed` past it, so a guard about
+        // what the pointer DOES failed over the length of a comment.
+        let body = String(src[r.upperBound...].prefix(1600))
         #expect(body.contains("engine.renderer.pickLive("),
                 "the pointer has its own picking, which can disagree with the click's")
         #expect(body.contains("Self.pointed(at: r, in: s)"),

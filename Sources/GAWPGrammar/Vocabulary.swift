@@ -46,6 +46,11 @@ enum Vocab {
         // so the two spellings coexist: `zoom ATP` frames an object, `zoom
         // the view to 19.8 angstroms` sets the distance.
         ("pan", .pan), ("zoom", .zoom),
+        // **A QUESTION ABOUT THE FIGURE, 2026-11-27.** `count the waters`.
+        // 25 verbs now; the count lives in GRAMMAR.md's decision log, as it
+        // has for the last five. See `Verb.count` for why it is not written
+        // into the script.
+        ("count", .count),
     ]
 
     /// Input-only abbreviations and legacy synonyms (GRAMMAR.md §2).

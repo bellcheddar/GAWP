@@ -333,6 +333,19 @@ public enum Templates {
                      features: ["verb:export"]),
             Template(id: "spin", pattern: "spin about {axis} for {seconds} seconds",
                      features: ["verb:spin", "mod:aboutAxis", "mod:forDuration"]),
+            // **`count`, THE TWENTY-FIFTH VERB, 2026-11-27.** Here because
+            // `VocabularyCoverageTests` requires every verb to be exercised
+            // by some template: a corpus that never says a word trains a
+            // model that cannot read it, and `count` is a word people will
+            // type on their first afternoon. Three shapes — the bare noun,
+            // a chain scope and a proximity filter — because the filtered
+            // count is the half that is worth having.
+            Template(id: "count.entity", pattern: "count {entity}",
+                     features: ["verb:count"]),
+            Template(id: "count.chain", pattern: "count the residues in chain {chain}",
+                     features: ["verb:count", "filter:inScope"]),
+            Template(id: "count.near", pattern: "count {entity} within {distance} of {entity}",
+                     features: ["verb:count", "filter:within"]),
             Template(id: "compute.average", pattern: "compute the average structure over the open frames",
                      features: ["verb:compute"]),
             Template(id: "call.that", pattern: "call that {selectionName}",

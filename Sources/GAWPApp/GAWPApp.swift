@@ -3687,7 +3687,8 @@ struct ShellView: View {
                 line, known: Set(scene.scene.names.keys))
             guard let card = try? CommandLayer.run(
                 echo, on: &scene,
-                atomsIn: { atomsAffected(by: $0) }) else {
+                atomsIn: { atomsAffected(by: $0) },
+                tallyOf: { tally(of: $0) }) else {
                 continue
             }
             cards.append(card)
@@ -4712,6 +4713,25 @@ struct ShellView: View {
         return sel.count
     }
 
+    /// **THE ANSWER TO `count the waters`**, in the unit the noun asks
+    /// about. See `Tally` and `Verb.count`.
+    ///
+    /// Nil when nothing is loaded, which the card distinguishes from zero:
+    /// zero is a real answer to "how many waters" and must not also mean
+    /// "there is no structure".
+    private func tally(of st: Statement) -> String? {
+        guard st.verb == .count, let s = structure, let object = st.object
+        else { return nil }
+        var engine = SelectionEngine(structure: s)
+        engine.rankingProperty = st.modifiers
+            .first { $0.kind == .byProperty }?
+            .canonical.replacingOccurrences(of: "by ", with: "")
+        guard let sel = try? engine.resolve(object) else { return nil }
+        let entity = object.nounPhrase?.entity ?? .atoms
+        return s.tally(sel, as: Tally.unit(for: entity))
+            .sentence(noun: Tally.noun(for: entity))
+    }
+
     private func compile() {
         // **THE NAMES THE SESSION KNOWS.** `CommandLayer.resolves` refuses a
         // bare name nothing has bound, which is right for a typo and wrong
@@ -4873,6 +4893,14 @@ struct ShellView: View {
         switch st.verb {
         case .compute, .measure, .use, .load, .align, .unalign, .compare,
              .export, .spin, .reResolve:
+            return
+        // **A COUNT OF ZERO IS AN ANSWER.** `count the disulfides` on a
+        // structure with none answers "0", which is both correct and the
+        // reason somebody asked. Telling them it "changed nothing" — and
+        // then asking the model what they meant — would be true of every
+        // count ever typed. `UnappliedStatements.forEmptyResolution` makes
+        // the same exception, and the two lists must agree.
+        case .count:
             return
         default: break
         }
@@ -5151,7 +5179,8 @@ struct ShellView: View {
             }
         }
         guard let card = try? CommandLayer.run(
-            echo, on: &scene, atomsIn: { atomsAffected(by: $0) }) else { return }
+            echo, on: &scene, atomsIn: { atomsAffected(by: $0) },
+            tallyOf: { tally(of: $0) }) else { return }
         // SAID FOR EVERY LINE THAT RAN, per criterion 1.4.
         for line in echo.lines { explainEmptyResult(line) }
         cards.append(card)
@@ -7698,17 +7727,22 @@ struct CanvasWorkspace: View {
                     // surfaces name a residue identically.
                     onPointerRest: { at in
                         InteractionTest.pointerRests += 1
+                        // **ONE PICK, AND THE DIAGNOSTIC READS ITS
+                        // RESULT.** An earlier version asked `pickLive` a
+                        // second time to fill in `pointerWhyNot`, which is
+                        // a 10 MB readback on every pointer rest for a
+                        // string nobody reads outside the harness.
                         InteractionTest.pointerLastPixel = at
+                        let hit = at.flatMap {
+                            engine.renderer.pickLive(x: $0.0, y: $0.1)
+                        }
                         InteractionTest.pointerWhyNot =
                             at == nil ? "the pointer left the canvas"
                             : structure == nil ? "no structure in this view"
-                            : engine.renderer.pickLive(
-                                x: at!.0, y: at!.1) == nil
+                            : hit == nil
                               ? "the frame's id buffer says nothing is there"
                             : nil
-                        guard let at, let s = structure,
-                              let atom = engine.renderer.pickLive(
-                                x: at.0, y: at.1),
+                        guard at != nil, let s = structure, let atom = hit,
                               atom < s.atomCount else {
                             onPointed(nil)
                             engine.previewHover(nil)

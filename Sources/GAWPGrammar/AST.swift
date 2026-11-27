@@ -62,11 +62,33 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// author made: `use the Elora style`. A second new verb for recall
     /// would have been a word for something the language could already say.
     case save
+    /// **`count the waters`, `how many chains are there` — A QUESTION, NOT A
+    /// STATEMENT ABOUT THE FIGURE.**
+    ///
+    /// Marc chose it from fable's E.7 list on 2026-11-27: *"the kind of
+    /// thing you ask a viewer twenty times a day"*. Until today the only
+    /// way to get a number out of GAWP was to select something and read the
+    /// halo's own count off the margin, which means changing the figure to
+    /// ask a question about it.
+    ///
+    /// **IT IS NOT WRITTEN INTO THE SCRIPT**, and that is the one design
+    /// decision in it. §1 forbids a visible state change without a
+    /// statement; a count changes nothing, and a figure's script is a
+    /// recipe for the figure. A question asked about the figure is not part
+    /// of it, and twenty questions would otherwise leave twenty lines that
+    /// redraw nothing on reload. `CommandLayer.run` answers it and does not
+    /// apply it — see `Card.body.note`.
+    ///
+    /// It parses, renders and round-trips like any other statement, so a
+    /// `.gawp` file MAY carry one: `gawp-cli run` then reports the number,
+    /// which is how a script documents its own figure.
+    case count
 
     public var canonical: String {
 
         switch self {
         case .lookAt: return "look at"
+        case .count: return "count"
         case .reResolve: return "re-resolve"
         default: return rawValue
         }

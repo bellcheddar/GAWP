@@ -139,6 +139,21 @@ extension UnappliedStatements {
             default: break
             }
             if st.verbPhrase != nil { continue }   // `call that X` names
+            // **A COUNT OF ZERO IS AN ANSWER, NOT A FAILURE.** `count the
+            // disulfides` on a structure with none answers "0 cysteines in
+            // disulphides", which is the correct answer and the whole point
+            // of asking. Reporting it as "left the figure as it was" would
+            // be true of every count ever written and useless in all of
+            // them. A REFUSAL still reports — "nothing is called 'chain A'"
+            // is a different thing from "there are none".
+            if st.verb == .count {
+                if case .refused(let why) = resolve(object) {
+                    out.append(Notice(
+                        verb: st.verb.rawValue,
+                        reason: "`\(st.render())` — \(why)"))
+                }
+                continue
+            }
             switch resolve(object) {
             // **THE SENTENCE READS AFTER THE TAG, not on its own.**
             // `lines` prefixes every notice with "not applied —", so a
