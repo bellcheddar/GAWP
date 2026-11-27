@@ -1,51 +1,69 @@
-GAWP 1.39 (39) — recent changes
+GAWP 1.40 (40) — recent changes
 
-GAWP is driven by what you type now. The row of workspace tabs and tool
-icons is gone from the window: four of those seven icons wrote sentences you
-can type, and all four are in the Show menu. The three pointer modes and the
-workspaces moved to the menu bar, on their own menus, and the viewport
-reaches the top of the window.
+GAWP understands a great deal more of what you say.
 
-Because of that, this build is mostly about understanding more of what you
-say.
+Fourteen pieces of work, all of it language. The measurement first, because
+it is the point: of 323 plausible sentences drawn from PyMOL's, ChimeraX's
+and Mol*'s own command vocabularies, GAWP understood 36.5% yesterday and
+understands 61.9% now. The share that parsed and then quietly did nothing
+fell from 21.4% to 16.1%, and that was the band worth fixing first, because
+it is the one you cannot tell from working.
 
-GAWP knows chemistry. You can ask for acidic and basic residues, for
-cysteines or lysines by name in plain English, and for atoms by name: "select
-all cb atoms", "show all cysteines", "select all acidic residues". Residues
-in contact with something are sayable three ways — "in contact with the ATP",
-"contacting ATP", "touching ATP" — and all three mean the same thing and
-read back the same way.
+THE DANGEROUS CASE IS GONE
 
-Every residue class is sayable: acidic, basic, positive, negative,
-positively and negatively charged, hydrophobic, nonpolar, polar, aromatic,
-aliphatic, small, tiny, neutral, charged, sulfur-containing, buried, exposed
-and surface. Every element too — "the carbons", "sulfur atoms", "the
-manganese" — which had no spelling at all before, though colouring by
-element has worked since the first version. And every atom name in a
-residue, by either spelling: "CB atoms" or "beta carbons", "CG atoms",
-"OD1 atoms", "NE2 atoms", "SD atoms".
+A sentence that parsed used to count as understood, even when it selected no
+atoms. So a fifth of what you might type applied in silence and changed
+nothing, and the on-device model was never asked, because asking only
+happened when the parser gave up. Now a line that resolves to nothing says
+so and offers a correction, and gawp-cli run reports it instead of printing
+"ok".
 
-A selection can describe what it wants, not just name it. "Select residues
-within 4 Å of all hydrophobic residues" works: the thing after "of" can be a
-phrase now, where before it had to be a name. "The ATP" works, with the
-article. "The co-factor" means the ligand, which is right for a figure with
-one and is the honest limit until GAWP can tell cofactors apart properly.
+CHEMISTRY, WITH SOURCES
 
-"All" and "everything" read as determiners in front of a noun, so "select all
-acidic residues" means what it says rather than being refused.
+Hydrophobic and polar are VMD's sets now rather than this project's own, and
+polar is computed as the complement, so the two can never overlap again —
+cysteine and tryptophan used to answer to both. Contacts are heavy atoms and
+exclude water unless your sentence is about water: "residues in contact with
+the ATP" was returning the solvent shell. "near" and "close to" are 5 A,
+PyMOL's and Mol*'s own default, written into the script as "within 5 A of"
+so a saved figure cannot change meaning later. "coordinating" is 2.8 A,
+CheckMyMetal's first shell.
 
-More words for the same commands, taken from PyMOL's and ChimeraX's own
-command lists: get and download for load, display for show, paint for colour,
-superpose, superimpose and overlay for align, pick and highlight for select,
-deselect for selecting nothing, calculate for compute.
+"the co-factor" is matched against PDBe's published list — 27 classes, 364
+chemical ids — and resolves to the one that is there, proposes the
+candidates when several are, and names what IS present when none is. On a
+kinase with ATP bound it tells you ATP is a substrate, which is the right
+answer and not the one it used to give.
 
-Ask-in-English knows about the rest of the language. The on-device model was
-only ever told about verbs, nouns, styles and colours, so it could not
-suggest a filter, an adjective, a residue name or a finish. It is told about
-those now, and a suggestion that names something your structure does not
-contain is no longer offered at all.
+New nouns that resolve: the disulfides, found by geometry so a predicted
+model works too; the N and C terminus of every chain; heteroatoms; the
+solvent; ions; the strands; and every element and every residue atom name,
+in Greek or in the PDB's spelling.
 
-The selected residue is outlined in neon, as it was in the last build, and
-the cartoon's helices and strands still come out of their ends smoothly.
+SAY IT HOWEVER YOU SAY IT
 
-This is 1.39, build 39.
+Twenty-nine more verbs, from grab and tint to matchmaker, rock, snapshot and
+reset. spacefill and fourteen other style words every structural biologist
+has typed for thirty years. "make the protein a cartoon", "give me a
+surface", "show sticks for the ligand", "show the protein surface". "save an
+image", "take a screenshot". "load 1ubq from the PDB". "residues 40-50", "B
+factor greater than 50", "chain E residue 45", "everything except water",
+"compare A and B", "distance between CA 10 and CA 20". "turn y 90", "view
+from the top", "centre on the ligand". "turn off the water", "invert the
+selection", "expand the selection by 4 A", "show only the ligand".
+
+AND WHAT IT STILL REFUSES, DELIBERATELY
+
+"zoom in" has no size, and GAWP's camera sentences are absolute so that a
+script can reproduce a figure — it now says so and names the form that
+works. "make it pretty" is a matter of taste with no action in it. "turn on
+shadows" names a finish with nothing to attach it to. Each of those reaches
+the model, which can ask you what you meant; a confident wrong answer cannot
+be asked about.
+
+Four words were tried and withdrawn the same day because a test caught them:
+around already names a spin axis, present is a filter, dssp names no kind to
+compute, and bonds as a style turned "show hydrogen bonds" into a sentence
+about hydrogen atoms.
+
+1,976 tests.
