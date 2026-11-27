@@ -60,15 +60,29 @@ stale=$(find Sources -name '*.swift' -not -path 'Sources/gawp-cli/*' \
         -newer "$APP" -print -quit 2>/dev/null || true)
 if [ -n "$stale" ]; then
   echo "parity   the app bundle is older than $stale" >&2
-  echo "         Rebuild it (swift build && scripts/bundle.sh) -- comparing" >&2
-  echo "         against a stale bundle reports agreement that means nothing." >&2
+  echo "         Rebuild it:" >&2
+  echo "           rm -rf build/GAWP.app && swift build && scripts/bundle.sh" >&2
+  echo "         Comparing against a stale bundle reports agreement that" >&2
+  echo "         means nothing. The rm matters for the same reason as the" >&2
+  echo "         CLI's below: a restored file relinks nothing." >&2
   exit 2
 fi
 stale=$(find Sources -name '*.swift' -not -path 'Sources/GAWPApp/*' \
         -newer "$CLI" -print -quit 2>/dev/null || true)
 if [ -n "$stale" ]; then
   echo "parity   the release CLI is older than $stale" >&2
-  echo "         Rebuild it: swift build -c release --product gawp-cli" >&2
+  # **THE `rm` IS PART OF THE REMEDY, and leaving it out cost three gate
+  # runs.** Swift compares CONTENT, so after a file is restored to what it
+  # already was — a reverted experiment, a `cp` from a backup — the source
+  # is newer by mtime while the compiled output is identical, and `swift
+  # build` relinks nothing. The binary's mtime never moves and the check
+  # cannot be satisfied by the command it printed. The comment at the top of
+  # this file has always said so; the message did not.
+  echo "         Rebuild it:" >&2
+  echo "           rm -f .build/release/gawp-cli && \\" >&2
+  echo "             swift build -c release --product gawp-cli" >&2
+  echo "         The rm matters: swift compares content, so a file restored" >&2
+  echo "         to what it already was relinks nothing and the mtime stays." >&2
   exit 2
 fi
 
