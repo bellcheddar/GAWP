@@ -174,6 +174,12 @@ extension Parser {
     func styleAhead(_ offset: Int) -> Bool {
         guard let n = peek(offset) else { return false }
         if Vocab.styleSynonyms[n.lower] != nil { return true }
+        // The multi-word synonyms need the same prefix treatment the
+        // multi-word style PHRASES have always had, or `show the protein in
+        // ball & stick` reads `&` as a conjunction.
+        if Vocab.styleSynonyms.keys.contains(where: {
+            $0.hasPrefix(n.lower + " ")
+        }) { return true }
         return Vocab.stylePhrases.contains {
             $0 == n.lower || $0.hasPrefix(n.lower + " ")
         }
@@ -1149,6 +1155,19 @@ extension Parser {
 
     mutating func matchStyle() -> String? {
         if let s = matchPhrase(Vocab.stylePhrases) { return s }
+        // **A SYNONYM MAY BE MORE THAN ONE WORD, 2026-11-27.** The lookup
+        // was keyed on a single token, so `secondary structure`, `molecular
+        // surface` and `ball & stick` sat in the table and could never
+        // match — a synonym that cannot fire, which is the same shape of
+        // defect as a guard that cannot fail. The multi-word keys are tried
+        // LONGEST FIRST so `solvent accessible surface` wins over
+        // `surface`.
+        let phrases = Vocab.styleSynonyms.keys
+            .filter { $0.contains(" ") }
+            .sorted { $0.count > $1.count }
+        if let hit = matchPhrase(Array(phrases)) {
+            return Vocab.styleSynonyms[hit] ?? hit
+        }
         if let c = cur, let syn = Vocab.styleSynonyms[c.lower] { i += 1; return syn }
         return nil
     }

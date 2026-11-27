@@ -109,6 +109,85 @@ enum Vocab {
         // grow for it. See `Entity.background`, and the `to`→`in` line in
         // `prepositionSynonyms` that lets the preposition follow.
         "set": "colour",
+        // **THE REST OF FABLE'S COLLISION-FREE LIST, 2026-11-27.**
+        //
+        // Each was checked against the whole vocabulary before it went in,
+        // because the three that were NOT collision-free taught that lesson
+        // the hard way: `around` broke the spin axis and the carve
+        // decoration, `make` means five things, and `find` is the app's own
+        // search field. These claim nothing.
+        //
+        // The judgement in each case is fable's reading of PyMOL's
+        // `keywords.py`, ChimeraX's command index and Mol*'s MolViewSpec
+        // node names; the mapping to a GAWP verb is its proposal and the
+        // reason is recorded where it is not obvious.
+        "grab": "load", "parse": "load",
+        // **`present` IS NOT HERE, and it was for one test run.** Fable
+        // proposed it for `show`, and GAWP already claims the word: the
+        // filter `present in` compares one structure's residues against
+        // another's. Taking it for a verb made `present` an opening the
+        // automaton cannot express, and the sync test said so — which is
+        // the third word this session that a table line could not safely
+        // have, after `around` and `make`.
+        "tint": "colour", "recolor": "colour",
+        "recolour": "colour", "choose": "select", "indicate": "select",
+        // ChimeraX's `matchmaker` and PyMOL's `fit`/`pair_fit`/`alignto`.
+        // `fit` in ChimeraX means fit-in-map, which GAWP cannot do at all,
+        // so there is nothing for the word to collide WITH.
+        "fit": "align", "match": "align", "matchmaker": "align",
+        "alignto": "align", "pairfit": "align", "usalign": "align",
+        "unsuperpose": "unalign", "matrix_reset": "unalign",
+        // PyMOL's `rock` and ChimeraX's `roll`/`wobble` are all a spin
+        // about an axis, which is what `spin` is.
+        "rock": "spin", "roll": "spin", "wobble": "spin",
+        // PyMOL's `move` and `translate`; ChimeraX's `move`.
+        "move": "pan", "shift": "pan", "translate": "pan",
+        // `focus` is Mol*'s own word for framing something.
+        "focus": "look at", "cofr": "look at", "origin": "look at",
+        // **`reset` IS `look at everything`, not `look at`.** PyMOL's and
+        // ChimeraX's `reset` frames the whole structure, and mapping the
+        // bare word to the bare verb produced `look at`, which this very
+        // session's new reporter answers with "that statement selects
+        // nothing". `look at everything` frames all 660 atoms of ubiquitin,
+        // which is what the word means everywhere else. The object is
+        // supplied here rather than left for the user to guess.
+        "reset": "look at everything",
+        // **`dss` AND `dssp` ARE NOT HERE**, and they were for one build.
+        // Both compute secondary structure, so the mapping to `compute`
+        // looks obvious — but `compute`'s object names a KIND (`the
+        // secondary structure`), not a thing, so `dssp the protein` became
+        // `compute the protein`: a statement that parses, resolves, and
+        // means nothing. Exactly the dead end measured at 21.4% of
+        // sentences. `dssp X` needs a rule that supplies the kind —
+        // `compute the secondary structure of X` — which is E.3 work, not
+        // a table line.
+        // ChimeraX's `snapshot`, PyMOL's `mpng`. `draw` and `render` are
+        // NOT here: PyMOL's `draw` means export and "draw the protein as
+        // ribbons" means show, so the word needs the object to decide and
+        // that is a rule, not a line.
+        "snapshot": "export", "screenshot": "export", "mpng": "export",
+        // STYLE.md's own word for applying a sheet is `use`; `apply` is
+        // what a person says.
+        "apply": "use",
+        // `tag` for `label`, which PyMOL and ChimeraX both spell `label`
+        // and nobody spells `tag` — it is here because a user might.
+        "tag": "label",
+        // **THREE OF FABLE'S PROPOSALS ARE NOT IN THIS TABLE, and each was
+        // tried and withdrawn within the minute by a test.** They are
+        // listed here so nobody adds them again:
+        //
+        //   `around`  — names the axis in `spin the protein around x` and
+        //               an operand in `with carve 2 Å around the ligand`.
+        //   `present` — the filter `present in` compares one structure's
+        //               residues against another's; taking the word for a
+        //               verb made it an opening the automaton cannot form.
+        //   `dss`, `dssp` — map to `compute`, whose object names a KIND, so
+        //               `dssp the protein` became `compute the protein`:
+        //               parses, resolves, means nothing.
+        //
+        // The pattern is the one fable stated: a word another part of the
+        // language already claims, or one whose verb needs an argument the
+        // word does not supply, needs a RULE and not a line.
     ]
 
     // MARK: Entities (GRAMMAR.md §5)
@@ -126,6 +205,33 @@ enum Vocab {
         // list, found here by diffing `Entity.allCases` against this table
         // and now guarded by a test that does the same.
         ("the cofactor", .cofactor), ("the co-factor", .cofactor),
+        // **FABLE'S NOUN TABLE, 2026-11-27.** Each of these was PARSING as
+        // a literal name and selecting nothing, which is the dead end that
+        // now reports itself — so they were found by reading the report and
+        // confirmed by running them.
+        //
+        // `the solvent` is what a crystallographer calls the water.
+        ("the solvent", .water), ("solvent", .water),
+        // `ions` and `metal ions`: PyMOL's `metals`, said the way people
+        // say it. Longest-first matching puts the two-word forms first.
+        ("the metal ions", .metals), ("metal ions", .metals),
+        ("the ions", .metals), ("ions", .metals), ("ion", .metals),
+        // `strands` and `beta sheets` are the same secondary structure as
+        // `sheets`; a β-strand IS a sheet's strand, and no viewer
+        // distinguishes them in a style command.
+        ("the beta sheets", .sheets), ("beta sheets", .sheets),
+        ("beta sheet", .sheets), ("the strands", .sheets),
+        ("strands", .sheets), ("strand", .sheets),
+        ("β sheets", .sheets), ("β strands", .sheets),
+        // Every HETATM record, which nothing could say before.
+        ("heteroatoms", .heteroatoms), ("heteroatom", .heteroatoms),
+        ("hetero atoms", .heteroatoms), ("het atoms", .heteroatoms),
+        ("hetatms", .heteroatoms), ("hetatm", .heteroatoms),
+        // `the electron density` is the map. The word `density` used to be
+        // a PyMOL HUE in this grammar, so `show the electron density`
+        // parsed as `show the electron in dark indigo`; the hue is gone.
+        ("the electron density", .map), ("electron density", .map),
+        ("the density", .map), ("density", .map),
         // Longest-first matching matters here: "the nucleic acid" must be
         // tried before "the nucleic", and "the DNA" is a synonym rather than
         // a separate entity because a figure's caption says DNA while the
@@ -354,6 +460,25 @@ enum Vocab {
         "sphere": "spheres", "cpk": "spheres", "vdw": "spheres",
         "nb_spheres": "spheres", "dot": "dots", "ribbons": "ribbon",
         "cartoons": "cartoon", "isomesh": "mesh", "isosurface": "surface",
+        // **FABLE'S STYLE TABLE, 2026-11-27.** Spellings from PyMOL's
+        // `keywords.py` and ChimeraX's style documentation that GAWP
+        // refused outright — `show the protein as spacefill` came back
+        // *Expected a style, found "spacefill"*, which is a true sentence
+        // about a word every structural biologist has typed for thirty
+        // years.
+        "spacefill": "spheres", "space filling": "spheres",
+        "space-fill": "spheres", "balls": "spheres",
+        "licorice": "sticks", "liquorice": "sticks", "bonds": "sticks",
+        "stick figure": "sticks",
+        "ball & stick": "ball and stick", "ballandstick": "ball and stick",
+        "b&s": "ball and stick",
+        "tubes": "tube", "worms": "worm", "traces": "trace",
+        "backbone trace": "trace", "c alpha trace": "trace",
+        "secondary structure": "cartoon", "ss": "cartoon",
+        "molecular surface": "surface", "sas": "surface",
+        "solvent accessible surface": "surface", "surfaces": "surface",
+        "meshes": "mesh", "wireframe": "mesh", "chickenwire": "mesh",
+        "wires": "lines",
     ]
 
     // MARK: Colour (STYLE.md §1 — 12 hues x 5 steps)
@@ -430,7 +555,20 @@ enum Vocab {
         "brightorange": "orange", "wheat": "pale orange",
         "tv_blue": "blue", "tv_red": "red", "tv_green": "green",
         "tv_yellow": "yellow", "tv_orange": "orange",
-        "marine": "deep blue", "olive": "dark lime", "density": "dark indigo",
+        "marine": "deep blue", "olive": "dark lime",
+        // **`density` IS NOT A COLOUR HERE, 2026-11-27.** PyMOL ships a hue
+        // called `density` — a dark navy — and it was in this table because
+        // the table's job is to accept PyMOL's names. The cost was found by
+        // measurement rather than argument: `show the electron density`
+        // parsed as `show the electron in dark indigo`, a show-with-colour
+        // of a thing called "the electron". A sentence about a map became a
+        // sentence about a colour, silently, and then resolved to nothing.
+        //
+        // Fable flagged the collision and offered two ways out: drop the
+        // hue, or prefer the map after `the`/`electron`. The hue goes. It is
+        // one colour out of 150-odd, nobody reaches for it by that name, and
+        // `dark indigo` and `deep blue` both still spell it — against a
+        // word that is one of the commonest nouns in crystallography.
         "gray80": "grey 80%", "grey80": "grey 80%",
         "gray70": "grey 70%", "grey70": "grey 70%",
         "gray50": "grey 50%", "grey50": "grey 50%",

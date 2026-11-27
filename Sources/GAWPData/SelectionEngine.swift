@@ -461,6 +461,15 @@ public struct SelectionEngine {
                     + list + ". Say which one")
             }
 
+        case .heteroatoms:
+            // **EVERY HETATM, with nothing set aside.** That is the whole
+            // difference from `the ligand` below, which deliberately
+            // excludes water, metals and the crystallisation additives so
+            // that `show the ligand` draws the molecule the figure is
+            // about. `hide heteroatoms` means the other thing: clear
+            // everything that is not the polymer, in one statement.
+            return s.selection { s.atoms.isHetatm[$0] }
+
         case .ligand:
             // A ligand is what is left once polymer, water, hydrogens and the
             // crystallisation additives are set aside. `SYMMETRY_MAPS.md` keeps

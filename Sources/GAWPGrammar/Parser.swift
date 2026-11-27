@@ -112,8 +112,26 @@ struct Parser {
         // `look at` branch as `look at the view to …` and be refused.
         let keepsItsOwnVerb = first.lower == "zoom"
             && peek(1)?.lower == "the" && peek(2)?.lower == "view"
+        // **`reset the view` IS `reset`.** PyMOL's and ChimeraX's reset take
+        // no object, and the synonym maps the bare word to `look at
+        // everything`; the words a person adds after it — "the view", "the
+        // camera" — name the thing being reset, not a thing to frame. Left
+        // alone the sentence came back *Expected end of statement, found
+        // "the"*, which is true and unhelpful about a sentence people type.
+        if first.lower == "reset", peek(1)?.lower == "the",
+           ["view", "camera"].contains(peek(2)?.lower ?? "") {
+            t.removeSubrange((i + 1)...(i + 2))
+        }
+        // **AND `reset X` FRAMES X**, which is the other half of the same
+        // word. `reset` alone means everything, so the synonym table maps
+        // it to `look at everything`; with a noun after it that expansion
+        // left `look at everything the protein` and a refusal. A reset of
+        // one thing is a framing of that thing.
+        var resetNamesSomething = false
+        if first.lower == "reset", peek(1) != nil { resetNamesSomething = true }
         // Expand verb abbreviations and legacy synonyms in place.
-        if !keepsItsOwnVerb, let syn = Vocab.verbSynonyms[first.lower] {
+        if !keepsItsOwnVerb, let syn0 = Vocab.verbSynonyms[first.lower] {
+            let syn = resetNamesSomething ? "look at" : syn0
             let expanded = syn.split(separator: " ").map {
                 Token(kind: .word, raw: String($0), lower: String($0), value: nil, unit: nil)
             }
@@ -592,6 +610,17 @@ struct Parser {
         // found "acid"*.
         var entityNames = Vocab.entityPhrases.map(\.0)
             .filter { $0 != "ball and stick" }
+        // **`the solvent` IS WATER, EXCEPT IN `the solvent accessible
+        // surface`.** Adding the noun broke that line within the minute —
+        // *Expected end of statement, found "accessible"* — because the
+        // entity matched the first word and left the rest of a measure kind
+        // stranded. The third word in this grammar to need scoping after
+        // `around` and `surface`, and the lesson is the same each time: a
+        // synonym for a word that already appears inside a longer phrase
+        // needs a rule, not a table line.
+        if cur?.lower == "solvent", peek(1)?.lower == "accessible" {
+            entityNames.removeAll { $0 == "solvent" || $0 == "the solvent" }
+        }
         // MULTI-WORD ONLY. Stripping the article from single-word entities
         // too made `pocket` match here directly, and that broke
         // `call that the pocket` — a user-defined name that shadows an entity

@@ -156,6 +156,106 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the solvent",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "solvent",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the metal ions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "metal ions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ion",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the beta sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "beta sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "beta sheet",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the strands",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "strands",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "strand",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "β sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "β strands",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "heteroatoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "heteroatom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetero atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "het atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetatms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetatm",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the electron density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "density",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the nucleic acid",
           "to" : "afterEntity"
         },
@@ -591,6 +691,106 @@
         },
         {
           "symbol" : "the co-factor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the solvent",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "solvent",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the metal ions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "metal ions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ion",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the beta sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "beta sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "beta sheet",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the strands",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "strands",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "strand",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "β sheets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "β strands",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "heteroatoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "heteroatom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetero atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "het atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetatms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetatm",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the electron density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "density",
           "to" : "afterEntity"
         },
         {
@@ -2124,6 +2324,31 @@
       "the ligand",
       "the cofactor",
       "the co-factor",
+      "the solvent",
+      "solvent",
+      "the metal ions",
+      "metal ions",
+      "the ions",
+      "ions",
+      "ion",
+      "the beta sheets",
+      "beta sheets",
+      "beta sheet",
+      "the strands",
+      "strands",
+      "strand",
+      "β sheets",
+      "β strands",
+      "heteroatoms",
+      "heteroatom",
+      "hetero atoms",
+      "het atoms",
+      "hetatms",
+      "hetatm",
+      "the electron density",
+      "electron density",
+      "the density",
+      "density",
       "the nucleic acid",
       "the nucleic acids",
       "the dna",

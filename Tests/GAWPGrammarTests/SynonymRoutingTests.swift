@@ -51,6 +51,30 @@ struct SynonymRoutingTests {
         ("putty", "worm"), ("sausage", "worm"), ("b_factor_putty", "worm"),
         ("dot", "dots"), ("ribbons", "ribbon"), ("cartoons", "cartoon"),
         ("isomesh", "mesh"), ("isosurface", "surface"),
+        // **THE 2026-11-27 SET**, from PyMOL's `keywords.py` and
+        // ChimeraX's style documentation. `spacefill` is the one every
+        // structural biologist has typed for thirty years and GAWP refused
+        // outright. `secondary structure` and `molecular surface` are the
+        // multi-word keys, which could not fire at all until `matchStyle`
+        // learned to match a phrase — a synonym that cannot match is the
+        // same kind of defect as a guard that cannot fail.
+        ("spacefill", "spheres"), ("space filling", "spheres"),
+        ("space-fill", "spheres"), ("balls", "spheres"),
+        ("licorice", "sticks"), ("liquorice", "sticks"),
+        ("bonds", "sticks"), ("stick figure", "sticks"),
+        ("ball & stick", "ball and stick"),
+        ("ballandstick", "ball and stick"), ("b&s", "ball and stick"),
+        ("tubes", "tube"), ("worms", "worm"), ("traces", "trace"),
+        ("backbone trace", "trace"), ("c alpha trace", "trace"),
+        ("secondary structure", "cartoon"), ("ss", "cartoon"),
+        ("molecular surface", "surface"), ("sas", "surface"),
+        ("solvent accessible surface", "surface"), ("surfaces", "surface"),
+        ("meshes", "mesh"), ("wireframe", "mesh"), ("chickenwire", "mesh"),
+        ("wires", "lines"),
+        // `lines only` is NOT in the table: `lines` is itself a style
+        // phrase and matches first, leaving `only` stranded, so the entry
+        // could never fire. `show only X` is a real language decision
+        // (fable's E.3 #17), not a style spelling.
     ]
 
     @Test("every style synonym renders as the style that word means")
@@ -203,6 +227,27 @@ struct AbbreviationRoutingTests {
     /// `zoom` move the camera; `ray` and `png` are how PyMOL writes a
     /// figure; `super` and `cealign` are its structural aligners.
     static let verbMeanings: [(word: String, means: String)] = [
+        // **THE 2026-11-27 SET**, the rest of fable's collision-free list.
+        // Three words from its proposals are NOT here and each was tried:
+        // `around` broke the spin axis and the carve decoration, `present`
+        // collided with the `present in` filter, and `dssp`/`dss` mapped to
+        // `compute`, whose object names a KIND — so `dssp the protein`
+        // became `compute the protein`, which parses and means nothing.
+        ("grab", "load"), ("parse", "load"),
+        ("tint", "colour"), ("recolor", "colour"), ("recolour", "colour"),
+        ("choose", "select"), ("indicate", "select"),
+        ("fit", "align"), ("match", "align"), ("matchmaker", "align"),
+        ("alignto", "align"), ("pairfit", "align"), ("usalign", "align"),
+        ("unsuperpose", "unalign"), ("matrix_reset", "unalign"),
+        ("rock", "spin"), ("roll", "spin"), ("wobble", "spin"),
+        ("move", "pan"), ("shift", "pan"), ("translate", "pan"),
+        ("focus", "look at"), ("cofr", "look at"), ("origin", "look at"),
+        // `reset` frames EVERYTHING, which is what the word means in PyMOL
+        // and ChimeraX; mapping it to the bare verb produced `look at`,
+        // which selects nothing.
+        ("reset", "look at everything"),
+        ("snapshot", "export"), ("screenshot", "export"), ("mpng", "export"),
+        ("apply", "use"), ("tag", "label"),
         ("s", "show"), ("h", "hide"), ("sel", "select"), ("col", "colour"),
         ("c", "colour"), ("m", "measure"), ("l", "label"), ("exp", "export"),
         ("fetch", "load"), ("open", "load"),
@@ -246,6 +291,16 @@ struct AbbreviationRoutingTests {
         "that the active site",              // call that / call those
         "the ligand",                        // look at
         "1ubq",                              // load, re-resolve, unalign
+        // **2026-11-27.** `pan` takes a point and nothing else, so `move`,
+        // `shift` and `translate` matched no operand above and the sweep
+        // said so rather than skipping them — which is the behaviour this
+        // list was rewritten for in the first place.
+        "the view to 0 0 0",                 // pan
+        // `reset` expands to a WHOLE statement, `look at everything`, so
+        // the pair it has to be checked as is the bare word against that
+        // sentence: any operand after either spelling changes the meaning
+        // of one and not the other.
+        "",                                  // reset
     ]
 
     @Test("every entity abbreviation resolves to the entity it names")

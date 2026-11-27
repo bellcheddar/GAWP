@@ -76,6 +76,16 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
 public enum Entity: String, Sendable, Equatable, CaseIterable {
     case atoms, residues, chains, sidechains, backbone
     case protein, ligand, water, hydrogens, metals
+    /// **EVERY HETATM RECORD**, which nothing could say before.
+    ///
+    /// PyMOL's `hetatm` and ChimeraX's `~protein & ~nucleic` both mean this,
+    /// and GAWP had no word for it: `the ligand` deliberately excludes
+    /// water, metals and the crystallisation additives, so `hide
+    /// heteroatoms` — a sentence that clears everything but the polymer in
+    /// one line — had to be written as three. Fable found the gap in the
+    /// noun table; `hide heteroatoms` was parsing as the literal name
+    /// "heteroatoms" and selecting nothing.
+    case heteroatoms = "heteroatoms"
     /// **A §6 FROZEN TERM, not a synonym for `the ligand`.**
     ///
     /// It was a synonym until 2026-11-26, which is right in a one-ligand
@@ -157,6 +167,7 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         switch self {
         case .protein: return "the protein"
         case .ligand: return "the ligand"
+        case .heteroatoms: return "heteroatoms"
         case .cofactor: return "the cofactor"
         case .interface: return "the interface"
         case .pocket: return "the pocket"

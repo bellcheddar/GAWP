@@ -42,8 +42,22 @@ struct AbbreviationSweepTests {
             // stopping it being more than a verb. The sweep's claim is that
             // the expansion is legal vocabulary; for this shape, legal
             // means it parses.
+            //
+            // **AND THE FIRST-WORD CHECK WAS ITSELF TOO NARROW**, for the
+            // same reason `isPhraseHead` had to exist. `reset` expands to
+            // `look at everything`, whose first word is `look` — not an
+            // opening, because the opening is the phrase `look at`. So the
+            // sweep rejected a synonym that parses perfectly, and the fix
+            // it was asking for would again have been to delete it.
+            //
+            // The first word must be an opening OR the head of one, which
+            // is exactly the test two lines above. What settles it either
+            // way is that the whole expansion parses.
+            let head = full.split(separator: " ").first.map(String.init) ?? ""
+            let headIsLegal = openings.contains(head)
+                || openings.contains { $0.hasPrefix(head + " ") }
             let isWholeStatement = full.contains(" ")
-                && openings.contains(full.split(separator: " ").first.map(String.init) ?? "")
+                && headIsLegal
                 && (try? Canon.parse(full)) != nil
             guard openings.contains(full) || isPhraseHead || isWholeStatement
             else {
