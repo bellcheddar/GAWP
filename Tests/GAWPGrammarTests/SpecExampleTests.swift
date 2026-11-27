@@ -39,6 +39,23 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
+        // **A SENTENCE THE COMMAND BAR ACCEPTS AND THE PARSER CANNOT.**
+        //
+        // `show only the binding site` is in README.md because it is
+        // something a user can type and it works. It is not ONE statement:
+        // it means hide everything else AND show that, and `Canon.parse`
+        // returns one statement by construction, so `CommandLayer` expands
+        // it into two lines before the parser ever sees it (GRAMMAR.md §14,
+        // 2026-11-27).
+        //
+        // Declared here rather than removed from the README, because the
+        // README is written for somebody using the app and the sentence is
+        // true for them. `gawp-cli parse --as-typed` is the spelling that
+        // shows it: it answers with both lines.
+        "show only the binding site":
+            "two statements: `CommandLayer.showOnly` expands it into "
+            + "`hide atoms not in …` and `show …` before the parser runs",
+
         // **A SENTENCE GAWP DELIBERATELY REFUSES, QUOTED IN THE ENTRY THAT
         // SAYS WHY.**
         //

@@ -33,3 +33,22 @@ if [ "$before" = "$after" ]; then
 else
   echo "cite      RELEASE_REVIEW ${before#\*\*} -> ${pretty} tests"
 fi
+
+# **AND THE README, which says it twice.**
+#
+# The README went public on 2026-11-27 carrying the count in prose and in a
+# shields.io badge, and `HelpAndErrorTests` checks the prose — because "a
+# number in a document is a claim", and the README is the document most
+# people will ever read. Retyping it by hand in two places is how it goes
+# stale in two places.
+#
+# The badge's number is URL-encoded (`2%2C065`), which is why it is written
+# separately rather than by one substitution over the file.
+if [ -f README.md ]; then
+  encoded=$(printf "%s" "$pretty" | sed 's/,/%2C/g')
+  /usr/bin/sed -i '' -E \
+    -e "s/\*\*[0-9,]+ tests green\*\*/**${pretty} tests green**/" \
+    -e "s@badge/tests-[0-9%A-Za-z]+-green@badge/tests-${encoded}%20green-green@" \
+    README.md
+  echo "cite      README says ${pretty} tests, in the prose and the badge"
+fi

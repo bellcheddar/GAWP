@@ -18,7 +18,7 @@
 
 Why it matters: every molecular viewer in use today asks you to learn its own
 command language, and the one you learn first is the one you stay with, because
-nobody wants to relearn `hide everything, not polymer` in a second dialect.
+nobody wants to relearn "hide everything, not polymer" in a second dialect.
 GAWP's commands are English sentences: you type what you want to see, the
 sentence is written into a script, and that script IS the figure, so the
 picture in your paper can be regenerated from the file a year later by somebody
@@ -40,6 +40,10 @@ export at 1200x900 as pdf
 That is not a macro language wrapped around a viewer. It is the whole
 interface: the menus type those sentences, clicking a residue types one, and
 dragging the camera types one.
+
+It is a real program rather than a demonstration: 26 verbs and
+**2,065 tests green**, with 155 acceptance checks that run the binary and read
+its output, including 16 that drive the real mouse pointer at the real window.
 
 ---
 
