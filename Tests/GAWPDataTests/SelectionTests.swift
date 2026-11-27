@@ -224,7 +224,6 @@ struct SelectionEngineTests {
             "select all acidic residues",
             "select all cb atoms",
             "select residues within 4A of all hydrophobic residues",
-            "select all residues in contact with the co-factor",
             "show all residues in contact with the ATP",
         ]
         for line in onKinase {
@@ -233,6 +232,26 @@ struct SelectionEngineTests {
             #expect(sel.count < kinase.atomCount,
                     "`\(line)` selected the whole structure, which is not an answer")
         }
+        // **THE CO-FACTOR SENTENCE MOVED STRUCTURES, and that is a change
+        // worth reading twice.**
+        //
+        // `select all residues in contact with the co-factor` was checked
+        // here against 1ATP, where it worked because the word was a synonym
+        // for `the ligand` and the kinase's ligand is ATP. On 2026-11-26
+        // Marc ruled that the word should resolve against PDBe's list
+        // instead, and PDBe does not call ATP a cofactor — so on THIS
+        // structure the sentence now refuses, by name, saying the ATP is
+        // there and is a substrate.
+        //
+        // That is the ruling working, not a regression: the old answer was
+        // a plausible wrong one. The sentence is checked on haemoglobin,
+        // which has a cofactor PDBe recognises, and the kinase's refusal is
+        // checked in `CofactorTests.theKinase` so neither half is silent.
+        let haemoglobin = try cif("1hho.cif")
+        let near = try select(
+            "select all residues in contact with the co-factor", haemoglobin)
+        #expect(near.count > 0,
+                "`in contact with the co-factor` selected nothing on 1HHO, which has haem")
         let cys = try select("show all cysteines", crambin)
         #expect(cys.count == 36,
                 "`show all cysteines` selected \(cys.count) atoms of crambin, expected 6 cysteines at 6 atoms")

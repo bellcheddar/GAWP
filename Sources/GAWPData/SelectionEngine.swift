@@ -39,6 +39,19 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
     /// detector for one. Telling a user their structure lacks a feature it
     /// plainly has is worse than saying nothing.
     case needsResolver(String)
+    /// **A TERM WITH A RESOLVER THAT COULD NOT RESOLVE IT HERE.**
+    ///
+    /// Distinct from `needsResolver`, and the first version of the cofactor
+    /// work used that case and was wrong out loud: it told the user *"'the
+    /// cofactor' is a vague term and GAWP has no resolver for it yet. It is
+    /// not that this structure lacks one"* — when GAWP now HAS the resolver
+    /// and the structure does lack one. Both halves false, in a sentence
+    /// written to stop exactly that kind of falsehood.
+    ///
+    /// The message is passed through verbatim, as `resultInAnotherStructure`
+    /// is: it is built where the facts are, and wrapping a precise sentence
+    /// in a general one is how it becomes imprecise.
+    case couldNotResolveHere(String)
     case unresolvedReference(String)
     case propertyNotLoaded(String)
     case malformedOperand(filter: String, operand: String)
@@ -60,6 +73,8 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
             "'\(e)' needs data GAWP has not computed yet"
         case .unsupportedFilter(let f):
             "the filter '\(f)' needs data GAWP has not computed yet"
+        case .couldNotResolveHere(let m):
+            m
         case .resultInAnotherStructure(let m):
             // Passed through verbatim: the message is built where the facts
             // are, and wrapping it in a sentence of its own is how a precise
@@ -398,6 +413,54 @@ public struct SelectionEngine {
         case .metals:
             return s.selection { Self.metals.contains(s.atoms.elementZ[$0]) }
 
+        case .cofactor:
+            // **MATCHED AGAINST PDBe'S LIST, NOT GUESSED.** See
+            // `Cofactors.swift` for the provenance; Marc's ruling of
+            // 2026-11-26 for why it is a resolver rather than a synonym.
+            let present = cofactorsPresent()
+            switch present.count {
+            case 0:
+                // **NAMES WHAT IS THERE.** "No cofactor" on a structure
+                // that plainly has a ligand reads as a bug; saying which
+                // ligands are present and that none of them is on PDBe's
+                // list is the difference between a refusal and an answer.
+                let others = ligandCompIDs().sorted()
+                // **THE ATP CLAUSE IS CONDITIONAL**, because it was not and
+                // read as a non sequitur: on the β2 receptor, whose
+                // components are 12P, CAU, CLR, GLC and PLM, the message
+                // explained that PDBe excludes ATP. True, and about
+                // nothing the user had asked. It is the explanation a
+                // kinase needs and noise anywhere else.
+                let nucleotides: Set<String> = [
+                    "ATP", "ADP", "AMP", "GTP", "GDP", "GMP", "ANP", "ACP",
+                    "AGS", "ADN", "CTP", "UTP", "TTP"]
+                let says = others.contains { nucleotides.contains($0) }
+                    ? ", which treats ATP and the other nucleotides as "
+                      + "substrates rather than cofactors"
+                    : ""
+                throw SelectionError.couldNotResolveHere(
+                    others.isEmpty
+                    ? "the cofactor — this structure has no non-polymer "
+                      + "component at all"
+                    : "the cofactor — none of "
+                      + others.joined(separator: ", ")
+                      + " is on PDBe's cofactor list\(says). Name the "
+                      + "component instead")
+            case 1:
+                return try reference(present[0].id, hint: nil)
+            default:
+                // **PROPOSES, NEVER PICKS.** §6 freezes the answer into the
+                // script, so a guess here would be frozen into a published
+                // figure. The candidates are listed with their classes
+                // because that is what tells them apart.
+                let list = present
+                    .map { "\($0.id) (\($0.class))" }
+                    .joined(separator: ", ")
+                throw SelectionError.couldNotResolveHere(
+                    "the cofactor — this structure has \(present.count): "
+                    + list + ". Say which one")
+            }
+
         case .ligand:
             // A ligand is what is left once polymer, water, hydrogens and the
             // crystallisation additives are set aside. `SYMMETRY_MAPS.md` keeps
@@ -576,14 +639,15 @@ public struct SelectionEngine {
         // word that resolves as a noun and not as a target is the kind of
         // half-support that reads as a bug to everyone except the parser.
         //
-        // Its limits are stated where the synonym is: no viewer defines
-        // the word, PDBe's list of 364 cofactor ids excludes ATP and every
-        // metal, and the proper answer is a §6 frozen term. Until that
-        // exists this means the ligand.
-        "the cofactor": .ligand, "cofactor": .ligand,
-        "the co-factor": .ligand, "co-factor": .ligand,
-        "the cofactors": .ligand, "cofactors": .ligand,
-        "the co-factors": .ligand, "co-factors": .ligand,
+        // It is no longer the ligand: as of 2026-11-26 it resolves against
+        // PDBe's list of 364 cofactor ids, which excludes ATP and every
+        // metal. So `touching the co-factor` on a kinase says which
+        // components are there and that none of them is a cofactor, rather
+        // than quietly answering about the ATP.
+        "the cofactor": .cofactor, "cofactor": .cofactor,
+        "the co-factor": .cofactor, "co-factor": .cofactor,
+        "the cofactors": .cofactor, "cofactors": .cofactor,
+        "the co-factors": .cofactor, "co-factors": .cofactor,
     ]
 
     /// `GRAMMAR.md` §6's vague terms, minus the two that have real answers.
@@ -945,6 +1009,54 @@ public struct SelectionEngine {
             }
         }
         return granular ? s.expandedToResidues(hit) : hit
+    }
+
+    /// What `the cofactor` means in THIS structure, for §6's freeze, or nil
+    /// when the statement does not name it or it did not resolve to exactly
+    /// one component.
+    ///
+    /// Nil for the ambiguous and the absent cases on purpose: both throw
+    /// when the statement runs, and a binding recording "could not tell"
+    /// would freeze a refusal into the script.
+    public func frozenCofactor(of statement: Statement) -> String? {
+        guard statement.object?.text.lowercased().contains("cofactor") == true
+                || statement.object?.text.lowercased().contains("co-factor") == true
+        else { return nil }
+        let present = cofactorsPresent()
+        guard present.count == 1 else { return nil }
+        return "\(present[0].id) (\(present[0].class), PDBe cofactor list)"
+    }
+
+    /// The distinct non-polymer component ids in this structure, by the
+    /// same rule `the ligand` uses: what is left once polymer, water,
+    /// hydrogens, metals and the crystallisation additives are set aside.
+    private func ligandCompIDs() -> Set<String> {
+        let s = structure
+        var out: Set<String> = []
+        for a in 0..<s.atomCount where s.atoms.isHetatm[a] {
+            let r = s.residue(ofAtom: a)
+            guard !isPolymerAminoAcid(r),
+                  !["HOH", "DOD", "WAT"].contains(r.compID),
+                  !Self.metals.contains(s.atoms.elementZ[a]),
+                  !Self.additives.contains(r.compID) else { continue }
+            out.insert(r.compID.uppercased())
+        }
+        return out
+    }
+
+    /// Which of them PDBe calls cofactors, with the class that says so.
+    ///
+    /// **METALS ARE CONSIDERED, even though `ligandCompIDs` drops them**, for
+    /// one reason: PDBe's list contains no bare metal, so including them
+    /// could only ever add a false positive. Stated here because the next
+    /// person to read `ligandCompIDs` will wonder, and because if PDBe ever
+    /// adds one this comment is where the answer will be wrong.
+    private func cofactorsPresent() -> [(id: String, `class`: String)] {
+        ligandCompIDs()
+            .compactMap { id in
+                Cofactors.cofactorClass(of: id).map { (id: id, class: $0) }
+            }
+            .sorted { $0.id < $1.id }
     }
 
     private func contacting(_ target: Selection, tolerance: Float,

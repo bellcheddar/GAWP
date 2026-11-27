@@ -604,6 +604,36 @@ func executeScript(_ script: Script, to outPath: String,
             }
             continue
         }
+
+        // **`the cofactor` RESOLVES ONCE AND FREEZES**, which §6 requires of
+        // every vague term and which is the whole reason the word became a
+        // resolver rather than staying a synonym for `the ligand` on
+        // 2026-11-26.
+        //
+        // Without this the script keeps the WORD, and the word is a
+        // question: re-run the same figure against a structure with a
+        // second cofactor in it and the line refuses instead of drawing
+        // what it drew before. The binding records what it meant here, the
+        // way `align` records its RMSD and `annotate` its residue list.
+        if let st = loaded, statement.object?.text.contains("cofactor") == true,
+           let resolved = SelectionEngine(structure: st)
+               .frozenCofactor(of: statement) {
+            var frozen = statement
+            frozen.bindings = [FreezeBinding(
+                subject: "the cofactor", resolution: resolved,
+                stamp: AssertedAnnotation.stampToday())]
+            let tag = statement.verb.rawValue
+                .padding(toLength: 10, withPad: " ", startingAt: 0)
+            print("\(tag)\(frozen.render())")
+            // **THE BINDING IS PRINTED, as `align` and `annotate` print
+            // theirs.** A freeze nobody can see is a freeze nobody will
+            // check, and the point of §6 is that the reader of a figure can
+            // tell what a word meant on the day it was drawn.
+            for b in frozen.bindings { print("\(tag)  " + b.render()) }
+            scene.apply(frozen)
+            frozenBindings += 1
+            continue
+        }
         scene.apply(statement)
 
         // EVERY VERB EITHER ACTS OR SAYS WHY NOT.

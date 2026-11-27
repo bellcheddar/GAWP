@@ -178,16 +178,19 @@ struct AbbreviationRoutingTests {
         ("wat", "water"), ("h2o", "water"), ("hoh", "water"),
         ("hydro", "hydrogens"), ("hydrogen", "hydrogens"),
         ("lig", "the ligand"), ("ligand", "the ligand"),
-        // **THE CO-FACTOR MEANS THE LIGAND, WITH ITS LIMITS STATED.**
-        // No viewer defines the word — fable checked PyMOL, ChimeraX and
-        // Mol* — and PDBe's own list of 364 cofactor ids contains HEM, NAD,
-        // FAD and CoA but not ATP, ADP or any metal. The honest answer is a
-        // §6 frozen term that matches a structure's ligands against that
-        // list and proposes candidates when more than one matches; until
-        // that exists the word means the ligand, which is right in the
-        // one-ligand figures it is usually typed about.
-        ("cofactor", "the ligand"), ("co-factor", "the ligand"),
-        ("cofactors", "the ligand"), ("co-factors", "the ligand"),
+        // **THE CO-FACTOR IS ITS OWN TERM AS OF 2026-11-26**, and meant
+        // `the ligand` for one day before that. No viewer defines the word
+        // — fable checked PyMOL, ChimeraX and Mol* — and PDBe's own list of
+        // 364 ids contains HEM, NAD, FAD and CoA but not ATP, ADP or any
+        // metal, which is precisely why the synonym had to go: on a kinase
+        // it selected the ATP, and ATP is not a cofactor.
+        //
+        // It now routes to its own entity and resolves against that list,
+        // taking the one match, proposing the candidates when there are
+        // several, and naming what IS present when there are none. The
+        // resolver's own tests are `CofactorTests`.
+        ("cofactor", "the cofactor"), ("co-factor", "the cofactor"),
+        ("cofactors", "the cofactor"), ("co-factors", "the cofactor"),
         ("prot", "the protein"), ("protein", "the protein"),
         ("polymer", "the protein"),
         ("dna", "the nucleic acid"), ("rna", "the nucleic acid"),
@@ -307,5 +310,46 @@ struct AbbreviationRoutingTests {
             .filter { !verb.contains($0) && !cameraOrOther.contains($0) }
         #expect(missingVerb.isEmpty,
                 "verb abbreviations with no meaning written down: \(missingVerb.sorted())")
+    }
+}
+
+/// **AN ENTITY THE MODEL IS NEVER TOLD ABOUT.**
+///
+/// `the cofactor` became its own `Entity` case on 2026-11-26 and the synonym
+/// table routed the word to it, so every sentence a user typed worked. What
+/// did not work was everything GENERATED from the entity table: the exported
+/// automaton's vocabulary, and the on-device model's prompt, both of which
+/// read `GrammarVocabulary.entities` — a list built from `entityPhrases`, not
+/// from `Entity.allCases`.
+///
+/// So the parser understood a word the model had never heard of and could
+/// not suggest. Fable put that class of gap second on its list and this is
+/// an instance of it, found by diffing the two sets by hand. This test is
+/// that diff, run every time.
+@Suite("every entity is published, not just parseable")
+struct EntityPublicationTests {
+
+    /// Cases that deliberately have no noun phrase, each with its reason.
+    /// A case added without a phrase and without a reason fails the test.
+    static let deliberatelyUnspoken: Set<Entity> = [
+        // `both` is a pronoun-like word that only ever appears after
+        // `compare`, never as a noun slot of its own.
+        .both,
+    ]
+
+    @Test("every Entity case has a phrase a user can type")
+    func everyEntityIsReachable() {
+        let published = Set(GrammarVocabulary.entities)
+        var missing: [String] = []
+        for e in Entity.allCases where !Self.deliberatelyUnspoken.contains(e) {
+            // The canonical spelling must itself be in the published list,
+            // because that list is what the model is shown.
+            if !published.contains(e.canonical.lowercased())
+                && !published.contains(e.canonical) {
+                missing.append("\(e) (canonical: \(e.canonical))")
+            }
+        }
+        #expect(missing.isEmpty,
+                "these entities parse but are never published to the automaton or the model: \(missing)")
     }
 }

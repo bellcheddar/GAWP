@@ -115,6 +115,17 @@ enum Vocab {
 
     static let entityPhrases: [(String, Entity)] = [
         ("the protein", .protein), ("the ligand", .ligand),
+        // **THE COFACTOR IS A PHRASE HERE, not only a synonym.**
+        //
+        // The synonym table routes `cofactor` and `co-factor` to this
+        // phrase, which made the word WORK while leaving it out of
+        // everything generated from this list: the exported automaton's
+        // entity vocabulary, and the on-device model's prompt. So the
+        // parser understood a word the model had never been told about and
+        // could not suggest — the exact failure fable put second on its
+        // list, found here by diffing `Entity.allCases` against this table
+        // and now guarded by a test that does the same.
+        ("the cofactor", .cofactor), ("the co-factor", .cofactor),
         // Longest-first matching matters here: "the nucleic acid" must be
         // tried before "the nucleic", and "the DNA" is a synonym rather than
         // a separate entity because a figure's caption says DNA while the
@@ -183,23 +194,19 @@ enum Vocab {
         // not §5's spelling. A synonym renders the canonical form, which is
         // `atoms`. Recorded in GRAMMAR.md §5 and §14.
         "everything": "atoms", "all": "atoms",
-        // **`the co-factor` IS THE LIGAND, for now and with its limits
-        // stated.** Marc asked for `select all residues in contact with the
-        // co-factor` on 2026-11-26. No viewer defines the word: fable
-        // checked PyMOL, ChimeraX and Mol* and found nothing, then fetched
-        // PDBe's cofactor list — 27 classes, 364 chemical ids, which
-        // contains HEM, NAD, FAD, PLP, SAM and CoA and does NOT contain
-        // ATP, ADP, GTP or any metal.
+        // **`the co-factor` IS ITS OWN TERM, resolved against PDBe's
+        // list.** It meant `the ligand` for one day. Marc ruled on
+        // 2026-11-26 that the resolver was worth building, and the reason
+        // is that the synonym was right in a one-ligand figure and wrong in
+        // exactly the structures anyone says the word about: on a kinase
+        // with ATP bound it selected the ATP, and PDBe does not call ATP a
+        // cofactor. No viewer defines the word at all — PyMOL, ChimeraX and
+        // Mol* were all checked — so there was no convention to inherit.
         //
-        // So the honest answer is a §6 frozen term: match the structure's
-        // ligands against that list, use it when exactly one matches and
-        // propose the candidates otherwise. That is a day's work and it is
-        // recorded as the next step rather than done here. Until then the
-        // word means the ligand, which is right in the one-ligand figures
-        // the phrase is usually typed about and wrong in exactly the cases
-        // the resolver will handle.
-        "cofactor": "the ligand", "co-factor": "the ligand",
-        "cofactors": "the ligand", "co-factors": "the ligand",
+        // The table and its provenance are in `Cofactors.swift`; the
+        // resolve-one-or-propose rule is in `SelectionEngine`.
+        "cofactor": "the cofactor", "co-factor": "the cofactor",
+        "cofactors": "the cofactor", "co-factors": "the cofactor",
     ]
 
     // MARK: Filters (GRAMMAR.md §5.1) — all keyword-led

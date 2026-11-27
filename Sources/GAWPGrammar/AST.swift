@@ -76,6 +76,19 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
 public enum Entity: String, Sendable, Equatable, CaseIterable {
     case atoms, residues, chains, sidechains, backbone
     case protein, ligand, water, hydrogens, metals
+    /// **A §6 FROZEN TERM, not a synonym for `the ligand`.**
+    ///
+    /// It was a synonym until 2026-11-26, which is right in a one-ligand
+    /// figure and wrong in exactly the structures anyone says the word
+    /// about: on a kinase with ATP bound it selected the ATP, and ATP is
+    /// not a cofactor by PDBe's published list. No viewer defines the word
+    /// — PyMOL, ChimeraX and Mol* were all checked — so the resolver
+    /// matches the structure's own ligands against that list, resolves when
+    /// exactly one matches, and PROPOSES the candidates when several do
+    /// rather than picking one. §6 then requires the answer to be frozen
+    /// into the script, so a published figure does not change meaning when
+    /// the database is updated.
+    case cofactor = "the cofactor"
     /// DNA or RNA. `GRAMMAR.md` §5 listed no nucleic-acid entity at all, so
     /// the grammar could not say "the DNA" — and `the protein` matched any
     /// polymer, which meant it matched the DNA instead. A viewer that cannot
@@ -144,6 +157,7 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         switch self {
         case .protein: return "the protein"
         case .ligand: return "the ligand"
+        case .cofactor: return "the cofactor"
         case .interface: return "the interface"
         case .pocket: return "the pocket"
         case .map: return "the map"

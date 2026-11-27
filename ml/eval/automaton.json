@@ -148,6 +148,14 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the cofactor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the co-factor",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the nucleic acid",
           "to" : "afterEntity"
         },
@@ -575,6 +583,14 @@
         },
         {
           "symbol" : "the ligand",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the cofactor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the co-factor",
           "to" : "afterEntity"
         },
         {
@@ -2106,6 +2122,8 @@
     "entities" : [
       "the protein",
       "the ligand",
+      "the cofactor",
+      "the co-factor",
       "the nucleic acid",
       "the nucleic acids",
       "the dna",
