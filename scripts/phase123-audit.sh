@@ -297,7 +297,7 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # below; this one guards against an EMPTY export, which is what a broken
 # builder produces.
 check 1.14 "the automaton exports with states and transitions" \
-  "8 states, 509 transitions" \
+  "8 states, 565 transitions" \
   $G automaton "$T/automaton.json"
 
 # AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.

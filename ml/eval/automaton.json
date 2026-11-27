@@ -120,6 +120,30 @@
         {
           "symbol" : "work on",
           "to" : "afterVerb"
+        },
+        {
+          "symbol" : "contacts",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "clashes",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "distance",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "angle",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "dihedral",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "rmsd",
+          "to" : "afterVerb"
         }
       ]
     },

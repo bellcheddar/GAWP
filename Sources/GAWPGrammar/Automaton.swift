@@ -44,8 +44,23 @@ public struct Automaton: Codable, Sendable, Equatable {
         }
 
         // start → verb
+        //
+        // **AND THE VERBLESS MEASUREMENTS, 2026-11-27.** `distance between
+        // CA 10 and CA 20` is PyMOL's own `distance` command and the way a
+        // person says it out loud; the parser rewrites it into `measure the
+        // distance …`, which makes those four words legal openings. The
+        // sync test caught the asymmetry immediately: a word the parser
+        // accepts and the automaton cannot form is a sentence the
+        // fine-tuned model can never emit, even though a user can type it.
+        //
+        // They go to `afterVerb`, where `measureKinds` is already a
+        // transition, so the shape after them is the one `measure` has.
         let verbWords = Vocab.verbPhrases.map(\.0) + ["call that", "call those", "work on"]
-        st("start", go(verbWords, "afterVerb"))
+        let verblessMeasurements = Vocab.measureKinds.filter {
+            !$0.contains(" ")
+        }
+        st("start", go(verbWords, "afterVerb")
+           + go(verblessMeasurements, "afterVerb"))
 
         // afterVerb → object | modifier | end
         var afterVerb: [Transition] = []

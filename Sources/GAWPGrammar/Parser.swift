@@ -132,6 +132,9 @@ struct Parser {
         }
         rewriteMakeIntoItsMeaning()
         rewriteStyleFirst()
+        rewriteSaveAnImage()
+        dropTheSourceAfterAnAccession()
+        rewriteFamiliarSpellings()
         if first.lower == "reset", peek(1)?.lower == "the",
            ["view", "camera"].contains(peek(2)?.lower ?? "") {
             t.removeSubrange((i + 1)...(i + 2))
@@ -1181,5 +1184,233 @@ extension Parser {
         p3.i = back
         guard p3.matchStyle() != nil, p3.i == t.count else { return }
         t.insert(word("as"), at: back)
+    }
+}
+
+extension Parser {
+
+    /// **`save an image` IS `export the figure`.**
+    ///
+    /// Fable's E.3 #8, eight corpus sentences. `save` in GAWP means save the
+    /// VIEW — `save the view as closed` — so every sentence about writing a
+    /// picture was answered *Expected "the view", found "an"*. PyMOL spells
+    /// it `png`/`ray`/`draw`, ChimeraX `save`/`snapshot`, and a person says
+    /// "save an image" or "take a screenshot".
+    ///
+    ///     save a|an|the image|picture|figure|screenshot|snapshot|png
+    ///                             → export the figure
+    ///     save <name>.<ext>       → export the figure as <ext>
+    ///     take a screenshot       → export the figure
+    ///     render the image        → export the figure
+    ///
+    /// `save the view` is untouched, which is the whole reason this is a
+    /// rule and `save` is not a synonym for `export`: the verb dispatches on
+    /// its object, and the two objects mean entirely different things.
+    mutating func rewriteSaveAnImage() {
+        guard let first = cur else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        let pictureWords: Set<String> = [
+            "image", "picture", "figure", "screenshot", "snapshot",
+            "png", "photo", "shot", "render",
+        ]
+        // `take a screenshot`, `take a picture`.
+        if first.lower == "take", let n = peek(1) {
+            let at = ["a", "an", "the"].contains(n.lower) ? 2 : 1
+            guard let subject = peek(at),
+                  pictureWords.contains(subject.lower) else { return }
+            t.replaceSubrange(i..<min(i + at + 1, t.count),
+                              with: [word("export"), word("the"),
+                                     word("figure")])
+            return
+        }
+        // `render the image` — but `render NOUN` is a show, and the
+        // discrimination is exactly what fable warned about for `draw`:
+        // PyMOL's `draw` means export while "draw the protein as ribbons"
+        // means show. So the word only becomes `export` in front of a
+        // picture word.
+        if ["render", "draw"].contains(first.lower), let n = peek(1) {
+            let at = ["a", "an", "the"].contains(n.lower) ? 2 : 1
+            guard let subject = peek(at),
+                  pictureWords.contains(subject.lower),
+                  i + at + 1 >= t.count else {
+                // Not a picture: `draw the protein as ribbons` is a show.
+                if first.lower == "draw" { t[i] = word("show") }
+                return
+            }
+            t.replaceSubrange(i..<min(i + at + 1, t.count),
+                              with: [word("export"), word("the"),
+                                     word("figure")])
+            return
+        }
+        guard first.lower == "save", let n = peek(1) else { return }
+        // `save the view …` keeps its own verb.
+        if n.lower == "the", peek(2)?.lower == "view" { return }
+        let at = ["a", "an", "the"].contains(n.lower) ? 2 : 1
+        guard let subject = peek(at) else { return }
+        if pictureWords.contains(subject.lower) {
+            t.replaceSubrange(i..<min(i + at + 1, t.count),
+                              with: [word("export"), word("the"),
+                                     word("figure")])
+            return
+        }
+        // `save figure.png` — a filename decides the format.
+        if at == 1, subject.raw.contains("."),
+           let ext = subject.raw.split(separator: ".").last.map(String.init),
+           Vocab.formats.contains(ext.lowercased()) {
+            t.replaceSubrange(i..<min(i + 2, t.count),
+                              with: [word("export"), word("the"),
+                                     word("figure"), word("as"),
+                                     word(ext.lowercased())])
+        }
+    }
+
+    /// **`load 1ubq from the PDB` — the source, parsed and dropped.**
+    ///
+    /// Fable's E.3 #11, four corpus sentences. `from the PDB`, `from RCSB`,
+    /// `from the PDBe`, `from the wwPDB` are how people say where an
+    /// accession comes from, and GAWP answered *Expected end of statement,
+    /// found "from"*.
+    ///
+    /// DROPPED rather than recorded, and that is a decision worth stating:
+    /// GAWP's fetcher resolves an accession through its own audited path
+    /// with an egress ledger, and it does not take a mirror from the
+    /// sentence. Keeping the words would imply a choice the program does
+    /// not offer. The accession is the whole of the instruction.
+    mutating func dropTheSourceAfterAnAccession() {
+        // **THE SYNONYMS COUNT TOO**, and keying on `load` alone meant
+        // `get 1ubq from RCSB` and `fetch 2rh1 from the PDBe` — the two
+        // spellings a person is most likely to use for a word about
+        // fetching — still failed. These rewrites all run BEFORE the
+        // synonym table is consulted, which is the third time that ordering
+        // has bitten in one session, so the test is on the word's MEANING.
+        guard let first = cur,
+              first.lower == "load"
+                || Vocab.verbSynonyms[first.lower] == "load"
+        else { return }
+        guard let fromAt = (i..<t.count).first(where: { t[$0].lower == "from" })
+        else { return }
+        let sources: Set<String> = [
+            "pdb", "rcsb", "pdbe", "pdbj", "wwpdb", "ebi", "alphafold",
+            "afdb", "emdb",
+        ]
+        var at = fromAt + 1
+        if at < t.count, t[at].lower == "the" { at += 1 }
+        guard at < t.count, sources.contains(t[at].lower),
+              at + 1 >= t.count else { return }
+        t.removeSubrange(fromAt..<t.count)
+    }
+}
+
+extension Parser {
+
+    /// **THE SMALL SYNTAX EVERY TOOL HAS.** Fable's E.3 #10, sixteen
+    /// sentences, each a spelling GAWP already understands in another form:
+    ///
+    ///     residues 40-50          → residues from 40 to 50
+    ///     B factor greater than N → B factor over N
+    ///     B factor less than N    → B factor under N
+    ///     chain E residue 45      → residue 45 of chain E
+    ///     everything except X     → atoms not in X
+    ///     compare A and B         → compare A to B
+    ///     distance between A and B → measure the distance from A to B
+    ///
+    /// Each is a rewrite rather than a new rule in the grammar, because
+    /// §5's shapes are already there — what was missing was the English.
+    mutating func rewriteFamiliarSpellings() {
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        func number(_ s: String) -> Token {
+            Token(kind: .number, raw: s, lower: s, value: Double(s), unit: nil)
+        }
+        guard let first = cur else { return }
+
+        // `distance between A and B` with no verb. PyMOL's own `distance`
+        // command, and a person saying it out loud.
+        if ["distance", "angle", "dihedral", "torsion", "rmsd"]
+            .contains(first.lower) {
+            let kind = first.lower == "torsion" ? "dihedral" : first.lower
+            t.replaceSubrange(i...i, with: [word("measure"), word("the"),
+                                            word(kind)])
+        }
+
+        var k = i
+        while k < t.count {
+            let w = t[k].lower
+            // **A HYPHENATED RANGE.** `40-50` arrives as one token because
+            // the lexer does not split on a hyphen inside a word, so this
+            // reads the token rather than the stream.
+            if t[k].kind == .word || t[k].kind == .number,
+               w.contains("-"),
+               k > i,
+               ["residues", "residue", "res", "chains", "atoms"]
+                   .contains(t[k - 1].lower) {
+                let parts = w.split(separator: "-", maxSplits: 1)
+                    .map(String.init)
+                if parts.count == 2, let a = Int(parts[0]), let b = Int(parts[1]) {
+                    t.replaceSubrange(k...k,
+                                      with: [word("from"), number("\(a)"),
+                                             word("to"), number("\(b)")])
+                    k += 4
+                    continue
+                }
+            }
+            // `greater than` / `less than` / `more than` / `fewer than`.
+            if ["greater", "less", "larger", "smaller", "higher", "lower",
+                "bigger"].contains(w), k + 1 < t.count,
+               t[k + 1].lower == "than" {
+                let replacement = ["greater", "larger", "higher", "bigger"]
+                    .contains(w) ? "over" : "under"
+                t.replaceSubrange(k...(k + 1), with: [word(replacement)])
+                k += 1
+                continue
+            }
+            // **`chain E residue 45` IS `residue 45 of chain E`.** PyMOL and
+            // ChimeraX both write the broadest scope first; GAWP writes the
+            // narrowest. The swap is the whole difference.
+            if ["chain", "chains"].contains(w), k + 3 < t.count,
+               ["residue", "residues", "res"].contains(t[k + 2].lower),
+               t[k + 3].kind == .number {
+                // **ONLY THE SELECTION MOVES, NOT THE REST OF THE
+                // SENTENCE.** The first version appended `of chain E` at
+                // the END, which took the complement with it: `colour chain
+                // E residue 45 red` became `colour residue 45 red of chain
+                // E`. The swap is local — four tokens for four — and
+                // everything after them stays where it was.
+                let chain = Array(t[k...(k + 1)])
+                let residue = Array(t[(k + 2)...(k + 3)])
+                t.replaceSubrange(k...(k + 3),
+                                  with: residue + [word("of")] + chain)
+                k += 5
+                continue
+            }
+            // `everything except X` is `atoms not in X`.
+            if ["except", "excluding", "but"].contains(w), k > i {
+                var replacement = [word("not"), word("in")]
+                if w == "but", k + 1 < t.count, t[k + 1].lower == "not" {
+                    // `all but not water` is not English; leave it.
+                    replacement = [word("not"), word("in")]
+                }
+                t.replaceSubrange(k...k, with: replacement)
+                k += 2
+                continue
+            }
+            // `compare A and B` is `compare A to B`, and ONLY for compare:
+            // `and` joins selections everywhere else in the grammar.
+            if w == "and", first.lower == "compare" {
+                t.replaceSubrange(k...k, with: [word("to")])
+                k += 1
+                continue
+            }
+            // **`between A and B` KEEPS ITS `and`**, and a rule here
+            // turned it into `to` and broke the sentence it was meant to
+            // fix: *Statement ended while expecting "and" and a second
+            // operand after "between"*. §3's own spelling of a measurement
+            // is `between A and B`; only `from A to B` takes `to`. The
+            // verbless form needed nothing but its verb.
+            k += 1
+        }
     }
 }
