@@ -264,6 +264,82 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the disulfides",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfides",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the disulphides",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulphides",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the disulfide bridges",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the disulphide bridges",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide bridges",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ss bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ss bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the n terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "n terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the n-terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "n-terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the amino terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the c terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the c-terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "c-terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxy terminus",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the electron density",
           "to" : "afterEntity"
         },
@@ -799,6 +875,82 @@
         },
         {
           "symbol" : "hetatm",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the disulfides",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfides",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the disulphides",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulphides",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the disulfide bridges",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the disulphide bridges",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide bridges",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ss bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ss bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the n terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "n terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the n-terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "n-terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the amino terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the c terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the c-terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "c-terminus",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxy terminus",
           "to" : "afterEntity"
         },
         {
@@ -2369,6 +2521,25 @@
       "het atoms",
       "hetatms",
       "hetatm",
+      "the disulfides",
+      "disulfides",
+      "the disulphides",
+      "disulphides",
+      "the disulfide bridges",
+      "the disulphide bridges",
+      "disulfide bridges",
+      "disulfide bonds",
+      "the ss bonds",
+      "ss bonds",
+      "the n terminus",
+      "n terminus",
+      "the n-terminus",
+      "n-terminus",
+      "the amino terminus",
+      "the c terminus",
+      "the c-terminus",
+      "c-terminus",
+      "the carboxy terminus",
       "the electron density",
       "electron density",
       "the density",

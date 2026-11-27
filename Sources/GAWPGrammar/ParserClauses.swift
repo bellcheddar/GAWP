@@ -124,7 +124,8 @@ extension Parser {
             }
             return isFilterKeyword("from") ? "from" : nil
         case "of", "within", "touching", "named", "when", "that", "mutated",
-             "present", "missing", "more", "near":
+             "present", "missing", "more", "near", "coordinating",
+             "coordinated":
             return isFilterKeyword(c.lower) ? c.lower : nil
         case "close":
             // Only as `close to`; `close` alone is not a filter head and
@@ -150,7 +151,7 @@ extension Parser {
          "mutated", "present", "missing", "more", "with", "at",
          "without", "through", "the", "equivalent",
          "in contact with", "contacting",
-         "near", "close"].contains(w)
+         "near", "close", "coordinating", "coordinated"].contains(w)
     }
 
     /// A target preposition the canonical grammar spells `to`.
@@ -455,6 +456,20 @@ extension Parser {
             let n = try consumeName()
             return Filter(kind: .named, negated: negated,
                           canonical: "named \(n)", operands: [n])
+
+        case "coordinating", "coordinated":
+            // **`coordinating the metal` IS `within 2.8 Å of` it.**
+            //
+            // Fable's E.4 #16. A first-shell metal–donor bond is 1.9–2.6 Å
+            // (Zn–N 2.0–2.2, Mg–O 2.0–2.1, Ca–O 2.3–2.5), and 2.8 Å is the
+            // cutoff CheckMyMetal and MetalPDB use for the first
+            // coordination shell. Canonicalised to the explicit filter, so
+            // a figure records the distance rather than a word whose
+            // meaning a later release could change.
+            i += 1
+            if isWord("by") || isWord("to") { i += 1 }   // `coordinated by X`
+            return try proximityFilter(Self.coordinationDistance,
+                                       negated: negated)
 
         case "near":
             // **`near X` IS `within 5 Å of X`.** Marc's ruling of
@@ -1333,6 +1348,10 @@ extension Parser {
     /// What `near`, `around` and `close to` mean, in one place so the three
     /// cannot drift apart. Marc's ruling of 2026-11-26.
     static let nearDistance = "5 Å"
+
+    /// The first coordination shell. See the `coordinating` clause above for
+    /// the sources.
+    static let coordinationDistance = "2.8 Å"
 
     /// `near X` and its spellings, as the explicit filter they stand for.
     mutating func proximityFilter(_ distance: String,

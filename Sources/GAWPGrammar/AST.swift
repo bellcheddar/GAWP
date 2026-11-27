@@ -107,6 +107,19 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// §14, the way `FORMAT` was.
     case nucleicAcid = "the nucleic acid"
     case helices, sheets, loops, interface, pocket
+    /// **DISULPHIDE BRIDGES**, found by geometry.
+    ///
+    /// `select the disulfides` parsed as a literal name before today and
+    /// selected nothing. PyMOL has `ss`-style selectors for secondary
+    /// structure but no disulphide keyword either; ChimeraX has
+    /// `disulfide`. A crystallographer asks for them constantly — they are
+    /// the first thing you check in a new fold — and GAWP could not say the
+    /// word.
+    case disulfides = "the disulfides"
+    /// **THE CHAIN ENDS.** `the N terminus` and `the C terminus`, which
+    /// every figure of a construct labels and which had no spelling.
+    case nTerminus = "the N terminus"
+    case cTerminus = "the C terminus"
     case structures, predictions, models, frames, seeds, classes, both
     /// A volume. SYMMETRY_MAPS.md §2.3 writes `show the map within 2 Å of ATP`
     /// and `colour the map by local resolution`, so `the map` has to be a noun
@@ -168,6 +181,9 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .protein: return "the protein"
         case .ligand: return "the ligand"
         case .heteroatoms: return "heteroatoms"
+        case .disulfides: return "the disulfides"
+        case .nTerminus: return "the N terminus"
+        case .cTerminus: return "the C terminus"
         case .cofactor: return "the cofactor"
         case .interface: return "the interface"
         case .pocket: return "the pocket"

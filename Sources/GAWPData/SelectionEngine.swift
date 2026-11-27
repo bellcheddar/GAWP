@@ -461,6 +461,71 @@ public struct SelectionEngine {
                     + list + ". Say which one")
             }
 
+        case .disulfides:
+            // **GEOMETRY, BECAUSE A CIF'S BOND TABLE IS OPTIONAL.**
+            //
+            // `struct_conn` carries disulphides when a depositor wrote them,
+            // and plenty of files — predicted models above all — have no
+            // such category at all. So the rule is the distance every
+            // crystallographer uses: two cysteine SG atoms within 2.5 Å.
+            // A real S–S bond is 2.03–2.05 Å; 2.5 allows for the modelling
+            // error in a 3 Å structure without reaching the 3.5 Å that
+            // would start joining unbonded surface cysteines.
+            //
+            // Both atoms of each pair are returned, and `granular` expands
+            // to the whole residues — which is what `show the disulfides as
+            // sticks` needs, since a figure of a bridge shows the side
+            // chains and not two dots.
+            var bridged = Selection(universe: s.atomCount)
+            let sg = (0..<s.atomCount).filter {
+                s.atoms.elementZ[$0] == 16
+                    && s.atomName($0).uppercased() == "SG"
+                    && s.residue(ofAtom: $0).compID == "CYS"
+            }
+            for a in sg {
+                for b in sg where b > a {
+                    let dx = s.atoms.x[a] - s.atoms.x[b]
+                    let dy = s.atoms.y[a] - s.atoms.y[b]
+                    let dz = s.atoms.z[a] - s.atoms.z[b]
+                    if dx * dx + dy * dy + dz * dz <= 2.5 * 2.5 {
+                        bridged.insert(a)
+                        bridged.insert(b)
+                    }
+                }
+            }
+            return s.expandedToResidues(bridged)
+
+        case .nTerminus, .cTerminus:
+            // **THE FIRST AND LAST RESIDUE OF EVERY POLYMER CHAIN**, by
+            // author numbering, which is what a figure's label refers to.
+            //
+            // Every chain, not just the first: a complex has as many
+            // termini as it has chains, and answering with one would be a
+            // plausible wrong answer in exactly the figures where the word
+            // matters.
+            var ends = Selection(universe: s.atomCount)
+            var firstOfChain: [Int: Int] = [:]
+            var lastOfChain: [Int: Int] = [:]
+            for r in 0..<s.residueCount {
+                let res = s.residues[r]
+                guard isPolymerAminoAcid(res), res.isObserved,
+                      let seq = res.authSeqID else { continue }
+                let chain = res.chainIndex
+                if let f = firstOfChain[chain],
+                   let fs = s.residues[f].authSeqID {
+                    if seq < fs { firstOfChain[chain] = r }
+                } else { firstOfChain[chain] = r }
+                if let l = lastOfChain[chain],
+                   let ls = s.residues[l].authSeqID {
+                    if seq > ls { lastOfChain[chain] = r }
+                } else { lastOfChain[chain] = r }
+            }
+            let wanted = entity == .nTerminus ? firstOfChain : lastOfChain
+            for (_, r) in wanted {
+                for a in s.residues[r].atoms { ends.insert(a) }
+            }
+            return ends
+
         case .heteroatoms:
             // **EVERY HETATM, with nothing set aside.** That is the whole
             // difference from `the ligand` below, which deliberately
@@ -639,6 +704,22 @@ public struct SelectionEngine {
         "the rna": .nucleicAcid,
         "water": .water, "waters": .water,
         "hydrogens": .hydrogens, "metals": .metals,
+        // **THE SINGULAR AND ARTICLED FORMS, 2026-11-27.** A filter operand
+        // arrives here as a NAME, and this table is what turns it back into
+        // an entity — so `coordinating the metal` came back *nothing in
+        // this structure is called 'the metal'* while `select metals`
+        // worked. The same half-support `the cofactor` had this morning,
+        // and the same fix: a word that resolves as a noun must resolve as
+        // a target.
+        "the metals": .metals, "the metal": .metals, "metal": .metals,
+        "the ions": .metals, "ions": .metals, "ion": .metals,
+        "the metal ions": .metals, "metal ions": .metals,
+        "the water": .water, "the waters": .water,
+        "the solvent": .water, "solvent": .water,
+        "the heteroatoms": .heteroatoms, "heteroatoms": .heteroatoms,
+        "the disulfides": .disulfides, "disulfides": .disulfides,
+        "the disulphides": .disulfides, "disulphides": .disulfides,
+        "the n terminus": .nTerminus, "the c terminus": .cTerminus,
         "sidechains": .sidechains, "backbone": .backbone,
         "the interface": .interface, "the pocket": .pocket,
         // **THE CO-FACTOR, AS A TARGET.** `select the cofactor` already

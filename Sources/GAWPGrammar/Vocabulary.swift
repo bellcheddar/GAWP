@@ -233,6 +233,26 @@ enum Vocab {
         ("heteroatoms", .heteroatoms), ("heteroatom", .heteroatoms),
         ("hetero atoms", .heteroatoms), ("het atoms", .heteroatoms),
         ("hetatms", .heteroatoms), ("hetatm", .heteroatoms),
+        // **DISULPHIDES AND THE CHAIN ENDS**, 2026-11-27. Each parsed as a
+        // literal name before today and selected nothing.
+        ("the disulfides", .disulfides), ("disulfides", .disulfides),
+        ("the disulphides", .disulfides), ("disulphides", .disulfides),
+        ("the disulfide bridges", .disulfides),
+        ("the disulphide bridges", .disulfides),
+        ("disulfide bridges", .disulfides), ("disulfide bonds", .disulfides),
+        ("the ss bonds", .disulfides), ("ss bonds", .disulfides),
+        ("the n terminus", .nTerminus), ("n terminus", .nTerminus),
+        ("the n-terminus", .nTerminus), ("n-terminus", .nTerminus),
+        ("the amino terminus", .nTerminus),
+        // **`c terminus` WITHOUT ITS ARTICLE IS NOT A PHRASE HERE**, and
+        // the automaton sync test found out why within the run: `c` is the
+        // abbreviation for `colour`, so a bare `c terminus` opens a
+        // statement as *colour a thing called "terminus"*. The articled and
+        // hyphenated spellings carry no such collision, and `n terminus` is
+        // unaffected because `n` is not a verb.
+        ("the c terminus", .cTerminus),
+        ("the c-terminus", .cTerminus), ("c-terminus", .cTerminus),
+        ("the carboxy terminus", .cTerminus),
         // `the electron density` is the map. The word `density` used to be
         // a PyMOL HUE in this grammar, so `show the electron density`
         // parsed as `show the electron in dark indigo`; the hue is gone.
