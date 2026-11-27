@@ -99,9 +99,10 @@ public struct Tally: Sendable, Equatable {
             extras.append("\(atoms) \(Self.name("atoms", atoms))")
         }
         // **AND WHETHER THAT IS PER MODEL.** It goes in the VALUE and not
-        // the criteria: "76 residues in 1 chain, in each of 10 models" is
-        // one fact about what was counted, and a reader who misses it
-        // misreads the number by a factor of ten.
+        // the criteria, because a reader who misses it misreads the number
+        // by a factor of ten. Measured on 1D3Z: `76 residues in each of 10
+        // models (1231 atoms)` — no "in 1 chain", because the chain count
+        // is of ONE model and a single chain is not worth a clause.
         let perModel = models > 1 ? " in each of \(models) models" : ""
         guard !extras.isEmpty else { return (head + perModel, "") }
         // `in 2 chains` reads as part of the VALUE, not as a criterion:
