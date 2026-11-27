@@ -37,7 +37,7 @@ public enum ViewStatements {
     /// this one.
     public static func isCameraStatement(_ st: Statement) -> Bool {
         switch st.verb {
-        case .lookAt, .turn, .save: return true
+        case .lookAt, .turn, .save, .pan, .zoom: return true
         case .use: return viewName(of: st) != nil
         default: return false
         }
@@ -130,7 +130,15 @@ public enum ViewStatements {
                 // left `look at the ligand` small in a wide margin while
                 // the default view filled the frame — two framings in one
                 // tool, and the worse one reached by an explicit statement.
-                camera.frame(points: points, aspect: aspect)
+                // **WITH ROOM AROUND IT.** `look at residue 10 of chain A`
+                // used to fill the window with one glycine: the framing is
+                // exact and the picture is useless, because what the reader
+                // needs is where residue 10 is. 8 Å of half-extent is about
+                // a residue and its neighbours — below that the camera
+                // stops closing in, and for anything bigger than a small
+                // ligand nothing changes at all.
+                camera.frame(points: points, aspect: aspect,
+                             minimumHalfExtent: Camera.lookAtMinimumExtent)
             case .turn:
                 guard let angle = st.modifiers
                         .first(where: { $0.kind == .byAngle })?
@@ -146,6 +154,29 @@ public enum ViewStatements {
                 }
                 camera.turn(byDegrees: angle, about: axis)
                 said.append("turn \(angle)° \(Camera.axisPhrase(axis))")
+            case .pan:
+                // **ABSOLUTE, so replaying cannot drift.** The operands are
+                // the target in the structure's own coordinates, which is
+                // what makes a pan reproducible from the script rather than
+                // approximately recoverable.
+                guard let m = st.modifiers.first(where: { $0.kind == .toPoint }),
+                      m.operands.count == 3,
+                      let x = Float(m.operands[0]),
+                      let y = Float(m.operands[1]),
+                      let z = Float(m.operands[2]) else { continue }
+                camera.target = SIMD3(x, y, z)
+                said.append("pan to \(m.operands.joined(separator: " "))")
+            case .zoom:
+                guard let m = st.modifiers
+                        .first(where: { $0.kind == .toDistance }),
+                      let d = m.operands.first.flatMap(Float.init),
+                      d > 0 else { continue }
+                // Through `zoom(factor:)` rather than by setting `distance`,
+                // so the clip planes move with it exactly as they do for a
+                // wheel or a pinch. Setting the distance alone is what left
+                // the canvas blank past 2.5× out until this morning.
+                camera.zoom(factor: d / max(camera.distance, 0.0001))
+                said.append("zoom to \(m.operands[0]) Å")
             case .save:
                 guard let name = savedName(of: st) else { continue }
                 saved[name] = camera

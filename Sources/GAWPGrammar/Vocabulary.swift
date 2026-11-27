@@ -36,6 +36,16 @@ enum Vocab {
         // without either shadowing the other, since neither is a prefix of
         // the other.
         ("turn", .turn), ("save", .save), ("look along", .lookAt),
+        // **THE CAMERA'S CENTRE AND SCALE, 2026-11-26.** `pan the view to
+        // X Y Z` and `zoom the view to N angstroms`. 24 verbs now.
+        //
+        // `zoom` is ALSO a synonym for `look at` — `zoom ATP` means frame
+        // ATP, which is what every other viewer's `zoom` does — and that
+        // synonym is expanded before the verb table is consulted. The
+        // parser keeps the word unexpanded only when `the view` follows it,
+        // so the two spellings coexist: `zoom ATP` frames an object, `zoom
+        // the view to 19.8 angstroms` sets the distance.
+        ("pan", .pan), ("zoom", .zoom),
     ]
 
     /// Input-only abbreviations and legacy synonyms (GRAMMAR.md §2).

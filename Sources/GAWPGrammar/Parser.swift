@@ -98,8 +98,19 @@ struct Parser {
     mutating func parseStatement(raw: String) throws -> Statement {
         guard let first = cur else { throw GrammarError.unexpectedEnd("a verb") }
 
+        // **`zoom the view` IS NOT `look at the view`.**
+        //
+        // `zoom` is a synonym for `look at`, because that is what the word
+        // means in every other viewer: `zoom ATP` frames ATP. Since
+        // 2026-11-26 it is also a verb of its own in exactly one shape —
+        // `zoom the view to 19.8 angstroms` — which sets the camera's
+        // distance. The synonym is expanded before the verb table is
+        // consulted, so without this the new sentence would arrive at the
+        // `look at` branch as `look at the view to …` and be refused.
+        let keepsItsOwnVerb = first.lower == "zoom"
+            && peek(1)?.lower == "the" && peek(2)?.lower == "view"
         // Expand verb abbreviations and legacy synonyms in place.
-        if let syn = Vocab.verbSynonyms[first.lower] {
+        if !keepsItsOwnVerb, let syn = Vocab.verbSynonyms[first.lower] {
             let expanded = syn.split(separator: " ").map {
                 Token(kind: .word, raw: String($0), lower: String($0), value: nil, unit: nil)
             }
@@ -202,6 +213,38 @@ struct Parser {
         // an entity with a LIST, so `turn the view 90 degrees about y` came
         // back *Expected end of statement, found "90"* — the number had
         // been swallowed into the noun and the angle was gone.
+        // **`pan the view to X Y Z` and `zoom the view to N angstroms`.**
+        //
+        // Beside `turn` and `save` because they share the shape — a verb,
+        // the view, then something that is not an object phrase — and for
+        // the same reason: `the view 12.3` reads as an entity with a list,
+        // so the numbers have to be taken here.
+        if verb == .pan || verb == .zoom {
+            if isWord("the") { _ = advanceWord() }
+            guard isWord("view") else {
+                throw GrammarError.expected("\"the view\"",
+                                            got: cur?.raw ?? "end")
+            }
+            _ = advanceWord()
+            st.object = .noun(NounPhrase(entity: .view, plural: false,
+                                         definite: true))
+            guard isWord("to") else {
+                throw GrammarError.expected("\"to\"", got: cur?.raw ?? "end")
+            }
+            // Consumed here and written back by the modifier's canonical
+            // text, so the line round-trips.
+            _ = advanceWord()
+            if verb == .pan {
+                st.modifiers.append(try consumePoint())
+            } else {
+                st.modifiers.append(try consumeViewDistance())
+            }
+            guard done else {
+                throw GrammarError.expected("end of statement", got: cur!.raw)
+            }
+            return st
+        }
+
         if verb == .turn || verb == .save {
             if isWord("the") { _ = advanceWord() }
             guard isWord("view") else {

@@ -280,6 +280,8 @@ enum InteractionTest {
         results.append(await theFigureIsCentredOnTheCanvas(window: window))
         results.append(await aPanMovesAsFarAsThePointer(window: window))
         results.append(await aSelectionReachesTheRenderer(window: window))
+        results.append(await aZoomSurvivesTheNextStatement(window: window,
+                                                           camera: camera))
         results.append(await theWheelZooms(window: window, camera: camera))
         results.append(await zoomKeepsTheFigure(window: window))
         results.append(await theCommandBarFitsTheWindow(window: window))
@@ -906,9 +908,12 @@ extension InteractionTest {
             note: String(format: ok
                 ? "a %.0f pt shift-drag moved the picture %.0f px"
                 : "A %.0f pt SHIFT-DRAG MOVED THE PICTURE %.0f px across and "
-                  + "%.0f px down. `Camera.pan` takes fractions of the view's "
-                  + "half-height, not points.",
-                Double(travel), movedX, movedY))
+                  + "%.0f px down (from %.0f,%.0f to %.0f,%.0f over %d and %d "
+                  + "atom pixels). `Camera.pan` takes fractions of the "
+                  + "view's half-height, not points.",
+                Double(travel), movedX, movedY,
+                before.x / scale, before.y / scale,
+                after.x / scale, after.y / scale, before.count, after.count))
     }
 }
 
@@ -1089,5 +1094,48 @@ extension InteractionTest {
                   + "geometry has no selected atoms, so the outline has "
                   + "nothing to draw. The scene rebuild replaces the "
                   + "geometry; the selection has to come with it.")
+    }
+}
+
+extension InteractionTest {
+
+    /// **A ZOOM SURVIVES THE NEXT STATEMENT.**
+    ///
+    /// `INTERFACE.md` carried this as a known gap — *"a pan and a zoom are
+    /// still exempt, because the language has no sentence for either …
+    /// a figure's centring and scale still do not travel in its script"* —
+    /// and fable measured the consequence on 2026-11-26: a distance of 19.85
+    /// went back to 7.52 after one `select nothing`.
+    ///
+    /// Two things were wrong and both had to be fixed. The language gained
+    /// `pan the view to X Y Z` and `zoom the view to N angstroms`, so a
+    /// gesture can say what it did. And `Engine.apply` stopped framing the
+    /// camera on EVERY rebuild: framing is what a script with no camera
+    /// statement should get, not an override applied a frame after the
+    /// author's own line.
+    static func aZoomSurvivesTheNextStatement(window: NSWindow,
+                                              camera: @escaping () -> Camera)
+        async -> Result {
+        let name = "a zoom survives the next statement"
+        // **PUT BACK AFTERWARDS.** The checks share one app, and leaving
+        // the camera twice as far out starved the lasso check that follows
+        // it of anything to draw a loop around — a check that breaks the
+        // next one is a check that reports someone else's failure.
+        let started = camera().distance
+        defer { zoomBy(started / max(camera().distance, 0.001)) }
+        zoomBy(2.0)
+        await settle(0.5)
+        let zoomed = camera().distance
+        FileRequests.shared.statementRequested = "select nothing"
+        await settle(0.8)
+        let after = camera().distance
+        let drift = abs(after - zoomed) / max(zoomed, 0.001)
+        return Result(
+            name: name, passed: drift < 0.02,
+            note: String(format: drift < 0.02
+                ? "the camera stayed at %.2f Å through a statement"
+                : "THE STATEMENT RESET THE CAMERA: %.2f Å before it and "
+                  + "%.2f Å after, so the author's zoom is discarded by the "
+                  + "next line they type", zoomed, after))
     }
 }

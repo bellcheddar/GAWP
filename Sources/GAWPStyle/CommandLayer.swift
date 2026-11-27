@@ -323,19 +323,45 @@ public struct SceneState: Sendable {
     /// can do is restate the camera, which is the whole job.
     @discardableResult
     public mutating func replaceTrailingTurn(_ s: Statement) -> SceneEffect {
-        guard s.verb == .turn else {
+        replaceTrailingCamera(s)
+    }
+
+    /// **ONE LINE PER CAMERA VERB AT THE END OF THE SCRIPT.**
+    ///
+    /// Since 2026-11-26 there are three: `turn the view …`, `pan the view to
+    /// …` and `zoom the view to …`. A gesture revises ITS OWN line wherever
+    /// it sits in the trailing run of camera statements, so turning, then
+    /// panning, then turning again leaves two lines and not three — and a
+    /// script does not grow one line per mouse movement.
+    ///
+    /// Still narrow in the ways that matter: only a camera verb, only
+    /// within the trailing run of camera verbs, and an append otherwise. It
+    /// cannot rewrite anything that is not already the camera talking about
+    /// itself.
+    @discardableResult
+    public mutating func replaceTrailingCamera(_ s: Statement) -> SceneEffect {
+        func isCamera(_ v: Verb) -> Bool {
+            v == .turn || v == .pan || v == .zoom
+        }
+        guard isCamera(s.verb) else {
             return SceneEffect(verb: s.verb, line: s.render())
         }
-        if let last = script.last, let st = try? Canon.parse(last),
-           st.verb == .turn {
-            script.removeLast()
+        var index = script.count - 1
+        var replacing: Int?
+        while index >= 0, let st = try? Canon.parse(script[index]),
+              isCamera(st.verb) {
+            if st.verb == s.verb { replacing = index; break }
+            index -= 1
+        }
+        if let at = replacing {
+            script.remove(at: at)
             // **AND ITS EFFECT.** `JournalledScene.invariantHolds` asserts
             // `script.count == mutations && effects.count == mutations`, so
             // dropping a line and leaving its effect behind would break
             // §1's observable invariant — which is the one assertion in this
             // file that exists to catch a scene changing without a script
             // line, and it would have started failing on the first drag.
-            if !effects.isEmpty { effects.removeLast() }
+            if at < effects.count { effects.remove(at: at) }
         }
         return apply(s)
     }
@@ -652,8 +678,15 @@ public struct JournalledScene: Sendable {
     /// first camera drag, which is the opposite of what that counter is for.
     @discardableResult
     public mutating func replaceTrailingTurn(_ s: Statement) -> SceneEffect {
+        replaceTrailingCamera(s)
+    }
+
+    /// The same, for all three camera verbs. See
+    /// `JournalledScene.replaceTrailingCamera`.
+    @discardableResult
+    public mutating func replaceTrailingCamera(_ s: Statement) -> SceneEffect {
         let before = scene.script.count
-        let e = scene.replaceTrailingTurn(s)
+        let e = scene.replaceTrailingCamera(s)
         mutations += scene.script.count - before
         return e
     }

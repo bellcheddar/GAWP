@@ -60,6 +60,10 @@ public struct Camera: Sendable, Equatable {
     /// it to `.zero`: a PNG has no margin over it.
     public var viewportShift: SIMD2<Float> = .zero
 
+    /// The closest `look at` will frame, as a half-extent in ångströms.
+    /// See `frame(points:aspect:padding:minimumHalfExtent:)`.
+    public static let lookAtMinimumExtent: Float = 8
+
     public init(target: SIMD3<Float> = .zero, distance: Float = 50,
                 orientation: simd_quatf = simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)),
                 fieldOfView: Float = 30, nearPlane: Float = 0.1,
@@ -303,8 +307,25 @@ public struct Camera: Sendable, Equatable {
     /// A figure that clips its own subject is worse than one with a wide
     /// margin, so the extent each point contributes is its surface, not its
     /// centre.
+    /// **`minimumHalfExtent` IS WHY `look at` NO LONGER FILLS THE WINDOW
+    /// WITH ONE GLYCINE.**
+    ///
+    /// Framing fits what it is given, and one residue is about 2.5 Å of
+    /// half-extent, so `look at residue 10 of chain A` filled the frame edge
+    /// to edge with a glycine and no surroundings — correct arithmetic and a
+    /// useless picture, because what a reader needs from "look at residue
+    /// 10" is where residue 10 IS.
+    ///
+    /// A floor on the framed extent, not extra padding: padding scales with
+    /// the subject, so 30% of a glycine is still a glycine. The floor is in
+    /// ÅNGSTRÖMS and so means the same thing at every scale — below it the
+    /// camera stops closing in, above it nothing changes and the whole
+    /// protein frames exactly as before.
+    ///
+    /// Default 0, so only the caller that wants context asks for it.
     public mutating func frame(points: [SIMD4<Float>], aspect: Float,
-                               padding: Float = 0.06) {
+                               padding: Float = 0.06,
+                               minimumHalfExtent: Float = 0) {
         guard !points.isEmpty else { return }
         let r = right, u = up, f = forward
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
@@ -324,7 +345,7 @@ public struct Camera: Sendable, Equatable {
         // Fit the taller of the two requirements, the horizontal one divided
         // by the aspect because the view is that many times wider than high.
         var needed = max(half.y, half.x / a) * (1 + padding)
-        needed = max(needed, 0.1)
+        needed = max(needed, max(0.1, minimumHalfExtent))
         let t = tan(fieldOfView * .pi / 360)
         // HALF THE DEPTH IS ADDED to the distance, not to the extent. Under
         // perspective the near face of the molecule projects larger than its

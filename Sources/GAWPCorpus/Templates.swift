@@ -46,6 +46,13 @@ public enum Slot: String, Sendable, CaseIterable {
     /// slot would never generate the quarter and half turns that are most of
     /// what anyone types, and would generate 73 degrees as often as 90.
     case angle
+    /// One axis of a camera target, for `pan the view to X Y Z`.
+    case coordinate
+    /// A camera distance in the canonical unit word, for `zoom the view
+    /// to N angstroms`. Two pools, far and near, so the model sees the
+    /// sentence at both ends of its range.
+    case viewDistance
+    case closeDistance
 }
 
 public struct Template: Sendable {
@@ -291,6 +298,31 @@ public enum Templates {
             Template(id: "save.view",
                      pattern: "save the view as {selectionName}",
                      features: ["verb:save", "mod:asName"]),
+            // **THE CENTRE AND THE SCALE, 2026-11-26.** The same decision
+            // as `turn` above, two verbs later: the camera's orientation
+            // became sayable then and its centring and scale did not, so a
+            // zoom was discarded by the next statement. Both are absolute,
+            // so the model never has to reason about what the camera was
+            // doing before the line it is writing.
+            //
+            // THE NEXT TRAINING ROUND, not the shipped model, which has
+            // never seen either word in this shape.
+            // TWO EACH, because `singleTemplateWords` is right: a word in
+            // one template only is a word that vanishes from training the
+            // moment that template is held out, which is what cost round 1
+            // of the model twelve of its evaluation failures.
+            Template(id: "pan.view",
+                     pattern: "pan the view to {coordinate} {coordinate} {coordinate}",
+                     features: ["verb:pan", "mod:toPoint"]),
+            Template(id: "pan.view.flat",
+                     pattern: "pan the view to {coordinate} {coordinate} 0",
+                     features: ["verb:pan", "mod:toPoint"]),
+            Template(id: "zoom.view",
+                     pattern: "zoom the view to {viewDistance}",
+                     features: ["verb:zoom", "mod:toDistance"]),
+            Template(id: "zoom.view.close",
+                     pattern: "zoom the view to {closeDistance}",
+                     features: ["verb:zoom", "mod:toDistance"]),
             Template(id: "look.at.chain", pattern: "look at chain {chain}",
                      features: ["verb:lookAt", "filter:chain"]),
             Template(id: "label.names", pattern: "label chain {chain} with their names",

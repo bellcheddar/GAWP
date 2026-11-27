@@ -1115,3 +1115,72 @@ extension Parser {
         return nil
     }
 }
+
+extension Parser {
+
+    /// **THREE NUMBERS, WHICH IS A POINT.** `pan the view to 12.3 4.5 -6.7`.
+    ///
+    /// Ångström is the only unit a coordinate has in this language, so it is
+    /// not spelled: writing `12.3 Å 4.5 Å -6.7 Å` would be three units in a
+    /// row saying nothing a reader did not know. The canonical form keeps
+    /// one decimal, which is a tenth of an Ångström — finer than any pan a
+    /// hand can make and coarse enough that the same gesture twice does not
+    /// write two different lines.
+    mutating func consumePoint() throws -> Modifier {
+        var parts: [String] = []
+        for axis in 0..<3 {
+            guard let c = cur, c.kind == .number || c.kind == .measure else {
+                throw GrammarError.expected(
+                    axis == 0 ? "three coordinates"
+                              : "\(3 - axis) more coordinate(s)",
+                    got: cur?.raw ?? "end")
+            }
+            i += 1
+            parts.append(Parser.oneDecimal(c.value!))
+        }
+        // The `to` lives in the modifier's canonical text, because that is
+        // what the renderer concatenates: verb, object, modifiers. Without
+        // it the line reads `pan the view 12.3 4.5 -6.7`, which does not
+        // parse back — and a statement that cannot round-trip is not
+        // canonical, whatever it says.
+        return Modifier(kind: .toPoint,
+                        canonical: "to " + parts.joined(separator: " "),
+                        operands: parts)
+    }
+
+    /// `zoom the view to 19.8 angstroms` — a distance from the target.
+    ///
+    /// The unit is written, unlike the point above, because a lone number
+    /// after `to` would read as a factor and this is not one: it is where
+    /// the camera IS, not how much closer it just came.
+    mutating func consumeViewDistance() throws -> Modifier {
+        guard let c = cur, c.kind == .number || c.kind == .measure else {
+            throw GrammarError.expected("a distance in ångströms",
+                                        got: cur?.raw ?? "end")
+        }
+        var value = c.value!
+        i += 1
+        if c.kind == .number, let u = cur, u.kind == .unit {
+            // `Å`, `angstrom`, `angstroms` — all the lexer's spellings of
+            // the one unit this takes.
+            i += 1
+            _ = u
+        } else if c.kind == .number, isWord("angstroms") || isWord("angstrom") {
+            _ = advanceWord()
+        }
+        guard value > 0 else {
+            throw GrammarError.expected("a distance greater than zero",
+                                        got: c.raw)
+        }
+        value = min(value, 1_000_000)
+        let n = Parser.oneDecimal(value)
+        return Modifier(kind: .toDistance, canonical: "to \(n) angstroms",
+                        operands: [n])
+    }
+
+    /// Whole numbers keep no point; everything else keeps one decimal.
+    static func oneDecimal(_ v: Double) -> String {
+        let r = (v * 10).rounded() / 10
+        return r == r.rounded() ? String(Int(r)) : String(r)
+    }
+}

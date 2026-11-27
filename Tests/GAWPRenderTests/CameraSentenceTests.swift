@@ -220,3 +220,49 @@ struct ZoomClipPlaneTests {
                 "zoom(factor: 2) moved the distance from \(before) to \(camera.distance)")
     }
 }
+
+/// **`look at` LEAVES ROOM AROUND WHAT IT LOOKS AT.**
+///
+/// Fable, 2026-11-26: *"`look at residue 10 of chain A` fills the whole
+/// window with one glycine. Whether that is intended is Marc's call."* It
+/// was not: the framing is exact arithmetic and a useless picture, because
+/// what a reader needs from "look at residue 10" is where residue 10 is.
+@Suite("look at leaves context")
+struct LookAtExtentTests {
+
+    /// A residue-sized cloud: eight atoms inside a 2.5 Å half-extent.
+    private var residue: [SIMD4<Float>] {
+        [SIMD4(-2, -1, 0, 1.7), SIMD4(2, 1, 0, 1.7),
+         SIMD4(0, 2, 1, 1.5), SIMD4(0, -2, -1, 1.5)]
+    }
+
+    @Test("a single residue is not framed edge to edge")
+    func oneResidueKeepsItsSurroundings() {
+        var tight = Camera()
+        tight.frame(points: residue, aspect: 1.6)
+        var padded = Camera()
+        padded.frame(points: residue, aspect: 1.6,
+                     minimumHalfExtent: Camera.lookAtMinimumExtent)
+        #expect(padded.distance > tight.distance * 1.5,
+                "the padded framing stands at \(padded.distance) and the tight one at \(tight.distance); one residue still fills the frame")
+        // The half-height the camera actually shows, which is what the
+        // floor is expressed in.
+        let shown = padded.distance * tan(padded.fieldOfView * .pi / 360)
+        #expect(shown >= Camera.lookAtMinimumExtent * 0.95,
+                "the padded framing shows \(shown) Å of half-height, under the \(Camera.lookAtMinimumExtent) Å floor")
+    }
+
+    @Test("a whole protein is framed exactly as before")
+    func theFloorDoesNotTouchLargerSubjects() {
+        // A 40 Å half-extent cloud: far above the floor.
+        let protein: [SIMD4<Float>] = [SIMD4(-40, -30, -20, 1.7),
+                                       SIMD4(40, 30, 20, 1.7)]
+        var plain = Camera()
+        plain.frame(points: protein, aspect: 1.6)
+        var floored = Camera()
+        floored.frame(points: protein, aspect: 1.6,
+                      minimumHalfExtent: Camera.lookAtMinimumExtent)
+        #expect(abs(plain.distance - floored.distance) < 0.001,
+                "the floor moved a 40 Å subject from \(plain.distance) to \(floored.distance)")
+    }
+}

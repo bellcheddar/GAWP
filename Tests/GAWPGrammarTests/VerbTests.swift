@@ -47,7 +47,23 @@ struct VerbTests {
         // phrase for `look at`, and `name that X` is a synonym routed to
         // `call`. A count that grew by five would have meant five decisions
         // nobody weighed.
-        #expect(Verb.allCases.count == 22, "\(Verb.allCases.count)")
+        // **TWO MORE ON 2026-11-26, AND THEY ARE THE SAME DECISION AS
+        // `turn`.** `pan the view to X Y Z` and `zoom the view to N
+        // angstroms` finish what that one started: the camera's
+        // ORIENTATION became sayable then, and its CENTRE and SCALE did
+        // not, so `INTERFACE.md` carried the gap in writing — "a figure's
+        // centring and scale still do not travel in its script" — and the
+        // visible symptom was a zoom silently discarded by the next
+        // statement, because the camera is rebuilt from a script that did
+        // not know about it.
+        //
+        // Both are ABSOLUTE, like `turn`'s net angle: a relative `pan by`
+        // would write one line per gesture and replay somewhere else.
+        //
+        // `zoom` remains a synonym for `look at` when an object follows it,
+        // because that is what the word means in every other viewer. The
+        // count grows by two, not three.
+        #expect(Verb.allCases.count == 24, "\(Verb.allCases.count)")
     }
 
     /// **THE CAMERA'S OWN SHAPES**, kept beside §4's because they are the

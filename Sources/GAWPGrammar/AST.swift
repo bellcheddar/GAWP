@@ -40,6 +40,22 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// duration followed. One new verb is cheaper to read than one
     /// overloaded one.
     case turn
+    /// **THE CAMERA'S CENTRE AND ITS SCALE, SAYABLE.** `pan the view to
+    /// 12.3 4.5 -6.7` and `zoom the view to 19.8 angstroms`.
+    ///
+    /// Added 2026-11-26 on Marc's instruction, closing the gap
+    /// `INTERFACE.md` had recorded rather than fixed: *"a pan and a zoom are
+    /// still exempt, because the language has no sentence for either …
+    /// a figure's centring and scale still do not travel in its script"*.
+    /// The visible symptom was that a zoom was silently discarded by the
+    /// next statement, because `applyCamera` rebuilds the camera from the
+    /// script and the script did not know the zoom had happened.
+    ///
+    /// ABSOLUTE, like `turn`'s net angle and for the same reason: a
+    /// relative `pan by` would accumulate one line per gesture, and
+    /// replaying a script would land somewhere else.
+    case pan
+    case zoom
     /// `save the view as closed`, recalled by `use the closed view`.
     ///
     /// Recall deliberately reuses `use`, which already names a thing the
@@ -278,6 +294,13 @@ public struct Modifier: Equatable, Sendable {
         case fromDirection, aboutAxis, forDuration, overFrames, atMember, forTarget
         /// `slice the map through ATP` (SYMMETRY_MAPS.md §2.3).
         case throughPoint
+        /// `pan the view to 12.3 4.5 -6.7` — the camera's target, in the
+        /// structure's own coordinates, so a script reproduces the centring
+        /// exactly rather than approximately.
+        case toPoint
+        /// `zoom the view to 19.8 angstroms` — the camera's distance from
+        /// that target.
+        case toDistance
         /// `show the difference map at 3 sigma` (SYMMETRY_MAPS.md §2.2).
         case atSigma
         /// `turn the view 90 degrees about y` — the angle of one rotation.

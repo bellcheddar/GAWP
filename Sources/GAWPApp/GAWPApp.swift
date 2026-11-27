@@ -4044,8 +4044,10 @@ struct ShellView: View {
     /// The camera is already where the sentence says; this is the record
     /// catching up with the gesture, not a command being executed.
     private func recordCameraSentence(_ line: String) {
-        guard let st = try? Canon.parse(line), st.verb == .turn else { return }
-        scene.replaceTrailingTurn(st)
+        guard let st = try? Canon.parse(line),
+              st.verb == .turn || st.verb == .pan || st.verb == .zoom
+        else { return }
+        scene.replaceTrailingCamera(st)
     }
 
     private func submit(_ statement: String) {
@@ -5836,10 +5838,13 @@ struct CanvasWorkspace: View {
             // the zero it is said relative to, and `applyCamera` restores
             // `home` before re-applying the script.
             //
-            // A PAN AND A ZOOM ARE STILL EXEMPT, because the language has
-            // no sentence for either. That is a gap, stated here rather than
-            // papered over: a figure's centring and scale still do not
-            // travel in its script.
+            // **AND SINCE 2026-11-26, SO DO A PAN AND A ZOOM.** They were
+            // exempt, and this comment said so rather than papering over
+            // it: "a figure's centring and scale still do not travel in its
+            // script". `pan the view to X Y Z` and `zoom the view to N
+            // angstroms` close that, on Marc's instruction. Both are
+            // absolute, like the net angle above, so replaying a script
+            // lands exactly where the author left the camera.
             camera.orient(points)
             // The zero the script's camera statements compose onto, and the
             // orientation `applyCamera` restores before re-applying them.
@@ -6092,7 +6097,27 @@ struct CanvasWorkspace: View {
                 // for it.
                 surface = try? SurfaceRaymarch(device: renderer.device)
             }
-            camera.frame(centre: built.centre, radius: built.radius)
+            // **ONLY WHEN THE SCRIPT SAYS NOTHING ABOUT THE CAMERA.**
+            //
+            // This framed on EVERY rebuild, and every statement rebuilds —
+            // so the camera was reset to fit the scene after each line, and
+            // anything the author had done to it was undone. That is the
+            // mechanism behind the gap `INTERFACE.md` recorded as "a zoom is
+            // discarded by the next statement": the zoom was not forgotten,
+            // it was overwritten here a frame later.
+            //
+            // Framing is a DEFAULT, not an override. A script that contains
+            // a `look at`, a `turn`, a `pan` or a `zoom` has said where the
+            // camera is, and `applyCamera` replays exactly those lines; one
+            // that says none of them gets the scene fitted to the window,
+            // which is what a fresh load should do.
+            let saysWhereTheCameraIs = state.script.contains { line in
+                guard let st = try? Canon.parse(line) else { return false }
+                return ViewStatements.isCameraStatement(st)
+            }
+            if !saysWhereTheCameraIs {
+                camera.frame(centre: built.centre, radius: built.radius)
+            }
         }
     }
 
@@ -6197,11 +6222,19 @@ struct CanvasWorkspace: View {
         // orientation BEFORE it. Measuring from after it would make each
         // drag write an increment, and the script would grow one `turn` line
         // per gesture — the thing Marc's ruling chose against.
+        //
+        // **THE WHOLE TRAILING RUN SINCE 2026-11-26, not just a `turn`.**
+        // A pan and a zoom write sentences of their own now, so the end of
+        // a script can read `turn … / pan … / zoom …` in any order. Taking
+        // only the last line would leave a `turn` inside `lines`, the
+        // baseline would be recorded with that rotation already applied,
+        // and the next drag would write an INCREMENT — the exact failure
+        // the split exists to prevent, reintroduced by the two new verbs.
         var lines = sceneState.script
-        var trailing: String?
-        if let last = lines.last, let st = try? Canon.parse(last),
-           st.verb == .turn {
-            trailing = last
+        var trailing: [String] = []
+        while let last = lines.last, let st = try? Canon.parse(last),
+              st.verb == .turn || st.verb == .pan || st.verb == .zoom {
+            trailing.insert(last, at: 0)
             lines.removeLast()
         }
         let resolve: (ObjectPhrase) -> [SIMD4<Float>]? = { object in
@@ -6221,10 +6254,12 @@ struct CanvasWorkspace: View {
         // Recorded after the walk and before the trailing turn, which is
         // the only moment it is true.
         cameraBaseline = engine.camera.orientation
-        if let trailing {
-            ViewStatements.apply([trailing], to: &engine.camera,
+        if !trailing.isEmpty {
+            ViewStatements.apply(trailing, to: &engine.camera,
                                  spheres: resolve)
-            dragSentenceAngle = (try? Canon.parse(trailing))?.modifiers
+            dragSentenceAngle = trailing
+                .compactMap { try? Canon.parse($0) }
+                .first(where: { $0.verb == .turn })?.modifiers
                 .first(where: { $0.kind == .byAngle })?
                 .operands.first.flatMap(Float.init)
         } else {
@@ -6276,6 +6311,17 @@ struct CanvasWorkspace: View {
     /// the same way, so a sentence written here parses back to itself.
     static func degrees(_ v: Float) -> String {
         v == v.rounded() ? String(Int(v)) : String(v)
+    }
+
+    /// A coordinate or a distance, spelled the way the grammar spells it:
+    /// whole numbers with no point, otherwise ONE decimal.
+    /// `ParserClauses.oneDecimal` renders the same way, so a sentence
+    /// written here parses back to itself — and a tenth of an ångström is
+    /// finer than any gesture a hand makes, so the same drag twice does not
+    /// write two different lines.
+    static func coordinate(_ v: Float) -> String {
+        let r = (v * 10).rounded() / 10
+        return r == r.rounded() ? String(Int(r)) : String(r)
     }
 
     /// A `select` STATEMENT LIGHTS THE HALO.
@@ -6506,6 +6552,18 @@ struct CanvasWorkspace: View {
                 .onEnded { _ in
                     lastDrag = .zero
                     engine?.settle()
+                    // **AND THE SCRIPT LEARNS WHERE THE FIGURE IS
+                    // CENTRED.** Until 2026-11-26 a pan changed the camera
+                    // and wrote nothing, so `applyCamera` — which rebuilds
+                    // the camera FROM the script after every statement —
+                    // undid it on the next line. Absolute, so replaying is
+                    // exact and a second pan revises this line rather than
+                    // adding one.
+                    if let t = engine?.camera.target {
+                        onCameraSentence(
+                            "pan the view to \(Self.coordinate(t.x)) "
+                            + "\(Self.coordinate(t.y)) \(Self.coordinate(t.z))")
+                    }
                 }
     }
 
@@ -7482,6 +7540,9 @@ struct CanvasWorkspace: View {
                     onZoom: { factor in
                         engine.camera.zoom(factor: factor)
                         engine.settle()
+                        onCameraSentence(
+                            "zoom the view to "
+                            + "\(Self.coordinate(engine.camera.distance)) angstroms")
                     })
                 }
             }
@@ -7792,6 +7853,9 @@ struct CanvasWorkspace: View {
                     .onEnded { _ in
                         lastMagnification = 1
                         engine.settle()
+                        onCameraSentence(
+                            "zoom the view to "
+                            + "\(Self.coordinate(engine.camera.distance)) angstroms")
                     }
             )
             // **THE LASSO YOU CAN SEE.**

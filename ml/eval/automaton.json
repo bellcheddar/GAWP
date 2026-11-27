@@ -102,6 +102,14 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "pan",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "zoom",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "call that",
           "to" : "afterVerb"
         },
@@ -2077,6 +2085,8 @@
       "turn",
       "save",
       "look along",
+      "pan",
+      "zoom",
       "call that",
       "call those",
       "work on"

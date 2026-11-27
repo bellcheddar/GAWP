@@ -130,6 +130,22 @@ public struct Generator {
         case .angle:
             return pick(["15", "30", "45", "60", "90", "90", "120", "180",
                          "180", "270", "10", "5"])
+        // One axis of a camera target. Ångströms, one decimal, spread over
+        // the range a protein actually occupies — a pan to 900 is not a
+        // sentence anybody writes and teaching it would spend capacity on
+        // nothing.
+        case .coordinate:
+            let v = Double(Int.random(in: -800...800, using: &rng)) / 10
+            return v == v.rounded() ? String(Int(v)) : String(v)
+        // THE UNIT IS SPELLED OUT, because the template's text IS the
+        // target and `10 Å` canonicalises to `10 angstroms` — a target that
+        // is merely parseable is not canonical, and `GeneratorTests` says so.
+        case .viewDistance:
+            return pick(["25 angstroms", "30 angstroms", "42.5 angstroms",
+                         "60 angstroms", "80 angstroms", "120 angstroms"])
+        case .closeDistance:
+            return pick(["8 angstroms", "10.5 angstroms", "12 angstroms",
+                         "15 angstroms", "18.5 angstroms"])
         case .measureKind: return pick(GrammarVocabulary.measureKinds)
         case .decoration: return pick(Self.decorations)
         case .material: return pick(GrammarVocabulary.materials)
