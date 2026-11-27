@@ -502,8 +502,9 @@ struct GAWPApp: App {
                 exit(1)
             }
         }
-        GAWPApp.renderChrome(to: path, scheme: scheme, size: size)
-        exit(0)
+        let wrote = GAWPApp.renderChrome(to: path, scheme: scheme,
+                                         size: size)
+        exit(wrote ? 0 : 1)
     }
 
     /// `WxH` in points, or nil. Rejects zero and negative dimensions, since a
@@ -605,8 +606,22 @@ struct GAWPApp: App {
         }
     }
 
-    static func renderChrome(to path: String, scheme: ColorScheme,
-                             size: CGSize = CGSize(width: 1100, height: 720)) {
+    /// **RETURNS WHETHER IT WROTE THE FILE**, 2026-11-27.
+    ///
+    /// Every failure path here printed a diagnosis to stderr and `return`ed,
+    /// and the one caller then ran `exit(0)` — so `--screenshot` told the
+    /// reader it had failed and told the SHELL it had succeeded. `ci.sh`
+    /// rendered to `/tmp`, which a sandboxed app may not write, and the
+    /// `if !` guarding that call never fired: the stage went on to report
+    /// "no file at /tmp/…", which is the right message about the wrong
+    /// thing, three steps from the cause.
+    ///
+    /// A command that cannot do its job must say so in the one place a
+    /// script reads.
+    @discardableResult
+    static func renderChrome(
+        to path: String, scheme: ColorScheme,
+        size: CGSize = CGSize(width: 1100, height: 720)) -> Bool {
         let renderer = ImageRenderer(content:
             ShellView()
                 .frame(width: size.width, height: size.height)
@@ -629,7 +644,7 @@ struct GAWPApp: App {
         RunLoop.current.run(until: Date().addingTimeInterval(0.75))
         guard let image = renderer.cgImage else {
             FileHandle.standardError.write(Data("render failed\n".utf8))
-            return
+            return false
         }
         // "CANNOT WRITE" WAS THE WRONG DIAGNOSIS.
         //
@@ -653,11 +668,19 @@ struct GAWPApp: App {
                     + "\(home)/shot.png"
                 : "cannot write \(path)"
             FileHandle.standardError.write(Data((why + "\n").utf8))
-            return
+            return false
         }
         CGImageDestinationAddImage(dest, image, nil)
-        _ = CGImageDestinationFinalize(dest)
+        // **AND FINALIZE CAN FAIL TOO.** It was discarded with `_ =`, so a
+        // destination that opened and would not close reported success
+        // exactly like one that worked.
+        guard CGImageDestinationFinalize(dest) else {
+            FileHandle.standardError.write(Data(
+                "cannot write \(path): the image would not encode\n".utf8))
+            return false
+        }
         print("wrote \(path)  \(image.width)×\(image.height)  \(scheme)")
+        return true
     }
 
     var body: some SwiftUI.Scene {

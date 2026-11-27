@@ -981,7 +981,11 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # other one is the same defect as a guard that cannot fail, with the sign
   # reversed — so the check is that they DIFFER, which is the one thing
   # neither palette's own tests can tell you.
-  lshot=/tmp/gawp-ci-shot-light.png
+  # **INSIDE THE CONTAINER**, like `$shot` above. The app is sandboxed and
+  # refuses to write anywhere else, naming the path it would accept — so a
+  # `/tmp` destination here produced no file at all and the check reported
+  # "no file at", which is the right message about the wrong thing.
+  lshot="$HOME/Library/Containers/$shot_id/Data/gawp-ci-shot-light.png"
   if ! timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
        -ApplePersistenceIgnoreState YES \
        --screenshot "$lshot" light 1440x900 >/dev/null 2>&1; then
