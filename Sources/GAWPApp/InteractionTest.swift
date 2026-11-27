@@ -330,6 +330,24 @@ enum InteractionTest {
             print("interaction COULD NOT MEASURE")
             exit(2)
         }
+        // **THE SPLASH RUN, WHICH IS A DIFFERENT RUN.**
+        //
+        // Every check below needs a figure, so the harness launches with
+        // `--open 1ubq` — and the splash is on screen only when nothing is
+        // loaded. The two cannot be measured in one launch, so the launch
+        // without a structure runs the splash check and stops. `ci.sh`
+        // makes both calls.
+        //
+        // Keyed on what is actually loaded rather than on a second flag:
+        // the question "is the splash on screen" has one true answer and
+        // this reads it, so the two runs cannot disagree about which one
+        // they are.
+        if residueOfAtom.isEmpty {
+            let only = await aSplashDoorOpensAStructure(window: window)
+            print("\(only.passed ? "ok  " : "FAIL") \(only.name) — \(only.note)")
+            print("interaction \(only.passed ? 1 : 0)/1 passed")
+            exit(only.passed ? 0 : 1)
+        }
         var results = [oneViewportRectangle(window: window)]
         results.append(centreBelongsToTheViewport(window: window))
         // BEFORE any other drag: the defect it looks for is spent by the
@@ -880,6 +898,60 @@ extension InteractionTest {
     /// `show … as sticks` line is in the script", and "it disappeared" is
     /// that line being gone. Checking pixels would measure the renderer
     /// twice and the behaviour not at all.
+    /// **A DOOR ON THE SPLASH OPENS A STRUCTURE.**
+    ///
+    /// Added 2026-11-27 with the three doors. It runs FIRST and only while
+    /// nothing is loaded, because that is the only time the splash is on
+    /// screen — and it is why this check could not simply be appended to
+    /// the sixteen below, which all run against `--open 1ubq`.
+    ///
+    /// **WHAT IT PROVES IS THE WIRING, NOT THE PIXELS.** A chip is supposed
+    /// to write `load 1atp` and two more lines through `onStatement`, the
+    /// same closure a viewport click uses. So the check posts a real click
+    /// at the frame the chip reported, and asks the script: a `load` line
+    /// where there was none, and a structure where there was none. If the
+    /// splash were drawn correctly and connected to nothing — this
+    /// project's commonest defect, on its most-seen screen — every pixel
+    /// check would pass and this is the one that would fail.
+    static func aSplashDoorOpensAStructure(window: NSWindow) async -> Result {
+        let name = "a door on the splash opens a structure"
+        guard residueOfAtom.isEmpty else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: \(residueOfAtom.count) atoms are "
+                              + "already loaded, so the splash is not on "
+                              + "screen")
+        }
+        let chip = splashFirstChip
+        guard chip != .zero else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: the splash did not report a "
+                              + "chip, so there is nothing to click")
+        }
+        let before = statements.count
+        let height = window.contentView?.bounds.height ?? 0
+        await clickOnce(at: CGPoint(x: chip.midX, y: height - chip.midY),
+                        in: window)
+        await settle(1.2)
+        let written = Array(statements.dropFirst(before))
+        let loads = written.filter { $0.hasPrefix("load ") }
+        guard let load = loads.first else {
+            return Result(
+                name: name, passed: false,
+                note: "the click wrote \(written.count) line(s) and none of "
+                    + "them is a load: \(written.joined(separator: " · "))")
+        }
+        guard !residueOfAtom.isEmpty else {
+            return Result(
+                name: name, passed: false,
+                note: "`\(load)` reached the script and no structure "
+                    + "arrived, so the sentence is written and not run")
+        }
+        return Result(
+            name: name, passed: true,
+            note: "one click wrote \(written.count) lines beginning "
+                + "`\(load)`, and the structure arrived")
+    }
+
     static func clickOpensAndClosesAResidue(window: NSWindow) async
         -> Result {
         let name = "a click opens a residue and a second click closes it"
@@ -1569,6 +1641,16 @@ extension InteractionTest {
 
 extension InteractionTest {
     /// The two typed fields in the bottom strip, as drawn.
+    /// **THE FIRST BUILT-IN CHIP ON THE SPLASH**, as drawn.
+    ///
+    /// The three-door splash is the first screen every user and every App
+    /// Review pass meets, and until this existed nothing clicked it: the
+    /// harness launches with `--open 1ubq`, so a structure is always loaded
+    /// and the splash is never on screen while the other sixteen checks
+    /// run. A screen whose controls are exercised by nothing is the shape
+    /// of this project's commonest defect — wired on one path and not the
+    /// others — sitting on the one screen where it would be seen first.
+    @MainActor static var splashFirstChip: CGRect = .zero
     @MainActor static var findField: CGRect = .zero
     @MainActor static var commandField: CGRect = .zero
 

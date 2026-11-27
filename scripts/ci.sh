@@ -1039,6 +1039,39 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     exit 1
   fi
 
+  # **THE SPLASH IS A SECOND LAUNCH, BECAUSE IT IS A DIFFERENT SCREEN.**
+  #
+  # Every check in the run above needs a figure, which is why it launches
+  # with `--open 1ubq` — and the three-door splash is on screen only while
+  # nothing is loaded. One launch cannot see both. This one opens nothing,
+  # so the harness runs the splash check alone and stops; it is keyed on
+  # what is loaded rather than on a flag, so the two runs cannot disagree
+  # about which of them they are.
+  #
+  # Without it the first screen every user and every App Review pass meets
+  # would be exercised by nothing at all: drawn correctly and connected to
+  # who knows what, which is this project's commonest defect sitting where
+  # it would be seen first.
+  echo "── interaction · the splash ──"
+  sp_log=/tmp/gawp-ci-splash.log
+  set +e
+  timeout 120 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --interactiontest \
+       > "$sp_log" 2>&1
+  sp_status=$?
+  set -e
+  if [ "$sp_status" -eq 0 ]; then
+    grep -E '^(ok|FAIL) ' "$sp_log" | sed 's/^/mouse     /'
+  elif [ "$sp_status" -eq 2 ]; then
+    grep -E '^(COULD NOT MEASURE|          active|interaction)' "$sp_log" \
+      | sed 's/^/mouse     /'
+    echo "mouse     SPLASH NOT VERIFIED THIS RUN" >&2
+  else
+    echo "the splash check failed. Its output:" >&2
+    grep -vE 'ApplePersistenceIgnoreState' "$sp_log" >&2
+    exit 1
+  fi
+
   echo "── frames (outside the checkout) ──"
   ( cd / && frame_check outside \
       "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \

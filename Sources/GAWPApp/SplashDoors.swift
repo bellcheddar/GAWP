@@ -452,8 +452,25 @@ private struct ChipRow: View {
             Text(label)
                 .font(.system(size: CGFloat(TypeScale.size(.caption))))
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
-            ForEach(chips, id: \.self) { chip in
+            ForEach(Array(chips.enumerated()), id: \.element) { i, chip in
                 Chip(theme: theme, text: chip, mono: true) { action(chip) }
+                    // **THE FIRST ONE TELLS THE HARNESS WHERE IT IS.**
+                    //
+                    // The same idiom the command bar's two fields use
+                    // (`InteractionTest.findField`): a view reports its own
+                    // drawn frame, and the check clicks that point with a
+                    // real posted event. Without it the check would click a
+                    // computed guess, which measures the guess.
+                    .background(i == 0 ? AnyView(GeometryReader { geo in
+                        Color.clear
+                            .onAppear {
+                                InteractionTest.splashFirstChip =
+                                    geo.frame(in: .global)
+                            }
+                            .onChange(of: geo.frame(in: .global)) { _, f in
+                                InteractionTest.splashFirstChip = f
+                            }
+                    }) : AnyView(EmptyView()))
             }
         }
     }
