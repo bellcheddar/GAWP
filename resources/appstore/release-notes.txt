@@ -1,84 +1,85 @@
-Five things GAWP could not do, and now can.
+Five things GAWP could not do, and three that were wrong.
+
+CLICK A RESIDUE AND SEE IT
+
+Click any residue, on a cartoon or a surface, and its atoms appear. Click
+it again and they go. Command-click to open several at once. Clicking a
+surface used to do nothing at all: the surface told the picker "something
+is drawn here, but it is not an atom", and nothing resolved it to the
+residue underneath. It does now.
 
 COUNT
 
 "how many waters are near the ligand". The answer comes in the unit your
-noun asked about, which is the whole point: a water is one oxygen in most
-files and three in a neutron structure, so answering in atoms would be
+noun asked about, which is the point: a water is one oxygen in most files
+and three in a neutron structure, so answering in atoms would be
 arithmetically correct and useless. Waters count as waters, chains as
-chains, and "the protein" counts in residues. The numbers you did not ask
-for follow in brackets. A count is a question, so it is answered and not
-written into your script.
+chains, "the protein" in residues. An NMR ensemble counts per model and
+says so, instead of multiplying everything by ten.
 
 SAVE AND REOPEN A SESSION
 
 Command-S. Closing GAWP used to lose the figure, because Command-S was
 bound to Export and nothing wrote your script anywhere.
 
-There is nothing to save beyond the script, and that is not a shortcut: in
-GAWP every visible change writes a sentence, so the sentences ARE the
-session: the structure, the styles, the colours, the selections, the
-camera. A saved session is an ordinary .gawp file, so reopening one is
-opening a script, and a colleague can read it in a text editor.
+There is nothing to save beyond the script, and that is not a shortcut:
+every visible change writes a sentence, so the sentences ARE the session.
+A saved session is an ordinary .gawp file, so reopening one is opening a
+script, and a colleague can read it in a text editor.
 
 COORDINATES OUT
 
-"export the ligand as pdb", or as cif. Pull a ligand and its pocket out of
-a structure and send it to a chemist, which is the thing you do fifty times
-a week and could not do at all.
-
-A PDB file is fixed-width and from 1976: five columns for the serial, four
-for the residue number, one for the chain. Every other tool handles an
-overflow by wrapping the number round or renaming the chain, and the file
-that comes out is readable and wrong. GAWP refuses, names what will not
-fit, and points at cif. Serials are renumbered from 1 and your residue
-numbering is untouched, because a chemist told "Lys72" has to find Lys72.
+"export the ligand as pdb", or as cif. Pull a ligand and its pocket out
+and send it to a chemist, which you do fifty times a week and could not
+do at all. A PDB file is fixed-width and from 1976: five columns for the
+serial, four for the residue number, one for the chain. Other tools
+handle an overflow by wrapping the number or renaming the chain, and the
+file that comes out is readable and wrong. GAWP refuses, names what will
+not fit and points at cif. Your residue numbering is untouched, because a
+chemist told "Lys72" has to find Lys72.
 
 UNDO, REDO AND HELP
 
 Command-Z. There is nothing to invert: your script is the state, so undo
-drops the last line and replays the rest, which is exactly right by
-construction. A "load" is not undone, and GAWP says why rather than greying
-out a menu item.
-
-Type "help" for what you can say, or "help colour" for the sentences a word
-appears in. It is generated from the sentences GAWP accepts, so it cannot
-teach you one that does not work.
+drops the last line and replays the rest. A "load" is not undone, and
+GAWP says why rather than greying out a menu item. Type "help" for what
+you can say, or "help colour" for the sentences a word appears in: it is
+generated from the sentences GAWP accepts, so it cannot teach you one
+that does not work.
 
 MUTATE A RESIDUE
 
-"mutate residue 45 of chain A to alanine". The one sentence in GAWP that
-changes coordinates, and it is allowed to because the sentence is in your
-script and the construction is deterministic: undo the mutation and the
-residue comes back.
+"mutate residue 45 of chain A to alanine". The one sentence that changes
+coordinates, allowed because the sentence is in your script and the
+result is deterministic: undo it and the residue comes back.
 
-The sidechain is built at ideal geometry at the commonest rotamer, and
-every bond length, angle and chi angle in it was MEASURED from the 66,847
-residues in the 118 structures committed to GAWP's own repository, not
-recalled, and re-measured from those files by the test suite on every run.
-They come out where a crystallographer would put them: CA-CB at 1.522 A
-against Engh and Huber's 1.521, C-S at 1.810 against 1.808, chi-1 at -65
-degrees for almost every residue, with valine and serine the two that
-differ.
+Every bond length, angle and chi angle was MEASURED from the 66,847
+residues in the 118 structures committed to GAWP's repository, not
+recalled, and the test suite measures them again on every run. They land
+where a crystallographer would put them: CA-CB at 1.522 A against Engh
+and Huber's 1.521, chi-1 at -65 degrees for almost every residue, with
+valine and serine the two that differ. If the new sidechain would clash,
+GAWP rotates to find room and tells you whether you are looking at the
+common rotamer or one it was forced into.
 
-If the new sidechain would clash, GAWP rotates about its chi bonds to find
-room, and tells you whether what you are looking at is the common rotamer
-or a conformation it was forced into. Anything still overlapping is
-reported with the distance and the residue it hits.
+It is not a modelling program: no minimisation, no backbone change, no
+repacking of the neighbours. That sentence travels with the figure.
+Proline is refused by name, and so is an NMR ensemble, where mutating one
+model of ten is not a model of anything.
 
-It is not a modelling program. There is no energy minimisation, no backbone
-change and no repacking of the neighbours, which a real mutant does. That
-sentence travels with the figure. Proline is refused by name: its ring
-closes onto the backbone, and three carbons placed without touching the
-backbone would be a residue that looks like a proline and is not one.
+AND THREE THAT WERE WRONG
 
-ALSO
+The sequence ruler now follows the figure's colours. Colour the protein
+by B-factor and the ruler changes with it, which it did not.
 
-"zoom in" means a fifth closer, and writes the absolute distance into your
-script so the figure still reproduces. Four camera sentences (turn, pan,
-zoom and save the view) were telling you they had done nothing while doing
-exactly what you asked; that was five false reports in the one place you
-read, and it is fixed.
+The ruler panel and the script margin are glass again, so the structure
+shows through them.
 
-Coverage of those 323 sentences is 64.7% understood, with the band that
-parses and silently does nothing at 15.8%. 2,050 tests.
+Four camera sentences (turn, pan, zoom and save the view) were telling
+you they had done nothing while doing exactly what you asked. Five false
+reports in the one place you read. Also: "zoom in" now means a fifth
+closer, and writes the absolute distance into your script so the figure
+still reproduces.
+
+Coverage of 323 plausible sentences: 64.7% understood, with the band that
+parses and silently does nothing at 15.8%. 2,065 tests.
