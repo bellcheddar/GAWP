@@ -965,6 +965,37 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   fi
   echo "shot      a malformed size is refused"
 
+  # **AND `light` MUST ACTUALLY RENDER LIGHT.**
+  #
+  # `--screenshot <path> light` sets the SwiftUI `\.colorScheme` the
+  # snapshot draws under, and the chrome's palette is
+  # `Theme.of(preference:system:)` — so on 2026-11-27, when dark became the
+  # default appearance and the preference stopped being `nil`, the
+  # preference began overriding the environment and this flag rendered
+  # DARK. It did not fail. It did not warn. The two images were identical
+  # pixel for pixel, which is how it was found: by passing `light` and
+  # looking.
+  #
+  # §7.2 builds the two palettes INDEPENDENTLY and the whole point of that
+  # work was that both are reachable. A flag that silently returns the
+  # other one is the same defect as a guard that cannot fail, with the sign
+  # reversed — so the check is that they DIFFER, which is the one thing
+  # neither palette's own tests can tell you.
+  lshot=/tmp/gawp-ci-shot-light.png
+  if ! timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES \
+       --screenshot "$lshot" light 1440x900 >/dev/null 2>&1; then
+    echo "the light screenshot did not render" >&2; exit 1
+  fi
+  # NOT `cmp`. The two files always differ: `scheme` also sets the SwiftUI
+  # environment, and native parts of the chrome follow it whatever GAWP's
+  # own theme does. Measured with the palette wired to the wrong source,
+  # the files differed byte for byte while every GAWP-drawn surface was
+  # identical — so a `cmp` here would have passed over exactly the defect
+  # it was added for. `palette-check.sh` measures the chrome's brightness,
+  # and both of its branches are proved without the app.
+  ./scripts/palette-check.sh "$shot" "$lshot"
+
   echo "── frames ──"
   frame_check frames ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --open 1ubq --frametest 3

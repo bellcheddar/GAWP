@@ -429,6 +429,19 @@ struct GAWPApp: App {
         }
         let scheme: ColorScheme =
             args.count > i + 2 && args[i + 2] == "light" ? .light : .dark
+        // **AND THE PREFERENCE, NOT ONLY THE ENVIRONMENT.**
+        //
+        // `scheme` is the SwiftUI `\.colorScheme` the snapshot renders
+        // under, and the chrome's palette is `Theme.of(preference:system:)`
+        // — so the moment the appearance preference stopped being `nil`
+        // (dark became the default on 2026-11-27) the preference overrode
+        // this and `--screenshot <path> light` rendered DARK. The flag did
+        // not fail or warn; it silently did nothing, which is the same
+        // defect as a guard that cannot fail with the sign reversed.
+        //
+        // Caught by passing `light` and looking at the image, which was
+        // identical to the dark one pixel for pixel.
+        FileRequests.shared.appearance = scheme == .light ? .light : .dark
         // AN OPTIONAL `WxH`, IN POINTS, because the store will not take the
         // default. macOS accepts exactly 1280x800, 1440x900, 2560x1600 or
         // 2880x1800 PIXELS, and the renderer draws at scale 2, so the store
