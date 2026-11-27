@@ -296,6 +296,20 @@ struct SelectionEngineTests {
         // from the chain, not a word in front of one.
         let ofChain = try select("select all of chain A", s)
         #expect(ofChain.count > 0, "`select all of chain A` selected nothing")
+        // **AND THE WORD SURVIVES IN FRONT OF ANYTHING THAT IS NOT A NOUN.**
+        //
+        // The first version of this rule dropped it before any word that
+        // was not a preposition or a filter head, and fable found the
+        // damage within the hour: `colour everything grey` became `colour
+        // grey` with the COLOUR read as the object, `show everything as
+        // cartoon` became `show as cartoon`, `colour all red` became
+        // `colour red`. Three silent mis-parses bought with one convenience.
+        for line in ["colour everything grey", "colour all red",
+                     "show everything as cartoon"] {
+            let rendered = try Canon.parse(line).render()
+            #expect(rendered.contains("atoms"),
+                    "`\(line)` rendered as `\(rendered)`, which has lost its subject")
+        }
     }
 
     @Test("a property filter compares a residue's mean, not each atom")

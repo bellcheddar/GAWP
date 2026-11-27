@@ -362,14 +362,17 @@ struct Parser {
         // of its own, and the canonical form drops it — generous on input,
         // prose on output, which is §2's rule.
         //
-        // Only before a WORD, so `select all` keeps its meaning, and not
-        // before a preposition or a filter head, so `select all of chain A`
-        // and `select all within 5 Å of ATP` still read `all` as the noun.
+        // **ONLY BEFORE SOMETHING THAT CAN START A NOUN PHRASE**, which the
+        // first version of this got wrong and fable caught within the hour.
+        // It dropped the word before ANY word that was not a preposition or
+        // a filter head, so `colour everything grey` became `colour grey` —
+        // the colour read as the object — `show everything as cartoon`
+        // became `show as cartoon`, and `select everything except water`
+        // lost its subject. A determiner can only be a determiner of
+        // something: an entity, an adjective, or a flag.
         if let c = cur, c.lower == "all" || c.lower == "everything",
            let next = peek(1), next.kind == .word,
-           !Vocab.filterHeads.contains(next.lower),
-           !["of", "in", "within", "from", "at", "with", "by", "to",
-             "between", "and", "or"].contains(next.lower) {
+           Parser.beginsANounPhrase(next.lower) {
             _ = advanceWord()
         }
         // Pronouns (GRAMMAR.md §5.3)
@@ -726,5 +729,27 @@ struct Parser {
 
     private mutating func skipArticlesCapturing(_ words: inout [String]) throws {
         if let c = cur, c.lower == "the" { words.append(try advance().raw) }
+    }
+}
+
+extension Parser {
+    /// Whether a word can begin a noun phrase, which is what decides
+    /// whether `all` in front of it is a determiner or is itself the noun.
+    ///
+    /// Deliberately a WHITELIST. The first version asked the opposite
+    /// question — is this word a preposition or a filter head? — and
+    /// everything it had not thought of fell through as a noun: a colour
+    /// (`colour everything grey`), the style keyword (`show everything as
+    /// cartoon`), a negation (`select everything except water`). A list of
+    /// what a noun phrase starts with cannot fail that way, because a word
+    /// nobody has classified is not on it.
+    static func beginsANounPhrase(_ word: String) -> Bool {
+        if Vocab.entityPhrases.contains(where: { $0.0 == word }) { return true }
+        if Vocab.entityPhrases.contains(where: { $0.0 == "the \(word)" }) {
+            return true
+        }
+        if Vocab.entitySynonyms[word] != nil { return true }
+        if Vocab.flagFilters.contains(word) { return true }
+        return false
     }
 }
