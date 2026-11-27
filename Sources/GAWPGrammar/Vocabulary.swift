@@ -122,6 +122,12 @@ enum Vocab {
         // node names; the mapping to a GAWP verb is its proposal and the
         // reason is recorded where it is not obvious.
         "grab": "load", "parse": "load",
+        // **`give` IS NOT IN THIS TABLE**, and the attempt is worth
+        // recording: `"give": "make"` does nothing, because `make` is not
+        // a verb either — it is rewritten by `rewriteMakeIntoItsMeaning`,
+        // which runs BEFORE this table is consulted. A synonym can only
+        // point at a word the parser accepts. `give` is handled in the
+        // rewrite itself, alongside `make`.
         // **`present` IS NOT HERE, and it was for one test run.** Fable
         // proposed it for `show`, and GAWP already claims the word: the
         // filter `present in` compares one structure's residues against

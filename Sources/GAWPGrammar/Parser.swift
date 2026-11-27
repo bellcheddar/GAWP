@@ -118,6 +118,20 @@ struct Parser {
         // camera" — name the thing being reset, not a thing to frame. Left
         // alone the sentence came back *Expected end of statement, found
         // "the"*, which is true and unhelpful about a sentence people type.
+        // **`show me X` IS `show X`.** The indirect object is addressed to
+        // the program, not to the structure, and leaving it in made `show
+        // me the ligand` a sentence about a thing called "me the ligand" —
+        // which parsed, resolved to nothing, and said nothing, until this
+        // session's reporter. `build me a surface` became `show me as
+        // surface` the moment the `make` rule landed, which is how it was
+        // found.
+        if ["show", "give", "make", "build", "create", "generate", "display",
+            "draw", "render", "find", "select", "colour", "color"]
+            .contains(first.lower), peek(1)?.lower == "me" {
+            t.remove(at: i + 1)
+        }
+        rewriteMakeIntoItsMeaning()
+        rewriteStyleFirst()
         if first.lower == "reset", peek(1)?.lower == "the",
            ["view", "camera"].contains(peek(2)?.lower ?? "") {
             t.removeSubrange((i + 1)...(i + 2))
@@ -948,8 +962,24 @@ extension Parser {
     /// became `show as cartoon`, and `select everything except water`
     /// lost its subject. A determiner can only be a determiner of
     /// something: an entity, an adjective, or a flag.
+    /// **`every`, `any` AND `each` TOO, 2026-11-27.** Fable's E.2 #3a.
+    ///
+    /// `select any acidic residue` was refused outright. The other two
+    /// parsed and were worse: `select every cysteine` and `show every helix
+    /// as cartoon` came back UNCHANGED, which means the determiner was read
+    /// as part of a literal name — a thing called "every cysteine", which
+    /// no structure contains. A dead end, by the measurement that says a
+    /// fifth of all sentences end in one.
+    ///
+    /// They are dropped on the same condition as `all`, for the same
+    /// reason: a determiner can only be a determiner of something. Singular
+    /// after them is accepted because that is how the words are said —
+    /// `every cysteine`, `any acidic residue` — and GAWP's nouns are
+    /// plural, so the entity lookup sees the singular form it already
+    /// carries in its own table.
         mutating func skipDeterminer() {
-        if let c = cur, c.lower == "all" || c.lower == "everything",
+        if let c = cur,
+               ["all", "everything", "every", "any", "each"].contains(c.lower),
                let next = peek(1), next.kind == .word,
                // Either the word itself starts a noun phrase, or it names the
                // atoms that follow it: `all cb atoms`.
@@ -957,5 +987,199 @@ extension Parser {
                  || peek(2)?.lower == "atoms" || peek(2)?.lower == "atom" {
                 _ = advanceWord()
             }
+    }
+}
+
+extension Parser {
+
+    /// **`make`, `generate`, `create`, `build` — ON THE COMPLEMENT.**
+    ///
+    /// Fable's E.3 #7, and the reason it is a rule rather than four lines in
+    /// the synonym table: of the seven `make` sentences it collected, one
+    /// means show-as-a-style (`make the protein a cartoon`), two mean colour
+    /// (`make chain E blue`, `make the background white`), one transparency,
+    /// one "build me a surface" and two are taste (`make it look nice`). A
+    /// word that means five things cannot be a synonym for one of them, and
+    /// a wrong guess is worse than a refusal — the refusal reaches the
+    /// model, which can ask.
+    ///
+    /// So the rule reads what FOLLOWS and rewrites the tokens:
+    ///
+    ///     make NOUN [a] STYLE     → show NOUN as STYLE
+    ///     make NOUN COLOUR        → colour NOUN in COLOUR
+    ///     make [a] STYLE          → show atoms as STYLE
+    ///     anything else           → left alone, and refused as before
+    ///
+    /// Transparency is NOT rewritten here. `make the protein 50%
+    /// transparent` needs a decoration, not a verb swap, and guessing which
+    /// style to attach it to would be the five-meanings mistake again.
+    mutating func rewriteMakeIntoItsMeaning() {
+        guard let first = cur,
+              ["make", "generate", "create", "build", "give"]
+                  .contains(first.lower)
+        else { return }
+        // Where the object ends and the complement begins: scan for a style
+        // or a colour at the end of the statement.
+        let afterVerb = i + 1
+        guard afterVerb < t.count else { return }
+        // The last token, and the one before it, are what decide: a style
+        // phrase may be two words (`ball and stick`) and a colour may be
+        // two (`light blue`).
+        var complementStart: Int?
+        var kind: Complement?
+        for start in afterVerb..<t.count {
+            var probe = self
+            probe.i = start
+            // `a`/`an` belongs to the complement, not the object.
+            var afterArticle = start
+            if ["a", "an"].contains(t[start].lower) {
+                probe.i = start + 1
+                afterArticle = start + 1
+            }
+            if probe.matchStyle() != nil, probe.i == t.count {
+                complementStart = start
+                kind = .style(afterArticle)
+                break
+            }
+            probe.i = afterArticle
+            if (try? probe.matchColour()) ?? nil != nil, probe.i == t.count {
+                complementStart = start
+                kind = .colour(afterArticle)
+                break
+            }
+        }
+        guard let cs = complementStart, let k = kind, cs > afterVerb - 1
+        else { return }
+        // **AN OBJECT IS REQUIRED FOR A COLOUR, NOT FOR A STYLE.** `make a
+        // surface` means "give me a surface of everything", which is what
+        // `show atoms as surface` says. `make blue` means nothing.
+        let hasObject = cs > afterVerb
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        switch k {
+        case .style(let afterArticle):
+            // Drop the article, insert `as` before the style, and make the
+            // verb `show`.
+            if afterArticle != cs { t.removeSubrange(cs..<afterArticle) }
+            // **UNLESS THE SENTENCE ALREADY SAYS `as`.** `give me the
+            // ligand as sticks` is already in `show`'s own shape, and
+            // inserting a second `as` produced *Expected a style, found
+            // "as"* — the rule breaking a sentence that only needed its
+            // verb changed.
+            let alreadySaysAs = cs > 0 && t[cs - 1].lower == "as"
+            if !alreadySaysAs { t.insert(word("as"), at: cs) }
+            if !hasObject { t.insert(word("atoms"), at: afterVerb) }
+            t[i] = word("show")
+        case .colour(let afterArticle):
+            guard hasObject else { return }
+            if afterArticle != cs { t.removeSubrange(cs..<afterArticle) }
+            t.insert(word("in"), at: cs)
+            t[i] = word("colour")
+        }
+    }
+
+    private enum Complement {
+        case style(Int)
+        case colour(Int)
+    }
+}
+
+extension Parser {
+
+    /// **STYLE-FIRST: `show cartoon`, `show sticks for the ligand`, `show
+    /// the protein surface`, `show the surface of the protein`.**
+    ///
+    /// Fable's E.3 #6, nine corpus sentences. Every one of these said the
+    /// style before the thing, which is how people talk and the reverse of
+    /// GAWP's `show NOUN as STYLE`. Three of the four PARSED before this and
+    /// were worse for it: `show cartoon` was a sentence about a thing called
+    /// "cartoon", and nothing in any structure is called that.
+    ///
+    ///     show STYLE                → show atoms as STYLE
+    ///     show STYLE for NOUN       → show NOUN as STYLE
+    ///     show STYLE of NOUN        → show NOUN as STYLE
+    ///     show NOUN STYLE           → show NOUN as STYLE
+    ///     show the STYLE of NOUN    → show NOUN as STYLE
+    ///
+    /// **`show` ONLY, and `hide` was in it until it was measured.**
+    ///
+    /// `hide the surface` became `hide atoms as surface`, which GAWP applies
+    /// as *hide → 660 atoms*: the style is ignored and the whole figure goes
+    /// dark. A per-style hide is a capability GAWP does not have — fable
+    /// lists it under the gaps no wording will fix — and rewriting the
+    /// sentence into one that silently means something much larger is the
+    /// plausible-wrong-answer failure R2 exists to prevent. `hide the
+    /// surface` is left to be refused, which routes it to the model.
+    ///
+    /// A style-first `colour` means something else again (`colour the
+    /// surface red` is a decoration's colour), and a style-first `select`
+    /// means nothing at all.
+    mutating func rewriteStyleFirst() {
+        guard let first = cur, first.lower == "show",
+              t.count > i + 1 else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        // **`as` ANYWHERE MEANS THE SENTENCE IS ALREADY IN SHAPE.**
+        for k in (i + 1)..<t.count where t[k].lower == "as" { return }
+
+        // 1. `show [the] STYLE [of|for NOUN]` — the style comes first.
+        var at = i + 1
+        if t[at].lower == "the", at + 1 < t.count { at += 1 }
+        var probe = self
+        probe.i = at
+        if probe.matchStyle() != nil {
+            let styleEnd = probe.i
+            // A style at the very end with nothing else: everything gets it.
+            if styleEnd == t.count {
+                let style = Array(t[at..<styleEnd])
+                t.removeSubrange(i + 1..<t.count)
+                t.append(word("atoms"))
+                t.append(word("as"))
+                t.append(contentsOf: style)
+                return
+            }
+            // `of` or `for` introduces the object: swap the two sides.
+            if ["of", "for"].contains(t[styleEnd].lower), styleEnd + 1 < t.count {
+                let style = Array(t[at..<styleEnd])
+                let object = Array(t[(styleEnd + 1)..<t.count])
+                t.removeSubrange(i + 1..<t.count)
+                t.append(contentsOf: object)
+                t.append(word("as"))
+                t.append(contentsOf: style)
+                return
+            }
+            return
+        }
+
+        // 2. `show NOUN STYLE` — the style is the LAST word, with a noun
+        //    before it: `show the protein surface`.
+        // **SCANNED FORWARD, NOT BACKWARD**, and the backward version
+        // spliced a sentence in half. Walking back from the end, the first
+        // position that matches a style in `show the ligand in ball and
+        // stick` is `stick` — a synonym for `sticks` on its own — so the
+        // rule inserted `as` before it and produced `show the ligand in
+        // ball as stick`. The EARLIEST position whose style match runs to
+        // the end of the statement is the style's real start.
+        var back = t.count
+        for k in (i + 2)..<t.count {
+            var p2 = self
+            p2.i = k
+            if p2.matchStyle() != nil, p2.i == t.count { back = k; break }
+        }
+        guard back > i + 1, back < t.count else { return }
+        // **A PREPOSITION ALREADY INTRODUCING THE STYLE IS NOT A NOUN.**
+        // `show the protein in cartoon` is handled elsewhere — `in` before
+        // a style means `as` — and inserting a second introducer gave
+        // `show the protein in as cartoon`. The suite said so immediately,
+        // which is the third time today a rewrite has had to learn that a
+        // sentence already in shape must be left alone.
+        if ["in", "as", "like", "with", "to", "of", "for"]
+            .contains(t[back - 1].lower) { return }
+        var p3 = self
+        p3.i = back
+        guard p3.matchStyle() != nil, p3.i == t.count else { return }
+        t.insert(word("as"), at: back)
     }
 }
