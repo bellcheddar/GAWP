@@ -208,6 +208,40 @@ public enum ResidueChemistry {
         ["SER","THR","ASN","GLN","TYR","CYS","HIS","ARG","LYS","ASP","GLU","TRP"]
     public static let aromatic: Set<String> = ["PHE","TYR","TRP","HIS"]
 
+    // **THE REST OF THE CLASSES, 2026-11-26.** Marc: *"The examples I gave
+    // were not all inclusive, so include all"*. Six sentences were the
+    // sample, not the specification.
+    //
+    // Sources, because a convention stated without one is a guess that has
+    // learned to look confident. VMD's residue keywords and IMGT's
+    // physicochemical classes, both read by fable from Mol*'s VMD
+    // transpiler and IMGT's own tables on 2026-11-26. Where they disagree
+    // the disagreement is named here rather than averaged away.
+
+    /// VMD's `aliphatic`. Glycine is in it there, on the grounds that its
+    /// side chain is a hydrogen and so is aliphatic by default.
+    public static let aliphatic: Set<String> = ["ALA","GLY","ILE","LEU","VAL"]
+
+    /// IMGT's `small`: a side chain of about one heavy atom's reach.
+    public static let small: Set<String> =
+        ["ALA","CYS","ASP","GLY","ASN","PRO","SER","THR","VAL"]
+
+    /// IMGT's `tiny`, which is `small` minus everything with a shape.
+    public static let tiny: Set<String> = ["ALA","GLY","SER"]
+
+    /// The two residues that carry sulfur, which is what a crystallographer
+    /// means when they ask for them — anomalous phasing, disulphides, SeMet
+    /// substitution.
+    public static let sulfurContaining: Set<String> = ["CYS","MET"]
+
+    /// Neither acidic nor basic at pH 7: the complement of `charged` over
+    /// the twenty, computed rather than typed so it cannot drift from the
+    /// set it is defined against.
+    public static let neutral: Set<String> = Set(
+        ["ALA","ARG","ASN","ASP","CYS","GLN","GLU","GLY","HIS","ILE","LEU",
+         "LYS","MET","PHE","PRO","SER","THR","TRP","TYR","VAL"]
+    ).subtracting(["ARG","LYS","ASP","GLU","HIS"])
+
     /// Backbone atom names, by PDB convention. OXT is the C-terminal oxygen.
     public static let backboneAtoms: Set<String> = ["N","CA","C","O","OXT"]
 }

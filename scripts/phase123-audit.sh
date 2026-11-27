@@ -282,6 +282,10 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # became sayable, which is one transition each out of the start state.
 # 453 -> 461 on 2026-11-26, `acidic` and `basic`: two flag filters, and a
 # flag is reachable from four states rather than one.
+# 461 -> 505 on 2026-11-26, the rest of the chemistry: Marc said the six
+# sentences he gave were examples, so every residue class, both charge
+# spellings, the element words and the Greek atom names went in together.
+# Eleven more flags at four states each, and `of element` as a filter kind.
 #
 # **IT DID FAIL HERE FIRST, AND NOBODY RAN IT.** The number was stale from
 # that commit through build 1.35 (35), because the audits sit at the END of
@@ -293,7 +297,7 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # below; this one guards against an EMPTY export, which is what a broken
 # builder produces.
 check 1.14 "the automaton exports with states and transitions" \
-  "8 states, 461 transitions" \
+  "8 states, 505 transitions" \
   $G automaton "$T/automaton.json"
 
 # AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.

@@ -376,6 +376,14 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "aliphatic",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "apolar",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "aromatic",
           "to" : "afterVerb"
         },
@@ -428,6 +436,22 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "negative",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "neutral",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "non-polar",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "nonpolar",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "observed",
           "to" : "afterVerb"
         },
@@ -440,7 +464,27 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "positive",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "rigid",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "small",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "sulfur-containing",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "sulphur-containing",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "tiny",
           "to" : "afterVerb"
         },
         {
@@ -750,6 +794,14 @@
           "to" : "afterArticle"
         },
         {
+          "symbol" : "aliphatic",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "apolar",
+          "to" : "afterArticle"
+        },
+        {
           "symbol" : "aromatic",
           "to" : "afterArticle"
         },
@@ -802,6 +854,22 @@
           "to" : "afterArticle"
         },
         {
+          "symbol" : "negative",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "neutral",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "non-polar",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "nonpolar",
+          "to" : "afterArticle"
+        },
+        {
           "symbol" : "observed",
           "to" : "afterArticle"
         },
@@ -814,7 +882,27 @@
           "to" : "afterArticle"
         },
         {
+          "symbol" : "positive",
+          "to" : "afterArticle"
+        },
+        {
           "symbol" : "rigid",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "small",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "sulfur-containing",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "sulphur-containing",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "tiny",
           "to" : "afterArticle"
         },
         {
@@ -852,6 +940,14 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "aliphatic",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "apolar",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "aromatic",
           "to" : "afterEntity"
         },
@@ -904,6 +1000,22 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "negative",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "neutral",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "non-polar",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "nonpolar",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "observed",
           "to" : "afterEntity"
         },
@@ -916,7 +1028,27 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "positive",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "rigid",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "small",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sulfur-containing",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sulphur-containing",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "tiny",
           "to" : "afterEntity"
         },
         {
@@ -1046,6 +1178,14 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "aliphatic",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "apolar",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "aromatic",
           "to" : "afterEntity"
         },
@@ -1098,6 +1238,22 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "negative",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "neutral",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "non-polar",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "nonpolar",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "observed",
           "to" : "afterEntity"
         },
@@ -1110,7 +1266,27 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "positive",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "rigid",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "small",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sulfur-containing",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sulphur-containing",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "tiny",
           "to" : "afterEntity"
         },
         {
@@ -1984,6 +2160,8 @@
     ],
     "flags" : [
       "acidic",
+      "aliphatic",
+      "apolar",
       "aromatic",
       "basic",
       "buried",
@@ -1997,10 +2175,19 @@
       "hydrophobic",
       "moved",
       "mutated",
+      "negative",
+      "neutral",
+      "non-polar",
+      "nonpolar",
       "observed",
       "phosphorylated",
       "polar",
+      "positive",
       "rigid",
+      "small",
+      "sulfur-containing",
+      "sulphur-containing",
+      "tiny",
       "variable"
     ],
     "hues" : [

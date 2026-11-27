@@ -1,71 +1,40 @@
-This build is about the mouse, and about a selection you can see.
+GAWP is driven by what you type now. The row of workspace tabs and tool
+icons is gone from the window: four of those seven icons wrote sentences you
+can type, and all four are in the Show menu. The three pointer modes and the
+workspaces moved to the menu bar, on their own menus, and the viewport
+reaches the top of the window.
 
-The selected residue is outlined in neon, the way Mol* does it. It was not
-highlighted at all: every statement rebuilds the figure, and the selection
-was being thrown away with the old one, so `select residues 22 to 26` lit
-nothing. The outline is a screen-space edge in Mol*'s own colour, so it
-traces a cartoon as readily as a sphere, where the old highlight could only
-swell an atom.
+Because of that, this build is mostly about understanding more of what you
+say.
 
-Everything drawn over the molecule was 140 px to the left of it. The canvas
-runs the full width of the window, under the glass margin, and everything
-drawn on top of it was laid out in the narrower space the margin leaves. So
-a measurement's dashed line, the selection popover and the lasso's own hit
-test all sat half a margin away from the figure. They share one rectangle
-now.
+GAWP knows some chemistry. You can ask for acidic and basic residues, for
+cysteines or lysines by name in plain English, and for atoms by name: "select
+all cb atoms", "show all cysteines", "select all acidic residues". Residues
+in contact with something are sayable three ways — "in contact with the ATP",
+"contacting ATP", "touching ATP" — and all three mean the same thing and
+read back the same way.
 
-The lasso works, and you can see it. It drew no path at all while you were
-drawing it, so a loop that missed looked exactly like a tool that was not
-listening. It now draws a dashed loop as you go. It selected what was 140 px
-to the left of the loop; it selected residues that were hidden, behind the
-molecule, or waters; and closing the loop fired a click that threw away the
-selection you had just made. It reads the same picture a click reads, so it
-takes what you can see and nothing else.
+A selection can describe what it wants, not just name it. "Select residues
+within 4 Å of all hydrophobic residues" works: the thing after "of" can be a
+phrase now, where before it had to be a name. "The ATP" works, with the
+article. "The co-factor" means the ligand, which is right for a figure with
+one and is the honest limit until GAWP can tell cofactors apart properly.
 
-Clicking a residue in the sequence row selects that residue. It was off by
-more the further right you clicked: the cell for residue 10 selected 9, and
-the cell for residue 70 selected 60.
+"All" and "everything" read as determiners in front of a noun, so "select all
+acidic residues" means what it says rather than being refused.
 
-Pointing at things names them. The sequence rows answered the pointer only
-while a button was held down, and the viewport named the residue without
-lighting it up. Both work now.
+More words for the same commands, taken from PyMOL's and ChimeraX's own
+command lists: get and download for load, display for show, paint for colour,
+superpose, superimpose and overlay for align, pick and highlight for select,
+deselect for selecting nothing, calculate for compute.
 
-The figure sits in the middle of the canvas and turns about its own centre.
-It was framed about the middle of the window, so it sat low and to the right
-of what you were looking at. It still paints under the glass.
+Ask-in-English knows about the rest of the language. The on-device model was
+only ever told about verbs, nouns, styles and colours, so it could not
+suggest a filter, an adjective, a residue name or a finish. It is told about
+those now, and a suggestion that names something your structure does not
+contain is no longer offered at all.
 
-The camera travels in the script. You can now write `pan the view to 12.3
-4.5 -6.7` and `zoom the view to 19.8 angstroms`, and panning or zooming by
-hand writes those lines for you. Before this, the camera was refitted to the
-scene after every statement, so a zoom you had just made was undone by the
-next line you typed.
+The selected residue is outlined in neon, as it was in the last build, and
+the cartoon's helices and strands still come out of their ends smoothly.
 
-`look at` leaves room around what it looks at. Looking at a single residue
-filled the window with it and showed you nothing of where it sits.
-
-The first drag after opening a structure no longer lurches: the same gesture
-turned the view 52 degrees and then 15 for the next identical one, and wrote
-the wrong angle into the script, so a saved script rebuilt a different view.
-
-Shift-drag to pan no longer throws the molecule out of the window, zooming
-no longer empties the canvas past about 2.5x out, and the scroll wheel
-zooms. There was no scroll-wheel handler at all, so with a mouse rather than
-a trackpad there was no way to zoom.
-
-Helices and strands come out of their ends properly. A cartoon helix is
-nearly seven times the width of the loop after it and the two met between
-one sample and the next, so every terminus was a square shoulder. The
-profile ramps across the junction now, the way Mol* does it. Arrowheads are
-unchanged: full width to the last residue, then a taper to the point.
-
-The two boxes at the bottom are two boxes. Find and Ask are in their own
-wells now, in the same monospaced font the script and the echo already use,
-and "find" is the prompt inside the box rather than a label beside it. The
-readout no longer loses its first character either: it read "UBQ" for
-"1UBQ", because the bar asked for 720 points of width in a 680 point canvas.
-
-Under the bonnet: the app's own mouse harness existed for ten builds and
-nothing ever ran it. It runs in CI now, with fifteen checks, and every one
-of them has been proved to fail by planting the defect it is meant to catch.
-
-This is 1.38, build 38.
+This is 1.39, build 39.

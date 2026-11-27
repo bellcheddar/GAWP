@@ -238,6 +238,77 @@ struct SelectionEngineTests {
                 "`show all cysteines` selected \(cys.count) atoms of crambin, expected 6 cysteines at 6 atoms")
     }
 
+    /// **THE WHOLE VOCABULARY, NOT THE SIX EXAMPLES.**
+    ///
+    /// Marc, after the six sentences landed: *"The examples I gave were not
+    /// all inclusive, so include all, the example cbeta should also include
+    /// all other residue atom names."* So every residue class, both charge
+    /// spellings, every element a protein structure carries, and the atom
+    /// names by both spellings — the PDB's and the Greek.
+    ///
+    /// Each must RESOLVE against a real structure. A word that parses and
+    /// selects nothing is the defect this whole suite exists for, and a
+    /// vocabulary table is exactly where it would hide.
+    @Test("every chemistry word resolves on a real structure")
+    func theWholeVocabulary() throws {
+        let kinase = try cif("1atp.cif")   // protein, ATP, Mn, waters, peptide
+        let classes = ["acidic", "basic", "positive", "negative",
+                       "positively charged", "negatively charged",
+                       "aliphatic", "small", "tiny", "neutral",
+                       "nonpolar", "apolar", "hydrophobic", "polar",
+                       "aromatic", "charged", "sulfur-containing",
+                       "surface"]
+        for word in classes {
+            let sel = try select("select \(word) residues", kinase)
+            #expect(sel.count > 0, "`select \(word) residues` selected nothing")
+            #expect(sel.count < kinase.atomCount,
+                    "`select \(word) residues` selected every atom, which is not a class")
+        }
+        // The spellings that must agree, because each pair is one set
+        // reached by two words.
+        for (a, b) in [("acidic", "negatively charged"),
+                       ("basic", "positively charged"),
+                       ("nonpolar", "hydrophobic"),
+                       ("apolar", "hydrophobic"),
+                       ("surface", "exposed")] {
+            let left = try select("select \(a) residues", kinase)
+            let right = try select("select \(b) residues", kinase)
+            #expect(left.count == right.count,
+                    "`\(a)` selected \(left.count) atoms and `\(b)` \(right.count); they are meant to be the same set")
+        }
+        // Elements, by their English names.
+        for (word, expectMore) in [("carbons", 1000), ("nitrogens", 100),
+                                   ("oxygens", 100), ("sulfur atoms", 1)] {
+            let sel = try select("select \(word)", kinase)
+            #expect(sel.count >= expectMore,
+                    "`select \(word)` selected \(sel.count) atoms")
+        }
+        // An element the structure does not carry is refused, not empty.
+        #expect(throws: (any Error).self) {
+            _ = try select("select all zinc atoms", kinase)
+        }
+        // Atom names, both spellings, and the one relationship between two
+        // of them that holds in every protein: every residue has an alpha
+        // carbon and only glycine lacks a beta.
+        let ca = try select("select CA atoms", kinase)
+        let alpha = try select("select alpha carbons", kinase)
+        #expect(ca.count == alpha.count,
+                "`CA atoms` selected \(ca.count) and `alpha carbons` \(alpha.count)")
+        let cb = try select("select beta carbons", kinase)
+        #expect(cb.count < ca.count,
+                "\(cb.count) beta carbons against \(ca.count) alpha; glycine has no CB")
+        // And a spread of the other residue atom names, which is what
+        // "all other residue atom names" asks for.
+        for name in ["CG", "CD", "OD1", "NE2", "SD", "OG", "NZ", "OE1", "CZ"] {
+            let sel = try select("select \(name) atoms", kinase)
+            #expect(sel.count > 0, "`select \(name) atoms` selected nothing")
+            for a in sel.atomIndices.prefix(5) {
+                #expect(kinase.atomName(a).uppercased() == name,
+                        "`\(name) atoms` selected a \(kinase.atomName(a))")
+            }
+        }
+    }
+
     /// **ACIDIC AND BASIC**, which Marc asked for by name on 2026-11-26.
     /// The sets were already in `ResidueChemistry` as `negative` and
     /// `positive`; what was missing was a word to reach them, so `select all

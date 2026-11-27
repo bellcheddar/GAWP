@@ -199,6 +199,21 @@ enum Vocab {
         // in `ResidueChemistry` as `negative` and `positive` and had no
         // word; these are the words.
         "acidic", "basic",
+        // The rest of the classes, 2026-11-26, after Marc said the six
+        // sentences he gave were examples and not a list.
+        //
+        // **`surface` IS NOT HERE, AND THAT IS DELIBERATE.** It is a
+        // spelling of `exposed`, but the word is also the last token of
+        // `compute the solvent accessible surface` — a measure kind — and
+        // putting it in this table broke that statement the moment it went
+        // in. It is recognised as an adjective only in front of a noun,
+        // where `the solvent accessible surface` never puts it.
+        "positive", "negative", "aliphatic", "small", "tiny", "neutral",
+        "nonpolar", "non-polar", "apolar",
+        // Hyphenated, so the lexer hands them over as ONE token and the
+        // single-word path takes them. They are in `multiWordFlags` too,
+        // for a user who writes the space.
+        "sulfur-containing", "sulphur-containing",
         "conserved", "variable", "flexible", "rigid", "clashing", "mutated",
         "moved", "observed", "glycosylated", "phosphorylated", "engineered",
     ]
@@ -215,6 +230,10 @@ enum Vocab {
     static let multiWordFlags: [String] = [
         "well supported by density", "not well supported by density",
         "a crystal contact", "a biological interface",
+        // 2026-11-26: the two-word charge classes, and the sulfur one a
+        // crystallographer asks for by name when they are phasing.
+        "positively charged", "negatively charged",
+        "sulfur-containing", "sulphur-containing",
     ].sorted { $0.count > $1.count }
 
     /// Multi-word filter heads, matched longest-first.
@@ -572,4 +591,66 @@ extension Vocab {
         out["glutamates"] = "GLU"
         return out
     }()
+}
+
+extension Vocab {
+
+    /// **ELEMENTS, IN ENGLISH.** `select the carbons`, `show sulfur atoms`.
+    ///
+    /// Marc, 2026-11-26: *"The examples I gave were not all inclusive, so
+    /// include all"*. An atom can be asked for by its NAME in the residue
+    /// (`CB atoms`) and by its ELEMENT, and the second had no spelling at
+    /// all — `colour by element` has existed since Phase 1 and there was no
+    /// way to select one.
+    ///
+    /// Both spellings of sulfur, because the field writes both and a
+    /// grammar that takes sides on that is a grammar that refuses half its
+    /// users. `hydrogens` and `metals` are absent deliberately: they are
+    /// ENTITIES already, with meanings of their own that are not "every
+    /// atom of element H".
+    static let elementWords: [String: String] = {
+        let table: [(String, [String])] = [
+            ("C", ["carbon", "carbons"]),
+            ("N", ["nitrogen", "nitrogens"]),
+            ("O", ["oxygen", "oxygens"]),
+            ("S", ["sulfur", "sulfurs", "sulphur", "sulphurs"]),
+            ("P", ["phosphorus", "phosphorous"]),
+            ("SE", ["selenium"]),
+            ("FE", ["iron", "irons"]),
+            ("ZN", ["zinc", "zincs"]),
+            ("MG", ["magnesium"]),
+            ("MN", ["manganese"]),
+            ("CA", ["calcium"]),
+            ("NA", ["sodium"]),
+            ("K", ["potassium"]),
+            ("CL", ["chlorine", "chloride", "chlorides"]),
+            ("CU", ["copper"]),
+            ("NI", ["nickel"]),
+            ("CO", ["cobalt"]),
+            ("MO", ["molybdenum"]),
+            ("F", ["fluorine", "fluoride"]),
+            ("BR", ["bromine", "bromide"]),
+            ("I", ["iodine", "iodide"]),
+        ]
+        var out: [String: String] = [:]
+        for (symbol, words) in table {
+            for w in words { out[w] = symbol }
+        }
+        return out
+    }()
+
+    /// **THE GREEK LETTERS, WHICH IS HOW PEOPLE SAY ATOM NAMES OUT LOUD.**
+    ///
+    /// `alpha carbons` is `CA`, and Marc's own example was spelled `cb`.
+    /// Both reach the same place. Only the carbons are listed: nobody says
+    /// "delta nitrogens" when `ND1` is shorter, while "alpha carbon" is
+    /// what the whole field calls the backbone atom.
+    static let greekAtomWords: [String: String] = [
+        "alpha carbon": "CA", "alpha carbons": "CA",
+        "beta carbon": "CB", "beta carbons": "CB",
+        "gamma carbon": "CG", "gamma carbons": "CG",
+        "delta carbon": "CD", "delta carbons": "CD",
+        "epsilon carbon": "CE", "epsilon carbons": "CE",
+        "zeta carbon": "CZ", "zeta carbons": "CZ",
+    ]
 }

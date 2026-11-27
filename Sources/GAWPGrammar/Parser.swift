@@ -530,6 +530,49 @@ struct Parser {
                 adjectives.append(Filter(kind: .flag, negated: true, canonical: w, operands: [w]))
                 continue
             }
+            // **A MULTI-WORD ADJECTIVE IS STILL AN ADJECTIVE.**
+            //
+            // `negatively charged residues` and `sulfur-containing
+            // residues` are two tokens in front of a noun, and this loop
+            // only ever looked at one — so the whole phrase fell through to
+            // the name lookup and came back "nothing in this structure is
+            // called 'negatively charged residues'". The filter path has
+            // matched multi-word flags since `well supported by density`;
+            // the adjective path never did.
+            if let phrase = Vocab.multiWordFlags.first(where: { flag in
+                let words = flag.split(separator: " ").map(String.init)
+                for (n, w) in words.enumerated() {
+                    guard let t = peek(n), t.lower == w else { return false }
+                }
+                // Something has to follow it, or `select negatively
+                // charged` would take the adjective and leave no noun.
+                let after = peek(words.count)
+                guard let next = after else { return false }
+                let word = next.lower
+                return Vocab.entityPhrases.contains(where: { $0.0 == word })
+                    || Vocab.entitySynonyms[word] != nil
+                    || Vocab.flagFilters.contains(word)
+            }) {
+                i += phrase.split(separator: " ").count
+                adjectives.append(Filter(kind: .flag, negated: false,
+                                         canonical: phrase,
+                                         operands: [phrase]))
+                continue
+            }
+            // `surface residues` is `exposed residues`, and ONLY in front
+            // of a noun: the word also ends the measure kind `the solvent
+            // accessible surface`, which it broke when it was a flag
+            // everywhere. Rewritten to the flag the engine computes, so one
+            // word does not become a second definition of the other.
+            if c.lower == "surface", let n = peek(1),
+               Vocab.entityPhrases.contains(where: { $0.0 == n.lower })
+                || Vocab.entitySynonyms[n.lower] != nil {
+                i += 1
+                adjectives.append(Filter(kind: .flag, negated: false,
+                                         canonical: "exposed",
+                                         operands: ["exposed"]))
+                continue
+            }
             guard Vocab.flagFilters.contains(c.lower), let n = peek(1),
                   Vocab.entityPhrases.contains(where: { $0.0 == n.lower })
                   || Vocab.flagFilters.contains(n.lower)
@@ -562,6 +605,41 @@ struct Parser {
         where name.hasPrefix("the ") && name.dropFirst(4).contains(" ") {
             entityNames.append(String(name.dropFirst(4)))
         }
+        // **`alpha carbons` IS `atoms named CA`, and `the carbons` is every
+        // atom of carbon.**
+        //
+        // Marc, 2026-11-26: the six sentences were examples. An atom can be
+        // asked for by its name in the residue and by its element, and only
+        // the first had a spelling. The Greek form is tested first because
+        // `carbons` is itself an element word, and `alpha carbons` must not
+        // read as "alpha" followed by "every carbon".
+        if let c = cur, let n = peek(1),
+           let name = Vocab.greekAtomWords["\(c.lower) \(n.lower)"] {
+            i += 2
+            var np = NounPhrase(count: count, entity: .atoms,
+                                plural: true, definite: false)
+            np.adjectives = adjectives
+            np.postFilters.append(Filter(kind: .named, negated: false,
+                                         canonical: "named \(name)",
+                                         operands: [name]))
+            return np
+        }
+        if let c = cur, let symbol = Vocab.elementWords[c.lower] {
+            i += 1
+            // `sulfur atoms` and `the sulfurs` are the same phrase; the
+            // noun is optional because English makes it so.
+            if let n = cur, n.lower == "atoms" || n.lower == "atom" {
+                i += 1
+            }
+            var np = NounPhrase(count: count, entity: .atoms,
+                                plural: true, definite: false)
+            np.adjectives = adjectives
+            np.postFilters.append(Filter(kind: .ofElement, negated: false,
+                                         canonical: "of element \(symbol)",
+                                         operands: [symbol]))
+            return np
+        }
+
         // **`CB atoms` IS `atoms named CB`.**
         //
         // Marc, 2026-11-26: *"select all cb atoms"*. The selection landed

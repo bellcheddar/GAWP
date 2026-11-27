@@ -661,6 +661,22 @@ public struct SelectionEngine {
         case .named:
             return try reference(f.operands[0], hint: entity)
 
+        case .ofElement:
+            // Every atom of one element. `Element.number` is the same table
+            // the reader uses, so a symbol the file carries and a symbol a
+            // user types resolve identically — and an unknown symbol reads
+            // as 0 there, which is why this refuses rather than selecting
+            // the atoms whose element nobody could parse.
+            let z = Element.number(f.operands[0])
+            guard z != 0 else {
+                throw SelectionError.unresolvedReference(f.operands[0])
+            }
+            let sel = s.selection { s.atoms.elementZ[$0] == z }
+            guard sel.count > 0 else {
+                throw SelectionError.unresolvedReference(f.operands[0])
+            }
+            return sel
+
         case .range:
             guard let lo = Int(f.operands[0]), let hi = Int(f.operands[1]) else {
                 throw SelectionError.malformedOperand(filter: f.canonical,
@@ -1034,6 +1050,22 @@ public struct SelectionEngine {
         // the same residues, which is what every viewer means by them.
         case "acidic":      return byResidueName(ResidueChemistry.negative)
         case "basic":       return byResidueName(ResidueChemistry.positive)
+        // **AND THE REST OF THEM**, after Marc said the six sentences were
+        // examples rather than a list. Each word that means the same set as
+        // another is routed to it here rather than given a set of its own,
+        // so `nonpolar` and `hydrophobic` cannot drift apart.
+        case "positive", "positively charged":
+            return byResidueName(ResidueChemistry.positive)
+        case "negative", "negatively charged":
+            return byResidueName(ResidueChemistry.negative)
+        case "aliphatic":   return byResidueName(ResidueChemistry.aliphatic)
+        case "small":       return byResidueName(ResidueChemistry.small)
+        case "tiny":        return byResidueName(ResidueChemistry.tiny)
+        case "neutral":     return byResidueName(ResidueChemistry.neutral)
+        case "nonpolar", "non-polar", "apolar":
+            return byResidueName(ResidueChemistry.hydrophobic)
+        case "sulfur-containing", "sulphur-containing":
+            return byResidueName(ResidueChemistry.sulfurContaining)
 
         // SYMMETRY_MAPS.md §2.4's worked example, and task 4.6's acceptance:
         // `select residues not well supported by density`.
@@ -1064,7 +1096,11 @@ public struct SelectionEngine {
                 return supported == wantSupported
             }
 
-        case "buried", "exposed":
+        // `surface residues` is what half the field says for `exposed`, and
+        // it is the same computation: neighbour counts, not a residue's
+        // name. Routed here rather than given a branch of its own, so the
+        // two words cannot start meaning different things.
+        case "buried", "exposed", "surface":
             // Real solvent accessibility (Shrake–Rupley), compared on the
             // RELATIVE value: 30 Å² is buried for tryptophan and fully exposed
             // for glycine, so absolute area cannot answer the question.

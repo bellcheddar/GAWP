@@ -204,6 +204,11 @@ public struct Filter: Equatable, Sendable {
         /// `sidechains without hydrogens` — GRAMMAR.md §5.4 names `without
         /// hydrogens` as a legal unary negation alongside `not buried`.
         case without
+        /// `select the carbons`, `show sulfur atoms` — every atom of one
+        /// element. A different question from `named CB`, which is the
+        /// atom's name INSIDE its residue, and one the language could not
+        /// ask at all until 2026-11-26.
+        case ofElement
     }
     public var kind: Kind
     public var negated: Bool
