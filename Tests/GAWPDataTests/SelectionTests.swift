@@ -333,6 +333,38 @@ struct SelectionEngineTests {
         }
     }
 
+    /// **`near` IS 5 Å, AND IT SAYS SO IN THE SCRIPT.**
+    ///
+    /// Marc's ruling of 2026-11-26, with the other tools' numbers in front
+    /// of him: PyMOL's ligand-site preset and Mol*'s "Surrounding Residues"
+    /// are both 5 Å, ChimeraX's examples run 4 to 4.8.
+    ///
+    /// It canonicalises to the explicit filter, so a saved figure never
+    /// carries a word whose meaning a later release could change: you type
+    /// `near`, the script records `within 5 Å of`.
+    @Test("near, and close to, are five ångströms written out")
+    func nearIsFive() throws {
+        let kinase = try cif("1atp.cif")
+        let near = try select("select residues near the ligand", kinase)
+        let explicit = try select("select residues within 5 Å of the ligand",
+                                  kinase)
+        #expect(near.count == explicit.count,
+                "`near the ligand` selected \(near.count) and `within 5 Å of the ligand` \(explicit.count)")
+        #expect(try Canon.parse("select residues near the ligand").render()
+                == "select residues within 5 Å of the ligand",
+                "`near` does not canonicalise to the explicit form")
+        #expect(try Canon.parse("show residues close to the ATP").render()
+                == "show residues within 5 Å of the ATP",
+                "`close to` does not canonicalise to the explicit form")
+        // **AND `around` IS NOT ONE OF THEM.** It names an axis in `spin
+        // the protein around x` and an operand in `with carve 2 Å around
+        // the ligand`; taking it for proximity turned the first into
+        // nonsense that still parsed and refused the second.
+        #expect(try Canon.parse("spin the protein around x").render()
+                == "spin the protein about x",
+                "`around` has been taken for a proximity word again")
+    }
+
     /// **WHAT `in contact with` RETURNS, after Marc's ruling.**
     ///
     /// 2026-11-26: heavy atoms, and no water unless the sentence is about

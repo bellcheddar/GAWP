@@ -124,8 +124,12 @@ extension Parser {
             }
             return isFilterKeyword("from") ? "from" : nil
         case "of", "within", "touching", "named", "when", "that", "mutated",
-             "present", "missing", "more":
+             "present", "missing", "more", "near":
             return isFilterKeyword(c.lower) ? c.lower : nil
+        case "close":
+            // Only as `close to`; `close` alone is not a filter head and
+            // claiming it would take the word from anything else.
+            return peek(1)?.lower == "to" ? "close" : nil
         default:
             return nil
         }
@@ -145,7 +149,8 @@ extension Parser {
         ["in", "of", "within", "touching", "named", "when", "from", "that",
          "mutated", "present", "missing", "more", "with", "at",
          "without", "through", "the", "equivalent",
-         "in contact with", "contacting"].contains(w)
+         "in contact with", "contacting",
+         "near", "close"].contains(w)
     }
 
     /// A target preposition the canonical grammar spells `to`.
@@ -444,6 +449,39 @@ extension Parser {
             let n = try consumeName()
             return Filter(kind: .named, negated: negated,
                           canonical: "named \(n)", operands: [n])
+
+        case "near":
+            // **`near X` IS `within 5 Å of X`.** Marc's ruling of
+            // 2026-11-26, with the other tools' numbers in front of him:
+            // PyMOL's ligand-site preset uses 5 Å and Mol*'s "Surrounding
+            // Residues" menu item is 5 Å, while ChimeraX's examples run 4
+            // to 4.8. Agreeing with two of three beats inventing a fourth.
+            //
+            //
+            // **`around` IS NOT ONE OF THE SPELLINGS, and the suite said so
+            // within the minute.** It already means two other things:
+            // `spin the protein around x` names an AXIS, and `with carve 2
+            // Å around the ligand` is a decoration's own operand. Adding it
+            // here turned the first into `spin the protein within 5 Å of x`
+            // — which PARSES, and is nonsense — and refused the second.
+            // Fable listed this exact failure mode: a word another part of
+            // the language already claims needs a rule, not a table line.
+            // `near` and `close to` are unclaimed, so they are what this
+            // takes.
+            // It canonicalises to the explicit form, so a script never
+            // carries a word whose meaning could be changed later by a
+            // release note: what you typed was `near`, what the figure
+            // records is `within 5 Å of`.
+            i += 1
+            if isWord("to") { i += 1 }   // `close to X`
+            return try proximityFilter(Self.nearDistance, negated: negated)
+        case "close":
+            guard peek(1)?.lower == "to" else {
+                throw GrammarError.expected("\"close to\"",
+                                            got: peek(1)?.raw ?? "end")
+            }
+            i += 2
+            return try proximityFilter(Self.nearDistance, negated: negated)
 
         case "within":
             i += 1
@@ -1269,5 +1307,27 @@ extension Parser {
         let obj = try consumeName()
         return Filter(kind: .touching, negated: negated,
                       canonical: "touching \(obj)", operands: [obj])
+    }
+}
+
+extension Parser {
+    /// What `near`, `around` and `close to` mean, in one place so the three
+    /// cannot drift apart. Marc's ruling of 2026-11-26.
+    static let nearDistance = "5 Å"
+
+    /// `near X` and its spellings, as the explicit filter they stand for.
+    mutating func proximityFilter(_ distance: String,
+                                  negated: Bool) throws -> Filter {
+        if let (phrase, text) = try? describedTarget() {
+            var f = Filter(kind: .within, negated: negated,
+                           canonical: "within \(distance) of \(text)",
+                           operands: [distance, text])
+            f.targetPhrase = phrase
+            return f
+        }
+        let obj = try consumeName()
+        return Filter(kind: .within, negated: negated,
+                      canonical: "within \(distance) of \(obj)",
+                      operands: [distance, obj])
     }
 }
