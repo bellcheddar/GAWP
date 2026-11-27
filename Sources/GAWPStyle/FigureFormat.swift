@@ -25,6 +25,26 @@ public enum FigureFormat: String, Sendable, CaseIterable {
     /// user they wrote it wrongly rather than that GAWP cannot do it yet.
     public static let requestable = ["png", "pdf", "svg", "tiff"]
 
+    /// **FORMATS THAT ARE NOT A PICTURE AT ALL**, added 2026-11-27 with
+    /// `export the ligand as pdb`.
+    ///
+    /// Here rather than in `GAWPData` beside the writer because this is the
+    /// type that already answers "what does this format name mean", and the
+    /// question the figure path has to ask is whether to render anything —
+    /// which it must be able to ask without importing a structure reader.
+    ///
+    /// `ExportClause.read` had its OWN copy of the format list, a third
+    /// after this one and the parser's. Without this, `export the ligand as
+    /// pdb` would have parsed, been read as the default `png`, and written a
+    /// PICTURE — the silent wrong answer this file was created to stop, one
+    /// release after it was created to stop it.
+    public static let coordinates = ["pdb", "cif", "mmcif"]
+
+    /// Whether a requested format writes coordinates rather than a figure.
+    public static func isCoordinates(_ format: String) -> Bool {
+        coordinates.contains(format.lowercased())
+    }
+
     public static func named(_ s: String) -> FigureFormat? {
         FigureFormat(rawValue: s.lowercased())
     }

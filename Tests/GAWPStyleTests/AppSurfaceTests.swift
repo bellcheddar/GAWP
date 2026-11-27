@@ -142,14 +142,19 @@ struct AppSurfaceTests {
         let opens = src.components(separatedBy: "NSOpenPanel(").count - 1
         let saves = src.components(separatedBy: "NSSavePanel(").count - 1
         #expect(opens <= 1, "\(opens) open panels; one is Open Structure…")
-        // **TWO SAVE PANELS SINCE 2026-11-27**: Export Figure… and Save
-        // Session…, which is the one Marc named as the biggest gap in the
-        // app — ⌘S was bound to export and nothing wrote the script
-        // anywhere. Both choose a file and nothing else, which is what this
-        // guard is actually about; the cap is a proxy for "no panel is
-        // raised as a side effect of rendering or loading".
-        #expect(saves <= 2,
-                "\(saves) save panels; the two are Export Figure… and Save Session…")
+        // **THREE SAVE PANELS SINCE 2026-11-27**: Export Figure…, Save
+        // Session… — the gap Marc named, since ⌘S was bound to export and
+        // nothing wrote the script anywhere — and `export the ligand as
+        // pdb`, which writes coordinates and so cannot share the figure's
+        // panel: it offers a different file type and a different default
+        // name.
+        //
+        // Each one chooses a file and nothing else, which is what this
+        // guard is about; the cap is a proxy for "no panel is raised as a
+        // side effect of rendering or loading", and the names below are
+        // what makes a fourth one argue for itself.
+        #expect(saves <= 3,
+                "\(saves) save panels; the three are Export Figure…, Save Session… and coordinates")
     }
 
     /// The app must hold no behaviour of its own — the rule the models earned

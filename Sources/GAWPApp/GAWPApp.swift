@@ -6945,6 +6945,95 @@ struct CanvasWorkspace: View {
             }
     }
 
+    /// **`export the ligand as pdb` — COORDINATES OUT.**
+    ///
+    /// Marc picked it off fable's E.7 list on 2026-11-27: *"write what you
+    /// have selected out to a file you can open in PyMOL or send to
+    /// someone"*. GAWP could write pictures and scripts and not one
+    /// coordinate.
+    ///
+    /// **WHAT GETS WRITTEN IS WHAT THE SENTENCE NAMES, and when it names
+    /// nothing, what is SELECTED.** `export as pdb` after `select the water
+    /// within 5 Å of the ligand` writes those waters, which is the shape the
+    /// request always takes: you find the thing, then you send it. With
+    /// neither an object nor a selection it writes everything — never
+    /// nothing, and never silently.
+    ///
+    /// The refusals are loud because a coordinate file is read by a program:
+    /// a PDB with a renamed chain or a wrapped serial parses perfectly and
+    /// says something else. See `CoordinateWriter.pdbRefusal`.
+    private func exportCoordinates(_ format: String) {
+        guard let structure else {
+            onExportRefused("`export as \(format)` NOT WRITTEN — nothing is "
+                + "loaded, so there are no coordinates to write.")
+            return
+        }
+        guard let writing = CoordinateWriter.Format(
+                rawValue: format == "mmcif" ? "cif" : format) else {
+            onExportRefused("`export as \(format)` NOT WRITTEN — GAWP writes "
+                + "coordinates as `pdb` or `cif`.")
+            return
+        }
+        // The sentence's own object, then the selection, then everything.
+        let phrase = ExportClause.objectOf(sceneState.script)
+            ?? sceneState.selected
+        let selection: Selection
+        if let phrase {
+            guard let object = try? Canon.parse("select \(phrase)").object,
+                  let sel = try? SelectionEngine(structure: structure)
+                      .resolve(object) else {
+                onExportRefused("`export \(phrase) as \(format)` NOT "
+                    + "WRITTEN — `\(phrase)` does not resolve to any atoms "
+                    + "in \(structureName ?? "this structure").")
+                return
+            }
+            selection = sel
+        } else {
+            selection = Selection.all(universe: structure.atomCount)
+        }
+        guard selection.count > 0 else {
+            onExportRefused("`export as \(format)` NOT WRITTEN — "
+                + "\(phrase.map { "`\($0)`" } ?? "the selection") is empty, "
+                + "and an empty coordinate file is not a file anybody wants.")
+            return
+        }
+        let text: String
+        do {
+            text = try CoordinateWriter.text(
+                structure, selection: selection, as: writing,
+                title: structureName ?? structure.id)
+        } catch let r as CoordinateWriter.Refusal {
+            onExportRefused("`export as \(format)` NOT WRITTEN — \(r.reason)")
+            return
+        } catch {
+            onExportRefused("`export as \(format)` NOT WRITTEN — \(error)")
+            return
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes =
+            [UTType(filenameExtension: writing.rawValue) ?? .plainText]
+        panel.nameFieldStringValue =
+            (structureName?.lowercased() ?? structure.id.lowercased())
+            + "." + writing.rawValue
+        panel.message = "\(selection.count) atom(s) of "
+            + "\(structure.atomCount) — serials renumbered, author residue "
+            + "numbering kept."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        } catch {
+            onExportRefused("\(url.lastPathComponent) could not be written: "
+                + "\(error.localizedDescription)")
+            return
+        }
+        // `onExportRefused` is the export's own channel and carries its
+        // successes too — `writeVector` says "Wrote N cartoon facets"
+        // through it. The name is older than the uses.
+        onExportRefused("Wrote \(selection.count) atom(s) to "
+            + "\(url.lastPathComponent). Serials are renumbered from 1; the "
+            + "author's residue numbering is unchanged.")
+    }
+
     private func performExport(_ wanted: Bool) {
         // The closure ran where `engine` was already unwrapped. No
         // engine means no frame to export, which is the answer it gave
@@ -6981,6 +7070,15 @@ struct CanvasWorkspace: View {
             // right: a refusal belongs in the card stack where it can be
             // read twice and copied, not in a dialog that must be
             // dismissed before the script that caused it can be edited.
+            // **COORDINATES ARE NOT A FIGURE, and the figure path must
+            // not run for them.** `export the ligand as pdb` writes atoms,
+            // so there is nothing to render, no preset to honour and no DPI
+            // to warn about. Before the figure path, because every line
+            // below it is about pixels.
+            if FigureFormat.isCoordinates(asked.format) {
+                exportCoordinates(asked.format)
+                return
+            }
             let container = RasterExport.Container(rawValue: asked.format)
             guard container != nil || asked.format == "pdf" else {
                 onExportRefused(

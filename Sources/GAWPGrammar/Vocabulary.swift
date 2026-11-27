@@ -622,7 +622,18 @@ enum Vocab {
     ]
 
     /// `export [as FORMAT]` — GRAMMAR.md §4. See the §14 decision log.
-    static let formats: Set<String> = ["png", "pdf", "svg", "tiff"]
+    /// **COORDINATES ARE A FORMAT TOO, 2026-11-27.** `export the ligand as
+    /// pdb`. Marc picked it off fable's E.7 list: GAWP could write pictures
+    /// and scripts and not a single coordinate, so the one thing a
+    /// structural biologist does fifty times a week — pull a ligand and its
+    /// pocket out and send it to a chemist — could not be done at all.
+    ///
+    /// Under `export` rather than a new verb, because the sentence already
+    /// means "write this out" and the FORMAT already decides what comes out.
+    /// `mmcif` is a spelling of `cif`; both are accepted and the canonical
+    /// one is `cif`, which is what the file extension is.
+    static let formats: Set<String> = ["png", "pdf", "svg", "tiff",
+                                       "pdb", "cif", "mmcif"]
 
     // MARK: Properties for `colour by` / `with <property>`
 

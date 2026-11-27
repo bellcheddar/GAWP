@@ -310,6 +310,35 @@ public enum Element {
         guard let s = symbol?.uppercased(), !s.isEmpty else { return 0 }
         return z[s] ?? 0
     }
+
+    /// **THE SYMBOL FOR AN ATOMIC NUMBER**, which nothing could ask for
+    /// until a coordinate writer needed one: a PDB `ATOM` record carries
+    /// the element in columns 77-78, and a file written without it is one
+    /// that other viewers guess their way through.
+    ///
+    /// Built from `z` so the two cannot disagree, and `nil` for 0 — the
+    /// atomic number a load gives an atom whose element the file did not
+    /// state. A writer must say that out loud rather than inventing carbon.
+    ///
+    /// D is deliberately absent: it shares Z with H, and `symbol(1)` has to
+    /// answer one of them. The file's own `D` is lost on a round trip
+    /// through a PDB written here, which matters only for neutron
+    /// structures and is the reason `cif` exists in the same writer.
+    public static func symbol(_ number: UInt8) -> String? {
+        guard number > 0 else { return nil }
+        return reverse[number]
+    }
+
+    private static let reverse: [UInt8: String] = {
+        var out: [UInt8: String] = [:]
+        for (sym, n) in z where sym != "D" {
+            // Shortest spelling wins, so a two-letter symbol never loses to
+            // a one-letter alias.
+            if let have = out[n], have.count <= sym.count { continue }
+            out[n] = sym
+        }
+        return out
+    }()
 }
 
 extension ExperimentalMethod {

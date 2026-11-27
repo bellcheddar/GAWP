@@ -243,6 +243,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       parity <app> <cli>       compare two script reports, fail on divergence
       select <file> <phrase>   resolve a selection against a structure
       count <file> <phrase>    how many — in the unit the noun asks about
+      write <in> <phrase> <out.pdb|out.cif>   coordinates of a selection
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
       connectors               list connectors with their egress class and licence
@@ -871,6 +872,53 @@ do {
         let t = structure.tally(sel, as: Tally.unit(for: entity))
         print("\(statement.render())")
         print("  \(t.sentence(noun: Tally.noun(for: entity)))")
+
+    // **COORDINATES OUT — `export the ligand as pdb` without a window.**
+    //
+    // The app writes these through a save panel; this is the same writer
+    // with a path, which is how it is tested and how a pipeline uses it.
+    // See `CoordinateWriter`: PDB's fixed columns cannot hold every
+    // structure, and what cannot be written is refused by name rather than
+    // truncated into a file that reads correctly and says something else.
+    case "write":
+        guard rest.count >= 3 else { usage() }
+        let url = URL(fileURLWithPath: rest[0])
+        let structure = ["bcif", "bin"].contains(url.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: url)
+            : try StructureFile.read(contentsOf: url)
+        let out = URL(fileURLWithPath: rest[rest.count - 1])
+        let phrase = rest[1..<(rest.count - 1)].joined(separator: " ")
+        guard let format = CoordinateWriter.Format(
+                rawValue: out.pathExtension.lowercased() == "mmcif"
+                    ? "cif" : out.pathExtension.lowercased()) else {
+            print("error: write needs a .pdb or .cif output path, not "
+                  + "`.\(out.pathExtension)`", to: &stdErr)
+            exit(2)
+        }
+        let statement = try Canon.parse(
+            phrase.hasPrefix("select ") ? phrase : "select " + phrase)
+        guard let object = statement.object else { usage() }
+        var engine = SelectionEngine(structure: structure)
+        engine.rankingProperty = statement.modifiers
+            .first { $0.kind == .byProperty }?
+            .canonical.replacingOccurrences(of: "by ", with: "")
+        let sel = try engine.resolve(object)
+        guard sel.count > 0 else {
+            print("error: `\(object.text)` selects no atoms, and an empty "
+                  + "coordinate file is not a file anybody wants",
+                  to: &stdErr)
+            exit(1)
+        }
+        do {
+            let text = try CoordinateWriter.text(
+                structure, selection: sel, as: format, title: structure.id)
+            try text.write(to: out, atomically: true, encoding: .utf8)
+        } catch let r as CoordinateWriter.Refusal {
+            print("REFUSED: \(r.reason)", to: &stdErr)
+            exit(1)
+        }
+        print("wrote \(out.lastPathComponent) — \(sel.count) atom(s) of "
+              + "\(structure.atomCount), \(format.rawValue)")
 
     case "align":
         guard rest.count >= 2 else { usage() }

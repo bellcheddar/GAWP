@@ -337,6 +337,23 @@ public struct ExportClause: Sendable, Equatable {
             .hasPrefix("\(preset.pixelWidth())x")
     }
 
+    /// **WHAT THE LAST `export` NAMED, if it named anything.**
+    ///
+    /// `export the ligand as pdb` writes the ligand; `export as pdb` writes
+    /// whatever is selected. Only a coordinate export has an object worth
+    /// reading — `export the ligand as png` renders the whole figure, because
+    /// a picture is of the scene and not of a selection — so this is read by
+    /// the coordinate path alone and the figure path is untouched.
+    public static func objectOf(_ script: [String]) -> String? {
+        var out: String?
+        for line in script {
+            guard let st = try? Canon.parse(line), st.verb == .export,
+                  let text = st.object?.text, !text.isEmpty else { continue }
+            out = text
+        }
+        return out
+    }
+
     /// The LAST `export` statement wins, as `look at` already does: a second
     /// clause is the user changing their mind, not adding a second figure.
     ///
@@ -348,7 +365,11 @@ public struct ExportClause: Sendable, Equatable {
         var preset = JournalPreset.natureSingle
         var format = "png"
         var askedSize: String?
-        let formats: Set<String> = ["png", "pdf", "svg", "tiff"]
+        // **ONE LIST, which this had its own copy of.** A format added to
+        // the grammar and not to this set was read as the default `png`, so
+        // `export the ligand as pdb` would have written a picture. See
+        // `FigureFormat.coordinates`.
+        let formats = Set(FigureFormat.requestable + FigureFormat.coordinates)
         for line in script {
             guard let st = try? Canon.parse(line), st.verb == .export else {
                 continue
