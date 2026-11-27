@@ -103,6 +103,38 @@ struct TallyTests {
                     .sentence(noun: "helices") == "0 helices (0 atoms)")
     }
 
+    /// **AN ENSEMBLE IS COUNTED PER MODEL, and the sentence says so.**
+    ///
+    /// Found by asking what `count` does to 1D3Z, which is the question that
+    /// also found `mutate` changing one model of ten. `count the residues`
+    /// answered **760 residues in 10 chains** for ubiquitin: arithmetically
+    /// correct, and it reads as a decamer. It is 76 residues in one chain,
+    /// modelled ten times.
+    @Test("an NMR ensemble counts per model")
+    func perModel() throws {
+        let s = try cif("1d3z.cif")
+        #expect(s.modelNumbers.count == 10)
+        let (residues, re) = try count("count the residues", s)
+        #expect(residues.models == 10)
+        #expect(residues.answer == 76,
+                "\(residues.answer) residues, ubiquitin has 76")
+        let said = residues.sentence(noun: Tally.noun(for: re))
+        #expect(said.contains("in each of 10 models"), "got \(said)")
+        #expect(said.hasPrefix("76 residues"), "got \(said)")
+
+        let (chains, ce) = try count("count the chains", s)
+        #expect(chains.answer == 1,
+                "\(chains.answer) chains; one chain, ten models")
+        #expect(chains.sentence(noun: Tally.noun(for: ce))
+                    .contains("in each of 10 models"))
+
+        // A single-model structure says nothing about models at all.
+        let one = try cif("1atp.cif")
+        let (w, we) = try count("count the waters", one)
+        #expect(w.models == 1)
+        #expect(!w.sentence(noun: Tally.noun(for: we)).contains("models"))
+    }
+
     /// A filtered count resolves the filter, which is the half that makes
     /// the verb worth having: "how many waters are near the ligand" is a
     /// question nobody can answer by eye.

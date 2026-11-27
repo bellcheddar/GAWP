@@ -27,12 +27,25 @@ public struct Tally: Sendable, Equatable {
     public let atoms: Int
     public let residues: Int
     public let chains: Int
+    /// **HOW MANY MODELS THE COUNT IS PER.**
+    ///
+    /// 1 for a crystal structure, and 10 for an NMR ensemble — where the
+    /// numbers above are per MODEL and the sentence says so.
+    ///
+    /// Found by asking what `count` does to 1D3Z, a committed fixture:
+    /// `count the residues` answered **760 residues in 10 chains**, which
+    /// is arithmetically correct and reads as a decamer. Ubiquitin is 76
+    /// residues in one chain, modelled ten times. The same question that
+    /// found `mutate` changing one model of ten.
+    public let models: Int
 
-    public init(unit: Unit, atoms: Int, residues: Int, chains: Int) {
+    public init(unit: Unit, atoms: Int, residues: Int, chains: Int,
+                models: Int = 1) {
         self.unit = unit
         self.atoms = atoms
         self.residues = residues
         self.chains = chains
+        self.models = models
     }
 
     /// The count in the unit asked about.
@@ -85,14 +98,20 @@ public struct Tally: Sendable, Equatable {
         if unit != .atoms {
             extras.append("\(atoms) \(Self.name("atoms", atoms))")
         }
-        guard !extras.isEmpty else { return (head, "") }
+        // **AND WHETHER THAT IS PER MODEL.** It goes in the VALUE and not
+        // the criteria: "76 residues in 1 chain, in each of 10 models" is
+        // one fact about what was counted, and a reader who misses it
+        // misreads the number by a factor of ten.
+        let perModel = models > 1 ? " in each of \(models) models" : ""
+        guard !extras.isEmpty else { return (head + perModel, "") }
         // `in 2 chains` reads as part of the VALUE, not as a criterion:
         // "103 waters in 2 chains" is one fact about what was counted.
         if extras.first?.hasPrefix("in ") == true {
             let first = extras.removeFirst()
-            return ("\(head) \(first)", extras.joined(separator: ", "))
+            return ("\(head) \(first)\(perModel)",
+                    extras.joined(separator: ", "))
         }
-        return (head, extras.joined(separator: ", "))
+        return (head + perModel, extras.joined(separator: ", "))
     }
 
     /// Singular when there is one of it. English plurals only where the
@@ -127,17 +146,30 @@ public extension Structure {
     /// to hydrogens, so counting whatever is IN the selection is right in
     /// both cases, and this is a note rather than a rule.
     func tally(_ selection: Selection, as unit: Tally.Unit) -> Tally {
+        // **ONE MODEL, AND THE SENTENCE SAYS HOW MANY THERE ARE.**
+        //
+        // An NMR ensemble carries each residue once per model, so counting
+        // across the selection answers ten times the truth: 1D3Z reported
+        // `760 residues in 10 chains` for a 76-residue protein modelled ten
+        // times, which reads as a decamer. Counting within the lowest model
+        // present and saying "in each of 10 models" is the answer to the
+        // question that was asked.
+        var models = Set<Int32>()
+        for a in selection.atomIndices { models.insert(atoms.modelNumber[a]) }
+        let only = models.min()
         var residues = Set<Int32>()
         var chains = Set<Int>()
         var atoms = 0
         for a in selection.atomIndices {
+            if models.count > 1, self.atoms.modelNumber[a] != only { continue }
             atoms += 1
             let r = atoms_residueIndex(a)
             residues.insert(r)
             chains.insert(Int(self.residues[Int(r)].chainIndex))
         }
         return Tally(unit: unit, atoms: atoms,
-                     residues: residues.count, chains: chains.count)
+                     residues: residues.count, chains: chains.count,
+                     models: max(1, models.count))
     }
 
     private func atoms_residueIndex(_ a: Int) -> Int32 {
