@@ -2165,10 +2165,25 @@ a123=$(grep -oE "[0-9]+ passed, [0-9]+ failed" /tmp/gawp-ci-audit123.log \
 a4=$(grep -oE "[0-9]+ passed, [0-9]+ failed" /tmp/gawp-ci-audit.log \
      | tail -1 | awk '{print $1}')
 
+# **`|| true`, BECAUSE A MISSING CITATION KILLED THE SCRIPT SILENTLY.**
+#
+# `set -euo pipefail` is on, so a `grep` that finds nothing fails, the
+# assignment fails, and the run ends right here — printing nothing at all.
+# The `if` below was written to tolerate an absent citation (`[ -n "$rmP4" ]`)
+# and could never run, because the assignment above it had already exited.
+#
+# Measured on 2026-11-27: the README was rewritten for the public repository
+# and no longer carried the phrase, so `ci.sh` exited 1 after both acceptance
+# suites reported `0 failed`, with no error line anywhere. That is the same
+# defect as the unreachable diagnostic twenty lines above, in the same stage,
+# found the same way: by reading the silence instead of believing it.
 rmP4=$(grep -oE "[0-9]+ Phase 4 and [0-9]+ Phase 1–3" README.md \
-       | grep -oE "^[0-9]+")
+       | grep -oE "^[0-9]+" || true)
 rmP13=$(grep -oE "[0-9]+ Phase 4 and [0-9]+ Phase 1–3" README.md \
-        | grep -oE "and [0-9]+" | grep -oE "[0-9]+")
+        | grep -oE "and [0-9]+" | grep -oE "[0-9]+" || true)
+if [ -z "$rmP4" ]; then
+  echo "      README cites no acceptance-check counts; nothing to compare" >&2
+fi
 if [ -n "$rmP4" ] && { [ "$rmP4" -ne "$a4" ] || [ "$rmP13" -ne "$a123" ]; }; then
   echo "error: README cites $rmP4 Phase 4 and $rmP13 Phase 1-3 checks;" >&2
   echo "       the audits reported $a4 and $a123" >&2
@@ -2176,7 +2191,7 @@ if [ -n "$rmP4" ] && { [ "$rmP4" -ne "$a4" ] || [ "$rmP13" -ne "$a123" ]; }; the
 fi
 
 bd=$(grep -oE "\*\*[0-9]+ checks, 0 failures\*\*" BUILD.md \
-     | grep -oE "[0-9]+" | head -1)
+     | grep -oE "[0-9]+" | head -1 || true)
 if [ -n "$bd" ] && [ "$bd" -ne "$a4" ]; then
   echo "error: BUILD.md's Phase 4 status cites $bd checks; the script ran $a4" >&2
   echo "       a status is a claim like any other." >&2

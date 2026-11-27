@@ -42,8 +42,9 @@ interface: the menus type those sentences, clicking a residue types one, and
 dragging the camera types one.
 
 It is a real program rather than a demonstration: 26 verbs and
-**2,065 tests green**, with 155 acceptance checks that run the binary and read
-its output, including 16 that drive the real mouse pointer at the real window.
+**2,065 tests green**, with 82 Phase 4 and 73 Phase 1–3 acceptance checks that
+run the binary and read its output, including 16 that drive the real mouse
+pointer at the real window.
 
 ---
 
