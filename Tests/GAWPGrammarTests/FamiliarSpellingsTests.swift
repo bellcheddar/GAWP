@@ -130,3 +130,65 @@ struct BareColourTests {
         #expect(try render("colour chain E blue") == "colour chain E in blue")
     }
 }
+
+/// **`but` IS CLAIMED BY THE GRAMMAR ALREADY.**
+///
+/// §5's filter conjunction is `present in X but missing from Y`, and mapping
+/// `but` to a negation everywhere turned a spec sentence into `… present in
+/// wild type not in missing from the mutant`. The whole parity sweep went
+/// with it: `gawp-cli run` refuses a script on one bad line, so it reported
+/// "the cli reported nothing" and measured neither binary — which that
+/// corpus's own header comment had predicted.
+///
+/// The fifth word this session to need a context rather than a table line,
+/// after `around`, `present`, `bonds` and `the solvent`.
+@Suite("but, in both its meanings")
+struct ButTests {
+
+    private func render(_ s: String) throws -> String {
+        try Canon.parse(s).render()
+    }
+
+    @Test("after a determiner it negates")
+    func afterADeterminer() throws {
+        #expect(try render("select everything but water")
+                == "select atoms not in water")
+        #expect(try render("select all but the ligand")
+                == "select atoms not in the ligand")
+    }
+
+    @Test("inside a comparison it is the grammar's own conjunction")
+    func insideAComparison() throws {
+        let line = "show waters present in wild type but missing from the mutant"
+        #expect((try? Canon.parse(line)) != nil,
+                "`\(line)` was broken by the negation rule again")
+    }
+
+    /// Every parity corpus must parse line for line, because one refusal
+    /// costs the whole sweep. This is the check that would have caught it
+    /// before a twenty-minute gate did.
+    @Test("every parity corpus parses, line for line")
+    func parityCorporaParse() throws {
+        let fm = FileManager.default
+        let dir = fm.currentDirectoryPath + "/fixtures/scripts"
+        let names = (try? fm.contentsOfDirectory(atPath: dir)) ?? []
+        var broken: [String] = []
+        var checked = 0
+        for name in names.sorted() where name.hasPrefix("parity-") {
+            let text = (try? String(contentsOfFile: dir + "/" + name,
+                                    encoding: .utf8)) ?? ""
+            for line in text.split(separator: "\n") {
+                let t = line.trimmingCharacters(in: .whitespaces)
+                if t.isEmpty || t.hasPrefix("#") { continue }
+                checked += 1
+                if (try? Canon.parse(t)) == nil {
+                    broken.append("\(name): \(t)")
+                }
+            }
+        }
+        #expect(checked > 100,
+                "only \(checked) parity lines found; the corpora moved")
+        #expect(broken.isEmpty,
+                "parity corpus lines that no longer parse, each of which costs the whole sweep: \(broken)")
+    }
+}

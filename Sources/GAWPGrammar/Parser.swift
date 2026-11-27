@@ -1440,13 +1440,27 @@ extension Parser {
                 continue
             }
             // `everything except X` is `atoms not in X`.
-            if ["except", "excluding", "but"].contains(w), k > i {
-                var replacement = [word("not"), word("in")]
-                if w == "but", k + 1 < t.count, t[k + 1].lower == "not" {
-                    // `all but not water` is not English; leave it.
-                    replacement = [word("not"), word("in")]
-                }
-                t.replaceSubrange(k...k, with: replacement)
+            //
+            // **`but` IS ONLY A NEGATION AFTER A DETERMINER**, and taking
+            // it everywhere broke a spec sentence: `show waters present in
+            // wild type but missing from the mutant` became `… present in
+            // wild type not in missing from the mutant`, answered
+            // *Expected a residue number, found "the"*. §5's own filter
+            // conjunction is `present in X but missing from Y`, so the word
+            // is already claimed — the fifth this session, after `around`,
+            // `present`, `bonds` and `the solvent`.
+            //
+            // The whole script went with it: `gawp-cli run` refuses a
+            // script on one bad line, so the parity sweep reported "the cli
+            // reported nothing" and measured neither binary. Its own header
+            // comment predicted exactly that.
+            let butIsANegation = w != "but"
+                || (k > i + 1
+                    && ["all", "everything", "atoms", "anything"]
+                        .contains(t[k - 1].lower))
+            if ["except", "excluding", "but"].contains(w), k > i,
+               butIsANegation {
+                t.replaceSubrange(k...k, with: [word("not"), word("in")])
                 k += 2
                 continue
             }
