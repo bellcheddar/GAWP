@@ -2,12 +2,12 @@
 
 > **A molecular viewer you drive in plain English. PyMOL and ChimeraX, without the command language.**
 
-![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/app-no%20network%20entitlement-00897B) ![tests](https://img.shields.io/badge/tests-2%2C065%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) ![licence](https://img.shields.io/badge/licence-code%20reusable-6A6F68) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
+![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/app-no%20network%20entitlement-00897B) ![tests](https://img.shields.io/badge/tests-2%2C065%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
 
 <table>
 <tr>
 <td>🌐 <b>Website</b></td><td><a href="https://marcdeller.com" target="_blank" rel="noopener noreferrer">marcdeller.com</a></td>
-<td>✉️ <b>Contact</b></td><td><a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></td>
+<td>✉️ <b>Contact</b></td><td><a href="mailto:marc@marcdeller.com">marc@marcdeller.com</a></td>
 <td>🐙 <b>GitHub</b></td><td><a href="https://github.com/bellcheddar/GAWP" target="_blank" rel="noopener noreferrer">bellcheddar/GAWP</a></td>
 </tr>
 </table>
@@ -234,6 +234,13 @@ GAWP_SKIP_PERF=1 swift test   # skips the GPU timing tests, which need the GPU
 
 ---
 
+## 📄 Licence
+
+MIT. GAWP uses no proprietary code, so the source is open with no condition
+beyond keeping the notice: see [LICENSE](LICENSE).
+
+---
+
 ## 👤 Author
 
 **Marc C. Deller, D.Phil.**  
@@ -242,7 +249,7 @@ Structural biologist & drug discovery scientist
 <table>
 <tr>
 <td>🌐</td><td><a href="https://marcdeller.com" target="_blank" rel="noopener noreferrer">marcdeller.com</a></td>
-<td>✉️</td><td><a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></td>
+<td>✉️</td><td><a href="mailto:marc@marcdeller.com">marc@marcdeller.com</a></td>
 <td>🐙</td><td><a href="https://github.com/bellcheddar/GAWP" target="_blank" rel="noopener noreferrer">github.com/bellcheddar/GAWP</a></td>
 </tr>
 </table>
