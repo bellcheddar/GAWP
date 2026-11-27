@@ -193,13 +193,21 @@ struct PlannerTests {
     /// reason saying so rather than claiming a canonicality problem.
     @Test("an unparseable step is reported as unparseable")
     func unparseableRejected() {
-        let plan = Self.planner("display the protein as cartoon")
+        // **THE EXAMPLE MOVED, THE CLAIM DID NOT.** This read `display the
+        // protein as cartoon`, which became good English on 2026-11-26 when
+        // `display` joined `show` in the synonym table. `make it pretty`
+        // replaces it and should stay unparseable: fable collected seven
+        // `make` sentences and found one meant show-as-a-style, two colour,
+        // one transparency, one "build me a surface" and two were taste —
+        // so `make` is deliberately NOT a synonym, and a request with no
+        // definite action in it is exactly what this branch is for.
+        let plan = Self.planner("make it pretty")
             .plan("show me the fold")
         #expect(!plan.isReviewable)
         guard case .invalidStep(let line, let reason)? = plan.problem else {
             Issue.record("expected invalidStep"); return
         }
-        #expect(line == "display the protein as cartoon")
+        #expect(line == "make it pretty")
         #expect(reason.contains("does not parse"), "\(reason)")
     }
 

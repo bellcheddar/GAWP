@@ -203,6 +203,18 @@ struct AbbreviationRoutingTests {
         ("s", "show"), ("h", "hide"), ("sel", "select"), ("col", "colour"),
         ("c", "colour"), ("m", "measure"), ("l", "label"), ("exp", "export"),
         ("fetch", "load"), ("open", "load"),
+        // **THE 2026-11-26 SET.** Marc asked for synonyms for every command
+        // once the tool rail came out of the window; fable proposed these
+        // after reading PyMOL's `keywords.py`, ChimeraX's command index and
+        // Mol*'s query language, and each is a first word nothing else in
+        // the language claims. `make` and `generate` are deliberately
+        // absent: a word that means five things needs a rule, not a table
+        // line.
+        ("get", "load"), ("download", "load"),
+        ("display", "show"), ("paint", "colour"),
+        ("superpose", "align"), ("superimpose", "align"), ("overlay", "align"),
+        ("pick", "select"), ("highlight", "select"),
+        ("deselect", "select nothing"), ("calculate", "compute"),
         ("super", "align"), ("cealign", "align"),
         ("note", "annotate"), ("assert", "annotate"),
         // Added 2026-11-25 with the camera and the ground.

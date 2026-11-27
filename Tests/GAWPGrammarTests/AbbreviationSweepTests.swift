@@ -35,7 +35,18 @@ struct AbbreviationSweepTests {
             // added as a phrase is covered without anyone remembering this.
             let openings = Set(Continuations.allowed(after: []))
             let isPhraseHead = openings.contains { $0.hasPrefix(full + " ") }
-            guard openings.contains(full) || isPhraseHead else {
+            // **AND AN EXPANSION CAN BE A WHOLE STATEMENT.** `deselect`
+            // means `select nothing`, which is not an opening and not the
+            // head of one — it is a complete sentence, and the synonym
+            // table expands a word into TOKENS, so there is nothing
+            // stopping it being more than a verb. The sweep's claim is that
+            // the expansion is legal vocabulary; for this shape, legal
+            // means it parses.
+            let isWholeStatement = full.contains(" ")
+                && openings.contains(full.split(separator: " ").first.map(String.init) ?? "")
+                && (try? Canon.parse(full)) != nil
+            guard openings.contains(full) || isPhraseHead || isWholeStatement
+            else {
                 broken.append("\(abbrev) → \(full) is not an opening")
                 continue
             }

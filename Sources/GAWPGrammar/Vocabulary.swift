@@ -52,7 +52,29 @@ enum Vocab {
     static let verbSynonyms: [String: String] = [
         "h": "hide", "s": "show", "sel": "select", "col": "colour",
         "c": "colour", "m": "measure", "l": "label", "exp": "export",
-        "fetch": "load", "open": "load", "orient": "look at",
+        "fetch": "load", "open": "load", "get": "load", "download": "load",
+        // **SAFE SYNONYMS, 2026-11-26.** Marc: *"between the grammar rules
+        // and the foundation model, I want GAWP to be able to cope with
+        // most obvious sentences it is given"*, with the rail gone and
+        // typing the only way in.
+        //
+        // Fable read PyMOL's `keywords.py` (319 commands), ChimeraX's
+        // command index (144) and Mol*'s query language and proposed these
+        // as collision-free. Each is a FIRST WORD and nothing else in the
+        // language claims it.
+        //
+        // Marc's own examples, judged rather than taken: `get` is safe and
+        // is here. `display` is safe and overdue — the training corpus has
+        // had it since 18 November and the parser never did. `make` and
+        // `generate` are NOT here: of seven `make` sentences fable
+        // collected, one means show-as-a-style, two mean colour, one
+        // transparency, one "build me a surface" and two are taste. A word
+        // that means five things needs a rule, not a table line, and a
+        // wrong guess is worse than a refusal.
+        "display": "show", "paint": "colour",
+        "superpose": "align", "superimpose": "align", "overlay": "align",
+        "pick": "select", "highlight": "select", "deselect": "select nothing",
+        "calculate": "compute", "orient": "look at",
         "center": "look at", "centre": "look at", "zoom": "look at",
         "ray": "export", "png": "export", "super": "align", "cealign": "align",
         "reresolve": "re-resolve",
