@@ -7670,6 +7670,14 @@ struct CanvasWorkspace: View {
                     // surfaces name a residue identically.
                     onPointerRest: { at in
                         InteractionTest.pointerRests += 1
+                        InteractionTest.pointerLastPixel = at
+                        InteractionTest.pointerWhyNot =
+                            at == nil ? "the pointer left the canvas"
+                            : structure == nil ? "no structure in this view"
+                            : engine.renderer.pickLive(
+                                x: at!.0, y: at!.1) == nil
+                              ? "the frame's id buffer says nothing is there"
+                            : nil
                         guard let at, let s = structure,
                               let atom = engine.renderer.pickLive(
                                 x: at.0, y: at.1),
@@ -8165,11 +8173,24 @@ struct CanvasWorkspace: View {
                             // leave the middle of the viewport empty, and a
                             // pointer over the background correctly
                             // previews nothing.
+                            //
+                            // **TOLERANCE 0, WHICH IS THE WHOLE POINT.** At
+                            // the default ±4 px this answered "yes" for a
+                            // background pixel within 4 px of the silhouette,
+                            // and the harness aimed there — see
+                            // `solidlyCovered` in `InteractionTest`. The
+                            // question being asked is "does the figure cover
+                            // THIS pixel", not "is it nearby".
                             atomAt: { x, y in
-                                engine.renderer.pickLive(x: x, y: y) != nil
+                                engine.renderer.pickLive(
+                                    x: x, y: y, tolerance: 0) != nil
                             })
                         InteractionTest.figureCentre = {
                             engine.renderer.liveAtomCentroid()
+                        }
+                        InteractionTest.idBufferSize = {
+                            engine.renderer.liveIDBufferSize
+                                .map { ($0.width, $0.height) }
                         }
                         InteractionTest.zoomBy = { f in
                             engine.camera.zoom(factor: f)

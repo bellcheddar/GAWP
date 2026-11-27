@@ -676,23 +676,49 @@ extension InteractionTest {
         // the move is posted and then left alone.
         haloAtoms = 0
         haloPreview = nil
-        // **SOMEWHERE THE MOLECULE IS.** The middle of the viewport is empty
-        // after the drag checks have turned it, and a pointer over the
-        // background correctly previews nothing — so aiming at the centre
-        // tests the background. The drawable is searched outwards from the
-        // centre for a pixel the frame says has an atom on it.
+        // **SOMEWHERE THE MOLECULE IS — AND NOT ITS EDGE.** The middle of
+        // the viewport is empty after the drag checks have turned it, and a
+        // pointer over the background correctly previews nothing, so aiming
+        // at the centre tests the background. The drawable is searched
+        // outwards from the centre for a pixel the figure actually covers.
+        //
+        // **`atomAt` IS EXACT, AND IT USED NOT TO BE.** It was wired to
+        // `pickLive` at its default ±4 px tolerance, so "this pixel has an
+        // atom" really meant "there is an atom within 4 px of it" — and the
+        // search happily aimed at a background pixel 4 px off the silhouette
+        // of a ribbon. The cursor then landed one pixel further out (a warp
+        // rounds through display coordinates), the hover's own ±4 window
+        // cleared the atom, and the check reported hover dead while the app
+        // was answering correctly. Measured 2026-11-27: aimed (793, 576),
+        // cursor arrived at (794, 576), 10 of 10 reads said "atom" at the
+        // first and none at the second.
+        //
+        // So the target must be a pixel the figure covers with ROOM AROUND
+        // IT: this one and its four neighbours a tolerance-width away. A
+        // pixel or two of cursor rounding then cannot land on background,
+        // and a failure means hover is broken rather than that the aim was
+        // unlucky.
         let scale = CGFloat(metal.width) > 0
             ? (window.backingScaleFactor) : 1
+        let margin = 5
+        func solidlyCovered(_ px: Int, _ py: Int) -> Bool {
+            atomAt(px, py)
+                && atomAt(px - margin, py) && atomAt(px + margin, py)
+                && atomAt(px, py - margin) && atomAt(px, py + margin)
+        }
         var target = CGPoint(x: metal.midX, y: metal.midY)
+        var targetPixel = (0, 0)
         var found = false
-        search: for radius in stride(from: 0.0, through: 240.0, by: 24.0) {
-            for degrees in stride(from: 0.0, to: 360.0, by: 30.0) {
+        search: for radius in stride(from: 0.0, through: 240.0, by: 12.0) {
+            for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
                 let a = degrees * Double.pi / 180
                 let p = CGPoint(x: metal.midX + CGFloat(cos(a)) * radius,
                                 y: metal.midY + CGFloat(sin(a)) * radius)
                 let inView = CGPoint(x: p.x - metal.minX, y: p.y - metal.minY)
-                if atomAt(Int(inView.x * scale), Int(inView.y * scale)) {
+                let px = Int(inView.x * scale), py = Int(inView.y * scale)
+                if solidlyCovered(px, py) {
                     target = p
+                    targetPixel = (px, py)
                     found = true
                     break search
                 }
@@ -706,14 +732,53 @@ extension InteractionTest {
                     + "middle of the viewport, so there was nothing to point "
                     + "at. This says nothing about hover.")
         }
+        // The SAME question, one line later. A different answer means the
+        // read races the frame rather than the figure having moved.
+        let immediately = solidlyCovered(targetPixel.0, targetPixel.1)
+        let before = figureCentre()
         warp(to: CGPoint(x: target.x, y: height - target.y), in: window)
         await settle(1.2)
         if haloPreview == nil {
+            let aimed = CGPoint(x: (target.x - metal.minX) * scale,
+                                y: (target.y - metal.minY) * scale)
+            let got = pointerLastPixel
+                .map { "(\($0.0), \($0.1))" } ?? "nothing"
+            // **ASK THE SAME QUESTION AGAIN, NOW.** The aim was confirmed
+            // 1.2 s earlier, so "the id buffer says nothing is there" has
+            // two readings: the buffer changed in between, or the two call
+            // sites disagree about the same buffer.
+            // Asked again now, at the pixel the cursor actually reached.
+            let stillThere = pointerLastPixel
+                .map { atomAt($0.0, $0.1) ? "yes" : "no" } ?? "unknown"
+            // **AND HOW BIG THE BUFFER IS.** A pick outside the texture is
+            // clamped to nothing and returns nil, which looks identical to
+            // an empty pixel from outside, and is the defect a point-vs-pixel
+            // mix-up produces.
+            let buffer: String = {
+                guard let s = idBufferSize() else { return "absent" }
+                return "\(s.0)x\(s.1)"
+            }()
+            func describe(_ c: (x: Double, y: Double, count: Int)?)
+                -> String {
+                guard let c else { return "no atom pixels" }
+                return "\(c.count) atom pixels centred on "
+                    + "(\(Int(c.x)), \(Int(c.y)))"
+            }
+            let pixels = describe(figureCentre())
+            let wasPixels = describe(before)
             faults.append("pointing at the middle of the figure previewed "
                 + "nothing (the dwell fired \(pointerRests) times and found "
                 + "an atom \(pointerFoundAtoms) times; the halo shows "
                 + "\(haloAtoms) atoms, which is the selection, not the "
-                + "pointer)")
+                + "pointer. Aimed at drawable pixel "
+                + "(\(Int(aimed.x)), \(Int(aimed.y))), which the frame says "
+                + "has an atom on it; the dwell was given \(got); "
+                + "the handler said \(pointerWhyNot ?? "nothing"); "
+                + "asked again now, that pixel has an atom: \(stillThere); "
+                + "the id buffer is \(buffer) and holds \(pixels), "
+                + "against \(wasPixels) when the target was chosen; "
+                + "the aim was still covered a line after the search: "
+                + "\(immediately ? "yes" : "no"))")
         }
         moveCursor(to: parked)
         return Result(
@@ -768,6 +833,23 @@ extension InteractionTest {
     /// outside and need different fixes.
     @MainActor static var pointerRests = 0
     @MainActor static var pointerFoundAtoms = 0
+
+    /// **THE PIXEL THE DWELL WAS ACTUALLY GIVEN.**
+    ///
+    /// Added 2026-11-27, because "the dwell fired and found no atom" has two
+    /// causes that need opposite fixes: the pointer reached a pixel the
+    /// figure does not cover, or it reached the right pixel and the pick is
+    /// wrong. The harness aims at a pixel it has already confirmed has an
+    /// atom on it, so printing both coordinates says which happened in one
+    /// line instead of a second instrumented build.
+    @MainActor static var pointerLastPixel: (Int, Int)?
+
+    /// Which clause of the hover guard refused, in words. Temporary
+    /// instrumentation for the 2026-11-27 hover failure.
+    @MainActor static var pointerWhyNot: String?
+
+    /// The ID texture's own dimensions, supplied by the app.
+    @MainActor static var idBufferSize: () -> (Int, Int)? = { nil }
 }
 
 extension InteractionTest {

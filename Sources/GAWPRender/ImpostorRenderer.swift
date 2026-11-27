@@ -195,6 +195,17 @@ public final class ImpostorRenderer {
     /// it exists so a lasso and a click cannot consult different pictures.
     var liveIDPickTexture: MTLTexture? { liveIDTexture }
 
+    /// **HOW BIG THE PICK BUFFER IS**, for the interaction harness.
+    ///
+    /// A pick outside the texture clamps to an empty region and returns nil,
+    /// which from outside is indistinguishable from pointing at the
+    /// background — so the harness prints the buffer's own size next to the
+    /// coordinate it asked about.
+    public var liveIDBufferSize: (width: Int, height: Int)? {
+        guard let t = liveIDTexture else { return nil }
+        return (t.width, t.height)
+    }
+
     /// **PICK FROM THE FRAME ON SCREEN**, without drawing another one.
     ///
     /// Reads back only the neighbourhood of the click — `tolerance` pixels
