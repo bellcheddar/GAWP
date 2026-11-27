@@ -84,8 +84,8 @@ struct AccessionTests {
     /// so this classifier has to hand the path case back rather than claim it.
     @Test("a path is refused as a path")
     func paths() {
-        #expect(problem("/Users/dellboy/1ubq.cif") == .looksLikeAPath,
-                "a path gave \(String(describing: problem("/Users/dellboy/1ubq.cif")))")
+        #expect(problem("/Users/someone/1ubq.cif") == .looksLikeAPath,
+                "a path gave \(String(describing: problem("/Users/someone/1ubq.cif")))")
         #expect(problem("1ubq.cif") == .looksLikeAPath,
                 "a bare filename gave \(String(describing: problem("1ubq.cif")))")
     }

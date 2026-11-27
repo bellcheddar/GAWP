@@ -240,7 +240,7 @@ struct LoadPrefixRules {
     /// common statement, and completing it against RCSB would be nonsense.
     @Test("a path is not completed")
     func pathsAreLeftAlone() {
-        #expect(Self.loadPrefix("load /Users/dellboy/x.cif") == nil, "a path was completed")
+        #expect(Self.loadPrefix("load /Users/someone/x.cif") == nil, "a path was completed")
         #expect(Self.loadPrefix("load \"1ubq.cif\"") == nil, "a quoted name was completed")
     }
 }

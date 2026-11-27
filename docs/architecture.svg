@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1208 470" style="background:#E9EAE5" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="gawp-title gawp-desc">
+<title id="gawp-title">GAWP architecture schematic</title>
+<desc id="gawp-desc">Described in the text below the figure.</desc>
+<style>
+.b{fill:#F7F7F4;stroke:#C9CBC3;stroke-width:1.5}
+.t{fill:#15171A;font:600 13px Inter, Helvetica, Arial, sans-serif}
+.s{fill:#61655F;font:10px ui-monospace, SFMono-Regular, Menlo, monospace}
+.n{fill:#15171A;font:11px ui-monospace, SFMono-Regular, Menlo, monospace}
+.head{fill:#61655F;font:600 10px Inter, Helvetica, Arial, sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.lay-box{fill:none;stroke:#C9CBC3;stroke-width:1.5;stroke-dasharray:3 3}
+.lay{fill:#61655F;font:11px Inter, Helvetica, Arial, sans-serif}
+.arrow{stroke:#C9CBC3;stroke-width:1.5;fill:none}
+.script{fill:#F6E3D3;stroke:#A64708;stroke-width:1.5}
+.script-t{fill:#A64708;font:600 11px Inter, Helvetica, Arial, sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.script-n{fill:#15171A;font:11px ui-monospace, SFMono-Regular, Menlo, monospace}
+.script-arrow{stroke:#A64708;stroke-width:1.5;fill:none}
+.fm{fill:#F7F7F4;stroke:#615CED;stroke-width:1.5;stroke-dasharray:4 3}
+.fm-t{fill:#615CED;font:600 12px Inter, Helvetica, Arial, sans-serif}
+.fm-s{fill:#61655F;font:10px Inter, Helvetica, Arial, sans-serif}
+.fm-arrow{stroke:#615CED;stroke-width:1.5;fill:none}
+</style>
+<marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7Z" fill="#C9CBC3"/></marker>
+<marker id="tip-s" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7Z" fill="#A64708"/></marker>
+<marker id="tip-fm" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7Z" fill="#615CED"/></marker>
+
+<text class="head" x="12" y="30">What you type</text>
+<rect class="b" x="12" y="46" width="150" height="62" rx="2"/>
+<text class="t" x="24" y="68">A sentence</text>
+<text class="s" x="24" y="86">show the protein</text>
+<text class="s" x="24" y="99">as cartoon</text>
+
+<rect class="b" x="12" y="122" width="150" height="62" rx="2"/>
+<text class="t" x="24" y="144">A click or a drag</text>
+<text class="s" x="24" y="162">writes the same</text>
+<text class="s" x="24" y="175">sentence</text>
+
+<rect class="fm" x="12" y="198" width="150" height="76" rx="2"/>
+<text class="fm-t" x="24" y="220">Anything else</text>
+<text class="fm-s" x="24" y="238">Apple's on-device</text>
+<text class="fm-s" x="24" y="252">Foundation model</text>
+<text class="fm-s" x="24" y="266">proposes a sentence</text>
+<path class="fm-arrow" d="M162,236 L196,236 L196,150 L226,150" marker-end="url(#tip-fm)"/>
+<text class="fm-s" x="172" y="300">offered, never applied:</text>
+<text class="fm-s" x="172" y="314">the parser checks it</text>
+<text class="fm-s" x="172" y="328">and you accept it</text>
+
+<path class="arrow" d="M162,77 L226,77 L226,112" marker-end="url(#tip)"/>
+<path class="arrow" d="M162,153 L226,153" marker-end="url(#tip)"/>
+
+<text class="head" x="232" y="30">The language</text>
+<rect class="b" x="232" y="46" width="206" height="150" rx="2"/>
+<text class="t" x="244" y="68">Parser</text>
+<text class="s" x="244" y="85">GAWPGrammar</text>
+<text class="n" x="244" y="110">26 verbs</text>
+<text class="n" x="244" y="128">closed vocabulary</text>
+<text class="n" x="244" y="146">one statement a line</text>
+<text class="n" x="244" y="164">no model needed</text>
+<text class="n" x="244" y="182">607 transitions</text>
+<rect class="lay-box" x="232" y="208" width="206" height="48" rx="2"/>
+<text class="lay" x="244" y="227">Every terminal is an English</text>
+<text class="lay" x="244" y="242">word. It parses like code.</text>
+
+<path class="arrow" d="M438,121 L470,121" marker-end="url(#tip)"/>
+
+<text class="script-t" x="476" y="30">The script is the state</text>
+<rect class="script" x="476" y="46" width="214" height="150" rx="2"/>
+<text class="script-n" x="488" y="68">load 1atp</text>
+<text class="script-n" x="488" y="86">show the protein as cartoon</text>
+<text class="script-n" x="488" y="104">colour the protein by chain</text>
+<text class="script-n" x="488" y="122">count the waters</text>
+<text class="script-n" x="488" y="140">mutate residue 45 to alanine</text>
+<text class="script-n" x="488" y="158">zoom the view to 32 angstroms</text>
+<text class="script-n" x="488" y="176">export at 1200x900</text>
+<rect class="lay-box" x="476" y="208" width="214" height="48" rx="2"/>
+<text class="lay" x="488" y="227">Nothing changes without a</text>
+<text class="lay" x="488" y="242">line. Undo removes one.</text>
+
+<path class="script-arrow" d="M690,96 L722,96" marker-end="url(#tip-s)"/>
+<path class="script-arrow" d="M690,146 L722,146" marker-end="url(#tip-s)"/>
+
+<text class="head" x="728" y="30">What it reads</text>
+<rect class="b" x="728" y="46" width="200" height="96" rx="2"/>
+<text class="t" x="740" y="68">Structures</text>
+<text class="s" x="740" y="85">GAWPData</text>
+<text class="n" x="740" y="106">mmCIF, BinaryCIF, PDB</text>
+<text class="n" x="740" y="124">maps, trajectories</text>
+<text class="n" x="740" y="138">selection engine</text>
+
+<rect class="b" x="728" y="156" width="200" height="100" rx="2"/>
+<text class="t" x="740" y="178">Sources</text>
+<text class="s" x="740" y="195">audited egress ledger</text>
+<text class="n" x="740" y="216">the PDB (RCSB)</text>
+<text class="n" x="740" y="234">AlphaFold DB</text>
+<text class="n" x="740" y="250">your own files</text>
+
+<path class="arrow" d="M928,96 L962,96 L962,121 L994,121" marker-end="url(#tip)"/>
+<path class="arrow" d="M928,200 L962,200 L962,150 L994,150" marker-end="url(#tip)"/>
+
+<text class="head" x="1000" y="30">What you see</text>
+<rect class="b" x="1000" y="46" width="196" height="96" rx="2"/>
+<text class="t" x="1012" y="68">Renderer</text>
+<text class="s" x="1012" y="85">GAWPRender, Metal</text>
+<text class="n" x="1012" y="106">2.86 ms at 2M atoms</text>
+<text class="n" x="1012" y="124">ray traced on demand</text>
+<text class="n" x="1012" y="138">surfaces, maps, cartoons</text>
+
+<rect class="b" x="1000" y="156" width="196" height="100" rx="2"/>
+<text class="t" x="1012" y="178">Figures</text>
+<text class="s" x="1012" y="195">GAWPStyle</text>
+<text class="n" x="1012" y="216">journal presets, 300 dpi</text>
+<text class="n" x="1012" y="234">vector where it can be</text>
+<text class="n" x="1012" y="250">the script goes in the file</text>
+
+<path class="script-arrow" d="M1098,256 L1098,290 L583,290 L583,268" marker-end="url(#tip-s)"/>
+<text class="lay" x="660" y="308">A figure carries the script that made it, so it regenerates a year later.</text>
+
+<text class="head" x="12" y="362">Also in the box</text>
+<rect class="lay-box" x="12" y="376" width="1184" height="78" rx="2"/>
+<text class="t" x="28" y="400">gawp-cli</text>
+<text class="lay" x="28" y="418">The same language with no</text>
+<text class="lay" x="28" y="433">window, for a pipeline.</text>
+<text class="t" x="330" y="400">Measured, not asserted</text>
+<text class="lay" x="330" y="418">2,065 tests and 155 checks</text>
+<text class="lay" x="330" y="433">that run the binary itself.</text>
+<text class="t" x="640" y="400">No network in the app</text>
+<text class="lay" x="640" y="418">Sandboxed: it opens only the</text>
+<text class="lay" x="640" y="433">files you point it at.</text>
+<text class="t" x="940" y="400">Specs with decision logs</text>
+<text class="lay" x="940" y="418">Eight of them, each recording</text>
+<text class="lay" x="940" y="433">what was decided and why.</text>
+</svg>

@@ -1,0 +1,322 @@
+<h1>🧬 GAWP</h1>
+<blockquote>
+<p><strong>A molecular viewer you drive in plain English. PyMOL and ChimeraX, without the command language.</strong></p>
+</blockquote>
+<p><img alt="swift" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&amp;logoColor=white"> <img alt="platform" src="https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&amp;logoColor=white"> <img alt="metal" src="https://img.shields.io/badge/renderer-Metal-1C244B"> <img alt="language" src="https://img.shields.io/badge/26%20verbs-plain%20English-467FF7"> <img alt="model" src="https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&amp;logoColor=white"> <img alt="network" src="https://img.shields.io/badge/app-no%20network%20entitlement-00897B"> <img alt="tests" src="https://img.shields.io/badge/tests-2%2C065%20green-00897B"> <img alt="mmcif" src="https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60"> <img alt="maps" src="https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60"> <img alt="sources" src="https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B"> <img alt="export" src="https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7"> <img alt="licence" src="https://img.shields.io/badge/licence-code%20reusable-6A6F68"> <img alt="author" src="https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B"></p>
+<table class="emd-info-table">
+<tr>
+<td>🌐 <b>Website</b></td><td><a href="https://marcdeller.com" target="_blank" rel="noopener noreferrer">marcdeller.com</a></td>
+<td>✉️ <b>Contact</b></td><td><a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></td>
+<td>🐙 <b>GitHub</b></td><td><a href="https://github.com/bellcheddar/GAWP" target="_blank" rel="noopener noreferrer">bellcheddar/GAWP</a></td>
+</tr>
+</table>
+
+<hr>
+<p><strong>Graphical Atomic Workbench for Proteins</strong></p>
+<p>Why it matters: every molecular viewer in use today asks you to learn its own
+command language, and the one you learn first is the one you stay with, because
+nobody wants to relearn <code>hide everything, not polymer</code> in a second dialect.
+GAWP's commands are English sentences: you type what you want to see, the
+sentence is written into a script, and that script IS the figure, so the
+picture in your paper can be regenerated from the file a year later by somebody
+who has never used the program. It is useful for: making publication figures
+you can reproduce and diff, pulling a ligand and its pocket out of a structure
+to send to a chemist, asking a structure the twenty small questions a day that
+usually mean a web search, and reading somebody else's figure by reading its
+script.</p>
+<pre><code>show the protein as cartoon
+colour the protein by chain
+show the waters near the ligand as spheres
+how many residues are in chain A
+mutate residue 45 of chain A to alanine
+export at 1200x900 as pdf
+</code></pre>
+<p>That is not a macro language wrapped around a viewer. It is the whole
+interface: the menus type those sentences, clicking a residue types one, and
+dragging the camera types one.</p>
+<hr>
+<h2>🔧 How it fits together</h2>
+<p><img src="https://raw.githubusercontent.com/bellcheddar/GAWP/main/docs/architecture.svg" alt="GAWP's architecture: what you type, the parser, the script that holds the state, what it reads, and what you see." width="100%"></p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Stage</th>
+<th>What happens</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Stage"><strong>You type a sentence</strong></td>
+<td data-label="What happens">Or click, or drag: all three produce the same sentence</td>
+<td data-label="Where">the app</td>
+</tr>
+<tr>
+<td data-label="Stage"><strong>The parser reads it</strong></td>
+<td data-label="What happens">26 verbs, a closed vocabulary, no model involved</td>
+<td data-label="Where"><code>GAWPGrammar</code></td>
+</tr>
+<tr>
+<td data-label="Stage"><strong>The script holds the state</strong></td>
+<td data-label="What happens">One statement a line, nothing changes without one</td>
+<td data-label="Where"><code>GAWPStyle</code></td>
+</tr>
+<tr>
+<td data-label="Stage"><strong>The data is read</strong></td>
+<td data-label="What happens">mmCIF, BinaryCIF, PDB, maps, trajectories</td>
+<td data-label="Where"><code>GAWPData</code></td>
+</tr>
+<tr>
+<td data-label="Stage"><strong>The figure is drawn</strong></td>
+<td data-label="What happens">Metal: impostors, surfaces, path tracing on demand</td>
+<td data-label="Where"><code>GAWPRender</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>And when a sentence is not one GAWP knows</strong>, it goes to Apple's on-device
+Foundation model, which proposes a sentence in the grammar. The proposal is
+checked by the real parser and <strong>offered, never applied</strong>: a model that guesses
+a noun you did not say is the one failure this design exists to prevent.
+Nothing is sent anywhere, because the model runs on your Mac.</p>
+<hr>
+<h2>✨ What it does</h2>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label=""><strong>Open a structure</strong></td>
+<td data-label="">From the PDB, from AlphaFold DB, or a local file. Drop it on the window, press ⌘O, or type <code>load 1ubq</code></td>
+</tr>
+<tr>
+<td data-label=""><strong>Say what you want to see</strong></td>
+<td data-label=""><code>show the ligand as sticks</code>, <code>colour the protein by B-factor</code>, <code>hide water</code>, <code>show only the binding site</code></td>
+</tr>
+<tr>
+<td data-label=""><strong>Select by meaning</strong></td>
+<td data-label=""><code>the hydrophobic residues</code>, <code>residues in contact with the ATP</code>, <code>the cofactor</code>, <code>the disulfides</code>, <code>waters within 4 Å of chain B</code></td>
+</tr>
+<tr>
+<td data-label=""><strong>Ask questions</strong></td>
+<td data-label=""><code>how many waters are near the ligand</code>, <code>measure the distance between the ATP and Lys72</code></td>
+</tr>
+<tr>
+<td data-label=""><strong>Click a residue</strong></td>
+<td data-label="">Its atoms appear; click again and they go. ⌘-click for several</td>
+</tr>
+<tr>
+<td data-label=""><strong>Mutate</strong></td>
+<td data-label=""><code>mutate residue 45 of chain A to alanine</code>, built at measured geometry</td>
+</tr>
+<tr>
+<td data-label=""><strong>Write coordinates out</strong></td>
+<td data-label=""><code>export the ligand as pdb</code> (or <code>cif</code>), to send to somebody</td>
+</tr>
+<tr>
+<td data-label=""><strong>Export a figure</strong></td>
+<td data-label="">At a journal's preset: 300 dpi, vector where it can be, with the script inside the file</td>
+</tr>
+<tr>
+<td data-label=""><strong>Save the session</strong></td>
+<td data-label="">⌘S writes the script. Opening it brings the session back</td>
+</tr>
+<tr>
+<td data-label=""><strong>Undo</strong></td>
+<td data-label="">⌘Z removes the last line and replays the rest, which is exactly what undo means here</td>
+</tr>
+</tbody>
+</table></div>
+<hr>
+<h2>🚀 Running it</h2>
+<p>Requires macOS 26 or later, Swift 6 and the full Xcode toolchain (swift-testing
+macros need it; <code>scripts/ci.sh</code> sets <code>DEVELOPER_DIR</code> rather than changing
+system state).</p>
+<pre><code class="language-bash">scripts/bundle.sh                 # build/GAWP.app, signed, sandboxed
+open build/GAWP.app
+</code></pre>
+<p>Four ways in: <strong>drop</strong> a structure on the viewport, <strong>⌘O</strong>, double-click a
+<code>.cif</code>, <code>.mmcif</code> or <code>.bcif</code> in the Finder, or type <code>load 1ubq</code>. Reference
+structures ship inside the bundle, so it works with the network off.</p>
+<p>Drag orbits, ⇧-drag pans, the wheel or a pinch zooms. A click opens the residue
+under it. ⌘E exports at the journal preset's pixel width rather than the
+screen's, because a screen is about 110 dpi and a journal wants 300.</p>
+<h3>Without a window</h3>
+<pre><code class="language-bash">swift build -c release
+
+.build/release/gawp-cli canon &quot;h wat &gt;5 of lig&quot;
+#   → hide water more than 5 Å from the ligand
+
+.build/release/gawp-cli count 1atp.cif &quot;the waters near the ligand&quot;
+#   → 8 waters in 2 chains (8 atoms)
+
+.build/release/gawp-cli write 1atp.cif &quot;the ligand&quot; ligand.pdb
+#   → wrote ligand.pdb — 31 atom(s) of 3070, pdb
+
+.build/release/gawp-cli mutate 1crn.cif 22 A tryptophan
+#   → PRO22 of chain A → TRP · chi -65°, 94° (the commonest rotamer)
+
+.build/release/gawp-cli run figure3.gawp --export nature-single
+#   → 89 mm · 300 dpi · 1051 px, white figure ground, hybrid vector/raster,
+#     legible-type check, provenance regenerable
+
+.build/release/gawp-cli fetch rcsb 1ubq            # through the audited path
+.build/release/gawp-cli fetch rcsb 4hhb --air-gap  # refused, and logged
+</code></pre>
+<pre><code class="language-bash">.build/release/gawp-cli run figure.gawp --export nature-single \
+    --out check.png --simulate deuteranopia
+#   → the figure as a red-green colour-blind reader sees it. About 8% of men
+#     have red-green CVD. The file is a CHECK, not the figure, and says so.
+</code></pre>
+<h3>🎨 Style sheets</h3>
+<p>A named, versioned look, so every panel in a paper matches:</p>
+<pre><code class="language-json">{ &quot;id&quot;: &quot;elora.house&quot;, &quot;name&quot;: &quot;Elora&quot;, &quot;version&quot;: &quot;1.0&quot;,
+  &quot;publisher&quot;: &quot;Elora Therapeutics&quot;,
+  &quot;statements&quot;: [&quot;show the protein as cartoon&quot;,
+                 &quot;colour the protein by chain&quot;] }
+</code></pre>
+<p>Put it in <code>styles/</code>, then write <code>use the Elora style</code>. The sheet's statements
+are printed as they are applied, and its name and version go into the figure's
+provenance: two panels made six months apart under one name are not necessarily
+the same look.</p>
+<p>Four sheets ship with GAWP, one per stylisation stage, because a stage with one
+style on it is an effect and four is an idiom:</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th></th>
+<th><code>use the … style</code></th>
+<th>the stage under it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label=""><strong>Ink</strong></td>
+<td data-label="use the … style">the pen</td>
+<td data-label="the stage under it">lightness as line density (<code>with hatching</code>)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Press</strong></td>
+<td data-label="use the … style">the press</td>
+<td data-label="the stage under it">lightness as dot area (<code>with halftone</code>)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Cut</strong></td>
+<td data-label="use the … style">paper</td>
+<td data-label="the stage under it">lightness in bands (<code>with flat colour</code>)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Wash</strong></td>
+<td data-label="use the … style">water</td>
+<td data-label="the stage under it">lightness softened (<code>with a wash</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>All four re-express one quantity and <strong>none of them touches colour</strong>, so a
+figure coloured by chain is still coloured by chain under any of them and its
+legend still means what it says. A sheet may use <code>show</code>, <code>colour</code> and <code>label</code>
+only: it changes how a figure looks and never what it shows, because a house
+style that quietly hid waters would remove content from every figure in a paper
+while looking like a choice about appearance.</p>
+<hr>
+<h2>📐 The three ideas that shape everything else</h2>
+<p><strong>1. The language is English that parses like code.</strong> Every terminal is an
+English word, so <code>show the protein as cartoon in light grey, 60% transparent</code>
+is both what a user types and what the parser consumes. There is no separate
+script syntax to learn, and a figure is a text file that diffs in git.</p>
+<p><strong>2. The model proposes and the grammar disposes.</strong> Canonical English parses
+with no model at all. Anything else goes to the on-device Foundation model,
+whose answer is checked by the real parser and offered for you to accept, so
+the model chooses <em>what</em> and the grammar guarantees <em>that it is valid</em>. A vague
+term like "the cofactor" is resolved against a published list and <strong>frozen</strong>
+into the script with a stamp, never recalled from model weights.</p>
+<p><strong>3. Nothing changes without a script line.</strong> Every gesture, every panel, every
+menu item compiles to a statement you can read, edit and re-run. There is no
+invisible state, which is what makes a figure reproducible a year later, and
+what makes undo exactly "remove the last line and replay the rest".</p>
+<hr>
+<h2>📋 Layout</h2>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Path</th>
+<th>What is in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Path"><code>Sources/GAWPGrammar</code></td>
+<td data-label="What is in it">Lexer, parser, canonicaliser, freeze machinery, decoding automaton</td>
+</tr>
+<tr>
+<td data-label="Path"><code>Sources/GAWPData</code></td>
+<td data-label="What is in it">mmCIF/BinaryCIF reader, selection engine, mutation, connectors, egress ledger</td>
+</tr>
+<tr>
+<td data-label="Path"><code>Sources/GAWPRender</code></td>
+<td data-label="What is in it">Analytic impostors, sparse SDF, progressive accumulation, path tracer</td>
+</tr>
+<tr>
+<td data-label="Path"><code>Sources/GAWPStyle</code></td>
+<td data-label="What is in it">Materials, export, annotation ribbon, provenance, planner</td>
+</tr>
+<tr>
+<td data-label="Path"><code>Sources/GAWPApp</code></td>
+<td data-label="What is in it">The macOS app: viewport, command layer, sequence panel, script margin</td>
+</tr>
+<tr>
+<td data-label="Path"><code>Sources/GAWPMigrate</code></td>
+<td data-label="What is in it"><code>.pml</code> reader, for coming from PyMOL</td>
+</tr>
+<tr>
+<td data-label="Path"><code>Sources/gawp-cli</code></td>
+<td data-label="What is in it">Headless driver for all of the above</td>
+</tr>
+<tr>
+<td data-label="Path"><code>fixtures/</code></td>
+<td data-label="What is in it">Committed structures and scripts: tests never touch the network</td>
+</tr>
+</tbody>
+</table></div>
+<p>The specs are the source of truth and each carries its own decision log:
+<code>GRAMMAR.md</code>, <code>RENDERER.md</code>, <code>STYLE.md</code>, <code>ANNOTATION.md</code>, <code>DATASOURCES.md</code>,
+<code>SYMMETRY_MAPS.md</code>, <code>INTERFACE.md</code>. <code>BUILD.md</code> governs the build;
+<code>BENCHMARKS.md</code> records every measurement, including the ones that went wrong.</p>
+<hr>
+<h2>🧪 Two things worth knowing before changing anything</h2>
+<p><strong>Tests never touch the network.</strong> Fixtures are committed, and connector tests
+run against recorded responses whose request-to-file mapping is derived from
+the manifests, so a manifest that changed stops resolving instead of passing
+against a stale table. The one live path, <code>gawp-cli fetch</code>, is a command, not a
+test.</p>
+<p><strong>Nothing leaves the machine without the ledger seeing it.</strong> Egress is
+classified (<code>local</code>, <code>accession</code>, <code>metadata</code>, <code>sequence</code>, <code>coordinates</code>),
+standing consent for sequence or coordinates is dropped at construction rather
+than trusted, and the User-Agent is fixed with no setter: your name, your
+address and your file names never appear in an outbound request. A cache hit
+logs <code>local</code> at 0 bytes; air-gap mode logs <code>blockedByAirGap</code> and exits
+non-zero. The app itself is sandboxed with no network entitlement at all.</p>
+<pre><code class="language-bash">scripts/ci.sh                 # build, the whole suite, the acceptance checks
+GAWP_SKIP_PERF=1 swift test   # skips the GPU timing tests, which need the GPU
+</code></pre>
+<hr>
+<h2>👤 Author</h2>
+<p><strong>Marc C. Deller, D.Phil.</strong><br>
+Structural biologist &amp; drug discovery scientist  </p>
+<table class="emd-info-table">
+<tr>
+<td>🌐</td><td><a href="https://marcdeller.com" target="_blank" rel="noopener noreferrer">marcdeller.com</a></td>
+<td>✉️</td><td><a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a></td>
+<td>🐙</td><td><a href="https://github.com/bellcheddar/GAWP" target="_blank" rel="noopener noreferrer">github.com/bellcheddar/GAWP</a></td>
+</tr>
+</table>
+
+<table class="emd-info-table">
+<tr>
+<td>🧪</td><td><a href="https://structural-biology.com" target="_blank" rel="noopener noreferrer">structural-biology.com</a></td>
+<td>🚀</td><td><a href="https://mdeller.com" target="_blank" rel="noopener noreferrer">mdeller.com</a></td>
+</tr>
+</table>
