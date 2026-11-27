@@ -134,6 +134,7 @@ struct Parser {
         rewriteStyleFirst()
         rewriteSaveAnImage()
         dropTheSourceAfterAnAccession()
+        try rewriteCameraLeniency()
         rewriteFamiliarSpellings()
         if first.lower == "reset", peek(1)?.lower == "the",
            ["view", "camera"].contains(peek(2)?.lower ?? "") {
@@ -1411,6 +1412,141 @@ extension Parser {
             // is `between A and B`; only `from A to B` takes `to`. The
             // verbless form needed nothing but its verb.
             k += 1
+        }
+    }
+}
+
+extension Parser {
+
+    /// **THE CAMERA, SAID THE WAY PEOPLE SAY IT.** Fable's E.3 #9, fourteen
+    /// corpus sentences and the largest single package in its plan. Every
+    /// one of these was refused:
+    ///
+    ///     turn 90 degrees about y     → turn the view 90 degrees about y
+    ///     turn y 90                   → turn the view 90 degrees about y
+    ///     turn the view by 30 degrees → turn the view 30 degrees about y
+    ///     centre on the ligand        → look at the ligand
+    ///     zoom on the ligand          → look at the ligand
+    ///     view from the top           → look along the y axis
+    ///     look down the z axis        → look along the z axis
+    ///
+    /// `the view` is the camera's only object, so a sentence that leaves it
+    /// out is unambiguous — there is nothing else `turn` could be about.
+    /// That is what makes these safe to supply, where `make` was not.
+    ///
+    /// **`zoom in`, `zoom out` AND `pan left` ARE NOT HERE.** They need a
+    /// RELATIVE camera move — a step of some size — and GAWP's camera
+    /// sentences are absolute: `zoom the view to 19.8 angstroms`, `pan the
+    /// view to 1 2 3`. Inventing a step size would freeze a number nobody
+    /// chose into every script that used the word, so they stay refused and
+    /// the question goes to Marc. Fable flagged the same gap.
+    mutating func rewriteCameraLeniency() throws {
+        guard let first = cur else { return }
+        // **A RELATIVE MOVE IS REFUSED BY NAME**, before the synonym table
+        // can turn it into nonsense. `zoom` expands to `look at`, so `zoom
+        // in` parsed as `look at in`: a sentence about a thing called "in",
+        // rendered back unchanged so it looked accepted, selecting nothing.
+        // The message names the absolute form that works.
+        let relative: Set<String> = [
+            "in", "out", "closer", "further", "farther", "nearer", "back",
+            "left", "right", "up", "down",
+        ]
+        if ["zoom", "pan", "move", "shift", "translate"].contains(first.lower),
+           let n = peek(1), relative.contains(n.lower) {
+            let instead = ["zoom"].contains(first.lower)
+                ? "zoom the view to <N> angstroms"
+                : "pan the view to <x> <y> <z>"
+            throw GrammarError.relativeCameraMove(
+                "\(first.lower) \(n.lower)", instead: instead)
+        }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        func number(_ v: Double) -> Token {
+            let s = v == v.rounded() ? String(Int(v)) : String(v)
+            return Token(kind: .number, raw: s, lower: s, value: v, unit: nil)
+        }
+        let axes: Set<String> = ["x", "y", "z"]
+
+        // `look down the z axis` is `look along` it. PyMOL's own phrasing.
+        if first.lower == "look", peek(1)?.lower == "down" {
+            t[i + 1] = word("along")
+            return
+        }
+
+        // `view from the top|bottom|front|back|left|right` — ChimeraX's
+        // `view` with a named direction. The axis each one looks down is
+        // stated here rather than guessed: the top looks down y, the front
+        // down z, the side down x, which is the convention every viewer
+        // uses and which `look along` already implements.
+        if first.lower == "view", peek(1)?.lower == "from" {
+            var at = i + 2
+            if at < t.count, t[at].lower == "the" { at += 1 }
+            guard at < t.count, at + 1 >= t.count else { return }
+            let axis: String?
+            switch t[at].lower {
+            case "top", "above", "bottom", "below": axis = "y"
+            case "front", "behind", "back", "rear": axis = "z"
+            case "left", "right", "side": axis = "x"
+            default: axis = nil
+            }
+            guard let a = axis else { return }
+            t.replaceSubrange(i..<t.count,
+                              with: [word("look"), word("along"), word("the"),
+                                     word(a), word("axis")])
+            return
+        }
+
+        // `centre on X`, `zoom on X`, `focus on X` — the preposition after a
+        // framing verb. `look at on the ligand` is what it produced, and it
+        // parsed, which is worse than failing.
+        if ["centre", "center", "zoom", "focus", "orient", "look"]
+            .contains(first.lower) {
+            let onAt = first.lower == "look" ? i + 2 : i + 1
+            if onAt < t.count, ["on", "onto", "in", "upon", "at"]
+                .contains(t[onAt].lower),
+               // `look at` already has its preposition; `zoom in` is a
+               // relative move and not a framing at all.
+               !(first.lower == "look" && t[onAt].lower == "at"),
+               onAt + 1 < t.count {
+                t.remove(at: onAt)
+            }
+        }
+
+        // From here on, only the camera verbs with a missing `the view`.
+        guard ["turn", "rotate", "pan", "zoom", "spin"].contains(first.lower),
+              i + 1 < t.count else { return }
+        // Already says it.
+        if t[i + 1].lower == "the", i + 2 < t.count,
+           t[i + 2].lower == "view" {
+            // `turn the view by 30 degrees` — the preposition is noise.
+            if i + 3 < t.count, t[i + 3].lower == "by" { t.remove(at: i + 3) }
+            return
+        }
+        // `turn y 90` — axis then angle, which is PyMOL's `turn y, 90`.
+        if ["turn", "rotate"].contains(first.lower),
+           axes.contains(t[i + 1].lower), i + 2 < t.count,
+           t[i + 2].kind == .number, i + 3 >= t.count {
+            let axis = t[i + 1].lower
+            let angle = t[i + 2].value ?? 0
+            // **THE ANGLE CARRIES ITS UNIT IN THE TOKEN.** `90 degrees`
+            // lexes as ONE token with value 90 and unit "degrees", so
+            // splicing a separate `degrees` word gave *Expected end of
+            // statement, found "degrees"* — the rewrite producing a
+            // sentence the parser's own lexer would never have made.
+            let degrees = Token(kind: .number, raw: "\(Int(angle)) degrees",
+                                lower: "\(Int(angle)) degrees",
+                                value: angle, unit: "degrees")
+            t.replaceSubrange(i..<t.count,
+                              with: [word("turn"), word("the"), word("view"),
+                                     degrees, word("about"), word(axis)])
+            return
+        }
+        // `turn 90 degrees about y` — the object is the only thing missing.
+        if t[i + 1].kind == .number {
+            t.insert(contentsOf: [word("the"), word("view")], at: i + 1)
+            // And `by` before the angle, if they said it.
+            if i + 3 < t.count, t[i + 3].lower == "by" { t.remove(at: i + 3) }
         }
     }
 }

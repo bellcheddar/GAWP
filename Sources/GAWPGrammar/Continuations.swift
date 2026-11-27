@@ -85,6 +85,14 @@ public enum Continuations {
             switch e {
             case .unexpectedEnd:
                 return .viablePrefix
+            // **A RELATIVE CAMERA MOVE IS DEAD, NOT A PREFIX.** `zoom in`
+            // is not the start of a longer sentence that works: GAWP's
+            // camera sentences are absolute and no continuation rescues it.
+            // Saying `.dead` keeps the token out of the decoder's mask, so
+            // the fine-tuned model cannot emit a sentence the parser will
+            // refuse.
+            case .relativeCameraMove:
+                return .dead
             case .expected(_, let got):
                 // "end" is the sentinel the parser uses when it ran out of
                 // input — and it is spelled more than one way, which is itself
