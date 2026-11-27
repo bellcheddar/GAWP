@@ -798,7 +798,13 @@ public enum CommandLayer {
     public static func compile(_ utterance: String,
                                known: Set<String> = [],
                                translate: ((String) -> String?)? = nil,
-                               model: String? = nil) -> Echo {
+                               model: String? = nil,
+                               /// Where the camera is now, in angstroms from
+                               /// its target, when there is a camera. It is
+                               /// what `zoom in` is relative TO: see
+                               /// `relativeZoom`. Nil leaves the words
+                               /// refused, which is right for a file.
+                               cameraDistance: Double? = nil) -> Echo {
         let trimmed = utterance.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else {
             return Echo(utterance: utterance, lines: [],
@@ -823,6 +829,15 @@ public enum CommandLayer {
         // are canonical GAWP and go into the script as themselves, so the
         // figure is reproducible and a reader can see exactly what "only"
         // meant.
+        // **`zoom in` IS RESOLVED BEFORE IT IS PARSED.** See
+        // `relativeZoom`: the parser refuses the words by name, because a
+        // statement cannot say "a bit closer", and this is the one place
+        // that knows where the camera is.
+        if let absolute = Self.relativeZoom(trimmed, from: cameraDistance),
+           let st = try? Canon.parse(absolute) {
+            return Echo(utterance: utterance, lines: [st.render()],
+                        problem: nil, authoredWith: nil)
+        }
         if let expanded = Self.showOnly(trimmed), !expanded.isEmpty {
             let allResolve = expanded.allSatisfy { line in
                 guard let st = try? Canon.parse(line) else { return false }
@@ -1127,5 +1142,69 @@ extension CommandLayer {
         }
         guard !hideTarget.isEmpty else { return nil }
         return ["hide atoms not in \(hideTarget)", "show \(object)"]
+    }
+
+    /// **`zoom in` MEANS A FIFTH CLOSER, and the script still says where.**
+    ///
+    /// Marc's ruling of 2026-11-27, asked because the words were refused by
+    /// name and the refusal was the honest half of a gap: GAWP's camera
+    /// sentences are absolute so that a script reproduces its figure, and
+    /// `zoom in` has no size until somebody chooses one.
+    ///
+    /// So the word is resolved HERE, against the camera as it is now, into
+    /// the absolute sentence. `zoom in` at 40 Å writes `zoom the view to 32
+    /// angstroms` — the script carries the number, the figure reproduces,
+    /// and nothing relative is ever written to a file. It is the same
+    /// arrangement the scroll wheel has had since the wheel existed: a
+    /// relative gesture, an absolute line.
+    ///
+    /// **OUT IS THE EXACT INVERSE OF IN, NOT 20% THE OTHER WAY.** Marc
+    /// chose "a fifth closer, a fifth further". Taken literally, out would
+    /// be ×1.2, and in-then-out would leave you at 0.96 of where you
+    /// started: a figure that drifts every time somebody changes their mind.
+    /// ×1.25 is the inverse of ×0.8, so in and out cancel exactly. The
+    /// difference between 1.2 and 1.25 is invisible; a camera that does not
+    /// return is not.
+    ///
+    /// Returns nil when the sentence is not a relative zoom, so the ordinary
+    /// path runs — and nil when there is no camera to measure from, which is
+    /// what keeps a `.gawp` FILE containing `zoom in` refused. A file has no
+    /// "where the camera was".
+    static let zoomStep = 0.8
+
+    static func relativeZoom(_ text: String, from distance: Double?)
+        -> String? {
+        guard let distance, distance > 0 else { return nil }
+        let words = text.lowercased().split(separator: " ").map(String.init)
+        guard words.count == 2 else { return nil }
+        // `zoom`, and the verbs that mean the same thing with these words
+        // after them. `move in` is not here: `move` is a pan verb, and
+        // `pan left` has no agreed step — that question is still open.
+        guard ["zoom", "move", "get"].contains(words[0]) else { return nil }
+        let closer: Set<String> = ["in", "closer", "nearer"]
+        let further: Set<String> = ["out", "further", "farther", "back", "away"]
+        let factor: Double
+        if closer.contains(words[1]) {
+            factor = Self.zoomStep
+        } else if further.contains(words[1]) {
+            factor = 1 / Self.zoomStep
+        } else {
+            return nil
+        }
+        // `move in`/`get in` are not English for a zoom on their own; only
+        // `zoom` takes the bare direction words.
+        if words[0] != "zoom", !["closer", "nearer", "further", "farther",
+                                 "away", "back"].contains(words[1]) {
+            return nil
+        }
+        return "zoom the view to \(Self.angstroms(distance * factor)) angstroms"
+    }
+
+    /// One decimal place, and no trailing `.0` — the same shape the camera's
+    /// own sentences use, so a wheel notch and a typed `zoom in` write
+    /// numbers that look alike.
+    static func angstroms(_ v: Double) -> String {
+        let r = (v * 10).rounded() / 10
+        return r == r.rounded() ? String(Int(r)) : String(r)
     }
 }

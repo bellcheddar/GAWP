@@ -1504,8 +1504,15 @@ extension Parser {
     /// RELATIVE camera move — a step of some size — and GAWP's camera
     /// sentences are absolute: `zoom the view to 19.8 angstroms`, `pan the
     /// view to 1 2 3`. Inventing a step size would freeze a number nobody
-    /// chose into every script that used the word, so they stay refused and
-    /// the question goes to Marc. Fable flagged the same gap.
+    /// chose into every script that used the word, so the question went to
+    /// Marc. Fable flagged the same gap.
+    ///
+    /// **HE ANSWERED ON 2026-11-27: a fifth closer.** And the words are
+    /// still not here, because this is the parser — what reads a FILE, which
+    /// has no "where the camera was". `CommandLayer.relativeZoom` resolves
+    /// `zoom in` against the live camera and writes the absolute sentence,
+    /// so the command bar understands the word and the file format never
+    /// does. `pan left` has no agreed step and stays refused everywhere.
     mutating func rewriteCameraLeniency() throws {
         guard let first = cur else { return }
         // **A RELATIVE MOVE IS REFUSED BY NAME**, before the synonym table

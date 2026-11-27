@@ -57,7 +57,7 @@ func flagValue(_ name: String) -> String? {
 // The comment lives OUTSIDE the literal because that test parses this
 // array, and prose naming a flag inside it is read as an entry.
 let knownFlags: Set<String> = [
-    "--air-gap", "--all", "--ao", "--backbone", "--bounces",
+    "--air-gap", "--all", "--ao", "--as-typed", "--backbone", "--bounces",
     "--check", "--cli", "--denoise", "--dpi", "--dry-run",
     "--no-denoise", "--endpoint", "--export", "--grid", "--ground", "--help", "--lighting", "--simulate",
     "--material", "--model", "--offline", "--out", "--outliers", "--preset", "--print", "--report", "--resolution", "--sample", "--samples", "--sigma",
@@ -144,6 +144,9 @@ let commandFlags: [String: Set<String>] = [
     "fetch": ["--air-gap", "--endpoint", "--offline", "--out"],
     "plan": ["--model", "--offline"],
     "constrain": ["--print"],
+    // `parse --as-typed` asks what the COMMAND BAR would do with the
+    // sentence, not what the parser does. See the `parse` case.
+    "parse": ["--as-typed"],
     "corpus": ["--out"],
 ]
 
@@ -326,6 +329,31 @@ do {
         print(try Canon.statement(rest.joined(separator: " ")))
 
     case "parse":
+        // **`--as-typed` ASKS WHAT THE COMMAND BAR WOULD DO**, which is not
+        // always what the parser does.
+        //
+        // Two sentences are resolved by `CommandLayer` before the parser
+        // ever sees them, because neither can be ONE statement: `show only
+        // the ligand` is a hide and a show, and `zoom in` is relative to a
+        // camera a file does not have. `gawp-cli parse` refuses both, which
+        // is correct for a file and wrong as a measure of what GAWP
+        // understands — and `scripts/language-coverage.sh` was measuring
+        // exactly that, so the published coverage number UNDERSTATED the
+        // app by every sentence of those two shapes.
+        //
+        // The nominal camera is 40 Å: a relative zoom has to be relative to
+        // something, and the number does not matter to the question being
+        // asked, which is whether the sentence has a meaning at all.
+        if rest.first == "--as-typed" {
+            let said = rest.dropFirst().joined(separator: " ")
+            let echo = CommandLayer.compile(said, cameraDistance: 40)
+            if let p = echo.problem {
+                print("error: \(p)", to: &stdErr)
+                exit(1)
+            }
+            for line in echo.lines { print("render    \(line)") }
+            exit(0)
+        }
         let st = try Canon.parse(rest.joined(separator: " "))
         print("verb      \(st.verbPhrase ?? st.verb.canonical)")
         if let o = st.object {

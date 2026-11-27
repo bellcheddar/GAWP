@@ -21,6 +21,14 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
     /// unchanged and selected nothing. The message names the form that
     /// works, because somebody typing `zoom in` can be told what to type
     /// instead.
+    ///
+    /// **STILL THROWN, AND NO LONGER WHAT THE COMMAND BAR DOES.** Since
+    /// 2026-11-27 `zoom in` means a fifth closer, resolved against the live
+    /// camera by `CommandLayer.relativeZoom` and written into the script as
+    /// `zoom the view to <N> angstroms`. The parser is what reads a FILE, and
+    /// a file has no camera to be relative to, so this refusal is what a
+    /// relative line in a `.gawp` file gets — along with `pan left`, whose
+    /// step size nobody has chosen.
     case relativeCameraMove(String, instead: String)
     /// **A SENTENCE THAT MEANS TWO STATEMENTS.**
     ///

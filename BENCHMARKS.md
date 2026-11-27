@@ -16174,9 +16174,20 @@ plausible sentences fable wrote on 2026-11-26 by reading PyMOL's
 
 | | at fable's measurement | after 2026-11-27 |
 |---|---|---|
-| understood (the parser accepts it) | 36.5% "did what was meant" | **61.9%** |
-| dead (parses, selects nothing) | 21.4% | **16.1%** |
-| refused (reaches the model) | 42.1% | 22.0% |
+| understood (GAWP accepts it) | 36.5% "did what was meant" | **63.5%** |
+| dead (parses, selects nothing) | 21.4% | **15.8%** |
+| refused (reaches the model) | 42.1% | 20.7% |
+
+**THE FIRST VERSION OF THIS TABLE MEASURED THE WRONG BINARY, and it was
+mine.** It read 61.9 / 16.1 / 22.0, through `gawp-cli parse` — the PARSER,
+which is what reads a file. Two sentence shapes never reach the parser,
+because neither can be one statement: `show only the ligand` is a hide and a
+show, and `zoom in` is relative to a camera a file does not have. Both are
+resolved by `CommandLayer` before parsing, so both counted as "not
+understood" while the app understood them perfectly. `gawp-cli parse
+--as-typed` asks what the command bar would do, which is the question the
+harness was always claiming to answer, and the numbers above are measured
+through it.
 
 The two measures are not identical — fable judged "did what was meant" by
 inspection, this counts parse plus resolution — but the DEAD band is the same

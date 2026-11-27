@@ -846,6 +846,24 @@ final class FrameCounter {
     var composedAligned = 0
     /// Degrees the camera has been turned by `spin`.
     var degreesTurned = 0.0
+    /// **WHERE THE CAMERA IS, FOR THE COMMAND BAR TO BE RELATIVE TO.**
+    ///
+    /// `zoom in` means a fifth closer (Marc, 2026-11-27), and the sentence
+    /// written into the script is absolute — so the command bar has to know
+    /// the current distance. The bar lives in `ShellView` and the camera in
+    /// `CanvasWorkspace`, with no path between them.
+    ///
+    /// It rides here rather than through a SwiftUI binding on purpose: this
+    /// is written from the draw closure, sixty times a second during a drag,
+    /// and a `@State` write there would invalidate the view hierarchy on
+    /// every frame of every orbit. `FrameCounter` is already the channel the
+    /// renderer uses to tell the rest of the app what it just did.
+    ///
+    /// Nil until a frame has been drawn, which is what keeps `zoom in`
+    /// refused in a binary with no camera — `gawp-cli translate`, and a
+    /// `.gawp` file, where a relative step has nothing to be relative to.
+    var cameraDistance: Double?
+
     /// Frames produced by LIVE TIER C rather than by raster.
     ///
     /// Counted because "it is tracing now" is otherwise unfalsifiable from
@@ -1080,8 +1098,9 @@ struct ShellView: View {
             let effectsBefore = scene.scene.effects.count
             let cardsBefore = cards.count
             let mutationsBefore = scene.mutations
-            let probe = CommandLayer.compile(line,
-                                             known: Set(scene.scene.names.keys))
+            let probe = CommandLayer.compile(
+                line, known: Set(scene.scene.names.keys),
+                cameraDistance: FrameCounter.shared.cameraDistance)
             submit(line)
             let after = sceneFingerprint()
             let changed = before != after
@@ -4704,8 +4723,13 @@ struct ShellView: View {
         // in the binary that made it. `gawp-cli` passes its own registry and
         // has always worked. Found by running one script through both and
         // diffing what each said, for the fourth time in this release.
-        pending = CommandLayer.compile(utterance,
-                                       known: Set(scene.scene.names.keys))
+        pending = CommandLayer.compile(
+            utterance,
+            known: Set(scene.scene.names.keys),
+            // **`zoom in` IS RESOLVED AGAINST THE LIVE CAMERA.** See
+            // `CommandLayer.relativeZoom` and
+            // `FrameCounter.cameraDistance`.
+            cameraDistance: FrameCounter.shared.cameraDistance)
 
         // **TIER 2, WHICH THIS BINARY HAS NEVER HAD.**
         //
@@ -7537,6 +7561,10 @@ struct CanvasWorkspace: View {
                     }
                 }
                 let liveMaterial = Self.figureMaterial(sceneState)
+                // See `FrameCounter.cameraDistance`: the command bar needs
+                // this to resolve `zoom in` into an absolute sentence.
+                FrameCounter.shared.cameraDistance =
+                    Double(engine.camera.distance)
                 let settling = engine.tier == .settled
                     && engine.accumulation?.hasSettled() == false
                 FrameCounter.shared.settledSamples =

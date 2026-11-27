@@ -40,16 +40,31 @@ import tempfile
 SELECTION_VERBS = ("select ", "show ", "hide ", "colour ", "label ")
 
 
-def render_of(cli: str, said: str) -> tuple[bool, str]:
-    """(parsed, canonical-or-error)."""
-    r = subprocess.run([cli, "parse", said],
+def render_of(cli: str, said: str) -> tuple[bool, list[str]]:
+    """(understood, the canonical lines) or (False, [the reason]).
+
+    **`--as-typed`, NOT `parse`, because the question is what GAWP
+    understands and not what the parser does.** Two sentence shapes are
+    resolved by the command layer before the parser sees them, because
+    neither can be ONE statement: `show only the ligand` is a hide and a
+    show, and `zoom in` is relative to a camera that a file does not have.
+    `gawp-cli parse` refuses both.
+
+    Measured through `parse` alone, this harness therefore counted every
+    sentence of those two shapes as "not understood", and the coverage
+    number published on 2026-11-27 understated the app by exactly that much.
+    A measurement of the wrong binary is the plausible wrong answer R2
+    forbids, and it was mine.
+    """
+    r = subprocess.run([cli, "parse", "--as-typed", said],
                        capture_output=True, text=True, timeout=60)
     out = (r.stdout or "") + (r.stderr or "")
-    m = re.search(r"^render\s+(.*)$", out, re.M)
-    if m:
-        return True, m.group(1).strip()
+    lines = [m.group(1).strip()
+             for m in re.finditer(r"^render\s+(.*)$", out, re.M)]
+    if lines:
+        return True, lines
     m = re.search(r"error:\s*(.*)$", out, re.M)
-    return False, (m.group(1).strip() if m else out.strip()[:90])
+    return False, [m.group(1).strip() if m else out.strip()[:90]]
 
 
 def main() -> int:
@@ -67,7 +82,8 @@ def main() -> int:
     understood, dead, refused, elsewhere = [], [], [], []
 
     for said in rows:
-        parsed, text = render_of(cli, said)
+        parsed, lines = render_of(cli, said)
+        text = " ; ".join(lines)
         if not parsed:
             refused.append((said, text))
             continue
@@ -78,18 +94,27 @@ def main() -> int:
             elsewhere.append(said)
             understood.append(said)
             continue
-        if not text.startswith(SELECTION_VERBS):
+        # **A SENTENCE THAT EXPANDS TO SEVERAL LINES IS ALIVE IF ANY OF THEM
+        # IS.** `show only the ligand` is a hide and a show; the hide
+        # selecting nothing would not make the sentence dead.
+        selecting = [l for l in lines if l.startswith(SELECTION_VERBS)]
+        if not selecting:
             understood.append(said)
             continue
-        r = subprocess.run([cli, "render", structure, png, text],
-                           capture_output=True, text=True, timeout=120)
-        o = (r.stdout or "") + (r.stderr or "")
-        m = re.search(r"selected\s+(\d+) of", o)
-        if ("selects nothing" in o or "error:" in o
-                or (m and m.group(1) == "0")):
-            dead.append((said, text))
-        else:
+        alive = False
+        for l in selecting:
+            r = subprocess.run([cli, "render", structure, png, l],
+                               capture_output=True, text=True, timeout=120)
+            o = (r.stdout or "") + (r.stderr or "")
+            m = re.search(r"selected\s+(\d+) of", o)
+            if not ("selects nothing" in o or "error:" in o
+                    or (m and m.group(1) == "0")):
+                alive = True
+                break
+        if alive:
             understood.append(said)
+        else:
+            dead.append((said, text))
 
     n = len(rows)
     print("corpus      %s — %d sentences" % (corpus, n))
