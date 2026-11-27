@@ -51,6 +51,10 @@ enum Vocab {
         // has for the last five. See `Verb.count` for why it is not written
         // into the script.
         ("count", .count),
+        // **THE ONE VERB THAT CHANGES COORDINATES, 2026-11-27.** `mutate
+        // residue 45 of chain A to alanine`. 26 verbs now; see `Verb.mutate`
+        // for why a coordinate change is allowed to have a sentence.
+        ("mutate", .mutate),
     ]
 
     /// Input-only abbreviations and legacy synonyms (GRAMMAR.md §2).

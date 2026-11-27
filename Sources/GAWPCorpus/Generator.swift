@@ -84,6 +84,14 @@ public struct Generator {
         case .structureName: return pick(pools.structureNames)
         case .selectionName: return pick(pools.selectionNames)
         case .residueNumber: return String(Int.random(in: 1...400, using: &rng))
+        case .residueName:
+            // The nineteen GAWP will build, in full — which is how somebody
+            // says it. Proline is absent on purpose: see `Slot.residueName`.
+            return pick(["alanine", "arginine", "asparagine", "aspartate",
+                         "cysteine", "glutamine", "glutamate", "glycine",
+                         "histidine", "isoleucine", "leucine", "lysine",
+                         "methionine", "phenylalanine", "serine",
+                         "threonine", "tryptophan", "tyrosine", "valine"])
         case .residueRange:
             // The BARE bounds. Every template supplies the `from`, because
             // two of the three already did and a slot that sometimes carries

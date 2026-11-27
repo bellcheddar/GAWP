@@ -114,6 +114,10 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "mutate",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "call that",
           "to" : "afterVerb"
         },
@@ -2760,6 +2764,7 @@
       "pan",
       "zoom",
       "count",
+      "mutate",
       "call that",
       "call those",
       "work on"

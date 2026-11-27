@@ -244,6 +244,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       select <file> <phrase>   resolve a selection against a structure
       count <file> <phrase>    how many — in the unit the noun asks about
       write <in> <phrase> <out.pdb|out.cif>   coordinates of a selection
+      mutate <in> <n> <chain> <to> [out]      mutate one residue
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
       connectors               list connectors with their egress class and licence
@@ -926,6 +927,60 @@ do {
         }
         print("wrote \(out.lastPathComponent) — \(sel.count) atom(s) of "
               + "\(structure.atomCount), \(format.rawValue)")
+
+    // **`mutate residue 45 of chain A to alanine`, without a window.**
+    //
+    // The same builder the app uses. Here so the geometry can be measured
+    // against reality by a script rather than looked at, and so a pipeline
+    // can make a mutant without a display.
+    case "mutate":
+        guard rest.count >= 4 else { usage() }
+        let url = URL(fileURLWithPath: rest[0])
+        let structure = ["bcif", "bin"].contains(url.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: url)
+            : try StructureFile.read(contentsOf: url)
+        guard let number = Int(rest[1]) else {
+            print("error: `\(rest[1])` is not a residue number", to: &stdErr)
+            exit(2)
+        }
+        let wantChain = rest[2]
+        let target = rest[3]
+        guard let r = (0..<structure.residueCount).first(where: {
+            structure.residues[$0].authSeqID == number
+                && structure.chains[structure.residues[$0].chainIndex]
+                    .authAsymID == wantChain
+        }) else {
+            print("error: \(structure.id) has no residue \(number) in chain "
+                  + "\(wantChain)", to: &stdErr)
+            exit(1)
+        }
+        do {
+            let (out, report) = try Mutation.mutate(structure, residue: r,
+                                                    to: target)
+            print(report.summary)
+            print("basis     \(Mutation.basis)")
+            if report.clashes.count > 1 {
+                for c in report.clashes.dropFirst().prefix(5) {
+                    print(String(format: "  also    %@ overlaps %@ by %.2f Å",
+                                 c.atom, c.with, c.overlap))
+                }
+            }
+            if rest.count >= 5 {
+                let dest = URL(fileURLWithPath: rest[4])
+                let format = CoordinateWriter.Format(
+                    rawValue: dest.pathExtension.lowercased() == "mmcif"
+                        ? "cif" : dest.pathExtension.lowercased()) ?? .cif
+                let text = try CoordinateWriter.text(
+                    out, selection: Selection.all(universe: out.atomCount),
+                    as: format, title: out.id)
+                try text.write(to: dest, atomically: true, encoding: .utf8)
+                print("wrote     \(dest.lastPathComponent) — "
+                      + "\(out.atomCount) atoms")
+            }
+        } catch let r as Mutation.Refusal {
+            print("REFUSED: \(r.reason)", to: &stdErr)
+            exit(1)
+        }
 
     case "align":
         guard rest.count >= 2 else { usage() }

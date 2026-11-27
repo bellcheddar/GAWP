@@ -53,6 +53,20 @@ public enum Slot: String, Sendable, CaseIterable {
     /// sentence at both ends of its range.
     case viewDistance
     case closeDistance
+    /// **AN AMINO ACID TO MUTATE TO**, for `mutate residue N of chain C to
+    /// <name>`, 2026-11-27.
+    ///
+    /// Its own slot and not `ligand`: the twenty standard residues are a
+    /// closed set and nothing else is a legal operand, so a shared pool
+    /// would generate `mutate residue 45 of chain A to ATP` — a sentence
+    /// that parses, since `to <name>` takes a name, and that `Mutation`
+    /// then refuses. Generating refusals teaches the model that the
+    /// sentence is wrong rather than what the sentence is for.
+    ///
+    /// PROLINE IS NOT IN THE POOL: GAWP refuses to build one, because the
+    /// ring closes onto the backbone. A corpus that offered it would be
+    /// teaching a sentence the program declines.
+    case residueName
 }
 
 public struct Template: Sendable {
@@ -346,6 +360,23 @@ public enum Templates {
                      features: ["verb:count", "filter:inScope"]),
             Template(id: "count.near", pattern: "count {entity} within {distance} of {entity}",
                      features: ["verb:count", "filter:within"]),
+            // **`mutate`, THE TWENTY-SIXTH VERB, 2026-11-27.** Required
+            // here by `VocabularyCoverageTests`, and worth having for its
+            // own sake: it is the one verb that changes coordinates, so a
+            // model that cannot read the sentence would send a user to the
+            // refusal path for the one act that cannot be undone by hiding
+            // something.
+            Template(id: "mutate.residue",
+                     pattern: "mutate residue {residueNumber} of chain {chain} to {residueName}",
+                     features: ["verb:mutate", "mod:toTarget"]),
+            // **TWO SHAPES, because the G1 guard requires it and is right
+            // to.** A word that appears in one template teaches the model
+            // one sentence, and the first thing a user does after
+            // `mutate residue 45 of chain A to alanine` works is to leave
+            // the chain out.
+            Template(id: "mutate.residue.bare",
+                     pattern: "mutate residue {residueNumber} to {residueName}",
+                     features: ["verb:mutate", "mod:toTarget"]),
             Template(id: "compute.average", pattern: "compute the average structure over the open frames",
                      features: ["verb:compute"]),
             Template(id: "call.that", pattern: "call that {selectionName}",

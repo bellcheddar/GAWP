@@ -66,8 +66,13 @@ struct VerbTests {
         // **AND `count`, 2026-11-27.** Marc picked it off fable's E.7
         // list: a question about the figure rather than a statement about
         // it, which is why it is the one verb `CommandLayer.run` answers
-        // and does not apply. 25.
-        #expect(Verb.allCases.count == 25, "\(Verb.allCases.count)")
+        // and does not apply.
+        //
+        // **AND `mutate`, the same day**, which is the one verb in the
+        // language that changes coordinates — allowed to because it has a
+        // statement behind it and `Mutation` is deterministic, so the atoms
+        // stay a function of the script. 26.
+        #expect(Verb.allCases.count == 26, "\(Verb.allCases.count)")
     }
 
     /// **THE CAMERA'S OWN SHAPES**, kept beside §4's because they are the

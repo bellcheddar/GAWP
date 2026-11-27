@@ -83,6 +83,23 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// `.gawp` file MAY carry one: `gawp-cli run` then reports the number,
     /// which is how a script documents its own figure.
     case count
+    /// **`mutate residue 45 of chain A to alanine` — THE ONE VERB THAT
+    /// CHANGES COORDINATES.**
+    ///
+    /// Marc picked it off fable's E.7 list on 2026-11-27 and ruled on how:
+    /// ideal geometry at the commonest rotamer, rotated to avoid a clash.
+    ///
+    /// Everything else in the language leaves the file's atoms alone —
+    /// `compute hydrogens` says so outright: *"placed, not added, because a
+    /// figure whose coordinates changed without a `load` behind it is one
+    /// the script cannot regenerate"*. A mutation is allowed to because it
+    /// HAS a statement behind it, and the construction is deterministic, so
+    /// replaying the script gives the same atoms. A mutation that was not
+    /// deterministic would break §1's bargain rather than use it.
+    ///
+    /// See `Mutation` for what it is not: no minimisation, no backbone
+    /// change, no repacking of the neighbours.
+    case mutate
 
     /// **VERBS WHOSE OBJECT IS NOT A SET OF ATOMS**, so resolving it as a
     /// selection and reporting the result is answering a question nobody
@@ -122,7 +139,13 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
              .count:
             return true
         case .show, .hide, .colour, .select, .label, .call, .lookAt,
-             .sharpen, .slice, .annotate:
+             .sharpen, .slice, .annotate,
+             // **`mutate` NAMES A RESIDUE**, so it is a selection and must
+             // keep being reported: `mutate residue 999 of chain A to
+             // alanine` resolving to nothing is exactly the dead end the
+             // reporter exists for, and a mutation that silently touched no
+             // atoms would be the worst of them.
+             .mutate:
             return false
         }
     }
@@ -132,6 +155,7 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
         switch self {
         case .lookAt: return "look at"
         case .count: return "count"
+        case .mutate: return "mutate"
         case .reResolve: return "re-resolve"
         default: return rawValue
         }

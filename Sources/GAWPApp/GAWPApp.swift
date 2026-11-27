@@ -1015,6 +1015,13 @@ struct ShellView: View {
     /// ribbon are all views OF it — keeping separate copies is how they end up
     /// disagreeing about what is on screen.
     @State private var structure: Structure?
+    /// The structure as the FILE has it, before any `mutate` line. See
+    /// `applyMutations`.
+    @State private var pristine: Structure?
+    /// Bumped whenever the ATOMS change — a load, or a mutation. The
+    /// viewport keys its upload on this rather than on the structure's id,
+    /// which a mutation does not change. See the `onChange` that reads it.
+    @State private var structureRevision = 0
 
     /// **WHAT A SNAPSHOT SHOWS, when the live state has not been filled in.**
     ///
@@ -2906,6 +2913,9 @@ struct ShellView: View {
     /// statement — see `redoLastStatement`.
     @State private var redoStack: [Statement] = []
 
+    /// The last mutation's report, for the answer line.
+    @State private var lastMutation: Mutation.Report?
+
     @State private var seqWindow: SequenceWindow?
 
     @State private var searchQuery = ""
@@ -3069,6 +3079,90 @@ struct ShellView: View {
         note("Redid `\(again.render())`.")
     }
 
+    /// **THE STRUCTURE ON SCREEN IS THE FILE PLUS THE `mutate` LINES.**
+    ///
+    /// Marc chose `mutate` off fable's E.7 list on 2026-11-27, and it is the
+    /// one verb in GAWP that changes coordinates. That is allowed because it
+    /// has a statement behind it — but only if the atoms are a FUNCTION of
+    /// the script, not a thing that happened once.
+    ///
+    /// So every mutation is re-derived from the file's own atoms, in script
+    /// order, whenever the script changes. Undo a mutation and the residue
+    /// comes back; edit the script and the figure follows; replay it in
+    /// another session and the atoms are the same, because `Mutation` is
+    /// deterministic. A mutation applied in place would outlive its own
+    /// statement the first time somebody pressed ⌘Z.
+    ///
+    /// Each refusal is reported once, and the rest of the script still runs:
+    /// a `mutate` naming a residue that is not there should not take the
+    /// figure down with it.
+    private func applyMutations() {
+        guard let pristine else { return }
+        let lines = scene.scene.script.compactMap { line -> Statement? in
+            guard let st = try? Canon.parse(line), st.verb == .mutate
+            else { return nil }
+            return st
+        }
+        guard !lines.isEmpty else {
+            if structure != nil, structure?.atomCount != pristine.atomCount {
+                structure = pristine
+                refresh(pristine)
+            }
+            return
+        }
+        var current = pristine
+        for st in lines {
+            guard let object = st.object,
+                  let target = st.modifiers
+                    .first(where: { $0.kind == .toTarget })?.operands.first
+            else { continue }
+            guard let sel = try? SelectionEngine(structure: current)
+                    .resolve(object), sel.count > 0 else {
+                problem("`\(st.render())` NOT APPLIED — "
+                        + "`\(object.text)` is not in this structure.")
+                continue
+            }
+            // ONE residue, which is what the sentence names. A mutation over
+            // a range would be several statements, and saying so is better
+            // than mutating the first of them and calling it done.
+            var residues = Set<Int>()
+            for a in sel.atomIndices {
+                residues.insert(Int(current.atoms.residueIndex[a]))
+            }
+            guard residues.count == 1, let r = residues.first else {
+                problem("`\(st.render())` NOT APPLIED — "
+                        + "`\(object.text)` names \(residues.count) residues, "
+                        + "and a mutation is one residue. Write one line "
+                        + "each.")
+                continue
+            }
+            do {
+                let (out, report) = try Mutation.mutate(current, residue: r,
+                                                        to: target)
+                current = out
+                note(report.summary)
+                lastMutation = report
+            } catch let e as Mutation.Refusal {
+                problem("`\(st.render())` NOT APPLIED — \(e.reason)")
+            } catch {
+                problem("`\(st.render())` NOT APPLIED — \(error)")
+            }
+        }
+        structure = current
+        refresh(current)
+    }
+
+    /// Everything that has to follow a change of atoms: the ribbon, the
+    /// derived annotations and the renderer's own geometry. Shared by the
+    /// load path and by `applyMutations`, because a second copy of this list
+    /// is how a mutant comes to be drawn with the original's ribbon.
+    private func refresh(_ s: Structure) {
+        derivedSites = DerivedAnnotations.all(in: s)
+        ribbon = Self.ribbon(for: s)
+        // The viewport reloads its geometry off this. See the `onChange`.
+        structureRevision += 1
+    }
+
     private func rebuildFromScript() {
         // **AN EDIT IS AN ACT**, and `OverlayLine.clears(_:)` has said so
         // since it was written: the enum lists `.statement`, `.edit`,
@@ -3086,6 +3180,10 @@ struct ShellView: View {
             problemDismissed = false
             actBegan = cards.count
         }
+        // **THE ATOMS FOLLOW THE SCRIPT TOO.** A replay that rebuilt the
+        // scene and left a mutation in the coordinates would be a figure
+        // whose script does not account for its own atoms.
+        defer { applyMutations() }
         var fresh = JournalledScene()
         for card in script.cards where card.enabled {
             // The card holds the parsed statement, so replay never re-parses
@@ -3355,6 +3453,15 @@ struct ShellView: View {
         // and the renderer already restricts to it.
         contents.frameCount = Set(structure.atoms.modelNumber).count
         self.structure = structure
+        // **THE FILE'S OWN ATOMS, KEPT.** `mutate` is the one verb that
+        // changes coordinates, and the structure on screen is then a
+        // function of (this file, the `mutate` lines in the script) — see
+        // `applyMutations`. Without the original there is nothing for an
+        // undo of a mutation to go back to, and the mutation would outlive
+        // its own statement: state with no line behind it, which is the one
+        // thing §1 forbids.
+        self.pristine = structure
+        structureRevision += 1
         // **COMPUTED ONCE, READ BY THREE SURFACES.** `marginAnnotations`
         // recomputed `DerivedAnnotations.all` on every draw of the margin,
         // and the viewport overlay needs the same list with the residue
@@ -3615,6 +3722,7 @@ struct ShellView: View {
     /// expression to the compiler however it reads to a person.
     @ViewBuilder private var canvasView: some View {
         CanvasWorkspace(structure: shownStructure,
+                        structureRevision: structureRevision,
                         sceneState: shownScene,
                         // **THE MEASUREMENTS, TO DRAW.**
                         // Open item 8: these produced a
@@ -4360,6 +4468,10 @@ struct ShellView: View {
         // asked. It said "`count` is not applied in the viewport" while
         // printing the answer beside it, on its first end-to-end run.
         .count,
+        // **`mutate` IS THE ONE VERB THAT CHANGES COORDINATES**, and the
+        // app is where it happens: `applyMutations` re-derives the atoms
+        // from the file and the script's own `mutate` lines.
+        .mutate,
     ]
 
     /// SAYS WHEN A STATEMENT PARSED AND CHANGED NOTHING.
@@ -5408,6 +5520,25 @@ struct ShellView: View {
             lastTally = nil
             liveAnswer = .init(value: t.value, criteria: t.criteria)
         }
+        // **AND A `mutate` CHANGES THE ATOMS**, re-derived from the file so
+        // the structure stays a function of the script. See
+        // `applyMutations`.
+        if echo.lines.contains(where: {
+            (try? Canon.parse($0))?.verb == .mutate
+        }) {
+            applyMutations()
+            if let m = lastMutation {
+                lastMutation = nil
+                let number = m.residue.split(separator: " ").first
+                    .map(String.init) ?? ""
+                let criteria = m.clashes.isEmpty
+                    ? (m.rotated ? "rotated to avoid a clash"
+                                 : "the commonest rotamer")
+                    : "\(m.clashes.count) clash(es) remain"
+                liveAnswer = .init(value: "\(m.from)\(number) → \(m.to)",
+                                   criteria: criteria)
+            }
+        }
         // AFTER THE CARD, so the explanation is the newest problem of this
         // act rather than the utterance. See the note at the top of `run`.
         if case .notUnderstood(let text) = echo.problem,
@@ -5824,6 +5955,11 @@ struct CanvasWorkspace: View {
         return Int(args[i + 1])
     }
     let structure: Structure?
+    /// **BUMPED WHENEVER THE ATOMS CHANGE**, and what the viewport keys its
+    /// geometry upload on. See `ShellView.structureRevision`: keying on the
+    /// structure's id meant a mutation — same file, same id, different
+    /// atoms — left the viewport showing the atoms it already had.
+    var structureRevision = 0
     /// What the script currently asserts. **The viewport is a view OF the
     /// script**, which is the project's central claim — and it was not true:
     /// `hide water` updated `SceneState` and the image did not change, because
@@ -8481,7 +8617,20 @@ struct CanvasWorkspace: View {
             // a structure opened and the viewport stayed empty — the last link
             // in the chain, and invisible for the same reason as the rest: the
             // models were all correct.
-            .onChange(of: structure.map(\.id) ?? "") { _, _ in
+            // **KEYED ON A REVISION, NOT ON THE STRUCTURE'S ID.** It was
+            // `structure.map(\.id)`, and a mutation does not change the id —
+            // 1CRN stays 1CRN with a tryptophan in it. So the viewport kept
+            // the atoms it had: measured on the first end-to-end run of
+            // `mutate`, the card reported the mutation, the atom count rose
+            // from 327 to 334, and the figure went blank — `visible=0`,
+            // because the visibility selection was sized for the structure
+            // that had been replaced.
+            //
+            // A counter catches every case an id cannot: a mutation that
+            // keeps the atom COUNT the same (leucine to isoleucine is four
+            // atoms out and four in) would have defeated a count-based key
+            // too.
+            .onChange(of: structureRevision) { _, _ in
                 // φ and ψ come from the coordinates, so the points change
                 // with the STRUCTURE and never with the camera.
                 ramaPoints = structure.map(RamachandranPlot.place) ?? []
