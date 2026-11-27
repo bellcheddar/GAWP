@@ -106,8 +106,14 @@ struct ChromeToggleTests {
                 "the context bar is back")
         #expect(!src.contains("struct ContextBarView"),
                 "`ContextBarView` is declared again: these two tests asserted only that nobody CONSTRUCTED it, which a dead 103-line view satisfied for four builds")
-        #expect(src.contains("if !focusMode {\n                HStack"),
-                "the toolbar does not obey focus mode")
+        // **AND THE TOOLBAR NEED NOT OBEY FOCUS MODE, BECAUSE THERE IS NO
+        // TOOLBAR.** Marc had the row of workspace tabs and tool icons out
+        // of the window on 2026-11-26, to make the app language-driven; the
+        // viewport starts at the top of the window now, which is what focus
+        // mode was hiding the row to achieve. What it carried is in the
+        // Workspace and Tool menus — see `theRowIsGone`.
+        #expect(!src.contains("ToolRail(theme: theme, active:"),
+                "the tool rail is back in the window")
     }
 
     /// Fable's capsule: bottom-centre, 480 to 720 pt. The numbers live in

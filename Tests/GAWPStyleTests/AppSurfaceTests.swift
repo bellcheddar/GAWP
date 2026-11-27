@@ -1628,14 +1628,34 @@ struct ViewportLoadTests {
                 "the rail hard-codes a subject instead of asking the file")
     }
 
-    /// The rail must actually act: an icon with a tooltip is not a route.
-    @Test("the rail's icons are buttons")
-    func railIconsAct() throws {
+    /// **THE RAIL IS GONE, AND WHAT IT CARRIED IS NOT.**
+    ///
+    /// Marc, 2026-11-26: *"Remove the top menu and icons; let's do this to
+    /// double down on making GAWP fully language-driven."* This test used to
+    /// assert the rail acted — "an icon with a tooltip is not a route" — and
+    /// the same sentence is why it now asserts the opposite: with the row
+    /// removed, a feature reachable only by ⌘K would be a feature with one
+    /// route, which §2 forbids.
+    ///
+    /// Four of the seven icons were sentences and are in the Show menu
+    /// already. The three MODES are the only thing on that row the language
+    /// cannot say, so they have a Tool menu, and the workspaces a Workspace
+    /// menu on ⌘1–⌘4.
+    @Test("the row is gone and the menu bar carries what it held")
+    func theRowIsGone() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("Button { use(tool) }"),
-                "the rail's icons have no action")
-        #expect(src.contains("ToolRail(theme: theme, active:"),
-                "the rail is placed without a handler")
+        #expect(!src.contains("ToolRail(theme: theme, active:"),
+                "the tool rail is still placed in the window")
+        #expect(!src.contains("WorkspaceTabs("),
+                "the workspace tabs are still placed in the window")
+        #expect(src.contains("CommandMenu(\"Tool\")"),
+                "the three pointer modes have no route at all now")
+        #expect(src.contains("CommandMenu(\"Workspace\")"),
+                "the workspaces have no route at all now")
+        // And the modes still go through the one funnel a rail click used,
+        // so a menu item cannot become a second way to set a mode.
+        #expect(src.contains("FileRequests.shared.toolRequested = tool"),
+                "the Tool menu sets the mode behind `useTool`'s back")
     }
 
     /// **§4 rule ②'s scale reaches the viewport, not only the export.**

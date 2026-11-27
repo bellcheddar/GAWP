@@ -99,6 +99,11 @@ final class FileRequests: ObservableObject {
     /// asked for from somewhere else.
     @Published var toolRequested: Shell.Tool?
 
+    /// Which workspace to show, asked for from the menu bar now that the
+    /// tabs are gone. Chrome: it changes what is on screen and not what the
+    /// figure is, so it writes no script line.
+    @Published var workspaceRequested: Workspace?
+
     /// **CHROME.** Which question the sequence row answers. No sentence:
     /// the figure is identical either way.
     ///
@@ -653,6 +658,42 @@ struct GAWPApp: App {
             CommandMenu("Show") { Self.items(MenuCatalogue.show) }
             CommandMenu("Colour") { Self.items(MenuCatalogue.colour) }
             CommandMenu("Measure") { Self.items(MenuCatalogue.measure) }
+            // **WHAT THE ROW OF TABS AND ICONS USED TO CARRY.**
+            //
+            // The row came out of the window on 2026-11-26 so that GAWP is
+            // driven by sentences. §2's rule survives it — "⌘K is never the
+            // only route to a feature" — because these two menus are now
+            // that other route.
+            //
+            // CHROME, SO NO SENTENCE, by Fable's rule 3: would the exported
+            // figure, or the session on reload, differ? Which workspace is
+            // on screen and which gesture the pointer is armed with change
+            // neither, exactly as the camera and the sequence colouring do
+            // not.
+            CommandMenu("Workspace") {
+                ForEach(Workspace.allCases, id: \.rawValue) { w in
+                    Button(w.title) {
+                        FileRequests.shared.workspaceRequested = w
+                    }
+                    .keyboardShortcut(
+                        KeyEquivalent(Character("\(w.shortcutIndex)")),
+                        modifiers: .command)
+                }
+            }
+            CommandMenu("Tool") {
+                // The three MODES only. The other four icons on that row —
+                // cartoon, sticks, surface, map — wrote statements through
+                // `Shell.Tool.statement`, and those sentences are in the
+                // Show menu and can be typed, so they need no second route
+                // here. A mode is the one thing the row carried that the
+                // language cannot say.
+                ForEach(Shell.Tool.allCases.filter { $0.group == 0 },
+                        id: \.rawValue) { tool in
+                    Button(tool.rawValue.capitalized) {
+                        FileRequests.shared.toolRequested = tool
+                    }
+                }
+            }
             // `STYLE.md` §9's toggle. In a VIEW menu, not a figure one,
             // because it is a lens: it changes how you are looking at the
             // figure and not what the figure is. That is also why it writes
@@ -1558,19 +1599,27 @@ struct ShellView: View {
         // workspace tabs are both "which mode am I in", so they are one
         // row, and the viewport reaches the window.
         VStack(spacing: 0) {
-            if !focusMode {
-                HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-                    WorkspaceTabs(
-                        available: Shell.availableWorkspaces(contents),
-                        selection: $workspace, theme: theme)
-                    Divider().frame(height: CGFloat(IconMetrics.size))
-                    ToolRail(theme: theme, active: toolMode) { tool in
-                        useTool(tool)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 1.5)
-            }
+            // **THE ROW OF TABS AND ICONS IS GONE, 2026-11-26.**
+            //
+            // Marc: *"Remove the top menu and icons; let's do this to double
+            // down on making GAWP fully language-driven."* It held the four
+            // workspace tabs and seven tool icons, and every one of them was
+            // a second way to say something the language already says —
+            // `show the protein as cartoon` is what the cartoon icon wrote,
+            // through `Shell.Tool.statement`, into the same command layer a
+            // typed line goes through.
+            //
+            // **NOTHING IT REACHED WAS ORPHANED**, which is the part that
+            // took the work. §2's standing rule is that "⌘K is never the
+            // only route to a feature", and with the rail gone the MENU BAR
+            // is what keeps that true: the workspaces moved to a Workspace
+            // menu on ⌘1–⌘4, and the three pointer MODES — pointer, lasso,
+            // measure — to a Tool menu, because a mode is the one thing on
+            // that row the language genuinely could not say. The other four
+            // icons needed nothing: they were sentences already.
+            //
+            // The viewport now starts at the top of the window, which is
+            // also what `focusMode` used to be for.
             VStack(spacing: 0) {
                 // **THE CONTEXT BAR** — interface concept C, chosen
                 // 2026-11-22. One row that changes with the selection and
@@ -1749,6 +1798,22 @@ struct ShellView: View {
             guard let line, !line.isEmpty else { return }
             requests.statementRequested = nil
             submit(line)
+        }
+        .onChange(of: requests.workspaceRequested) { _, w in
+            guard let w else { return }
+            requests.workspaceRequested = nil
+            // **STILL PROGRESSIVE.** The tabs appeared only when their data
+            // existed — `INTERFACE.md`'s decision of 2026-11-17 — and a
+            // menu cannot hide its own items, because `CommandMenu` is
+            // static and cannot read this view's state. So the rule moves
+            // to the moment of asking: the workspace opens when it has
+            // something in it, and says why when it has not. A menu item
+            // that silently does nothing would be worse than either.
+            guard Shell.availableWorkspaces(contents).contains(w) else {
+                note("There is no \(w.title.lowercased()) yet.")
+                return
+            }
+            workspace = w
         }
         .onChange(of: requests.toolRequested) { _, tool in
             guard let tool else { return }
