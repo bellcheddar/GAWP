@@ -178,6 +178,20 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
 /// `canonical` carries this filter's rendered form so round-trip is exact, while
 /// `kind` and `operands` give the selection engine (task 1.10) what it needs.
 public struct Filter: Equatable, Sendable {
+    /// **WHEN THE TARGET IS A PHRASE AND NOT A NAME.**
+    ///
+    /// `within 4 Å of the ligand` names a thing; `within 4 Å of hydrophobic
+    /// residues` describes one. The operand has always been a STRING handed
+    /// to the resolver's name lookup, so the second came back "nothing in
+    /// this structure is called 'hydrophobic residues'" — true, and useless,
+    /// about a phrase that is not a name at all. Marc asked for exactly that
+    /// sentence on 2026-11-26.
+    ///
+    /// Set only for the phrase form. `operands` still carries the canonical
+    /// text either way, so a statement round-trips through its own renderer
+    /// without this field being consulted.
+    public var targetPhrase: NounPhrase?
+
     /// `CaseIterable` so a test can enumerate the cases instead of listing
     /// them by hand. My first version of that test typed the list out and
     /// got two names wrong (`property` for `withProperty`, `moved` for

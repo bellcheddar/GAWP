@@ -204,6 +204,40 @@ struct SelectionEngineTests {
         #expect(s.residueIndices(of: aromatic).count == 4)
     }
 
+    /// **THE SIX SENTENCES MARC ASKED FOR, BY NAME.**
+    ///
+    /// 2026-11-26: *"I want GAWP to be chemically aware, so I can say
+    /// things like …"*, and then six sentences. All six were refused when
+    /// he wrote them. They are pinned here as he typed them — `4A` with no
+    /// space, `co-factor` with its hyphen, `cb` in lower case — because the
+    /// spelling a person actually uses is the thing that has to work, and a
+    /// test that tidied them up first would be testing something else.
+    ///
+    /// Each must RESOLVE, not merely parse. A sentence that parses and
+    /// selects nothing is this project's signature defect, and the whole
+    /// reason these six are checked against a structure.
+    @Test("the six chemistry sentences resolve, as typed")
+    func marcsSixSentences() throws {
+        let kinase = try cif("1atp.cif")   // protein, ATP, metals, waters
+        let crambin = try cif("1crn.cif")  // has cysteines; ubiquitin has none
+        let onKinase = [
+            "select all acidic residues",
+            "select all cb atoms",
+            "select residues within 4A of all hydrophobic residues",
+            "select all residues in contact with the co-factor",
+            "show all residues in contact with the ATP",
+        ]
+        for line in onKinase {
+            let sel = try select(line, kinase)
+            #expect(sel.count > 0, "`\(line)` selected nothing")
+            #expect(sel.count < kinase.atomCount,
+                    "`\(line)` selected the whole structure, which is not an answer")
+        }
+        let cys = try select("show all cysteines", crambin)
+        #expect(cys.count == 36,
+                "`show all cysteines` selected \(cys.count) atoms of crambin, expected 6 cysteines at 6 atoms")
+    }
+
     /// **ACIDIC AND BASIC**, which Marc asked for by name on 2026-11-26.
     /// The sets were already in `ResidueChemistry` as `negative` and
     /// `positive`; what was missing was a word to reach them, so `select all

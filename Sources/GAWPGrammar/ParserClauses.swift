@@ -38,10 +38,24 @@ extension Parser {
 
         switch c.lower {
         case "in":
+            // **`in contact with X` IS `touching X`**, and it has to be
+            // recognised HERE as well as in the clause below, or the clause
+            // is dead code behind this detector — which is precisely what
+            // the comment on `the` forty lines down records happening
+            // twice before in this same function.
+            //
+            // Marc asked for the phrase on 2026-11-26. Three tokens, so it
+            // is tested before the bare `in` can claim the word and scope
+            // the statement to a structure called "contact".
+            if peek(1)?.lower == "contact", peek(2)?.lower == "with" {
+                return "in contact with"
+            }
             // `in chain A` is a filter; `in light grey` is a modifier.
             guard let n = peek(1) else { return nil }
             if n.lower == "chain" || n.lower == "chains" { return "in" }
             return colourAhead(1) == nil ? "in" : nil
+        case "contacting":
+            return "contacting"
         case "with":
             // `with ipTM below 0.7` is a filter; `with cyan carbons` is a modifier.
             if let c2 = peek(2), Vocab.comparators.contains(c2.lower) { return "with" }
@@ -130,7 +144,8 @@ extension Parser {
         // be changed together, and nothing makes that true but remembering.
         ["in", "of", "within", "touching", "named", "when", "from", "that",
          "mutated", "present", "missing", "more", "with", "at",
-         "without", "through", "the", "equivalent"].contains(w)
+         "without", "through", "the", "equivalent",
+         "in contact with", "contacting"].contains(w)
     }
 
     /// A target preposition the canonical grammar spells `to`.
@@ -383,6 +398,17 @@ extension Parser {
 
         switch c.lower {
         case "in":
+            // **`in contact with X` IS `touching X`.** Marc, 2026-11-26.
+            // Here rather than in a case of its own because this switch
+            // reads the FIRST token, and the first token is `in` — the
+            // same reason the head detector has to agree with it, which is
+            // the trap this file records twice already.
+            if peek(1)?.lower == "contact", peek(2)?.lower == "with" {
+                i += 3
+                let obj = try consumeName()
+                return Filter(kind: .touching, negated: negated,
+                              canonical: "touching \(obj)", operands: [obj])
+            }
             // **`in cartoon` IS A STYLE, NOT A SCOPE.**
             //
             // `show the protein in cartoon` parsed as the filter
@@ -425,6 +451,20 @@ extension Parser {
             i += 1
             let m = try consumeMeasure()
             try expect("of")
+            // **A PHRASE OR A NAME.** `within 4 Å of the ligand` names a
+            // thing and `within 4 Å of hydrophobic residues` describes one;
+            // the second used to be handed to the resolver's NAME lookup
+            // and refused. Tried phrase-first and backtracked, so a bare
+            // name — which is also a legal phrase start — still reads as a
+            // name: only a phrase carrying adjectives or filters of its own
+            // is taken as one.
+            if let (phrase, text) = try? describedTarget() {
+                var f = Filter(kind: .within, negated: negated,
+                               canonical: "within \(m) of \(text)",
+                               operands: [m, text])
+                f.targetPhrase = phrase
+                return f
+            }
             let obj = try consumeName()
             return Filter(kind: .within, negated: negated,
                           canonical: "within \(m) of \(obj)", operands: [m, obj])
@@ -438,7 +478,13 @@ extension Parser {
             return Filter(kind: .beyond, negated: negated,
                           canonical: "more than \(m) from \(obj)", operands: [m, obj])
 
-        case "touching":
+        case "touching", "contacting":
+            // **ONE MEANING, ONE SPELLING ON OUTPUT.** `touching X`,
+            // `contacting X` and `in contact with X` all read back as
+            // `touching X`, so a script says the same thing however it was
+            // typed — §2's rule, and the reason these are synonyms in the
+            // clause rather than a second filter kind. The three-word form
+            // is taken in the `in` branch above, where its first token is.
             i += 1
             let obj = try consumeName()
             return Filter(kind: .touching, negated: negated,
@@ -1182,5 +1228,29 @@ extension Parser {
     static func oneDecimal(_ v: Double) -> String {
         let r = (v * 10).rounded() / 10
         return r == r.rounded() ? String(Int(r)) : String(r)
+    }
+}
+
+extension Parser {
+    /// A target that DESCRIBES rather than names: `hydrophobic residues`,
+    /// `acidic residues`, `cysteines`.
+    ///
+    /// Returns nil — by throwing, so the caller's `try?` backtracks — when
+    /// what follows is a plain name or an entity with nothing said about
+    /// it. `within 4 Å of the ligand` must stay a name lookup: the resolver
+    /// knows about the ligand, the pocket and the interface in ways a noun
+    /// phrase cannot express, and routing those through here would lose
+    /// them.
+    mutating func describedTarget() throws -> (NounPhrase, String) {
+        let save = i
+        let outer = stopAtFilters
+        stopAtFilters = true
+        defer { stopAtFilters = outer }
+        guard let np = try? parseNounPhrase(), !np.filters.isEmpty else {
+            i = save
+            throw GrammarError.expected("a described target",
+                                        got: cur?.raw ?? "end")
+        }
+        return (np, Renderer.noun(np))
     }
 }

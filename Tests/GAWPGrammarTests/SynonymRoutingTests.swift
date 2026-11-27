@@ -178,6 +178,16 @@ struct AbbreviationRoutingTests {
         ("wat", "water"), ("h2o", "water"), ("hoh", "water"),
         ("hydro", "hydrogens"), ("hydrogen", "hydrogens"),
         ("lig", "the ligand"), ("ligand", "the ligand"),
+        // **THE CO-FACTOR MEANS THE LIGAND, WITH ITS LIMITS STATED.**
+        // No viewer defines the word — fable checked PyMOL, ChimeraX and
+        // Mol* — and PDBe's own list of 364 cofactor ids contains HEM, NAD,
+        // FAD and CoA but not ATP, ADP or any metal. The honest answer is a
+        // §6 frozen term that matches a structure's ligands against that
+        // list and proposes candidates when more than one matches; until
+        // that exists the word means the ligand, which is right in the
+        // one-ligand figures it is usually typed about.
+        ("cofactor", "the ligand"), ("co-factor", "the ligand"),
+        ("cofactors", "the ligand"), ("co-factors", "the ligand"),
         ("prot", "the protein"), ("protein", "the protein"),
         ("polymer", "the protein"),
         ("dna", "the nucleic acid"), ("rna", "the nucleic acid"),

@@ -149,6 +149,23 @@ enum Vocab {
         // not §5's spelling. A synonym renders the canonical form, which is
         // `atoms`. Recorded in GRAMMAR.md §5 and §14.
         "everything": "atoms", "all": "atoms",
+        // **`the co-factor` IS THE LIGAND, for now and with its limits
+        // stated.** Marc asked for `select all residues in contact with the
+        // co-factor` on 2026-11-26. No viewer defines the word: fable
+        // checked PyMOL, ChimeraX and Mol* and found nothing, then fetched
+        // PDBe's cofactor list — 27 classes, 364 chemical ids, which
+        // contains HEM, NAD, FAD, PLP, SAM and CoA and does NOT contain
+        // ATP, ADP, GTP or any metal.
+        //
+        // So the honest answer is a §6 frozen term: match the structure's
+        // ligands against that list, use it when exactly one matches and
+        // propose the candidates otherwise. That is a day's work and it is
+        // recorded as the next step rather than done here. Until then the
+        // word means the ligand, which is right in the one-ligand figures
+        // the phrase is usually typed about and wrong in exactly the cases
+        // the resolver will handle.
+        "cofactor": "the ligand", "co-factor": "the ligand",
+        "cofactors": "the ligand", "co-factors": "the ligand",
     ]
 
     // MARK: Filters (GRAMMAR.md §5.1) — all keyword-led
@@ -180,6 +197,15 @@ enum Vocab {
 
     /// Multi-word filter heads, matched longest-first.
     static let filterHeads: [String] = [
+        // **`in contact with` IS `touching`**, and it is listed FIRST so
+        // longest-first matching takes it before the bare `in` below —
+        // otherwise `residues in contact with ATP` scopes to a structure
+        // called "contact". Marc asked for the phrase by name on
+        // 2026-11-26; fable checked what the other tools mean by it and
+        // GAWP's `touching` is the same idea: ChimeraX's `contacts` allows
+        // an overlap of −0.4 Å and GAWP's shell is +0.5 Å, both over all
+        // atoms, while PyMOL has no contact definition at all.
+        "in contact with", "contacting",
         "that moved more than", "that moved", "mutated from", "present in",
         "missing from", "the equivalent", "more than", "within", "touching",
         "named", "with", "of", "in", "from", "at frame", "at model",
@@ -478,4 +504,50 @@ enum Vocab {
         // worked.
         "°": "°",
     ]
+}
+
+extension Vocab {
+
+    /// **RESIDUES BY NAME, IN ENGLISH.** `show all cysteines`.
+    ///
+    /// Marc asked for that sentence by name on 2026-11-26. The selection
+    /// behind it has always worked — `select residues named CYS` resolves,
+    /// and `CYS` alone resolves as a component id — so what was missing was
+    /// the English: the word people actually type.
+    ///
+    /// The three-letter code, the full name and its plural, for the twenty
+    /// standard amino acids. **NOT the one-letter codes**: `C` is cysteine,
+    /// carbon and chain C, and a grammar that guesses between those will be
+    /// wrong in a way nobody notices until the figure is published. Fable
+    /// recommended against them after reading how PyMOL and ChimeraX spell
+    /// residue selections, and this follows that.
+    ///
+    /// Lowercase keys because the parser compares lowercased words;
+    /// `Structure.compID` is uppercase, which is what the value carries.
+    static let residueNameWords: [String: String] = {
+        let names: [(String, String)] = [
+            ("ALA", "alanine"), ("ARG", "arginine"), ("ASN", "asparagine"),
+            ("ASP", "aspartate"), ("CYS", "cysteine"), ("GLN", "glutamine"),
+            ("GLU", "glutamate"), ("GLY", "glycine"), ("HIS", "histidine"),
+            ("ILE", "isoleucine"), ("LEU", "leucine"), ("LYS", "lysine"),
+            ("MET", "methionine"), ("PHE", "phenylalanine"),
+            ("PRO", "proline"), ("SER", "serine"), ("THR", "threonine"),
+            ("TRP", "tryptophan"), ("TYR", "tyrosine"), ("VAL", "valine"),
+        ]
+        var out: [String: String] = [:]
+        for (code, name) in names {
+            out[code.lowercased()] = code
+            out[name] = code
+            out[name + "s"] = code
+            // ONE TOKEN ONLY. `aspartic acid` is what half the field says
+            // and it cannot live in this table: the lookup reads a single
+            // word, so a two-word key would sit here looking supported and
+            // never match. `aspartate` and `aspartic` both do.
+            if code == "ASP" { out["aspartate"] = code; out["aspartic"] = code }
+            if code == "GLU" { out["glutamate"] = code; out["glutamic"] = code }
+        }
+        out["aspartates"] = "ASP"
+        out["glutamates"] = "GLU"
+        return out
+    }()
 }

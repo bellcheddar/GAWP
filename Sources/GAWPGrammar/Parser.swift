@@ -5,6 +5,9 @@ import Foundation
 /// Every filter is keyword-led, so the grammar parses with no lookahead beyond a
 /// longest-match on multi-word terminals.
 struct Parser {
+    /// See `stopAtFilters`.
+    var stopAtFiltersStorage = false
+
     var t: [Token]
     var i = 0
 
@@ -347,34 +350,7 @@ struct Parser {
     // MARK: object phrase
 
     mutating func parseObjectPhrase() throws -> ObjectPhrase {
-        // **`all` BEFORE A NOUN IS A DETERMINER, NOT THE NOUN.**
-        //
-        // `all` and `everything` are synonyms for `atoms`, which is right
-        // when they stand alone: `select all` means every atom. But Marc
-        // writes — and so does everyone — `select all acidic residues`,
-        // `show all cysteines`, `select all residues in contact with the
-        // ATP`, and those came back *Expected end of statement, found
-        // "acidic"*, because `all` had already been read as the noun.
-        //
-        // In this grammar a bare plural ALREADY means all of them: `select
-        // residues` is every residue, and `select acidic residues` is every
-        // acidic one. So the word adds nothing to a phrase that has a noun
-        // of its own, and the canonical form drops it — generous on input,
-        // prose on output, which is §2's rule.
-        //
-        // **ONLY BEFORE SOMETHING THAT CAN START A NOUN PHRASE**, which the
-        // first version of this got wrong and fable caught within the hour.
-        // It dropped the word before ANY word that was not a preposition or
-        // a filter head, so `colour everything grey` became `colour grey` —
-        // the colour read as the object — `show everything as cartoon`
-        // became `show as cartoon`, and `select everything except water`
-        // lost its subject. A determiner can only be a determiner of
-        // something: an entity, an adjective, or a flag.
-        if let c = cur, c.lower == "all" || c.lower == "everything",
-           let next = peek(1), next.kind == .word,
-           Parser.beginsANounPhrase(next.lower) {
-            _ = advanceWord()
-        }
+        skipDeterminer()
         // Pronouns (GRAMMAR.md §5.3)
         if let c = cur, Vocab.pronouns.contains(c.lower) {
             var ref = try advance().lower
@@ -496,7 +472,19 @@ struct Parser {
         return np
     }
 
+    /// Set while parsing a filter's TARGET, so the target cannot take the
+    /// filters that belong to the phrase the filter is attached to. See
+    /// where it is read, in `parseNounPhrase`.
+    var stopAtFilters: Bool {
+        get { stopAtFiltersStorage }
+        set { stopAtFiltersStorage = newValue }
+    }
+
     mutating func parseNounPhrase() throws -> NounPhrase? {
+        // The determiner belongs to every noun phrase, not only the one an
+        // object starts with: `within 4 Å of all hydrophobic residues` is
+        // the same phrase in a filter's target.
+        skipDeterminer()
         var count: CountSpec?
 
         let save = i
@@ -574,6 +562,64 @@ struct Parser {
         where name.hasPrefix("the ") && name.dropFirst(4).contains(" ") {
             entityNames.append(String(name.dropFirst(4)))
         }
+        // **`CB atoms` IS `atoms named CB`.**
+        //
+        // Marc, 2026-11-26: *"select all cb atoms"*. The selection landed
+        // earlier today; this is the English for it. A word in front of
+        // `atoms` that is not an entity, a flag or a residue name can only
+        // be naming them.
+        //
+        // **`CA atoms` MEANS THE α-CARBON, not calcium.** The two share a
+        // spelling in the PDB — `CA` is both an atom name and a component
+        // id — and inside a phrase that says `atoms` the atom name is the
+        // reading that makes sense. Calcium is still reachable as the
+        // component: `select CA` and `select the calcium`.
+        if let c = cur, let n = peek(1),
+           n.lower == "atoms" || n.lower == "atom",
+           c.kind == .word, c.raw.count <= 4,
+           !Vocab.flagFilters.contains(c.lower),
+           Vocab.entitySynonyms[c.lower] == nil,
+           Vocab.residueNameWords[c.lower] == nil,
+           !Vocab.entityPhrases.contains(where: { $0.0 == c.lower }),
+           c.raw.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "'" }) {
+            let name = c.raw.uppercased()
+            i += 2
+            var np = NounPhrase(count: count, entity: .atoms,
+                                plural: true, definite: false)
+            np.adjectives = adjectives
+            np.postFilters.append(Filter(kind: .named, negated: false,
+                                         canonical: "named \(name)",
+                                         operands: [name]))
+            return np
+        }
+
+        // **A RESIDUE NAME IS A NOUN: `cysteines`, `lysine residues`.**
+        //
+        // Marc, 2026-11-26: *"show all cysteines"*. The selection behind it
+        // already worked — `select residues named CYS` resolves — so what
+        // was missing was the word. It canonicalises to that phrase, which
+        // is why this is a parse rule and not a second kind of selection:
+        // one meaning, one spelling on output.
+        //
+        // The optional `residues` after it covers `lysine residues` and
+        // `LYS residues`, which is how half of a methods section reads.
+        if let c = cur, let comp = Vocab.residueNameWords[c.lower] {
+            i += 1
+            if let n = cur, n.lower == "residues" || n.lower == "residue" {
+                i += 1
+            }
+            // NOT `definite`: `the lysines` is every lysine, and `the
+            // residues named LYS` reads as though some other residues were
+            // also named LYS. The canonical form is the plural.
+            var np = NounPhrase(count: count, entity: .residues,
+                                plural: true, definite: false)
+            np.adjectives = adjectives
+            np.postFilters.append(Filter(kind: .named, negated: false,
+                                         canonical: "named \(comp)",
+                                         operands: [comp]))
+            return np
+        }
+
         var entity: Entity?
         var wrotePlural = true
         if let name = matchPhrase(entityNames) {
@@ -688,7 +734,22 @@ struct Parser {
         // number is prepended to what `parseFilters` returns — the same
         // overwrite that silently discarded the measure scope modifier earlier
         // in this build.
-        np.postFilters = (bareNumber.map { [$0] } ?? []) + (try parseFilters())
+        // **A FILTER'S TARGET TAKES NO FILTERS OF ITS OWN.**
+        //
+        // `select charged residues in chain A / within 8 Å of the ligand /
+        // not buried` has four filters, and the first version of the
+        // described-target parse took three of them: the target swallowed
+        // `not buried`, because a noun phrase greedily takes the filters
+        // that follow it and from inside the target there is no way to tell
+        // whose they are. The outer phrase lost a filter and nothing said
+        // so — the selection simply got bigger.
+        //
+        // So a target is a head: adjectives and a noun, `hydrophobic
+        // residues`, `cysteines`. Anything further belongs to the phrase
+        // the filter is attached to.
+        np.postFilters = stopAtFilters
+            ? (bareNumber.map { [$0] } ?? [])
+            : (bareNumber.map { [$0] } ?? []) + (try parseFilters())
         if !np.postFilters.isEmpty || !np.adjectives.isEmpty {
             if let c = cur, c.lower == "and" || c.lower == "or" {
                 // `and` MAY begin a second noun phrase since 2026-11-23.
@@ -750,6 +811,44 @@ extension Parser {
         }
         if Vocab.entitySynonyms[word] != nil { return true }
         if Vocab.flagFilters.contains(word) { return true }
+        // `show all cysteines` — a residue name is a noun too.
+        if Vocab.residueNameWords[word] != nil { return true }
         return false
+    }
+}
+
+extension Parser {
+    /// **`all` BEFORE A NOUN IS A DETERMINER, NOT THE NOUN.**
+    ///
+    /// `all` and `everything` are synonyms for `atoms`, which is right
+    /// when they stand alone: `select all` means every atom. But Marc
+    /// writes — and so does everyone — `select all acidic residues`,
+    /// `show all cysteines`, `select all residues in contact with the
+    /// ATP`, and those came back *Expected end of statement, found
+    /// "acidic"*, because `all` had already been read as the noun.
+    ///
+    /// In this grammar a bare plural ALREADY means all of them: `select
+    /// residues` is every residue, and `select acidic residues` is every
+    /// acidic one. So the word adds nothing to a phrase that has a noun
+    /// of its own, and the canonical form drops it — generous on input,
+    /// prose on output, which is §2's rule.
+    ///
+    /// **ONLY BEFORE SOMETHING THAT CAN START A NOUN PHRASE**, which the
+    /// first version of this got wrong and fable caught within the hour.
+    /// It dropped the word before ANY word that was not a preposition or
+    /// a filter head, so `colour everything grey` became `colour grey` —
+    /// the colour read as the object — `show everything as cartoon`
+    /// became `show as cartoon`, and `select everything except water`
+    /// lost its subject. A determiner can only be a determiner of
+    /// something: an entity, an adjective, or a flag.
+        mutating func skipDeterminer() {
+        if let c = cur, c.lower == "all" || c.lower == "everything",
+               let next = peek(1), next.kind == .word,
+               // Either the word itself starts a noun phrase, or it names the
+               // atoms that follow it: `all cb atoms`.
+               Parser.beginsANounPhrase(next.lower)
+                 || peek(2)?.lower == "atoms" || peek(2)?.lower == "atom" {
+                _ = advanceWord()
+            }
     }
 }

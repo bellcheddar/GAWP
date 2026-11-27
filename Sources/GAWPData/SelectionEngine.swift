@@ -569,6 +569,21 @@ public struct SelectionEngine {
         "hydrogens": .hydrogens, "metals": .metals,
         "sidechains": .sidechains, "backbone": .backbone,
         "the interface": .interface, "the pocket": .pocket,
+        // **THE CO-FACTOR, AS A TARGET.** `select the cofactor` already
+        // worked — the grammar maps the word to `the ligand` — but a filter
+        // operand arrives here as a NAME, so `touching the co-factor` came
+        // back "nothing in this structure is called 'the co-factor'". A
+        // word that resolves as a noun and not as a target is the kind of
+        // half-support that reads as a bug to everyone except the parser.
+        //
+        // Its limits are stated where the synonym is: no viewer defines
+        // the word, PDBe's list of 364 cofactor ids excludes ATP and every
+        // metal, and the proper answer is a §6 frozen term. Until that
+        // exists this means the ligand.
+        "the cofactor": .ligand, "cofactor": .ligand,
+        "the co-factor": .ligand, "co-factor": .ligand,
+        "the cofactors": .ligand, "cofactors": .ligand,
+        "the co-factors": .ligand, "co-factors": .ligand,
     ]
 
     /// `GRAMMAR.md` §6's vague terms, minus the two that have real answers.
@@ -659,7 +674,18 @@ public struct SelectionEngine {
 
         case .within, .beyond:
             let d = try distance(f.operands[0], f)
-            let target = try reference(f.operands[1], hint: nil)
+            // **A TARGET THAT DESCRIBES RATHER THAN NAMES.**
+            //
+            // `within 4 Å of the ligand` names a thing and resolves by
+            // name; `within 4 Å of hydrophobic residues` describes one, and
+            // came back "nothing in this structure is called 'hydrophobic
+            // residues'" — true, and useless, about a phrase that is not a
+            // name. The parser hands the phrase along now when there is
+            // one, and it resolves through the SAME path a phrase in
+            // object position takes, so the two cannot mean different
+            // things in different places.
+            let target = try f.targetPhrase.map { try resolve(.noun($0)) }
+                ?? reference(f.operands[1], hint: nil)
             let near = try withinDistance(d, of: target, granular: granular)
             // `beyond` is the complement of `within` over the SAME granularity,
             // so a residue with one atom inside the shell is not also outside it.
@@ -1210,7 +1236,21 @@ public struct SelectionEngine {
 
         // A component id: ATP, HEM, HOH. Case-insensitive because users type
         // `atp` and the PDB stores `ATP`.
-        let upper = text.uppercased()
+        // **THE ARTICLE IS NOT PART OF THE NAME.** `the ATP` came back
+        // "nothing in this structure is called 'the ATP'", which is false
+        // about a structure with ATP in it — and `the` is exactly how
+        // anybody refers to the one ligand in a figure. Marc wrote `in
+        // contact with the ATP` and `the co-factor`; fable found the same
+        // thing from the other end, counting it among the quantifier and
+        // article failures.
+        //
+        // Stripped HERE and not earlier, so the entity phrases above —
+        // `the protein`, `the ligand`, `the map` — still match as the
+        // phrases they are, and only a component id ever sees the bare
+        // word.
+        let bare = lower.hasPrefix("the ")
+            ? String(text.dropFirst(4)) : text
+        let upper = bare.uppercased()
         if s.components[upper] != nil || s.residues.contains(where: { $0.compID == upper }) {
             let sel = s.selection { s.residue(ofAtom: $0).compID == upper }
             if !sel.isEmpty { return sel }
