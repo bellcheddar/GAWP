@@ -22,9 +22,23 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
     /// works, because somebody typing `zoom in` can be told what to type
     /// instead.
     case relativeCameraMove(String, instead: String)
+    /// **A SENTENCE THAT MEANS TWO STATEMENTS.**
+    ///
+    /// `show only the ligand` is a hide and a show. The command bar expands
+    /// it, because `Echo.lines` is an array; a STATEMENT cannot be two
+    /// statements, so a script file containing that line had it read as a
+    /// thing called "only the ligand" — parsed, resolved to nothing, and
+    /// until this session said nothing.
+    ///
+    /// The message names both lines, so somebody writing a script by hand
+    /// is told exactly what to write instead of being told no.
+    case meansTwoStatements(String, first: String, second: String)
 
     public var description: String {
         switch self {
+        case .meansTwoStatements(let said, let first, let second):
+            return "\"\(said)\" is two statements, and a line is one. Write:"
+                     + "\n  \(first)\n  \(second)"
         case .relativeCameraMove(let said, let instead):
             return "GAWP's camera sentences are absolute, so \"\(said)\" has "
                      + "no size. Say \"\(instead)\" — a script has to be able "

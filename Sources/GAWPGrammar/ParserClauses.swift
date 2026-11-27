@@ -443,6 +443,32 @@ extension Parser {
 
         case "of":
             i += 1
+            // **`of element C` IS THE ELEMENT FILTER, NOT A SCOPE.**
+            //
+            // `select the carbons` renders as `select atoms of element C`,
+            // and re-parsing that line produced an `ofStructure` filter —
+            // "atoms of a structure called 'element C'" — which resolves to
+            // nothing. So a script saved from a working sentence came back
+            // empty, which is the one thing §1's "the script is the state"
+            // cannot survive.
+            //
+            // Found by the coverage harness, from `colour the carbons
+            // green`: the surface form resolved and its own canonical form
+            // did not. Nothing else in the suite compared the two, because
+            // the RENDER round-tripped perfectly — it was the AST that
+            // differed, and only resolution could see it.
+            // The symbols are the values of the grammar's own element
+            // table, so a symbol the renderer can WRITE is one this can
+            // READ — the asymmetry that caused the defect in the first
+            // place cannot come back by someone adding an element.
+            if isWord("element"), let sym = peek(1),
+               Set(Vocab.elementWords.values).contains(sym.lower.uppercased()) {
+                i += 2
+                let symbol = sym.lower.uppercased()
+                return Filter(kind: .ofElement, negated: negated,
+                              canonical: "of element \(symbol)",
+                              operands: [symbol])
+            }
             var s = try consumeName()
             if !s.hasPrefix("the "), !s.contains(" "),
                s.allSatisfy({ $0.isLowercase || $0 == "-" }) {

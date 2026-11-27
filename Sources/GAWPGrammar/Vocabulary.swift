@@ -494,8 +494,17 @@ enum Vocab {
         // years.
         "spacefill": "spheres", "space filling": "spheres",
         "space-fill": "spheres", "balls": "spheres",
-        "licorice": "sticks", "liquorice": "sticks", "bonds": "sticks",
+        "licorice": "sticks", "liquorice": "sticks",
         "stick figure": "sticks",
+        // **`bonds` IS NOT A STYLE, and it was for one measurement.** PyMOL
+        // draws bonds as sticks, so the mapping looked free. The coverage
+        // harness showed what it cost: `show hydrogen bonds` became `show
+        // hydrogens as sticks` — a sentence about hydrogen bonding turned
+        // into one about hydrogen ATOMS — and `show disulfide bonds` became
+        // `show disulfide as sticks`, destroying the noun this same session
+        // added. Both parse, both resolve, both are wrong, which is the
+        // worst of the four outcomes. `hydrogen bonds` is a measure kind
+        // and `disulfide bonds` is a noun; the word belongs to them.
         "ball & stick": "ball and stick", "ballandstick": "ball and stick",
         "b&s": "ball and stick",
         "tubes": "tube", "worms": "worm", "traces": "trace",

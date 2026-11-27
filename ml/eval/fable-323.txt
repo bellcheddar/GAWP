@@ -1,0 +1,323 @@
+1	OK	fetch 1ubq
+2	OK	open 1ubq
+3	OK	load 1ubq
+4	REF	get 1ubq
+5	REF	get 1ubq from the PDB
+6	REF	get 1ubq from RCSB
+7	REF	load 1ubq from the PDB
+8	REF	download 1ubq
+9	REF	fetch 1atp from the pdb
+10	OK	load mutant.pdb
+11	MIS	open the file mutant.cif
+12	MIS	load the AlphaFold model for P69905
+13	MIS	load the density map for 1atp
+14	REF	close 1ubq
+15	REF	delete 1ubq
+16	REF	start over
+17	REF	close everything
+18	MIS	show cartoon
+19	MIS	show sticks
+20	MIS	show surface
+21	OK	show the protein as cartoon
+22	REF	display the protein as cartoon
+23	REF	make the protein a cartoon
+24	REF	make a surface
+25	REF	generate a surface
+26	REF	generate a surface for the protein
+27	REF	draw the protein as ribbons
+28	REF	render the ligand as sticks
+29	OK	show ligand
+30	OK	show the ligand
+31	MIS	hide solvent
+32	OK	hide everything
+33	OK	hide all
+34	OK	show everything
+35	REF	remove the waters
+36	OK	hide the waters
+37	MIS	show only the ligand
+38	MIS	show only chain E
+39	OK	show the ligand as ball and stick
+40	OK	show the ligand in ball and stick
+41	OK	show the protein as a surface
+42	REF	show the protein surface
+43	REF	show the surface of the protein
+44	REF	make the surface 50% transparent
+45	REF	set the transparency to 0.5
+46	MIS	show a transparent surface
+47	OK	show the side chains
+48	OK	show sidechains as sticks
+49	OK	show the backbone
+50	OK	hide the hydrogens
+51	OK	show waters as spheres
+52	REF	show the metal ions as spheres
+53	MIS	show ions
+54	REF	show hydrogen bonds
+55	REF	show hydrogen bonds to the ligand
+56	REF	show the hydrogen bonds between the ligand and the protein
+57	MIS	show contacts
+58	MIS	show the disulfides
+59	MIS	show disulfide bonds
+60	OK	show the helices
+61	OK	show chain E as cartoon
+62	OK	show residue 45 as sticks
+63	OK	show residues 40 to 50 as sticks
+64	REF	show residues 40-50 as sticks
+65	MIS	show the active site
+66	MIS	show the binding site
+67	MIS	show the binding pocket
+68	OK	show the protein as lines
+69	OK	show the protein as spheres
+70	REF	show the protein as spacefill
+71	OK	show the ligand as spheres
+72	MIS	show the sequence
+73	MIS	hide the cartoon
+74	MIS	hide the surface
+75	REF	turn off the surface
+76	OK	hide chain I
+77	OK	hide the ligand
+78	OK	show the DNA as cartoon
+79	OK	show the map as mesh
+80	MIS	show the density around the ligand
+81	MIS	show the electron density at 1.5 sigma
+82	OK	show ATP as sticks
+83	MIS	show the ATP as sticks
+84	MIS	show sticks for the ligand
+85	REF	show the ligand and nearby residues as sticks
+86	OK	colour the protein by chain
+87	OK	color by chain
+88	MIS	color bychain
+89	MIS	color red
+90	OK	color the protein red
+91	OK	colour everything grey
+92	OK	color chain E blue
+93	OK	color the ligand yellow
+94	OK	colour the protein by secondary structure
+95	OK	color by element
+96	MIS	color by heteroatom
+97	MIS	colour the carbons green
+98	OK	color by b-factor
+99	REF	colour the protein by B factor
+100	REF	rainbow
+101	REF	colour the protein rainbow
+102	REF	colour the chain from N to C terminus
+103	OK	color by hydrophobicity
+104	MIS	colour the surface by electrostatics
+105	OK	colour by conservation
+106	OK	color by pLDDT
+107	OK	colour helices red
+108	REF	colour the helices red and the sheets yellow
+109	OK	set the background to white
+110	REF	make the background white
+111	REF	white background
+112	REF	bg_color white
+113	MIS	set bgColor white
+114	REF	paint the ligand magenta
+115	OK	colour residue 45 in red
+116	REF	make chain E blue
+117	REF	turn the protein blue
+118	MIS	color the acidic residues red
+119	OK	colour the hydrophobic residues orange
+120	OK	select chain E
+121	OK	select the ligand
+122	OK	select ligand
+123	OK	select protein
+124	OK	select all
+125	OK	select everything
+126	OK	select nothing
+127	REF	clear the selection
+128	REF	deselect
+129	OK	select residue 45
+130	OK	select residues 40 to 50
+131	REF	select residues 40-50
+132	OK	select residue 45 in chain E
+133	REF	select chain E residue 45
+134	MIS	select ASP 184
+135	MIS	select Asp184
+136	MIS	select D184
+137	REF	select all lysines
+138	MIS	select the lysines
+139	MIS	select lysine residues
+140	REF	select all LYS residues
+141	OK	select residues named LYS
+142	REF	select all acidic residues
+143	REF	select all cb atoms
+144	REF	show all cysteines
+145	REF	select residues within 4A of all hydrophobic residues
+146	REF	select all residues in contact with the co-factor
+147	REF	show all residues in contact with the ATP
+148	MIS	select basic residues
+149	REF	select positively charged residues
+150	REF	select negatively charged residues
+151	OK	select charged residues
+152	OK	select hydrophobic residues
+153	OK	select polar residues
+154	OK	select aromatic residues
+155	MIS	select aliphatic residues
+156	MIS	select the alpha carbons
+157	MIS	select CA atoms
+158	MIS	select atoms named CA
+159	OK	select the backbone
+160	REF	select backbone atoms
+161	OK	select the side chains
+162	MIS	select sidechain atoms
+163	REF	select all waters
+164	OK	select waters within 3.5 Å of the ligand
+165	OK	select residues within 5 Å of the ligand
+166	OK	select residues within 5 angstroms of ATP
+167	OK	select everything within 5 Å of the ligand
+168	OK	select atoms within 4 Å of ATP
+169	REF	select residues near the ligand
+170	REF	select residues around the ligand
+171	REF	select the residues surrounding the ligand
+172	REF	select residues close to ATP
+173	MIS	select the binding site residues
+174	OK	select residues touching the ligand
+175	REF	select residues that contact the ligand
+176	REF	select residues interacting with ATP
+177	REF	select residues bound to the metal
+178	REF	select residues coordinating the manganese
+179	REF	select the metal ions
+180	MIS	select ions
+181	REF	select all hydrogens
+182	REF	select everything except the protein
+183	REF	select everything except water
+184	MIS	select non-protein atoms
+185	OK	select the helices
+186	MIS	select beta sheets
+187	MIS	select the strands
+188	OK	select loops
+189	MIS	select the N terminus
+190	MIS	select the heme
+191	MIS	select the nucleotide
+192	MIS	select sulfur atoms
+193	REF	select all oxygen atoms
+194	MIS	select the disulfides
+195	REF	select glycines and prolines
+196	REF	select residues named ASP, GLU and HIS
+197	OK	select exposed residues
+198	MIS	select surface residues
+199	OK	select buried residues
+200	OK	select residues with B-factor above 50
+201	REF	select residues with b factor greater than 50
+202	MIS	select atoms with B-factor over 50
+203	OK	select atoms with occupancy below 1
+204	OK	select conformer A
+205	REF	invert the selection
+206	REF	expand the selection by 4 Å
+207	REF	extend the selection to whole residues
+208	REF	name the selection site
+209	OK	call that the site
+210	OK	select the interface
+211	REF	select residues at the interface
+212	OK	select the interface between chain E and chain I
+213	OK	select hydrophobic residues in chain E
+214	OK	select charged residues within 8 Å of the ligand
+215	OK	measure the distance between residue 45 and residue 184
+216	OK	measure the distance between ATP and residue 72
+217	REF	distance between ATP and residue 72
+218	REF	what is the distance between residue 45 and residue 184
+219	REF	measure the angle between residue 45, residue 72 and residue 184
+220	MIS	measure the dihedral of residue 45
+221	OK	measure hydrogen bonds between the ligand and the protein
+222	REF	find polar contacts to the ligand
+223	REF	find hydrogen bonds to the ligand
+224	REF	find clashes
+225	OK	measure contacts between chain E and chain I
+226	OK	label the ligand
+227	OK	label residue 45
+228	REF	label the residues near the ligand
+229	OK	label residues with their names
+230	REF	label residues by name and number
+231	OK	label chain E
+232	REF	remove the labels
+233	MIS	hide the labels
+234	OK	measure the RMSD between 1ubi and 1ubq
+235	OK	compute the solvent accessible surface area
+236	OK	measure the buried area between chain E and chain I
+237	REF	calculate the surface area of the protein
+238	OK	compute secondary structure
+239	REF	count the atoms in chain E
+240	REF	how many residues are within 4 Å of ATP
+241	REF	compute the centre of mass of the protein
+242	OK	align 1ubi to 1ubq
+243	OK	align 1ubi with 1ubq
+244	REF	superpose 1ubi onto 1ubq
+245	REF	superimpose 1ubi on 1ubq
+246	OK	super 1ubi to 1ubq
+247	REF	match 1ubi to 1ubq
+248	REF	overlay 1ubi on 1ubq
+249	REF	fit 1ubi onto 1ubq
+250	OK	compare 1ubi to 1ubq
+251	REF	compare 1ubi and 1ubq
+252	OK	unalign 1ubi
+253	OK	zoom
+254	MIS	zoom in
+255	MIS	zoom out
+256	MIS	zoom on the ligand
+257	MIS	zoom in on the ligand
+258	MIS	zoom to the ligand
+259	OK	zoom ATP
+260	MIS	center on the ligand
+261	OK	centre the ligand
+262	OK	orient
+263	OK	orient the protein
+264	OK	look at the ligand
+265	REF	focus on the ligand
+266	REF	view the ligand
+267	REF	view
+268	REF	reset the view
+269	REF	reset
+270	REF	turn y 90
+271	REF	rotate 90 degrees about y
+272	REF	rotate the view by 90 degrees around the x axis
+273	OK	turn the view 90 degrees about y
+274	REF	rotate 180 degrees
+275	REF	flip it over
+276	REF	rock
+277	OK	spin
+278	OK	spin the molecule
+279	REF	stop spinning
+280	REF	view from the top
+281	OK	look at the protein from the front
+282	REF	look down the z axis
+283	OK	save the view as front
+284	REF	restore the view front
+285	REF	pan left
+286	MIS	zoom in a bit
+287	REF	save an image
+288	REF	save figure.png
+289	REF	save the image as figure.png
+290	REF	save a picture
+291	OK	export as png
+292	OK	export a png at 300 dpi
+293	OK	png figure.png
+294	OK	ray
+295	MIS	ray trace the image
+296	REF	render the image
+297	REF	take a screenshot
+298	REF	save the session
+299	MIS	export for Nature single column
+300	REF	save the structure as a PDB file
+301	OK	export
+302	OK	use the Elora style
+303	REF	turn on shadows
+304	REF	add shadows
+305	REF	add outlines
+306	REF	turn on silhouettes
+307	MIS	use soft lighting
+308	REF	make it publication quality
+309	REF	make it look nice
+310	REF	set cartoon transparency to 0.5
+311	REF	undo
+312	REF	help
+313	OK	show the ramachandran plot
+314	OK	annotate residue 45 as the gatekeeper
+315	REF	add hydrogens
+316	REF	remove hydrogens
+317	REF	delete the waters
+318	REF	delete chain I
+319	REF	mutate residue 45 to alanine
+320	REF	split the chains
+321	MIS	show symmetry mates
+322	MIS	show the unit cell
+323	MIS	show the biological assembly

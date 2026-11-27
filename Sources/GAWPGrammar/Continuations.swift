@@ -93,6 +93,13 @@ public enum Continuations {
             // refuse.
             case .relativeCameraMove:
                 return .dead
+            // **TWO STATEMENTS IS DEAD TOO.** `show only the ligand` is not
+            // the start of a longer sentence that works — it is a complete
+            // request the command layer answers with two lines — so the
+            // decoder's mask must not offer the model a prefix it would
+            // then have to finish as one statement.
+            case .meansTwoStatements:
+                return .dead
             case .expected(_, let got):
                 // "end" is the sentinel the parser uses when it ran out of
                 // input — and it is spelled more than one way, which is itself

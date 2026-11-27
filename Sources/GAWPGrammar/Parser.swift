@@ -134,6 +134,23 @@ struct Parser {
         rewriteStyleFirst()
         rewriteSaveAnImage()
         dropTheSourceAfterAnAccession()
+        // **`show only X` IS REFUSED HERE, AND EXPANDED IN THE COMMAND
+        // LAYER.** One sentence, two statements: `CommandLayer.compile`
+        // intercepts it before this point and returns both lines, because
+        // `Echo.lines` is an array. A STATEMENT cannot be two statements,
+        // so a script file carrying that line used to read it as a thing
+        // called "only the ligand" — the app and a hand-written script
+        // disagreeing about the same words, which is the divergence this
+        // project has had to fix four times.
+        if ["show", "display", "draw", "render"].contains(first.lower),
+           let n = peek(1), ["only", "just", "solely"].contains(n.lower),
+           i + 2 < t.count {
+            let object = t[(i + 2)...].map(\.raw).joined(separator: " ")
+            throw GrammarError.meansTwoStatements(
+                "\(first.raw) \(n.raw) \(object)",
+                first: "hide atoms not in \(object)",
+                second: "\(first.lower) \(object)")
+        }
         rewriteOnOffSwitches()
         rewriteSelectionAlgebra()
         try rewriteCameraLeniency()
@@ -1183,6 +1200,21 @@ extension Parser {
         // sentence already in shape must be left alone.
         if ["in", "as", "like", "with", "to", "of", "for"]
             .contains(t[back - 1].lower) { return }
+        // **AND A DECORATION BEFORE THE STYLE IS NOT A NOUN EITHER.** `show
+        // a transparent surface` became `show a transparent as surface` —
+        // the adjective read as the thing being dressed. The coverage
+        // harness found it; nothing else would have, because the sentence
+        // parsed and resolved to a literal name.
+        //
+        // `transparent surface` is one noun phrase with its finish in
+        // front, which GAWP spells `as surface, 50% transparent`. Supplying
+        // a percentage nobody named would be a guess, so the sentence is
+        // left to be refused and reaches the model.
+        let decorationWords: Set<String> = [
+            "transparent", "translucent", "opaque", "shiny", "matte",
+            "glossy", "smooth", "flat", "thick", "thin", "solid",
+        ]
+        if decorationWords.contains(t[back - 1].lower) { return }
         var p3 = self
         p3.i = back
         guard p3.matchStyle() != nil, p3.i == t.count else { return }

@@ -61,7 +61,7 @@ struct SynonymRoutingTests {
         ("spacefill", "spheres"), ("space filling", "spheres"),
         ("space-fill", "spheres"), ("balls", "spheres"),
         ("licorice", "sticks"), ("liquorice", "sticks"),
-        ("bonds", "sticks"), ("stick figure", "sticks"),
+        ("stick figure", "sticks"),
         ("ball & stick", "ball and stick"),
         ("ballandstick", "ball and stick"), ("b&s", "ball and stick"),
         ("tubes", "tube"), ("worms", "worm"), ("traces", "trace"),

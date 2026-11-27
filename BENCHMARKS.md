@@ -16164,3 +16164,35 @@ still do not travel in its script" is no longer true.
 **And framing became a default rather than an override**, which is the half
 nobody had looked for: a script that names no camera statement gets the
 scene fitted to the window; one that does owns the camera.
+
+## Language coverage, 2026-11-27
+
+`scripts/language-coverage.sh` against `ml/eval/fable-323.txt` — the 323
+plausible sentences fable wrote on 2026-11-26 by reading PyMOL's
+`keywords.py`, ChimeraX's command index and Mol*'s query language. Scored on
+1ATP for the resolve check.
+
+| | at fable's measurement | after 2026-11-27 |
+|---|---|---|
+| understood (the parser accepts it) | 36.5% "did what was meant" | **61.9%** |
+| dead (parses, selects nothing) | 21.4% | **16.1%** |
+| refused (reaches the model) | 42.1% | 22.0% |
+
+The two measures are not identical — fable judged "did what was meant" by
+inspection, this counts parse plus resolution — but the DEAD band is the same
+thing measured the same way, and it is the one that matters: a sentence a
+user cannot tell from success.
+
+**The harness's own first run reported 0% works and 94.4% refused.** It
+passed `/dev/null` as the render output, so every sentence failed to open
+it. An instrument that can report a catastrophe it caused is worse than no
+instrument, and the second version separates the three things the first
+conflated: a camera statement has no selection to resolve, a sentence naming
+another accession cannot resolve here, and `select all hydrogens` on a
+structure with no hydrogens is answering correctly.
+
+It found three defects introduced the same day, which is what it is for:
+`bonds` as a style synonym turned `show hydrogen bonds` into `show hydrogens
+as sticks`; the style-first rule read the adjective in `show a transparent
+surface` as the noun; and `select the carbons` saved as a line that would
+not reload.

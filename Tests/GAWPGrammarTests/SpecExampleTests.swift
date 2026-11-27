@@ -52,6 +52,14 @@ struct SpecExampleTests {
         //
         // Writing it unbackticked in the log would hide the thing the entry
         // is about, which is the same argument as the `-50 A^2` entry below.
+        // **ONE SENTENCE, TWO STATEMENTS.** `show only X` is quoted in
+        // GRAMMAR.md's log of 2026-11-27 as the example of exactly that: a
+        // request the COMMAND LAYER answers with two canonical lines, and
+        // which a single `Statement` cannot be. The parser refuses it by
+        // name and prints both lines, so a script written by hand is told
+        // what to write rather than told no.
+        "show only X":
+            "GRAMMAR.md log 2026-11-27: two statements, expanded in CommandLayer and refused by the parser with both lines named",
         "turn on shadows":
             "GRAMMAR.md log 2026-11-27: a decoration switch has no object to attach to, so it is refused and reaches the model",
         "colour the pocket of 1ubq in red":
