@@ -4728,55 +4728,84 @@ struct ShellView: View {
         // shown before it is committed, and the suggestion is rendered by
         // the PARSER rather than echoed from the model, so what is offered
         // is exactly what would run.
-        if case .notUnderstood = pending?.problem,
-           OnDeviceTranslator.isAvailable {
-            let request = utterance
-            // **AN OFFER THAT SELECTS NOTHING IS NOT AN OFFER.**
-            //
-            // The suggestion has always been validated by PARSING, which
-            // catches prose and invented verbs and misses the commonest
-            // wrong answer a language model gives: a well-formed sentence
-            // about a thing that is not there. `show me the hydrophobic
-            // core` came back `show the hydrophobic core as sticks` —
-            // grammatical, parseable, and naming a noun no structure has.
-            //
-            // So the offer is resolved against the LOADED structure as
-            // well. Fable measured the same gap from the other side and put
-            // it second on its list; it costs one selection per suggestion,
-            // on a path that has already spent half a second in the model.
-            let subject = structure
-            // A plain capture, not `[weak self]`: this is a SwiftUI
-            // `View` struct, and `@State` reads through a reference box, so
-            // the staleness check below still sees what the user has typed
-            // since.
-            Task {
-                let line = await OnDeviceTranslator.suggestion(
-                    for: request,
-                    verbs: GrammarVocabulary.verbs,
-                    entities: GrammarVocabulary.entities,
-                    styles: GrammarVocabulary.styles,
-                    decorations: GrammarVocabulary.decorationHeads,
-                    flags: GrammarVocabulary.flags,
-                    validate: { text in
-                        guard let st = try? Canon.parse(text) else { return nil }
-                        if let s = subject, let object = st.object {
-                            let engine = SelectionEngine(structure: s)
-                            guard let sel = try? engine.resolve(object),
-                                  sel.count > 0 else { return nil }
-                        }
-                        return st.render()
-                    })
-                guard let line else { return }
-                await MainActor.run {
-                    // DROPPED IF THE USER HAS MOVED ON. A suggestion for a
-                    // sentence they have already replaced is noise.
-                    guard utterance == request else { return }
-                    // A question is shown as one; a statement is offered.
-                    note(line.lowercased().hasPrefix("ask:")
-                         ? String(line.dropFirst(4))
-                             .trimmingCharacters(in: .whitespaces)
-                         : "Did you mean `\(line)`?")
-                }
+        if case .notUnderstood = pending?.problem {
+            askTheModel(about: utterance)
+        }
+    }
+
+    /// Asks the on-device model what a line was meant to say, and OFFERS the
+    /// answer. Never applies it.
+    ///
+    /// **TWO CALLERS, ON MARC'S RULING OF 2026-11-26.** The first is a line
+    /// nothing understood, which is where this started. The second is a line
+    /// that PARSED and then resolved to nothing — `show CB atoms as spheres`
+    /// before `CB` was a word, `select the lysines` before `lysines` was —
+    /// and fable measured that case at 21.4% of 323 plausible sentences,
+    /// against 36.5% that worked. It was the single largest band, and the
+    /// model never saw one of them: a statement that parses was success, so
+    /// the only thing that asked for help was a sentence the PARSER had
+    /// already rejected. The half of the language most likely to need the
+    /// model was the half it was never shown.
+    private func askTheModel(about request: String) {
+        guard OnDeviceTranslator.isAvailable else { return }
+        // **WHAT "STALE" MEANS, now that there are two callers.**
+        //
+        // The check below used to be `utterance == request`, which worked
+        // while the only caller passed the user's own words. The second
+        // caller passes the CANONICAL LINE — `hide water`, not `delete the
+        // waters` — so that comparison could never be true, and every
+        // suggestion for an empty result would have been computed, waited
+        // for, and silently dropped. A guard that cannot pass.
+        //
+        // What it is actually asking is "has the user typed something else
+        // since?", so that is what it compares: the box as it was when the
+        // question was asked, against the box now.
+        let typedWhenAsked = utterance
+        // **AN OFFER THAT SELECTS NOTHING IS NOT AN OFFER.**
+        //
+        // The suggestion has always been validated by PARSING, which
+        // catches prose and invented verbs and misses the commonest
+        // wrong answer a language model gives: a well-formed sentence
+        // about a thing that is not there. `show me the hydrophobic
+        // core` came back `show the hydrophobic core as sticks` —
+        // grammatical, parseable, and naming a noun no structure has.
+        //
+        // So the offer is resolved against the LOADED structure as
+        // well. Fable measured the same gap from the other side and put
+        // it second on its list; it costs one selection per suggestion,
+        // on a path that has already spent half a second in the model.
+        let subject = structure
+        // A plain capture, not `[weak self]`: this is a SwiftUI
+        // `View` struct, and `@State` reads through a reference box, so
+        // the staleness check below still sees what the user has typed
+        // since.
+        Task {
+            let line = await OnDeviceTranslator.suggestion(
+                for: request,
+                verbs: GrammarVocabulary.verbs,
+                entities: GrammarVocabulary.entities,
+                styles: GrammarVocabulary.styles,
+                decorations: GrammarVocabulary.decorationHeads,
+                flags: GrammarVocabulary.flags,
+                validate: { text in
+                    guard let st = try? Canon.parse(text) else { return nil }
+                    if let s = subject, let object = st.object {
+                        let engine = SelectionEngine(structure: s)
+                        guard let sel = try? engine.resolve(object),
+                              sel.count > 0 else { return nil }
+                    }
+                    return st.render()
+                })
+            guard let line else { return }
+            await MainActor.run {
+                // DROPPED IF THE USER HAS MOVED ON. A suggestion for a
+                // sentence they have already replaced is noise.
+                guard utterance == typedWhenAsked else { return }
+                // A question is shown as one; a statement is offered.
+                note(line.lowercased().hasPrefix("ask:")
+                     ? String(line.dropFirst(4))
+                         .trimmingCharacters(in: .whitespaces)
+                     : "Did you mean `\(line)`?")
             }
         }
         // **"NOT UNDERSTOOD" WHEN THE ENGINE CAN SAY SOMETHING BETTER.**
@@ -4831,15 +4860,25 @@ struct ShellView: View {
         // TWO WAYS TO RESOLVE TO NOTHING, and the engine uses both. A vague
         // term THROWS; an unknown literal returns an EMPTY selection.
         // Catching only the throw left half the cases silent.
+        //
+        // **AND IT IS NOT A SUCCESS, which is Marc's ruling of
+        // 2026-11-26.** Saying so was half the fix; the other half is that
+        // a line which resolved to nothing now ASKS THE MODEL what was
+        // meant, exactly as a line nothing parsed does. Fable measured this
+        // band at 21.4% of 323 plausible sentences against 36.5% that
+        // worked — the largest single group — and the model saw none of
+        // them, because parsing counted as understanding.
         do {
             let sel = try SelectionEngine(structure: s).resolve(object)
             if sel.count == 0 {
                 note("`\(st.render())` changed nothing: "
                      + "`\(object.text)` selects no atoms in "
                      + "\(structureName ?? "this structure").")
+                askTheModel(about: line)
             }
         } catch let e as SelectionError {
             note("`\(st.render())` changed nothing: \(e.description)")
+            askTheModel(about: line)
         } catch {}
     }
 

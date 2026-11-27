@@ -85,3 +85,80 @@ public enum UnappliedStatements {
         }
     }
 }
+
+extension UnappliedStatements {
+
+    /// What resolving an object came to: a number of atoms, or the engine's
+    /// own reason for refusing it. Not `Result`, because the failure is a
+    /// SENTENCE for the user rather than an error to rethrow, and
+    /// `Result<Int, String>` would need `String: Error`.
+    public enum EmptyOrCount: Sendable, Equatable {
+        case count(Int)
+        case refused(String)
+    }
+
+    /// **A STATEMENT THAT RESOLVED TO NOTHING, reported rather than counted
+    /// as applied.** Marc's ruling of 2026-11-26.
+    ///
+    /// `gawp-cli run script.gawp` answered
+    ///
+    ///     ok — 5 statements, locale en-GB, 0 frozen
+    ///
+    /// for a script in which three of the five selected no atoms. "ok" and
+    /// a count, for a figure that did not change. This is the same shape as
+    /// the `spin` silence above and the 111-of-117 silent spec examples: the
+    /// instrument reports what it DID, and says nothing about what it
+    /// didn't.
+    ///
+    /// Fable measured the band: of 323 plausible sentences, 36.5% did what
+    /// was meant and **21.4% parsed and then resolved to nothing** — the
+    /// largest single group, and the one a user cannot tell from success.
+    ///
+    /// `resolve` is supplied by the caller because resolving needs a
+    /// structure and this module must not import `GAWPData` — the same
+    /// reason this file lives in `GAWPStyle` at all. It answers the number
+    /// of atoms, or the engine's own reason for refusing.
+    public static func forEmptyResolution(
+        statements: [Statement],
+        resolve: (ObjectPhrase) -> EmptyOrCount
+    ) -> [Notice] {
+        var out: [Notice] = []
+        for st in statements {
+            guard let object = st.object else { continue }
+            // **VERBS WHOSE OBJECT NAMES A KIND, NOT A SELECTION.** `compute
+            // the solvent accessible surface` names what to compute and
+            // `load 1ubq` names a file; resolving either here would print a
+            // reason for a question nobody asked. The app's own copy of this
+            // list is `explainEmptyResult`, and the two must agree — which
+            // is an argument for this function existing rather than a third
+            // copy being written later.
+            switch st.verb {
+            case .compute, .measure, .use, .load, .align, .unalign, .compare,
+                 .export, .spin, .reResolve:
+                continue
+            default: break
+            }
+            if st.verbPhrase != nil { continue }   // `call that X` names
+            switch resolve(object) {
+            // **THE SENTENCE READS AFTER THE TAG, not on its own.**
+            // `lines` prefixes every notice with "not applied —", so a
+            // reason that also says "changed nothing" printed *select not
+            // applied — `…` changed nothing: …*, saying it twice. The
+            // reason states the CAUSE and lets the prefix carry the
+            // outcome.
+            case .count(let n) where n == 0:
+                out.append(Notice(
+                    verb: st.verb.rawValue,
+                    reason: "`\(object.text)` selects no atoms, so "
+                        + "`\(st.render())` left the figure as it was"))
+            case .refused(let why):
+                out.append(Notice(
+                    verb: st.verb.rawValue,
+                    reason: "`\(st.render())` — \(why)"))
+            case .count:
+                continue
+            }
+        }
+        return out
+    }
+}

@@ -72,6 +72,18 @@ enum Vocab {
         // that means five things needs a rule, not a table line, and a
         // wrong guess is worse than a refusal.
         "display": "show", "paint": "colour",
+        // **`remove` AND `delete` MEAN HIDE**, on Marc's ruling of
+        // 2026-11-26. GAWP never destroys atoms — there is no sentence
+        // that can, by design, because a figure's script has to regenerate
+        // the figure from the file it names — so the nearest true thing to
+        // "delete the waters" is to stop drawing them, and the script
+        // records `hide water`, which is what actually happened.
+        //
+        // The alternative was to refuse both words and say GAWP only
+        // hides. With the tool rail gone, `delete water` is a sentence
+        // somebody types in their first minute, and a refusal that is
+        // technically correct teaches them nothing.
+        "remove": "hide", "delete": "hide",
         "superpose": "align", "superimpose": "align", "overlay": "align",
         "pick": "select", "highlight": "select", "deselect": "select nothing",
         "calculate": "compute", "orient": "look at",

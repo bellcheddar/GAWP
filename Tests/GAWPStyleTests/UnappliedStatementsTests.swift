@@ -148,3 +148,96 @@ struct RefusalExplainsTests {
         }
     }
 }
+
+/// **THE OTHER SILENCE: a statement that resolved to nothing.**
+///
+/// Marc's ruling of 2026-11-26. `gawp-cli run dead.gawp` answered
+///
+///     ok — 5 statements, locale en-GB, 0 frozen
+///
+/// for a script in which three of the five selected no atoms. Fable measured
+/// the band at **21.4% of 323 plausible sentences** — parsed, applied,
+/// changed nothing, reported as success — against 36.5% that did what was
+/// meant. It was the largest single group in the language and the one a user
+/// cannot tell from working.
+@Suite("a statement that resolved to nothing says so")
+struct EmptyResolutionNoticeTests {
+
+    /// The resolver a caller supplies, faked here: this module cannot import
+    /// `GAWPData`, which is the whole reason the real one is a closure.
+    private func notices(_ lines: [String],
+                         counts: [String: Int] = [:],
+                         refusals: [String: String] = [:])
+    -> [UnappliedStatements.Notice] {
+        UnappliedStatements.forEmptyResolution(
+            statements: lines.compactMap { try? Canon.parse($0) },
+            resolve: { object in
+                if let why = refusals[object.text] { return .refused(why) }
+                // **THE DEFAULT IS EMPTY, and the first version of this
+                // helper defaulted to 1.** That made
+                // `kindNamingVerbsAreSkipped` — whose whole subject is what
+                // happens when everything resolves to nothing — resolve
+                // everything to one atom, so it passed with the verb guard
+                // deleted. A test that cannot fail, caught by planting the
+                // defect it exists for, which is the only way these are
+                // ever caught.
+                return .count(counts[object.text] ?? 0)
+            })
+    }
+
+    @Test("an empty selection is reported, a full one is not")
+    func emptyIsReported() {
+        // The keys are the CANONICAL object text, which is what the real
+        // resolver is handed: `select the lysines` canonicalises to `select
+        // residues named LYS`, and keying this on what the user typed was a
+        // second way the first draft of this test lied to itself.
+        let out = notices(["select the lysines", "select atoms named ZZ9"],
+                          counts: ["residues named LYS": 112,
+                                   "atoms named ZZ9": 0])
+        #expect(out.count == 1,
+                "expected one notice, got \(out.map(\.reason))")
+        #expect(out[0].verb == "select")
+        #expect(out[0].reason.contains("atoms named ZZ9"),
+                "the notice does not name what selected nothing: \(out[0].reason)")
+        #expect(!out[0].reason.contains("LYS"),
+                "a selection of 112 atoms was reported as empty")
+    }
+
+    @Test("the engine's own reason is passed through, not replaced")
+    func refusalIsQuoted() {
+        let out = notices(["hide the catalytic triad"],
+                          refusals: ["the catalytic triad":
+                                        "'the catalytic triad' is a vague term (GRAMMAR.md §6)"])
+        #expect(out.count == 1)
+        #expect(out[0].reason.contains("vague term"),
+                "the engine's sentence was dropped: \(out[0].reason)")
+    }
+
+    /// **THE VERBS THIS MUST NOT SECOND-GUESS.** `compute the solvent
+    /// accessible surface` names a KIND, not a selection, and `load 1ubq`
+    /// names a file. Resolving either gives nothing and would print a reason
+    /// for a question nobody asked — which is precisely the regression that
+    /// scoping `surface` fixed in the parser earlier the same day.
+    @Test("a verb whose object names a kind is left alone")
+    func kindNamingVerbsAreSkipped() {
+        let out = notices(["compute the solvent accessible surface",
+                           "load 1ubq",
+                           "measure the distance from CA 10 to CA 20",
+                           "export the figure"],
+                          counts: [:])   // everything resolves to nothing
+        #expect(out.isEmpty,
+                "a kind-naming verb was reported: \(out.map(\.reason))")
+    }
+
+    /// The prefix says "not applied"; the reason must not say it again.
+    @Test("the sentence reads once, not twice")
+    func noDoubledOutcome() {
+        let out = UnappliedStatements.lines(
+            notices(["select atoms named ZZ9"],
+                    counts: ["atoms named ZZ9": 0]))
+        #expect(out.count == 1)
+        #expect(out[0].contains("not applied"))
+        #expect(!out[0].contains("changed nothing"),
+                "the outcome is stated twice: \(out[0])")
+    }
+}

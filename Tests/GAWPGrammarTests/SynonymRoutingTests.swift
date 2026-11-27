@@ -215,6 +215,9 @@ struct AbbreviationRoutingTests {
         ("superpose", "align"), ("superimpose", "align"), ("overlay", "align"),
         ("pick", "select"), ("highlight", "select"),
         ("deselect", "select nothing"), ("calculate", "compute"),
+        // GAWP hides; it never destroys. The script says `hide water`,
+        // which is what happened.
+        ("remove", "hide"), ("delete", "hide"),
         ("super", "align"), ("cealign", "align"),
         ("note", "annotate"), ("assert", "annotate"),
         // Added 2026-11-25 with the camera and the ground.

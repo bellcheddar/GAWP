@@ -362,6 +362,43 @@ do {
             print(line, to: &stdErr)
         }
 
+        // **AND WHAT RESOLVED TO NOTHING**, which was the other silence.
+        // Marc's ruling of 2026-11-26.
+        //
+        //     $ gawp-cli run dead.gawp
+        //     ok — 5 statements, locale en-GB, 0 frozen
+        //
+        // for a script in which three of the five selected no atoms. "ok"
+        // and a count, for a figure that did not change — the same shape as
+        // the `spin` silence immediately above, and fable measured it as
+        // the largest band in the language: 21.4% of 323 plausible
+        // sentences parsed and then did nothing.
+        //
+        // This needs the STRUCTURE, which a plain `run` does not otherwise
+        // load. It is one read of a committed fixture, and a script whose
+        // `load` names something unfindable says nothing here rather than
+        // guessing — `executeScript` reports that case itself.
+        if let name = script.statements.first(where: { $0.verb == .load })?
+                .object?.text,
+           let url = locateStructure(name),
+           let s = try? StructureFile.read(contentsOf: url) {
+            let engine = SelectionEngine(structure: s)
+            for line in UnappliedStatements.lines(
+                    UnappliedStatements.forEmptyResolution(
+                        statements: script.statements,
+                        resolve: { object in
+                            do {
+                                return .count(try engine.resolve(object).count)
+                            } catch let e as SelectionError {
+                                return .refused(e.description)
+                            } catch {
+                                return .count(1)   // not this check's business
+                            }
+                        })) {
+                print(line, to: &stdErr)
+            }
+        }
+
         // `BUILD.md` §7's Phase 4 demo: `run <script> --export nature-single`.
         //
         // The flag plans a real export rather than printing a reassurance. It
