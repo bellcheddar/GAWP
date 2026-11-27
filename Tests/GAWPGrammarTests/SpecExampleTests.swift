@@ -39,6 +39,21 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
+        // **A SENTENCE GAWP DELIBERATELY REFUSES, QUOTED IN THE ENTRY THAT
+        // SAYS WHY.**
+        //
+        // `turn on shadows` is in GRAMMAR.md's log of 2026-11-27, as the
+        // example of a switch that CANNOT be rewritten: it names a
+        // decoration and GAWP cannot guess the object to attach it to —
+        // `show WHAT with shadows?` — so attaching it to whatever happened
+        // to be loaded would be the plausible wrong answer R2 exists to
+        // prevent. The sentence reaches the on-device model instead, which
+        // can ask.
+        //
+        // Writing it unbackticked in the log would hide the thing the entry
+        // is about, which is the same argument as the `-50 A^2` entry below.
+        "turn on shadows":
+            "GRAMMAR.md log 2026-11-27: a decoration switch has no object to attach to, so it is refused and reaches the model",
         "colour the pocket of 1ubq in red":
             "GRAMMAR.md log: `the interface` and `the pocket` accept no scope",
         "show the interface in chain A as surface":

@@ -136,10 +136,19 @@ enum OnDeviceTranslator {
         describe residues, as in `select hydrophobic residues`.
 
         A residue name in English is a noun: `cysteines`, `lysines`. An \
-        atom name goes before `atoms`: `CB atoms`, `CA atoms`.
+        atom name goes before `atoms`: `CB atoms`, `CA atoms` — or in Greek, \
+        `alpha carbons`, `beta carbons`. An element is a noun of its own: \
+        `the carbons`, `sulfur atoms`, `the manganese`.
 
-        `everything` and `all` mean `atoms`, which is every atom in the \
-        structure.
+        `everything`, `all`, `every`, `any` and `each` mean every atom.
+
+        Other nouns that resolve: `the cofactor` (matched against PDBe's \
+        list), `the disulfides`, `the N terminus`, `the C terminus`, \
+        `heteroatoms`, `the solvent`, `ions`, `the strands`.
+
+        `near X` is `within 5 Å of X`. `in contact with X` is `touching X`. \
+        `coordinating X` is `within 2.8 Å of X`. Always write the explicit \
+        form.
 
         If the request does not name WHICH thing to change, or is only a \
         statement of taste with no definite action, reply with `ask:` \
@@ -148,14 +157,50 @@ enum OnDeviceTranslator {
 
         If the request asks for two things, translate only the first.
 
-        Examples:
-          show the protein as cartoon
-          hide water
-          colour the protein by chain
-          show the ligand as sticks in yellow
-          measure the distance between residue 10 and residue 20
+        What a request can say, and the statement it becomes:
+        \(pairs.map { "  \($0.said) → \($0.canonical)" }
+               .joined(separator: "\n"))
         """
     }
+
+    /// **WHAT THE MODEL IS SHOWN, AND EVERY LINE OF IT PARSES.**
+    ///
+    /// Fable's E.5 #19. The prompt used to end in five canonical examples,
+    /// which taught the model the SHAPE of a statement and nothing about the
+    /// gap it exists to cross: a user's words on the left, GAWP's sentence
+    /// on the right. These pairs are that gap, one per kind of difference —
+    /// a verb the grammar does not have, a style said the other way round,
+    /// a distance word, a class of residue, a request that must be refused.
+    ///
+    /// **THE RIGHT-HAND SIDE IS ROUND-TRIP TESTED.** A prompt example that
+    /// does not parse, or that renders differently from how it is written,
+    /// teaches the model to emit something GAWP will refuse — and nothing
+    /// would have caught it, because the prompt is a string. `PromptPairs`
+    /// in the test bundle parses every one of these and checks it renders as
+    /// itself.
+    static let pairs: [(said: String, canonical: String)] = [
+        ("make the protein a cartoon", "show the protein as cartoon"),
+        ("give me a surface", "show atoms as surface"),
+        ("paint chain E blue", "colour chain E in blue"),
+        ("delete the waters", "hide the water"),
+        ("fetch 1ubq from the PDB", "load 1ubq"),
+        ("zoom on the ligand", "look at the ligand"),
+        ("turn y 90", "turn the view 90 degrees about y"),
+        ("save an image", "export the figure"),
+        // **A QUESTION IS A REQUEST.** These left-hand sides are what a
+        // person actually types, and they do not parse — which is the
+        // point: the pair teaches the model what such a request BECOMES.
+        ("which residues are near the ligand",
+         "select residues within 5 Å of the ligand"),
+        ("what is in contact with the ATP",
+         "select residues touching ATP"),
+        ("select all acidic residues", "select acidic residues"),
+        ("show me the cb atoms", "show atoms named CB"),
+        ("colour the alpha carbons red", "colour atoms named CA in red"),
+        ("select residues 40-50", "select residues from 40 to 50"),
+        ("select everything except the water", "select atoms not in water"),
+        ("invert the selection", "select atoms not in it"),
+    ]
 
     /// One suggestion, or nil.
     ///
