@@ -134,6 +134,8 @@ struct Parser {
         rewriteStyleFirst()
         rewriteSaveAnImage()
         dropTheSourceAfterAnAccession()
+        rewriteOnOffSwitches()
+        rewriteSelectionAlgebra()
         try rewriteCameraLeniency()
         rewriteFamiliarSpellings()
         if first.lower == "reset", peek(1)?.lower == "the",
@@ -1547,6 +1549,97 @@ extension Parser {
             t.insert(contentsOf: [word("the"), word("view")], at: i + 1)
             // And `by` before the angle, if they said it.
             if i + 3 < t.count, t[i + 3].lower == "by" { t.remove(at: i + 3) }
+        }
+    }
+}
+
+extension Parser {
+
+    /// **`turn off the water` IS `hide the water`.** Fable's E.3 #12.
+    ///
+    /// PyMOL and ChimeraX both spell showing and hiding as switches —
+    /// `turn on`, `turn off`, ChimeraX's `~show` — and `turn` in GAWP is the
+    /// camera verb, so `turn off the water` was answered *Expected "the
+    /// view", found "off"*.
+    ///
+    /// Only with a NOUN after it. `turn on shadows` names a decoration,
+    /// which needs an object GAWP cannot guess — `show WHAT with shadows?`
+    /// — so it stays refused and reaches the model. Fable said the same:
+    /// this one "needs a default object", and inventing one would attach a
+    /// decoration to whatever happened to be loaded.
+    mutating func rewriteOnOffSwitches() {
+        guard let first = cur, first.lower == "turn", let n = peek(1),
+              ["on", "off"].contains(n.lower), i + 2 < t.count
+        else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        // The decorations and settings GAWP attaches to a style rather than
+        // drawing on their own. These are what `turn on` is usually about in
+        // PyMOL, and what GAWP cannot answer without an object.
+        let needsAnObject: Set<String> = [
+            "shadows", "shadow", "depth", "cue", "depth cue", "fog",
+            "outline", "outlines", "silhouette", "silhouettes", "labels",
+            "label", "arrows", "ambient", "occlusion", "specular",
+            "antialias", "antialiasing", "ray", "shading",
+        ]
+        var at = i + 2
+        if ["the", "a", "an"].contains(t[at].lower), at + 1 < t.count {
+            at += 1
+        }
+        guard !needsAnObject.contains(t[at].lower) else { return }
+        t[i] = word(n.lower == "on" ? "show" : "hide")
+        t.remove(at: i + 1)
+    }
+
+    /// **`invert the selection` AND `expand the selection by 4 Å`.**
+    ///
+    /// Fable's E.4 #17. Both are everyday PyMOL and ChimeraX operations and
+    /// both are sayable in GAWP's own grammar once the words are mapped:
+    ///
+    ///     invert the selection        → select atoms not in it
+    ///     expand the selection by 4 Å → select residues within 4 Å of it
+    ///     grow the selection by 4 Å   → the same
+    ///
+    /// `it` is GAWP's pronoun for the current selection, so neither needs a
+    /// new referent — which is why these two are here and `show only X`,
+    /// which needs TWO statements, is not.
+    mutating func rewriteSelectionAlgebra() {
+        guard let first = cur else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        func namesTheSelection(_ at: Int) -> Int? {
+            var k = at
+            if k < t.count, ["the", "my", "this"].contains(t[k].lower) { k += 1 }
+            guard k < t.count else { return nil }
+            if ["selection", "selected"].contains(t[k].lower) { return k + 1 }
+            if Vocab.pronouns.contains(t[k].lower) { return k + 1 }
+            return nil
+        }
+        if ["invert", "inverse", "flip"].contains(first.lower),
+           let end = namesTheSelection(i + 1), end >= t.count {
+            t.replaceSubrange(i..<t.count,
+                              with: [word("select"), word("atoms"),
+                                     word("not"), word("in"), word("it")])
+            return
+        }
+        if ["expand", "grow", "extend"].contains(first.lower),
+           let afterNoun = namesTheSelection(i + 1), afterNoun < t.count {
+            var k = afterNoun
+            if t[k].lower == "by" { k += 1 }
+            guard k < t.count, t[k].kind == .number else { return }
+            // **THE UNIT MAY BE ITS OWN TOKEN.** `4 Å` can arrive as one
+            // token carrying the unit or as a number followed by `Å` or
+            // `angstroms`, and requiring the number to be last made
+            // `expand the selection by 4 Å` fail while the rule looked
+            // right. Everything from the number to the end is the
+            // distance, whichever way it was lexed.
+            let distance = Array(t[k..<t.count])
+            t.replaceSubrange(i..<t.count,
+                              with: [word("select"), word("residues"),
+                                     word("within")] + distance
+                                    + [word("of"), word("it")])
         }
     }
 }

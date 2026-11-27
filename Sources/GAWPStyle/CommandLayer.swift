@@ -805,6 +805,37 @@ public enum CommandLayer {
                         problem: .notUnderstood("say something"),
                         authoredWith: nil)
         }
+        // **`show only X` IS TWO STATEMENTS, which is why it is here and
+        // not in the parser.**
+        //
+        // Fable's E.4 #17, and it called this "a real language decision".
+        // It is: `show only the ligand` means hide everything else AND show
+        // the ligand, and no single GAWP statement says both. `Canon.parse`
+        // returns ONE statement, so the parser could never express it —
+        // while `Echo.lines` has always been an array.
+        //
+        // Before today the sentence parsed as a thing called "only the
+        // ligand" and answered *nothing in this structure is called 'only
+        // the ligand'*, which is at least honest, and useless.
+        //
+        // The order matters: hide first, then show, so the thing asked for
+        // is visible at the end whatever state it was in before. Both lines
+        // are canonical GAWP and go into the script as themselves, so the
+        // figure is reproducible and a reader can see exactly what "only"
+        // meant.
+        if let expanded = Self.showOnly(trimmed), !expanded.isEmpty {
+            let allResolve = expanded.allSatisfy { line in
+                guard let st = try? Canon.parse(line) else { return false }
+                return resolves(st, known: known)
+            }
+            if allResolve {
+                return Echo(utterance: utterance,
+                            lines: expanded.compactMap {
+                                (try? Canon.parse($0))?.render()
+                            },
+                            problem: nil, authoredWith: nil)
+            }
+        }
         // Tier 1: canonical English, no model — but only when every name in it
         // actually resolves.
         let parsed = try? Canon.parse(trimmed)
@@ -1057,5 +1088,44 @@ public enum CommandLayer {
                         body: .effects(applied), chips: chips)
         }
         return Card(title: "Applied", body: .effects(applied), chips: chips)
+    }
+}
+
+extension CommandLayer {
+
+    /// `show only X` → `hide atoms not in X`, then `show X`.
+    ///
+    /// Returns nil when the sentence is not of that shape, so the ordinary
+    /// path runs. The words accepted are the ones people use: `show only`,
+    /// `show just`, `display only`, `only show`.
+    static func showOnly(_ text: String) -> [String]? {
+        let words = text.split(separator: " ").map(String.init)
+        guard words.count >= 3 else { return nil }
+        let verbs: Set<String> = ["show", "display", "draw", "render"]
+        let onlys: Set<String> = ["only", "just", "solely"]
+        var rest: [String]
+        if verbs.contains(words[0].lowercased()),
+           onlys.contains(words[1].lowercased()) {
+            rest = Array(words.dropFirst(2))
+        } else if onlys.contains(words[0].lowercased()),
+                  verbs.contains(words[1].lowercased()) {
+            rest = Array(words.dropFirst(2))
+        } else {
+            return nil
+        }
+        guard !rest.isEmpty else { return nil }
+        let object = rest.joined(separator: " ")
+        // **A STYLE IN THE SENTENCE BELONGS TO THE SHOW, NOT THE HIDE.**
+        // `show only the ligand as sticks` hides everything else and draws
+        // the ligand as sticks; hiding "the ligand as sticks" would be
+        // meaningless. The split is at `as`.
+        let hideTarget: String
+        if let asAt = rest.firstIndex(where: { $0.lowercased() == "as" }) {
+            hideTarget = rest[rest.startIndex..<asAt].joined(separator: " ")
+        } else {
+            hideTarget = object
+        }
+        guard !hideTarget.isEmpty else { return nil }
+        return ["hide atoms not in \(hideTarget)", "show \(object)"]
     }
 }

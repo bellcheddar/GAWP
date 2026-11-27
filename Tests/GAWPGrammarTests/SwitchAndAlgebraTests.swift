@@ -1,0 +1,82 @@
+import Testing
+import Foundation
+@testable import GAWPGrammar
+
+/// **SWITCHES AND SELECTION ALGEBRA.** Fable's E.3 #12 and part of E.4 #17.
+///
+/// PyMOL and ChimeraX spell showing and hiding as switches — `turn on`,
+/// `turn off`, `~show` — and `turn` in GAWP is the camera verb, so `turn off
+/// the water` was answered *Expected "the view", found "off"*.
+@Suite("switches and selection algebra")
+struct SwitchAndAlgebraTests {
+
+    private func render(_ s: String) throws -> String {
+        try Canon.parse(s).render()
+    }
+
+    @Test("turn on and off are show and hide")
+    func switches() throws {
+        #expect(try render("turn off the water") == "hide the water")
+        #expect(try render("turn on the ligand") == "show the ligand")
+        #expect(try render("turn off the solvent") == "hide the water")
+    }
+
+    /// **A DECORATION NEEDS AN OBJECT GAWP CANNOT GUESS.** `turn on shadows`
+    /// is `show WHAT with shadows?`, and attaching a decoration to whatever
+    /// happened to be loaded is the plausible-wrong-answer failure. Fable
+    /// said the same: this one "needs a default object". So it stays refused
+    /// and reaches the model, which can ask.
+    @Test("a decoration switch is refused, not guessed")
+    func decorationSwitchesAreRefused() {
+        for line in ["turn on shadows", "turn off depth cue",
+                     "turn on outlines", "turn off labels",
+                     "turn on the silhouettes"] {
+            #expect((try? Canon.parse(line)) == nil,
+                    "`\(line)` was given a meaning rather than refused")
+        }
+    }
+
+    /// The camera verb is untouched, which is the whole risk of this rule.
+    @Test("turn is still the camera verb")
+    func theCameraSurvives() throws {
+        #expect(try render("turn the view 90 degrees about y")
+                == "turn the view 90 degrees about y")
+        #expect(try render("turn y 90") == "turn the view 90 degrees about y")
+    }
+
+    /// `it` is GAWP's pronoun for the current selection, so neither of these
+    /// needs a new referent — which is why they are rewrites and `show only
+    /// X`, which needs two statements, is handled in the command layer.
+    @Test("invert and expand are sayable in GAWP's own grammar")
+    func selectionAlgebra() throws {
+        #expect(try render("invert the selection")
+                == "select atoms not in it")
+        #expect(try render("expand the selection by 4 Å")
+                == "select residues within 4 Å of it")
+        #expect(try render("grow the selection by 5 angstroms")
+                == "select residues within 5 Å of it")
+        #expect(try render("expand it by 4 Å")
+                == "select residues within 4 Å of it")
+    }
+
+    /// **THE UNIT MAY BE ITS OWN TOKEN.** `4 Å` arrives either as one token
+    /// carrying the unit or as a number followed by `Å`, and requiring the
+    /// number to be last made `expand the selection by 4 Å` fail while the
+    /// rule looked right.
+    @Test("every spelling of the distance")
+    func distanceSpellings() throws {
+        for line in ["expand the selection by 4 Å",
+                     "expand the selection by 4 A",
+                     "expand the selection by 4 angstroms",
+                     "expand the selection by 4 ang"] {
+            #expect(try render(line) == "select residues within 4 Å of it",
+                    "`\(line)` did not expand")
+        }
+    }
+
+    @Test("an expand with no distance is refused")
+    func expandNeedsADistance() {
+        #expect((try? Canon.parse("expand the selection")) == nil,
+                "`expand the selection` was given a distance nobody named")
+    }
+}
