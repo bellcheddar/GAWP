@@ -349,6 +349,13 @@ do {
         if rest.first == "--as-typed" {
             let said = rest.dropFirst().joined(separator: " ")
             let echo = CommandLayer.compile(said, cameraDistance: 40)
+            if case .answered(let text)? = echo.problem {
+                // `help` is an answer, not a failure. Reported as one here
+                // too, or `scripts/language-coverage.sh` would count it
+                // among the sentences GAWP does not understand.
+                print(text)
+                exit(0)
+            }
             if let p = echo.problem {
                 print("error: \(p)", to: &stdErr)
                 exit(1)
@@ -2433,6 +2440,9 @@ do {
         translator.shutDown()
 
         switch tEcho.problem {
+        case .answered(let text):
+            // `gawp-cli translate help` — an answer, on stdout, exit 0.
+            print(text); exit(0)
         case .notUnderstood(let what):
             print("not understood: \(what)", to: &stdErr); exit(1)
         case .question(let q):

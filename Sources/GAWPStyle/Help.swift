@@ -1,0 +1,127 @@
+import Foundation
+import GAWPGrammar
+
+/// **`help` — WHAT YOU CAN SAY, GENERATED FROM WHAT GAWP ACCEPTS.**
+///
+/// Marc asked for it on 2026-11-27, having declined it the day before: with
+/// the tool rail gone and typing the only way in, a person's first minute
+/// with GAWP is a blank command bar and no list of what it understands. The
+/// menus carry the common sentences, and a menu is not where somebody who is
+/// already typing looks.
+///
+/// **IT IS GENERATED, NOT WRITTEN.** Every sentence it offers comes from
+/// `MenuCatalogue`, which `MenuCatalogueTests` already runs through
+/// `Canon.parse` — so help cannot suggest a sentence the grammar refuses. The
+/// verb list comes from `Verb.allCases`, so a verb added tomorrow appears in
+/// help the same day. A hand-written help text is a second description of the
+/// language, and the first time it disagreed with the parser it would be
+/// teaching people sentences that do not work.
+///
+/// **IT IS NOT A VERB.** `help` changes nothing, writes no line, and is not
+/// part of any figure, so putting it in the grammar would add a word to the
+/// decoding automaton for something that is not a statement about a
+/// molecule. It is intercepted by `CommandLayer.compile` before the parser,
+/// exactly as `zoom in` is.
+// **INTERNAL, not public.** `ReachabilityTests` is right that a public type
+// no other module mentions is either dead or a feature nothing can reach:
+// help is reached through `CommandLayer.compile`, which is in this module,
+// and nothing outside needs the generator itself. The tests see it through
+// `@testable`.
+enum Help {
+
+    /// The lines for `help`, `help <word>` or `?`, or nil when the text is
+    /// not a request for help.
+    static func lines(for text: String) -> [String]? {
+        let t = text.trimmingCharacters(in: .whitespaces).lowercased()
+        guard t == "help" || t == "?" || t == "help me"
+                || t.hasPrefix("help ") else { return nil }
+        let topic = t == "help" || t == "?" || t == "help me"
+            ? "" : String(t.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+        return topic.isEmpty ? general() : about(topic)
+    }
+
+    static func general() -> [String] {
+        var out = [
+            "GAWP is driven by sentences. Type what you want to see.",
+            "",
+        ]
+        out += examples(6)
+        out += [
+            "",
+            "The \(Verb.allCases.count) verbs: "
+                + Verb.allCases.map(\.canonical).sorted()
+                    .joined(separator: ", ") + ".",
+            "`help <word>` for the sentences a word appears in — "
+                + "`help colour`, `help water`.",
+        ]
+        return out
+    }
+
+    /// **THE SENTENCES THAT WORD APPEARS IN**, which is more use than a
+    /// definition: somebody who types `help colour` wants to know what they
+    /// can say next, not what colouring is.
+    ///
+    /// Matched on the whole word, so `help water` does not also answer for
+    /// `watermelon` and `help c` does not match every sentence containing a
+    /// letter c.
+    static func about(_ topic: String) -> [String] {
+        let hits = everySentence().filter { words(of: $0).contains(topic) }
+        guard !hits.isEmpty else {
+            // **NAMED, NOT SHRUGGED AT.** A help system that answers
+            // "unknown" to a word the language does have would be worse than
+            // none, so the two cases are told apart: a word GAWP knows with
+            // no example sentence, and a word it does not know at all.
+            let known = Verb.allCases.contains { $0.canonical == topic }
+            return known
+                ? ["`\(topic)` is one of GAWP's verbs, and no example "
+                   + "sentence here uses it yet. Try typing it and see what "
+                   + "it asks for.",
+                   "`help` lists what there is."]
+                : ["I have no sentences with `\(topic)` in them.",
+                   "`help` lists what there is."]
+        }
+        return ["Sentences with `\(topic)` in them:", ""]
+            + hits.prefix(12).map { "  " + $0 }
+            + (hits.count > 12
+               ? ["", "…and \(hits.count - 12) more. `help` lists the verbs."]
+               : [])
+    }
+
+    /// Every sentence the menus offer, in menu order, deduplicated.
+    static func everySentence() -> [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for group in [MenuCatalogue.select, MenuCatalogue.show,
+                      MenuCatalogue.colour, MenuCatalogue.measure,
+                      MenuCatalogue.view] {
+            for item in group where !seen.contains(item.sentence) {
+                seen.insert(item.sentence)
+                out.append(item.sentence)
+            }
+        }
+        return out
+    }
+
+    /// A spread across the menus rather than the first few, which would all
+    /// be `select`.
+    static func examples(_ n: Int) -> [String] {
+        let groups = [MenuCatalogue.show, MenuCatalogue.colour,
+                      MenuCatalogue.select, MenuCatalogue.measure,
+                      MenuCatalogue.view]
+        var out: [String] = []
+        var round = 0
+        while out.count < n, round < 4 {
+            for g in groups where out.count < n {
+                if round < g.count { out.append("  " + g[round].sentence) }
+            }
+            round += 1
+        }
+        return out
+    }
+
+    private static func words(of sentence: String) -> Set<String> {
+        Set(sentence.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map(String.init))
+    }
+}

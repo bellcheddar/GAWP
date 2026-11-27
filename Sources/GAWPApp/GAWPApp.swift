@@ -66,6 +66,12 @@ final class FileRequests: ObservableObject {
     /// flips its own state on the change. A boolean here would need the
     /// menu to already know the answer, which is how a menu item and the
     /// thing it controls drift apart.
+    /// ⌘Z and ⇧⌘Z. Counters for the same reason as the chrome toggles: a
+    /// `CommandMenu` is static and cannot read the shell's state, so an item
+    /// says "the user asked once more" and the shell does the work.
+    @Published var undo = 0
+    @Published var redo = 0
+
     @Published var toggleScript = 0
     @Published var toggleSequence = 0
     @Published var toggleFocus = 0
@@ -634,6 +640,23 @@ struct GAWPApp: App {
                 Button("Open Structure…") { GAWPApp.presentOpenPanel() }
                     .keyboardShortcut("o")
             }
+            // **⌘Z AND ⇧⌘Z, 2026-11-27.** Marc asked for undo having
+            // declined it the day before. Through `statementRequested`'s
+            // sibling counters rather than a sentence: undo is an edit to
+            // the SCRIPT, and the script is the record — a line removed is
+            // visible in the script itself, so there is nothing for a
+            // statement to record. See `ScriptWorkspace.undoLast`.
+            //
+            // Replacing `.undoRedo` rather than adding a group: macOS puts
+            // Undo and Redo at the top of Edit, and SwiftUI's own items are
+            // wired to a document undo manager GAWP does not have — they
+            // were there, greyed out, doing nothing.
+            CommandGroup(replacing: .undoRedo) {
+                Button("Undo") { FileRequests.shared.undo += 1 }
+                    .keyboardShortcut("z")
+                Button("Redo") { FileRequests.shared.redo += 1 }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+            }
             CommandGroup(replacing: .saveItem) {
                 // **⌘S SAVES THE SESSION, 2026-11-27.** It was bound to
                 // Export Figure and nothing in the app wrote the script
@@ -1192,6 +1215,13 @@ struct ShellView: View {
                 "not understood: \(EchoView.reason(for: t) ?? t)"
             case .question(let t):      "asked: \(t)"
             case .refused(let t):       "refused: \(t)"
+            // **`help` IS NOT A REFUSAL, and putting its text here made
+            // it one.** This string decides the outcome three lines below:
+            // anything non-empty is reported `refused`. Help writes a
+            // card, so leaving it empty lets the verdict fall through to
+            // `said`, which is what it is. Measured on the first run
+            // through the app: `refused help`.
+            case .answered:             ""
             case nil:                   ""
             }
             // **THE SHARED REPORT FORMAT**, so `scripts/parity.sh` can diff
@@ -1860,6 +1890,8 @@ struct ShellView: View {
         // **THE THREE CHROME TOGGLES ARRIVE AS COUNTER BUMPS.** A static
         // `CommandMenu` cannot hold a binding to this view's state, so the
         // menu says "asked again" and the shell flips its own.
+        .onChange(of: requests.undo) { _, _ in undoLastStatement() }
+        .onChange(of: requests.redo) { _, _ in redoLastStatement() }
         .onChange(of: requests.toggleScript) { _, _ in
             // Asking for the script while in Focus mode means leaving it —
             // otherwise the item appears to do nothing, which is how a
@@ -2870,6 +2902,10 @@ struct ShellView: View {
 
     @State private var loadedInThisRun: [Int] = []
 
+    /// Statements undo has removed, newest last. Cleared by any new
+    /// statement — see `redoLastStatement`.
+    @State private var redoStack: [Statement] = []
+
     @State private var seqWindow: SequenceWindow?
 
     @State private var searchQuery = ""
@@ -2981,6 +3017,56 @@ struct ShellView: View {
     private var subjectForTools: String {
         guard let s = structure else { return "the protein" }
         return LoadDefaults.polymerSubject(s)
+    }
+
+    /// **UNDO TAKES THE LAST LINE BACK OUT AND REPLAYS THE REST.**
+    ///
+    /// Marc asked for it on 2026-11-27 having declined it the day before.
+    /// There is nothing to invert: §1 makes the script the state and §6
+    /// promises replay gives an identical figure, so dropping the line and
+    /// replaying IS the undo. An inverse per verb would be twenty-five
+    /// chances to be subtly wrong about a figure in the one way the user
+    /// cannot check.
+    ///
+    /// `rebuildFromScript` is the same replay a script edit already uses —
+    /// not a second path, which is how two routes to one state come to
+    /// disagree.
+    private func undoLastStatement() {
+        guard let undone = script.undoLast() else {
+            if script.cards.isEmpty {
+                note("There is nothing to undo yet.")
+            } else if script.canUndo == false {
+                // The honest version of a greyed-out menu item: say which
+                // line it is and why it stays.
+                note("The last line is a `load`, and undo does not take a "
+                     + "structure back out — the figure would then be one "
+                     + "the script does not name. Close the window or load "
+                     + "something else.")
+            }
+            return
+        }
+        redoStack.append(undone)
+        rebuildFromScript()
+        note("Undid `\(undone.render())`. ⇧⌘Z puts it back.")
+    }
+
+    /// Redo re-appends what undo removed, newest first.
+    ///
+    /// The stack is session state and lives here rather than in
+    /// `ScriptWorkspace`: that type IS the script, and a script does not
+    /// carry the lines that are not in it.
+    ///
+    /// **ANY NEW STATEMENT CLEARS IT**, which is what every editor does and
+    /// the only safe rule: a redo applied after the script has moved on
+    /// would put a line back into a figure it was never part of.
+    private func redoLastStatement() {
+        guard let again = redoStack.popLast() else {
+            note("There is nothing to redo.")
+            return
+        }
+        _ = script.append(again)
+        rebuildFromScript()
+        note("Redid `\(again.render())`.")
     }
 
     private func rebuildFromScript() {
@@ -4183,6 +4269,11 @@ struct ShellView: View {
     }
 
     private func submit(_ statement: String) {
+        // **A NEW STATEMENT CLEARS THE REDO STACK**, which is what every
+        // editor does and the only safe rule: a redo applied after the
+        // script has moved on would put a line back into a figure it was
+        // never part of. See `redoLastStatement`.
+        redoStack.removeAll()
         // A statement is an act, and an act clears the problem on the line.
         // `OverlayLine.clears(_:)` is where what counts as an act is
         // decided, so two views cannot disagree about it.
@@ -5662,6 +5753,7 @@ struct EchoView: View {
         case .notUnderstood(let s): Self.reason(for: s) ?? s
         case .question(let q): q
         case .refused(let r): r
+        case .answered(let a): a
         }
     }
 

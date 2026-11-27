@@ -156,6 +156,46 @@ public struct ScriptWorkspace: Sendable {
         cards.remove(at: i)
     }
 
+    // MARK: undo and redo
+
+    /// **UNDO IS TAKING THE LAST LINE BACK OUT, AND REPLAYING.**
+    ///
+    /// Marc asked for undo on 2026-11-27, having declined it the day before.
+    /// There is nothing to invert: §1 makes the SCRIPT the state and §6
+    /// promises that replaying a script gives an identical figure, so the
+    /// exact undo is "drop the line and replay the rest". An inverse
+    /// operation per verb — un-colour, un-hide, un-align — would be
+    /// twenty-five chances to be subtly wrong about a figure, and the one
+    /// the user could not check.
+    ///
+    /// The undone statement is returned so the caller can keep it for
+    /// `redo`, which this type deliberately does NOT hold: a redo stack is
+    /// session state, not script state, and a `ScriptWorkspace` is the
+    /// script.
+    ///
+    /// **A `load` IS REFUSED**, because dropping it would leave a structure
+    /// on screen that the script does not name — state with no statement
+    /// behind it, which is the one thing §1 forbids outright. Returning nil
+    /// rather than throwing: there is nothing wrong with the script, there
+    /// is simply nothing further to undo, and the caller says so.
+    public mutating func undoLast() -> Statement? {
+        guard let card = cards.last(where: { $0.enabled }) else { return nil }
+        if card.statement.verb == .load { return nil }
+        // Through `delete`, so undo inherits the pronoun check: taking out a
+        // line a FOLLOWING line refers to would change what that line means.
+        // It cannot fire for the last enabled card today — nothing follows
+        // it — and it will the moment undo is called on anything else.
+        guard (try? delete(card.id)) != nil else { return nil }
+        return card.statement
+    }
+
+    /// Whether `undoLast` would do anything, for a menu item that should not
+    /// claim it can.
+    public var canUndo: Bool {
+        guard let card = cards.last(where: { $0.enabled }) else { return false }
+        return card.statement.verb != .load
+    }
+
     /// §3: "dragged to reorder".
     ///
     /// Refused when it would change what a pronoun refers to. The check is

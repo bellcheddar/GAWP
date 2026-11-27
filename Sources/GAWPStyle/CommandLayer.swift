@@ -773,6 +773,16 @@ public enum CommandLayer {
             case question(String)
             /// Out of scope.
             case refused(String)
+            /// **`help` — AN ANSWER, AND THE ONE CASE HERE THAT IS NOT A
+            /// PROBLEM AT ALL.**
+            ///
+            /// It rides on this enum because `problem != nil` is what stops
+            /// a line being applied, and help must not be applied: it
+            /// changes nothing and writes no statement. The first version
+            /// used `.question`, which made the card say "Needs a
+            /// criterion" above a list of example sentences — a label that
+            /// is wrong in a way the reader would believe.
+            case answered(String)
         }
 
         public var isRunnable: Bool { problem == nil && !lines.isEmpty }
@@ -829,6 +839,14 @@ public enum CommandLayer {
         // are canonical GAWP and go into the script as themselves, so the
         // figure is reproducible and a reader can see exactly what "only"
         // meant.
+        // **`help` IS ANSWERED BEFORE THE PARSER SEES IT.** See `Help`:
+        // it changes nothing, writes no line and is not a statement about a
+        // molecule, so it is not a verb. A card, and nothing applied.
+        if let help = Help.lines(for: trimmed) {
+            return Echo(utterance: utterance, lines: [],
+                        problem: .answered(help.joined(separator: "\n")),
+                        authoredWith: nil)
+        }
         // **`zoom in` IS RESOLVED BEFORE IT IS PARSED.** See
         // `relativeZoom`: the parser refuses the words by name, because a
         // statement cannot say "a bit closer", and this is the one place
@@ -1067,6 +1085,11 @@ public enum CommandLayer {
                             } ?? [])
             case .notUnderstood(let s):
                 return Card(title: "Not understood", body: .error(s), chips: [])
+            case .answered(let text):
+                // `help`. A note, because nothing went wrong and nothing
+                // was applied — see `Echo.Problem.answered`.
+                return Card(title: "What you can say", body: .note(text),
+                            chips: [Chip(source: .computed, detail: "help")])
             }
         }
         guard echo.isRunnable else { throw RunError.notRunnable }
