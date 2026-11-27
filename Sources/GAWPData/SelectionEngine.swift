@@ -149,7 +149,8 @@ public struct SelectionEngine {
         }
 
         for f in np.filters {
-            let pass = try apply(f, to: base, granular: granular)
+            let pass = try apply(f, to: base, granular: granular,
+                                 of: np.entity)
             base = f.negated ? base.subtracting(pass) : base.intersection(pass)
         }
 
@@ -598,7 +599,13 @@ public struct SelectionEngine {
     // MARK: - filters
 
     private func apply(_ f: Filter, to base: Selection,
-                       granular: Bool) throws -> Selection {
+                       granular: Bool,
+                       // **WHAT THE PHRASE IS ABOUT**, so `named` can tell
+                       // `atoms named CB` from `residues named CB`. It was
+                       // nil for every filter, which is why an atom name
+                       // could never resolve: the one identifier `named`
+                       // did not consult was the atom's own.
+                       of entity: Entity? = nil) throws -> Selection {
         let s = structure
         switch f.kind {
 
@@ -637,7 +644,7 @@ public struct SelectionEngine {
             return base.subtracting(try baseSet(e))
 
         case .named:
-            return try reference(f.operands[0], hint: nil)
+            return try reference(f.operands[0], hint: entity)
 
         case .range:
             guard let lo = Int(f.operands[0]), let hi = Int(f.operands[1]) else {
@@ -1206,6 +1213,26 @@ public struct SelectionEngine {
         let upper = text.uppercased()
         if s.components[upper] != nil || s.residues.contains(where: { $0.compID == upper }) {
             let sel = s.selection { s.residue(ofAtom: $0).compID == upper }
+            if !sel.isEmpty { return sel }
+        }
+
+        // **AN ATOM NAME, WHEN THE PHRASE IS ABOUT ATOMS: `atoms named CB`.**
+        //
+        // Marc, 2026-11-26: *"select all cb atoms"*. The phrase parsed and
+        // then came back "nothing in this structure is called 'CB'",
+        // because `named` only ever looked at saved selections, component
+        // ids and chains — the one identifier it did not consult was the
+        // atom's own name, which `Structure.atomName` has carried all
+        // along.
+        //
+        // **ONLY UNDER AN ATOM HINT**, so a residue phrase cannot match an
+        // atom name by accident: `residues named CA` must stay a refusal
+        // about a residue called CA rather than quietly selecting every
+        // α-carbon in the structure. Case-insensitive, like the component
+        // ids above, because people type `cb` and the PDB stores `CB`.
+        if hint == .atoms {
+            let wanted = text.uppercased()
+            let sel = s.selection { s.atomName($0).uppercased() == wanted }
             if !sel.isEmpty { return sel }
         }
 

@@ -237,6 +237,43 @@ struct SelectionEngineTests {
                 "a residue is both acidic and basic")
     }
 
+    /// **AN ATOM NAME IS AN IDENTIFIER TOO: `atoms named CB`.**
+    ///
+    /// Marc, 2026-11-26: *"select all cb atoms"*. The phrase parsed and came
+    /// back "nothing in this structure is called 'CB'", because `named`
+    /// consulted saved selections, component ids and chains — every
+    /// identifier except the atom's own name, which `Structure.atomName` has
+    /// carried all along. The filter did not know what entity it was
+    /// filtering; it does now.
+    ///
+    /// The counts are exact, not plausible: ubiquitin has 76 residues and
+    /// six of them are glycine, which has no β-carbon.
+    @Test("an atom name selects atoms, and only under an atom phrase")
+    func atomNames() throws {
+        let s = try cif("1ubq.cif")
+        let cb = try select("select atoms named CB", s)
+        #expect(cb.count == 70,
+                "\(cb.count) atoms named CB, expected 76 residues less 6 glycines")
+        let ca = try select("select atoms named CA", s)
+        #expect(ca.count == 76,
+                "\(ca.count) atoms named CA, expected one per residue")
+        for a in ca.atomIndices {
+            #expect(s.atomName(a).uppercased() == "CA",
+                    "\(s.atomName(a)) was selected by `atoms named CA`")
+        }
+        // **AND NOT UNDER A RESIDUE PHRASE.** `residues named CA` must stay
+        // a refusal about a residue called CA, not quietly become every
+        // α-carbon in the structure — which is what a hint-free lookup
+        // would have done the moment atom names joined the table.
+        #expect(throws: (any Error).self) {
+            _ = try select("select residues named CA", s)
+        }
+        // A name nothing carries is still refused rather than empty.
+        #expect(throws: (any Error).self) {
+            _ = try select("select atoms named ZZ", s)
+        }
+    }
+
     /// **`all` IS A DETERMINER WHEN A NOUN FOLLOWS IT.**
     ///
     /// `all` is a synonym for `atoms`, which is right alone — `select all`
