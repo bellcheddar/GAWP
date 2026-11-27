@@ -333,6 +333,47 @@ struct SelectionEngineTests {
         }
     }
 
+    /// **WHAT `in contact with` RETURNS, after Marc's ruling.**
+    ///
+    /// 2026-11-26: heavy atoms, and no water unless the sentence is about
+    /// water. `residues touching ATP` used to come back with the solvent
+    /// shell in it — on this kinase, most of the answer — and nobody
+    /// writing that in a figure legend means the waters.
+    ///
+    /// Hydrogens go for a different reason: a contact answer that changes
+    /// depending on whether the file was refined with riding hydrogens is
+    /// not an answer about the structure.
+    @Test("a contact answer is heavy atoms, and water only when asked for")
+    func contactScope() throws {
+        let kinase = try cif("1atp.cif")
+        let touching = try select("select residues in contact with the ATP",
+                                  kinase)
+        #expect(touching.count > 0, "nothing is in contact with the ATP")
+        for a in touching.atomIndices {
+            #expect(kinase.residue(ofAtom: a).compID != "HOH",
+                    "a water came back from `in contact with the ATP`")
+            #expect(kinase.atoms.elementZ[a] != 1,
+                    "a hydrogen came back from a contact answer")
+        }
+        // **AND WATER WHEN THE SENTENCE IS ABOUT WATER.** The exclusion is
+        // on what comes back by default, not on what can be asked for —
+        // the first version of it answered this sentence with nothing.
+        let wet = try select("select water touching the ATP", kinase)
+        #expect(wet.count > 0,
+                "`water touching the ATP` came back empty; the exclusion is eating the question")
+        for a in wet.atomIndices {
+            #expect(kinase.residue(ofAtom: a).compID == "HOH",
+                    "`water touching the ATP` returned a \(kinase.residue(ofAtom: a).compID)")
+        }
+        // A contact target can describe as well as name, which `within`
+        // could do first and `touching` could not — so the same sentence
+        // worked at 4 Å and failed on contact.
+        let described = try select(
+            "select residues in contact with all cysteines", kinase)
+        #expect(described.count > 0,
+                "`in contact with all cysteines` selected nothing")
+    }
+
     /// **ACIDIC AND BASIC**, which Marc asked for by name on 2026-11-26.
     /// The sets were already in `ResidueChemistry` as `negative` and
     /// `positive`; what was missing was a word to reach them, so `select all

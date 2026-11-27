@@ -405,9 +405,7 @@ extension Parser {
             // the trap this file records twice already.
             if peek(1)?.lower == "contact", peek(2)?.lower == "with" {
                 i += 3
-                let obj = try consumeName()
-                return Filter(kind: .touching, negated: negated,
-                              canonical: "touching \(obj)", operands: [obj])
+                return try contactFilter(negated: negated)
             }
             // **`in cartoon` IS A STYLE, NOT A SCOPE.**
             //
@@ -486,9 +484,7 @@ extension Parser {
             // clause rather than a second filter kind. The three-word form
             // is taken in the `in` branch above, where its first token is.
             i += 1
-            let obj = try consumeName()
-            return Filter(kind: .touching, negated: negated,
-                          canonical: "touching \(obj)", operands: [obj])
+            return try contactFilter(negated: negated)
 
         case "from":
             i += 1
@@ -1252,5 +1248,26 @@ extension Parser {
                                         got: cur?.raw ?? "end")
         }
         return (np, Renderer.noun(np))
+    }
+}
+
+extension Parser {
+    /// `touching X`, where X may NAME a thing or DESCRIBE one.
+    ///
+    /// `touching ATP` is a name; `touching all acidic residues` is a
+    /// phrase, and `within` learned the difference earlier today while
+    /// `touching` did not — so the same sentence worked at 4 Å and failed
+    /// on contact, which is the kind of half-support that reads as a bug
+    /// to everyone except the parser.
+    mutating func contactFilter(negated: Bool) throws -> Filter {
+        if let (phrase, text) = try? describedTarget() {
+            var f = Filter(kind: .touching, negated: negated,
+                           canonical: "touching \(text)", operands: [text])
+            f.targetPhrase = phrase
+            return f
+        }
+        let obj = try consumeName()
+        return Filter(kind: .touching, negated: negated,
+                      canonical: "touching \(obj)", operands: [obj])
     }
 }

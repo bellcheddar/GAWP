@@ -711,8 +711,13 @@ public struct SelectionEngine {
             // Contact, not centre distance: two atoms touch when their van der
             // Waals spheres do, plus a small tolerance. `SYMMETRY_MAPS.md`
             // freezes the tolerance so a figure is reproducible.
-            let target = try reference(f.operands[0], hint: nil)
-            return try contacting(target, tolerance: 0.5, granular: granular)
+            let target = try f.targetPhrase.map { try resolve(.noun($0)) }
+                ?? reference(f.operands[0], hint: nil)
+            // The SUBJECT matters as much as the target: `water touching
+            // the ATP` is a sentence about water, and the water exclusion
+            // must not answer it with nothing.
+            return try contacting(target, tolerance: 0.5, granular: granular,
+                                  subject: entity)
 
         case .withProperty:
             return try property(f, granular: granular)
@@ -943,10 +948,36 @@ public struct SelectionEngine {
     }
 
     private func contacting(_ target: Selection, tolerance: Float,
-                            granular: Bool) throws -> Selection {
+                            granular: Bool,
+                            subject: Entity? = nil) throws -> Selection {
         let s = structure
         var hit = Selection(universe: s.atomCount)
-        for t in target.atomIndices {
+        // **HEAVY ATOMS, AND NO WATER.** Marc's ruling of 2026-11-26, asked
+        // with the alternatives in front of him.
+        //
+        // Hydrogens: a contact answer that changes depending on whether the
+        // file was refined with riding hydrogens is not an answer about the
+        // structure. ChimeraX's `contacts` counts them when they are there,
+        // which is why the same query gives different lists on a neutron
+        // structure and an X-ray one.
+        //
+        // Water: `residues touching ATP` returned the solvent shell as well
+        // as the protein — 30 residues on the kinase, most of them HOH —
+        // and nobody writing that in a figure legend means the waters. A
+        // sentence that NAMES water still gets it: the exclusion is on what
+        // comes back, not on what can be asked for.
+        let wantsWater = subject == .water
+            || target.atomIndices.contains {
+                s.residue(ofAtom: $0).compID == "HOH"
+            }
+        func admissible(_ a: Int) -> Bool {
+            if s.atoms.elementZ[a] == 1 { return false }
+            if !wantsWater, s.residue(ofAtom: a).compID == "HOH" {
+                return false
+            }
+            return true
+        }
+        for t in target.atomIndices where s.atoms.elementZ[t] != 1 {
             let rt = Element.radius(z: s.atoms.elementZ[t])
             // Query at the largest possible contact distance, then test exactly.
             let probe = min(rt + 2.1 + tolerance, gridCutoff)
@@ -955,6 +986,7 @@ public struct SelectionEngine {
                 let dx = s.atoms.x[n] - s.atoms.x[t]
                 let dy = s.atoms.y[n] - s.atoms.y[t]
                 let dz = s.atoms.z[n] - s.atoms.z[t]
+                guard admissible(n) else { continue }
                 let limit = rt + Element.radius(z: s.atoms.elementZ[n]) + tolerance
                 if dx * dx + dy * dy + dz * dz <= limit * limit { hit.insert(n) }
             }
