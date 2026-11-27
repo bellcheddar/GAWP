@@ -106,6 +106,18 @@ public enum MenuCatalogue {
     public static let measure: [MenuCommand] = [
         MenuCommand("Hydrogen Bonds to the Ligand",
                     "measure hydrogen bonds between the protein and the ligand"),
+        // **THE COUNTS, 2026-11-27.** `count` was added the same day, and a
+        // verb with no menu item is a verb `help` cannot give an example
+        // of: help's examples are generated from this catalogue precisely
+        // so that it can only suggest sentences the grammar accepts, which
+        // means a sentence nothing here names is one help will not teach.
+        //
+        // Three, because they are the three units the answer comes in —
+        // residues, chains and atoms — and the whole design decision in
+        // `count` is that the unit follows the noun.
+        MenuCommand("Count the Waters", "count water"),
+        MenuCommand("Count the Chains", "count chains"),
+        MenuCommand("Count the Atoms", "count atoms"),
     ]
 
     /// **VIEW.** Camera only — the appearance and colour-vision groups are

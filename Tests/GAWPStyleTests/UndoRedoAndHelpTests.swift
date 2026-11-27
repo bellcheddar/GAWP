@@ -190,6 +190,24 @@ struct UndoRedoAndHelpTests {
                 "got \(spin)")
     }
 
+    /// **AND THE HELP MENU REACHES IT.** SwiftUI's default Help item opens
+    /// a help book GAWP does not ship: it was in the menu bar, and it did
+    /// nothing. The conventional place a Mac user looks now types the thing
+    /// a GAWP user would type.
+    @Test("the Help menu types the sentence")
+    func theHelpMenu() throws {
+        let src = try Self.app()
+        #expect(src.contains("CommandGroup(replacing: .help)"),
+                "SwiftUI's own Help item is still in the menu bar")
+        guard let r = src.range(of: "Button(\"What You Can Say\")") else {
+            Issue.record("there is no Help item")
+            return
+        }
+        let body = String(src[r.upperBound...].prefix(200))
+        #expect(body.contains("statementRequested = \"help\""),
+                "the Help item does not go through the statement channel")
+    }
+
     /// **IT IS NOT A VERB AND MUST NOT BECOME ONE.** `help` changes nothing
     /// and writes no line, so putting it in the grammar would add a word to
     /// the decoding automaton for something that is not a statement about a

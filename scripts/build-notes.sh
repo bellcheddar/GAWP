@@ -58,6 +58,28 @@ HAND="resources/appstore/release-notes.txt"
 if [ -f "$HAND" ]; then
   { echo "GAWP $VERSION ($BUILD) — recent changes"; echo; cat "$HAND"; } > "$OUT"
   echo "notes     $(wc -l < "$OUT" | tr -d ' ') lines, hand-written ($HAND)"
+  # **THE 4,000-CHARACTER CAP APPLIES TO THIS PATH TOO, and it did not.**
+  #
+  # The hand-written branch exited here, jumping over the truncation below —
+  # so the guard could only ever fire for notes nobody had written by hand,
+  # which is the path that does not need it. A hand-written set one character
+  # over the cap went to TestFlight and was refused there, with twenty
+  # minutes of build behind it.
+  #
+  # It REFUSES rather than truncating: a commit-derived list loses its last
+  # bullet and reads fine, while prose cut at a line boundary ends
+  # mid-thought. The remedy is to shorten the file, and saying so costs
+  # seconds where finding out from Apple costs the upload.
+  chars=$(wc -c < "$OUT" | tr -d ' ')
+  if [ "$chars" -gt 4000 ]; then
+    echo "notes     TOO LONG: $chars characters of 4000." >&2
+    echo "          TestFlight refuses this, and the header this script adds" >&2
+    echo "          ($(( chars - $(wc -c < "$HAND" | tr -d ' ') )) characters)" \
+         "counts toward it." >&2
+    echo "          Shorten $HAND by at least $(( chars - 4000 )) characters." >&2
+    exit 1
+  fi
+  echo "notes     $chars characters of 4000"
   exit 0
 fi
 

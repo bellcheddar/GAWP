@@ -115,7 +115,20 @@ struct MutationWiringTests {
         // entry and the reporter for the message.
         #expect(src.contains(".mutate,"),
                 "mutate is not in the list of verbs the app runs")
-        let body = String(src[r.upperBound...].prefix(600))
+        // **THE WHOLE FUNCTION, not a 600-character window.** The window
+        // was 600 and the export branch grew by a sentence on 2026-11-27 —
+        // `export the ligand as pdb` needed ⌘E described as writing
+        // coordinates rather than the figure — which pushed the message
+        // past the end and failed a check about what the reporter SAYS over
+        // where in the file it says it.
+        //
+        // The window is still a window and not the whole file, because the
+        // string occurs six times in this target: five of them are comments
+        // recording the verbs that have each reported it wrongly at some
+        // point — `spin`, `annotate`, `turn`, `pan` and `count` — and only
+        // the sixth is the message. Searching the file would pass on a
+        // comment about a message that no longer exists.
+        let body = String(src[r.upperBound...].prefix(2000))
         #expect(body.contains("not applied in the viewport"),
                 "the reporter no longer says what it reports")
     }

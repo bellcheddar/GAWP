@@ -663,10 +663,26 @@ extension InteractionTest {
                  in: window)
             await settle(0.15)
             warp(to: CGPoint(x: x, y: height - row.midY), in: window)
-            await settle(0.45)
-            rowSaid = pointedLabel
+            // **WAIT FOR THE ANSWER, NOT FOR A FIXED TIME.**
+            //
+            // This was `settle(0.45)` and then one read, and it failed once
+            // inside `ci.sh` on 2026-11-27 while passing four times in a
+            // row when run on its own — which is the signature of a
+            // threshold rather than a defect. The gate runs it straight
+            // after a release build, and 450 ms is long enough for SwiftUI
+            // to re-evaluate `onContinuousHover` on an idle machine and not
+            // on a busy one.
+            //
+            // The claim being checked is "the row names the residue under
+            // the pointer", not "it does so within 450 ms", so the check
+            // now polls for up to two seconds and reports how long it took.
+            // A hover that never arrives still fails, which is the defect
+            // this exists to catch; a flaky gate catches nothing, because
+            // the first thing anybody does with one is re-run it.
+            rowSaid = await waitFor(0.1, 2.0) { pointedLabel }
             if rowSaid == nil {
-                faults.append("a sequence cell under the pointer named nothing")
+                faults.append("a sequence cell under the pointer named "
+                    + "nothing, after two seconds of asking")
             }
         } else {
             faults.append("no sequence row reported its geometry")
@@ -737,7 +753,11 @@ extension InteractionTest {
         let immediately = solidlyCovered(targetPixel.0, targetPixel.1)
         let before = figureCentre()
         warp(to: CGPoint(x: target.x, y: height - target.y), in: window)
-        await settle(1.2)
+        // The same reasoning as the row above: the dwell is 150 ms and the
+        // pick is one texture read, so anything that is going to arrive
+        // arrives inside two seconds. Waiting for it rather than for a
+        // deadline is what keeps the check about hover.
+        _ = await waitFor(0.1, 2.0) { haloPreview }
         if haloPreview == nil {
             let aimed = CGPoint(x: (target.x - metal.minX) * scale,
                                 y: (target.y - metal.minY) * scale)
@@ -788,6 +808,24 @@ extension InteractionTest {
                   + "down, and pointing at the figure previewed "
                   + "`\(haloPreview ?? "?")` on \(haloAtoms) atoms"
                 : faults.joined(separator: "; "))
+    }
+
+    /// **POLL UNTIL THE ANSWER ARRIVES, OR THE PATIENCE RUNS OUT.**
+    ///
+    /// Every timing threshold in this harness is a number that holds on an
+    /// idle machine, and the gate runs it on a machine that has just built
+    /// the release. A check that measures latency when it means to measure
+    /// behaviour fails for the wrong reason, and a gate that fails for the
+    /// wrong reason teaches everybody to re-run it.
+    static func waitFor<T>(_ step: Double, _ limit: Double,
+                           _ read: @MainActor () -> T?) async -> T? {
+        var waited = 0.0
+        while waited < limit {
+            if let v = read() { return v }
+            await settle(step)
+            waited += step
+        }
+        return read()
     }
 
     /// **THE REAL POINTER, because hover is not an event you can post.**

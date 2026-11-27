@@ -16172,11 +16172,18 @@ plausible sentences fable wrote on 2026-11-26 by reading PyMOL's
 `keywords.py`, ChimeraX's command index and Mol*'s query language. Scored on
 1ATP for the resolve check.
 
-| | at fable's measurement | after 2026-11-27 |
-|---|---|---|
-| understood (GAWP accepts it) | 36.5% "did what was meant" | **63.5%** |
-| dead (parses, selects nothing) | 21.4% | **15.8%** |
-| refused (reaches the model) | 42.1% | 20.7% |
+| | at fable's measurement | the language release | after the five capabilities |
+|---|---|---|---|
+| understood (GAWP accepts it) | 36.5% "did what was meant" | 63.5% | **64.7%** |
+| dead (parses, selects nothing) | 21.4% | 15.8% | **15.8%** |
+| refused (reaches the model) | 42.1% | 20.7% | **19.5%** |
+
+The third column is after `count`, `save the session`, `export … as pdb`,
+undo/redo, `help` and `mutate` — Marc's five picks from fable's E.7 list,
+plus `zoom in`. It moves the number by a point because those are
+CAPABILITIES rather than paraphrases: they add sentences nobody could say
+before, and fable's corpus was written against the language as it stood.
+What they change is what GAWP can do, which this harness does not measure.
 
 **THE FIRST VERSION OF THIS TABLE MEASURED THE WRONG BINARY, and it was
 mine.** It read 61.9 / 16.1 / 22.0, through `gawp-cli parse` — the PARSER,

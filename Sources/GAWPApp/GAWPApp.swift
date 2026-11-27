@@ -651,6 +651,16 @@ struct GAWPApp: App {
             // Undo and Redo at the top of Edit, and SwiftUI's own items are
             // wired to a document undo manager GAWP does not have — they
             // were there, greyed out, doing nothing.
+            // **THE HELP MENU TYPES `help`.** macOS puts a Help menu on
+            // every app and SwiftUI's default item opens a help book GAWP
+            // does not ship — it was there, and it did nothing. The
+            // conventional place a Mac user looks now reaches the thing a
+            // GAWP user would type, which is also the only help there is.
+            CommandGroup(replacing: .help) {
+                Button("What You Can Say") {
+                    FileRequests.shared.statementRequested = "help"
+                }
+            }
             CommandGroup(replacing: .undoRedo) {
                 Button("Undo") { FileRequests.shared.undo += 1 }
                     .keyboardShortcut("z")
@@ -4495,8 +4505,18 @@ struct ShellView: View {
             // use, so telling the user it "runs in a script" is wrong in a
             // way that matters: they would go looking for another route.
             if st.verb == .export {
+                // **AND IT SAYS WHICH FILE ⌘E WILL WRITE.** Since
+                // 2026-11-27 a format may name COORDINATES — `export the
+                // ligand as pdb` — and "⌘E writes the figure" would send
+                // somebody who asked for atoms looking for another route,
+                // which is the exact mistake this message was written to
+                // prevent for the figure.
+                let format = ExportClause.read([line]).format
                 note("`export` does not write a file by itself. It sets the "
-                     + "preset and format; ⌘E writes the figure.")
+                     + (FigureFormat.isCoordinates(format)
+                        ? "format and what to write; ⌘E writes the "
+                          + "coordinates."
+                        : "preset and format; ⌘E writes the figure."))
             } else {
                 note("`\(st.verb.rawValue)` is not applied in the viewport — "
                      + "it runs in a script.")
