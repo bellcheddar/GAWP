@@ -98,3 +98,35 @@ struct FamiliarSpellingsTests {
         }
     }
 }
+
+/// **A BARE COLOUR MEANS EVERYTHING**, because `colour by chain` already
+/// does and the two are the same sentence with a different complement.
+///
+/// `colour red` used to parse as `colour` a thing called "red" — resolving
+/// to nothing, and saying so only since this session's dead-end reporter.
+/// `colour everything red` has always worked, and that is the form this
+/// supplies. Found in fable's corpus as `color red`.
+@Suite("a bare colour")
+struct BareColourTests {
+
+    private func render(_ s: String) throws -> String {
+        try Canon.parse(s).render()
+    }
+
+    @Test("a colour with no object colours everything")
+    func bareColour() throws {
+        #expect(try render("colour red") == "colour atoms in red")
+        #expect(try render("color red") == "colour atoms in red")
+        #expect(try render("colour light blue") == "colour atoms in light blue")
+        // Which is exactly what the spelled-out form gives.
+        #expect(try render("colour everything red") == "colour atoms in red")
+    }
+
+    @Test("a colour with an object is untouched")
+    func withAnObject() throws {
+        #expect(try render("colour the protein red")
+                == "colour the protein in red")
+        #expect(try render("colour by chain") == "colour by chain")
+        #expect(try render("colour chain E blue") == "colour chain E in blue")
+    }
+}

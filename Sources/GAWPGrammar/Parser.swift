@@ -151,6 +151,24 @@ struct Parser {
                 first: "hide atoms not in \(object)",
                 second: "\(first.lower) \(object)")
         }
+        // **`colour red` MEANS EVERYTHING.** `colour by chain` already
+        // does, and the two shapes are the same sentence with a different
+        // complement — so a bare colour was the odd one out: it parsed as
+        // `colour` a thing called "red", resolved to nothing, and said so
+        // only from this session onwards. `colour everything red` has
+        // always worked, which is the form this supplies.
+        if ["colour", "color"].contains(first.lower), i + 1 < t.count {
+            var probe = self
+            probe.i = i + 1
+            if let _ = try? probe.matchColour(), probe.i == t.count {
+                t.insert(contentsOf: [
+                    Token(kind: .word, raw: "atoms", lower: "atoms",
+                          value: nil, unit: nil),
+                    Token(kind: .word, raw: "in", lower: "in",
+                          value: nil, unit: nil),
+                ], at: i + 1)
+            }
+        }
         rewriteOnOffSwitches()
         rewriteSelectionAlgebra()
         try rewriteCameraLeniency()

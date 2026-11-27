@@ -58,6 +58,17 @@ struct SpecExampleTests {
         // which a single `Statement` cannot be. The parser refuses it by
         // name and prints both lines, so a script written by hand is told
         // what to write rather than told no.
+        // **GAWP MEASURES HYDROGEN BONDS; IT CANNOT DRAW THEM.**
+        //
+        // `measure hydrogen bonds in the protein` works and always has.
+        // `show hydrogen bonds` asks for a representation that does not
+        // exist — fable lists it among the capabilities no wording will fix
+        // — and for one build it PARSED, because `bonds` was a style
+        // synonym for `sticks`: the sentence became `show hydrogens as
+        // sticks`, about hydrogen ATOMS. That is why the synonym is gone
+        // and why this phrase is quoted in the log that says so.
+        "show hydrogen bonds":
+            "GAWP measures hydrogen bonds (`measure hydrogen bonds in …`) and has no representation that draws them; GRAMMAR.md log 2026-11-27",
         "show only X":
             "GRAMMAR.md log 2026-11-27: two statements, expanded in CommandLayer and refused by the parser with both lines named",
         "turn on shadows":
