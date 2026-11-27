@@ -110,7 +110,9 @@ enum OnDeviceTranslator {
     /// the answer is offered rather than applied.
     static func instructions(verbs: [String],
                              entities: [String],
-                             styles: [String]) -> String {
+                             styles: [String],
+                             decorations: [String] = [],
+                             flags: [String] = []) -> String {
         """
         You translate a request about a molecular figure into exactly ONE \
         statement of a controlled language. Reply with the statement alone: \
@@ -124,6 +126,17 @@ enum OnDeviceTranslator {
 
         Colour goes after `in`, as in `in deep blue`. A property ramp goes \
         after `by`, as in `by chain` or `by B-factor`.
+
+        A finish goes after `with`: \(decorations.joined(separator: ", ")).
+
+        A noun can be narrowed. `of chain A`, `within 4 Å of the ligand`, \
+        `touching ATP`, `named CYS`, `with B-factor above 40`.
+
+        Adjectives before a noun: \(flags.joined(separator: ", ")). They \
+        describe residues, as in `select hydrophobic residues`.
+
+        A residue name in English is a noun: `cysteines`, `lysines`. An \
+        atom name goes before `atoms`: `CB atoms`, `CA atoms`.
 
         `everything` and `all` mean `atoms`, which is every atom in the \
         structure.
@@ -160,6 +173,8 @@ enum OnDeviceTranslator {
                            verbs: [String],
                            entities: [String],
                            styles: [String],
+                           decorations: [String] = [],
+                           flags: [String] = [],
                            validate: @Sendable (String) -> String?)
         async -> String? {
         #if canImport(FoundationModels)
@@ -167,7 +182,9 @@ enum OnDeviceTranslator {
             guard isAvailable else { return nil }
             let session = LanguageModelSession(
                 instructions: instructions(verbs: verbs, entities: entities,
-                                           styles: styles))
+                                           styles: styles,
+                                           decorations: decorations,
+                                           flags: flags))
             guard let out = try? await session.respond(to: request) else {
                 return nil
             }

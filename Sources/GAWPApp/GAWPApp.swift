@@ -2657,6 +2657,8 @@ struct ShellView: View {
                     verbs: GrammarVocabulary.verbs,
                     entities: GrammarVocabulary.entities,
                     styles: GrammarVocabulary.styles,
+                    decorations: GrammarVocabulary.decorationHeads,
+                    flags: GrammarVocabulary.flags,
                     validate: { (try? Canon.parse($0))?.render() })
                 print("translate \(request)")
                 print("       -> \(line ?? "(nothing usable)")")
@@ -4729,6 +4731,20 @@ struct ShellView: View {
         if case .notUnderstood = pending?.problem,
            OnDeviceTranslator.isAvailable {
             let request = utterance
+            // **AN OFFER THAT SELECTS NOTHING IS NOT AN OFFER.**
+            //
+            // The suggestion has always been validated by PARSING, which
+            // catches prose and invented verbs and misses the commonest
+            // wrong answer a language model gives: a well-formed sentence
+            // about a thing that is not there. `show me the hydrophobic
+            // core` came back `show the hydrophobic core as sticks` —
+            // grammatical, parseable, and naming a noun no structure has.
+            //
+            // So the offer is resolved against the LOADED structure as
+            // well. Fable measured the same gap from the other side and put
+            // it second on its list; it costs one selection per suggestion,
+            // on a path that has already spent half a second in the model.
+            let subject = structure
             // A plain capture, not `[weak self]`: this is a SwiftUI
             // `View` struct, and `@State` reads through a reference box, so
             // the staleness check below still sees what the user has typed
@@ -4739,7 +4755,17 @@ struct ShellView: View {
                     verbs: GrammarVocabulary.verbs,
                     entities: GrammarVocabulary.entities,
                     styles: GrammarVocabulary.styles,
-                    validate: { (try? Canon.parse($0))?.render() })
+                    decorations: GrammarVocabulary.decorationHeads,
+                    flags: GrammarVocabulary.flags,
+                    validate: { text in
+                        guard let st = try? Canon.parse(text) else { return nil }
+                        if let s = subject, let object = st.object {
+                            let engine = SelectionEngine(structure: s)
+                            guard let sel = try? engine.resolve(object),
+                                  sel.count > 0 else { return nil }
+                        }
+                        return st.render()
+                    })
                 guard let line else { return }
                 await MainActor.run {
                     // DROPPED IF THE USER HAS MOVED ON. A suggestion for a
