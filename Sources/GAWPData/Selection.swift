@@ -199,13 +199,33 @@ public struct NeighbourGrid {
 /// `exposed` are the exceptions — they depend on the structure, not the residue
 /// name, and are computed from neighbour counts.
 public enum ResidueChemistry {
+    /// **VMD'S SET, ADOPTED ON MARC'S RULING OF 2026-11-26.**
+    ///
+    /// This read `ALA VAL LEU ILE PRO PHE MET TRP GLY CYS`, which matches
+    /// none of VMD, Jmol or IMGT — fable checked all three — and worse, the
+    /// `polar` set below overlapped it, so CYS and TRP answered to both
+    /// words and a user comparing the two got a contradiction.
+    ///
+    /// Glycine has no side chain to be hydrophobic with. Cysteine is the
+    /// arguable one: Kyte–Doolittle scores it +2.5, strongly hydrophobic,
+    /// and the keyword lists leave it out. Asked which mattered more,
+    /// agreeing with the other viewers or keeping yesterday's figures,
+    /// Marc chose agreement — so a figure rebuilt from an old script may
+    /// select fewer residues than it did, and will select what PyMOL,
+    /// VMD and Mol* call hydrophobic.
     public static let hydrophobic: Set<String> =
-        ["ALA","VAL","LEU","ILE","PRO","PHE","MET","TRP","GLY","CYS"]
+        ["ALA","LEU","VAL","ILE","PRO","PHE","MET","TRP"]
     public static let charged: Set<String> = ["ARG","LYS","ASP","GLU","HIS"]
     public static let positive: Set<String> = ["ARG","LYS","HIS"]
     public static let negative: Set<String> = ["ASP","GLU"]
-    public static let polar: Set<String> =
-        ["SER","THR","ASN","GLN","TYR","CYS","HIS","ARG","LYS","ASP","GLU","TRP"]
+    /// **THE COMPLEMENT, so the two cannot overlap again.** VMD and Jmol
+    /// both define polar as "not hydrophobic", and computing it here means
+    /// a residue can never answer to both words — which is what happened
+    /// when the two sets were typed out separately.
+    public static let polar: Set<String> = Set(
+        ["ALA","ARG","ASN","ASP","CYS","GLN","GLU","GLY","HIS","ILE","LEU",
+         "LYS","MET","PHE","PRO","SER","THR","TRP","TYR","VAL"]
+    ).subtracting(hydrophobic)
     public static let aromatic: Set<String> = ["PHE","TYR","TRP","HIS"]
 
     // **THE REST OF THE CLASSES, 2026-11-26.** Marc: *"The examples I gave

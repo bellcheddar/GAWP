@@ -30,17 +30,24 @@ struct ResidueColouringTests {
         }
     }
 
-    /// **PRECEDENCE IS STATED, BECAUSE THE SETS OVERLAP.** Cysteine is
-    /// hydrophobic AND polar; histidine is charged AND polar AND aromatic.
-    /// Without an order the colour would depend on dictionary iteration.
+    /// **PRECEDENCE IS STATED, BECAUSE THE SETS STILL OVERLAP** — just not
+    /// where they used to. Histidine is charged AND polar AND aromatic, and
+    /// without an order its colour would depend on dictionary iteration.
+    ///
+    /// Cysteine WAS the other example: hydrophobic and polar at once. On
+    /// 2026-11-26 Marc adopted VMD's hydrophobic set, which leaves cysteine
+    /// out, and polar became its complement — so cysteine is polar now, by
+    /// the same precedence and without a special case. The test below
+    /// checks exactly that, because a residue quietly changing colour is
+    /// the kind of thing a figure's author notices and cannot explain.
     @Test("an overlapping residue takes the documented class")
     func precedenceIsDeterministic() {
         #expect(ResidueColouring.chemistry(of: "HIS") == .positive,
                 "histidine is in four sets; charge must win")
-        #expect(ResidueColouring.chemistry(of: "CYS") == .hydrophobic,
-                "cysteine is hydrophobic and polar; hydrophobic must win")
+        #expect(ResidueColouring.chemistry(of: "CYS") == .polar,
+                "cysteine left the hydrophobic set on 2026-11-26 and polar is its complement, so it falls through to polar")
         #expect(ResidueColouring.chemistry(of: "TRP") == .aromatic,
-                "tryptophan is aromatic and hydrophobic and polar")
+                "tryptophan is aromatic and hydrophobic; aromatic must win")
         // And it is the same answer every time.
         for _ in 0..<50 {
             #expect(ResidueColouring.chemistry(of: "HIS") == .positive)

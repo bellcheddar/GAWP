@@ -264,6 +264,30 @@ struct SelectionEngineTests {
             #expect(sel.count < kinase.atomCount,
                     "`select \(word) residues` selected every atom, which is not a class")
         }
+        // **HYDROPHOBIC AND POLAR PARTITION THE PROTEIN.**
+        //
+        // They used to OVERLAP: CYS and TRP answered to both words, so a
+        // user who asked for each in turn got a contradiction and no way to
+        // tell which was wrong. Marc ruled on 2026-11-26 to take VMD's set
+        // and define polar as its complement, which makes the overlap
+        // impossible rather than merely absent today.
+        let phobic = try select("select hydrophobic residues", kinase)
+        let polar = try select("select polar residues", kinase)
+        #expect(phobic.intersection(polar).count == 0,
+                "\(phobic.intersection(polar).count) atoms are both hydrophobic and polar")
+        // **COVERAGE IS CHECKED ON UBIQUITIN, NOT THE KINASE**, and the
+        // difference is the point: 1ATP carries a phosphothreonine, which
+        // is in neither keyword list and should be in neither — a modified
+        // residue is not silently filed as polar because it has a hydroxyl
+        // somewhere. Ubiquitin is twenty standard residues and nothing
+        // else, so there the two sets must account for every protein atom.
+        let ubq = try cif("1ubq.cif")
+        let phobicU = try select("select hydrophobic residues", ubq)
+        let polarU = try select("select polar residues", ubq)
+        let proteinU = try select("select the protein", ubq)
+        #expect(phobicU.count + polarU.count == proteinU.count,
+                "\(phobicU.count) hydrophobic and \(polarU.count) polar against \(proteinU.count) protein atoms of ubiquitin; the two are meant to cover it exactly")
+
         // The spellings that must agree, because each pair is one set
         // reached by two words.
         for (a, b) in [("acidic", "negatively charged"),
