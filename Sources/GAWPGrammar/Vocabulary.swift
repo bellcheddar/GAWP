@@ -156,6 +156,10 @@ enum Vocab {
     /// Flag filters take no operand.
     static let flagFilters: Set<String> = [
         "buried", "exposed", "charged", "polar", "hydrophobic", "aromatic",
+        // Marc, 2026-11-26: `select all acidic residues`. The sets existed
+        // in `ResidueChemistry` as `negative` and `positive` and had no
+        // word; these are the words.
+        "acidic", "basic",
         "conserved", "variable", "flexible", "rigid", "clashing", "mutated",
         "moved", "observed", "glycosylated", "phosphorylated", "engineered",
     ]

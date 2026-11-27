@@ -204,6 +204,63 @@ struct SelectionEngineTests {
         #expect(s.residueIndices(of: aromatic).count == 4)
     }
 
+    /// **ACIDIC AND BASIC**, which Marc asked for by name on 2026-11-26.
+    /// The sets were already in `ResidueChemistry` as `negative` and
+    /// `positive`; what was missing was a word to reach them, so `select all
+    /// acidic residues` came back "nothing in this structure is called
+    /// 'acidic residues'".
+    ///
+    /// Counted from the fixture rather than asserted loosely: ubiquitin has
+    /// 5 Asp and 6 Glu, and 4 Arg, 7 Lys and 1 His.
+    @Test("acidic and basic select the residues they name")
+    func acidAndBase() throws {
+        let s = try cif("1ubq.cif")
+        let acidic = try select("select all acidic residues", s)
+        let acidicResidues = s.residueIndices(of: acidic)
+        #expect(acidicResidues.count == 11,
+                "\(acidicResidues.count) acidic residues, expected 5 Asp and 6 Glu")
+        for r in acidicResidues {
+            #expect(["ASP", "GLU"].contains(s.residues[r].compID),
+                    "\(s.residues[r].compID) is not acidic")
+        }
+        let basic = try select("select all basic residues", s)
+        let basicResidues = s.residueIndices(of: basic)
+        #expect(basicResidues.count == 12,
+                "\(basicResidues.count) basic residues, expected 4 Arg, 7 Lys and 1 His")
+        for r in basicResidues {
+            #expect(["ARG", "LYS", "HIS"].contains(s.residues[r].compID),
+                    "\(s.residues[r].compID) is not basic")
+        }
+        // And the two are disjoint, which is the one way a copy-paste of
+        // the wrong set would still pass everything above.
+        #expect(Set(acidicResidues).isDisjoint(with: Set(basicResidues)),
+                "a residue is both acidic and basic")
+    }
+
+    /// **`all` IS A DETERMINER WHEN A NOUN FOLLOWS IT.**
+    ///
+    /// `all` is a synonym for `atoms`, which is right alone — `select all`
+    /// is every atom — and wrong in front of a noun: `select all acidic
+    /// residues` was read as `select atoms acidic residues` and refused at
+    /// "acidic". A bare plural already means all of them here, so the word
+    /// adds nothing to a phrase with a noun of its own and the canonical
+    /// form drops it.
+    @Test("all before a noun is dropped, and alone is every atom")
+    func allIsADeterminer() throws {
+        let s = try cif("1ubq.cif")
+        let everything = try select("select all", s)
+        #expect(everything.count == s.atomCount,
+                "`select all` selected \(everything.count) of \(s.atomCount)")
+        let plain = try select("select hydrophobic residues", s)
+        let withAll = try select("select all hydrophobic residues", s)
+        #expect(plain.count == withAll.count,
+                "`all hydrophobic residues` selected \(withAll.count) and `hydrophobic residues` \(plain.count)")
+        // `all of chain A` keeps the noun: `all` is the thing being taken
+        // from the chain, not a word in front of one.
+        let ofChain = try select("select all of chain A", s)
+        #expect(ofChain.count > 0, "`select all of chain A` selected nothing")
+    }
+
     @Test("a property filter compares a residue's mean, not each atom")
     func propertyFilter() throws {
         let s = try cif("1ubq.cif")

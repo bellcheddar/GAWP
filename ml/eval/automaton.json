@@ -372,7 +372,15 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "acidic",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "aromatic",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "basic",
           "to" : "afterVerb"
         },
         {
@@ -738,7 +746,15 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "acidic",
+          "to" : "afterArticle"
+        },
+        {
           "symbol" : "aromatic",
+          "to" : "afterArticle"
+        },
+        {
+          "symbol" : "basic",
           "to" : "afterArticle"
         },
         {
@@ -832,7 +848,15 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "acidic",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "aromatic",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "basic",
           "to" : "afterEntity"
         },
         {
@@ -1018,7 +1042,15 @@
       "name" : "afterNot",
       "transitions" : [
         {
+          "symbol" : "acidic",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "aromatic",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "basic",
           "to" : "afterEntity"
         },
         {
@@ -1951,7 +1983,9 @@
       "background"
     ],
     "flags" : [
+      "acidic",
       "aromatic",
+      "basic",
       "buried",
       "charged",
       "clashing",

@@ -347,6 +347,31 @@ struct Parser {
     // MARK: object phrase
 
     mutating func parseObjectPhrase() throws -> ObjectPhrase {
+        // **`all` BEFORE A NOUN IS A DETERMINER, NOT THE NOUN.**
+        //
+        // `all` and `everything` are synonyms for `atoms`, which is right
+        // when they stand alone: `select all` means every atom. But Marc
+        // writes — and so does everyone — `select all acidic residues`,
+        // `show all cysteines`, `select all residues in contact with the
+        // ATP`, and those came back *Expected end of statement, found
+        // "acidic"*, because `all` had already been read as the noun.
+        //
+        // In this grammar a bare plural ALREADY means all of them: `select
+        // residues` is every residue, and `select acidic residues` is every
+        // acidic one. So the word adds nothing to a phrase that has a noun
+        // of its own, and the canonical form drops it — generous on input,
+        // prose on output, which is §2's rule.
+        //
+        // Only before a WORD, so `select all` keeps its meaning, and not
+        // before a preposition or a filter head, so `select all of chain A`
+        // and `select all within 5 Å of ATP` still read `all` as the noun.
+        if let c = cur, c.lower == "all" || c.lower == "everything",
+           let next = peek(1), next.kind == .word,
+           !Vocab.filterHeads.contains(next.lower),
+           !["of", "in", "within", "from", "at", "with", "by", "to",
+             "between", "and", "or"].contains(next.lower) {
+            _ = advanceWord()
+        }
         // Pronouns (GRAMMAR.md §5.3)
         if let c = cur, Vocab.pronouns.contains(c.lower) {
             var ref = try advance().lower

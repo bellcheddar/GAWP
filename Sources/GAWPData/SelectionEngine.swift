@@ -989,6 +989,18 @@ public struct SelectionEngine {
         case "charged":     return byResidueName(ResidueChemistry.charged)
         case "polar":       return byResidueName(ResidueChemistry.polar)
         case "aromatic":    return byResidueName(ResidueChemistry.aromatic)
+        // **ACIDIC AND BASIC, 2026-11-26.** The sets were already here as
+        // `negative` and `positive` — the chemistry was stated and had no
+        // word to reach it, so `select all acidic residues` came back
+        // *nothing in this structure is called 'acidic residues'*. Marc
+        // asked for that sentence by name.
+        //
+        // The pairs are not synonyms in general — a residue's charge is a
+        // property of the solution and its acidity is a property of the
+        // sidechain — but at pH 7 for the twenty amino acids they pick out
+        // the same residues, which is what every viewer means by them.
+        case "acidic":      return byResidueName(ResidueChemistry.negative)
+        case "basic":       return byResidueName(ResidueChemistry.positive)
 
         // SYMMETRY_MAPS.md §2.4's worked example, and task 4.6's acceptance:
         // `select residues not well supported by density`.
