@@ -26,9 +26,9 @@ Clicking a residue in the sequence row selects that residue. It was off by
 more the further right you clicked: the cell for residue 10 selected 9, and
 the cell for residue 70 selected 60.
 
-Pointing at things names them. The sequence rows only answered the pointer
-while a button was held down, which is not pointing, and the viewport named
-the residue under the pointer without lighting it up. Both work now.
+Pointing at things names them. The sequence rows answered the pointer only
+while a button was held down, and the viewport named the residue without
+lighting it up. Both work now.
 
 The figure sits in the middle of the canvas and turns about its own centre.
 It was framed about the middle of the window, so it sat low and to the right
@@ -43,10 +43,9 @@ next line you typed.
 `look at` leaves room around what it looks at. Looking at a single residue
 filled the window with it and showed you nothing of where it sits.
 
-The first drag after opening a structure no longer lurches. The same gesture
-turned the view 52 degrees and then 15 for the next identical one, and the
-line it wrote in the script was the wrong angle, so a saved script rebuilt a
-different view.
+The first drag after opening a structure no longer lurches: the same gesture
+turned the view 52 degrees and then 15 for the next identical one, and wrote
+the wrong angle into the script, so a saved script rebuilt a different view.
 
 Shift-drag to pan no longer throws the molecule out of the window, zooming
 no longer empties the canvas past about 2.5x out, and the scroll wheel
@@ -54,11 +53,10 @@ zooms. There was no scroll-wheel handler at all, so with a mouse rather than
 a trackpad there was no way to zoom.
 
 Helices and strands come out of their ends properly. A cartoon helix is
-nearly seven times the width of the loop after it, and the two met between
-one sample and the next, so every helix and every strand ended in a square
-shoulder. The profile now ramps across the junction, over half a residue
-either side, the way Mol* does it. Strand arrowheads are unchanged: full
-width to the last residue, then a taper to the point.
+nearly seven times the width of the loop after it and the two met between
+one sample and the next, so every terminus was a square shoulder. The
+profile ramps across the junction now, the way Mol* does it. Arrowheads are
+unchanged: full width to the last residue, then a taper to the point.
 
 The two boxes at the bottom are two boxes. Find and Ask are in their own
 wells now, in the same monospaced font the script and the echo already use,
