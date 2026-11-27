@@ -84,6 +84,49 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// which is how a script documents its own figure.
     case count
 
+    /// **VERBS WHOSE OBJECT IS NOT A SET OF ATOMS**, so resolving it as a
+    /// selection and reporting the result is answering a question nobody
+    /// asked.
+    ///
+    /// **THIS EXISTED AS THREE COPIES AND THEY DID NOT AGREE.** The list
+    /// lived in `UnappliedStatements.forEmptyResolution`, in the app's
+    /// `explainEmptyResult` and in `atomsAffected`, and its own comment said
+    /// "the two must agree — which is an argument for this function existing
+    /// rather than a third copy being written later". A third copy was
+    /// written later, and then the camera's four verbs were added to none of
+    /// them.
+    ///
+    /// Measured in the app on 2026-11-27, with every one of these working:
+    ///
+    ///     turn the view 90 degrees about y   changed nothing: 'the view' is
+    ///                                        not an atom selection
+    ///     pan the view to 1 2 3              `pan` is not applied in the
+    ///                                        viewport — it runs in a script
+    ///     zoom the view to 48 angstroms      (both of the above)
+    ///     save the view as closed            changed nothing: …
+    ///
+    /// Four camera statements, five false reports, in the one place the user
+    /// reads. The figure was right and the app said it was not — which is
+    /// R2's "plausible wrong answer" pointed at the reader instead of the
+    /// data, and the inverse of the defect the reporter exists to catch.
+    ///
+    /// `compute` and `measure` name a KIND, `load` a file, `use` a style
+    /// sheet, `annotate` a label's target, the four camera verbs the camera,
+    /// and `count` asks a question whose answer of zero is an answer. The
+    /// rest take a selection and must keep being reported.
+    public var objectIsNotAnAtomSelection: Bool {
+        switch self {
+        case .compute, .measure, .use, .load, .align, .unalign, .compare,
+             .export, .spin, .reResolve,
+             .turn, .save, .pan, .zoom,
+             .count:
+            return true
+        case .show, .hide, .colour, .select, .label, .call, .lookAt,
+             .sharpen, .slice, .annotate:
+            return false
+        }
+    }
+
     public var canonical: String {
 
         switch self {
@@ -176,6 +219,21 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// "nothing matched", so `show the view` would draw nothing and report
     /// success.
     case view
+    /// **`save the session as yesterday` — THE WHOLE SESSION, AS A FILE.**
+    ///
+    /// Marc picked it off fable's E.7 list on 2026-11-27 as the biggest
+    /// single gap: *"right now closing GAWP loses the figure"*. He was
+    /// right — ⌘S was bound to Export Figure and nothing wrote the script
+    /// anywhere.
+    ///
+    /// A noun rather than a verb, for the same reason `the map` and `the
+    /// ramachandran` are nouns: §4's verb list is closed, `save` already
+    /// exists for `save the view as closed`, and the thing being saved is
+    /// the only part that is new. It is NOT an atom selection, and the
+    /// engine refuses it rather than returning an empty one — an empty
+    /// selection is indistinguishable from "nothing matched", which is
+    /// INTERFACE.md §0's PyMOL tell 7.
+    case session = "the session"
     /// **The figure's ground, as a noun.** `colour the background white`.
     ///
     /// This closes GRAMMAR.md's open item of 2026-11-24, which recorded the
@@ -212,6 +270,7 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .map: return "the map"
         case .ramachandran: return "the ramachandran"
         case .view: return "the view"
+        case .session: return "the session"
         case .background: return "the background"
         default: return rawValue
         }

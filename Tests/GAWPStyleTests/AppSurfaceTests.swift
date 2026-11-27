@@ -142,7 +142,14 @@ struct AppSurfaceTests {
         let opens = src.components(separatedBy: "NSOpenPanel(").count - 1
         let saves = src.components(separatedBy: "NSSavePanel(").count - 1
         #expect(opens <= 1, "\(opens) open panels; one is Open Structure…")
-        #expect(saves <= 1, "\(saves) save panels; one is Export Figure…")
+        // **TWO SAVE PANELS SINCE 2026-11-27**: Export Figure… and Save
+        // Session…, which is the one Marc named as the biggest gap in the
+        // app — ⌘S was bound to export and nothing wrote the script
+        // anywhere. Both choose a file and nothing else, which is what this
+        // guard is actually about; the cap is a proxy for "no panel is
+        // raised as a side effect of rendering or loading".
+        #expect(saves <= 2,
+                "\(saves) save panels; the two are Export Figure… and Save Session…")
     }
 
     /// The app must hold no behaviour of its own — the rule the models earned

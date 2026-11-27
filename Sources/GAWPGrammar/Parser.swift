@@ -324,12 +324,19 @@ struct Parser {
 
         if verb == .turn || verb == .save {
             if isWord("the") { _ = advanceWord() }
-            guard isWord("view") else {
-                throw GrammarError.expected("\"the view\"",
-                                            got: cur?.raw ?? "end")
+            // **`save` TAKES THE SESSION TOO, 2026-11-27.** `turn` does not:
+            // there is nothing to rotate about a session, and accepting the
+            // word there would make a sentence that parses and cannot mean
+            // anything. See `Entity.session`.
+            guard isWord("view") || (verb == .save && isWord("session")) else {
+                throw GrammarError.expected(
+                    verb == .save ? "\"the view\" or \"the session\""
+                                  : "\"the view\"",
+                    got: cur?.raw ?? "end")
             }
+            let entity: Entity = isWord("session") ? .session : .view
             _ = advanceWord()
-            st.object = .noun(NounPhrase(entity: .view, plural: false,
+            st.object = .noun(NounPhrase(entity: entity, plural: false,
                                          definite: true))
             if verb == .turn { st.modifiers.append(try consumeAngle()) }
             st.modifiers += try parseModifiers(verb: verb)

@@ -564,6 +564,10 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the session",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "it",
           "to" : "afterEntity"
         },
@@ -1175,6 +1179,10 @@
         },
         {
           "symbol" : "background",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the session",
           "to" : "afterEntity"
         },
         {
@@ -2598,7 +2606,8 @@
       "the view",
       "view",
       "the background",
-      "background"
+      "background",
+      "the session"
     ],
     "flags" : [
       "acidic",

@@ -56,6 +56,17 @@ public struct Tally: Sendable, Equatable {
     /// "1 chains" is the tell of a program that does not read its own
     /// output.
     public func sentence(noun: String? = nil) -> String {
+        let (value, criteria) = parts(noun: noun)
+        return criteria.isEmpty ? value : "\(value) (\(criteria))"
+    }
+
+    /// **THE ANSWER AND ITS CRITERIA, SEPARATELY**, because that is the
+    /// shape the app's answer line takes: a measurement shows its value
+    /// large and the criteria it was taken under beside it, and a count is
+    /// the same kind of thing. Splitting a formatted sentence back apart on
+    /// its bracket would be a second format read by a string search.
+    public func parts(noun: String? = nil) -> (value: String,
+                                               criteria: String) {
         let n = answer
         let head = "\(n) \(Self.name(noun ?? unit.rawValue, n))"
         var extras: [String] = []
@@ -74,15 +85,14 @@ public struct Tally: Sendable, Equatable {
         if unit != .atoms {
             extras.append("\(atoms) \(Self.name("atoms", atoms))")
         }
-        guard !extras.isEmpty else { return head }
-        // `in 2 chains` reads as part of the head, not as a list item.
+        guard !extras.isEmpty else { return (head, "") }
+        // `in 2 chains` reads as part of the VALUE, not as a criterion:
+        // "103 waters in 2 chains" is one fact about what was counted.
         if extras.first?.hasPrefix("in ") == true {
             let first = extras.removeFirst()
-            return extras.isEmpty
-                ? "\(head) \(first)"
-                : "\(head) \(first) (\(extras.joined(separator: ", ")))"
+            return ("\(head) \(first)", extras.joined(separator: ", "))
         }
-        return "\(head) (\(extras.joined(separator: ", ")))"
+        return (head, extras.joined(separator: ", "))
     }
 
     /// Singular when there is one of it. English plurals only where the

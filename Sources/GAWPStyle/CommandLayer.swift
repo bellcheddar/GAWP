@@ -1083,7 +1083,12 @@ public enum CommandLayer {
                                 + "not this one."),
                             chips: [Chip(source: .computed, detail: "count")])
             }
-            return Card(title: answer, body: .note(echo.lines[0]),
+            // **THE ANSWER IS THE BODY, NOT THE TITLE.** Every other card
+            // here is titled with a LABEL — "Applied", "Out of scope",
+            // "Not understood" — and the content is the body. A card
+            // titled "103 waters (103 atoms)" reads correctly on screen
+            // and breaks the one convention every reader of these has.
+            return Card(title: "Count", body: .note(answer),
                         chips: [Chip(source: .computed, detail: "count")])
         }
 

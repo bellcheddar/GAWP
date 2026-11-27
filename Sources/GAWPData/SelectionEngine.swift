@@ -392,6 +392,18 @@ public struct SelectionEngine {
                     + "y` and `save the view as <name>` move and name it; "
                     + "`look at <noun>` points it at something.")
 
+        case .session:
+            // **THE SESSION IS NOT A SET OF ATOMS**, and arriving here means
+            // a verb was pointed at the wrong noun — `show the session`,
+            // `colour the session red`. Said out loud for the same reason as
+            // `the view`: an empty selection reads as "nothing matched", and
+            // the sentence would report success having done nothing.
+            throw SelectionError.notAnAtomSelection(
+                "the session",
+                because: "it is everything you have done, which is the "
+                    + "script. `save the session as <name>` writes it to a "
+                    + "file; opening that file brings it back.")
+
         case .background:
             throw SelectionError.notAnAtomSelection(
                 "the background",

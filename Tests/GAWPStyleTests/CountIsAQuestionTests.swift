@@ -12,7 +12,7 @@ import Testing
 @Suite("a count answers and changes nothing")
 struct CountIsAQuestionTests {
 
-    @Test("the answer is the card's title and the script is untouched")
+    @Test("the answer is the card's body and the script is untouched")
     func theScriptIsUntouched() throws {
         var scene = JournalledScene()
         let before = scene.scene.effects.count
@@ -21,7 +21,15 @@ struct CountIsAQuestionTests {
             on: &scene,
             atomsIn: { _ in 103 },
             tallyOf: { _ in "103 waters (103 atoms)" })
-        #expect(card.title == "103 waters (103 atoms)", "got \(card.title)")
+        // **A LABEL FOR THE TITLE AND THE ANSWER FOR THE BODY**, which is
+        // the convention every other card here keeps: "Applied", "Out of
+        // scope", "Not understood".
+        #expect(card.title == "Count", "got \(card.title)")
+        guard case .note(let answer) = card.body else {
+            Issue.record("the card body was \(card.body)")
+            return
+        }
+        #expect(answer == "103 waters (103 atoms)", "got \(answer)")
         let wrote = scene.scene.effects.count - before
         #expect(wrote == 0, "a count wrote \(wrote) effect(s) into the script")
     }

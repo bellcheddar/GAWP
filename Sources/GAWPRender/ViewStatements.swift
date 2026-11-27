@@ -63,6 +63,13 @@ public enum ViewStatements {
     /// The name a `save the view as NAME` statement gives it.
     public static func savedName(of st: Statement) -> String? {
         guard st.verb == .save else { return nil }
+        // **NOT `save the session as yesterday`**, which is a file and not a
+        // camera. `save` took only `the view` until 2026-11-27, so this
+        // asked no question about the object — and with the session added it
+        // would have stored the camera under the session's name and the
+        // session would never have been written at all. A new noun under an
+        // existing verb silently reuses that verb's executor.
+        if case .noun(let n) = st.object, n.entity == .session { return nil }
         return st.modifiers.first(where: { $0.kind == .asName })?
             .operands.first
     }

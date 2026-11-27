@@ -305,6 +305,12 @@ enum Vocab {
         // Bare as well as articled, for the reason stated above.
         ("the view", .view), ("view", .view),
         ("the background", .background), ("background", .background),
+        // **`the session`, 2026-11-27.** `save the session as yesterday`.
+        // Articled only: a bare `session` is not a word anybody types as a
+        // noun phrase on its own, and `the view` is articled-and-bare only
+        // because `turn view 90 degrees` is how the camera gets typed in a
+        // hurry. See `Entity.session`.
+        ("the session", .session),
     ]
 
     static let entitySynonyms: [String: String] = [

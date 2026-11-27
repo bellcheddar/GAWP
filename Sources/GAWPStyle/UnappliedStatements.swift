@@ -128,17 +128,19 @@ extension UnappliedStatements {
             // **VERBS WHOSE OBJECT NAMES A KIND, NOT A SELECTION.** `compute
             // the solvent accessible surface` names what to compute and
             // `load 1ubq` names a file; resolving either here would print a
-            // reason for a question nobody asked. The app's own copy of this
-            // list is `explainEmptyResult`, and the two must agree — which
-            // is an argument for this function existing rather than a third
-            // copy being written later.
-            switch st.verb {
-            case .compute, .measure, .use, .load, .align, .unalign, .compare,
-                 .export, .spin, .reResolve:
-                continue
-            default: break
-            }
-            if st.verbPhrase != nil { continue }   // `call that X` names
+            // reason for a question nobody asked.
+            //
+            // This list used to be written out here, and its own comment
+            // warned that "the app's own copy is `explainEmptyResult`, and
+            // the two must agree — which is an argument for this function
+            // existing rather than a third copy being written later". A
+            // third copy WAS written later, and then the camera's four verbs
+            // were added to none of the three: four working statements, five
+            // false reports. It is `Verb.objectIsNotAnAtomSelection` now,
+            // and the switch there is exhaustive, so a verb added tomorrow
+            // cannot be forgotten — it will not compile until somebody
+            // decides which kind it is.
+            //
             // **A COUNT OF ZERO IS AN ANSWER, NOT A FAILURE.** `count the
             // disulfides` on a structure with none answers "0 cysteines in
             // disulphides", which is the correct answer and the whole point
@@ -154,6 +156,8 @@ extension UnappliedStatements {
                 }
                 continue
             }
+            if st.verb.objectIsNotAnAtomSelection { continue }
+            if st.verbPhrase != nil { continue }   // `call that X` names
             switch resolve(object) {
             // **THE SENTENCE READS AFTER THE TAG, not on its own.**
             // `lines` prefixes every notice with "not applied —", so a

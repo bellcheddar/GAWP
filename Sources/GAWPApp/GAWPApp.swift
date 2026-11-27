@@ -635,6 +635,19 @@ struct GAWPApp: App {
                     .keyboardShortcut("o")
             }
             CommandGroup(replacing: .saveItem) {
+                // **⌘S SAVES THE SESSION, 2026-11-27.** It was bound to
+                // Export Figure and nothing in the app wrote the script
+                // anywhere, so closing GAWP lost the figure — Marc's own
+                // words when he picked this off fable's E.7 list.
+                //
+                // Through `statementRequested`, like every other menu item:
+                // the click is a way of TYPING `save the session`, so it
+                // goes through the same `submit` the command bar uses and
+                // there is no second route into the app.
+                Button("Save Session…") {
+                    FileRequests.shared.statementRequested = "save the session"
+                }
+                .keyboardShortcut("s")
                 Button("Export Figure…") {
                     FileRequests.shared.exportRequested = true
                 }
@@ -2094,6 +2107,10 @@ struct ShellView: View {
     /// the result level outranking selection. `OverlayLine.clears(_:)` says
     /// what an act is; `submit` is where the app consults it.
     @State private var liveAnswer: OverlayLine.Answered?
+    /// The parts of the answer `tally(of:)` computed during this run, so the
+    /// answer line can show it without resolving the selection twice. See
+    /// `tally(of:)`.
+    @State private var lastTally: (value: String, criteria: String)?
 
     /// **WHERE THE CURRENT ACT STARTS IN `cards`.**
     ///
@@ -4241,6 +4258,17 @@ struct ShellView: View {
         // with a live camera, and the sentence exists because a DRAG in
         // this viewport writes it.
         .turn, .save,
+        // **AND THE OTHER TWO, which were missed on 2026-11-26 and said
+        // exactly that about themselves for two releases.** Measured in the
+        // app on 2026-11-27: `pan the view to 1 2 3` panned the camera and
+        // reported "`pan` is not applied in the viewport — it runs in a
+        // script"; `zoom the view to 48 angstroms` did the same. Four verbs
+        // were added to the language that day and two of them to this list.
+        .pan, .zoom,
+        // `count` ANSWERS in the viewport — that is where the question gets
+        // asked. It said "`count` is not applied in the viewport" while
+        // printing the answer beside it, on its first end-to-end run.
+        .count,
     ]
 
     /// SAYS WHEN A STATEMENT PARSED AND CHANGED NOTHING.
@@ -4701,12 +4729,9 @@ struct ShellView: View {
         // Verbs whose object is a KIND rather than a selection: `compute the
         // solvent accessible surface` names what to compute, and resolving
         // it as a selection would report a meaningless number beside it.
-        switch st.verb {
-        case .compute, .measure, .use, .load, .align, .unalign, .compare,
-             .export, .spin, .reResolve:
-            return nil
-        default: break
-        }
+        // One list, shared with the two reporters — see
+        // `Verb.objectIsNotAnAtomSelection`.
+        if st.verb.objectIsNotAnAtomSelection { return nil }
         guard let sel = try? SelectionEngine(structure: s).resolve(object) else {
             return nil
         }
@@ -4728,8 +4753,94 @@ struct ShellView: View {
             .canonical.replacingOccurrences(of: "by ", with: "")
         guard let sel = try? engine.resolve(object) else { return nil }
         let entity = object.nounPhrase?.entity ?? .atoms
-        return s.tally(sel, as: Tally.unit(for: entity))
-            .sentence(noun: Tally.noun(for: entity))
+        let t = s.tally(sel, as: Tally.unit(for: entity))
+        // **THE CARD IS THE RECORD; THE LINE IS THE SURFACE.** Kept from
+        // the one resolve rather than resolved a second time for the line,
+        // and kept as the two PARTS rather than split back out of the
+        // formatted sentence. See `note(_:)`, which says the same thing.
+        lastTally = t.parts(noun: Tally.noun(for: entity))
+        return t.sentence(noun: Tally.noun(for: entity))
+    }
+
+
+
+    /// **THE SESSION IS THE SCRIPT, WRITTEN TO A FILE THE USER PICKS.**
+    ///
+    /// Marc picked this off fable's E.7 list on 2026-11-27 as the biggest
+    /// single gap: *"right now closing GAWP loses the figure"*. ⌘S was
+    /// bound to Export Figure and nothing in the app wrote the script
+    /// anywhere, so a morning's work left the building as a PNG or not at
+    /// all.
+    ///
+    /// **THERE IS NOTHING TO SERIALISE BEYOND THE SCRIPT**, and that is not
+    /// a shortcut — it is the one claim §1 has been making since Phase 1.
+    /// Every visible state change writes a statement, so the statements ARE
+    /// the session: the structure it loaded, the styles, the colours, the
+    /// selections, the camera. A session format carrying anything else
+    /// would be a second, hidden record of the same state, and the first
+    /// time the two disagreed the figure would not be reproducible from
+    /// either.
+    ///
+    /// So the file is a `.gawp` script, which the app and `gawp-cli` both
+    /// already read, and reopening a session is opening a script. No new
+    /// format, no migration, and a session a colleague can read in a text
+    /// editor.
+    ///
+    /// **THROUGH A SAVE PANEL, because a sandboxed app has no writable
+    /// place of its own.** The entitlement covers what the user points at
+    /// and nothing else. A session written into the container's caches
+    /// would be invisible to them and deleted by the system when space ran
+    /// short, which is the worst of the three places this could go.
+    ///
+    /// A `load "<path>"` line is called out when it is there: the session
+    /// will reopen and GAWP will not be allowed to read that file again
+    /// without being pointed at it, because security scope does not
+    /// survive a relaunch. An accession does not have the problem — `load
+    /// 1ubq` comes back from the cache or the network.
+    private func saveSession(named: String?) {
+        let lines = scene.scene.script
+        guard !lines.isEmpty else {
+            problem("There is nothing to save yet: the session has no "
+                 + "statements in it.", head: "Nothing to save")
+            return
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "gawp")
+                                     ?? .plainText]
+        panel.nameFieldStringValue =
+            (named ?? structureName?.lowercased() ?? "session") + ".gawp"
+        panel.message = "\(lines.count) statement(s) — the script is the "
+            + "session, and opening this file brings it back."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        // **THE SCRIPT'S OWN TEXT, through `Script.parse`.** §11's format
+        // has comments, continuation lines and frozen `->` bindings, and
+        // the app joining lines with newlines would be a second writer of
+        // a format `Script.text` already owns — which is how two readers
+        // of the same file come to disagree about it.
+        let text = lines.joined(separator: "\n")
+        let canonical = (try? Script.parse(text))?.text ?? text
+        do {
+            try (canonical + "\n").write(to: url, atomically: true,
+                                          encoding: .utf8)
+        } catch {
+            problem("The session could not be written to "
+                 + "\(url.lastPathComponent): \(error.localizedDescription)",
+                    head: "Not saved")
+            return
+        }
+        var said = "Saved \(lines.count) statement(s) to "
+            + "\(url.lastPathComponent). Open it to bring this session back."
+        // The one thing that will not come back on its own.
+        let picked = lines.filter {
+            $0.hasPrefix("load \"") || $0.contains(" load \"")
+        }
+        if !picked.isEmpty {
+            said += " It loads \(picked.count) file(s) by path; reopening "
+                + "will ask you to point GAWP at them again, because macOS "
+                + "does not let a sandboxed app keep that permission across "
+                + "a relaunch."
+        }
+        note(said)
     }
 
     private func compile() {
@@ -4890,20 +5001,17 @@ struct ShellView: View {
         // Verbs whose object names a KIND rather than a selection answer for
         // themselves elsewhere; resolving those here would print a reason
         // for a question nobody asked.
-        switch st.verb {
-        case .compute, .measure, .use, .load, .align, .unalign, .compare,
-             .export, .spin, .reResolve:
-            return
-        // **A COUNT OF ZERO IS AN ANSWER.** `count the disulfides` on a
-        // structure with none answers "0", which is both correct and the
-        // reason somebody asked. Telling them it "changed nothing" — and
-        // then asking the model what they meant — would be true of every
-        // count ever typed. `UnappliedStatements.forEmptyResolution` makes
-        // the same exception, and the two lists must agree.
-        case .count:
-            return
-        default: break
-        }
+        // **THE SAME LIST THE CLI USES**, which is now one list:
+        // `Verb.objectIsNotAnAtomSelection`. It was written out here and in
+        // `UnappliedStatements` and in `atomsAffected`, and the camera's
+        // four verbs were added to none of the three — so `turn the view 90
+        // degrees about y` turned the camera and then reported that it
+        // "changed nothing: 'the view' is not an atom selection".
+        //
+        // A count of zero is an answer and is in that list for the same
+        // reason: `count the disulfides` on a structure with none answers
+        // "0", which is correct and is why somebody asked.
+        if st.verb.objectIsNotAnAtomSelection { return }
         // TWO WAYS TO FAIL, and the engine uses both. A vague term THROWS
         // (`'the catalytic triad' is a vague term …`); an unknown literal
         // RESOLVES TO NOTHING and returns an empty selection. Catching only
@@ -5178,12 +5286,37 @@ struct ShellView: View {
                 }
             }
         }
+        // **`save the session` IS AN ACT ON THE OUTSIDE WORLD, NOT A LINE
+        // OF THE FIGURE.** It is intercepted here, before the run that
+        // would write it into the script.
+        //
+        // Writing it in would be a loop: the saved file would open, reach
+        // its own `save the session`, and raise a save panel at the person
+        // who had just opened it. The session's own filename is not part of
+        // the figure either — `export`'s is, because a figure names where
+        // it is published, and a session is the workbench and not the work.
+        if echo.lines.count == 1,
+           let st = try? Canon.parse(echo.lines[0]), st.verb == .save,
+           case .noun(let n)? = st.object, n.entity == .session {
+            saveSession(named: st.modifiers
+                .first { $0.kind == .asName }?.operands.first)
+            return
+        }
         guard let card = try? CommandLayer.run(
             echo, on: &scene, atomsIn: { atomsAffected(by: $0) },
             tallyOf: { tally(of: $0) }) else { return }
         // SAID FOR EVERY LINE THAT RAN, per criterion 1.4.
         for line in echo.lines { explainEmptyResult(line) }
         cards.append(card)
+        // **AND A COUNT'S ANSWER GOES ON THE LINE THE USER READS.** The
+        // card is the record, which is what `--script` compares across the
+        // two binaries; the answer line is the surface. Both, because the
+        // defect this project keeps repairing is the two having silently
+        // become different things.
+        if let t = lastTally {
+            lastTally = nil
+            liveAnswer = .init(value: t.value, criteria: t.criteria)
+        }
         // AFTER THE CARD, so the explanation is the newest problem of this
         // act rather than the utterance. See the note at the top of `run`.
         if case .notUnderstood(let text) = echo.problem,
