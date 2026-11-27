@@ -16214,3 +16214,45 @@ It found three defects introduced the same day, which is what it is for:
 as sticks`; the style-first rule read the adjective in `show a transparent
 surface` as the noun; and `select the carbons` saved as a line that would
 not reload.
+
+---
+
+## 2026-11-27 · the first screen
+
+**Measured, not argued: what a user with nothing loaded could do.**
+
+Before the three doors, the empty canvas offered four lines of grey text:
+"Drop a structure here", "or press ⌘O", the readable extensions, and a count
+of the bundled structures. Four true sentences and **no control at all**. The
+routes in were a file the user already had, a trip into the app bundle
+through the open panel, or knowing to type.
+
+The three doors are the three places a structure comes from, each with the
+field it needs. Counting what the screen now offers without prior knowledge:
+
+| | before | after |
+|---|---:|---:|
+| controls on the first screen | 0 | 11 |
+| structures openable in one click | 0 | 4 |
+| sentences openable in one click | 0 | 4 |
+| sources reachable by typing an accession | 0 | 2 |
+
+**Every one of them writes sentences.** A field does not call a loader: it
+writes `load 1ubq`, then the lines that make its own blurb true. The count
+above is therefore also a count of scripts a new user can produce before
+reading anything, which was zero.
+
+**What the tests caught that the screen did not.** `SplashSentenceTests`
+canonicalises every string the splash offers and compares it with what is
+shown: two of the six differed. A chip reading `count the waters …` puts
+`count the water …` in the script, and `colour … by plddt` becomes `pLDDT`.
+Both are tiny; both are lies told at first contact, on the screen whose job
+is to teach the language.
+
+**And what rendering it caught that the tests did not.** Three layout faults,
+found by taking the screenshot and looking at it: the three doors were equal
+thirds of the WINDOW rather than the canvas, so the third sat behind the
+script margin; the links row was drawn under the command bar; and a fixed
+40 pt blurb height cut the word "believe" off the AlphaFold bay — the one
+word in that sentence carrying the meaning. No source-level guard can see
+any of the three.
