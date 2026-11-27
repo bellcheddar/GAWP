@@ -243,15 +243,38 @@ enum InteractionTest {
     /// Both versions of this file before 2026-11-26 did exactly that, which
     /// is why the drag check had never returned anything but INCONCLUSIVE.
     static func run(window: NSWindow, camera: @escaping () -> Camera,
-                    atomAt: @escaping (Int, Int) -> Bool = { _, _ in false }) {
+                    atomAt: @escaping (Int, Int) -> Bool = { _, _ in false },
+                    residueAt: @escaping (Int, Int) -> Int? = { _, _ in nil }) {
         Task { @MainActor in
             InteractionTest.atomAt = atomAt
+            InteractionTest.residueAt = residueAt
             await runChecks(window: window, camera: camera)
         }
     }
 
     /// Whether the frame on screen has an atom at a drawable pixel.
     @MainActor static var atomAt: (Int, Int) -> Bool = { _, _ in false }
+
+    /// **WHICH RESIDUE A PIXEL BELONGS TO**, for the check that ⌘-click adds
+    /// a residue rather than replacing one.
+    ///
+    /// `atomAt` is not enough: two points 30 pt apart on a zoomed-out figure
+    /// are often the SAME residue, and ⌘-clicking a residue that is already
+    /// open closes it — correctly. So the check reported "⌘-click left 0
+    /// residues open" when the app had done exactly the right thing twice.
+    /// The second point has to be a different residue, and only the app can
+    /// say which residue a pixel is.
+    @MainActor static var residueAt: (Int, Int) -> Int? = { _, _ in nil }
+
+    /// **ATOM → RESIDUE, as a value the app refreshes.**
+    ///
+    /// `residueAt` needs the structure, and a closure built once at launch
+    /// captures a SwiftUI view's `structure` as it was then: before the file
+    /// had loaded, which made it answer nil for the whole run while
+    /// `atomAt` — which captures only the engine, a reference — kept
+    /// working. The second stale-capture defect in this harness in one
+    /// afternoon, and the same shape as `liveScript`.
+    @MainActor static var residueOfAtom: [Int32] = []
 
     /// Sleeps, which yields to the application's event loop. The whole
     /// harness depends on this being a suspension and not a spin.
@@ -327,6 +350,7 @@ enum InteractionTest {
         results.append(await theTwoEntryBoxesAreDistinct(window: window))
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
+        results.append(await clickOpensAndClosesAResidue(window: window))
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
         }
@@ -396,6 +420,21 @@ extension InteractionTest {
     @MainActor static var sequenceShown: ClosedRange<Int> = 0...0
     /// Every statement the app has run, in order, appended by `submit`.
     @MainActor static var statements: [String] = []
+
+    /// **THE SCRIPT AS IT STANDS**, which `statements` cannot answer.
+    ///
+    /// `statements` is an append-only log of what RAN. A residue closing is
+    /// a line being removed from the script, and a removal runs nothing — so
+    /// the log is the wrong instrument for "is it still open?".
+    ///
+    /// **A VALUE REFRESHED BY THE APP, NOT A CLOSURE OVER THE VIEW.** The
+    /// first version was `(() -> [String])?`, set once from inside the
+    /// canvas — and a SwiftUI view's `sceneState` is a value, captured by
+    /// the closure at the moment it was made. It reported the script as
+    /// empty for the whole run, which made two assertions pass for the
+    /// wrong reason and the third report a defect that was in the
+    /// instrument. The app assigns this wherever the script changes.
+    @MainActor static var liveScript: [String] = []
 }
 
 extension InteractionTest {
@@ -826,6 +865,234 @@ extension InteractionTest {
             waited += step
         }
         return read()
+    }
+
+    /// **A CLICK OPENS A RESIDUE, A SECOND CLICK CLOSES IT, ⌘ ADDS.**
+    ///
+    /// Marc, 2026-11-27: *"When I click on a residue of a cartoon or
+    /// surface, I want the full residue structure to appear, showing all
+    /// atoms; it should disappear on a second click to deselect it, and
+    /// Command-click should allow selection and display of multiple
+    /// residues"*.
+    ///
+    /// Measured on the SCRIPT, which is where the answer lives: §1 makes the
+    /// script the state, so "the residue's atoms appeared" is exactly "a
+    /// `show … as sticks` line is in the script", and "it disappeared" is
+    /// that line being gone. Checking pixels would measure the renderer
+    /// twice and the behaviour not at all.
+    static func clickOpensAndClosesAResidue(window: NSWindow) async
+        -> Result {
+        let name = "a click opens a residue and a second click closes it"
+        guard let metal = metalFrame(in: window) else {
+            return Result(name: name, passed: false,
+                          note: "no viewport to click in")
+        }
+        let height = window.contentView?.bounds.height ?? 0
+        // **PUT A FIGURE BACK FIRST.** The lasso check that runs before this
+        // one ends by hiding the molecule — "the same loop over a hidden
+        // molecule selected nothing" is its last assertion — so by the time
+        // this check starts there is nothing on screen to click. The first
+        // version reported INCONCLUSIVE and said "the figure reports no atom
+        // pixels at all", which was true and was about the harness.
+        //
+        // Asked for through `statementRequested`, the channel a menu item
+        // uses, so the figure comes back the way a user would bring it back
+        // and the request lands in the script like any other.
+        FileRequests.shared.statementRequested = "show atoms as spheres"
+        await settle(0.8)
+        func opened() -> [String] {
+            statements.filter {
+                $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
+            }
+        }
+        // **AIM AT SOMETHING THE FIGURE COVERS**, the same way the hover
+        // check does and for the same reason: a click on the background is a
+        // deselect, and would pass this check by doing nothing.
+        let scale = window.backingScaleFactor
+        // **SEARCH FROM THE FIGURE, NOT FROM THE MIDDLE OF THE WINDOW.**
+        //
+        // By the time this check runs, the zoom checks have left the figure
+        // small and the lasso has moved it: the first version searched 240
+        // points around the viewport's centre and reported INCONCLUSIVE,
+        // because the molecule was not there. `figureCentre` is the
+        // picture's own answer to "where is it", in drawable pixels.
+        let centre: CGPoint = {
+            guard let c = figureCentre(), c.count > 0 else {
+                return CGPoint(x: metal.midX, y: metal.midY)
+            }
+            return CGPoint(x: metal.minX + CGFloat(c.x) / scale,
+                           y: metal.minY + CGFloat(c.y) / scale)
+        }()
+        var target: CGPoint?
+        search: for radius in stride(from: 0.0, through: 240.0, by: 12.0) {
+            for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
+                let a = degrees * Double.pi / 180
+                let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
+                                y: centre.y + CGFloat(sin(a)) * radius)
+                if atomAt(Int((p.x - metal.minX) * scale),
+                          Int((p.y - metal.minY) * scale)) {
+                    target = p
+                    break search
+                }
+                if radius == 0 { break }
+            }
+        }
+        guard let first = target else {
+            // **SAY WHERE IT LOOKED AND WHAT WAS THERE**, or this reports a
+            // fact about the harness as though it were one about the app.
+            let c = figureCentre()
+            let where_ = c.map {
+                "the figure has \($0.count) atom pixels centred on "
+                + "(\(Int($0.x)), \(Int($0.y))) in drawable pixels"
+            } ?? "the figure reports no atom pixels at all"
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: searched 240 pt around "
+                              + "(\(Int(centre.x)), \(Int(centre.y))) in the "
+                              + "viewport and found no atom to click on. "
+                              + where_)
+        }
+        var faults: [String] = []
+        let firstResidue = residueAt(Int((first.x - metal.minX) * scale),
+                                     Int((first.y - metal.minY) * scale))
+
+        // One click: the residue opens.
+        let before = opened().count
+        await clickOnce(at: CGPoint(x: first.x, y: height - first.y),
+                        in: window)
+        let afterOne = opened()
+        if afterOne.count != before + 1 {
+            faults.append("one click on the figure wrote "
+                + "\(afterOne.count - before) `show … as sticks` line(s), "
+                + "so the residue's atoms did not appear")
+        }
+
+        // **THE SAME RESIDUE AGAIN, NOT THE SAME PIXEL.**
+        //
+        // Opening a residue applies a statement, and applying one reframes
+        // the camera when the script names no camera statement — which it
+        // does not here. So the molecule moves, and the pixel that was
+        // residue 65 is residue 67 a moment later: measured, and the first
+        // version of this check read it as "a second click left the residue
+        // open" when the app had opened one residue and then another,
+        // correctly, twice.
+        //
+        // A user clicks the sticks they can see, so the check finds the
+        // residue it just opened and clicks THAT.
+        var again = CGPoint(x: first.x, y: height - first.y)
+        if let r = firstResidue, let p = pixel(of: r, in: metal,
+                                              scale: scale) {
+            again = CGPoint(x: p.x, y: height - p.y)
+        }
+        await clickOnce(at: again, in: window)
+        if liveScript.contains(where: {
+            $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
+        }) {
+            faults.append("a second click left the residue open: the script "
+                + "still shows it as sticks")
+        }
+
+        // ⌘-click twice on two different places: both open.
+        var second: CGPoint?
+        // **FROM 6 POINTS, NOT 36.** The figure is small by the time this
+        // check runs — the zoom checks leave 1UBQ about 75 pt across — so a
+        // search starting 36 pt out begins at its edge and 240 pt is off the
+        // molecule entirely. A neighbouring residue is a few points away.
+        search2: for radius in stride(from: 6.0, through: 200.0, by: 6.0) {
+            for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
+                let a = degrees * Double.pi / 180
+                let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
+                                y: centre.y + CGFloat(sin(a)) * radius)
+                let px = Int((p.x - metal.minX) * scale)
+                let py = Int((p.y - metal.minY) * scale)
+                // **A DIFFERENT RESIDUE, not merely a different pixel.**
+                guard let r = residueAt(px, py), r != firstResidue else {
+                    continue
+                }
+                second = p
+                break search2
+            }
+        }
+        if let second {
+            await clickOnce(at: CGPoint(x: first.x, y: height - first.y),
+                            in: window)
+            await clickOnce(at: CGPoint(x: second.x, y: height - second.y),
+                            in: window, flags: [.command])
+            let open = liveScript.filter {
+                $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
+            }
+            if open.count < 2 {
+                faults.append("⌘-click left \(open.count) residue(s) open, "
+                    + "so it replaced the first instead of adding to it")
+            }
+        } else {
+            // Say what it found, or this is a fact about the harness
+            // reported as one about the app.
+            var sampled = 0, resolved = 0
+            var others = Set<Int>()
+            for radius in stride(from: 6.0, through: 200.0, by: 6.0) {
+                for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
+                    let a = degrees * Double.pi / 180
+                    let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
+                                    y: centre.y + CGFloat(sin(a)) * radius)
+                    sampled += 1
+                    if let r = residueAt(Int((p.x - metal.minX) * scale),
+                                         Int((p.y - metal.minY) * scale)) {
+                        resolved += 1
+                        others.insert(r)
+                    }
+                }
+            }
+            let live = liveScript.joined(separator: " | ")
+            faults.append("INCONCLUSIVE for ⌘-click: of \(sampled) points "
+                + "around (\(Int(centre.x)), \(Int(centre.y))), \(resolved) "
+                + "resolved to a residue and they were "
+                + "\(others.count) distinct one(s); the first click was on "
+                + "\(firstResidue.map(String.init) ?? "nothing"). "
+                + "The script says: \(live)")
+        }
+
+        let live = liveScript.filter { $0.hasPrefix("show residue ") }
+        return Result(
+            name: name, passed: faults.isEmpty,
+            note: faults.isEmpty
+                ? "one click opened it, a second closed it, and ⌘-click "
+                  + "opened \(live.count) at once"
+                : faults.joined(separator: "; "))
+    }
+
+    /// **WHERE A GIVEN RESIDUE IS ON SCREEN NOW.**
+    ///
+    /// Searched rather than projected: the app's own pixel→residue map is
+    /// the authority, and projecting the residue's centre with the camera
+    /// would be a second answer that can disagree with the picture.
+    static func pixel(of residue: Int, in metal: CGRect,
+                      scale: CGFloat) -> CGPoint? {
+        guard let c = figureCentre(), c.count > 0 else { return nil }
+        let centre = CGPoint(x: metal.minX + CGFloat(c.x) / scale,
+                             y: metal.minY + CGFloat(c.y) / scale)
+        for radius in stride(from: 0.0, through: 240.0, by: 4.0) {
+            for degrees in stride(from: 0.0, to: 360.0, by: 10.0) {
+                let a = degrees * Double.pi / 180
+                let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
+                                y: centre.y + CGFloat(sin(a)) * radius)
+                if residueAt(Int((p.x - metal.minX) * scale),
+                             Int((p.y - metal.minY) * scale)) == residue {
+                    return p
+                }
+                if radius == 0 { break }
+            }
+        }
+        return nil
+    }
+
+    /// One click, posted and allowed to land.
+    static func clickOnce(at p: CGPoint, in window: NSWindow,
+                          flags: NSEvent.ModifierFlags = []) async {
+        post(.leftMouseDown, at: p, in: window, flags: flags)
+        await settle(0.05)
+        post(.leftMouseUp, at: p, in: window, flags: flags)
+        // The click writes a statement, which re-applies the scene.
+        await settle(0.5)
     }
 
     /// **THE REAL POINTER, because hover is not an event you can post.**

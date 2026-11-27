@@ -232,6 +232,38 @@ public struct Camera: Sendable, Equatable {
         orientation = simd_normalize(pitch * yaw * orientation)
     }
 
+    /// **THE RAY THROUGH A PIXEL, for picking what no ID buffer can name.**
+    ///
+    /// Added 2026-11-27. The ID buffer answers for atoms and for the cartoon
+    /// (the ribbon writes the residue's first atom), and it CANNOT answer for
+    /// a surface: `SurfaceRaymarch` writes `bondSentinel` there, "drawn, but
+    /// not a selectable atom", and its own comment says resolving to the
+    /// nearest atom "would be better still and is not what this fixes".
+    ///
+    /// Marc asked for exactly that on 2026-11-27: *"When I click on a residue
+    /// of a cartoon or surface, I want the full residue structure to
+    /// appear"*. A surface click needs a ray and the nearest atom along it.
+    ///
+    /// `x` and `y` are in DRAWABLE PIXELS with y running down, which is the
+    /// space `pickLive` takes and the space the view hands a click in — the
+    /// one convention in this codebase that has caused real defects when
+    /// mixed up, so it is stated rather than inferred.
+    public func ray(throughPixel x: Int, _ y: Int,
+                    width: Int, height: Int)
+        -> (origin: SIMD3<Float>, direction: SIMD3<Float>) {
+        let w = Float(max(width, 1)), h = Float(max(height, 1))
+        // Pixel CENTRES, so a click on the first pixel is not on the edge of
+        // the frustum.
+        let ndcX = (2 * (Float(x) + 0.5) / w) - 1
+        let ndcY = 1 - (2 * (Float(y) + 0.5) / h)
+        let tanHalf = tan(fieldOfView * .pi / 360)
+        let aspect = w / h
+        let dir = simd_normalize(forward
+                                 + right * (ndcX * tanHalf * aspect)
+                                 + up * (ndcY * tanHalf))
+        return (eye, dir)
+    }
+
     /// Pans in the camera plane. The distance scaling keeps a drag moving the
     /// molecule the same number of pixels whatever the zoom level.
     public mutating func pan(dx: Float, dy: Float) {

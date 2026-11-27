@@ -70,6 +70,14 @@ public struct SceneGPUState {
     /// The signed distance field, when surfaces are drawn by RAYMARCH rather
     /// than meshed. §3: "'Regenerates during drag' is only achievable by never
     /// building a display mesh."
+    /// **THE ATOMS A SURFACE WAS BUILT OVER**, for picking one.
+    ///
+    /// A surface figure hides the atoms it is made of — the surface replaces
+    /// the impostors — so the visibility mask says they are not drawn, and a
+    /// click on a surface restricted to "what is visible" would find
+    /// nothing. These are the atoms the surface IS, which is what a click on
+    /// it means. See `RayPick` and `handleViewportClick`.
+    public var surfacedAtoms: [Int] = []
     public var surfaceField: SparseSDF?
     /// The palette index the surface is drawn in.
     public var surfacePaletteIndex: UInt8 = 0
@@ -1586,6 +1594,12 @@ public enum SceneRenderer {
             hi = simd_max(hi, SIMD3(v.x, v.y, v.z))
             state.visiblePoints.append(SIMD4(v.x, v.y, v.z, v.radius))
         }
+        // **AND THE SET REACHES THE STATE**, so a click on a surface can
+        // resolve to the atom beneath it. It was local to this function and
+        // used for framing alone, which is why clicking a surface picked
+        // nothing: the one piece of information needed to answer the click
+        // was computed, used once and dropped.
+        state.surfacedAtoms = surfacedAtoms
         // The surface reaches a probe radius past the atoms under it.
         if !surfacedAtoms.isEmpty {
             let probe = SurfaceBuilder.Parameters().probeRadius

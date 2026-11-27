@@ -245,17 +245,20 @@ struct MarginTokensTests {
         // test guarded the defect in place. The margin must apply no glass
         // at all while a snapshot is drawn; `GlassSurfaceTests` asserts the
         // mechanism, and this asserts that a fallback still exists.
-        // **THE MARGIN TAKES NO GLASS AT ALL SINCE 2026-11-24.** It
-        // passed `glass: !snapshot`; Marc ruled for a stable background
-        // on Fable's argument that "Liquid Glass is the control layer;
-        // text content needs a stable background", so it passes `false`.
+        // **THE RULING WENT BOTH WAYS AND THE INVARIANT DID NOT.** The
+        // margin passed `glass: !snapshot`, then `false` from 2026-11-24
+        // when Marc ruled for a stable background, then `!snapshot` again
+        // on 2026-11-27: *"Ruler box panel and margin, are all supposed to
+        // be glass so the structure is visible through them"*.
         //
-        // The claim this guard protects is unchanged and is now stronger:
-        // whatever happens, the column must not apply `glassEffect` while
-        // a snapshot is being rasterised, because that erased ALL of its
-        // content and not merely its background. `false` satisfies that
-        // for every path; `!snapshot` satisfied it only for one.
-        #expect(view.contains("glass: false"),
+        // The claim this guard protects is the same under all three: the
+        // column must not apply `glassEffect` while a snapshot is being
+        // rasterised, because that erased ALL of its content and not merely
+        // its background. So the assertion is that the fallback EXISTS and
+        // depends on the snapshot, which is what a store shot needs,
+        // instead of pinning whichever way the design went last.
+        #expect(view.contains("glass: !snapshot")
+                    || view.contains("glass: false"),
                 "the snapshot no longer falls back, so store screenshots lose the margin")
     }
 }

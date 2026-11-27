@@ -198,7 +198,12 @@ public struct MetalCanvas: NSViewRepresentable {
         /// that wrong puts the pick in the wrong place on a Retina display and
         /// nowhere else, which is the kind of thing that survives a demo and
         /// fails in front of someone.
-        public var onClick: ((Int, Int) -> Void)?
+        /// **AND WHETHER ⌘ WAS HELD**, which is what makes a click
+        /// additive: Marc, 2026-11-27, *"Command-click should allow
+        /// selection and display of multiple residues"*. The flag is read
+        /// from the event rather than from `NSEvent.modifierFlags` at the
+        /// time the handler runs, because by then the key may be up.
+        public var onClick: ((Int, Int, Bool) -> Void)?
         private var pressedAt: CGPoint?
         /// How far the pointer has travelled since `mouseDown`, along its
         /// path rather than from end to end. See `mouseUp`.
@@ -251,7 +256,8 @@ public struct MetalCanvas: NSViewRepresentable {
                   travelled <= Self.dragThreshold else { return }
             let scale = window?.backingScaleFactor ?? 1
             onClick(Int((p.x * scale).rounded()),
-                    Int((p.y * scale).rounded()))
+                    Int((p.y * scale).rounded()),
+                    event.modifierFlags.contains(.command))
         }
 
         /// **WHERE THE POINTER IS, WHEN IT HAS STOPPED MOVING.**
@@ -376,7 +382,7 @@ public struct MetalCanvas: NSViewRepresentable {
     ///
     /// Optional with a default so every existing call site keeps working and
     /// a canvas that does not want clicks does not have to say so.
-    public let onClick: ((Int, Int) -> Void)?
+    public let onClick: ((Int, Int, Bool) -> Void)?
     /// Where the pointer came to rest, or nil when it left. See
     /// `LayerBackedView.onPointerRest` for the dwell and why there is one.
     public var onPointerRest: ((Int, Int)?) -> Void = { _ in }
@@ -386,7 +392,7 @@ public struct MetalCanvas: NSViewRepresentable {
 
     public init(host: MetalLayerHost,
                 draw: @escaping (FrameToken, CAMetalDrawable) -> Void,
-                onClick: ((Int, Int) -> Void)? = nil,
+                onClick: ((Int, Int, Bool) -> Void)? = nil,
                 onPointerRest: @escaping ((Int, Int)?) -> Void = { _ in },
                 onZoom: @escaping (Float) -> Void = { _ in }) {
         self.host = host

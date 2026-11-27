@@ -280,17 +280,34 @@ struct MarginView: View {
         // three-line script vanished the same way, so it was never the
         // data. `Text` renders elsewhere in the same image (the context
         // bar's menu labels), so it is this wrapper.
-        // **A STABLE BACKGROUND, NOT GLASS.** Marc ruled on this on
-        // 2026-11-24, with Fable: "Liquid Glass is the control layer; text
-        // content needs a stable background. Sentences set over a
-        // saturated, rotating 3D scene have unpredictable contrast", which
-        // defeats the contrast goal this column exists to serve.
+        // **GLASS, REVERSING THE RULING OF 2026-11-24.**
         //
-        // Glass stays where it is a control: the command capsule. The
-        // `glass:` parameter is kept, and kept false, because the snapshot
-        // path depended on it and because reversing this is a one-word
-        // change if Marc wants the glass back.
-        .modifier(MarginSurface(theme: theme, glass: false))
+        // That ruling was Marc's, with Fable: *"Liquid Glass is the control
+        // layer; text content needs a stable background. Sentences set over
+        // a saturated, rotating 3D scene have unpredictable contrast"*. The
+        // comment it replaced ended "reversing this is a one-word change if
+        // Marc wants the glass back", and on 2026-11-27 he does: *"Ruler box
+        // panel and margin, are all supposed to be glass so the structure is
+        // visible through them, it currently is not"*.
+        //
+        // **THE CONTRAST CONCERN WAS REAL AND IS NOT ANSWERED BY THIS.** A
+        // sentence set over a saturated figure is harder to read than one on
+        // a flat ground, and `.glassEffect(.regular)` samples and blurs
+        // what is behind rather than guaranteeing a contrast ratio. What
+        // makes it acceptable is that it is the SYSTEM's material: it
+        // adapts its own tint to what it covers, which a flat
+        // `theme.glass` fill cannot, and the alternative Marc rejected is
+        // the one he has now seen in use for three days.
+        //
+        // If it reads badly over a dense surface, the next step is a scrim
+        // behind the text and not a return to an opaque column: the
+        // instruction is that the structure is visible through it.
+        //
+        // **STILL NO `glassEffect` IN A SNAPSHOT.** `ImageRenderer` loses
+        // everything inside one: under `--storeshot` the column's content
+        // vanished while its background drew, which is why the parameter
+        // exists at all.
+        .modifier(MarginSurface(theme: theme, glass: !snapshot))
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(swiftUIColour(theme.border))

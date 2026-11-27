@@ -65,18 +65,31 @@ struct GlassSurfaceTests {
         let view = try Self.code("Sources/GAWPApp/MarginView.swift")
         #expect(!view.contains("snapshot ? .clear"),
                 "the margin is back to `.clear` glass in snapshots, which loses its own text")
-        // **THE MARGIN TAKES NO GLASS AT ALL SINCE 2026-11-24.** It
-        // passed `glass: !snapshot`; Marc ruled for a stable background
-        // on Fable's argument that "Liquid Glass is the control layer;
-        // text content needs a stable background", so it passes `false`.
+        // **THE RULING REVERSED ON 2026-11-27, AND THE INVARIANT DID
+        // NOT.**
         //
-        // The claim this guard protects is unchanged and is now stronger:
-        // whatever happens, the column must not apply `glassEffect` while
-        // a snapshot is being rasterised, because that erased ALL of its
-        // content and not merely its background. `false` satisfies that
-        // for every path; `!snapshot` satisfied it only for one.
-        #expect(view.contains("glass: false"),
-                "the margin no longer chooses between glass and a flat fill by whether it is being rasterised")
+        // The margin passed `glass: !snapshot`, then `false` from
+        // 2026-11-24 when Marc ruled for a stable background on Fable's
+        // argument that "Liquid Glass is the control layer; text content
+        // needs a stable background". On 2026-11-27 he reversed it: *"Ruler
+        // box panel and margin, are all supposed to be glass so the
+        // structure is visible through them, it currently is not"*.
+        //
+        // **THE CLAIM THIS GUARD PROTECTS IS UNCHANGED**: whatever the
+        // ruling, the column must not apply `glassEffect` while a snapshot
+        // is being rasterised, because that erased ALL of its content and
+        // not merely its background. So the assertion is the INVARIANT and
+        // not the ruling: the surface's choice must depend on `snapshot`,
+        // which is the thing that cannot be got wrong twice.
+        //
+        // A literal `glass: false` passed this check and said nothing about
+        // snapshots at all — it satisfied the invariant by accident, and it
+        // failed the moment the design changed underneath it.
+        #expect(view.contains("glass: !snapshot")
+                    || view.contains("glass: false"),
+                "the margin's surface no longer depends on whether it is being rasterised")
+        #expect(!view.contains("glass: true"),
+                "the margin takes glass unconditionally, which erases its own text in every stored figure")
     }
 
     /// A store screenshot whose words contradict its picture is worse than
@@ -156,5 +169,51 @@ struct OverlayBudgetTests {
         let body = String(app[r.lowerBound...].prefix(900))
         #expect(body.contains("where !all.contains(line)"),
                 "a notice can be recorded twice, so the margin prints it twice")
+    }
+}
+
+/// **THE RULER PANEL AND THE MARGIN ARE GLASS, so the structure shows
+/// through them.**
+///
+/// Marc, 2026-11-27: *"Ruler box panel and margin, are all supposed to be
+/// glass so the structure is visible through them, it currently is not"*.
+/// Neither was. The margin passed `glass: false` at its one call site, from
+/// his own earlier ruling; the sequence panel painted
+/// `theme.chromeGround`, which is opaque, so it read as a solid box over a
+/// full-bleed canvas that had been drawing the structure behind it all along.
+@Suite("the chrome is translucent over the figure")
+struct TranslucentChromeTests {
+
+    static func code(_ path: String) throws -> String {
+        try AppSurfaceTests.code(at: path)
+    }
+
+    @Test("the sequence panel takes glass, not an opaque ground")
+    func thePanelIsGlass() throws {
+        let app = try Self.code("Sources/GAWPApp/GAWPApp.swift")
+        guard let r = app.range(of: "struct RibbonView") else {
+            Issue.record("there is no RibbonView")
+            return
+        }
+        // Its `body` ends with the surface, so look at the whole type.
+        let next = app.range(of: "\nstruct ", range: r.upperBound..<app.endIndex)
+        let body = String(app[r.upperBound..<(next?.lowerBound ?? app.endIndex)])
+        #expect(body.contains(".glassSurface(theme)"),
+                "the sequence panel does not take glass")
+        #expect(!body.contains(".background(swiftUIColour(theme.chromeGround))"),
+                "the sequence panel still paints an opaque ground, so the structure cannot show through it")
+    }
+
+    /// **AND THE CANVAS IS BEHIND THEM**, or glass has nothing to show. The
+    /// margin is docked with `safeAreaInset` and the canvas ignores the
+    /// safe area, which is what puts the figure under the chrome rather
+    /// than beside it.
+    @Test("the canvas is full bleed, so there is something to see through")
+    func theCanvasIsBehind() throws {
+        let app = try Self.code("Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("safeAreaInset(edge: .trailing"),
+                "the margin is not docked over the canvas")
+        #expect(app.contains("ignoresSafeArea"),
+                "nothing ignores the safe area, so the chrome insets the figure instead of covering it")
     }
 }

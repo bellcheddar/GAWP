@@ -1,0 +1,79 @@
+import Testing
+@testable import GAWPStyle
+
+/// **THE SEQUENCE ROW'S FIGURE COLOURS ARE PUSHED, NOT PULLED.**
+///
+/// Marc, 2026-11-27: *"Figure colors is not toggling the sequence ruler
+/// colors"*. The mechanism was all there — a `.figure` colouring mode, a
+/// per-residue palette table from the renderer, a segmented toggle — and the
+/// row read the table off `CanvasWorkspace.Engine.current`, a static weak
+/// var. **SwiftUI does not observe a static**, so the row re-read it only
+/// when some OTHER piece of observed state happened to change, and
+/// recolouring the figure left the row showing the colours of the figure
+/// before it.
+///
+/// Measured with `GAWP_ARGV_DEBUG=1 … --run "colour the protein in red"`:
+/// the canvas now pushes `25,25,25,25,25,25,25,25` (red) where it had been
+/// pushing `68,69,71,72,…` (the rainbow default), and the row is driven by
+/// that push.
+@Suite("the sequence row follows the figure's colours")
+struct SequenceRowColourTests {
+
+    static func app() throws -> String {
+        try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+    }
+
+    @Test("the row's colours arrive through observed state")
+    func pushedNotPulled() throws {
+        let src = try Self.app()
+        // The canvas pushes on every apply, beside the renderer notices so
+        // the two cannot drift apart.
+        #expect(src.contains("var onRibbonColours: ([UInt8]) -> Void"),
+                "the canvas has no channel for the figure's colours")
+        let pushes = src.components(
+            separatedBy: "onRibbonColours(engine.scene?.ribbonResidueColours")
+            .count - 1
+        let applies = src.components(
+            separatedBy: "onRendererNotice(engine.drainNotices())").count - 1
+        #expect(pushes == applies,
+                "\(applies) applies and \(pushes) pushes: an apply that does not push leaves the row stale")
+        #expect(applies >= 3, "only \(applies) apply sites found")
+    }
+
+    /// **AND THE SHELL NO LONGER READS THE STATIC.** This is the assertion
+    /// that would have caught the defect: the row's colours came from a
+    /// place the view cannot observe.
+    @Test("nothing reads the figure's colours off the engine singleton")
+    func noStaticRead() throws {
+        let src = try Self.app()
+        #expect(!src.contains("Engine.current?.scene?.ribbonResidueColours\n"),
+                "the row still pulls its colours from Engine.current")
+        guard let r = src.range(of: "private var figureResidueColours") else {
+            Issue.record("there is no figureResidueColours")
+            return
+        }
+        let body = String(src[r.upperBound...].prefix(900))
+        #expect(body.contains("ribbonColours"),
+                "figureResidueColours does not read the pushed state")
+        #expect(!body.contains("Engine.current"),
+                "figureResidueColours still reads the engine singleton")
+    }
+
+    /// The two modes are two questions, not on and off, and the row must be
+    /// able to answer either. A missing mode would make the toggle a switch
+    /// with one position.
+    @Test("both colouring modes exist and are reachable")
+    func bothModes() throws {
+        #expect(SequenceColouring.allCases.count == 2,
+                "got \(SequenceColouring.allCases.map(\.rawValue))")
+        #expect(SequenceColouring.allCases.contains(.chemistry))
+        #expect(SequenceColouring.allCases.contains(.figure))
+        let src = try Self.app()
+        // A control, not only a command-line flag: `--seqcolour` is how the
+        // instrument drives it and is no use to somebody using the app.
+        #expect(src.contains("sequenceColouringToggle"),
+                "there is no control for the colouring mode")
+        #expect(src.contains("requests.sequenceColouring"),
+                "the toggle does not reach the row")
+    }
+}

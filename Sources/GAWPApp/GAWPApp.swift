@@ -2686,10 +2686,20 @@ struct ShellView: View {
                     // inside a closure is where this file's
                     // type-checker budget runs out, every time.
                     let engine = CanvasWorkspace.Engine.current
-                    let count = engine?.scene?.ribbonResidueColours.count
+                    let table = engine?.scene?.ribbonResidueColours
                     var note = "seqcolour \(c.rawValue)"
                     note += " · figure colours: "
-                    note += count.map(String.init) ?? "none"
+                    note += table?.count.description ?? "none"
+                    // **AND WHICH COLOURS.** A count cannot tell two
+                    // colourings apart: `colour the protein by chain` and
+                    // `by B-factor` both report 46 on crambin, so the
+                    // instrument could not see the defect it was written
+                    // for. The first eight palette indices can.
+                    if let t = table, !t.isEmpty {
+                        note += " · first: "
+                        note += t.prefix(8).map(String.init)
+                            .joined(separator: ",")
+                    }
                     note += "\n"
                     FileHandle.standardError.write(Data(note.utf8))
                 }
@@ -2865,10 +2875,23 @@ struct ShellView: View {
     /// Read from the engine's built scene rather than recomputed here: the
     /// renderer decides what colour a residue is, and a panel that worked it
     /// out a second way would disagree with the picture it sits under.
+    ///
+    /// **PUSHED, NOT PULLED.** This read
+    /// `CanvasWorkspace.Engine.current?.scene?.ribbonResidueColours` — a
+    /// static weak var, which SwiftUI does not observe. So the row re-read
+    /// the table only when some OTHER observed state happened to change,
+    /// and recolouring the figure left the sequence row showing the colours
+    /// of the figure before it. Marc, 2026-11-27: *"Figure colors is not
+    /// toggling the sequence ruler colors"*. The canvas now pushes them on
+    /// every apply through `onRibbonColours`, which is observed state and
+    /// redraws the row.
     private var figureResidueColours: [UInt8]? {
         guard requests.sequenceColouring == .figure else { return nil }
-        return CanvasWorkspace.Engine.current?.scene?.ribbonResidueColours
+        return ribbonColours.isEmpty ? nil : ribbonColours
     }
+
+    /// The figure's per-residue colours, as the canvas last applied them.
+    @State private var ribbonColours: [UInt8] = []
     /// Measured, not assumed. See `BottomStripHeightKey`.
     @State private var bottomStrip: CGFloat = 0
 
@@ -3039,6 +3062,49 @@ struct ShellView: View {
         return LoadDefaults.polymerSubject(s)
     }
 
+    /// **MAKE THE SCRIPT MATCH THE RESIDUES A CLICK HAS OPENED.**
+    ///
+    /// Marc, 2026-11-27: a click shows a residue's atoms, a second click
+    /// takes them away, ⌘-click opens several. The canvas decides WHICH
+    /// residues those are (see `CanvasWorkspace.clickSelect`); this is what
+    /// makes the script say so.
+    ///
+    /// **ADDING IS A STATEMENT AND REMOVING IS A DELETION**, which is not
+    /// an asymmetry but the only version of this that keeps §1. A residue
+    /// opening is a thing the user asked for, so it goes through `submit`
+    /// like any other sentence and lands in the script, the margin and the
+    /// export. A residue CLOSING is the removal of that sentence: GAWP has
+    /// no per-style hide — `hide residue 45 of chain A` would take the
+    /// residue out of the cartoon as well, leaving a hole in the ribbon —
+    /// so the honest inverse of "show this as sticks" is "that line is not
+    /// in the script any more". It is the same operation the script
+    /// workspace's own delete control performs, and `rebuildFromScript`
+    /// replays what is left.
+    private func setOpenResidues(_ wanted: [String]) {
+        let shown: [(id: Int, phrase: String)] = script.cards.compactMap {
+            let st = $0.statement
+            guard st.verb == .show,
+                  st.modifiers.contains(where: {
+                      $0.kind == .asStyle && $0.canonical == "as sticks"
+                  }),
+                  let text = st.object?.text,
+                  text.hasPrefix("residue ") else { return nil }
+            return ($0.id, text)
+        }
+        // Closing first, so a plain click that replaces one residue with
+        // another never has both drawn for a frame.
+        var removed = false
+        for card in shown where !wanted.contains(card.phrase) {
+            if (try? script.delete(card.id)) != nil { removed = true }
+        }
+        if removed { rebuildFromScript() }
+        for phrase in wanted where !shown.contains(where: {
+            $0.phrase == phrase
+        }) {
+            submit("show \(phrase) as sticks")
+        }
+    }
+
     /// **UNDO TAKES THE LAST LINE BACK OUT AND REPLAYS THE REST.**
     ///
     /// Marc asked for it on 2026-11-27 having declined it the day before.
@@ -3169,6 +3235,7 @@ struct ShellView: View {
     private func refresh(_ s: Structure) {
         derivedSites = DerivedAnnotations.all(in: s)
         ribbon = Self.ribbon(for: s)
+        InteractionTest.residueOfAtom = s.atoms.residueIndex
         // The viewport reloads its geometry off this. See the `onChange`.
         structureRevision += 1
     }
@@ -3202,6 +3269,9 @@ struct ShellView: View {
         }
         scene = fresh
         contents.scriptStatementCount = scene.scene.statementCount
+        // A replay is where lines DISAPPEAR, which is the case the
+        // statement log cannot see. See `InteractionTest.liveScript`.
+        InteractionTest.liveScript = scene.scene.script
     }
 
     /// Resolves an accession against the committed fixtures and opens it.
@@ -3480,6 +3550,8 @@ struct ShellView: View {
         // structure.
         derivedSites = DerivedAnnotations.all(in: structure)
         ribbon = Self.ribbon(for: structure)
+        // See `InteractionTest.residueOfAtom`.
+        InteractionTest.residueOfAtom = structure.atoms.residueIndex
         ribbonChain = structure.chains.first?.authAsymID ?? "A"
         applyLoadDefaults(for: structure)
         announceAnnotations(for: structure)
@@ -3790,6 +3862,20 @@ struct ShellView: View {
                         // shell because the shell owns the script. See
                         // `CanvasWorkspace.onCameraSentence`.
                         onCameraSentence: recordCameraSentence,
+                        // See `figureResidueColours`: the sequence row's
+                        // figure colours are pushed from the canvas, not
+                        // read off a static the view does not observe.
+                        onOpenResidues: setOpenResidues,
+                        onRibbonColours: { c in
+                            ribbonColours = c
+                            if ProcessInfo.processInfo
+                                .environment["GAWP_ARGV_DEBUG"] != nil {
+                                let n = "seqpush   \(c.count) colour(s): "
+                                    + c.prefix(8).map(String.init)
+                                        .joined(separator: ",") + "\n"
+                                FileHandle.standardError.write(Data(n.utf8))
+                            }
+                        },
                         onCameraReset: { scene.dropTrailingTurn() },
                         onSelection: { _, detail in
                             // **ONLY THE DETAIL.** The SUBJECT
@@ -5531,6 +5617,10 @@ struct ShellView: View {
         // SAID FOR EVERY LINE THAT RAN, per criterion 1.4.
         for line in echo.lines { explainEmptyResult(line) }
         cards.append(card)
+        // **AFTER THE APPLY, NOT BEFORE.** See `InteractionTest.liveScript`:
+        // refreshed at the top of `submit` it lagged by one statement, so
+        // the harness read a script missing the line it had just caused.
+        InteractionTest.liveScript = scene.scene.script
         // **AND A COUNT'S ANSWER GOES ON THE LINE THE USER READS.** The
         // card is the record, which is what `--script` compares across the
         // two binaries; the answer line is the surface. Both, because the
@@ -6057,6 +6147,26 @@ struct CanvasWorkspace: View {
     /// §1 forbids. So the viewport says what the camera is now and the
     /// shell, which owns the script, decides how to record it.
     var onCameraSentence: (String) -> Void = { _ in }
+    /// **WHAT COLOUR THE FIGURE MADE EACH RESIDUE**, for the sequence row
+    /// that doubles as its legend.
+    ///
+    /// Pushed from here because this is where the scene is applied, and
+    /// pulled nowhere: the shell used to read
+    /// `Engine.current?.scene?.ribbonResidueColours` — a static weak var,
+    /// which SwiftUI does not observe. So the row re-read it only when some
+    /// OTHER observed state happened to change, and `colour the protein by
+    /// chain` left it showing the previous figure's colours. Marc:
+    /// *"Figure colors is not toggling the sequence ruler colors"*.
+    ///
+    /// Empty means the figure has no ribbon colours, which is different
+    /// from "not asked for": the row falls back to chemistry either way,
+    /// and the distinction is why this is `[UInt8]` and not `[UInt8]?`.
+    /// **WHICH RESIDUES A CLICK HAS OPENED**, as noun phrases. See
+    /// `clickSelect`: the shell makes the script match this list, which is
+    /// what makes the set of open residues a fact about the script rather
+    /// than a second copy of it.
+    var onOpenResidues: ([String]) -> Void = { _ in }
+    var onRibbonColours: ([UInt8]) -> Void = { _ in }
     /// Reports when a drag has returned to where the script put the camera,
     /// so the shell can take the sentence back out again. Separate from
     /// `onCameraSentence` because "no rotation" has no sentence to send.
@@ -6790,9 +6900,171 @@ struct CanvasWorkspace: View {
         return column.pointed(inChain: chain)
     }
 
-    private func clickSelect(_ residue: Int?) {
+    /// **A CLICK OPENS A RESIDUE, AND A SECOND CLICK CLOSES IT.**
+    ///
+    /// Marc, 2026-11-27: *"When I click on a residue of a cartoon or
+    /// surface, I want the full residue structure to appear, showing all
+    /// atoms; it should disappear on a second click to deselect it, and
+    /// Command-click should allow selection and display of multiple
+    /// residues"*.
+    ///
+    /// Before this a click wrote `select <residue>` and nothing else. On a
+    /// cartoon or a surface that lights the halo and draws no atoms, so the
+    /// commonest thing anybody does with a structure — click a residue to
+    /// see what it is — showed them the same ribbon with a glow on it.
+    ///
+    /// **WHAT IS OPEN IS READ OUT OF THE SCRIPT, NOT KEPT BESIDE IT.** §1
+    /// makes the script the state, so the set of opened residues is exactly
+    /// the set of `show <residue> as sticks` lines in it. A second copy
+    /// would be a second truth: undo a line, edit the script, reload a
+    /// session, and a remembered set would disagree with the figure while
+    /// this one cannot.
+    ///
+    /// So a click is one of three things:
+    ///
+    ///   - a residue not yet open → `show … as sticks` plus a `select` of
+    ///     everything now open
+    ///   - a residue already open, clicked again → its `show` line is taken
+    ///     back OUT of the script, and the selection shrinks to the rest
+    ///   - the background → `select nothing`, and the open residues stay,
+    ///     because clicking away from a molecule is not a request to undraw
+    ///     what you asked for
+    ///
+    /// **⌘ IS WHAT MAKES IT ADDITIVE.** Without it a click on a new residue
+    /// closes the others, which is what every viewer does and what somebody
+    /// expects from a single click; with it, each click adds one.
+    /// **WHAT A CLICK IN THE VIEWPORT DOES.**
+    ///
+    /// Extracted from the `MetalCanvas` initialiser on 2026-11-27: adding
+    /// the ⌘ flag to `onClick` made that expression unsolvable in reasonable
+    /// time, and this file's comments have twice recorded where its
+    /// type-checker budget runs out.
+    private func handleViewportClick(_ px: Int, _ py: Int, adding: Bool) {
+        // The closure this came out of ran where `engine` was already
+        // unwrapped. No engine means no frame to pick from, which is the
+        // answer it gave before.
+        guard let engine else { return }
+                // PICK BY RENDERING ONE OFFSCREEN FRAME.
+                //
+                // The live path draws into a CAMetalDrawable, which carries
+                // no readable id buffer, so the pick needs a frame it can
+                // read back. Rendering one costs 2.36 ms at two million
+                // atoms — imperceptible against a click — and it reuses the
+                // picking `PickingTests` already holds exact at that size,
+                // rather than adding a second path that could disagree.
+                let (w, h) = engine.host.drawableSize
+                // **READ THE FRAME ON SCREEN; DO NOT DRAW ANOTHER.**
+                //
+                // This rendered the whole scene again, offscreen, at full
+                // resolution, to find one pixel — on every click. The second
+                // render shared the renderer and its queue with the frame in
+                // flight, and the canvas flashed magenta. `Picking.swift`
+                // always said the ID buffer "the frame already wrote" was
+                // the design; the live pass now writes one.
+                guard w > 0, h > 0 else { return }
+                // AND THE CLICK BECOMES A `select` STATEMENT.
+                //
+                // §1 allows no route that does not write a script line, and
+                // lighting the halo is a visible state change like any other.
+                // Writing the selection bitmask straight from here — which is
+                // what this did first — is the same violation as opening a
+                // file without a `load`: the figure carries a highlight its
+                // script cannot account for.
+                //
+                // Clicking the background clears it, which is what every
+                // viewer does and what makes the halo dismissable without
+                // hunting for a menu.
+                // **THE ID BUFFER FIRST, THEN A RAY.**
+                //
+                // The buffer is the picture's own answer and cannot
+                // disagree with what is on screen, so it is asked first.
+                // It cannot answer for a SURFACE: `SurfaceRaymarch` writes
+                // `bondSentinel` there — "drawn, but not a selectable atom"
+                // — and its own comment has said since it was written that
+                // resolving to the nearest atom "would be better still and
+                // is not what this fixes".
+                //
+                // Marc asked for that on 2026-11-27: *"When I click on a
+                // residue of a cartoon or surface …"*. A cartoon already
+                // worked, because the ribbon writes each residue's first
+                // atom. A surface click resolved to nothing at all, so
+                // clicking the thing most figures are made of did nothing
+                // and said nothing.
+                //
+                // `RayPick` is the fallback: the first atom the click's own
+                // ray enters, which for a surface is the atom just beneath
+                // the point clicked.
+                let rayAtom: Int? = {
+                    guard let s = structure else { return nil }
+                    // **WHAT THE FIGURE IS SHOWING, in either form.** The
+                    // impostors it draws, plus the atoms a surface was built
+                    // over — a surface HIDES those, because it replaces
+                    // them, so restricting to the visibility mask alone
+                    // would make a click on a surface pick nothing at all.
+                    //
+                    // Restricted rather than open, so a click never selects
+                    // something the figure is not showing: a hidden water in
+                    // front of the protein would otherwise answer a click
+                    // meant for the surface behind it.
+                    var among = Selection(universe: s.atomCount)
+                    for i in 0..<s.atomCount
+                    where engine.geometry.isVisible(i) { among.insert(i) }
+                    for i in engine.scene?.surfacedAtoms ?? [] {
+                        among.insert(i)
+                    }
+                    guard among.count > 0 else { return nil }
+                    let r = engine.camera.ray(throughPixel: px, py,
+                                              width: w, height: h)
+                    return RayPick.atom(s, origin: r.origin,
+                                        direction: r.direction, among: among)
+                }()
+                guard let atom = engine.renderer.pickLive(x: px, y: py)
+                        ?? rayAtom,
+                      let s = structure, atom < s.atomCount else {
+                    // A click on the background clears a half-finished
+                    // measurement too, or the next pick in any mode would be
+                    // silently paired with a residue chosen minutes ago.
+                    measureFrom = nil
+                    onMeasurePending(nil)
+                    clickSelect(nil)
+                    return
+                }
+                // The whole RESIDUE, not the single atom. A structural
+                // biologist thinks in residues, §5's own nouns are residues
+                // and chains, and one atom of a sidechain is almost never
+                // what the click meant.
+                let r = Int(s.atoms.residueIndex[atom])
+                guard r >= 0, r < s.residueCount else {
+                    clickSelect(nil)
+                    return
+                }
+                // **THE MEASURE TOOL, which until now did nothing at all.**
+                //
+                // Two picks make a statement. The first is remembered and
+                // said out loud, because a tool that silently waits for a
+                // second click is indistinguishable from one that ignored the
+                // first — which is exactly how this read when the mode
+                // existed and no gesture was behind it.
+                if tool == .measure {
+                    guard let from = measureFrom else {
+                        measureFrom = r
+                        onMeasurePending(ViewportLabels.label(of: r, in: s))
+                        return
+                    }
+                    measureFrom = nil
+                    onMeasurePending(nil)
+                    guard let a = Self.residuePhrase(from, in: s),
+                          let b = Self.residuePhrase(r, in: s) else { return }
+                    onStatement("measure distance between \(a) and \(b)")
+                    return
+                }
+        clickSelect(r, adding: adding)
+    }
+
+    private func clickSelect(_ residue: Int?, adding: Bool = false) {
         guard let s = structure else { return }
         guard let r = residue else {
+            // The background. The selection goes, the opened residues stay.
             onStatement("select nothing")
             return
         }
@@ -6800,7 +7072,42 @@ struct CanvasWorkspace: View {
         // means and what §9.1 makes load-bearing. One copy of that rule, in
         // `residuePhrase`, shared with the measure tool.
         guard let phrase = Self.residuePhrase(r, in: s) else { return }
-        onStatement("select \(phrase)")
+        var open = openedResidues
+        if let at = open.firstIndex(of: phrase) {
+            // **ALREADY OPEN: CLOSE IT.** A plain click on an open residue
+            // closes everything; ⌘ closes only the one clicked, which is
+            // what a toggle means when several are open.
+            if adding {
+                open.remove(at: at)
+            } else {
+                open = []
+            }
+        } else if adding {
+            open.append(phrase)
+        } else {
+            open = [phrase]
+        }
+        onOpenResidues(open)
+        // The selection follows what is open, so the halo and the sticks
+        // cannot disagree about which residues are being looked at.
+        onStatement(open.isEmpty
+                    ? "select nothing"
+                    : "select " + open.joined(separator: " and "))
+    }
+
+    /// The residues a click has opened, read out of the script: every
+    /// `show <residue …> as sticks` line, in the order they were written.
+    /// See `clickSelect`.
+    private var openedResidues: [String] {
+        sceneState.script.compactMap { line in
+            guard let st = try? Canon.parse(line), st.verb == .show,
+                  st.modifiers.contains(where: {
+                      $0.kind == .asStyle && $0.canonical == "as sticks"
+                  }),
+                  let text = st.object?.text,
+                  text.hasPrefix("residue ") else { return nil }
+            return text
+        }
     }
 
     /// **EVERY CAMERA STATEMENT, THROUGH THE WALK THE CLI USES.**
@@ -8122,77 +8429,13 @@ struct CanvasWorkspace: View {
                 FrameCounter.shared.composedAligned = engine.composed
                     .filter { $0.instances != nil }.count
                     + (engine.selfInstances != nil ? 1 : 0)
-            }, onClick: { px, py in
-                // PICK BY RENDERING ONE OFFSCREEN FRAME.
-                //
-                // The live path draws into a CAMetalDrawable, which carries
-                // no readable id buffer, so the pick needs a frame it can
-                // read back. Rendering one costs 2.36 ms at two million
-                // atoms — imperceptible against a click — and it reuses the
-                // picking `PickingTests` already holds exact at that size,
-                // rather than adding a second path that could disagree.
-                let (w, h) = engine.host.drawableSize
-                // **READ THE FRAME ON SCREEN; DO NOT DRAW ANOTHER.**
-                //
-                // This rendered the whole scene again, offscreen, at full
-                // resolution, to find one pixel — on every click. The second
-                // render shared the renderer and its queue with the frame in
-                // flight, and the canvas flashed magenta. `Picking.swift`
-                // always said the ID buffer "the frame already wrote" was
-                // the design; the live pass now writes one.
-                guard w > 0, h > 0 else { return }
-                // AND THE CLICK BECOMES A `select` STATEMENT.
-                //
-                // §1 allows no route that does not write a script line, and
-                // lighting the halo is a visible state change like any other.
-                // Writing the selection bitmask straight from here — which is
-                // what this did first — is the same violation as opening a
-                // file without a `load`: the figure carries a highlight its
-                // script cannot account for.
-                //
-                // Clicking the background clears it, which is what every
-                // viewer does and what makes the halo dismissable without
-                // hunting for a menu.
-                guard let atom = engine.renderer.pickLive(x: px, y: py),
-                      let s = structure, atom < s.atomCount else {
-                    // A click on the background clears a half-finished
-                    // measurement too, or the next pick in any mode would be
-                    // silently paired with a residue chosen minutes ago.
-                    measureFrom = nil
-                    onMeasurePending(nil)
-                    clickSelect(nil)
-                    return
-                }
-                // The whole RESIDUE, not the single atom. A structural
-                // biologist thinks in residues, §5's own nouns are residues
-                // and chains, and one atom of a sidechain is almost never
-                // what the click meant.
-                let r = Int(s.atoms.residueIndex[atom])
-                guard r >= 0, r < s.residueCount else {
-                    clickSelect(nil)
-                    return
-                }
-                // **THE MEASURE TOOL, which until now did nothing at all.**
-                //
-                // Two picks make a statement. The first is remembered and
-                // said out loud, because a tool that silently waits for a
-                // second click is indistinguishable from one that ignored the
-                // first — which is exactly how this read when the mode
-                // existed and no gesture was behind it.
-                if tool == .measure {
-                    guard let from = measureFrom else {
-                        measureFrom = r
-                        onMeasurePending(ViewportLabels.label(of: r, in: s))
-                        return
-                    }
-                    measureFrom = nil
-                    onMeasurePending(nil)
-                    guard let a = Self.residuePhrase(from, in: s),
-                          let b = Self.residuePhrase(r, in: s) else { return }
-                    onStatement("measure distance between \(a) and \(b)")
-                    return
-                }
-                clickSelect(r)
+            }, onClick: { px, py, adding in
+                // **EXTRACTED, because this expression is where
+                // the type checker gives up.** Adding one parameter
+                // to `onClick` made the whole `MetalCanvas(...)`
+                // call unsolvable in reasonable time, which this
+                // file's own comments have warned about twice.
+                handleViewportClick(px, py, adding: adding)
                     },
                     // **THE MOLECULE GETS A POINTER**, which is the one
                     // surface that had none: hover worked on the sequence
@@ -8664,6 +8907,12 @@ struct CanvasWorkspace: View {
                                         alignments: alignments,
                                         current: structureName)
                     onRendererNotice(engine.drainNotices())
+                    // **THE ROW'S FIGURE COLOURS, PUSHED RATHER THAN
+                    // READ.** See `onRibbonColours`: the sequence panel
+                    // used to read them off `Engine.current`, a static
+                    // SwiftUI does not observe, so a figure recoloured by
+                    // a statement left the row showing the colours it had.
+                    onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
                     // **AND THE CAMERA'S BASELINE, NOW THAT THERE IS ONE.**
                     //
                     // `applyCamera` restores `engine.home` and records
@@ -8701,6 +8950,12 @@ struct CanvasWorkspace: View {
                                         alignments: alignments,
                                         current: structureName)
                     onRendererNotice(engine.drainNotices())
+                    // **THE ROW'S FIGURE COLOURS, PUSHED RATHER THAN
+                    // READ.** See `onRibbonColours`: the sequence panel
+                    // used to read them off `Engine.current`, a static
+                    // SwiftUI does not observe, so a figure recoloured by
+                    // a statement left the row showing the colours it had.
+                    onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
                     engine.accumulation?.reset()
                 }
             }
@@ -8738,6 +8993,21 @@ struct CanvasWorkspace: View {
                             atomAt: { x, y in
                                 engine.renderer.pickLive(
                                     x: x, y: y, tolerance: 0) != nil
+                            },
+                            // See `InteractionTest.residueAt`: ⌘-clicking a
+                            // residue that is already open CLOSES it, so the
+                            // check needs two points that are two residues.
+                            residueAt: { x, y in
+                                // **THE MAP, NOT A CAPTURED STRUCTURE.**
+                                // See `InteractionTest.residueOfAtom`: a
+                                // closure made here captures `structure` as
+                                // it is at launch, which is before the file
+                                // has loaded.
+                                guard let a = engine.renderer.pickLive(
+                                        x: x, y: y, tolerance: 0),
+                                      a < InteractionTest.residueOfAtom.count
+                                else { return nil }
+                                return Int(InteractionTest.residueOfAtom[a])
                             })
                         InteractionTest.figureCentre = {
                             engine.renderer.liveAtomCentroid()
@@ -8752,6 +9022,7 @@ struct CanvasWorkspace: View {
                         InteractionTest.selectedAtoms = {
                             engine.geometry.selectedAtomIndices().count
                         }
+
                     }
                 }
                 if let n = stressAtoms {
@@ -8765,6 +9036,12 @@ struct CanvasWorkspace: View {
                                         alignments: alignments,
                                         current: structureName)
                     onRendererNotice(engine.drainNotices())
+                    // **THE ROW'S FIGURE COLOURS, PUSHED RATHER THAN
+                    // READ.** See `onRibbonColours`: the sequence panel
+                    // used to read them off `Engine.current`, a static
+                    // SwiftUI does not observe, so a figure recoloured by
+                    // a statement left the row showing the colours it had.
+                    onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
                     // See the note at the other `show` call site.
                     applyCamera()
                 }
@@ -9455,7 +9732,18 @@ struct RibbonView: View {
         }
         .padding(CGFloat(IconMetrics.gridUnit))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(swiftUIColour(theme.chromeGround))
+        // **GLASS, NOT AN OPAQUE GROUND.** Marc, 2026-11-27: *"Ruler box
+        // panel and margin, are all supposed to be glass so the structure
+        // is visible through them, it currently is not"*. It was not, and
+        // this line is why: `theme.chromeGround` is opaque, so the panel
+        // read as a solid box over a full-bleed canvas that was drawing the
+        // structure behind it the whole time.
+        //
+        // `glassSurface` rather than `glassEffect` directly, because it
+        // carries the snapshot branch: `ImageRenderer` loses everything
+        // inside a `glassEffect`, and the sequence panel is in every stored
+        // figure and every screenshot.
+        .glassSurface(theme)
     }
 }
 
