@@ -7,12 +7,21 @@ reaches the top of the window.
 Because of that, this build is mostly about understanding more of what you
 say.
 
-GAWP knows some chemistry. You can ask for acidic and basic residues, for
+GAWP knows chemistry. You can ask for acidic and basic residues, for
 cysteines or lysines by name in plain English, and for atoms by name: "select
 all cb atoms", "show all cysteines", "select all acidic residues". Residues
 in contact with something are sayable three ways — "in contact with the ATP",
 "contacting ATP", "touching ATP" — and all three mean the same thing and
 read back the same way.
+
+Every residue class is sayable: acidic, basic, positive, negative,
+positively and negatively charged, hydrophobic, nonpolar, polar, aromatic,
+aliphatic, small, tiny, neutral, charged, sulfur-containing, buried, exposed
+and surface. Every element too — "the carbons", "sulfur atoms", "the
+manganese" — which had no spelling at all before, though colouring by
+element has worked since the first version. And every atom name in a
+residue, by either spelling: "CB atoms" or "beta carbons", "CG atoms",
+"OD1 atoms", "NE2 atoms", "SD atoms".
 
 A selection can describe what it wants, not just name it. "Select residues
 within 4 Å of all hydrophobic residues" works: the thing after "of" can be a
