@@ -2,7 +2,7 @@
 <blockquote>
 <p><strong>A molecular viewer you drive in plain English. PyMOL and ChimeraX, without the command language.</strong></p>
 </blockquote>
-<p><img alt="swift" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&amp;logoColor=white"> <img alt="platform" src="https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&amp;logoColor=white"> <img alt="metal" src="https://img.shields.io/badge/renderer-Metal-1C244B"> <img alt="language" src="https://img.shields.io/badge/26%20verbs-plain%20English-467FF7"> <img alt="model" src="https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&amp;logoColor=white"> <img alt="network" src="https://img.shields.io/badge/app-no%20network%20entitlement-00897B"> <img alt="tests" src="https://img.shields.io/badge/tests-2%2C065%20green-00897B"> <img alt="mmcif" src="https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60"> <img alt="maps" src="https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60"> <img alt="sources" src="https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B"> <img alt="export" src="https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7"> <img alt="licence" src="https://img.shields.io/badge/licence-code%20reusable-6A6F68"> <img alt="author" src="https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B"></p>
+<p><img alt="swift" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&amp;logoColor=white"> <img alt="platform" src="https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&amp;logoColor=white"> <img alt="metal" src="https://img.shields.io/badge/renderer-Metal-1C244B"> <img alt="language" src="https://img.shields.io/badge/26%20verbs-plain%20English-467FF7"> <img alt="model" src="https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&amp;logoColor=white"> <img alt="network" src="https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B"> <img alt="tests" src="https://img.shields.io/badge/tests-2%2C065%20green-00897B"> <img alt="mmcif" src="https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60"> <img alt="maps" src="https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60"> <img alt="sources" src="https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B"> <img alt="export" src="https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7"> <a href="LICENSE"><img alt="licence" src="https://img.shields.io/badge/licence-MIT-6A6F68"></a> <img alt="author" src="https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B"></p>
 <table class="emd-info-table">
 <tr>
 <td>🌐 <b>Website</b></td><td><a href="https://marcdeller.com" target="_blank" rel="noopener noreferrer">marcdeller.com</a></td>
@@ -15,7 +15,7 @@
 <p><strong>Graphical Atomic Workbench for Proteins</strong></p>
 <p>Why it matters: every molecular viewer in use today asks you to learn its own
 command language, and the one you learn first is the one you stay with, because
-nobody wants to relearn <code>hide everything, not polymer</code> in a second dialect.
+nobody wants to relearn "hide everything, not polymer" in a second dialect.
 GAWP's commands are English sentences: you type what you want to see, the
 sentence is written into a script, and that script IS the figure, so the
 picture in your paper can be regenerated from the file a year later by somebody
@@ -34,6 +34,10 @@ export at 1200x900 as pdf
 <p>That is not a macro language wrapped around a viewer. It is the whole
 interface: the menus type those sentences, clicking a residue types one, and
 dragging the camera types one.</p>
+<p>It is a real program rather than a demonstration: 26 verbs and
+<strong>2,065 tests green</strong>, with 82 Phase 4 and 73 Phase 1–3 acceptance checks that
+run the binary and read its output, including 16 that drive the real mouse
+pointer at the real window.</p>
 <hr>
 <h2>🔧 How it fits together</h2>
 <p><img src="https://raw.githubusercontent.com/bellcheddar/GAWP/main/docs/architecture.svg" alt="GAWP's architecture: what you type, the parser, the script that holds the state, what it reads, and what you see." width="100%"></p>
@@ -139,8 +143,9 @@ system state).</p>
 open build/GAWP.app
 </code></pre>
 <p>Four ways in: <strong>drop</strong> a structure on the viewport, <strong>⌘O</strong>, double-click a
-<code>.cif</code>, <code>.mmcif</code> or <code>.bcif</code> in the Finder, or type <code>load 1ubq</code>. Reference
-structures ship inside the bundle, so it works with the network off.</p>
+<code>.cif</code>, <code>.mmcif</code> or <code>.bcif</code> in the Finder, or type <code>load 1ubq</code>. An accession
+is resolved from the bundle, then the cache, then the PDB or AlphaFold DB in
+that order, so the reference structures open with the network off.</p>
 <p>Drag orbits, ⇧-drag pans, the wheel or a pinch zooms. A click opens the residue
 under it. ⌘E exports at the journal preset's pixel width rather than the
 screen's, because a screen is about 110 dpi and a journal wants 300.</p>
@@ -298,10 +303,19 @@ standing consent for sequence or coordinates is dropped at construction rather
 than trusted, and the User-Agent is fixed with no setter: your name, your
 address and your file names never appear in an outbound request. A cache hit
 logs <code>local</code> at 0 bytes; air-gap mode logs <code>blockedByAirGap</code> and exits
-non-zero. The app itself is sandboxed with no network entitlement at all.</p>
+non-zero.</p>
+<p>The app is sandboxed and carries <code>com.apple.security.network.client</code>, which is
+a client entitlement and not a server one: GAWP can make requests and cannot
+accept them. It reaches exactly four hosts, each named in <code>DATASOURCES.md</code>
+with its licence, and it looks in the bundle and then the cache before it
+reaches any of them, so a reference structure costs no request at all.</p>
 <pre><code class="language-bash">scripts/ci.sh                 # build, the whole suite, the acceptance checks
 GAWP_SKIP_PERF=1 swift test   # skips the GPU timing tests, which need the GPU
 </code></pre>
+<hr>
+<h2>📄 Licence</h2>
+<p>MIT. GAWP uses no proprietary code, so the source is open with no condition
+beyond keeping the notice: see <a href="LICENSE">LICENSE</a>.</p>
 <hr>
 <h2>👤 Author</h2>
 <p><strong>Marc C. Deller, D.Phil.</strong><br>

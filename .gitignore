@@ -48,3 +48,9 @@ embedded.provisionprofile
 # copies one in "just to look at it".
 *.key
 *.csr
+
+# `readme_forge.py` intermediates. `README.html` is committed because the
+# WordPress page is pasted from it; these two are working files of the
+# generator and regenerate from README.md on every run.
+README.polished.md
+README.preview.html
