@@ -313,17 +313,31 @@ struct SymmetryMessageTests {
         }
     }
 
-    @Test("it says GAWP cannot build them, not that the file lacks them")
+    /// **THE ASSEMBLY LEFT THIS LIST ON 2026-11-28**, and this test failed
+    /// when it did, which was right. One message answered all three
+    /// spellings and claimed GAWP "does not BUILD the copies yet" — false
+    /// for 1ATP, whose assembly generator is the identity over two asym ids
+    /// already in the file, and false the other way for a structure whose
+    /// assembly does generate copies, since those have been drawn since the
+    /// gap in `SceneRenderer`'s own comment was closed.
+    ///
+    /// The lattice is the question that remains genuinely unbuilt, so this
+    /// is the lattice's test. `AssemblyAnswerTests` covers the other two
+    /// cases against the fixture built to reach them.
+    @Test("the lattice says GAWP cannot build it, not that the file lacks it")
     func itNamesWhatIsMissing() throws {
-        for phrase in ["the unit cell", "symmetry mates",
-                       "the biological assembly"] {
+        for phrase in ["the unit cell", "symmetry mates"] {
             let said = try refusal(phrase)
-            #expect(said.contains("The file has them"),
+            #expect(said.contains("CRYSTALLOGRAPHIC"),
                     "`\(phrase)`: \(said)")
             #expect(!said.contains("nothing in this structure is called"),
                     "`\(phrase)` still denies the data exists: \(said)")
             // And it names what this file actually carries.
             #expect(said.contains("assembl"), "`\(phrase)`: \(said)")
+            // **AND IT DOES NOT CONFLATE THE TWO.** Conflating them is the
+            // defect this split exists to fix.
+            #expect(said.contains("separate thing"),
+                    "`\(phrase)` does not distinguish the assembly: \(said)")
         }
     }
 

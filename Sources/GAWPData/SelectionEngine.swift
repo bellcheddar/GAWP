@@ -1958,9 +1958,52 @@ public struct SelectionEngine {
         // missing feature and a wrong answer about the data — R2's own
         // distinction — and the message names what the file holds so a
         // reader knows the information is there to be used.
+        // **AND THE ASSEMBLY IS NOT THE SAME QUESTION AS THE LATTICE.**
+        //
+        // The first version of this said, for all six spellings, that GAWP
+        // "does not BUILD the copies yet". Measured against 1ATP, the
+        // structure it was written for, that is wrong: 1ATP declares
+        // `assembly 1 (2-mer) — 1 generator(s)`, the generator is the
+        // identity over two asym ids, and both chains are already in the
+        // file. There are no copies to build and none missing.
+        //
+        // Worse, for a structure whose assembly DOES generate copies,
+        // `SceneRenderer.build` has drawn them since the gap in its own
+        // comment was closed — so "does not build them" would be false in
+        // the other direction.
+        //
+        // Three different answers, so three branches. The thing they share
+        // is `SYMMETRY_MAPS.md` §1.2: an instance is a transform plus a
+        // label, never atoms, so none of these is ever an atom selection
+        // however much of it GAWP builds.
+        if ["the biological assembly", "biological assembly", "the assembly"]
+            .contains(lower) {
+            let instances = (try? AssemblyExpander.instances(of: s)) ?? []
+            let generated = instances.filter { !$0.isIdentity }.count
+            let name = s.assemblies.first { $0.id == "1" }?.id
+                ?? s.assemblies.first?.id
+            if s.assemblies.isEmpty {
+                throw SelectionError.couldNotResolveHere(
+                    "this file declares no biological assembly, so there is "
+                    + "nothing for `\(text)` to name. What is on screen is "
+                    + "the asymmetric unit, which is all the file holds.")
+            }
+            if generated == 0 {
+                throw SelectionError.couldNotResolveHere(
+                    "assembly \(name ?? "1") is what you are already looking "
+                    + "at: its generator is the identity, so the deposited "
+                    + "chains ARE the assembly and nothing is copied. "
+                    + "`\(text)` has no atoms of its own to select.")
+            }
+            throw SelectionError.couldNotResolveHere(
+                "assembly \(name ?? "1") is already drawn — \(generated) "
+                + "generated cop\(generated == 1 ? "y" : "ies") beside the "
+                + "deposited chains. They are instances rather than atoms "
+                + "(SYMMETRY_MAPS.md §1.2: a transform and a label), so "
+                + "`\(text)` is not something a selection can name.")
+        }
         if ["symmetry mates", "the symmetry mates", "symmetry",
-            "the unit cell", "unit cell", "the biological assembly",
-            "biological assembly", "the assembly", "symmetry copies"]
+            "the unit cell", "unit cell", "symmetry copies"]
             .contains(lower) {
             let assemblies = s.assemblies.count
             let ops = s.operations.count
@@ -1978,9 +2021,11 @@ public struct SelectionEngine {
             throw SelectionError.couldNotResolveHere(
                 "GAWP reads this file's symmetry"
                 + (has.isEmpty ? "" : " — \(has.joined(separator: ", "))")
-                + " — and does not BUILD the copies yet, so there are no "
-                + "atoms for `\(text)` to select. The file has them; GAWP "
-                + "cannot make them. (`SYMMETRY_MAPS.md` is that work.)")
+                + " — and does not build CRYSTALLOGRAPHIC copies yet: the "
+                + "space group and cell are there, the lattice is not "
+                + "expanded. Biological assemblies are a separate thing and "
+                + "are drawn. The file has what is needed; GAWP cannot yet "
+                + "make them. (`SYMMETRY_MAPS.md` §1 is that work.)")
         }
 
         // **A LABEL IS A DECORATION, NOT ATOMS.**

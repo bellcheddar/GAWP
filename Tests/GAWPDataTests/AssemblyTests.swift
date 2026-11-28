@@ -161,3 +161,64 @@ struct AssemblyTests {
         }
     }
 }
+
+/// **NO COMMITTED FIXTURE HAD AN ASSEMBLY THAT GENERATES A COPY**, which
+/// `SceneRenderer`'s own comment says in as many words: *"For the committed
+/// fixtures — all monomers with identity-only assemblies — those are the
+/// same thing, which is exactly why it went unnoticed."*
+///
+/// So two things could not be exercised. `SceneRenderer.build` instances a
+/// non-identity assembly and nothing made it do so; and the selection
+/// engine's answer for `the biological assembly` has a branch for "already
+/// drawn, N generated copies" that no fixture could reach. Both were guards
+/// that cannot fail, and R7 forbids fetching a capsid to fix it.
+///
+/// `fixtures/cif/dimer2f.cif` is generated from 1CRN by
+/// `scripts/make-assembly-fixture.py`: the same 327 atoms, plus the
+/// assembly records a homodimer carries — the identity and a 2-fold about z
+/// (`-x,-y,z`), over `oper_expression "(1,2)"`. Checkable by hand, which a
+/// synthetic transform would not be.
+@Suite("an assembly that really generates a copy")
+struct GeneratingAssemblyTests {
+
+    private func dimer() throws -> Structure {
+        try VagueTermTests.structure("dimer2f")
+    }
+
+    /// **THE ATOMS ARE 1CRN'S, unchanged.** A fixture whose atoms cannot be
+    /// compared against anything proves only that the reader does not crash.
+    @Test("it holds exactly 1CRN's atoms")
+    func sameAtomsAs1CRN() throws {
+        let d = try dimer()
+        let crn = try VagueTermTests.structure("1crn")
+        #expect(d.atoms.count == crn.atoms.count,
+                "\(d.atoms.count) atoms against 1CRN's \(crn.atoms.count)")
+        #expect(d.chains.count == crn.chains.count)
+    }
+
+    @Test("the assembly expands to two instances, one of them generated")
+    func twoInstances() throws {
+        let list = try AssemblyExpander.instances(of: dimer())
+        #expect(list.count == 2, "\(list.count) instance(s): \(list.map(\.provenance))")
+        #expect(list.filter { !$0.isIdentity }.count == 1,
+                "no generated copy, so the instancing path has nothing to exercise it")
+    }
+
+    /// **AND THE TRANSFORM IS THE ONE THE FILE NAMES.** `-x,-y,z` negates x
+    /// and y and leaves z, so a copied atom is checkable by hand — which is
+    /// the whole reason the operator was chosen over an arbitrary rotation.
+    @Test("the generated copy is the 2-fold about z the file declares")
+    func theTwoFoldIsRight() throws {
+        let list = try AssemblyExpander.instances(of: dimer())
+        guard let gen = list.first(where: { !$0.isIdentity }) else {
+            Issue.record("no generated instance")
+            return
+        }
+        let d = try dimer()
+        let (x, y, z) = (d.atoms.x[0], d.atoms.y[0], d.atoms.z[0])
+        let moved = gen.transform.apply(x: x, y: y, z: z)
+        #expect(abs(moved.x + x) < 1e-4, "x was not negated: \(moved.x) from \(x)")
+        #expect(abs(moved.y + y) < 1e-4, "y was not negated: \(moved.y) from \(y)")
+        #expect(abs(moved.z - z) < 1e-4, "z moved: \(moved.z) from \(z)")
+    }
+}

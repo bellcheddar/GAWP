@@ -2031,7 +2031,10 @@ echo "── fixtures reproduce from their generators ──"
 # Nothing checked this. Both generators happened to reproduce their output
 # exactly when I tried it by hand, which is the moment to make it a stage
 # rather than a coincidence.
-for gen in make-pdb-fixture make-predicted-fixture; do
+# `make-assembly-fixture` joined this list on 2026-11-28 with the fixture it
+# writes. A generator absent here is a fixture nobody re-derives, which is how
+# a committed file and the script that claims to produce it drift apart.
+for gen in make-pdb-fixture make-predicted-fixture make-assembly-fixture; do
   before=$(find fixtures -newer scripts/$gen.py -prune -o -type f -print0 2>/dev/null | xargs -0 shasum -a 256 2>/dev/null | shasum -a 256)
   python3 "scripts/$gen.py" > /dev/null || { echo "$gen.py failed"; exit 1; }
   if ! git diff --quiet -- fixtures/; then

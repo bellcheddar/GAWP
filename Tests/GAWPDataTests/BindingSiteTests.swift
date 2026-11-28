@@ -312,3 +312,59 @@ struct FrozenRangeTests {
         #expect(!missing.isEmpty, "nothing was reported as unreadable")
     }
 }
+
+/// **THE "ALREADY DRAWN" BRANCH, on the fixture built to reach it.**
+///
+/// `show the biological assembly` had ONE answer for every structure:
+/// "GAWP does not BUILD the copies yet". Measured against 1ATP — the
+/// structure it was written for — that is false: 1ATP's assembly generator
+/// is the identity over two asym ids, so both chains are already in the
+/// file and nothing is missing. And for a structure whose assembly DOES
+/// generate copies, `SceneRenderer.build` has drawn them since that gap was
+/// closed, so it would be false the other way too.
+///
+/// Three cases, three answers. See `V1_4.md` §6c.
+@Suite("the assembly answer depends on what the file asks for")
+struct AssemblyAnswerTests {
+
+    private func refusal(_ phrase: String, in id: String) throws -> String {
+        let s = try VagueTermTests.structure(id)
+        do {
+            let n = try SelectionEngine(structure: s)
+                .resolve(Canon.parse("select \(phrase)").object!).count
+            return "resolved to \(n) atoms"
+        } catch let e as SelectionError {
+            return e.description
+        }
+    }
+
+    /// 1ATP: a 2-mer whose generator is the identity. Nothing is copied and
+    /// nothing is missing, so saying copies are unbuilt would be wrong.
+    @Test("an identity-only assembly says it is what you already see")
+    func identityOnly() throws {
+        let said = try refusal("the biological assembly", in: "1atp")
+        #expect(said.contains("already looking at"), "\(said)")
+        #expect(!said.contains("does not build"),
+                "it claims copies are missing when none are: \(said)")
+    }
+
+    /// dimer2f: the identity and a 2-fold, so one copy IS generated and IS
+    /// drawn. The reason it cannot be selected is §1.2 — an instance is a
+    /// transform and a label, never atoms — not that it does not exist.
+    @Test("a generating assembly says it is drawn, and why it is not atoms")
+    func generated() throws {
+        let said = try refusal("the biological assembly", in: "dimer2f")
+        #expect(said.contains("already drawn"), "\(said)")
+        #expect(said.contains("1 generated cop"), "\(said)")
+        #expect(said.contains("instances rather than atoms"), "\(said)")
+    }
+
+    /// The lattice is a different question and is genuinely not built.
+    @Test("the unit cell says the crystallographic copies are unbuilt")
+    func theLattice() throws {
+        let said = try refusal("the unit cell", in: "1atp")
+        #expect(said.contains("CRYSTALLOGRAPHIC"), "\(said)")
+        #expect(said.contains("Biological assemblies are a separate thing"),
+                "\(said)")
+    }
+}
