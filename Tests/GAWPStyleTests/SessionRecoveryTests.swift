@@ -112,3 +112,50 @@ struct SessionRecoveryTests {
         #expect(script.statements.count == 2, "\(text)")
     }
 }
+
+/// **AN INSTRUMENT RUN IS NOT A SESSION.**
+///
+/// The gate launches the app with `--script`, `--frametest`, `--screenshot`
+/// and `--storeshot` several times a run, and every one of those left a
+/// recovery file behind — so the next person to open GAWP would be told "an
+/// unsaved session from last time is still here" about a session that was a
+/// test. Found by looking in the container after a gate run, which is the
+/// only place it shows: no test can see it and no screenshot contains it.
+@Suite("a test run leaves no session behind")
+struct RecoveryFlagsTests {
+
+    /// The flags are listed in the app, and the guard reads them.
+    @Test("the write is skipped under an instrument flag")
+    func instrumentRunsWriteNothing() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        guard let r = src.range(of: "private func writeRecovery()") else {
+            Issue.record("the recovery write is gone")
+            return
+        }
+        let rest = src[r.upperBound...]
+        let end = rest.range(of: "\n    private func ")?.lowerBound
+            ?? rest.endIndex
+        let body = String(rest[..<end])
+        #expect(body.contains("instrumentFlags"),
+                "an instrument run still writes a recovery file")
+        #expect(body.contains("CommandLine.arguments"),
+                "nothing reads the flags the app was launched with")
+    }
+
+    /// **AND THE LIST COVERS THE FLAGS THE GATE ACTUALLY USES.** A list
+    /// that missed one would leave the file behind on exactly the runs that
+    /// happen most.
+    @Test("every flag the gate launches the app with is in the list")
+    func theListCoversTheGate() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let ci = try AppSurfaceTests.code(at: "scripts/ci.sh")
+        for flag in ["--script", "--frametest", "--screenshot", "--storeshot"] {
+            guard ci.contains(flag) else { continue }
+            // One interpolated literal: a `Comment` is not a `String`,
+            // and `+` on two literals is not one either. Seventh time
+            // tonight, hence the note.
+            #expect(src.contains("\"\(flag)\""),
+                    "the gate launches with \(flag) and the app does not treat it as an instrument run")
+        }
+    }
+}

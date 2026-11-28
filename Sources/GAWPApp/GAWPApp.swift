@@ -3519,6 +3519,24 @@ struct ShellView: View {
         // A replay is where lines DISAPPEAR, which is the case the
         // statement log cannot see. See `InteractionTest.liveScript`.
         InteractionTest.liveScript = scene.scene.script
+        // **AND THE CRASH COPY, because a replay is a script change too.**
+        //
+        // `writeRecovery` was wired into `submit` alone, and `undo`, `redo`
+        // and clicking a card off all return BEFORE it:
+        //
+        //     case .undo: undoLastStatement(); return
+        //
+        // So you took a line back, the app died, and the file offered to
+        // restore the line you had just removed — the crash copy stale in
+        // the one place a user would most mind. Built-but-not-wired, in
+        // code written hours earlier, found by asking which paths change
+        // the script and checking each against the write rather than
+        // trusting the one call site.
+        //
+        // Here rather than at the three call sites, because this function
+        // IS "the script changed, rebuild": anything that edits the script
+        // already ends up here, including whatever gets added next.
+        writeRecovery()
     }
 
     /// Resolves an accession against the committed fixtures and opens it.
@@ -4983,8 +5001,49 @@ struct ShellView: View {
 
     /// Called after every statement. Silent by design — see
     /// `SessionRecovery.write`.
+    ///
+    /// **AN INSTRUMENT RUN IS NOT A SESSION.** The gate launches the app
+    /// with `--script`, `--frametest`, `--screenshot` and `--storeshot`
+    /// several times a run, and every one of those was leaving a recovery
+    /// file behind — so the next person to open GAWP would be told "an
+    /// unsaved session from last time is still here" about a session that
+    /// was a test. Found by looking in the container after a gate run,
+    /// which is the only place it shows.
+    ///
+    /// A crash during a REAL session is what this is for, and a real
+    /// session is one somebody typed into.
+    private static let instrumentFlags = [
+        "--script", "--frametest", "--screenshot", "--storeshot",
+        "--printscript", "--picktest", "--sitetest", "--translate",
+    ]
+
+    /// **AND THE HARNESS REDIRECTS IT RATHER THAN LOSING IT.**
+    ///
+    /// Suppressing the write under `--script` silenced the one instrument
+    /// that can watch it happen: the undo path's recovery write is only
+    /// observable by running a script that ends in `undo` and reading the
+    /// file afterwards. A guard that blocks the test for the behaviour it
+    /// guards is the wrong shape.
+    ///
+    /// So `--recovery-dir <path>` sends the file somewhere the test names,
+    /// and the user's container is untouched either way.
+    private static var recoveryOverride: URL? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--recovery-dir"),
+              i + 1 < args.count else { return nil }
+        return URL(fileURLWithPath: args[i + 1], isDirectory: true)
+    }
+
     private func writeRecovery() {
+        if let override = Self.recoveryOverride {
+            SessionRecovery.write(scene.scene.script, in: override)
+            return
+        }
         guard let base = Self.recoveryBase else { return }
+        let args = Set(CommandLine.arguments)
+        guard !Self.instrumentFlags.contains(where: args.contains) else {
+            return
+        }
         SessionRecovery.write(scene.scene.script, in: base)
     }
 
