@@ -26,6 +26,7 @@
 
 import Foundation
 import GAWPGrammar
+import GAWPData
 
 // MARK: - the scene
 
@@ -288,6 +289,14 @@ public struct SceneState: Sendable {
     /// One predicate, because the pre-run report in `gawp-cli` has to say
     /// the same thing `apply` will do, and two spellings of "is this the
     /// background" is how the report and the figure come to disagree.
+    /// `the labels`, `labels`, `all the labels` — the decoration itself
+    /// rather than a thing that has one.
+    public static func namesTheLabels(_ key: String) -> Bool {
+        let k = key.lowercased().trimmingCharacters(in: .whitespaces)
+        return ["the labels", "labels", "all the labels", "all labels",
+                "the label", "every label"].contains(k)
+    }
+
     public static func namesTheBackground(_ key: String) -> Bool {
         let k = key.lowercased()
         return k == "the background" || k == "background"
@@ -575,6 +584,22 @@ public struct SceneState: Sendable {
             // nothing and leave the plot on screen.
             if key.lowercased().contains("ramachandran") {
                 ramachandranShown = false
+            }
+            // **`hide the labels` TAKES THE LABELS OFF**, for exactly the
+            // reason above and found the same way: a label is a decoration
+            // rather than atoms, so `hidden.insert("the labels")` hid
+            // nothing and left every label on screen while the card
+            // reported success. Two of fable's 323 are this sentence
+            // (`hide the labels`, `remove the labels`), and labelling
+            // something and then wanting it gone is the ordinary case.
+            //
+            // Clears every label rather than one: `the labels` names them
+            // all, and a label on a named selection is still removed by
+            // `hide <that selection>` through the atom path.
+            if Self.namesTheLabels(key) {
+                labelled.removeAll()
+                labelEachResidue.removeAll()
+                return SceneEffect(verb: s.verb, line: line)
             }
             hidden.insert(key)
         case .colour:
@@ -1068,7 +1093,25 @@ public enum CommandLayer {
                            /// the card says so rather than answering zero.
                            /// Zero is a real answer to "how many waters" and
                            /// must not also mean "no structure".
-                           tallyOf: ((Statement) -> String?)? = nil)
+                           tallyOf: ((Statement) -> String?)? = nil,
+                           /// **WHAT A VAGUE TERM MEANT HERE** (§6), from
+                           /// whoever holds the structure: the engine's
+                           /// `frozenCofactor` / `frozenPocket`, or nil when
+                           /// the statement names no such term.
+                           ///
+                           /// **THE APP DID NOT FREEZE ANYTHING.** §6 says a
+                           /// vague term resolves ONCE and the script records
+                           /// what it meant, and the only production caller
+                           /// of `frozenCofactor` was `gawp-cli run --out`.
+                           /// So the same `show the cofactor` carried a
+                           /// binding when a script was exported from the
+                           /// command line and carried the bare WORD when a
+                           /// figure was made in the app — in the binary
+                           /// where figures are actually made. A word is a
+                           /// question: the same line against a structure
+                           /// with a different ligand lines a different
+                           /// pocket and says nothing about it.
+                           frozenBinding: ((Statement) -> String?)? = nil)
         throws -> Card {
         if let p = echo.problem {
             switch p {
@@ -1141,7 +1184,25 @@ public enum CommandLayer {
                     unrenderable.append(st.rawValue)
                 }
             }
-            applied.append(scene.apply(s, locale: locale,
+            // **FROZEN BEFORE IT IS APPLIED**, so the binding is part of
+            // the statement the script keeps rather than a note beside it.
+            //
+            // **NO `bindings.isEmpty` CHECK, because it cannot fail here.**
+            // The first version had one, to avoid re-freezing a statement
+            // that already carried a binding — and the mutation test for it
+            // PASSED with the check deleted, which is how a guard that
+            // cannot fail announces itself. Every statement on this path is
+            // re-parsed from the echo's TEXT a few lines above, and text
+            // carries no bindings: the only statements that arrive with one
+            // come from `Script.parse` when a file is opened, and those go
+            // to `scene.apply` directly without passing here.
+            var statement = s
+            if let resolution = frozenBinding?(s) {
+                statement.bindings = [FreezeBinding(
+                    subject: s.object?.text, resolution: resolution,
+                    stamp: AssertedAnnotation.stampToday())]
+            }
+            applied.append(scene.apply(statement, locale: locale,
                                        atomsAffected: atomsIn?(s) ?? nil))
         }
         var chips = [Chip(source: .computed, detail: "\(applied.count) statement(s)")]

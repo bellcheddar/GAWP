@@ -4147,7 +4147,8 @@ struct ShellView: View {
             guard let card = try? CommandLayer.run(
                 echo, on: &scene,
                 atomsIn: { atomsAffected(by: $0) },
-                tallyOf: { tally(of: $0) }) else {
+                tallyOf: { tally(of: $0) },
+                frozenBinding: { frozenResolution(of: $0) }) else {
                 continue
             }
             cards.append(card)
@@ -4800,6 +4801,37 @@ struct ShellView: View {
             }
             contents.scriptStatementCount = scene.scene.statementCount
         }
+    }
+
+    /// **WHAT A VAGUE TERM MEANT IN THIS STRUCTURE** (§6), or nil.
+    ///
+    /// `gawp-cli run --out` was the only production caller of
+    /// `frozenCofactor`, so `show the cofactor` carried a binding when a
+    /// script was exported from the command line and carried the bare word
+    /// when the same figure was made here. §6's whole argument is that the
+    /// reader of a figure can tell what a word meant on the day it was
+    /// drawn, and the app is where figures are drawn.
+    ///
+    /// Both terms through one function, so a third cannot be added to the
+    /// CLI alone: `SelectionEngine`'s two freezers are the readers, and
+    /// this is the one place the app asks them.
+    private func frozenResolution(of statement: Statement) -> String? {
+        // **THE WORD IS CHECKED BEFORE THE ENGINE IS BUILT.** Constructing
+        // a `SelectionEngine` builds a neighbour grid over every atom, and
+        // this runs once per statement a user types — so building one to
+        // discover that `show the protein as cartoon` names no vague term
+        // would put an O(atoms) pass on the typing path of a 23,694-atom
+        // structure for nothing.
+        let text = statement.object?.text.lowercased() ?? ""
+        guard text.contains("cofactor") || text.contains("co-factor")
+                || text.contains("pocket") || text.contains("active site")
+                || text.contains("binding site") else { return nil }
+        guard let s = structure else { return nil }
+        let engine = SelectionEngine(structure: s)
+        return engine.frozenCofactor(of: statement)
+            ?? engine.frozenPocket(of: statement).flatMap {
+                $0.isEmpty ? nil : $0
+            }
     }
 
     /// Runs a `measure` statement and keeps its result.
@@ -5765,7 +5797,8 @@ struct ShellView: View {
         }
         guard let card = try? CommandLayer.run(
             echo, on: &scene, atomsIn: { atomsAffected(by: $0) },
-            tallyOf: { tally(of: $0) }) else { return }
+            tallyOf: { tally(of: $0) },
+            frozenBinding: { frozenResolution(of: $0) }) else { return }
         // SAID FOR EVERY LINE THAT RAN, per criterion 1.4.
         for line in echo.lines { explainEmptyResult(line) }
         cards.append(card)

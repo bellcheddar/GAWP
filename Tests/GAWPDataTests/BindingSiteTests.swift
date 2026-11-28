@@ -1,0 +1,193 @@
+import Testing
+import Foundation
+import GAWPGrammar
+@testable import GAWPData
+
+/// **`show the active site` — THE FIRST THING ANYBODY ASKS A VIEWER FOR.**
+///
+/// Four of fable's 323 sentences name the site around what is bound, and
+/// GAWP answered *"nothing in this structure is called 'the active site'"*
+/// for three of them and *"'the pocket' needs data GAWP has not computed
+/// yet"* for the fourth. The engine's comment read *"a pocket needs a
+/// cavity-detection pass, which is later work"* — true of the word in the
+/// abstract, and not of the sentence anybody types, because in every one of
+/// those four there is something bound and the site is the protein around
+/// it. `select residues within 5 Å of the ligand` has answered it since
+/// Phase 1.
+///
+/// **THE APO CASE IS STILL REFUSED**, and that is the distinction that makes
+/// this honest rather than convenient: finding an empty pocket IS the
+/// cavity-detection pass, and answering it with the whole protein or with
+/// nothing would be a plausible wrong answer about the one place a reader of
+/// a figure looks first.
+@Suite("the binding site is the residues that line what is bound")
+struct BindingSiteTests {
+
+    static func structure(_ name: String) throws -> Structure {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/\(name).cif"))
+    }
+
+    private func resolve(_ phrase: String, in name: String) throws -> Selection {
+        let s = try Self.structure(name)
+        return try SelectionEngine(structure: s)
+            .resolve(Canon.parse("select \(phrase)").object!)
+    }
+
+    /// **THE ARITHMETIC, not the absence of a complaint.** The site must be
+    /// the same atoms as the sentence it stands for.
+    @Test("the site is exactly the protein residues within 5 A of the ligand")
+    func theSiteIsTheSpelledOutSentence() throws {
+        let s = try Self.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        let pocket = try engine.resolve(
+            Canon.parse("select the pocket").object!)
+        // The sentence a user could already type, intersected with the
+        // protein — which is what the entity means.
+        let shell = try engine.resolve(
+            Canon.parse("select residues within 5 Å of the ligand").object!)
+        let protein = try engine.resolve(
+            Canon.parse("select the protein").object!)
+        let spelled = shell.intersection(protein)
+        #expect(pocket.atomIndices == spelled.atomIndices,
+                "the pocket is \(pocket.count) atoms, the sentence it stands for is \(spelled.count)")
+        // A real site: bigger than a residue, far smaller than the protein.
+        #expect(pocket.count > 30, "\(pocket.count) atoms is not a site")
+        #expect(pocket.count < s.atomCount / 3,
+                "\(pocket.count) of \(s.atomCount) is not a site")
+    }
+
+    /// **THE LIGAND IS NOT PART OF ITS OWN SITE.** `show the active site`
+    /// and then `show the ligand` is how the figure gets made, and a site
+    /// containing the ligand would make the second sentence do nothing.
+    @Test("the site excludes the ligand and the water")
+    func theSiteIsProteinOnly() throws {
+        let s = try Self.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        let pocket = try engine.resolve(
+            Canon.parse("select the pocket").object!)
+        for phrase in ["the ligand", "the water"] {
+            let other = try engine.resolve(
+                Canon.parse("select \(phrase)").object!)
+            let shared = pocket.intersection(other)
+            #expect(shared.count == 0,
+                    "the site shares \(shared.count) atoms with \(phrase)")
+        }
+    }
+
+    /// **EVERY WORD FOR IT IS THE SAME NOUN.**
+    @Test("the active site, the binding site and the binding pocket agree")
+    func theWordsAgree() throws {
+        let pocket = try resolve("the pocket", in: "1atp")
+        for phrase in ["the active site", "the binding site",
+                       "the binding pocket", "the ligand binding site",
+                       "the binding site residues"] {
+            let other = try resolve(phrase, in: "1atp")
+            #expect(other.atomIndices == pocket.atomIndices,
+                    "`\(phrase)` is \(other.count) atoms, the pocket is \(pocket.count)")
+        }
+    }
+
+    /// **AND IT CANONICALISES TO ONE WORD**, so the script says which noun
+    /// GAWP understood rather than echoing the user's synonym back.
+    @Test("every spelling canonicalises to the pocket")
+    func oneCanonicalSpelling() throws {
+        for phrase in ["show the active site", "show the binding site",
+                       "show the binding pocket"] {
+            let rendered = try Canon.parse(phrase).render()
+            #expect(rendered == "show the pocket",
+                    "`\(phrase)` renders as \(rendered)")
+        }
+    }
+
+    /// **AN APO STRUCTURE IS REFUSED, BY NAME.** 1UBQ has nothing bound.
+    @Test("with nothing bound there is no site, and GAWP says why")
+    func apoIsRefused() throws {
+        do {
+            let n = try resolve("the pocket", in: "1ubq").count
+            Issue.record("an apo structure answered with \(n) atoms")
+        } catch let e as SelectionError {
+            let said = e.description
+            #expect(said.contains("nothing is bound"),
+                    "the refusal does not say why: \(said)")
+            #expect(said.contains("cavity detection"),
+                    "the refusal does not say what is missing: \(said)")
+            // **AND IT IS NOT WRAPPED IN A SECOND REASON.** The first
+            // version threw `unsupportedEntity`, which quotes its argument
+            // as a noun's name and appends "needs data GAWP has not
+            // computed yet" — a whole sentence in quotation marks with a
+            // different reason bolted on the end.
+            #expect(!said.contains("needs data GAWP has not computed"),
+                    "the refusal carries a second reason: \(said)")
+        }
+    }
+
+    /// **TWO THINGS BOUND IS TWO SITES, and GAWP will not pick one.** The
+    /// ruling `the cofactor` already follows. The refusal names the escape
+    /// hatch, because a refusal without one is where a user stops.
+    @Test("several ligands refuse by name, with the sentence that works")
+    func severalLigandsRefuse() throws {
+        let s = try Self.structure("synth-cofactors")
+        let engine = SelectionEngine(structure: s)
+        do {
+            let n = try engine.resolve(
+                Canon.parse("select the pocket").object!).count
+            Issue.record("two bound components answered with \(n) atoms")
+        } catch let e as SelectionError {
+            let said = e.description
+            #expect(said.contains("HEM") && said.contains("NAD"),
+                    "the refusal does not name what is bound: \(said)")
+            #expect(said.contains("select residues within"),
+                    "the refusal names no way forward: \(said)")
+        }
+    }
+
+    /// **§6: THE SHELL IS FROZEN INTO THE SCRIPT.** A word is a question —
+    /// the same line against a structure with a different ligand lines a
+    /// different pocket and says nothing about which.
+    @Test("the freeze records the shell, the component and the count")
+    func theFreezeRecordsWhatItMeant() throws {
+        let s = try Self.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        let show = try Canon.parse("show the active site")
+        let frozen = engine.frozenPocket(of: show)
+        guard let frozen else {
+            Issue.record("`show the active site` froze nothing")
+            return
+        }
+        // **THE RESOLUTION IS THE RESIDUE LIST**, in §6's own notation, so
+        // a reader can check the figure against the file. The first version
+        // of this recorded the criterion in the resolution slot — readable
+        // prose and a record of nothing.
+        #expect(frozen.contains("E/"),
+                "the binding names no chain and residue: \(frozen)")
+        #expect(frozen.contains("-"),
+                "no range in a 29-residue site: \(frozen)")
+        let numbers = frozen.split(separator: ",").count
+        #expect(numbers > 5, "\(numbers) parts is not a site: \(frozen)")
+        // **AND THE CRITERION IS IN THE STAMP**, which is where §6's own
+        // example puts the detector: `[frozen 2026-11-17, pocket-CNN v1.2]`.
+        let stamp = SelectionEngine.pocketStamp(engine)
+        #expect(stamp.contains("5 Å"), "no shell in the stamp: \(stamp)")
+        #expect(stamp.contains("ATP"), "no component in the stamp: \(stamp)")
+        #expect(stamp.contains("frozen"), "no date in the stamp: \(stamp)")
+        // A statement naming no vague term freezes nothing.
+        #expect(engine.frozenPocket(
+            of: try Canon.parse("show the protein as cartoon")) == nil)
+        // And an apo structure freezes nothing rather than freezing a
+        // refusal into the script.
+        let apo = SelectionEngine(structure: try Self.structure("1ubq"))
+        let apoFroze = apo.frozenPocket(of: show)
+        #expect(apoFroze == nil, "an apo structure froze: \(apoFroze ?? "")")
+
+        // **AND THE LIST IS THE SAME ATOMS THE SENTENCE SELECTS.** A record
+        // that does not match what was drawn is worse than no record.
+        let pocket = try engine.resolve(
+            Canon.parse("select the pocket").object!)
+        #expect(frozen == SelectionEngine.residueRanges(of: pocket, in: s),
+                "the binding does not describe the selection: \(frozen)")
+    }
+}

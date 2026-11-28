@@ -132,9 +132,17 @@ struct Parser {
         }
         rewriteMakeIntoItsMeaning()
         rewriteStyleFirst()
+        // **BEFORE `rewriteBareColourBy`, NOT AFTER.** `color bychain` is
+        // one token until this runs, so a later position left it as `colour
+        // by chain` with no object: the bare-colour rule had already looked
+        // for `colour by …` and not found it. The fourth time this file's
+        // rewrite ORDER has been the defect, and each time the rule itself
+        // looked right.
+        rewriteJoinedModifiers()
         rewriteBareColourBy()
         rewriteResidueCodeAndNumber()
         rewriteSaveAnImage()
+        rewriteFormatTail()
         dropTheSourceAfterAnAccession()
         // **`show only X` IS REFUSED HERE, AND EXPANDED IN THE COMMAND
         // LAYER.** One sentence, two statements: `CommandLayer.compile`
@@ -173,6 +181,7 @@ struct Parser {
         }
         rewriteHowMany()
         rewriteOnOffSwitches()
+        rewriteStopSpinning()
         rewriteSelectionAlgebra()
         try rewriteCameraLeniency()
         rewriteFamiliarSpellings()
@@ -1413,6 +1422,81 @@ extension Parser {
         }
     }
 
+    /// **FOUR WAYS TO NAME A FORMAT, three of them refused.**
+    ///
+    /// Measured 2026-11-27 against fable's 323. `export the figure as png`
+    /// and `save figure.png` worked; every other way a person writes the
+    /// same instruction did not:
+    ///
+    ///     save the image as figure.png     Expected a format, found "figure.png"
+    ///     export the structure as a PDB file   Expected a format, found "a"
+    ///     export the structure as pdb file     Expected end of statement, found "file"
+    ///     save the structure as pdb        Expected "the view" or "the session"
+    ///
+    /// The capability has shipped since 1.3 in each case. What was missing
+    /// was an article, the word "file", a filename, and `save` meaning
+    /// `export` for something that is not a picture — which is how the
+    /// sentence is written in a figure legend and in an email.
+    ///
+    /// **THE FILENAME IS DROPPED, and that is a decision rather than an
+    /// omission.** `save figure.png` has always dropped it: §1 makes the
+    /// script the state, and where a file was written is not state — the
+    /// same script run tomorrow into a different directory produces the
+    /// same figure. Keeping the name in the statement would put a path
+    /// inside a published figure's own provenance.
+    ///
+    /// `save the view` and `save the session` keep their own verb, which is
+    /// checked FIRST: a session is not exported, it is saved, and §1's
+    /// whole argument for sessions is that the two are different things.
+    mutating func rewriteFormatTail() {
+        guard let first = cur else { return }
+        let isSave = first.lower == "save"
+        let isExport = first.lower == "export"
+            || Vocab.verbSynonyms[first.lower] == "export"
+        guard isSave || isExport else { return }
+        // `save the view as closed`, `save the session as yesterday`: the
+        // tail is a NAME, not a format, and this rewrite must not touch it.
+        if isSave, peek(1)?.lower == "the",
+           ["view", "session"].contains(peek(2)?.lower ?? "") { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        guard var j = (i..<t.count).first(where: { t[$0].lower == "as" })
+        else { return }
+        j += 1
+        guard j < t.count else { return }
+        // **NOTHING IS MUTATED UNTIL THE TAIL IS KNOWN TO BE A FORMAT.**
+        //
+        // The first version stripped the article and THEN checked, so
+        // `export as a Cell double column` and `export as a poster` — two
+        // lines of the committed parity corpus, which name an export PRESET
+        // and not a format — lost their article and stopped parsing. Caught
+        // by `parityCorporaParse`, which exists because one refusal costs
+        // the whole parity sweep.
+        let articled = ["a", "an", "the"].contains(t[j].lower)
+            && j + 1 < t.count
+        let head = articled ? j + 1 : j
+        var format = t[head].lower
+        let raw = t[head].raw
+        if raw.contains("."),
+           let ext = raw.split(separator: ".").last.map(String.init) {
+            format = ext.lowercased()
+        }
+        guard Vocab.formats.contains(format) else { return }
+        if articled { t.remove(at: j) }
+        t[j] = word(format)
+        // "as pdb file", "as a PDB format"
+        if j + 1 < t.count,
+           ["file", "files", "format", "image", "picture"]
+               .contains(t[j + 1].lower) {
+            t.removeSubrange((j + 1)..<t.count)
+        }
+        // **AND `save` MEANS `export` ONCE A FORMAT IS NAMED.** `save the
+        // structure as pdb` is the sentence a crystallographer writes; §4's
+        // `save` is for the view and the session, which returned above.
+        if isSave { t[i] = word("export") }
+    }
+
     /// **`load 1ubq from the PDB` — the source, parsed and dropped.**
     ///
     /// Fable's E.3 #11, four corpus sentences. `from the PDB`, `from RCSB`,
@@ -1782,6 +1866,99 @@ extension Parser {
     /// — so it stays refused and reaches the model. Fable said the same:
     /// this one "needs a default object", and inventing one would attach a
     /// decoration to whatever happened to be loaded.
+    /// **`stop spinning` IS `spin nothing`.**
+    ///
+    /// The app's `applySpin` already records the decision and the reason:
+    /// *"`spin nothing` is the stop form because `select nothing` already
+    /// is: a second spelling for 'stop' would be a word the grammar does
+    /// not have, and §4 is a closed verb list."* The note the app prints
+    /// when a spin starts even tells the user so.
+    ///
+    /// What was missing is that nobody types it. `stop spinning`, `stop the
+    /// spin`, `stop rotating` were answered *"stop" is not one of the 26
+    /// verbs* — a true sentence about the grammar that leaves a figure
+    /// turning on screen with no way to settle it but the mouse. §4 stays
+    /// closed: these are spellings of a statement GAWP already has.
+    ///
+    ///     stop spinning   →   spin nothing
+    ///     stop the spin   →   spin nothing
+    ///     stop rotating   →   spin nothing
+    /// **`color bychain` AND `select non-protein atoms`.**
+    ///
+    /// Two more of fable's 323, both a word other viewers join up and GAWP
+    /// read as a name: *"nothing in this structure is called 'bychain'"*
+    /// and the same for `non-protein atoms`. ChimeraX's `color bychain` and
+    /// PyMOL's `not polymer` are how a decade of users say these.
+    ///
+    ///     color bychain              → colour atoms by chain
+    ///     color byelement            → colour atoms by element
+    ///     select non-protein atoms   → select atoms not in the protein
+    ///     hide non-protein atoms     → hide atoms not in the protein
+    ///
+    /// **`byres` IS NOT IN THE LIST**, deliberately: in PyMOL it expands a
+    /// selection to whole residues and does not colour anything, so reading
+    /// it as `by residue` would answer a different question with a figure
+    /// that looks plausible.
+    mutating func rewriteJoinedModifiers() {
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        let joined: [String: String] = [
+            "bychain": "chain", "bychains": "chain",
+            "byelement": "element", "byelem": "element",
+            "byatom": "element",
+            "bybfactor": "B-factor", "byb": "B-factor",
+        ]
+        var k = i
+        while k < t.count {
+            if let property = joined[t[k].lower] {
+                t.replaceSubrange(k...k, with: [word("by"), word(property)])
+                k += 2
+                continue
+            }
+            // `non-protein atoms`, `nonprotein atoms`, `non protein atoms`.
+            let stem = t[k].lower.hasPrefix("non-")
+                ? String(t[k].lower.dropFirst(4))
+                : (t[k].lower.hasPrefix("non") && t[k].lower.count > 3
+                   ? String(t[k].lower.dropFirst(3)) : nil)
+            if let stem, !stem.isEmpty,
+               Vocab.entityPhrases.contains(where: {
+                   $0.0 == "the " + stem || $0.0 == stem
+               }) {
+                var end = k + 1
+                if end < t.count, t[end].lower == "atoms" { end += 1 }
+                // The article only when the table carries it: `the
+                // protein` and `water` are both entity spellings, and
+                // `atoms not in the water` is not one.
+                let articled = Vocab.entityPhrases
+                    .contains { $0.0 == "the " + stem }
+                t.replaceSubrange(k..<end, with:
+                    [word("atoms"), word("not"), word("in")]
+                    + (articled ? [word("the")] : []) + [word(stem)])
+                k += articled ? 5 : 4
+                continue
+            }
+            k += 1
+        }
+    }
+
+    mutating func rewriteStopSpinning() {
+        guard let first = cur,
+              ["stop", "halt", "freeze"].contains(first.lower),
+              let n = peek(1) else { return }
+        var at = i + 1
+        if ["the", "it"].contains(n.lower), i + 2 < t.count { at = i + 2 }
+        guard at < t.count,
+              ["spinning", "spin", "rotating", "rotation", "turning",
+               "spinning."].contains(t[at].lower),
+              at + 1 >= t.count
+        else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t.replaceSubrange(i..<t.count, with: [word("spin"), word("nothing")])
+    }
+
     mutating func rewriteOnOffSwitches() {
         guard let first = cur, first.lower == "turn", let n = peek(1),
               ["on", "off"].contains(n.lower), i + 2 < t.count

@@ -638,10 +638,81 @@ public struct SelectionEngine {
             }
             return out
 
-        // A pocket needs a cavity-detection pass, which is later work. Failing
-        // loudly beats drawing nothing while looking like an answer.
+        // **THE SITE IS THE RESIDUES THAT LINE WHAT IS BOUND.**
+        //
+        // This case read *"a pocket needs a cavity-detection pass, which is
+        // later work"* and refused. True of the word in the abstract, and
+        // not of the sentence anybody types: `show the active site`, `show
+        // the binding site`, `show the binding pocket` and `select the
+        // binding site residues` are four of fable's 323, and in every one
+        // of them there is something bound and the site is the part of the
+        // protein around it. `select residues within 5 Å of the ligand`
+        // already answered it; the words people use did not.
+        //
+        // **TWO CASES, AND ONLY ONE OF THEM IS A CAVITY PROBLEM.**
+        //
+        //   something bound   the site is the residues lining it, measured
+        //   nothing bound     a cavity GAWP cannot find, and it says so
+        //
+        // The second keeps the original refusal, with the reason stated:
+        // finding an empty pocket IS the cavity-detection pass, and
+        // answering it with the whole protein, or with nothing, would be a
+        // plausible wrong answer about the one place a reader looks first.
+        //
+        // **PROTEIN RESIDUES ONLY.** The ligand is not part of its own site
+        // and the waters around it are not either; `show the active site`
+        // followed by `show the ligand` is how the figure gets made, and a
+        // site that already contained the ligand would make the second
+        // sentence do nothing.
+        //
+        // The shell is frozen into the script, not kept as a word — see
+        // `frozenPocket`. §6: a vague term resolves ONCE and the script
+        // records what it meant, so a figure rebuilt against a different
+        // structure cannot quietly line a different pocket.
         case .pocket:
-            throw SelectionError.unsupportedEntity(entity.canonical)
+            // `.ligand` returns a selection and never throws, so there is no
+            // error path to catch here: an empty one is the apo case.
+            let bound = try baseSet(.ligand)
+            // **`couldNotResolveHere`, WHICH IS PASSED THROUGH VERBATIM.**
+            // `unsupportedEntity` wraps its argument in "'…' needs data
+            // GAWP has not computed yet", so the first version of this read
+            // *'the pocket — nothing is bound in this structure, so there is
+            // no site to line…' needs data GAWP has not computed yet* — a
+            // whole sentence quoted as though it were the name of a noun,
+            // and a reason bolted onto a different reason. Measured by
+            // reading it on an apo structure, which is the only way that
+            // kind of thing is ever found.
+            guard bound.count > 0 else {
+                throw SelectionError.couldNotResolveHere(
+                    "nothing is bound in this structure, so there is no "
+                    + "site to line. An empty pocket needs cavity "
+                    + "detection, which GAWP does not do: that is a "
+                    + "question about a shape rather than about atoms.")
+            }
+            // **TWO LIGANDS ARE TWO SITES**, and GAWP will not pick one.
+            // The same ruling `the cofactor` already follows, for the same
+            // reason: a figure of the wrong site is a figure nobody can
+            // tell is wrong. The escape hatch is named, because a refusal
+            // without one is where a user stops.
+            let components = ligandCompIDs().sorted()
+            guard components.count <= 1 else {
+                throw SelectionError.couldNotResolveHere(
+                    "the pocket — this structure has "
+                    + "\(components.count) things bound: "
+                    + "\(components.joined(separator: ", ")). Say which "
+                    + "site you mean: `select residues within "
+                    + "\(Int(Self.pocketShell)) Å of \(components[0])`.")
+            }
+            let near = try withinDistance(Self.pocketShell, of: bound,
+                                          granular: true)
+            let lining = near.intersection(try baseSet(.protein))
+            guard lining.count > 0 else {
+                throw SelectionError.couldNotResolveHere(
+                    "what is bound here has no protein residue within "
+                    + "\(Int(Self.pocketShell)) Å of it, so there is no "
+                    + "site around it")
+            }
+            return lining
 
         // MODELS ARE PART OF ONE FILE, not a session-level noun.
         //
@@ -1127,6 +1198,87 @@ public struct SelectionEngine {
         return granular ? s.expandedToResidues(hit) : hit
     }
 
+    /// **5 Å, AND IT IS IN THE SCRIPT RATHER THAN HERE.**
+    ///
+    /// The shell every viewer uses for "residues around the ligand" and the
+    /// one a reader of a figure legend expects. It is frozen into the
+    /// statement by `frozenPocket`, so the number a figure was drawn with
+    /// travels with the figure and a different one can be said out loud:
+    /// `select residues within 4 Å of the ligand` was always available and
+    /// still is.
+    public static let pocketShell: Float = 5.0
+
+    /// What `the pocket` meant in THIS structure, for §6's freeze, or nil
+    /// when the statement does not name it or nothing is bound.
+    ///
+    /// Follows `frozenCofactor` exactly, for the reason that one records:
+    /// without the binding the script keeps the WORD, and the word is a
+    /// question — the same line against a structure with a different ligand
+    /// lines a different pocket and says nothing about it.
+    public func frozenPocket(of statement: Statement) -> String? {
+        let text = statement.object?.text.lowercased() ?? ""
+        guard text.contains("pocket") || text.contains("active site")
+                || text.contains("binding site") else { return nil }
+        let ids = ligandCompIDs().sorted()
+        guard ids.count == 1 else { return nil }
+        guard let lining = try? baseSet(.pocket) else { return nil }
+        return Self.residueRanges(of: lining, in: structure)
+    }
+
+    /// **THE STAMP SLOT CARRIES WHAT RESOLVED IT**, which in §6's own
+    /// example is `[frozen 2026-11-17, pocket-CNN v1.2]` — a date and the
+    /// detector. GAWP's detector is arithmetic, so it names the arithmetic.
+    public static func pocketStamp(_ engine: SelectionEngine) -> String {
+        let ids = engine.ligandCompIDs().sorted().joined(separator: ", ")
+        return "frozen \(AssertedAnnotation.stampToday()), protein within "
+            + "\(Int(pocketShell)) Å of \(ids)"
+    }
+
+    /// **THE EXACT MACHINE RECORD §6 ASKS FOR**, in §6's own notation:
+    /// `E/120-123, E/168, E/170-173`.
+    ///
+    /// The first version of the pocket freeze recorded the CRITERION —
+    /// "residues of the protein within 5 Å of ATP — 29 residues" — which is
+    /// readable prose and not a record of anything. §6 wants both, and is
+    /// specific about where each goes: the resolution is the residue list,
+    /// and the stamp carries the date and what resolved it. A criterion in
+    /// the resolution slot means a reader cannot check the figure against
+    /// the file, which is the one thing a frozen binding is for.
+    public static func residueRanges(of sel: Selection,
+                                     in s: Structure) -> String {
+        var byChain: [String: [Int]] = [:]
+        for r in s.residues where !r.atoms.isEmpty {
+            guard r.atoms.contains(where: { sel.contains($0) }),
+                  // Author numbering, which is §9.1's default frame and the
+                  // numbering a reader of a paper has. A residue with
+                  // neither number cannot be named, and is left out rather
+                  // than recorded as "?" in a machine record.
+                  let number = r.authSeqID ?? r.labelSeqID else { continue }
+            byChain[s.chains[r.chainIndex].authAsymID, default: []]
+                .append(number)
+        }
+        guard !byChain.isEmpty else { return "" }
+        var parts: [String] = []
+        for chain in byChain.keys.sorted() {
+            let numbers = byChain[chain]!.sorted()
+            var start = numbers[0]
+            var prev = numbers[0]
+            func flush() {
+                parts.append(start == prev
+                    ? "\(chain)/\(start)"
+                    : "\(chain)/\(start)-\(prev)")
+            }
+            for n in numbers.dropFirst() {
+                if n == prev + 1 { prev = n; continue }
+                flush()
+                start = n
+                prev = n
+            }
+            flush()
+        }
+        return parts.joined(separator: ", ")
+    }
+
     /// What `the cofactor` means in THIS structure, for §6's freeze, or nil
     /// when the statement does not name it or it did not resolve to exactly
     /// one component.
@@ -1146,7 +1298,7 @@ public struct SelectionEngine {
     /// The distinct non-polymer component ids in this structure, by the
     /// same rule `the ligand` uses: what is left once polymer, water,
     /// hydrogens, metals and the crystallisation additives are set aside.
-    private func ligandCompIDs() -> Set<String> {
+    func ligandCompIDs() -> Set<String> {
         let s = structure
         var out: Set<String> = []
         for a in 0..<s.atomCount where s.atoms.isHetatm[a] {
@@ -1602,6 +1754,21 @@ public struct SelectionEngine {
                 + "the ligand` — and `\(text)` refers to it from then on.")
         }
 
+        // **A LABEL IS A DECORATION, NOT ATOMS.**
+        //
+        // `select the labels` and `colour the labels red` land here, and
+        // "nothing in this structure is called 'the labels'" is the same
+        // uninformative truth as it was for `it`: no structure has anything
+        // called that, and the sentence a user wants is about the labels
+        // they just put on.
+        if ["the labels", "labels", "the label"].contains(lower) {
+            throw SelectionError.notAnAtomSelection(
+                text,
+                because: "labels are drawn on the figure rather than being "
+                    + "part of the molecule. `label <selection>` adds them "
+                    + "and `hide the labels` takes them all off.")
+        }
+
         // **`select nothing` IS AN INSTRUCTION, NOT A NAME.**
         //
         // `deselect` canonicalises to it, and the engine looked the word up
@@ -1616,7 +1783,49 @@ public struct SelectionEngine {
                     + "clears what is selected; nothing needs looking up.")
         }
 
+        // **`D184` NAMES TWO DIFFERENT THINGS, so it says both.**
+        //
+        // `Asp184` has rewritten to `residue 184 named ASP` since 1.42, and
+        // that rewrite is deliberately restricted to THREE-letter codes.
+        // The comment on `rewriteResidueCodeAndNumber` records why: *"`D184`
+        // means Asp184 to one reader and chain D residue 184 to another, and
+        // both conventions are in daily use. A rewrite would have to choose,
+        // silently, in a sentence about an atom someone is going to publish.
+        // It stays refused, where the model can ask which was meant."*
+        //
+        // It did not stay refused. It parsed as a NAME and came back
+        // "nothing in this structure is called 'D184'" — which is false of
+        // 1ATP, where chain E residue 184 is an aspartate and D184 is what
+        // the paper calls it. The decision was right; the message was the
+        // part that never happened. A component id of the same shape (`G39`,
+        // `A12`) resolves above and never reaches here.
+        if let (code, number) = Self.oneLetterCodeAndNumber(text) {
+            throw SelectionError.couldNotResolveHere(
+                "'\(text)' could be two things and GAWP will not choose. "
+                + "For \(code)\(number) the residue, say `residue "
+                + "\(number) named \(code)`; for residue \(number) of "
+                + "chain \(text.prefix(1).uppercased()), say `residue "
+                + "\(number) of chain \(text.prefix(1).uppercased())`.")
+        }
+
         throw SelectionError.unresolvedReference(text)
+    }
+
+    /// `D184` → ("ASP", 184), and nil for anything else.
+    ///
+    /// Only a letter that IS an amino-acid code: `X7` is not a residue and
+    /// must stay an ordinary unresolved name.
+    static func oneLetterCodeAndNumber(_ text: String) -> (String, Int)? {
+        guard text.count >= 2, let letter = text.first,
+              letter.isLetter else { return nil }
+        let digits = String(text.dropFirst())
+        guard !digits.isEmpty, digits.allSatisfy(\.isNumber),
+              let number = Int(digits) else { return nil }
+        let want = Character(letter.uppercased())
+        guard let comp = Aligner.oneLetterTable.first(where: {
+            $0.value == want && $0.key.count == 3
+        })?.key else { return nil }
+        return (comp, number)
     }
 
     /// §1.4's reference register, matching the grammar's own set and the

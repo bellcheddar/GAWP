@@ -273,7 +273,27 @@ enum Vocab {
         // grammar keeps one canonical form.
         ("the nucleic acid", .nucleicAcid), ("the nucleic acids", .nucleicAcid),
         ("the dna", .nucleicAcid), ("the rna", .nucleicAcid),
+        // **`sidechain atoms` IS `the sidechains`, 2026-11-28.** A noun
+        // with "atoms" after it: PyMOL's `sidechain` selector spelled the
+        // way a person types it. Answered "nothing in this structure is
+        // called 'sidechain atoms'".
+        ("sidechain atoms", .sidechains), ("side chain atoms", .sidechains),
+        ("the sidechain atoms", .sidechains),
+        ("backbone atoms", .backbone), ("the backbone atoms", .backbone),
+        ("mainchain atoms", .backbone), ("main chain atoms", .backbone),
         ("the interface", .interface), ("the pocket", .pocket),
+        // **THE WORDS A BIOLOGIST USES FOR THE POCKET, 2026-11-27.** Four
+        // of fable's 323 and the first thing anybody asks a viewer for:
+        // `show the active site` parsed as a THING CALLED "the active
+        // site" and answered "nothing in this structure is called 'the
+        // active site'". They are the same noun, so they canonicalise to
+        // the same word and the script says which one GAWP understood.
+        ("the active site", .pocket), ("the active-site", .pocket),
+        ("active site", .pocket), ("the binding site", .pocket),
+        ("binding site", .pocket), ("the binding pocket", .pocket),
+        ("binding pocket", .pocket), ("the ligand binding site", .pocket),
+        ("the binding site residues", .pocket),
+        ("the active site residues", .pocket),
         ("ball and stick", .atoms),  // guarded: only after `as`
         ("sidechains", .sidechains), ("side chains", .sidechains),
         ("backbone", .backbone), ("hydrogens", .hydrogens),
@@ -309,6 +329,15 @@ enum Vocab {
         // Bare as well as articled, for the reason stated above.
         ("the view", .view), ("view", .view),
         ("the background", .background), ("background", .background),
+        // **PyMOL's OWN SPELLINGS, 2026-11-27.** `set bgColor white` and
+        // `bg_color white` are what a decade of PyMOL users type, and
+        // `set the background to white` already canonicalises to `colour
+        // the background in white` — so the word was the only thing
+        // missing. Measured: three of fable's 323 are a background
+        // sentence, and `set bgColor white` became `colour bgColor in
+        // white`, hunting for a residue called bgColor.
+        ("bgcolor", .background), ("bg_color", .background),
+        ("bg", .background), ("the bgcolor", .background),
         // **`the session`, 2026-11-27.** `save the session as yesterday`.
         // Articled only: a bare `session` is not a word anybody types as a
         // noun phrase on its own, and `the view` is articled-and-bare only

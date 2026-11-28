@@ -152,11 +152,26 @@ struct BareColourTests {
                 == "colour the protein in red")
         #expect(try render("colour the protein by chain")
                 == "colour the protein by chain")
-        // **A TYPO IS NOT A BARE COLOUR.** `colour bychain` is a sentence
-        // about a thing called "bychain", and nothing in any structure is
-        // called that. It belongs with the refusals, where the model can
-        // ask what was meant, rather than being guessed into a rewrite.
-        #expect(try render("colour bychain") == "colour bychain")
+        // **REVERSED 2026-11-28, ON A FACT THE EARLIER REASONING HAD
+        // WRONG.** This read:
+        //
+        //   A TYPO IS NOT A BARE COLOUR. `colour bychain` is a sentence
+        //   about a thing called "bychain", and nothing in any structure is
+        //   called that. It belongs with the refusals, where the model can
+        //   ask what was meant, rather than being guessed into a rewrite.
+        //
+        // `bychain` is not a typo. It is ChimeraX's own keyword — `color
+        // bychain` — which is why it is in fable's corpus at all: that
+        // corpus was written by reading PyMOL's `keywords.py`, ChimeraX's
+        // command index and Mol*'s query language. Refusing a real keyword
+        // from a real viewer is not the same thing as refusing a slip of
+        // the fingers.
+        //
+        // The risk the earlier decision named — guessing silently — is
+        // answered by the canonical form rather than by refusing: the user
+        // sees `colour atoms by chain` written back, which is GAWP saying
+        // what it understood. See `rewriteJoinedModifiers`.
+        #expect(try render("colour bychain") == "colour atoms by chain")
         #expect(try render("colour chain E blue") == "colour chain E in blue")
     }
 }
@@ -282,5 +297,127 @@ struct ResidueCodeAndNumberTests {
         #expect(try render("select residue 184") == "select residue 184")
         // `cys` is a code; `cysx` is not, and neither is a four-letter stem.
         #expect(try render("select Cys199") == "select residue 199 named CYS")
+    }
+
+    /// **FOUR WAYS TO NAME A FORMAT**, three of which were refused while
+    /// the capability behind them had shipped in 1.3. See
+    /// `rewriteFormatTail`.
+    @Test("an article, the word file, and a filename all name a format")
+    func formatTails() throws {
+        #expect(try render("save the image as figure.png")
+                == "export the figure as png")
+        #expect(try render("export the structure as a PDB file")
+                == "export the structure as pdb")
+        #expect(try render("export the structure as pdb file")
+                == "export the structure as pdb")
+        #expect(try render("save the structure as pdb")
+                == "export the structure as pdb")
+        #expect(try render("export the figure as a png")
+                == "export the figure as png")
+        // The two forms that already worked still mean what they meant.
+        #expect(try render("export the figure as png")
+                == "export the figure as png")
+        #expect(try render("save figure.png") == "export the figure as png")
+    }
+
+    /// **AN EXPORT PRESET IS NOT A FORMAT**, and the first version of the
+    /// rewrite above stripped the article before checking, which broke two
+    /// lines of the committed parity corpus. Here as well as there, because
+    /// a corpus test says WHICH line broke and a unit test says why.
+    @Test("as a poster still names a preset")
+    func presetsKeepTheirArticle() throws {
+        #expect(try render("export as a poster") == "export as a poster")
+        #expect(try render("export as a Cell double column")
+                == "export as a Cell double column")
+    }
+
+    /// **AND `save the view` / `save the session` KEEP THEIR OWN VERB.**
+    ///
+    /// §1's argument for sessions is that saving one is not exporting
+    /// anything: the tail is a NAME, not a format. If the rewrite above
+    /// ever reaches them, `save the session as yesterday` becomes an export
+    /// of a figure called yesterday.
+    @Test("the view and the session are saved, not exported")
+    func savingIsNotExporting() throws {
+        #expect(try render("save the view as closed")
+                == "save the view as closed")
+        #expect(try render("save the session as yesterday")
+                == "save the session as yesterday")
+    }
+
+    /// **`stop spinning` IS `spin nothing`**, which the app's own note
+    /// tells the user and the grammar did not accept.
+    @Test("a spin can be stopped in the words people use")
+    func stopSpinning() throws {
+        for line in ["stop spinning", "stop the spin", "stop rotating",
+                     "freeze spinning", "halt the spin"] {
+            #expect(try render(line) == "spin nothing",
+                    "`\(line)` did not stop the spin")
+        }
+        #expect(try render("spin nothing") == "spin nothing")
+        #expect(try render("spin the protein") == "spin the protein")
+    }
+
+    /// **AND `stop` ON ITS OWN STAYS REFUSED.** §4 is a closed verb list,
+    /// and a rewrite that turns any `stop …` into a spin statement would
+    /// answer `stop the ligand` by stopping a spin nobody started.
+    @Test("stop is not a verb for anything else")
+    func stopIsNotAVerb() throws {
+        for line in ["stop", "stop the ligand", "stop the export"] {
+            #expect((try? render(line)) == nil,
+                    "`\(line)` was given a meaning")
+        }
+    }
+
+    /// **A JOINED MODIFIER AND A NEGATED NOUN**, both read as names before.
+    @Test("bychain and non-protein are the words they join up")
+    func joinedModifiers() throws {
+        #expect(try render("color bychain") == "colour atoms by chain")
+        #expect(try render("colour byelement") == "colour atoms by element")
+        #expect(try render("select non-protein atoms")
+                == "select atoms not in the protein")
+        #expect(try render("select nonprotein atoms")
+                == "select atoms not in the protein")
+        // The article follows the table: `water` is an entity spelling and
+        // `the water` is not, so `atoms not in water` is the canonical form.
+        #expect(try render("hide non-water atoms")
+                == "hide atoms not in water")
+        // **AND `byres` IS NOT IN THE LIST.** In PyMOL it expands a
+        // selection to whole residues and colours nothing, so reading it as
+        // `by residue` would answer a different question with a figure that
+        // looks plausible.
+        #expect((try? render("colour byres")) != "colour atoms by residue")
+    }
+
+    /// **THE ORDER, which was the defect and not the rule.** `color
+    /// bychain` is one token until `rewriteJoinedModifiers` runs, so with
+    /// that rewrite placed after `rewriteBareColourBy` the result was
+    /// `colour by chain` — a modifier with no object, which resolves to
+    /// nothing. The fourth time this file's rewrite order has been the bug.
+    @Test("a joined modifier still gets its object")
+    func joinedModifiersKeepTheirObject() throws {
+        for line in ["color bychain", "colour byelement", "colour by chain"] {
+            let out = try render(line)
+            #expect(out.hasPrefix("colour atoms by"),
+                    "`\(line)` lost its object: \(out)")
+        }
+    }
+
+    /// `sidechain atoms` and the rest: a noun with "atoms" after it.
+    @Test("a noun with atoms after it is still that noun")
+    func nounsWithAtoms() throws {
+        #expect(try render("select sidechain atoms") == "select sidechains")
+        #expect(try render("select backbone atoms") == "select backbone")
+        #expect(try render("select main chain atoms") == "select backbone")
+    }
+
+    /// PyMOL's own spellings of the ground, which three of fable's 323 use.
+    @Test("bgColor is the background")
+    func pymolsBackground() throws {
+        for line in ["set bgColor white", "set bg white",
+                     "set the background to white"] {
+            #expect(try render(line) == "colour the background in white",
+                    "`\(line)` did not reach the ground")
+        }
     }
 }

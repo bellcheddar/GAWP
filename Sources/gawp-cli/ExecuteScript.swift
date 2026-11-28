@@ -615,6 +615,26 @@ func executeScript(_ script: Script, to outPath: String,
         // second cofactor in it and the line refuses instead of drawing
         // what it drew before. The binding records what it meant here, the
         // way `align` records its RMSD and `annotate` its residue list.
+        // **AND THE POCKET FREEZES THE SAME WAY**, for the same reason:
+        // `show the active site` against a structure with a different
+        // ligand lines a different pocket, and the word says nothing about
+        // which. `frozenPocket` records the shell and the component.
+        if let st = loaded,
+           let resolved = SelectionEngine(structure: st)
+               .frozenPocket(of: statement), !resolved.isEmpty {
+            var frozen = statement
+            frozen.bindings = [FreezeBinding(
+                subject: statement.object?.text, resolution: resolved,
+                stamp: SelectionEngine.pocketStamp(
+                    SelectionEngine(structure: st)))]
+            let tag = statement.verb.rawValue
+                .padding(toLength: 10, withPad: " ", startingAt: 0)
+            print("\(tag)\(frozen.render())")
+            for b in frozen.bindings { print("\(tag)  " + b.render()) }
+            scene.apply(frozen)
+            frozenBindings += 1
+            continue
+        }
         if let st = loaded, statement.object?.text.contains("cofactor") == true,
            let resolved = SelectionEngine(structure: st)
                .frozenCofactor(of: statement) {

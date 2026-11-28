@@ -158,6 +158,15 @@ extension UnappliedStatements {
             // called it unapplied, and the refusal it printed named the
             // sentence that had just produced it as the cure.
             if ground != nil { continue }
+            // **`hide the labels` TAKES THE LABELS OFF**, and a label is a
+            // decoration rather than atoms — so the report said "nothing in
+            // this structure is called 'the labels'" about a statement the
+            // scene had just honoured. The third time this exact shape has
+            // appeared tonight: the scene does the work, the report resolves
+            // the words, and the two disagree.
+            if st.verb == .hide,
+               let t = st.object?.text,
+               SceneState.namesTheLabels(t) { continue }
             // `select nothing` / `deselect`: the scene clears the selection,
             // which is the whole effect. Nothing to resolve.
             if st.verb == .select,

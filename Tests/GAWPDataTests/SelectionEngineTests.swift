@@ -60,11 +60,17 @@ struct OfEntityTests {
     func literalPhrasesStillMatch() throws {
         let s = try OfEntityTests.structure("1atp")
         let engine = SelectionEngine(structure: s)
-        // `the pocket` needs computation GAWP has not done, and must say so
-        // rather than resolving to something else or to nothing.
+        // **THE SUBJECT CHANGED ON 2026-11-28, NOT THE RULE.** This read
+        // `residues of the pocket`, chosen because the pocket was the
+        // article-carrying phrase that could not resolve — so a wrong
+        // article lookup would show up as a wrong ANSWER rather than as a
+        // refusal. The pocket resolves now (`BindingSiteTests`), so the
+        // probe is a term that still has no resolver. The rule under test
+        // is unchanged: the exact phrase is tried before the article is
+        // stripped.
         #expect(throws: SelectionError.self) {
             _ = try engine.resolve(
-                Canon.parse("select residues of the pocket").object!)
+                Canon.parse("select residues of the catalytic triad").object!)
         }
         // And the canonicaliser is untouched.
         #expect(try Canon.parse("call that the pocket").render()
@@ -98,7 +104,12 @@ struct VagueTermTests {
     func vagueTermsAreHonest() throws {
         let s = try VagueTermTests.structure("1atp")
         let engine = SelectionEngine(structure: s)
-        for term in ["the binding site", "the catalytic triad", "the hinge",
+        // **`the binding site` LEFT THIS LIST ON 2026-11-28**, because §6
+        // asks for a resolver and it has one: it is the same noun as `the
+        // pocket` and resolves to the protein residues lining what is
+        // bound, frozen into the script in §6's own format. The other five
+        // have no detector and still say so. See `BindingSiteTests`.
+        for term in ["the catalytic triad", "the hinge",
                      "the HRD motif", "the oxyanion hole"] {
             let object = try #require(
                 Canon.parse("select \(term)").object)
@@ -137,5 +148,72 @@ struct VagueTermTests {
             .deletingLastPathComponent()
         return try MMCIFReader().read(contentsOf: root
             .appendingPathComponent("fixtures/cif/\(name).cif"))
+    }
+}
+
+/// **`D184` NAMES TWO THINGS, AND THE REFUSAL SAYS BOTH.**
+///
+/// 1.42 restricted the `Asp184` → `residue 184 named ASP` rewrite to
+/// three-letter codes, and the comment recording that decision said `D184`
+/// *"stays refused, where the model can ask which was meant"*. It did not:
+/// it parsed as a name and came back *"nothing in this structure is called
+/// 'D184'"*, which is false of 1ATP — chain E residue 184 is an aspartate,
+/// and D184 is what the paper calls it.
+///
+/// The decision stands. GAWP still refuses to choose between a residue code
+/// and a chain id. What is new is that it names both readings and the
+/// sentence for each.
+@Suite("a one-letter code names two things and says so")
+struct OneLetterCodeTests {
+
+    private func refusal(_ phrase: String) throws -> String {
+        let s = try VagueTermTests.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        do {
+            let n = try engine.resolve(Canon.parse("select \(phrase)").object!)
+                .count
+            return "resolved to \(n) atoms"
+        } catch let e as SelectionError {
+            return e.description
+        }
+    }
+
+    @Test("both readings are named, with the sentence for each")
+    func bothReadingsAreNamed() throws {
+        let said = try refusal("D184")
+        #expect(said.contains("residue 184 named ASP"),
+                "the residue reading is missing: \(said)")
+        #expect(said.contains("residue 184 of chain D"),
+                "the chain reading is missing: \(said)")
+        #expect(!said.contains("nothing in this structure is called"),
+                "the old message came back: \(said)")
+    }
+
+    /// Every letter that is an amino acid, and none that is not.
+    @Test("a letter that is not a residue code stays an ordinary refusal")
+    func onlyRealCodes() throws {
+        for p in ["K72", "W12", "Y5"] {
+            let said = try refusal(p)
+            #expect(said.contains("could be two things"),
+                    "`\(p)` did not name both readings: \(said)")
+        }
+        // B, J, O, U, X and Z are not amino-acid letters in this table's
+        // three-letter range, so they are names like any other.
+        for p in ["X7", "J40", "B2"] {
+            let said = try refusal(p)
+            #expect(said.contains("nothing in this structure is called"),
+                    "`\(p)` was read as a residue: \(said)")
+        }
+    }
+
+    /// **AND THE THREE-LETTER FORM STILL RESOLVES**, which is the capability
+    /// the message above points at. Eight atoms: ASP184 of 1ATP.
+    @Test("the sentence the refusal recommends actually works")
+    func theRecommendedSentenceWorks() throws {
+        let s = try VagueTermTests.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        let sel = try engine.resolve(
+            Canon.parse("select residue 184 named ASP").object!)
+        #expect(sel.count == 8, "ASP184 of 1ATP is \(sel.count) atoms")
     }
 }

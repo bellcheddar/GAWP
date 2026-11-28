@@ -200,3 +200,82 @@ struct PronounAndGroundTests {
         }
     }
 }
+
+/// **§6 SAYS THE SCRIPT RECORDS WHAT A VAGUE TERM MEANT. THE APP RECORDED
+/// NOTHING.**
+///
+/// Found on 2026-11-28 while giving `the pocket` a resolver: the only
+/// production caller of `SelectionEngine.frozenCofactor` was `gawp-cli run
+/// --out`. So `show the cofactor` carried a frozen binding when a script was
+/// exported from the command line and carried the bare WORD when the same
+/// figure was made in the app — in the binary where figures are made. The
+/// app's own source says it *"ignored frozen bindings entirely"* at the
+/// point `re-resolve` was added, which fixed READING them.
+///
+/// A word is a question: the same line against a structure with a different
+/// ligand lines a different pocket and says nothing about which. §6 exists
+/// so the reader of a figure can tell what a word meant on the day it was
+/// drawn.
+@Suite("the command layer freezes a vague term into the script")
+struct CommandLayerFreezeTests {
+
+    private func scriptAfter(_ line: String,
+                             freezing: @escaping (Statement) -> String?)
+        throws -> [String] {
+        var scene = JournalledScene()
+        _ = try CommandLayer.run(
+            CommandLayer.compile(line), on: &scene,
+            atomsIn: { _ in 100 }, tallyOf: { _ in nil },
+            frozenBinding: freezing)
+        return scene.scene.script
+    }
+
+    /// The binding goes into the script, indented, in §6's format.
+    @Test("a resolved vague term writes its binding beside the statement")
+    func theBindingReachesTheScript() throws {
+        let script = try scriptAfter("show the pocket as sticks") { st in
+            st.object?.text.contains("pocket") == true
+                ? "E/120-123, E/168" : nil
+        }
+        #expect(script.contains("show the pocket as sticks"),
+                "the statement is missing: \(script)")
+        let frozen = script.filter { $0.contains("->") }
+        #expect(frozen.count == 1, "bindings in the script: \(frozen)")
+        #expect(frozen.first?.contains("E/120-123, E/168") == true,
+                "the resolution did not reach the script: \(frozen)")
+    }
+
+    /// **AND A STATEMENT NAMING NO VAGUE TERM IS UNTOUCHED.** A binding on
+    /// every line would make the script unreadable and say nothing.
+    @Test("an ordinary statement gets no binding")
+    func ordinaryStatementsAreUntouched() throws {
+        let script = try scriptAfter("show the protein as cartoon") { _ in nil }
+        #expect(!script.contains { $0.contains("->") },
+                "an ordinary statement was frozen: \(script)")
+    }
+
+    /// **A BINDING READ FROM A FILE SURVIVES BEING APPLIED.** §6 promises
+    /// an identical figure forever, so opening a script must keep the
+    /// binding it was written with rather than resolving the word again.
+    ///
+    /// This tests `scene.apply`, which is the path a file takes — NOT
+    /// `CommandLayer.run`, which re-parses the echo's text and therefore
+    /// cannot be handed a statement carrying a binding. The first version
+    /// of this test claimed to guard a `bindings.isEmpty` check inside
+    /// `run`; deleting that check left the test passing, which is how a
+    /// guard that cannot fail makes itself known. The check is gone and the
+    /// comment there records why.
+    @Test("a binding read from a file survives being applied")
+    func anExistingBindingIsKept() throws {
+        var scene = JournalledScene()
+        var statement = try Canon.parse("show the pocket as sticks")
+        statement.bindings = [FreezeBinding(
+            subject: "the pocket", resolution: "A/1-2",
+            stamp: "frozen 2026-01-01, by hand")]
+        _ = scene.apply(statement)
+        let frozen = scene.scene.script.filter { $0.contains("->") }
+        #expect(frozen.count == 1, "\(frozen)")
+        #expect(frozen.first?.contains("A/1-2") == true,
+                "the original binding was replaced: \(frozen)")
+    }
+}

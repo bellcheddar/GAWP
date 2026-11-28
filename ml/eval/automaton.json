@@ -380,11 +380,79 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "sidechain atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "side chain atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the sidechain atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "backbone atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the backbone atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mainchain atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "main chain atoms",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the interface",
           "to" : "afterEntity"
         },
         {
           "symbol" : "the pocket",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the active site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the active-site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "active site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the binding site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the binding pocket",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding pocket",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ligand binding site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the binding site residues",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the active site residues",
           "to" : "afterEntity"
         },
         {
@@ -565,6 +633,22 @@
         },
         {
           "symbol" : "background",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bgcolor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bg_color",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bg",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the bgcolor",
           "to" : "afterEntity"
         },
         {
@@ -998,11 +1082,79 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "sidechain atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "side chain atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the sidechain atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "backbone atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the backbone atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mainchain atoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "main chain atoms",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the interface",
           "to" : "afterEntity"
         },
         {
           "symbol" : "the pocket",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the active site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the active-site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "active site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the binding site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the binding pocket",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding pocket",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the ligand binding site",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the binding site residues",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the active site residues",
           "to" : "afterEntity"
         },
         {
@@ -1183,6 +1335,22 @@
         },
         {
           "symbol" : "background",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bgcolor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bg_color",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bg",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the bgcolor",
           "to" : "afterEntity"
         },
         {
@@ -2564,8 +2732,25 @@
       "the nucleic acids",
       "the dna",
       "the rna",
+      "sidechain atoms",
+      "side chain atoms",
+      "the sidechain atoms",
+      "backbone atoms",
+      "the backbone atoms",
+      "mainchain atoms",
+      "main chain atoms",
       "the interface",
       "the pocket",
+      "the active site",
+      "the active-site",
+      "active site",
+      "the binding site",
+      "binding site",
+      "the binding pocket",
+      "binding pocket",
+      "the ligand binding site",
+      "the binding site residues",
+      "the active site residues",
       "ball and stick",
       "sidechains",
       "side chains",
@@ -2611,6 +2796,10 @@
       "view",
       "the background",
       "background",
+      "bgcolor",
+      "bg_color",
+      "bg",
+      "the bgcolor",
       "the session"
     ],
     "flags" : [

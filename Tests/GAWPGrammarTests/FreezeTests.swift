@@ -29,12 +29,17 @@ struct FreezeTests {
           "   -> binding site = A/45-49, A/72, A/118-121 [frozen 2026-11-17, pocket-CNN v1.2]")
     }
 
+    /// **THE FIXTURE'S NOUN CHANGED ON 2026-11-28, NOT WHAT IT TESTS.**
+    /// `the binding site` canonicalises to `the pocket` now that the noun
+    /// has a resolver, so a script written with the older spelling renders
+    /// with the newer one and a byte-identical round trip needs the
+    /// canonical form. The binding itself round-trips exactly as before.
     @Test("a frozen binding is reused on replay, never re-resolved")
     func replayUsesFrozen() throws {
         let text = """
         # gawp 0.1 · locale en-GB
-        colour the binding site in red
-           -> binding site = A/45-49, A/72 [frozen 2026-11-17, pocket-CNN v1.2]
+        colour the pocket in red
+           -> the pocket = A/45-49, A/72 [frozen 2026-11-17, protein within 5 Å of ATP]
         """
         let script = try Script.parse(text)
         #expect(script.statements[0].bindings.count == 1)
@@ -52,10 +57,11 @@ struct FreezeTests {
     func stampsAreStructural() throws {
         let text = """
         # gawp 0.1 · locale en-GB
-        colour the binding site in red
-           -> binding site = A/45-49 [frozen 2026-11-17, pocket-CNN v1.2]
+        colour the pocket in red
+           -> the pocket = A/45-49 [frozen 2026-11-17, protein within 5 Å of ATP]
         """
         let script = try Script.parse(text)
-        #expect(script.statements[0].bindings[0].stamp == "frozen 2026-11-17, pocket-CNN v1.2")
+        #expect(script.statements[0].bindings[0].stamp
+                == "frozen 2026-11-17, protein within 5 Å of ATP")
     }
 }
