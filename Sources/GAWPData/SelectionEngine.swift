@@ -405,10 +405,24 @@ public struct SelectionEngine {
                     + "file; opening that file brings it back.")
 
         case .background:
+            // **THE SUGGESTION NAMED A SENTENCE THAT LANDS BACK HERE.**
+            //
+            // It read "`colour the background white` sets it", and that
+            // sentence produces this same refusal: the canonical form
+            // carries `in`, as every other colour statement does, so what
+            // works is `colour the background in white`. A refusal that
+            // tells the reader to type something that does not work is the
+            // plausible wrong answer R2 forbids, in the one place a user
+            // has already been stopped once.
+            //
+            // Measured 2026-11-27: `colour the background in white` in a
+            // script prints `ground white · #FFFFFF` and sets the figure's
+            // ground. It is this single-line selection path that cannot
+            // resolve it, because the ground is not made of atoms.
             throw SelectionError.notAnAtomSelection(
                 "the background",
                 because: "it is the figure's ground, not part of the "
-                    + "molecule. `colour the background white` sets it.")
+                    + "molecule. `colour the background in white` sets it.")
 
         case .protein:
             return s.selection { isPolymerAminoAcid(s.residue(ofAtom: $0)) }

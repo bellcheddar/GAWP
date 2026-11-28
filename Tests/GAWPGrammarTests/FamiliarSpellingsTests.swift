@@ -122,11 +122,41 @@ struct BareColourTests {
         #expect(try render("colour everything red") == "colour atoms in red")
     }
 
+    /// **AND A BARE `colour BY` IS THE SAME SENTENCE**, 2026-11-27.
+    ///
+    /// `colour by chain` was asserted below as "untouched" — in the test
+    /// for colours that HAVE an object, which this one does not. Nothing
+    /// was untouched about it: it parsed, carried a modifier and no object,
+    /// resolved to nothing, and changed the figure not at all while saying
+    /// nothing. `gawp-cli render` calls that *selects nothing*.
+    ///
+    /// Measured against fable's 323 sentences, eight of the 51 dead ends
+    /// were this one shape — the largest single group in the band, and the
+    /// band whose whole character is silence.
+    ///
+    /// The sibling above had already decided what a bare colour means.
+    /// This makes the two agree.
+    @Test("a bare colour BY a property colours everything too")
+    func bareColourByProperty() throws {
+        #expect(try render("colour by chain") == "colour atoms by chain")
+        #expect(try render("color by element") == "colour atoms by element")
+        #expect(try render("color by b-factor") == "colour atoms by B-factor")
+        // The spelled-out form, which gives the same line.
+        #expect(try render("colour everything by chain")
+                == "colour atoms by chain")
+    }
+
     @Test("a colour with an object is untouched")
     func withAnObject() throws {
         #expect(try render("colour the protein red")
                 == "colour the protein in red")
-        #expect(try render("colour by chain") == "colour by chain")
+        #expect(try render("colour the protein by chain")
+                == "colour the protein by chain")
+        // **A TYPO IS NOT A BARE COLOUR.** `colour bychain` is a sentence
+        // about a thing called "bychain", and nothing in any structure is
+        // called that. It belongs with the refusals, where the model can
+        // ask what was meant, rather than being guessed into a rewrite.
+        #expect(try render("colour bychain") == "colour bychain")
         #expect(try render("colour chain E blue") == "colour chain E in blue")
     }
 }

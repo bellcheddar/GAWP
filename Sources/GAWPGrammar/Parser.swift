@@ -132,6 +132,7 @@ struct Parser {
         }
         rewriteMakeIntoItsMeaning()
         rewriteStyleFirst()
+        rewriteBareColourBy()
         rewriteSaveAnImage()
         dropTheSourceAfterAnAccession()
         // **`show only X` IS REFUSED HERE, AND EXPANDED IN THE COMMAND
@@ -1164,6 +1165,34 @@ extension Parser {
     /// A style-first `colour` means something else again (`colour the
     /// surface red` is a decoration's colour), and a style-first `select`
     /// means nothing at all.
+    /// **`colour by chain` MEANS COLOUR EVERYTHING BY CHAIN.**
+    ///
+    /// Measured 2026-11-27 against fable's 323 sentences: eight of the 51
+    /// dead ends were this one shape, and it is the worst kind — the
+    /// sentence parsed, the figure did not change, and nothing was said.
+    /// `gawp-cli render` reports it as *selects nothing*, because a bare
+    /// `colour by chain` carries a modifier and NO OBJECT at all.
+    ///
+    ///     colour by chain       → colour atoms by chain
+    ///     color by b-factor     → colour atoms by B-factor
+    ///
+    /// Every viewer this replaces reads it that way, and so does anyone who
+    /// types it. The rewrite is to `atoms`, the same noun `everything`
+    /// resolves to, so the script shows what was actually done rather than
+    /// the shorthand — the §1 rule that a user can read back what the
+    /// figure is made of.
+    ///
+    /// **ONLY WHEN `by` FOLLOWS THE VERB DIRECTLY.** `colour the protein by
+    /// chain` already names its object, and `colour bychain` — a real
+    /// corpus typo — is a sentence about a thing called "bychain", which
+    /// belongs with the refusals where the model can ask about it.
+    mutating func rewriteBareColourBy() {
+        guard let first = cur, first.lower == "colour" || first.lower == "color",
+              t.count > i + 1, t[i + 1].lower == "by" else { return }
+        t.insert(Token(kind: .word, raw: "atoms", lower: "atoms",
+                       value: nil, unit: nil), at: i + 1)
+    }
+
     mutating func rewriteStyleFirst() {
         guard let first = cur, first.lower == "show",
               t.count > i + 1 else { return }
