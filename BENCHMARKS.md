@@ -16256,3 +16256,55 @@ script margin; the links row was drawn under the command bar; and a fixed
 40 pt blurb height cut the word "believe" off the AlphaFold bay — the one
 word in that sentence carrying the meaning. No source-level guard can see
 any of the three.
+
+### 2026-11-28 — the language, measured honestly (v1.4 work, overnight)
+
+Marc, going to bed: *"brainstorm things we can fix to make sure GAWP is
+better when I wake up."* The brainstorm is `V1_4.md`; this is what the
+numbers did.
+
+**The harness was wrong first.** `language_coverage.py` promised, in its own
+docstring, that DEAD meant "resolves to nothing on a structure that could
+have satisfied it", and resolved all 323 sentences against one kinase. So
+`select the disulfides` — 36 of 327 atoms in 1crn, 432 of 23,694 in 6vxx —
+was published as a dead sentence because a kinase has none.
+
+| | 1.42, as published | 1.42, re-measured | 2026-11-28 |
+|---|---:|---:|---:|
+| understood | 64.7% | 67.2% | **78.6%** |
+| dead | 15.8% | 13.3% | **3.1%** |
+| of those, SILENT | not measured | 0 | **0** |
+| refused | 19.5% | 19.5% | 18.3% |
+
+The middle column is the same binary as the first. The difference between it
+and the third is the night's work.
+
+**`silent` is the number that matters and it had never been measured.** A
+sentence that resolves to nothing and SAYS SO is a coverage gap; one that
+reports success is INTERFACE.md §0's PyMOL tell 7. The harness now splits
+them, and in all ten remaining cases GAWP says so.
+
+| what it was | sentences |
+|---|---:|
+| GAWP refusing a sentence GAWP had written | 4 |
+| a format named with an article, "file", or a filename | 4 |
+| a style used as a noun (`hide the surface`) | 3 |
+| the binding site under four names | 4 |
+| PyMOL's `bgColor`, ChimeraX's `bychain` | 4 |
+| `stop spinning`, `hide the labels` | 3 |
+| noun + "atoms", `non-protein atoms` | 4 |
+
+**The scene is not the figure.** `hide the surface` took three attempts and
+the first two passed every unit test: the scene's dictionary read correctly
+while the rendered figure came out nearly empty, because there are two
+implementations of hide and the renderer re-derives visibility from the
+script text. `scripts/style-hide-check.sh` renders three figures and is the
+check that can tell — 0.00% of pixels differ from the cartoon alone, with
+34.81% proving the surface was really there to be hidden.
+
+| | |
+|---|---|
+| tests | 2,073 → 2,107 |
+| automaton transitions | 607 → 649 |
+| gate stages | +1 (`style-hide-check.sh`) |
+| guards that could not fail, found by mutating | 2, both written tonight |

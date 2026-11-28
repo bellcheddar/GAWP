@@ -148,6 +148,60 @@ public enum MenuCatalogue {
     public static let ramps = ["by chain", "by B-factor", "by rainbow",
                                "by element", "by secondary structure"]
 
+    /// **THE SENTENCES HELP CAN SHOW FOR A VERB NO MENU ITEM NAMES.**
+    ///
+    /// `help mutate` answered *"`mutate` is one of GAWP's verbs, and no
+    /// example sentence here uses it yet"*, which `V1_3.md` §3 recorded as
+    /// a gap. Measuring it on 2026-11-28 found it was not one verb but
+    /// **nineteen of the twenty-six**: the menus cover `show`, `hide`,
+    /// `colour`, `select`, `look at`, `measure` and `count`, so for every
+    /// other verb the one feature a new user reaches for had nothing to
+    /// show them.
+    ///
+    /// The reason is in the gap's own wording — *"a menu item cannot name a
+    /// residue number"* — and it is true of a MENU ITEM, not of an EXAMPLE.
+    /// So these are examples: no title, no key, not in `all`, and never
+    /// offered as a menu command.
+    ///
+    /// **EVERY ONE IS A SENTENCE FROM THE REPOSITORY**, not written here
+    /// from memory: each comes from a committed fixture script or from a
+    /// `GAWPCorpus` template pattern with its slots filled from the pools.
+    /// `MenuCatalogueTests` runs them through `Canon.parse` like every
+    /// other sentence in this file, so one the grammar cannot read fails
+    /// the build rather than teaching a user a sentence that does not work
+    /// — which is the whole reason help is generated and not written.
+    public static let examples = [
+        // Files and names
+        "load 1ubq",
+        "load 1abc as wild type",
+        "save the session as yesterday",
+        "save the view as closed",
+        "export the figure as png",
+        "export at 300 dpi",
+        // The camera, which a drag also writes
+        "turn the view 90 degrees about y",
+        "pan the view to 1 2 3",
+        "zoom the view to 40 Å",
+        "spin about y for 10 seconds",
+        // Naming and re-resolving a selection (§1.4, §6)
+        "call that the open state",
+        "re-resolve the open state",
+        "annotate the ligand as the site",
+        "label the ligand with their names",
+        // More than one structure (§9)
+        "align the mutant to wild type by their CA atoms",
+        "unalign the mutant",
+        "compare the mutant to wild type by RMSD",
+        // Maps (§4)
+        "sharpen the map by 20",
+        "slice the map through the ligand",
+        // Computing, and the one verb that changes coordinates
+        "compute the average structure over the open frames",
+        "mutate residue 45 of chain A to alanine",
+        // A style sheet
+        "use the paper style",
+    ]
+
     public static var all: [MenuCommand] {
         select + show + colour + measure + view
     }

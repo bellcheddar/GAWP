@@ -296,9 +296,32 @@ check 1.13 "the egress ledger records the class" "files.rcsb.org/download/{acces
 # The check that actually guards the decoder is the byte-for-byte comparison
 # below; this one guards against an EMPTY export, which is what a broken
 # builder produces.
-check 1.14 "the automaton exports with states and transitions" \
-  "8 states, 607 transitions" \
-  $G automaton "$T/automaton.json"
+# **NOT AN EXACT TRANSITION COUNT**, which is what this said until
+# 2026-11-28: `"8 states, 607 transitions"`. Every addition to the grammar
+# invalidates it — six words added to the vocabulary took it to 649 — and the
+# failure arrives at the END of a twenty-minute gate, which is the retyped
+# number problem `cite-counts.sh` exists to solve.
+#
+# The comment above says what this check is for: an EMPTY export, which is
+# what a broken builder produces. So it asserts the states exactly (eight is
+# a structural claim about the automaton, not about the vocabulary) and the
+# transitions as a floor. The byte-for-byte comparison below still pins the
+# committed file exactly, so nothing is weakened: a stale export fails there.
+automaton_line=$($G automaton "$T/automaton.json" 2>&1 | tail -1)
+automaton_states=$(printf '%s' "$automaton_line" \
+  | sed -nE 's/.*— ([0-9]+) states.*/\1/p')
+automaton_moves=$(printf '%s' "$automaton_line" \
+  | sed -nE 's/.*states, ([0-9]+) transitions.*/\1/p')
+if [ "${automaton_states:-0}" = "8" ] \
+   && [ "${automaton_moves:-0}" -ge 500 ]; then
+  printf '  %-5s ✔ %s\n' 1.14 \
+    "the automaton exports 8 states and $automaton_moves transitions"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.14 "the automaton export is empty or malformed"
+  printf '        got: %s\n' "$automaton_line"
+  fail=$((fail+1))
+fi
 
 # AND THE COMMITTED FILE MATCHES A FRESH EXPORT, BYTE FOR BYTE.
 $G automaton "$T/fresh-automaton.json" > /dev/null 2>&1

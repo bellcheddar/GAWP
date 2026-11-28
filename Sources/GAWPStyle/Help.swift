@@ -65,7 +65,7 @@ enum Help {
     /// `watermelon` and `help c` does not match every sentence containing a
     /// letter c.
     static func about(_ topic: String) -> [String] {
-        let hits = everySentence().filter { words(of: $0).contains(topic) }
+        let hits = everySentence().filter { mentions($0, topic) }
         guard !hits.isEmpty else {
             // **NAMED, NOT SHRUGGED AT.** A help system that answers
             // "unknown" to a word the language does have would be worse than
@@ -87,7 +87,18 @@ enum Help {
                : [])
     }
 
-    /// Every sentence the menus offer, in menu order, deduplicated.
+    /// Every sentence the menus offer, in menu order, deduplicated — then
+    /// `MenuCatalogue.examples`.
+    ///
+    /// **THE EXAMPLES ARE WHAT MAKES `help <verb>` WORK FOR NINETEEN OF THE
+    /// TWENTY-SIX VERBS.** The menus name seven. Before this, `help mutate`,
+    /// `help align`, `help export`, `help save`, `help spin` and fourteen
+    /// others answered "no example sentence here uses it yet" — correct, and
+    /// useless, in the one feature a new user reaches for.
+    ///
+    /// Last, so the general `help` listing still opens with the common
+    /// sentences: `examples(_:)` takes its spread from the menu groups and
+    /// never reaches these.
     static func everySentence() -> [String] {
         var seen = Set<String>()
         var out: [String] = []
@@ -98,6 +109,10 @@ enum Help {
                 seen.insert(item.sentence)
                 out.append(item.sentence)
             }
+        }
+        for sentence in MenuCatalogue.examples where !seen.contains(sentence) {
+            seen.insert(sentence)
+            out.append(sentence)
         }
         return out
     }
@@ -117,6 +132,35 @@ enum Help {
             round += 1
         }
         return out
+    }
+
+    /// **A HYPHENATED VERB IS ONE WORD.**
+    ///
+    /// `words(of:)` splits on anything that is not a letter or a number, so
+    /// `re-resolve the open state` yields `re` and `resolve` and `help
+    /// re-resolve` matched nothing — falling through to *"`re-resolve` is
+    /// one of GAWP's verbs, and no example sentence here uses it yet"* about
+    /// a sentence sitting in the list. `re-resolve` is the only verb GAWP
+    /// spells with a hyphen, which is why the split survived this long.
+    ///
+    /// The whole-word test stays: it is what stops `help c` matching every
+    /// sentence with a letter c in it. A topic that is not a bare word is
+    /// matched as a run of words instead.
+    static func mentions(_ sentence: String, _ topic: String) -> Bool {
+        if words(of: sentence).contains(topic) { return true }
+        let parts = topic.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map(String.init)
+        guard parts.count > 1 else { return false }
+        let joined = sentence.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            .map(String.init)
+        guard joined.count >= parts.count else { return false }
+        for start in 0...(joined.count - parts.count)
+        where Array(joined[start..<(start + parts.count)]) == parts {
+            return true
+        }
+        return false
     }
 
     private static func words(of sentence: String) -> Set<String> {

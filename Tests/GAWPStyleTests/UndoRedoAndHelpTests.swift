@@ -183,11 +183,18 @@ struct UndoRedoAndHelpTests {
         // Whole words only: `help c` must not match every sentence with a c.
         let c = try #require(Help.lines(for: "help c"))
         #expect(c.first?.contains("no sentences") == true, "got \(c)")
-        // A verb with no example says so, rather than pretending not to know
-        // the word.
+        // **`help spin` NOW DEMONSTRATES IT, 2026-11-28.** This asserted
+        // the apology — "`spin` is one of GAWP's verbs, and no example
+        // sentence here uses it yet" — which was the honest answer while
+        // the menus were help's only source and the menus name seven of
+        // the twenty-six verbs. `MenuCatalogue.examples` supplies the other
+        // nineteen, so the branch this line was testing is now reached only
+        // by a verb with no example at all.
         let spin = try #require(Help.lines(for: "help spin"))
-        #expect(spin.first?.contains("one of GAWP's verbs") == true,
+        #expect(spin.contains { $0.contains("spin about y for 10 seconds") },
                 "got \(spin)")
+        #expect(spin.first?.contains("no example sentence") != true,
+                "help spin still apologises: \(spin)")
     }
 
     /// **AND THE HELP MENU REACHES IT.** SwiftUI's default Help item opens
