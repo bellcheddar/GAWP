@@ -205,6 +205,22 @@ struct Parser {
             t.replaceSubrange(i...i, with: expanded)
         }
 
+        // **AFTER THE SYNONYM EXPANSION, AND THAT IS THE WHOLE POINT.**
+        //
+        // `rewriteShowAMeasurement` changes the VERB — `show the hydrogen
+        // bonds between X and Y` becomes a `measure`. Run before the block
+        // above, it was undone by it: that expansion keys on `first`, which
+        // is the token captured at the top of this function, so for
+        // `display hbonds between …` it replaced the `measure` this rewrite
+        // had just written with `show`, and the statement came back
+        // *Expected end of statement, found "bonds"*. `show hbonds …` worked
+        // and `display hbonds …` did not, which is how it was found.
+        //
+        // The fifth time the ORDER of these rewrites has been the defect
+        // rather than the rule, and the first where a later rewrite undid an
+        // earlier one's work.
+        try rewriteShowAMeasurement()
+
         var verbPhrase: String?
         if matchPhrase(["call that"]) != nil { verbPhrase = "call that" }
         else if matchPhrase(["call those"]) != nil { verbPhrase = "call those" }
@@ -1946,6 +1962,81 @@ extension Parser {
                 continue
             }
             k += 1
+        }
+    }
+
+    /// **`show the hydrogen bonds between A and B` IS A MEASUREMENT.**
+    ///
+    /// Four of fable's 323, and the capability was complete in both halves
+    /// before this: `measure hydrogen bonds between the ligand and the
+    /// protein` computes them with the frozen criteria §3 requires, and the
+    /// viewport has drawn measurements as DASHED LINES WITH THEIR VALUES
+    /// since layer ④. What was missing is that the verb a person reaches for
+    /// is `show`.
+    ///
+    ///     show the hydrogen bonds between X and Y  → measure hydrogen bonds between X and Y
+    ///     show contacts between chain A and chain B → measure contacts between chain A and chain B
+    ///
+    /// **A `show` BECOMING A `measure` IS NOT A LIBERTY**, it is what §3
+    /// says a measurement is: a claim about the figure that carries the
+    /// cutoffs which produced it. Drawing hydrogen bonds without recording
+    /// donor–acceptor ≤ 3.5 Å and D–H···A ≥ 120° would be the thing that
+    /// file's own header warns about — "PyMOL, ChimeraX and PISA report
+    /// different H-bond counts for the same structure because their cutoffs
+    /// differ" — and the canonical form shows the user which verb ran.
+    ///
+    /// **WITHOUT `between`, IT IS REFUSED BY NAME.** `show hydrogen bonds`
+    /// is a real request and not a sentence: a hydrogen bond is between two
+    /// things and GAWP will not pick them. Before this it answered *Expected
+    /// end of statement, found "bonds"*, which is true and useless;
+    /// `GrammarError.measurementNeedsTwo` names the form instead.
+    ///
+    /// `show contacts between …` is the one that was WORSE than refused: it
+    /// parsed as a show of a thing called "contacts between chain A and
+    /// chain B", resolved to nothing, and was one of the dead ends.
+    mutating func rewriteShowAMeasurement() throws {
+        guard let first = cur,
+              ["show", "display", "draw", "render"].contains(first.lower)
+                || Vocab.verbSynonyms[first.lower] == "show"
+        else { return }
+        var at = i + 1
+        if at < t.count, ["the", "all", "any"].contains(t[at].lower) { at += 1 }
+        guard at < t.count else { return }
+        // The measurable kinds, spelled as `MeasureKind` spells them plus
+        // the abbreviations people type. Only kinds that are BETWEEN two
+        // things: a radius of gyration is not drawn as a line and `show the
+        // radius of gyration` is a different question.
+        let kinds: [([String], String)] = [
+            (["hydrogen", "bonds"], "hydrogen bonds"),
+            (["hydrogen", "bond"], "hydrogen bonds"),
+            (["h-bonds"], "hydrogen bonds"),
+            (["hbonds"], "hydrogen bonds"),
+            (["h", "bonds"], "hydrogen bonds"),
+            (["contacts"], "contacts"),
+            (["clashes"], "clashes"),
+        ]
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        for (words, kind) in kinds {
+            guard at + words.count <= t.count else { continue }
+            let slice = t[at..<(at + words.count)].map(\.lower)
+            guard slice == words else { continue }
+            let after = at + words.count
+            let hasBetween = (after..<t.count).contains {
+                t[$0].lower == "between"
+            }
+            guard hasBetween else {
+                throw GrammarError.measurementNeedsTwo(
+                    t[i...].map(\.raw).joined(separator: " "), kind: kind)
+            }
+            // `measure` plus the canonical kind, replacing the verb, any
+            // article and however the kind was spelled.
+            t.replaceSubrange(i..<after,
+                              with: [word("measure")]
+                                + kind.split(separator: " ")
+                                      .map { word(String($0)) })
+            return
         }
     }
 

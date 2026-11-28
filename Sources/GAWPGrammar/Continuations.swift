@@ -100,6 +100,15 @@ public enum Continuations {
             // then have to finish as one statement.
             case .meansTwoStatements:
                 return .dead
+            // **AND A MEASUREMENT WITHOUT ITS TWO THINGS IS DEAD.** `show
+            // hydrogen bonds` is a complete request that GAWP answers by
+            // naming the `measure … between … and …` form; no continuation
+            // of THAT verb rescues it, because the fix is a different verb.
+            // Offering the model a prefix it would have to finish as a
+            // `show` is how a masked decoder emits a sentence the parser
+            // then refuses.
+            case .measurementNeedsTwo:
+                return .dead
             case .expected(_, let got):
                 // "end" is the sentinel the parser uses when it ran out of
                 // input — and it is spelled more than one way, which is itself

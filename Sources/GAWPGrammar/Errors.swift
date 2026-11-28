@@ -41,12 +41,32 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
     /// The message names both lines, so somebody writing a script by hand
     /// is told exactly what to write instead of being told no.
     case meansTwoStatements(String, first: String, second: String)
+    /// **A MEASUREMENT NAMED WITHOUT THE TWO THINGS IT IS BETWEEN.**
+    ///
+    /// `show hydrogen bonds` is a real request and not a sentence: a
+    /// hydrogen bond is between two things, and GAWP will not pick them.
+    /// `show the hydrogen bonds between the ligand and the protein` is a
+    /// measurement and is rewritten into one (see `rewriteShowAMeasurement`),
+    /// which draws the dashed lines and records the criteria that produced
+    /// them — §3's whole argument, since PyMOL, ChimeraX and PISA report
+    /// different counts for the same structure.
+    ///
+    /// The message names the form, because a refusal that does not is where
+    /// a user stops.
+    case measurementNeedsTwo(String, kind: String)
 
     public var description: String {
         switch self {
         case .meansTwoStatements(let said, let first, let second):
             return "\"\(said)\" is two statements, and a line is one. Write:"
                      + "\n  \(first)\n  \(second)"
+        case .measurementNeedsTwo(let said, let kind):
+            return "\"\(said)\" names a measurement without the two things "
+                     + "it is between, and GAWP will not choose them. Say "
+                     + "\"measure \(kind) between <this> and <that>\" — for "
+                     + "example `measure \(kind) between the ligand and the "
+                     + "protein`. The dashed lines are drawn and the criteria "
+                     + "that produced them travel with the figure."
         case .relativeCameraMove(let said, let instead):
             return "GAWP's camera sentences are absolute, so \"\(said)\" has "
                      + "no size. Say \"\(instead)\" — a script has to be able "
