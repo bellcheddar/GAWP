@@ -71,6 +71,9 @@ final class FileRequests: ObservableObject {
     /// says "the user asked once more" and the shell does the work.
     @Published var undo = 0
     @Published var redo = 0
+    /// Bumped by File ▸ Recover Last Session. A counter and not a flag, for
+    /// the same reason `undo` is: two recoveries in a row are two requests.
+    @Published var recoverRequested = 0
 
     @Published var toggleScript = 0
     @Published var toggleSequence = 0
@@ -794,6 +797,21 @@ struct GAWPApp: App {
                     FileRequests.shared.exportRequested = true
                 }
                 .keyboardShortcut("e")
+                // **AND THE SESSION NOBODY SAVED, 2026-11-28.** GAWP writes
+                // the script into its container after every statement (see
+                // `SessionRecovery`), so a crash or a force-quit no longer
+                // loses it. This is how it comes back.
+                //
+                // A MENU ITEM RATHER THAN AN AUTOMATIC REPLAY. The splash
+                // is deliberate — three doors, Marc's pick — and silently
+                // reopening a session on launch would change what GAWP does
+                // when it starts, which is a bigger decision than this one.
+                // A line on the first card says the file is there; this is
+                // the way back to it.
+                Divider()
+                Button("Recover Last Session") {
+                    FileRequests.shared.recoverRequested += 1
+                }
             }
             // **THE GRAMMAR, AS A MENU BAR.** Marc: "where are the menus at
             // the top?" There were four items; GAWP has twenty verbs.
@@ -2061,6 +2079,7 @@ struct ShellView: View {
         // menu says "asked again" and the shell flips its own.
         .onChange(of: requests.undo) { _, _ in undoLastStatement() }
         .onChange(of: requests.redo) { _, _ in redoLastStatement() }
+        .onChange(of: requests.recoverRequested) { _, _ in recoverSession() }
         .onChange(of: requests.toggleScript) { _, _ in
             // Asking for the script while in Focus mode means leaving it —
             // otherwise the item appears to do nothing, which is how a
@@ -3008,6 +3027,24 @@ struct ShellView: View {
             }
         }
         if let seconds = frametestSeconds { runFrameTest(for: seconds) }
+        // **AND THE SESSION NOBODY SAVED, SAID ONCE.**
+        //
+        // A line on the first card rather than a replay: the splash is
+        // deliberate and reopening a session silently would change what GAWP
+        // does when it starts. Named, because "a session was recovered" is
+        // not information — the question anyone has is whether it is the
+        // session they care about.
+        //
+        // Nothing is said when there is nothing to recover, which is the
+        // ordinary case and the one where a line would be noise.
+        if let base = Self.recoveryBase,
+           let lines = SessionRecovery.read(in: base),
+           !CommandLine.arguments.contains("--screenshot"),
+           !CommandLine.arguments.contains("--storeshot") {
+            note("An unsaved session from last time is still here: "
+                 + "\(SessionRecovery.describe(lines)). File ▸ Recover Last "
+                 + "Session brings it back.")
+        }
     }
 
     private func recordNotices(_ lines: [String]) {
@@ -4803,6 +4840,62 @@ struct ShellView: View {
         }
     }
 
+    // MARK: - the session nobody saved
+
+    /// **WHERE THE CRASH COPY LIVES.** Application Support inside the
+    /// container: the sandbox lets GAWP write it with no user interaction,
+    /// and unlike Caches the system does not purge it.
+    ///
+    /// `saveSession`'s comment is right that a sandboxed app "has no
+    /// writable place of its own" for a session the user is KEEPING — that
+    /// one goes through a save panel, into a folder they chose and can find.
+    /// This file is for the session they have not saved, and the container
+    /// is exactly the right place for it: invisible, which is fine for a
+    /// safety net, and not purged, which is the whole requirement.
+    private static var recoveryBase: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory,
+                                 in: .userDomainMask).first
+    }
+
+    /// Called after every statement. Silent by design — see
+    /// `SessionRecovery.write`.
+    private func writeRecovery() {
+        guard let base = Self.recoveryBase else { return }
+        SessionRecovery.write(scene.scene.script, in: base)
+    }
+
+    /// **FILE ▸ RECOVER LAST SESSION.**
+    ///
+    /// Opening a script, because §1 means that is what a session IS. The
+    /// statements go through `submit` one at a time rather than into the
+    /// scene directly, so a recovered session takes the same path a typed
+    /// one does and lands in the script, the margin and the cards.
+    private func recoverSession() {
+        guard let base = Self.recoveryBase,
+              let lines = SessionRecovery.read(in: base) else {
+            note("There is no unsaved session to recover. GAWP keeps a copy "
+                 + "of the script as you type, and removes it when you save "
+                 + "with ⌘S.")
+            return
+        }
+        // **NOT OVER A SESSION IN PROGRESS.** Recovering into a window that
+        // already has statements would interleave two figures and the script
+        // would describe neither.
+        guard scene.scene.script.isEmpty else {
+            note("This window already has \(scene.scene.script.count) "
+                 + "statement(s). Open a new window and recover there, so "
+                 + "neither script is mixed into the other.")
+            return
+        }
+        for line in lines { submit(line) }
+        // **THE FILE GOES, because the work is no longer missing.** It will
+        // be written again by the next statement, which is the recovered
+        // session itself.
+        SessionRecovery.clear(in: base)
+        note("Recovered \(SessionRecovery.describe(lines)). Save it with ⌘S "
+             + "to keep it somewhere you can find.")
+    }
+
     /// **WHAT A VAGUE TERM MEANT IN THIS STRUCTURE** (§6), or nil.
     ///
     /// `gawp-cli run --out` was the only production caller of
@@ -5330,6 +5423,11 @@ struct ShellView: View {
                     head: "Not saved")
             return
         }
+        // **THE CRASH COPY GOES, because the session is saved now.** Leaving
+        // it would offer to recover work that is sitting in a file the user
+        // chose, and a safety net that fires when nothing has fallen is one
+        // people learn to ignore.
+        if let base = Self.recoveryBase { SessionRecovery.clear(in: base) }
         var said = "Saved \(lines.count) statement(s) to "
             + "\(url.lastPathComponent). Open it to bring this session back."
         // The one thing that will not come back on its own.
@@ -5815,6 +5913,11 @@ struct ShellView: View {
         // refreshed at the top of `submit` it lagged by one statement, so
         // the harness read a script missing the line it had just caused.
         InteractionTest.liveScript = scene.scene.script
+        // **AND THE CRASH COPY, after every statement.** `V1_3.md` §3: the
+        // script was in the window and nowhere else until somebody pressed
+        // ⌘S. See `SessionRecovery` — it writes silently and costs a few
+        // hundred bytes of text.
+        writeRecovery()
         // **AND A COUNT'S ANSWER GOES ON THE LINE THE USER READS.** The
         // card is the record, which is what `--script` compares across the
         // two binaries; the answer line is the surface. Both, because the
