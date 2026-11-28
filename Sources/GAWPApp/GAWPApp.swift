@@ -1057,6 +1057,20 @@ final class FrameCounter {
     /// `.gawp` file, where a relative step has nothing to be relative to.
     var cameraDistance: Double?
 
+    /// **AND WHERE IT IS LOOKING, FOR `pan left`.**
+    ///
+    /// The same channel and the same reason as `cameraDistance` above: a
+    /// relative pan is resolved into an absolute sentence, so the command
+    /// bar has to know the target and the camera's own axes. Written from
+    /// the draw closure; nil until a frame has been drawn, which is what
+    /// keeps `pan left` refused where there is no camera.
+    var cameraTarget: SIMD3<Float>?
+    var cameraRight: SIMD3<Float>?
+    var cameraUp: SIMD3<Float>?
+    /// `distance · tan(fov/2)` — what `Camera.pan` scales a drag by, so a
+    /// typed pan and a dragged pan are the same motion in the same units.
+    var cameraHalfHeight: Float?
+
     /// Frames produced by LIVE TIER C rather than by raster.
     ///
     /// Counted because "it is tracing now" is otherwise unfalsifiable from
@@ -1372,7 +1386,15 @@ struct ShellView: View {
             // the refusal had already been thrown away, and a line the app
             // refuses OUT LOUD was reported here as silent. Compiling a
             // second time is free and has no side effects.
-            let refused: String = switch probe.problem {
+            // **A LINE `submit` RESOLVES ITSELF IS NOT A REFUSAL.**
+            //
+            // `undo`, `redo` and `pan left` are handled before the parser,
+            // so compiling them here — which is how this harness diagnoses
+            // a line — reported "not understood" for a line that was
+            // applied. Measured on the real app: `pan left` wrote `pan the
+            // view to -4.4 0 0` and this printed a refusal beside it.
+            let resolvedHere = CommandLayer.typedAction(line) != nil
+            let diagnosed: String = switch probe.problem {
             // The parser's own sentence, not just the line back. See
             // `describe(_:)` — the reason is recoverable by re-parsing.
             case .notUnderstood(let t):
@@ -1388,6 +1410,7 @@ struct ShellView: View {
             case .answered:             ""
             case nil:                   ""
             }
+            let refused = resolvedHere ? "" : diagnosed
             // **THE SHARED REPORT FORMAT**, so `scripts/parity.sh` can diff
             // this against `gawp-cli script` instead of comparing two
             // different kinds of prose. See `ScriptReport`.
@@ -4663,6 +4686,50 @@ struct ShellView: View {
     }
 
     private func submit(_ statement: String) {
+        // **`undo` AND `redo` ARE WORDS A USER TYPES, 2026-11-28.**
+        //
+        // ⌘Z and ⇧⌘Z have worked since 1.3 and the menu says so, and typing
+        // the word the menu shows you answered *"'undo' is not one of the
+        // 26 verbs"*. Marc's *"complete the list"*; `V1_4.md` §1 item 5.
+        //
+        // **THEY ARE NOT VERBS AND MUST NOT BECOME ONE.** §4's list is
+        // closed, and the reason is better than that: a verb writes a
+        // statement into the script, and `undo` changes the SCRIPT. A line
+        // reading `undo` in a figure's own recipe would be a statement about
+        // editing rather than about a molecule, and replaying it would mean
+        // replaying the act of taking something back.
+        //
+        // So they are intercepted here, before the command layer, exactly
+        // as `save the session` is on the line below — and `gawp-cli` still
+        // refuses both, which is correct and not an oversight: a script
+        // cannot contain an undo, because a script IS the state after it.
+        let word = statement.trimmingCharacters(in: .whitespaces).lowercased()
+        switch CommandLayer.typedAction(word) {
+        case .undo: undoLastStatement(); return
+        case .redo: redoLastStatement(); return
+        case .pan, .none: break
+        }
+        // **`pan left` BECOMES THE ABSOLUTE SENTENCE A DRAG WRITES.**
+        //
+        // Resolved here rather than in `CommandLayer.compile` — where `zoom
+        // in` is — because a pan needs the camera's whole basis and not one
+        // number, and the renderer is holding it. The arithmetic itself is
+        // in `CommandLayer.relativePan`, so it is tested without a camera.
+        //
+        // It goes back through `submit`, so the rewritten statement takes
+        // exactly the path a typed `pan the view to 1 2 3` takes: into the
+        // script, the margin and the cards, with `applyCamera` moving the
+        // camera to it afterwards.
+        if let f = FrameCounter.shared.cameraTarget,
+           let r = FrameCounter.shared.cameraRight,
+           let u = FrameCounter.shared.cameraUp,
+           let h = FrameCounter.shared.cameraHalfHeight,
+           let absolute = CommandLayer.relativePan(word, target: f,
+                                                   right: r, up: u,
+                                                   halfHeight: h) {
+            submit(absolute)
+            return
+        }
         // **A NEW STATEMENT CLEARS THE REDO STACK**, which is what every
         // editor does and the only safe rule: a redo applied after the
         // script has moved on would put a line back into a figure it was
@@ -8724,6 +8791,14 @@ struct CanvasWorkspace: View {
                 // this to resolve `zoom in` into an absolute sentence.
                 FrameCounter.shared.cameraDistance =
                     Double(engine.camera.distance)
+                // See `FrameCounter.cameraTarget`: `pan left` resolves into
+                // an absolute sentence and needs the basis to do it.
+                FrameCounter.shared.cameraTarget = engine.camera.target
+                FrameCounter.shared.cameraRight = engine.camera.right
+                FrameCounter.shared.cameraUp = engine.camera.up
+                FrameCounter.shared.cameraHalfHeight =
+                    engine.camera.distance
+                    * tan(engine.camera.fieldOfView * .pi / 360)
                 let settling = engine.tier == .settled
                     && engine.accumulation?.hasSettled() == false
                 FrameCounter.shared.settledSamples =

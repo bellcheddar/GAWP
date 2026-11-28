@@ -27,6 +27,7 @@
 import Foundation
 import GAWPGrammar
 import GAWPData
+import simd
 
 // MARK: - the scene
 
@@ -1385,6 +1386,111 @@ extension CommandLayer {
             return nil
         }
         return "zoom the view to \(Self.angstroms(distance * factor)) angstroms"
+    }
+
+    /// **THE WORDS THE COMMAND BAR RESOLVES ITSELF, IN ONE PLACE.**
+    ///
+    /// `undo`, `redo` and a relative pan are not statements: the first two
+    /// change the SCRIPT rather than the molecule, and the third has no size
+    /// until a camera gives it one. All three are handled before the parser,
+    /// which means two places need to agree about which words they are —
+    /// the app's `submit`, which acts on them, and the `--script` harness,
+    /// which diagnoses a line by compiling it.
+    ///
+    /// **THEY DID NOT AGREE, AND THE HARNESS LIED.** Measured 2026-11-28 by
+    /// running the real app on a script: `pan left` and `undo` both worked,
+    /// and the harness printed *"not understood: pan left"* and *"not
+    /// understood: undo"* beside its own "applied" for the same two lines.
+    /// That harness is the instrument the gate compares the app with the
+    /// CLI through, so a false refusal in it is the shape this project keeps
+    /// repairing — an instrument that reports a defect that is not there.
+    public enum TypedAction: Equatable, Sendable {
+        case undo
+        case redo
+        /// The direction word, for `relativePan` to resolve against a
+        /// camera the library cannot see.
+        case pan(String)
+    }
+
+    /// What the command bar does with a line before the parser sees it, or
+    /// nil for an ordinary statement.
+    public static func typedAction(_ text: String) -> TypedAction? {
+        let word = text.trimmingCharacters(in: .whitespaces).lowercased()
+        if ["undo", "undo that", "undo the last line"].contains(word) {
+            return .undo
+        }
+        if ["redo", "redo that"].contains(word) { return .redo }
+        let parts = word.split(separator: " ").map(String.init)
+        guard parts.count == 2, panVerbs.contains(parts[0]),
+              panDirections.contains(parts[1]) else { return nil }
+        return .pan(parts[1])
+    }
+
+    static let panVerbs: Set<String> = ["pan", "move", "shift", "scroll"]
+    static let panDirections: Set<String> = ["left", "right", "up", "down"]
+
+    /// **`pan left` — A FIFTH OF THE VIEW, 2026-11-28.**
+    ///
+    /// `relativeZoom`'s own comment records why this was not here: *"`move
+    /// in` is not here: `move` is a pan verb, and `pan left` has no agreed
+    /// step — that question is still open."* Marc's *"complete the list"*
+    /// closes it, and the answer follows his own ruling for `zoom in`: a
+    /// fifth. A fifth of the VISIBLE HEIGHT, which makes a left pan and an
+    /// up pan move the figure the same number of ångströms — the property
+    /// that makes repeated presses predictable. Using the width for the
+    /// horizontal pair would make them differ by the aspect ratio of
+    /// whatever window happens to be open.
+    ///
+    /// **THE SENTENCE IS ABSOLUTE**, like the one a drag writes: `pan the
+    /// view to X Y Z`. A relative statement in a script would mean a figure
+    /// that depends on where the camera was when the line was replayed,
+    /// which is the thing §1 exists to prevent.
+    ///
+    /// The arithmetic is here rather than in the app so it can be tested
+    /// without a camera: the app passes the basis the renderer is holding.
+    /// `halfHeight` is `distance · tan(fov/2)`, which is what
+    /// `Camera.pan(dx:dy:)` scales a drag by — so a typed pan and a dragged
+    /// pan are the same motion in the same units.
+    public static func relativePan(_ text: String,
+                            target: SIMD3<Float>,
+                            right: SIMD3<Float>,
+                            up: SIMD3<Float>,
+                            halfHeight: Float) -> String? {
+        guard halfHeight > 0 else { return nil }
+        let words = text.lowercased().split(separator: " ").map(String.init)
+        // `pan left`, and `move left` / `shift left`, which mean the same.
+        // Two words only: `pan the view to 1 2 3` is a statement and must
+        // not be touched.
+        guard words.count == 2, Self.panVerbs.contains(words[0])
+        else { return nil }
+        let step = Self.panStep * 2 * halfHeight
+        let delta: SIMD3<Float>
+        switch words[1] {
+        // **THE VIEW MOVES, WHICH MOVES THE TARGET THE SAME WAY.** `pan
+        // left` shows what is to the left, so the target goes left and the
+        // molecule appears to go right — the same direction a drag to the
+        // right sends it, which is what `Camera.pan` does with a positive
+        // `dx`.
+        case "left": delta = -right * step
+        case "right": delta = right * step
+        case "up": delta = up * step
+        case "down": delta = -up * step
+        default: return nil
+        }
+        let t = target + delta
+        return "pan the view to \(coordinate(t.x)) \(coordinate(t.y)) "
+            + "\(coordinate(t.z))"
+    }
+
+    /// A fifth, the same fraction `zoomStep` uses, because they are the same
+    /// ruling: Marc, 2026-11-27, *"zoom in means a fifth closer"*.
+    static let panStep: Float = 0.2
+
+    /// The same two-decimal form the drag's own sentence uses, so a typed
+    /// pan and a dragged pan write numbers that look alike.
+    static func coordinate(_ v: Float) -> String {
+        let r = (v * 100).rounded() / 100
+        return r == r.rounded() ? String(Int(r)) : String(format: "%.2f", r)
     }
 
     /// One decimal place, and no trailing `.0` — the same shape the camera's

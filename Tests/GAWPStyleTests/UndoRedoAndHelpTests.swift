@@ -105,7 +105,18 @@ struct UndoRedoAndHelpTests {
             Issue.record("the app has no submit(_:)")
             return
         }
-        let body = String(src[r.upperBound...].prefix(600))
+        // **THE FUNCTION, NOT THE FIRST 600 CHARACTERS.**
+        //
+        // This read `.prefix(600)`, and on 2026-11-28 a comment added at the
+        // top of `submit` pushed the line it looks for past that window: the
+        // test failed while the code was correct. A fixed byte window is a
+        // test of the formatting, which `AppSurfaceTests` has its own
+        // warning about — so the body is taken to the next declaration
+        // instead, which is what "in `submit`" actually means.
+        let rest = src[r.upperBound...]
+        let end = rest.range(of: "\n    private func ")?.lowerBound
+            ?? rest.endIndex
+        let body = String(rest[..<end])
         #expect(body.contains("redoStack.removeAll()"),
                 "a new statement does not clear the redo stack")
     }
@@ -233,5 +244,60 @@ struct UndoRedoAndHelpTests {
         // And a sentence that merely CONTAINS the word is not help.
         #expect(Help.lines(for: "show the helper") == nil)
         #expect(Help.lines(for: "select helix 3") == nil)
+    }
+}
+
+/// **`undo`, `redo` AND `pan left` AS WORDS A USER TYPES, 2026-11-28.**
+///
+/// ⌘Z and ⇧⌘Z have worked since 1.3 and the menu says so; typing the word
+/// the menu shows you answered *"'undo' is not one of the 26 verbs"*. §4's
+/// verb list stays closed, and for a better reason than that it is closed: a
+/// verb writes a statement into the script, and `undo` changes the SCRIPT. A
+/// line reading `undo` in a figure's own recipe would be a statement about
+/// editing rather than about a molecule.
+///
+/// So all three are resolved in `submit` — the function a typed line and a
+/// menu click both reach — and `gawp-cli` still refuses them in a FILE,
+/// which is correct rather than an oversight: `Script.parse` throws on
+/// `undo`, so no `.gawp` file can contain one.
+@Suite("the words that are not verbs reach their action")
+struct TypedActionTests {
+
+    /// The interception is in `submit`, and it is before the redo stack is
+    /// cleared — otherwise typing `redo` would clear what it was about to
+    /// put back.
+    @Test("undo and redo are intercepted before the redo stack is cleared")
+    func interceptedEarly() throws {
+        let src = try UndoRedoAndHelpTests.app()
+        let submitAt = try #require(
+            src.range(of: "private func submit(_ statement: String) {"))
+        let tail = src[submitAt.upperBound...]
+        let undoAt = try #require(tail.range(of: "undoLastStatement()"),
+                                  "submit does not reach undo")
+        let clearAt = try #require(tail.range(of: "redoStack.removeAll()"),
+                                   "submit no longer clears the redo stack")
+        #expect(undoAt.lowerBound < clearAt.lowerBound,
+                "`redo` clears the stack it is about to read from")
+    }
+
+    /// `pan left` is resolved through the shared arithmetic rather than a
+    /// second copy of it in the app.
+    @Test("the app resolves a pan through CommandLayer")
+    func panGoesThroughTheLibrary() throws {
+        let src = try UndoRedoAndHelpTests.app()
+        #expect(src.contains("CommandLayer.relativePan("),
+                "the app no longer uses the shared pan arithmetic")
+        #expect(src.contains("FrameCounter.shared.cameraTarget = "),
+                "nothing publishes the camera target the pan needs")
+    }
+
+    /// **AND A FILE CANNOT CONTAIN ONE.** This is what makes the app's
+    /// interception safe: the words never reach a script.
+    @Test("a script cannot contain undo, redo or a relative pan")
+    func filesRefuseThem() {
+        for line in ["undo", "redo", "pan left"] {
+            #expect((try? Canon.parse(line)) == nil,
+                    "`\(line)` parses, so a .gawp file could contain it")
+        }
     }
 }
