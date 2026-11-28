@@ -222,3 +222,77 @@ struct GeneratingAssemblyTests {
         #expect(abs(moved.z - z) < 1e-4, "z moved: \(moved.z) from \(z)")
     }
 }
+
+/// **THE CELL AND THE SPACE GROUP WERE NEVER READ.**
+///
+/// `SYMMETRY_MAPS.md` §1.1 lists crystallographic symmetry as one of three
+/// sources — "space group + cell → symops + lattice translations" — and the
+/// reader held neither half of its input. `Structure.operations` comes from
+/// `pdbx_struct_oper_list`, which is the ASSEMBLY operators; `_cell` and
+/// `_symmetry.space_group_name_H-M` were not touched at all.
+///
+/// Values checked against the committed files, not against the reader:
+/// 1ATP is `P 21 21 21` at 73.580 × 76.280 × 80.580 Å, 90/90/90; 1CRN is
+/// `P 1 21 1` at 40.960 × 18.650 × 22.520 Å with β = 90.77°, which is the
+/// one fixture whose angles are not all right angles and therefore the one
+/// that would catch an angle read from the wrong item.
+@Suite("the crystal cell and its space group")
+struct UnitCellTests {
+
+    @Test("1ATP's cell and group are read as the file states them")
+    func atpCell() throws {
+        let s = try VagueTermTests.structure("1atp")
+        #expect(s.spaceGroupName == "P 21 21 21",
+                "\(s.spaceGroupName ?? "nil")")
+        let c = try #require(s.cell)
+        #expect(abs(c.a - 73.580) < 1e-3, "a = \(c.a)")
+        #expect(abs(c.b - 76.280) < 1e-3, "b = \(c.b)")
+        #expect(abs(c.c - 80.580) < 1e-3, "c = \(c.c)")
+        #expect(abs(c.alpha - 90) < 1e-3)
+        #expect(abs(c.gamma - 90) < 1e-3)
+    }
+
+    /// **THE MONOCLINIC ONE, which is the test that matters.** With every
+    /// angle 90° an alpha/beta/gamma mix-up is invisible; 1CRN's β is 90.77°
+    /// and its α and γ are 90°, so reading beta from the wrong item shows.
+    @Test("1CRN's non-right angle lands on beta")
+    func crnBeta() throws {
+        let s = try VagueTermTests.structure("1crn")
+        #expect(s.spaceGroupName == "P 1 21 1", "\(s.spaceGroupName ?? "nil")")
+        let c = try #require(s.cell)
+        #expect(abs(c.beta - 90.77) < 1e-3, "beta = \(c.beta)")
+        #expect(abs(c.alpha - 90) < 1e-3, "alpha = \(c.alpha)")
+        #expect(abs(c.gamma - 90) < 1e-3, "gamma = \(c.gamma)")
+        #expect(abs(c.a - 40.960) < 1e-3, "a = \(c.a)")
+    }
+
+    /// **A PREDICTION HAS NO CELL, and must not be given one.** A predicted
+    /// model with a cell would offer symmetry expansion on coordinates that
+    /// were never in a crystal.
+    @Test("a predicted model has neither")
+    func predictionHasNone() throws {
+        let s = try VagueTermTests.structure("synth-pred")
+        #expect(s.cell == nil, "a prediction was given a cell")
+        #expect(s.spaceGroupName == nil, "a prediction was given a group")
+    }
+
+    /// **THE `?` mmCIF WRITES FOR "NOT STATED" IS A VALUE, not a name.**
+    /// 1ATP's own `pdbx_full_space_group_name_H-M` is `?`, so a reader that
+    /// took the first group-ish item would put a question mark in the badge.
+    @Test("a question mark is not a space group name")
+    func questionMarkIsNotAName() throws {
+        for id in ["1atp", "1crn", "1ubq"] {
+            let s = try VagueTermTests.structure(id)
+            #expect(s.spaceGroupName != "?", "\(id) reported `?`")
+            #expect(s.spaceGroupName?.isEmpty != true, "\(id) reported empty")
+        }
+    }
+
+    @Test("the description is what a badge can print")
+    func described() throws {
+        let s = try VagueTermTests.structure("1atp")
+        let c = try #require(s.cell)
+        #expect(c.described == "73.58 × 76.28 × 80.58 Å, 90° 90° 90°",
+                "\(c.described)")
+    }
+}

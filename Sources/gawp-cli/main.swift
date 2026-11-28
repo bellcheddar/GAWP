@@ -868,6 +868,16 @@ do {
                   + (a.oligomericCount.map { " (\($0)-mer)" } ?? "")
                   + " — \(a.gens.count) generator(s)")
         }
+        // **THE CELL AND GROUP, said out loud in the one place that reports
+        // what was read.** They were read into `Structure` and shown
+        // nowhere, which is this project's own commonest defect; the report
+        // that lists the assembly is the report that should list these.
+        if let g = s.spaceGroupName {
+            print("  space group    \(g)")
+        }
+        if let c = s.cell {
+            print("  cell           \(c.described)")
+        }
         if let first = s.residues.first, let last = s.residues.last {
             // Author numbering is the default frame (GRAMMAR.md §9.1).
             print("  author range   \(first.compID)\(first.authSeqID.map(String.init) ?? "?")"

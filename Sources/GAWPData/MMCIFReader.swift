@@ -211,6 +211,43 @@ public struct MMCIFReader {
                 structure.method = .predicted
             }
         }
+        // **THE CELL AND THE SPACE GROUP, which nothing read.**
+        //
+        // `SYMMETRY_MAPS.md` §1.1 lists crystallographic symmetry among the
+        // three sources, and its whole input was being dropped on the floor:
+        // `operations` holds `pdbx_struct_oper_list`, which is the ASSEMBLY
+        // operators, and `_cell` and `_symmetry` were never touched.
+        //
+        // Read as the file states them, with no derived operators — every
+        // committed crystal fixture gives a cell and a group NAME and none
+        // gives its operators, so expanding a name into operators is a table
+        // GAWP would have to carry, and writing one from memory is the
+        // plausible-wrong-answer R2 forbids where it matters most.
+        //
+        // **ALL SIX OR NOTHING.** A partial cell is worse than none: it
+        // would read as a cell and be wrong in one axis, and §3's rule is
+        // that a measurement carries its criteria — half a cell carries a
+        // false one.
+        // `CIFCategory` gives `float`; the cell is kept as `Double` because
+        // it is arithmetic input rather than a coordinate, and widening a
+        // Float the file wrote is lossless.
+        if let c = block["cell"],
+           let a = c.float("length_a", 0),
+           let b = c.float("length_b", 0),
+           let cc = c.float("length_c", 0),
+           let al = c.float("angle_alpha", 0),
+           let be = c.float("angle_beta", 0),
+           let ga = c.float("angle_gamma", 0) {
+            structure.cell = UnitCell(a: Double(a), b: Double(b),
+                                      c: Double(cc), alpha: Double(al),
+                                      beta: Double(be), gamma: Double(ga))
+        }
+        // The `?` mmCIF writes for "not stated" is a value, not a name, and
+        // storing it would put a question mark in the badge.
+        if let g = block["symmetry"]?.string("space_group_name_H-M", 0),
+           g != "?", g != ".", !g.isEmpty {
+            structure.spaceGroupName = g.trimmingCharacters(in: .whitespaces)
+        }
         return structure
     }
 

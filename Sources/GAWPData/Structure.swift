@@ -203,6 +203,40 @@ public struct Assembly: Sendable {
 }
 
 /// A 3x4 row-major transform from `pdbx_struct_oper_list`.
+/// **THE CRYSTAL CELL.** `SYMMETRY_MAPS.md` §1.1's crystallographic source
+/// is "space group + cell → symops + lattice translations"; this is the cell
+/// half, read from `_cell` exactly as the file states it.
+///
+/// Angles in degrees, as mmCIF gives them, because converting on the way in
+/// would make the stored value disagree with the file and §3's rule is that
+/// a measurement carries its own units.
+public struct UnitCell: Sendable, Equatable {
+    public let a: Double
+    public let b: Double
+    public let c: Double
+    public let alpha: Double
+    public let beta: Double
+    public let gamma: Double
+
+    public init(a: Double, b: Double, c: Double,
+                alpha: Double, beta: Double, gamma: Double) {
+        self.a = a
+        self.b = b
+        self.c = c
+        self.alpha = alpha
+        self.beta = beta
+        self.gamma = gamma
+    }
+
+    /// How the badge and a refusal say it: `73.58 × 76.28 × 80.58 Å,
+    /// 90° 90° 90°`.
+    public var described: String {
+        let l = String(format: "%.2f × %.2f × %.2f Å", a, b, c)
+        let ang = String(format: "%g° %g° %g°", alpha, beta, gamma)
+        return "\(l), \(ang)"
+    }
+}
+
 public struct SymmetryOperation: Sendable {
     public let id: String
     public let type: String?
@@ -262,6 +296,33 @@ public struct Structure: Sendable {
     /// From `exptl.method`. `.unknown` when the file states none, which is
     /// what a predicted model looks like.
     public var method: ExperimentalMethod = .unknown
+
+    /// **THE CRYSTAL CELL AND ITS SPACE GROUP, when the file states them.**
+    ///
+    /// `SYMMETRY_MAPS.md` §1.1 lists crystallographic symmetry as one of the
+    /// three sources that reduce to a transform list, and the reader held
+    /// neither half of its input: `operations` comes from
+    /// `pdbx_struct_oper_list`, which is the ASSEMBLY operators, and nothing
+    /// read `_cell` or `_symmetry.space_group_name_H-M` at all.
+    ///
+    /// Read separately from the operators, and deliberately so: every
+    /// committed crystal fixture states a cell and a group name, and NONE
+    /// states its operators —
+    ///
+    ///     1atp  P 21 21 21   a=73.580
+    ///     1crn  P 1 21 1     a=40.960
+    ///     1ubq  P 21 21 21   a=50.840
+    ///     1bna  P 21 21 21   a=24.870
+    ///
+    /// — so expanding a group to its operators is a table GAWP would have to
+    /// carry, and writing one from memory is the plausible-wrong-answer R2
+    /// forbids in the place it would matter most. This is the input to that
+    /// work, and `nil` for a predicted model or an NMR ensemble, which have
+    /// no cell.
+    public var cell: UnitCell?
+    /// The Hermann–Mauguin name as the file spells it, for example
+    /// `P 21 21 21`. Not parsed into operators — see `cell`.
+    public var spaceGroupName: String?
 
     public var atomCount: Int { atoms.count }
     public var residueCount: Int { residues.count }

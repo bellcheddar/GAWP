@@ -2018,14 +2018,21 @@ public struct SelectionEngine {
             // this read as a whole sentence in quotation marks with a
             // second reason bolted onto the end. The same mistake as the
             // apo pocket's first message, eight hours apart.
+            // **AND IT NAMES THE CELL IT CANNOT EXPAND.** Saying "the
+            // space group and cell are there" while being unable to state
+            // either was a claim the message could not back; they are read
+            // now, so it says them.
+            var carries = has
+            if let g = s.spaceGroupName { carries.append("space group \(g)") }
+            if let c = s.cell { carries.append("cell \(c.described)") }
             throw SelectionError.couldNotResolveHere(
                 "GAWP reads this file's symmetry"
-                + (has.isEmpty ? "" : " — \(has.joined(separator: ", "))")
-                + " — and does not build CRYSTALLOGRAPHIC copies yet: the "
-                + "space group and cell are there, the lattice is not "
-                + "expanded. Biological assemblies are a separate thing and "
-                + "are drawn. The file has what is needed; GAWP cannot yet "
-                + "make them. (`SYMMETRY_MAPS.md` §1 is that work.)")
+                + (carries.isEmpty ? "" : " — \(carries.joined(separator: ", "))")
+                + " — and does not expand the CRYSTALLOGRAPHIC lattice yet, "
+                + "so there are no mates to select. Expanding a group name "
+                + "into its operators needs a space-group table GAWP does "
+                + "not carry. Biological assemblies are a separate thing "
+                + "and are drawn. (`SYMMETRY_MAPS.md` §1 is that work.)")
         }
 
         // **A LABEL IS A DECORATION, NOT ATOMS.**

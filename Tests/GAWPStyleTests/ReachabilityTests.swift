@@ -224,6 +224,13 @@ struct ReachabilityTests {
         "InstanceTransforms", "MeshRequest", "AccumulationReset",
         "PathTraceSettings", "FramedNumber", "PositionRadius",
         "ResidueDensitySupport", "SiftsSegment", "StructureEntity",
+        // `UnitCell` travels in `Structure.cell` and is consumed through it
+        // — the CLI's `cif` report prints `c.described` and the selection
+        // engine's lattice refusal names the cell, neither writing the type.
+        // It will be named outright by whatever expands a space group into
+        // its operators; until that exists, this is the same case as
+        // `AtomTable` above and not a different one.
+        "UnitCell",
 
         // Corpus generators, invoked by the CLI through a façade.
         "Adversarial", "AmbiguityGenerator", "DiversityReport", "Generator",
