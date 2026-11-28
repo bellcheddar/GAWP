@@ -10,6 +10,9 @@
 // would let a figure show bonds nobody measured.
 
 import Foundation
+// `Defaults.scriptLines(notOverwriting:)` reads statements, so the
+// grammar comes in here as it does in `CommandLayer`.
+import GAWPGrammar
 
 public enum Style: String, Sendable, Equatable, CaseIterable {
     // Atomic
@@ -380,6 +383,65 @@ public enum Defaults {
     /// differ from the script, which is the one thing this project cannot
     /// allow. Written as lines, a default is visible, overridable by a later
     /// line, and part of the record a reviewer gets.
+    /// **THE OPENING LOOK, MINUS WHATEVER THE SCRIPT ALREADY SAYS.**
+    ///
+    /// A default that overwrites an explicit statement is §1 broken in the
+    /// live direction: `show the protein as spheres` followed by a load of
+    /// 1crn rendered a RIBBON, so the script said spheres and the figure was
+    /// a cartoon, with nothing said about it.
+    ///
+    /// **FOUR CALLERS, which is why this is a function and not a check at
+    /// one of them.** `gawp-cli`'s runner had a suppression of its own and
+    /// was right; the app's load path had none; and the two scene builders
+    /// behind the snapshot panel and the store screenshot applied the
+    /// defaults ON TOP of the script they had just replayed. I fixed the
+    /// load path alone first — built-but-not-wired, in a fix ten minutes
+    /// old, found by grepping for the other callers instead of assuming
+    /// there was one.
+    ///
+    /// Keyed on verb and subject, which is what a default collides with: a
+    /// `show` of the protein suppresses the style default and leaves the
+    /// colour default alone, so a script that states only a style still gets
+    /// its rainbow.
+    ///
+    /// `stated` is whatever the caller can see. The CLI passes the WHOLE
+    /// script, because a load comes first and the style after it; the app's
+    /// load path passes the cards so far; a scene builder passes what it has
+    /// replayed. Same rule, different horizons, one implementation.
+    /// What to apply, and what was kept out — in one call, because the
+    /// caller that announces the suppression needs both and calling twice
+    /// made two chances to disagree.
+    public struct OpeningLook: Sendable, Equatable {
+        public let emit: [String]
+        public let kept: [String]
+    }
+
+    public static func scriptLines(chainCount: Int,
+                                   isPredicted: Bool,
+                                   subject: String = "the protein",
+                                   notOverwriting stated: [Statement])
+        -> OpeningLook {
+        let keys = Set(stated.compactMap { st -> String? in
+            guard let o = st.object?.text else { return nil }
+            return "\(st.verb.rawValue) \(o.lowercased())"
+        })
+        var emit: [String] = []
+        var kept: [String] = []
+        for line in scriptLines(chainCount: chainCount,
+                                isPredicted: isPredicted,
+                                subject: subject) {
+            guard let st = try? Canon.parse(line),
+                  let o = st.object?.text,
+                  keys.contains("\(st.verb.rawValue) \(o.lowercased())")
+            else {
+                emit.append(line)
+                continue
+            }
+            kept.append(line)
+        }
+        return OpeningLook(emit: emit, kept: kept)
+    }
+
     public static func scriptLines(chainCount: Int,
                                    isPredicted: Bool,
                                    subject: String = "the protein")

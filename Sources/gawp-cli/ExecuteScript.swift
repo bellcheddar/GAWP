@@ -332,17 +332,31 @@ func executeScript(_ script: Script, to outPath: String,
             //
             // Checked across the WHOLE script rather than the statements seen
             // so far, because `load` comes first and the style comes after.
-            let scriptStatesAStyle = script.statements.contains { st in
-                st.verb == .show
-                    && st.modifiers.contains { $0.kind == .asStyle }
-            }
+            //
+            // **THROUGH `Defaults.scriptLines(notOverwriting:)` NOW**, which
+            // is the same matcher the app's three callers use. This rule was
+            // right and the app's load path had none, so the app overwrote
+            // the author's statements and the CLI did not — two rules where
+            // one belongs, agreeing by coincidence until one of them was
+            // wrong.
+            //
+            // The shared matcher keys on verb AND subject, so a script that
+            // styles `the ligand` no longer suppresses the protein's own
+            // style default. The old check suppressed it for any
+            // show-with-style anywhere in the script.
+            //
+            // **THE WHOLE SCRIPT IS STILL THE HORIZON HERE**, and that is a
+            // real difference from the app rather than an oversight: a batch
+            // run can look ahead and an interactive session cannot, because
+            // in a session the later statements do not exist yet. The app
+            // emits the default and the later line replaces it; the figure
+            // is the same and the records differ by that one default line.
             if let s = loaded {
                 for line in Defaults.scriptLines(
                     chainCount: LoadDefaults.polymerChainCount(s),
                     isPredicted: LoadDefaults.looksPredicted(s),
-                    subject: LoadDefaults.polymerSubject(s)) {
-                    // The default STYLE is what an explicit style replaces.
-                    if scriptStatesAStyle, line.hasPrefix("show ") { continue }
+                    subject: LoadDefaults.polymerSubject(s),
+                    notOverwriting: script.statements).emit {
                     guard let parsed = try? Canon.parse(line) else { continue }
                     scene.apply(parsed)
                     print("default   \(line)")

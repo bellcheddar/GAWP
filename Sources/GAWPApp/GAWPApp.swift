@@ -444,11 +444,21 @@ struct GAWPApp: App {
             }
             // The load defaults too, or the panel shows a structure with no
             // style on it — which is not what opening a file looks like.
+            //
+            // **MINUS WHAT THE SCRIPT ALREADY SAID.** These were applied ON
+            // TOP of the statements just replayed above, so the panel showed
+            // the defaults over the author's own script — the same defect as
+            // the load path, one of four callers found by grepping for them
+            // rather than assuming there was one.
             if let st = GAWPApp.snapshotStructure {
+                let replayed = built.scene.script.compactMap {
+                    try? Canon.parse($0)
+                }
                 for line in Defaults.scriptLines(
                     chainCount: LoadDefaults.polymerChainCount(st),
                     isPredicted: LoadDefaults.looksPredicted(st),
-                    subject: LoadDefaults.polymerSubject(st)) {
+                    subject: LoadDefaults.polymerSubject(st),
+                    notOverwriting: replayed).emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
                 }
             }
@@ -503,13 +513,18 @@ struct GAWPApp: App {
                 contentsOf: URL(fileURLWithPath: "fixtures/cif/1ubq.cif"))
             if let st = GAWPApp.snapshotStructure {
                 var built = JournalledScene()
-                for line in Self.storeShotScript {
-                    if let parsed = try? Canon.parse(line) { built.apply(parsed) }
+                let shot = Self.storeShotScript.compactMap {
+                    try? Canon.parse($0)
                 }
+                for parsed in shot { built.apply(parsed) }
+                // The store shot's own script states the style and the
+                // colour, so the defaults must not be laid over it: the
+                // picture is supposed to be what those three lines produce.
                 for line in Defaults.scriptLines(
                     chainCount: LoadDefaults.polymerChainCount(st),
                     isPredicted: LoadDefaults.looksPredicted(st),
-                    subject: LoadDefaults.polymerSubject(st)) {
+                    subject: LoadDefaults.polymerSubject(st),
+                    notOverwriting: shot).emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
                 }
                 GAWPApp.snapshotScene = built
@@ -4299,22 +4314,19 @@ struct ShellView: View {
         //
         // Found 2026-11-28 while checking that a refusal's own advice was
         // true. V1_4 §6b.
-        let alreadyStated = Set(
-            script.activeStatements.compactMap { st -> String? in
-                guard let o = st.object?.text else { return nil }
-                return "\(st.verb.rawValue) \(o.lowercased())"
-            })
-        for line in Defaults.scriptLines(
+        let look = Defaults.scriptLines(
             chainCount: LoadDefaults.polymerChainCount(s),
             isPredicted: LoadDefaults.looksPredicted(s),
-            subject: LoadDefaults.polymerSubject(s)) {
-            if let st = try? Canon.parse(line), let o = st.object?.text,
-               alreadyStated.contains("\(st.verb.rawValue) \(o.lowercased())") {
-                let kept = "default   kept `\(line)` out: the script "
-                    + "already says it\n"
-                FileHandle.standardError.write(Data(kept.utf8))
-                continue
-            }
+            subject: LoadDefaults.polymerSubject(s),
+            notOverwriting: script.activeStatements)
+        // Said out loud, because a default that vanishes without a word is
+        // the silent state change §1 forbids, in the other direction.
+        for line in look.kept {
+            let said = "default   kept `\(line)` out: the script "
+                + "already says it\n"
+            FileHandle.standardError.write(Data(said.utf8))
+        }
+        for line in look.emit {
             let echo = CommandLayer.compile(
                 line, known: Set(scene.scene.names.keys))
             guard let card = try? CommandLayer.run(

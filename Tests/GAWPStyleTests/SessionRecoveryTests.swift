@@ -334,20 +334,25 @@ struct DefaultsRespectScriptTests {
         let b = try body()
         #expect(b.contains("activeStatements"),
                 "the defaults are emitted without looking at the script")
-        #expect(b.contains("alreadyStated"),
+        #expect(b.contains("notOverwriting:"),
                 "nothing suppresses a default the script already states")
     }
 
-    /// **KEYED ON VERB AND SUBJECT, not on the whole line.** `show the
-    /// protein as spheres` must suppress the STYLE default and leave the
-    /// colour default alone — matching whole lines would suppress neither,
-    /// since the default's line is `show the protein as cartoon`.
-    @Test("the key is verb and subject, so only the colliding default goes")
-    func keyedOnVerbAndSubject() throws {
+    /// **THE MATCHING ITSELF IS NOT TESTED HERE.** It moved into
+    /// `Defaults.scriptLines(notOverwriting:)` when the other three callers
+    /// turned up, and `SharedDefaultsMatcherTests` exercises it by calling
+    /// it — which is better than reading this file for the name of a local
+    /// variable. These two assertions failed when the code moved, which is
+    /// the right outcome for a test tied to an implementation detail: what
+    /// this suite checks now is that the app is WIRED to the matcher, and
+    /// the behaviour is checked where the behaviour lives.
+    @Test("the load path takes the lines the matcher allows")
+    func takesTheAllowedLines() throws {
         let b = try body()
-        #expect(b.contains("st.verb.rawValue"), "the key ignores the verb")
-        #expect(b.contains("lowercased()"),
-                "the key is case-sensitive, so `The Protein` would collide with nothing")
+        #expect(b.contains("look.emit"),
+                "the load path does not apply the matcher's own list")
+        #expect(b.contains("look.kept"),
+                "the suppressed defaults are not announced")
     }
 
     /// **AND IT SAYS SO ON STDERR**, beside the `default   <line>` the
@@ -357,5 +362,83 @@ struct DefaultsRespectScriptTests {
     func suppressionIsAnnounced() throws {
         let b = try body()
         #expect(b.contains("kept `"), "a default vanishes without a word")
+    }
+}
+
+/// **ONE MATCHER, FOUR CALLERS** — the whole of why this is a function.
+///
+/// `Defaults.scriptLines` had four call sites: `gawp-cli`'s runner, which
+/// suppressed a colliding style default and was right; the app's load path,
+/// which suppressed nothing and so wrote over the author's statements; and
+/// the two scene builders behind the snapshot panel and the store
+/// screenshot, which applied the defaults ON TOP of the script they had
+/// just replayed.
+///
+/// I fixed the load path alone first. Built-but-not-wired, in a fix ten
+/// minutes old, and found by grepping for the other callers rather than
+/// assuming there was one. See `V1_4.md` §6b.
+@Suite("the suppression is one function, not a check per caller")
+struct SharedDefaultsMatcherTests {
+
+    @Test("every caller passes what the script already states")
+    func everyCallerUsesIt() throws {
+        for file in ["Sources/GAWPApp/GAWPApp.swift",
+                     "Sources/gawp-cli/ExecuteScript.swift"] {
+            let src = try AppSurfaceTests.code(at: file)
+            // Count the calls and the ones that suppress; they must match.
+            let calls = src.components(separatedBy: "Defaults.scriptLines(")
+                .count - 1
+            let guarded = src.components(separatedBy: "notOverwriting:")
+                .count - 1
+            guard calls > 0 else { continue }
+            #expect(calls == guarded,
+                    "\(file): \(calls) calls to Defaults.scriptLines, \(guarded) suppressing")
+        }
+    }
+
+    /// **AND THE MATCHER IS KEYED ON VERB AND SUBJECT.** The CLI's old rule
+    /// suppressed the style default for ANY show-with-style anywhere in the
+    /// script, so a script styling `the ligand` silently lost the protein's
+    /// own opening style.
+    @Test("a style on one subject does not suppress another's default")
+    func keyedPerSubject() throws {
+        let one = try Canon.parse("show the ligand as sticks")
+        let look = Defaults.scriptLines(chainCount: 1, isPredicted: false,
+                                        subject: "the protein",
+                                        notOverwriting: [one])
+        #expect(look.emit.contains("show the protein as cartoon"),
+                "styling the ligand suppressed the protein's style default")
+        #expect(look.kept.isEmpty, "something was kept out: \(look.kept)")
+    }
+
+    @Test("a style on the same subject does suppress it")
+    func keyedOnTheSameSubject() throws {
+        let one = try Canon.parse("show the protein as spheres")
+        let look = Defaults.scriptLines(chainCount: 1, isPredicted: false,
+                                        subject: "the protein",
+                                        notOverwriting: [one])
+        #expect(!look.emit.contains("show the protein as cartoon"),
+                "the default would overwrite the author's own style")
+        // And it is REPORTED as kept out, not just absent — the caller
+        // announces this list, and an empty one would announce nothing.
+        #expect(look.kept == ["show the protein as cartoon"],
+                "kept: \(look.kept)")
+        // And only that one: the colour default is untouched.
+        #expect(look.emit.contains(where: { $0.hasPrefix("colour ") }),
+                "the colour default went with it")
+    }
+
+    /// **MUTATION TEST.** With an empty `stated`, nothing is suppressed —
+    /// which is the pre-fix behaviour and proves the filter is what does the
+    /// work rather than something else upstream.
+    @Test("nothing stated suppresses nothing")
+    func emptyStatedSuppressesNothing() throws {
+        let with = Defaults.scriptLines(chainCount: 1, isPredicted: false,
+                                        subject: "the protein",
+                                        notOverwriting: [])
+        let without = Defaults.scriptLines(chainCount: 1, isPredicted: false,
+                                           subject: "the protein")
+        #expect(with.emit == without, "an empty horizon changed the defaults")
+        #expect(with.kept.isEmpty, "nothing stated, yet something kept out")
     }
 }

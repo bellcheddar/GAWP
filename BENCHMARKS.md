@@ -16404,7 +16404,23 @@ spheres and the figure was a cartoon. §1 in the live direction. Suppressed
 at the call site, keyed on verb and subject, so the style default goes and
 the colour default stays: `atoms=327 visible=327 ribbon=0 colours=46`.
 
-**One is left, in `V1_4.md` §6b:** `applied` is still the verdict word for a
-statement that applied to nothing. The note beside it now explains, so
-nobody is misled, but the word is wrong.
+**The fix was then built-but-not-wired itself.** `Defaults.scriptLines` has
+four callers — the CLI's runner (which suppressed correctly all along), the
+app's load path, and the two scene builders behind the snapshot panel and
+the store screenshot, both of which applied the defaults OVER the script
+they had just replayed. One was fixed; the others were found by grepping for
+them rather than assuming, ten minutes later, with a gate already running on
+the quarter-wired version.
+
+It is one function now, returning both what to apply and what was kept out,
+with each caller passing the horizon it has: the whole script for a batch
+run, the cards so far for an interactive session, the replayed statements
+for a scene builder. Keyed on verb AND subject, which also fixes the CLI —
+`show the ligand as sticks` used to suppress the protein's own opening
+style, because any show-with-style anywhere in the script suppressed it.
+
+**One is left, in `V1_4.md` §6b:** `applied` is the verdict word for a
+statement with no structure loaded. With the overwrite fixed the statement
+genuinely does take effect on load, and the note beside it says no atoms are
+affected yet, so nothing misleads — but the word is doing two jobs.
 
