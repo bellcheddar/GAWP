@@ -102,6 +102,19 @@ public struct SceneState: Sendable {
     /// overlay toggled by a click with no line behind it would be state the
     /// script cannot reproduce, and the figure would not regenerate.
     public private(set) var ramachandranShown = false
+    /// `show the sequence` / `hide the sequence`, and here for the reason
+    /// above: a panel turned on by a click with no line behind it is state
+    /// the script cannot reproduce.
+    ///
+    /// **OPTIONAL, because "said nothing" and "said hide" are different.**
+    /// The panel is open by default and the menu toggle still works, so a
+    /// script that mentions it decides and a script that does not leaves
+    /// the chrome alone. The first version was a plain `Bool` and the app
+    /// read `sequenceShown || showSequence` — with the toggle defaulting to
+    /// true, `hide the sequence` could never hide anything. Measured by
+    /// screenshotting it: 0.04% of pixels differed, which is the script
+    /// panel gaining a line and nothing else.
+    public private(set) var sequenceShown: Bool?
     public private(set) var mapSigma: Float = 1.5
     /// B-factor sharpening in Å², from `sharpen the map by −50 Å²`.
     ///
@@ -542,6 +555,10 @@ public struct SceneState: Sendable {
             if key.lowercased().contains("ramachandran") {
                 ramachandranShown = true
             }
+            if key.lowercased() == "the sequence"
+                || key.lowercased() == "sequence" {
+                sequenceShown = true
+            }
             if key.lowercased().contains("map") {
                 mapShown = true
                 if let m = s.modifiers.first(where: { $0.kind == .atSigma }) {
@@ -603,6 +620,11 @@ public struct SceneState: Sendable {
             // nothing and leave the plot on screen.
             if key.lowercased().contains("ramachandran") {
                 ramachandranShown = false
+            }
+            if key.lowercased() == "the sequence"
+                || key.lowercased() == "sequence" {
+                sequenceShown = false
+                return SceneEffect(verb: s.verb, line: line)
             }
             // **`hide the labels` TAKES THE LABELS OFF**, for exactly the
             // reason above and found the same way: a label is a decoration

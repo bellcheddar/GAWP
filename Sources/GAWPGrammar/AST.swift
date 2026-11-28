@@ -229,6 +229,19 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// selection would make `show the ramachandran` draw nothing and report
     /// success.
     case ramachandran
+    /// **THE SEQUENCE PANEL, AS A NOUN, 2026-11-28.**
+    ///
+    /// `show the sequence` is one of fable's 323 and was a dead end: it
+    /// parsed as a thing called "the sequence" and selected nothing, while
+    /// the app has had a sequence panel since layer ③ — reachable from a
+    /// menu, a keyboard shortcut and nothing a user could type.
+    ///
+    /// A noun rather than a chrome toggle, following `the ramachandran`
+    /// exactly: §1 makes the script the state, so an overlay turned on by a
+    /// click with no line behind it is state the script cannot reproduce.
+    /// Both are panels ABOUT the figure rather than parts of it, and both
+    /// are therefore in it.
+    case sequence
     /// **The camera, as a noun.** `turn the view 90 degrees about y`,
     /// `save the view as closed`.
     ///
@@ -293,6 +306,7 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .pocket: return "the pocket"
         case .map: return "the map"
         case .ramachandran: return "the ramachandran"
+        case .sequence: return "the sequence"
         case .view: return "the view"
         case .session: return "the session"
         case .background: return "the background"

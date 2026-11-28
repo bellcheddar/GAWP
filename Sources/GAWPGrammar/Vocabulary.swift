@@ -323,6 +323,8 @@ enum Vocab {
         ("the map", .map), ("the difference map", .map),
         ("difference map", .map), ("map", .map), ("maps", .map),
         // Bare as well as articled, for the reason stated above.
+        ("the sequence", .sequence), ("sequence", .sequence),
+        ("the sequences", .sequence),
         ("the ramachandran", .ramachandran), ("ramachandran", .ramachandran),
         ("the ramachandran plot", .ramachandran),
         ("ramachandran plot", .ramachandran),

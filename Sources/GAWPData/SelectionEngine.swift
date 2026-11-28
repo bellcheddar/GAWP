@@ -375,6 +375,18 @@ public struct SelectionEngine {
                     + "`show the ramachandran` turns it on; clicking a point "
                     + "writes the `select` line for that residue.")
 
+        case .sequence:
+            // **A PANEL IS NOT A SET OF ATOMS**, and the sequence panel is
+            // the same ruling as the ramachandran above: `show the
+            // sequence` turns it on, and the residues IN it are selected by
+            // clicking one, which writes its own line.
+            throw SelectionError.notAnAtomSelection(
+                "the sequence",
+                because: "it is the chain read out as letters, drawn in a "
+                    + "panel beside the figure. `show the sequence` opens "
+                    + "it; clicking a residue there writes the `select` "
+                    + "line for it.")
+
         case .view:
             // **THE CAMERA IS NOT A SET OF ATOMS**, and the two nouns added
             // with it get the same ruling as `the map` and `the
@@ -1848,6 +1860,60 @@ public struct SelectionEngine {
                 + "mean`, then `select residues within 4 Å of the ones I "
                 + "mean`. (`of element X` and `named X` need none of this: "
                 + "those describe the target and are taken with it.)")
+        }
+
+        // **`the nucleotide` NAMES TWO DIFFERENT THINGS.**
+        //
+        // In a kinase it is the ATP in the active site; in a DNA structure
+        // it is a base of the chain. One of fable's 323, and the answer was
+        // *"nothing in this structure is called 'the nucleotide'"* — false
+        // in both readings, since whichever one the user meant is in front
+        // of them.
+        //
+        // The same ruling as `D184`: GAWP will not choose, and says both,
+        // naming what this structure actually has. A kinase has no bases to
+        // offer and a DNA duplex has no bound nucleotide, so in practice
+        // the message is one sentence long.
+        if ["the nucleotide", "nucleotide", "the nucleotides",
+            "nucleotides"].contains(lower) {
+            let bound = ligandCompIDs().sorted()
+                .filter { ["ATP", "ADP", "AMP", "GTP", "GDP", "GMP", "ANP",
+                           "ACP", "ADN", "NAD", "FAD"].contains($0) }
+            let polymer = Set(s.residues.filter { !$0.atoms.isEmpty }
+                .map { $0.compID.uppercased() })
+                .intersection(["DA", "DC", "DG", "DT", "DU",
+                               "A", "C", "G", "U"])
+            var options: [String] = []
+            if !bound.isEmpty {
+                options.append("the bound one — `select "
+                               + bound.joined(separator: "` or `select ") + "`")
+            }
+            if !polymer.isEmpty {
+                options.append("a base of the chain — `select the nucleic "
+                               + "acid`, or `select residue <n>`")
+            }
+            guard !options.isEmpty else {
+                throw SelectionError.couldNotResolveHere(
+                    "this structure has neither a bound nucleotide nor a "
+                    + "nucleic acid chain, so there is nothing `\(text)` "
+                    + "could mean here.")
+            }
+            // **ONE READING IS NOT AN AMBIGUITY.** The first version said
+            // "means two things and GAWP will not choose" and then offered
+            // a single option, which is a refusal arguing with itself. The
+            // word is ambiguous in the language; in THIS structure it
+            // usually is not.
+            if options.count == 1 {
+                throw SelectionError.couldNotResolveHere(
+                    "`\(text)` means a bound nucleotide in one structure "
+                    + "and a base of the chain in another, so GAWP does not "
+                    + "take it as a noun. Here it can only be "
+                    + options[0] + ".")
+            }
+            throw SelectionError.couldNotResolveHere(
+                "`\(text)` means two things and this structure has both, so "
+                + "GAWP will not choose: " + options.joined(separator: "; or ")
+                + ".")
         }
 
         // **A STYLE IS A REPRESENTATION, NOT ATOMS.**

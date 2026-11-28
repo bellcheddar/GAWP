@@ -3126,7 +3126,23 @@ struct ShellView: View {
     /// site reads these rather than the raw toggles, so Focus mode cannot
     /// be half-applied by a view that forgot about it.
     private var scriptVisible: Bool { showScript && !focusMode }
-    private var sequenceVisible: Bool { showSequence && !focusMode }
+    /// **AND THE SCRIPT HAS A SAY, 2026-11-28.**
+    ///
+    /// `show the sequence` and `hide the sequence` were dead ends: the
+    /// panel has existed since layer ③, reachable from a menu, a keyboard
+    /// shortcut and nothing a user could type. `SceneState.sequenceShown`
+    /// records the statement, and this is where the statement reaches the
+    /// panel.
+    ///
+    /// **THE SCRIPT WINS WHEN IT HAS SPOKEN.** The panel is open by default
+    /// and the toggle still works, so the rule is: a script that says
+    /// nothing leaves the chrome alone, and a script that says something
+    /// decides — otherwise replaying a figure would depend on which panels
+    /// happened to be open, which is the thing §1 exists to prevent.
+    private var sequenceVisible: Bool {
+        guard !focusMode else { return false }
+        return scene.scene.sequenceShown ?? showSequence
+    }
     /// The context bar is chrome too, and in the top half, which is the
     /// half Fable's rule protects most.
     private var contextBarVisible: Bool { !focusMode }
