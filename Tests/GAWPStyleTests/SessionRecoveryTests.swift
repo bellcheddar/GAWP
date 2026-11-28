@@ -442,3 +442,73 @@ struct SharedDefaultsMatcherTests {
         #expect(with.kept.isEmpty, "nothing stated, yet something kept out")
     }
 }
+
+/// **A SCRIPT'S OWN FROZEN RECORDS MUST SURVIVE BEING OPENED.**
+///
+/// `openScript` re-runs each statement as `statement.render()` — the LINE,
+/// without the indented `->` bindings beneath it — so opening a published
+/// figure's script dropped its records and `frozenResolution` wrote new ones
+/// with today's stamp. The record that says what the figure MEANT, replaced
+/// by what the resolver thinks now, silently. §6 exists to prevent exactly
+/// that: *"replay uses the frozen binding — identical figure, forever."*
+///
+/// This is §6 for the RECORD. Whether the frozen ATOMS are what gets drawn
+/// is a separate question that `V1_4.md` §9 puts to Marc, because the
+/// existing code stopped short of it deliberately.
+@Suite("an opened script keeps the records it arrived with")
+struct ReplayBindingTests {
+
+    private func app() throws -> String {
+        try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+    }
+
+    @Test("the records are collected before any statement runs")
+    func collectedFirst() throws {
+        let src = try app()
+        guard let r = src.range(of: "private func openScript") else {
+            Issue.record("openScript is gone")
+            return
+        }
+        let body = String(src[r.upperBound...].prefix(2000))
+        guard let fill = body.range(of: "replayBindings["),
+              let run = body.range(of: "compile()") else {
+            Issue.record("openScript no longer collects the bindings")
+            return
+        }
+        #expect(fill.lowerBound < run.lowerBound,
+                "the bindings are collected after the statements have run")
+    }
+
+    /// **AND THE RESOLVER CONSULTS THEM FIRST.** After the text guard would
+    /// be too late: a published binding can name a term this app would not
+    /// freeze at all today, and the guard returns nil for those.
+    @Test("frozenResolution prefers a carried record")
+    func resolverPrefersTheRecord() throws {
+        let src = try app()
+        guard let r = src.range(of: "private func frozenResolution") else {
+            Issue.record("frozenResolution is gone")
+            return
+        }
+        let body = String(src[r.upperBound...].prefix(1800))
+        guard let carried = body.range(of: "replayBindings["),
+              let guardText = body.range(of: "text.contains(\"cofactor\")") else {
+            Issue.record("frozenResolution does not consult the carried records")
+            return
+        }
+        #expect(carried.lowerBound < guardText.lowerBound,
+                "the carried record is checked after the text guard, which returns nil first")
+    }
+
+    /// **AND THEY ARE CLEARED AFTERWARDS.** A record belongs to the script
+    /// that arrived, not to the session: a statement typed later must
+    /// resolve freshly, or the figure would be frozen to a file the user
+    /// opened an hour ago.
+    @Test("the records are cleared when the script has run")
+    func clearedAfter() throws {
+        let src = try app()
+        guard let r = src.range(of: "private func openScript") else { return }
+        let body = String(src[r.upperBound...].prefix(2000))
+        #expect(body.contains("replayBindings = [:]"),
+                "the carried records outlive the script that brought them")
+    }
+}

@@ -4747,6 +4747,21 @@ struct ShellView: View {
         }
     }
 
+    /// **THE RECORDS A SCRIPT ARRIVED WITH**, keyed by the statement line.
+    ///
+    /// `openScript` re-runs each statement as `statement.render()`, which is
+    /// the LINE — without the indented `->` bindings under it. So opening a
+    /// published figure's script dropped its frozen records on the floor and
+    /// `frozenResolution` then wrote new ones with today's stamp: the record
+    /// that says what the figure MEANT, replaced by what the resolver thinks
+    /// now. §6 exists to prevent exactly that.
+    ///
+    /// Consulted by `frozenResolution` before it resolves anything, so the
+    /// published record wins. This is §6 for the RECORD, which is not the
+    /// same question as whether the frozen atoms are what gets drawn —
+    /// `V1_4.md` §9 keeps those apart.
+    @State private var replayBindings: [String: FreezeBinding] = [:]
+
     private func openScript(at url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -4779,11 +4794,23 @@ struct ShellView: View {
         let note = "script    \(url.lastPathComponent) · "
                  + "\(parsed.statements.count) statements\n"
         FileHandle.standardError.write(Data(note.utf8))
+        // **THE RECORDS FIRST**, before a single statement runs: `run()`
+        // asks `frozenResolution`, which must find the script's own binding
+        // rather than make a new one.
+        replayBindings = [:]
+        for statement in parsed.statements {
+            if let b = statement.bindings.first {
+                replayBindings[statement.render()] = b
+            }
+        }
         for statement in parsed.statements {
             utterance = statement.render()
             compile()
             run()
         }
+        // Cleared, so a statement TYPED later resolves freshly: the record
+        // belongs to the script that arrived, not to the session.
+        replayBindings = [:]
     }
 
     /// Runs one statement as if it had been typed.
@@ -5168,6 +5195,13 @@ struct ShellView: View {
     /// CLI alone: `SelectionEngine`'s two freezers are the readers, and
     /// this is the one place the app asks them.
     private func frozenResolution(of statement: Statement) -> FreezeBinding? {
+        // **A RECORD THE SCRIPT BROUGHT WINS OVER A FRESH ONE.** §6: "replay
+        // uses the frozen binding". Checked before the text guard below,
+        // because a published binding can name a term this app would not
+        // freeze at all today.
+        if let carried = replayBindings[statement.render()] {
+            return carried
+        }
         // **THE WORD IS CHECKED BEFORE THE ENGINE IS BUILT.** Constructing
         // a `SelectionEngine` builds a neighbour grid over every atom, and
         // this runs once per statement a user types — so building one to
