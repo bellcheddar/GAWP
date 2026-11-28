@@ -963,6 +963,27 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
        --screenshot "$shot" dark 1440 >/dev/null 2>&1; then
     echo "--screenshot accepted '1440' as a size" >&2; exit 1
   fi
+  # **AND DOES THE SCALE BAR TELL THE TRUTH?**
+  #
+  # The store screenshot carried a bar three times too long until
+  # 2026-11-27: the chrome's bar described `engine.camera` while the figure
+  # had been rendered with a camera `storeFigure` framed for itself, and
+  # the snapshot's figure is then scaled to fit a canvas the script margin
+  # has narrowed. Two sources for one fact, and a fit nobody accounted for.
+  #
+  # The app prints what its bar claimed; `scale-check.sh` judges it against
+  # the radius the scene was framed to, and both of its branches are proved
+  # without the app.
+  scale_line=$(grep -E '^scale ' /tmp/gawp-ci-store.log 2>/dev/null | tail -1)
+  if [ -z "$scale_line" ]; then
+    echo "error: the store screenshot printed no scale line, so the bar" >&2
+    echo "       cannot be checked. See GAWPApp's snapshot printing." >&2
+    exit 1
+  fi
+  ppa=$(echo "$scale_line" | sed -E 's/^scale +([0-9.]+) pt.*/\1/')
+  rad=$(echo "$scale_line" | sed -E 's/.*radius ([0-9.]+) .*/\1/')
+  ./scripts/scale-check.sh "$ppa" "$rad" 900
+
   echo "shot      a malformed size is refused"
 
   # **AND `light` MUST ACTUALLY RENDER LIGHT.**

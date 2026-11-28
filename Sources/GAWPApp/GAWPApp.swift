@@ -303,6 +303,30 @@ struct GAWPApp: App {
     /// way to pass state in, and the alternative -- threading an optional
     /// through every view between here and the canvas -- would put snapshot
     /// plumbing in the signature of code that has nothing to do with it.
+    /// **THE CAMERA THE SNAPSHOT'S FIGURE WAS RENDERED WITH.**
+    ///
+    /// `storeFigure` frames a camera of its own and renders the molecule
+    /// offscreen with it; the chrome is then drawn by `ImageRenderer` over
+    /// the top, and its scale bar read `engine.camera` — which in a
+    /// snapshot run was a default `Camera()` that had never been framed to
+    /// anything. So every App Store screenshot carried a bar describing a
+    /// camera with no relation to the picture beside it.
+    ///
+    /// Measured on 2026-11-27 from `--storeshot ... 1440x900`: the bar was
+    /// 76.5 pt long and labelled **2 Å**, which is 38.25 pt/Å, while 1UBQ
+    /// — 30.9 × 33.8 × 38.0 Å, computed from the fixture — was drawn 430 pt
+    /// across, which is about 12 pt/Å. The bar was three times too long,
+    /// and §2 is explicit that a wrong scale is worse than none.
+    ///
+    /// Two sources for one fact, which is the shape of most of what this
+    /// project has had to fix.
+    /// What the snapshot's scale bar ended up claiming, so the run can
+    /// print it and `ci.sh` can judge it against the molecule that was
+    /// drawn. See `--storeshot`'s `scale` line.
+    @MainActor static var snapshotPointsPerAngstrom: Double = 0
+    /// The radius the snapshot's scene was framed to, in ångströms.
+    @MainActor static var snapshotRadius: Double = 0
+    @MainActor static var snapshotCamera: Camera?
     @MainActor static var snapshotFigure: CGImage?
 
     /// The script the MARGIN shows while a snapshot is taken.
@@ -570,6 +594,11 @@ struct GAWPApp: App {
             surfaces: .mesh, notify: { _ in })
         var camera = Camera()
         camera.frame(points: built.visiblePoints, aspect: Float(size.width / size.height))
+        // **AND THE CHROME IS TOLD WHICH CAMERA THIS IS.** See
+        // `snapshotCamera`: the scale bar is drawn by a different pass and
+        // used to describe a camera that had never seen this structure.
+        GAWPApp.snapshotCamera = camera
+        GAWPApp.snapshotRadius = Double(built.radius)
         // Scale 2, matching `renderChrome`, so the figure is not soft beside
         // chrome drawn at twice the point size.
         let w = Int(size.width) * 2, h = Int(size.height) * 2
@@ -680,6 +709,18 @@ struct GAWPApp: App {
             return false
         }
         print("wrote \(path)  \(image.width)×\(image.height)  \(scheme)")
+        // **WHAT THE SCALE BAR CLAIMED, FOR A CHECK OUTSIDE THE APP.**
+        //
+        // The bar is computed in a view, from the camera, the canvas and
+        // the snapshot's fit — so nothing else knows it, a view cannot
+        // fail a build, and the only honest judge of it is arithmetic
+        // against the molecule that was drawn. See `scale-check.sh`.
+        let ppa = GAWPApp.snapshotPointsPerAngstrom
+        let r = GAWPApp.snapshotRadius
+        if ppa > 0, r > 0 {
+            print(String(format: "scale     %.2f pt/Å · the figure is "
+                         + "%.0f pt across · radius %.1f Å", ppa, 2 * r * ppa, r))
+        }
         return true
     }
 
@@ -8869,9 +8910,29 @@ struct CanvasWorkspace: View {
                     // wrapped this way for exactly this reason, and the
                     // scale bar was not.
                     TimelineView(.animation) { _ in
-                        ScaleBar(theme: theme,
-                                 pointsPerAngstrom: Self.pointsPerAngstrom(
-                                    engine.camera, height: geo.size.height))
+                        ScaleBar(
+                            theme: theme,
+                            pointsPerAngstrom: Self.pointsPerAngstrom(
+                                // The snapshot's figure was rendered with
+                                // its own camera; describing any other one
+                                // states a dimension the picture does not
+                                // have.
+                                GAWPApp.snapshotCamera ?? engine.camera,
+                                height: geo.size.height)
+                                // **AND THE SNAPSHOT'S FIGURE IS SCALED.**
+                                //
+                                // It is rendered at the WINDOW's size and
+                                // then fitted into the canvas, which is
+                                // narrower because the script margin takes
+                                // a slice — so the picture on screen is
+                                // smaller than the one the camera drew, by
+                                // exactly this factor, and a bar that
+                                // ignores it is wrong by the same.
+                                //
+                                // Measured: with the camera fixed and this
+                                // missing, the bar read 5 Å where the
+                                // figure made it 6.3.
+                                * Self.snapshotFit(canvas: geo.size))
                     }
                 }
                 .padding(.bottom, bottomInset)
@@ -9423,6 +9484,22 @@ struct ScaleBar: View {
     /// because a reader measures off it and believes the answer.
     let pointsPerAngstrom: Double
 
+    /// **RECORDED SO THE RUN CAN BE JUDGED FROM OUTSIDE.**
+    ///
+    /// A view cannot fail a build, and this number is computed here — from
+    /// the camera, the canvas and the snapshot's fit — so nowhere else
+    /// knows it. `--storeshot` prints it and `scripts/scale-check.sh`
+    /// compares it with the radius the scene was framed to: a bar three
+    /// times too long makes the molecule three times too wide to fit the
+    /// canvas it visibly fits in, which is checkable arithmetic rather
+    /// than an opinion about a picture.
+    private func record() -> some View {
+        if GAWPApp.isRenderingSnapshot {
+            GAWPApp.snapshotPointsPerAngstrom = pointsPerAngstrom
+        }
+        return EmptyView()
+    }
+
     var body: some View {
         let bar = Shell.scaleBar(pointsPerAngstrom: pointsPerAngstrom)
         HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
@@ -9439,6 +9516,7 @@ struct ScaleBar: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity,
                alignment: .bottomTrailing)
         .padding(CGFloat(IconMetrics.gridUnit * 2))
+        .background(record())
     }
 }
 
@@ -10315,6 +10393,22 @@ extension CanvasWorkspace {
     /// what makes "exact" available at all: under perspective a scale bar is
     /// only true at one depth, and a bar that is true at one depth is a bar
     /// a reader will misuse at every other.
+    /// How much the snapshot's figure was shrunk to fit the canvas.
+    ///
+    /// 1 in every normal run: there is no bitmap, the Metal view draws at
+    /// the canvas's own size, and nothing is scaled.
+    static func snapshotFit(canvas: CGSize) -> Double {
+        guard let shot = GAWPApp.snapshotFigure else { return 1 }
+        // The figure is rendered at scale 2, so its size in POINTS is half
+        // its pixels — the same factor `storeFigure` applies when it asks
+        // for `Int(size.width) * 2`.
+        let fw = Double(shot.width) / 2, fh = Double(shot.height) / 2
+        guard fw > 0, fh > 0, canvas.width > 0, canvas.height > 0 else {
+            return 1
+        }
+        return min(Double(canvas.width) / fw, Double(canvas.height) / fh)
+    }
+
     static func pointsPerAngstrom(_ camera: Camera, height: CGFloat) -> Double {
         let halfHeight = Double(camera.distance)
             * tan(Double(camera.fieldOfView) * .pi / 360)
