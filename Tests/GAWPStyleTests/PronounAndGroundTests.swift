@@ -1,0 +1,202 @@
+import Testing
+import Foundation
+@testable import GAWPData
+@testable import GAWPGrammar
+@testable import GAWPStyle
+
+/// **A SENTENCE GAWP WRITES ITSELF MUST RESOLVE.**
+///
+/// Found on 2026-11-27 by asking a question nobody had asked: what happens
+/// when you RUN the sentence the parser produces? Three rewrites and one
+/// canonicalisation produced sentences GAWP then refused.
+///
+/// | typed | GAWP wrote | GAWP answered |
+/// |---|---|---|
+/// | `invert the selection` | `select atoms not in it` | nothing is called 'it' |
+/// | `expand the selection by 4 Å` | `select residues within 4 Å of it` | nothing is called 'it' |
+/// | `deselect` | `select nothing` | nothing is called 'nothing' |
+/// | `set the background to white` | `colour the background in white` | not an atom selection — `colour the background in white` sets it |
+///
+/// Each was guarded. `SwitchAndAlgebraTests` asserts the first two rewrites
+/// and its comment states the premise that was false — *"`it` is GAWP's
+/// pronoun for the current selection, so neither of these needs a new
+/// referent"* — because it compares the rewritten TEXT and never resolves
+/// it. The fourth was "fixed" the day before by making the message name the
+/// canonical spelling, which made it name the sentence that produced it.
+///
+/// So this suite resolves. Every assertion here runs a phrase against a
+/// committed structure and checks the atoms, because a test that reads the
+/// sentence is the test that already passed.
+@Suite("a sentence GAWP writes itself resolves")
+struct PronounAndGroundTests {
+
+    static func structure(_ name: String) throws -> Structure {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/\(name).cif"))
+    }
+
+    static func resolve(_ line: String, in s: Structure,
+                        after antecedent: String? = nil) throws -> Int {
+        let st = try Canon.parse(line)
+        guard let object = st.object else { return -1 }
+        let engine = SelectionEngine(structure: s).withAntecedent(antecedent)
+        return try engine.resolve(object).count
+    }
+
+    /// `invert the selection` — the atoms NOT in the ligand, which is every
+    /// other atom and not zero.
+    @Test("invert the selection is the complement of what was selected")
+    func invertIsTheComplement() throws {
+        let s = try Self.structure("1atp")
+        let ligand = try Self.resolve("select the ligand", in: s)
+        #expect(ligand > 0, "the fixture's ligand resolved to \(ligand) atoms")
+        let inverted = try Self.resolve("select atoms not in it", in: s,
+                                        after: "the ligand")
+        #expect(inverted == s.atomCount - ligand,
+                "inverting \(ligand) of \(s.atomCount) atoms gave \(inverted)")
+    }
+
+    /// `expand the selection by 4 Å` — residues near the ligand, which is
+    /// more atoms than the ligand and fewer than the structure.
+    @Test("expand the selection grows it rather than emptying it")
+    func expandGrows() throws {
+        let s = try Self.structure("1atp")
+        let ligand = try Self.resolve("select the ligand", in: s)
+        let grown = try Self.resolve("select residues within 4 Å of it",
+                                     in: s, after: "the ligand")
+        #expect(grown > ligand && grown < s.atomCount,
+                "\(ligand) atoms expanded to \(grown) of \(s.atomCount)")
+    }
+
+    /// **THE MESSAGE WHEN THERE IS NO ANTECEDENT.** "Nothing in this
+    /// structure is called 'it'" is true of every structure ever deposited,
+    /// which is what makes it useless.
+    @Test("a pronoun with nothing before it says what to do instead")
+    func noAntecedentSaysWhatToDo() throws {
+        let s = try Self.structure("1atp")
+        do {
+            _ = try Self.resolve("select atoms not in it", in: s)
+            Issue.record("`it` resolved with nothing selected")
+        } catch let e as SelectionError {
+            let said = e.description
+            #expect(!said.contains("is called"),
+                    "the old message came back: \(said)")
+            #expect(said.contains("what is selected now"),
+                    "the refusal does not say what `it` means: \(said)")
+            #expect(said.contains("select the ligand"),
+                    "the refusal does not show the way out: \(said)")
+        }
+    }
+
+    /// `deselect` canonicalises to `select nothing`, which is an
+    /// instruction and not a name to look up.
+    @Test("select nothing is the empty selection, not a missing residue")
+    func selectNothingIsAnInstruction() throws {
+        let s = try Self.structure("1atp")
+        #expect(try Canon.parse("deselect").render() == "select nothing")
+        do {
+            _ = try Self.resolve("select nothing", in: s)
+            Issue.record("`select nothing` resolved to a selection")
+        } catch let e as SelectionError {
+            #expect(!e.description.contains("is called"),
+                    "the old message came back: \(e.description)")
+            #expect(e.description.contains("clears what is selected"),
+                    "got: \(e.description)")
+        }
+    }
+
+    /// **AND THE REPORT, which is where three of the four were visible.**
+    ///
+    /// `gawp-cli run` prints a notice per statement that did nothing. These
+    /// four did something, and it printed a notice for each.
+    @Test("a script of the four prints no notice at all")
+    func theScriptIsQuiet() throws {
+        let s = try Self.structure("1atp")
+        let lines = ["load 1atp",
+                     "select the ligand",
+                     "select atoms not in it",
+                     "select residues within 4 Å of it",
+                     "select nothing",
+                     "colour the background in white"]
+        let statements = try lines.map { try Canon.parse($0) }
+        let engine = SelectionEngine(structure: s)
+        var pronoun: Selection?
+        let notices = UnappliedStatements.forEmptyResolution(
+            statements: statements,
+            resolve: { object in
+                do {
+                    let bound = pronoun.map { engine.binding(pronounsTo: $0) }
+                        ?? engine
+                    let sel = try bound.resolve(object)
+                    pronoun = sel
+                    return .count(sel.count)
+                } catch let err as SelectionError {
+                    return .refused(err.description)
+                } catch {
+                    return .count(1)
+                }
+            })
+        let said = notices.map(\.reason).joined(separator: " | ")
+        #expect(notices.isEmpty, "reported \(notices.count): \(said)")
+    }
+
+    /// **THE GROUND IS SET, and the proof is the colour rather than the
+    /// absence of a complaint.**
+    @Test("colour the background in white reaches the figure's ground")
+    func theGroundIsSet() throws {
+        var scene = SceneState()
+        for line in ["load 1atp", "colour the background in white"] {
+            _ = scene.apply(try Canon.parse(line))
+        }
+        #expect(scene.ground == "white", "the scene's ground is \(scene.ground ?? "nil")")
+        var figure = FigureAppearance()
+        figure.background = scene.ground ?? "unset"
+        #expect(figure.groundColour.hex == "#FFFFFF",
+                "white rendered as \(figure.groundColour.hex)")
+    }
+
+    /// **ONE WORD LIST, THREE MODULES.** `GAWPData` cannot import
+    /// `GAWPStyle`, so the pronoun set exists twice in source; the comment
+    /// on each promises this test. The grammar's own copy is the third.
+    @Test("the pronoun sets agree across the modules that each hold one")
+    func pronounSetsAgree() {
+        let a = SelectionEngine.pronouns.sorted()
+        let b = SceneState.pronouns.sorted()
+        #expect(SelectionEngine.pronouns == SceneState.pronouns,
+                "engine \(a) vs scene \(b)")
+    }
+
+    /// **EVERY CANONICAL LINE THE MODEL IS SHOWN MUST RESOLVE.**
+    ///
+    /// `PromptPairsTests` checks that each one parses and round-trips. It
+    /// does not resolve them, and `select atoms not in it` — one of the
+    /// sixteen — resolved to a refusal for as long as it had been in the
+    /// list. A prompt that teaches a model a sentence GAWP refuses is worse
+    /// than a shorter prompt.
+    @Test("the sixteen lines in the model's prompt all resolve")
+    func thePromptsResolve() throws {
+        let s = try Self.structure("1atp")
+        var engine = SelectionEngine(structure: s)
+        engine.named["atp"] = try engine.resolve(Canon.parse("select the ligand").object!)
+        for line in PromptPairsTests.canonicalSides {
+            let st = try Canon.parse(line)
+            guard let object = st.object,
+                  !st.verb.objectIsNotAnAtomSelection,
+                  st.verbPhrase == nil else { continue }
+            // `load 1ubq` names a file; a line naming another structure is
+            // not resolvable against this one and is skipped by the same
+            // rule the coverage harness uses.
+            if line.contains("1ubq") { continue }
+            let bound = engine.withAntecedent("the ligand")
+            do {
+                let n = try bound.resolve(object).count
+                #expect(n > 0, "`\(line)` is shown to the model and selects nothing")
+            } catch let e as SelectionError {
+                Issue.record("`\(line)` is shown to the model and is refused: \(e.description)")
+            }
+        }
+    }
+}

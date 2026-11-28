@@ -118,12 +118,51 @@ extension UnappliedStatements {
     /// structure and this module must not import `GAWPData` — the same
     /// reason this file lives in `GAWPStyle` at all. It answers the number
     /// of atoms, or the engine's own reason for refusing.
+
+    /// **THE SCENE-AWARE FORM, which is the one a script needs.**
+    ///
+    /// Three sentences in the corpus are understood by the app and were
+    /// reported as failures by `gawp-cli run`, because `run` resolved each
+    /// statement in isolation and the meaning of two of them depends on what
+    /// came before:
+    ///
+    /// | sentence | `run` said | the app does |
+    /// |---|---|---|
+    /// | `invert the selection` | nothing is called 'it' | inverts |
+    /// | `deselect` | nothing is called 'nothing' | clears it |
+    /// | `set the background to white` | the background is not an atom selection | sets the ground |
+    ///
+    /// `gawp-cli parity` exists to catch exactly this divergence and had
+    /// never been run on a script containing any of the three.
+    ///
+    /// Which statements are the ground and which clear the selection is
+    /// asked of `SceneState`, not re-decided here: the comment on
+    /// `Verb.objectIsNotAnAtomSelection` records what the third copy of a
+    /// rule cost last time.
+    ///
+    /// **THE PRONOUN CHAIN IS THE CALLER'S**, because it is made of atoms:
+    /// `SelectionEngine.binding(pronounsTo:)` carries the selection forward
+    /// from one statement to the next, and this function needs none of it.
+    /// What the scene contributes is knowing which statements are not
+    /// selections at all.
     public static func forEmptyResolution(
         statements: [Statement],
         resolve: (ObjectPhrase) -> EmptyOrCount
     ) -> [Notice] {
         var out: [Notice] = []
         for st in statements {
+            let ground = SceneState.declaredGround(st)
+            // **THE GROUND IS NOT AN ATOM SELECTION AND IS NOT A FAILURE.**
+            // `colour the background in white` sets the figure's ground in
+            // the app and in `executeScript`; only this reporting path
+            // called it unapplied, and the refusal it printed named the
+            // sentence that had just produced it as the cure.
+            if ground != nil { continue }
+            // `select nothing` / `deselect`: the scene clears the selection,
+            // which is the whole effect. Nothing to resolve.
+            if st.verb == .select,
+               let t = st.object?.text.lowercased(),
+               t == "nothing" || t == "none" { continue }
             guard let object = st.object else { continue }
             // **VERBS WHOSE OBJECT NAMES A KIND, NOT A SELECTION.** `compute
             // the solvent accessible surface` names what to compute and

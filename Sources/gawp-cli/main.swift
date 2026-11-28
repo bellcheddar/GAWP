@@ -421,12 +421,37 @@ do {
            let url = locateStructure(name),
            let s = try? StructureFile.read(contentsOf: url) {
             let engine = SelectionEngine(structure: s)
+            // What `it` refers to, as the script walks forward. Nil until
+            // something is selected, which is what makes the refusal for a
+            // pronoun with no antecedent reachable.
+            var pronoun: Selection?
             for line in UnappliedStatements.lines(
                     UnappliedStatements.forEmptyResolution(
                         statements: script.statements,
+                        // **THE PRONOUN CARRIES FORWARD**, so the sentences
+                        // the parser itself writes — `select atoms not in it`
+                        // from `invert the selection` — resolve here exactly
+                        // as the user meant them. Without it, `run` answered
+                        // "nothing in this structure is called 'it'" for a
+                        // sentence GAWP had composed.
+                        //
+                        // The selection travels, not the phrase: a chain of
+                        // two (`invert`, then `expand … by 4 Å`) needs the
+                        // ATOMS the first one came to, and re-resolving its
+                        // phrase would need the antecedent before it.
                         resolve: { object in
                             do {
-                                return .count(try engine.resolve(object).count)
+                                // **NIL BINDS NOTHING.** Binding an empty
+                                // selection instead would make `it` resolve
+                                // to zero atoms and report "selects no
+                                // atoms", hiding the one message that says
+                                // what `it` means.
+                                let bound = pronoun.map {
+                                    engine.binding(pronounsTo: $0)
+                                } ?? engine
+                                let sel = try bound.resolve(object)
+                                pronoun = sel
+                                return .count(sel.count)
                             } catch let e as SelectionError {
                                 return .refused(e.description)
                             } catch {
@@ -1886,7 +1911,31 @@ do {
 
         // The selection comes from the grammar, so what is rendered is what a
         // script says — not a separate code path that happens to agree.
-        let statement = try Canon.parse(phrase)
+        var statement = try Canon.parse(phrase)
+
+        // **THE GROUND IS THE FOURTH PATH, and it was the one still
+        // refusing.** `colour the background in white` is honoured by the
+        // app, by `executeScript` on export, and (since tonight) by `run`.
+        // `render` answered
+        //
+        //   error: 'the background' is not an atom selection … `colour the
+        //   background in white` sets it.
+        //
+        // naming the sentence that had just produced it. One sentence, four
+        // paths, and the count of paths is why "fixed" meant nothing: each
+        // was fixed where it was found.
+        //
+        // A ground statement renders the DEFAULT subject on that ground,
+        // which is what `render` does for any statement that is not a style.
+        var declaredGround: String?
+        if let g = SceneState.declaredGround(statement) {
+            declaredGround = g
+            // The subject is the default one, because the statement named no
+            // atoms — and it is SAID, so nobody reads the figure as proof
+            // that `colour the background` draws a cartoon.
+            statement = try Canon.parse("show the protein as cartoon")
+            print("ground    \(g) · with \(statement.render())")
+        }
         guard let object = statement.object else {
             print("that statement selects nothing", to: &stdErr); exit(2)
         }
@@ -2051,6 +2100,11 @@ do {
         if let i = rest.firstIndex(of: "--ground"), i + 1 < rest.count {
             figure.background = rest[i + 1]
         }
+        // **THE STATEMENT OUTRANKS THE FLAG**, because the script is the
+        // state (§1) and `--ground` is a convenience for a structure with no
+        // script at all. A figure whose script says white and whose flag says
+        // black is a figure that cannot be reproduced from its own script.
+        if let g = declaredGround { figure.background = g }
         // `white` and `black` are the journal/slide grounds §7 names; anything
         // else goes through the same hue table the grammar uses, so a figure's
         // ground cannot be a colour the language cannot say.

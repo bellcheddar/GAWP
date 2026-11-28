@@ -18,11 +18,30 @@ somebody fixing a language that works. So:
 
   UNDERSTOOD  the parser accepts it. This is what the grammar controls, and
               it is the number to watch.
+  ABSENT      understood, resolves to nothing against the structure on the
+              command line, and resolves to SOMETHING against another of
+              the committed fixtures. The sentence works; this structure
+              has no disulfide, no nucleotide or no hydrogen. Reported
+              separately and NOT counted dead.
   DEAD        understood, names a selection, and that selection resolves to
-              nothing on a structure that could have satisfied it. The band
-              a user cannot tell from success.
+              nothing against EVERY committed fixture. Split again by
+              whether GAWP said so:
+                 spoken  it printed `NOTHING MATCHED` or a refusal. A user
+                         knows. This is a coverage gap, not a lie.
+                 silent  it reported success having selected nothing.
+                         INTERFACE.md §0's PyMOL tell 7, and the only band
+                         in this report that is a defect by itself.
   REFUSED     the parser does not accept it. Honest, and it reaches the
               on-device model, which can ask.
+
+**THE ABSENT BAND EXISTS BECAUSE THIS FILE PROMISED IT AND DID NOT DELIVER
+IT.** The paragraph above said DEAD meant "on a structure that could have
+satisfied it" from the day it was written, and the code resolved all 323
+sentences against the ONE structure in `sys.argv[2]`. Measured 2026-11-27:
+`select the disulfides` is 36 of 327 atoms in 1crn and 432 of 23,694 in
+6vxx, and was being published as dead because a kinase has none. A harness
+that reports its own fixture as a language defect sends somebody to fix a
+language that works, which is the failure this file was written to prevent.
 
 A sentence naming an accession other than the loaded one is excluded from the
 resolve check and counted as understood, because its object is a structure
@@ -38,6 +57,84 @@ import tempfile
 # the sentence did nothing. `compute` and `measure` name a KIND, `load` a
 # file, the camera verbs a viewpoint.
 SELECTION_VERBS = ("select ", "show ", "hide ", "colour ", "label ")
+
+# **EVERY COMMITTED FIXTURE, in the order most likely to satisfy a sentence
+# the command-line structure cannot.** A sentence is only dead if none of
+# these can satisfy it. The list is deliberately the whole of `fixtures/cif`
+# rather than a chosen subset: a subset is a judgement about which nouns
+# matter, made by whoever last edited this file, and a sentence naming a
+# noun nobody thought of would be scored dead by it.
+#
+# R7: all of these are committed. The harness reaches no network.
+FIXTURE_DIR = "fixtures/cif"
+
+
+def fixtures(first: str) -> list[str]:
+    """`first`, then every other committed fixture, each one once."""
+    import glob
+    rest = sorted(glob.glob(os.path.join(FIXTURE_DIR, "*.cif")))
+    out = [first]
+    for f in rest:
+        if os.path.abspath(f) != os.path.abspath(first):
+            out.append(f)
+    return out
+
+
+# **A SENTENCE WHOSE OBJECT IS THE PREVIOUS SELECTION cannot be scored one
+# sentence at a time.** `invert the selection` rewrites to `select atoms not
+# in it`, and `it` means whatever was selected before — so resolving it
+# against a fresh structure is asking a question with half the sentence
+# missing, and the harness scored four sentences dead for an emptiness it had
+# created itself.
+#
+# These get a script: `load`, something selected, then the sentence, which is
+# what a user does. `select nothing` is in the list because its whole effect
+# is on a selection that exists.
+PRONOUNS = (" it", " them", " that", " those", " these")
+
+
+def needs_an_antecedent(line: str) -> bool:
+    low = line.lower()
+    return (low.endswith(PRONOUNS) or " it " in low or " them " in low
+            or low in ("select nothing", "select none"))
+
+
+def resolve_in_a_script(cli: str, structure: str, line: str) -> tuple[int, bool]:
+    """Score a sentence that needs something selected before it.
+
+    `run` is the binary that reports a statement which did nothing, and
+    since 2026-11-27 it carries the pronoun forward exactly as the app
+    does. No notice for the line means it was applied.
+    """
+    import tempfile as _tf
+    body = "load %s\nselect the protein\n%s\n" % (structure, line)
+    with _tf.NamedTemporaryFile("w", suffix=".gawp", delete=False) as f:
+        f.write(body)
+        path = f.name
+    r = subprocess.run([cli, "run", path], capture_output=True,
+                       text=True, timeout=120)
+    os.unlink(path)
+    o = (r.stdout or "") + (r.stderr or "")
+    said = "not applied" in o or "error:" in o
+    return (0 if said else 1), said
+
+
+def resolve(cli: str, structure: str, line: str, png: str) -> tuple[int, bool]:
+    """(atoms selected, did GAWP say anything about selecting none).
+
+    The second half is the whole reason this function exists. "Resolved to
+    nothing" and "reported success having resolved to nothing" are different
+    defects, and only the second is a lie — INTERFACE.md §0's PyMOL tell 7.
+    Before this, the harness measured the first and published it as the
+    second.
+    """
+    r = subprocess.run([cli, "render", structure, png, line],
+                       capture_output=True, text=True, timeout=120)
+    o = (r.stdout or "") + (r.stderr or "")
+    m = re.search(r"selected\s+(\d+) of", o)
+    n = int(m.group(1)) if m else -1
+    spoken = bool(re.search(r"NOTHING MATCHED|selects nothing|error:", o))
+    return n, spoken
 
 
 def render_of(cli: str, said: str) -> tuple[bool, list[str]]:
@@ -80,6 +177,7 @@ def main() -> int:
     out_dir = tempfile.mkdtemp(prefix="gawp-coverage-")
     png = os.path.join(out_dir, "frame.png")
     understood, dead, refused, elsewhere = [], [], [], []
+    absent, silent = [], []
 
     for said in rows:
         parsed, lines = render_of(cli, said)
@@ -101,20 +199,44 @@ def main() -> int:
         if not selecting:
             understood.append(said)
             continue
+        # **THE SENTENCE IS ALIVE IF ANY OF ITS LINES RESOLVES HERE.**
         alive = False
+        quiet_here = False
         for l in selecting:
-            r = subprocess.run([cli, "render", structure, png, l],
-                               capture_output=True, text=True, timeout=120)
-            o = (r.stdout or "") + (r.stderr or "")
-            m = re.search(r"selected\s+(\d+) of", o)
-            if not ("selects nothing" in o or "error:" in o
-                    or (m and m.group(1) == "0")):
+            if needs_an_antecedent(l):
+                n, spoken = resolve_in_a_script(cli, structure, l)
+            else:
+                n, spoken = resolve(cli, structure, l, png)
+            if n > 0:
                 alive = True
                 break
+            if not spoken:
+                quiet_here = True
         if alive:
             understood.append(said)
-        else:
-            dead.append((said, text))
+            continue
+
+        # It resolved to nothing HERE. Before calling that a defect, ask
+        # whether any structure in the repository can satisfy it — a kinase
+        # has no disulfide, and refusing to check is how this harness
+        # published 1crn's 36 atoms as a dead sentence.
+        where = None
+        for other in fixtures(structure)[1:]:
+            def alive_in(l: str, where: str = other) -> bool:
+                if needs_an_antecedent(l):
+                    return resolve_in_a_script(cli, where, l)[0] > 0
+                return resolve(cli, where, l, png)[0] > 0
+            if any(alive_in(l) for l in selecting):
+                where = os.path.basename(other)
+                break
+        if where:
+            absent.append((said, where))
+            understood.append(said)
+            continue
+
+        dead.append((said, text))
+        if quiet_here:
+            silent.append((said, text))
 
     n = len(rows)
     print("corpus      %s — %d sentences" % (corpus, n))
@@ -122,17 +244,27 @@ def main() -> int:
     print()
     print("understood  %4d  %5.1f%%   the parser accepts it" % (
         len(understood), 100 * len(understood) / n))
-    print("dead        %4d  %5.1f%%   understood, selects nothing here" % (
+    print("dead        %4d  %5.1f%%   selects nothing in ANY fixture" % (
         len(dead), 100 * len(dead) / n))
+    print("  of those  %4d          silently — reported success having done "
+          "nothing" % len(silent))
     print("refused     %4d  %5.1f%%   not understood; reaches the model" % (
         len(refused), 100 * len(refused) / n))
     print("            %4d          of the understood name another structure"
           % len(elsewhere))
+    print("            %4d          understood, absent from %s, alive "
+          "elsewhere" % (len(absent), os.path.basename(structure)))
     print()
+    if absent:
+        print("absent from this structure, satisfied by another fixture:")
+        for said, where in absent:
+            print("  %-44s → %s" % (said[:44], where))
+        print()
     if dead:
-        print("the dead ends, worth checking against the structure by hand:")
+        print("the dead ends — no committed fixture satisfies these:")
         for said, text in dead:
-            print("  %-44s → %s" % (said[:44], text[:44]))
+            mark = "SILENT" if (said, text) in silent else "said so"
+            print("  %-6s  %-38s → %s" % (mark, said[:38], text[:38]))
         print()
     groups: dict[str, list[str]] = {}
     for said, why in refused:

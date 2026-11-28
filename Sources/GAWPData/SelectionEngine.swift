@@ -1578,6 +1578,100 @@ public struct SelectionEngine {
             if !sel.isEmpty { return sel }
         }
 
+        // **A PRONOUN WITH NOTHING TO REFER TO.**
+        //
+        // `it`, `that`, `them`, `those`, `these` are §1.4's reference
+        // register, and `named["it"]` is how a caller binds them (see
+        // `withAntecedent`). Arriving HERE means nothing was bound, and the
+        // honest answer is not "nothing in this structure is called 'it'" —
+        // which is true of every structure ever deposited and tells a user
+        // nothing about what to do next.
+        //
+        // Found 2026-11-27 by resolving what the PARSER produces: `invert
+        // the selection` rewrites to `select atoms not in it` and `expand
+        // the selection by 4 Å` to `select residues within 4 Å of it`, both
+        // asserted by `SwitchAndAlgebraTests` at the level of the rewritten
+        // TEXT, whose comment says *"`it` is GAWP's pronoun for the current
+        // selection, so neither of these needs a new referent"*. Neither
+        // sentence resolved. `select atoms not in it` is also one of the
+        // sixteen canonical lines the on-device model is shown.
+        if Self.pronouns.contains(lower) {
+            throw SelectionError.couldNotResolveHere(
+                "'\(text)' is GAWP's word for what is selected now, and "
+                + "nothing is selected. Say what you mean once — `select "
+                + "the ligand` — and `\(text)` refers to it from then on.")
+        }
+
+        // **`select nothing` IS AN INSTRUCTION, NOT A NAME.**
+        //
+        // `deselect` canonicalises to it, and the engine looked the word up
+        // as though a residue might be called "nothing": *"nothing in this
+        // structure is called 'nothing'"*. The scene clears the selection on
+        // this statement (`SceneState.selected`), so the sentence works in
+        // the app and only its report was wrong.
+        if lower == "nothing" || lower == "none" {
+            throw SelectionError.notAnAtomSelection(
+                text,
+                because: "it is the empty selection. `select nothing` "
+                    + "clears what is selected; nothing needs looking up.")
+        }
+
         throw SelectionError.unresolvedReference(text)
+    }
+
+    /// §1.4's reference register, matching the grammar's own set and the
+    /// command layer's. Three copies of a word list is two too many, and
+    /// this one exists because `GAWPData` cannot import `GAWPStyle`; the
+    /// test `pronounSetsAgree` fails if they ever diverge.
+    public static let pronouns: Set<String> = ["it", "that", "them",
+                                               "those", "these"]
+
+    /// **BINDS THE PRONOUNS TO WHAT THEY REFER TO**, by resolving the
+    /// antecedent phrase once and naming the result.
+    ///
+    /// `named` already carries `call that X` selections and is consulted
+    /// before every other interpretation of a bare word, so binding `it`
+    /// there makes `colour it blue`, `select atoms not in it` and `select
+    /// residues within 4 Å of it` resolve through exactly the path a named
+    /// selection does — rather than a second mechanism that would answer
+    /// differently in some case nobody thought to try.
+    ///
+    /// An antecedent that does not resolve binds nothing, so the message
+    /// above still fires: a pronoun pointing at a phrase that selects no
+    /// atoms is the same situation as a pronoun pointing at nothing.
+    /// **BINDS THE PRONOUNS TO ATOMS**, which is the form a script needs.
+    ///
+    /// The phrase form below could not chain: after `select atoms not in
+    /// it`, the scene's antecedent is the PHRASE "atoms not in it", and
+    /// re-resolving that phrase needs the antecedent that preceded it. A
+    /// script is a chain of such statements, so what travels forward is the
+    /// SELECTION, resolved once, exactly as the user left it.
+    ///
+    /// Caught by `theScriptIsQuiet`, running the four sentences in the order
+    /// a user would type them. The first three passed statement by
+    /// statement; the fourth is where the chain was.
+    public func binding(pronounsTo sel: Selection) -> SelectionEngine {
+        var bound = self
+        for p in Self.pronouns { bound.named[p] = sel }
+        return bound
+    }
+
+    public func withAntecedent(_ phrase: String?) -> SelectionEngine {
+        guard let phrase, !phrase.isEmpty,
+              !Self.pronouns.contains(phrase.lowercased()) else { return self }
+        // **THROUGH THE GRAMMAR, not `.literal`.** The antecedent is a noun
+        // PHRASE — "the ligand", "residues within 5 Å of ATP" — and
+        // `.literal` sends it to `reference`, which reads names and chains
+        // and would answer "nothing is called 'the ligand'" for a phrase the
+        // grammar parses perfectly. `select <phrase>` is how the phrase was
+        // written in the first place, so it is how it is read back.
+        guard let st = try? Canon.parse("select " + phrase),
+              let object = st.object,
+              let sel = try? resolve(object), sel.count > 0 else { return self }
+        // **A COPY, mutated.** Rebuilding through `init` dropped
+        // `densitySupport` and `densityCriteria`, so a bound pronoun silently
+        // disabled the density filters for the rest of the statement — the
+        // kind of loss that shows up as a different defect somewhere else.
+        return binding(pronounsTo: sel)
     }
 }
