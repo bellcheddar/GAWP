@@ -1824,6 +1824,32 @@ public struct SelectionEngine {
                 + "the ligand` — and `\(text)` refers to it from then on.")
         }
 
+        // **A BARE ENTITY WORD AS A NAME MEANS A FILTER'S TARGET CARRIED A
+        // CLAUSE, AND §5 KEEPS THOSE FLAT.**
+        //
+        // A target MAY describe itself with the two filters that say which
+        // atoms it is — `of element MN`, `named CB` — and `describedTarget`
+        // takes those. A clause-led one is different: in `within 4 Å of
+        // residues that moved more than 2 Å`, the clause is as likely to
+        // belong to the residues being SELECTED as to the target, and §5
+        // gives it to the outer phrase.
+        //
+        // So the target arrives here as the bare word `residues`, and
+        // "nothing in this structure is called 'residues'" is true and
+        // tells a user nothing. §1.4's reference register is the spec's own
+        // answer: describe it once, name it, use the name.
+        if ["residues", "atoms", "chains", "sidechains", "backbone",
+            "residue", "atom", "chain"].contains(lower) {
+            throw SelectionError.couldNotResolveHere(
+                "a filter's target cannot carry a clause — §5 keeps those "
+                + "flat, so `within 4 Å of \(lower) that …` reads as two "
+                + "filters on the thing you are selecting. Name it first: "
+                + "`select \(lower) that …`, then `call that the ones I "
+                + "mean`, then `select residues within 4 Å of the ones I "
+                + "mean`. (`of element X` and `named X` need none of this: "
+                + "those describe the target and are taken with it.)")
+        }
+
         // **A STYLE IS A REPRESENTATION, NOT ATOMS.**
         //
         // `select the surface`, `colour the surface by electrostatics`.

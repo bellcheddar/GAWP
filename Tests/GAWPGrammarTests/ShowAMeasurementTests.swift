@@ -162,3 +162,105 @@ struct AddHydrogensTests {
         #expect(try render("add hs") == "compute hydrogens")
     }
 }
+
+/// **A FILTER'S TARGET MAY BE DESCRIBED, AND ONE SHAPE OF DESCRIPTION WAS
+/// BEING SPLIT IN TWO.**
+///
+/// `select residues coordinating the manganese` is one of fable's 323 and
+/// canonicalises to `within 2.8 Å of atoms of element MN` — a sentence GAWP
+/// writes itself. It came back *"nothing in this structure is called
+/// 'atoms'"*: `describedTarget` required `np.filters`, an element phrase
+/// puts its filter in `postFilters`, so the guard threw and the caller fell
+/// back to `consumeName()`, which stops at `of`. The target became the bare
+/// word `atoms` and `of element MN` was parsed as a second filter on the
+/// outer phrase.
+@Suite("a described filter target")
+struct DescribedTargetTests {
+
+    private func render(_ s: String) throws -> String {
+        try Canon.parse(s).render()
+    }
+
+    /// `NounPhrase.filters` is `adjectives + postFilters`, so it is already
+    /// every filter in reading order — adding `postFilters` to it, as the
+    /// first version of this helper did, counted each one twice.
+    private func filters(_ s: String) throws -> [String] {
+        guard case .noun(let n)? = try Canon.parse(s).object else { return [] }
+        return n.filters.map(\.canonical)
+    }
+
+    /// **ONE FILTER, NOT TWO.** The count is the test: two filters on the
+    /// outer phrase is the defect, whatever the rendered text looks like.
+    @Test("an element target is one filter on the outer phrase")
+    func elementTargetIsOneFilter() throws {
+        let f = try filters("select residues coordinating the manganese")
+        #expect(f.count == 1, "\(f)")
+        #expect(f.first == "within 2.8 Å of atoms of element MN", "\(f)")
+    }
+
+    /// The greek-letter atom phrases take the same route.
+    @Test("an alpha-carbon target is one filter too")
+    func greekTargetIsOneFilter() throws {
+        let f = try filters("select residues within 4 Å of alpha carbons")
+        #expect(f.count == 1, "\(f)")
+        #expect(f.first?.contains("named CA") == true, "\(f)")
+    }
+
+    /// **AND THE TARGETS THAT ALREADY WORKED STILL DO.** An adjective-only
+    /// description, and a plain name.
+    @Test("an adjective target and a named target are unchanged")
+    func theOnesThatWorked() throws {
+        #expect(try render("select residues within 4 Å of all acidic residues")
+                == "select residues within 4 Å of acidic residues")
+        #expect(try render("select residues within 5 Å of the ligand")
+                == "select residues within 5 Å of the ligand")
+        #expect(try render("select residues within 4 Å of ATP")
+                == "select residues within 4 Å of ATP")
+    }
+
+    /// **`named X` BELONGS TO THE TARGET; A CLAUSE DOES NOT.**
+    ///
+    /// Both say something about the target, and only one of them is
+    /// unambiguous: in `within 4 Å of residues that moved more than 2 Å`
+    /// the clause is as likely to describe the residues being SELECTED, so
+    /// §5 gives it to the outer phrase and the engine's message names the
+    /// way round it. `named ASP` can only describe the target.
+    /// **THE CLAUSE HALF OF THIS IS NOT PROVED BY MUTATION.** Letting any
+    /// filter onto the target leaves this test passing, because the clause
+    /// parse fails inside `describedTarget` for its own reasons rather than
+    /// because the rule excluded it. `FlatFilterMessageTests` is the
+    /// conclusive one for that half: it fails when the engine's message
+    /// changes, and that message is only reachable when the clause has been
+    /// left with the outer phrase.
+    @Test("named belongs to the target and a clause does not")
+    func whichFiltersTheTargetTakes() throws {
+        let named = try filters(
+            "select residues within 4 Å of residues named ASP")
+        #expect(named.count == 1, "\(named)")
+        let clause = try filters(
+            "select residues within 4 Å of ATP that moved more than 2 Å from wild type")
+        #expect(clause.count == 2, "\(clause)")
+    }
+
+    /// **THE SAME TEXT MUST PARSE ONE WAY.** `select residues coordinating
+    /// the manganese` canonicalises to `within 2.8 Å of atoms of element
+    /// MN`, and the two routes disagreed about that text: the typed
+    /// sentence gave the target its description, and re-reading the
+    /// canonical form split it into two filters that resolved to "nothing
+    /// in this structure is called 'atoms'".
+    ///
+    /// A script saved from the app therefore resolved differently from the
+    /// session that wrote it — the one failure §1 exists to prevent, and
+    /// invisible to `canon(canon(x)) == canon(x)` because the TEXT is
+    /// stable and only the tree differs.
+    @Test("the canonical text parses as the sentence that produced it")
+    func canonicalTextParsesTheSameWay() throws {
+        let typed = "select residues coordinating the manganese"
+        let canonical = try render(typed)
+        #expect(canonical == "select residues within 2.8 Å of atoms of element MN",
+                "\(canonical)")
+        let a = try filters(typed)
+        let b = try filters(canonical)
+        #expect(a == b, "typed \(a) vs canonical \(b)")
+    }
+}

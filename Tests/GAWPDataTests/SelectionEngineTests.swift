@@ -217,3 +217,74 @@ struct OneLetterCodeTests {
         #expect(sel.count == 8, "ASP184 of 1ATP is \(sel.count) atoms")
     }
 }
+
+/// **THE MESSAGE FOR A FILTER TARGET §5 WILL NOT NEST.**
+///
+/// `select residues within 4 Å of residues named ASP` parses as two filters
+/// on the outer phrase, because a filter's target may not take a filter of
+/// its own — §5's grammar is flat, and the flag that keeps it flat is what
+/// stops `within 4 Å of ATP that moved more than 2 Å` giving `that moved` to
+/// ATP.
+///
+/// So the target arrives at the engine as the bare word `residues`, and
+/// "nothing in this structure is called 'residues'" is true and useless.
+/// §1.4's reference register is the spec's own answer, and the message names
+/// it.
+@Suite("a described target that cannot nest says what to do")
+struct FlatFilterMessageTests {
+
+    @Test("the refusal names the register, not the word")
+    func theRefusalNamesTheWayRound() throws {
+        let s = try VagueTermTests.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        do {
+            // **A CLAUSE, not `named X`.** `of residues named ASP` resolves
+            // now — a target may describe WHICH atoms it is — and a clause
+            // is the case §5 still keeps flat, because it is as likely to
+            // belong to the thing being selected.
+            let n = try engine.resolve(Canon.parse(
+                "select residues within 4 Å of residues when the pocket is open")
+                .object!).count
+            Issue.record("it resolved to \(n) atoms")
+        } catch let e as SelectionError {
+            let said = e.description
+            #expect(said.contains("call that"),
+                    "the refusal does not name the register: \(said)")
+            #expect(said.contains("flat"),
+                    "the refusal does not say why: \(said)")
+            #expect(said.contains("named X") && said.contains("describe"),
+                    "the refusal does not say which targets DO work: \(said)")
+            #expect(!said.contains("nothing in this structure is called"),
+                    "the old message came back: \(said)")
+        }
+    }
+
+    /// **AND THE TWO DESCRIBING FILTERS NEED NONE OF IT.** The message
+    /// says so, and this is the check that it is true.
+    @Test("a described target resolves without being named first")
+    func describedTargetsResolve() throws {
+        let s = try VagueTermTests.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        for phrase in ["select residues within 4 Å of residues named ASP",
+                       "select residues within 2.8 Å of atoms of element MN"] {
+            let n = try engine.resolve(Canon.parse(phrase).object!).count
+            #expect(n > 0, "`\(phrase)` resolved to nothing")
+        }
+    }
+
+    /// **AND THE RECIPE IT GIVES WORKS**, which is the part a message like
+    /// this is usually wrong about.
+    @Test("naming it first and using the name resolves")
+    func theRecipeWorks() throws {
+        let s = try VagueTermTests.structure("1atp")
+        var engine = SelectionEngine(structure: s)
+        let asps = try engine.resolve(
+            Canon.parse("select residues named ASP").object!)
+        #expect(asps.count > 0)
+        engine.named["the aspartates"] = asps
+        let near = try engine.resolve(Canon.parse(
+            "select residues within 4 Å of the aspartates").object!)
+        #expect(near.count > asps.count,
+                "\(near.count) atoms near \(asps.count) aspartate atoms")
+    }
+}

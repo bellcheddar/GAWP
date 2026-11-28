@@ -335,7 +335,7 @@ extension Parser {
         return out
     }
 
-    private mutating func parseOneFilter(negated: Bool) throws -> Filter? {
+    mutating func parseOneFilter(negated: Bool) throws -> Filter? {
         guard let c = cur else { return nil }
 
         // MULTI-WORD FLAGS first, longest-first, because `well supported by
@@ -1340,7 +1340,49 @@ extension Parser {
         let outer = stopAtFilters
         stopAtFilters = true
         defer { stopAtFilters = outer }
-        guard let np = try? parseNounPhrase(), !np.filters.isEmpty else {
+        guard var np = try? parseNounPhrase() else {
+            i = save
+            throw GrammarError.expected("a described target",
+                                        got: cur?.raw ?? "end")
+        }
+        // **TWO FILTERS MAY BELONG TO THE TARGET, 2026-11-28.**
+        //
+        // `stopAtFilters` is on above, and it has to be: it is what stops
+        // `within 4 Å of ATP that moved more than 2 Å` giving `that moved`
+        // to ATP rather than to the residues being selected. But it stopped
+        // ALL of them, and two kinds are not relations to something else —
+        // they say WHICH atoms the target is:
+        //
+        //     of element MN      every atom of that element
+        //     named CB           every atom with that name
+        //
+        // **THE SAME TEXT WAS PARSING TWO WAYS.** `select residues
+        // coordinating the manganese` canonicalises to `within 2.8 Å of
+        // atoms of element MN`, and the two routes disagreed about it: the
+        // `coordinating` path builds `atoms` + `of element MN` straight
+        // from the word "manganese", so the target carried its description;
+        // re-reading that CANONICAL TEXT parsed `atoms` as the target and
+        // `of element MN` as a second filter on the outer phrase, which
+        // resolved to "nothing in this structure is called 'atoms'".
+        //
+        // So a script saved from the app resolved differently from the
+        // session that wrote it — the one failure §1 exists to prevent, and
+        // invisible to `canon(canon(x)) == canon(x)` because the TEXT is
+        // stable and only the tree differs.
+        //
+        // Clause-led filters (`that …`, `when …`, `within …`) are NOT in
+        // this set, deliberately: those are the ambiguous ones, and the
+        // flag goes on keeping them for the outer phrase.
+        while let head = filterHead(), ["of", "named"].contains(head) {
+            let before = i
+            guard let extra = ((try? parseOneFilter(negated: false)) ?? nil),
+                  extra.kind == .ofElement || extra.kind == .named else {
+                i = before
+                break
+            }
+            np.postFilters.append(extra)
+        }
+        guard !np.filters.isEmpty else {
             i = save
             throw GrammarError.expected("a described target",
                                         got: cur?.raw ?? "end")
