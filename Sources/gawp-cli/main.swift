@@ -2193,6 +2193,29 @@ do {
             : "no atom impostors — this style is drawn by the mesh pipeline"
         print("selected  \(selection.count) of \(structure.atomCount) atoms · "
               + coverage, to: &stdErr)
+        // **AND SAYS SO WHEN IT IS NONE OF THEM.**
+        //
+        // `selected 0 of 3070` is a number, not an answer: the reader has
+        // to notice the zero and then work out what it means. The APP has
+        // said this in words since 2026-11-26 — *"`select hydrogens`
+        // changed nothing: `hydrogens` selects no atoms in 1ATP"* — and the
+        // CLI printed the count and nothing else, so the two binaries told
+        // a user different things about the same sentence. That is the
+        // parity gap the sweep exists to catch, in the direction it had not
+        // been looked at.
+        //
+        // Measured 2026-11-27 against fable's 323: nine sentences were
+        // silent here and explained in the app. All nine ask for something
+        // this structure has not got — hydrogens in a crystal structure
+        // that has none, disulfides, DNA — which is a correct answer and
+        // worth one sentence rather than a zero.
+        if selection.count == 0 {
+            let name = URL(fileURLWithPath: rargs[0])
+                .deletingPathExtension().lastPathComponent.uppercased()
+            print("          NOTHING MATCHED: nothing in \(name) is "
+                  + "selected by that. The figure is unchanged.",
+                  to: &stdErr)
+        }
 
     case "fetch":
         // A REAL fetch through the audited path: manifest → policy → cache →
