@@ -1589,7 +1589,15 @@ struct ViewportLoadTests {
     @Test("the scale bar is wired to the camera, and re-read as it changes")
     func scaleBarIsWired() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        guard let r = src.range(of: "ScaleBar(theme: theme,") else {
+        // **MATCHED ON THE CALL, NOT THE LINE BREAK**, 2026-11-27.
+        //
+        // This looked for the literal `ScaleBar(theme: theme,` and reported
+        // "the scale bar is gone" when the call was re-wrapped to
+        // `ScaleBar(\n    theme: theme,` — which is the formatting
+        // sensitivity the comment above already warns about, in a smaller
+        // size. The call site is `ScaleBar(` followed by its arguments on
+        // whatever line they fall.
+        guard let r = src.range(of: "ScaleBar(") else {
             Issue.record("the scale bar is gone")
             return
         }
@@ -1597,7 +1605,10 @@ struct ViewportLoadTests {
                                    ..< r.upperBound])
         #expect(placement.contains("TimelineView(.animation)"),
                 "the scale bar is not inside a TimelineView, so it reads the camera once and never again — which is the fixed bar it replaced, arrived at from the other direction")
-        let after = String(src[r.upperBound...].prefix(300))
+        // 600 rather than 300: the call now carries the snapshot's camera
+        // and its fit factor, with the comments that say why, so the
+        // argument list is longer than it was.
+        let after = String(src[r.upperBound...].prefix(600))
         #expect(after.contains("engine.camera"),
                 "the scale bar is placed without a camera")
         #expect(!src.contains("var angstroms: Int = 10"),

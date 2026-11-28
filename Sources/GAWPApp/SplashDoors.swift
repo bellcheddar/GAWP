@@ -70,8 +70,23 @@ struct SplashDoors: View {
                 Divider().overlay(swiftUIColour(theme.border))
                 localBay
             }
-            .frame(maxHeight: .infinity)
-            Divider().overlay(swiftUIColour(theme.border))
+            // **AND THE ROW TAKES ITS NATURAL HEIGHT.** A `Divider()` in
+            // an `HStack` is a vertical rule that expands to fill whatever
+            // it is given, so the three bays kept being stretched to the
+            // window after both `maxHeight: .infinity` and the bays' own
+            // `Spacer` had gone. `fixedSize` vertically asks the row for
+            // its ideal height, which is the tallest bay.
+            .fixedSize(horizontal: false, vertical: true)
+            // **THE BAND HUGS ITS CONTENT.** It was `maxHeight: .infinity`,
+            // which stretched the three bays to fill the window: at the
+            // store's 1440x900 the band was 935 pt tall holding 470 pt of
+            // content, so half the screen was emptiness with a rule drawn
+            // round it. Framed empty space reads as something missing.
+            Spacer(minLength: 0)
+            // NO RULE ABOVE THE FOOTER. With the bays no longer stretched,
+            // it was a line drawn under 400 pt of nothing — furniture
+            // marking a boundary that the gap already marks. §2 removes
+            // exactly this.
             footer
         }
         .padding(.top, unit * 5)
@@ -385,7 +400,12 @@ private struct Bay<Content: View>: View {
                 // worth a lot and not worth a truncated sentence.
                 .frame(minHeight: unit * 7, alignment: .top)
             content
-            Spacer(minLength: 0)
+            // NO `Spacer` HERE. It pushed the bay's content to the top,
+            // which only mattered while the band was stretched to fill the
+            // window — and a `Spacer` inside a `VStack` makes that stack
+            // greedy, so it was also the reason the band WAS stretched
+            // after the outer `maxHeight: .infinity` came off. The bay
+            // hugs its content and the band hugs the bays.
         }
         .padding(.horizontal, unit * 3)
         .padding(.vertical, unit * 4)
