@@ -659,8 +659,12 @@ public struct SceneState: Sendable {
                 for k in styles.filter({ $0.value == named }).map(\.key) {
                     styles.removeValue(forKey: k)
                 }
-                return SceneEffect(verb: s.verb, line: line,
-                                   atomsAffected: atomsAffected)
+                // **NO ATOM COUNT**, because no atoms were hidden. The
+                // caller's `atomsAffected` is what the OBJECT resolved to,
+                // and for `the surface` that is a number about a style —
+                // reported on the card as "hide → N atoms" for a statement
+                // that hid none of them.
+                return SceneEffect(verb: s.verb, line: line)
             }
             hidden.insert(key)
         case .colour:
@@ -1172,7 +1176,7 @@ public enum CommandLayer {
                            /// question: the same line against a structure
                            /// with a different ligand lines a different
                            /// pocket and says nothing about it.
-                           frozenBinding: ((Statement) -> String?)? = nil)
+                           frozenBinding: ((Statement) -> FreezeBinding?)? = nil)
         throws -> Card {
         if let p = echo.problem {
             switch p {
@@ -1257,11 +1261,16 @@ public enum CommandLayer {
             // carries no bindings: the only statements that arrive with one
             // come from `Script.parse` when a file is opened, and those go
             // to `scene.apply` directly without passing here.
+            // **THE WHOLE RECORD COMES FROM THE CALLER.** This built the
+            // binding here from a resolution string and
+            // `AssertedAnnotation.stampToday()`, so the app's stamp was a
+            // bare date while `gawp-cli`'s carried the criterion as well
+            // ("frozen 2026-11-28, protein within 5 Å of ATP"). One
+            // sentence, two binaries, two records — the divergence this
+            // whole evening was about, reintroduced by the fix for it.
             var statement = s
-            if let resolution = frozenBinding?(s) {
-                statement.bindings = [FreezeBinding(
-                    subject: s.object?.text, resolution: resolution,
-                    stamp: AssertedAnnotation.stampToday())]
+            if let binding = frozenBinding?(s) {
+                statement.bindings = [binding]
             }
             applied.append(scene.apply(statement, locale: locale,
                                        atomsAffected: atomsIn?(s) ?? nil))

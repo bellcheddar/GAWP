@@ -4815,7 +4815,7 @@ struct ShellView: View {
     /// Both terms through one function, so a third cannot be added to the
     /// CLI alone: `SelectionEngine`'s two freezers are the readers, and
     /// this is the one place the app asks them.
-    private func frozenResolution(of statement: Statement) -> String? {
+    private func frozenResolution(of statement: Statement) -> FreezeBinding? {
         // **THE WORD IS CHECKED BEFORE THE ENGINE IS BUILT.** Constructing
         // a `SelectionEngine` builds a neighbour grid over every atom, and
         // this runs once per statement a user types — so building one to
@@ -4828,10 +4828,19 @@ struct ShellView: View {
                 || text.contains("binding site") else { return nil }
         guard let s = structure else { return nil }
         let engine = SelectionEngine(structure: s)
-        return engine.frozenCofactor(of: statement)
-            ?? engine.frozenPocket(of: statement).flatMap {
-                $0.isEmpty ? nil : $0
-            }
+        if let cofactor = engine.frozenCofactor(of: statement) {
+            return FreezeBinding(subject: statement.object?.text,
+                                 resolution: cofactor,
+                                 stamp: AssertedAnnotation.stampToday())
+        }
+        if let pocket = engine.frozenPocket(of: statement), !pocket.isEmpty {
+            // The same stamp `gawp-cli` writes, from the same function, so
+            // a figure's provenance does not depend on which binary drew it.
+            return FreezeBinding(subject: statement.object?.text,
+                                 resolution: pocket,
+                                 stamp: SelectionEngine.pocketStamp(engine))
+        }
+        return nil
     }
 
     /// Runs a `measure` statement and keeps its result.

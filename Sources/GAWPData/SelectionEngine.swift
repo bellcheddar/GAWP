@@ -697,7 +697,7 @@ public struct SelectionEngine {
             let components = ligandCompIDs().sorted()
             guard components.count <= 1 else {
                 throw SelectionError.couldNotResolveHere(
-                    "the pocket — this structure has "
+                    "this structure has "
                     + "\(components.count) things bound: "
                     + "\(components.joined(separator: ", ")). Say which "
                     + "site you mean: `select residues within "
@@ -1730,6 +1730,30 @@ public struct SelectionEngine {
             if !sel.isEmpty { return sel }
         }
 
+        // **`the heme` IS THE HEME, AND THE DATA FOR THAT IS COMMITTED.**
+        //
+        // `select the heme` answered *"nothing in this structure is called
+        // 'the heme'"* about 1HHO, where the heme is sitting there as two
+        // HEM groups — 86 atoms, which `select HEM` has always returned.
+        // The sentence is in fable's 323 and the answer was false.
+        //
+        // **NOT A NICKNAME TABLE.** `Cofactors.byCompID` is the PDBe
+        // cofactor list, already in this repository and already used by
+        // `the cofactor`, and it maps a component id to its CLASS NAME:
+        // HEM → "Heme", GSH → "Glutathione", FAD → "Flavin adenine
+        // dinucleotide". So the class name IS the word people use, and
+        // matching the typed word against the classes PRESENT IN THIS
+        // STRUCTURE needs no new data and no guessing. `the glutathione`
+        // and `the flavin` work for the same reason, and a class that is
+        // not here refuses as any other unknown name does.
+        //
+        // Whole-word match against the class, not a prefix: `the heme` must
+        // not also answer for a structure whose only cofactor is
+        // "Hemoglobin-like" something.
+        if let classed = cofactorClassNamed(lower), classed.count > 0 {
+            return classed
+        }
+
         // **A PRONOUN WITH NOTHING TO REFER TO.**
         //
         // `it`, `that`, `them`, `those`, `these` are §1.4's reference
@@ -1828,6 +1852,30 @@ public struct SelectionEngine {
         }
 
         throw SelectionError.unresolvedReference(text)
+    }
+
+    /// The atoms of every component here whose PDBe cofactor class is the
+    /// word that was typed, or nil when no class matches.
+    ///
+    /// The article is dropped first and the comparison is on whole words,
+    /// so `the heme` matches the class "Heme" and nothing matches a class
+    /// that merely contains the word.
+    func cofactorClassNamed(_ text: String) -> Selection? {
+        var want = text
+        for prefix in ["the ", "a ", "an "] where want.hasPrefix(prefix) {
+            want = String(want.dropFirst(prefix.count))
+            break
+        }
+        guard !want.isEmpty else { return nil }
+        let s = structure
+        var wanted: Set<String> = []
+        for a in 0..<s.atomCount where s.atoms.isHetatm[a] {
+            let id = s.residue(ofAtom: a).compID.uppercased()
+            guard let klass = Cofactors.byCompID[id] else { continue }
+            if klass.lowercased() == want { wanted.insert(id) }
+        }
+        guard !wanted.isEmpty else { return nil }
+        return s.selection { wanted.contains(s.residue(ofAtom: $0).compID.uppercased()) }
     }
 
     /// `D184` → ("ASP", 184), and nil for anything else.

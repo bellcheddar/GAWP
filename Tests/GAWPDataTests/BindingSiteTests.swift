@@ -191,3 +191,77 @@ struct BindingSiteTests {
                 "the binding does not describe the selection: \(frozen)")
     }
 }
+
+/// **`select the heme` — AND THE DATA FOR IT WAS ALREADY COMMITTED.**
+///
+/// One of fable's 323, answered *"nothing in this structure is called 'the
+/// heme'"* about 1HHO, where the heme is sitting there as two HEM groups and
+/// `select HEM` has always returned its 86 atoms.
+///
+/// `Cofactors.byCompID` is the PDBe cofactor list, in this repository since
+/// Phase 3 and already used by `the cofactor`. It maps a component id to its
+/// CLASS NAME — HEM → "Heme", GSH → "Glutathione" — so the class name is the
+/// word people type, and matching the typed word against the classes present
+/// in THIS structure needs no nickname table and no guessing.
+@Suite("a cofactor can be named by its class")
+struct CofactorClassNameTests {
+
+    private func count(_ phrase: String, in name: String) throws -> Int {
+        let s = try BindingSiteTests.structure(name)
+        return try SelectionEngine(structure: s)
+            .resolve(Canon.parse("select \(phrase)").object!).count
+    }
+
+    /// **THE SAME ATOMS AS THE COMPONENT ID**, which is the whole claim.
+    @Test("the heme is exactly HEM")
+    func theHemeIsHEM() throws {
+        let byName = try count("the heme", in: "1hho")
+        let byID = try count("HEM", in: "1hho")
+        #expect(byName == byID, "the heme is \(byName) atoms, HEM is \(byID)")
+        #expect(byName == 86, "1HHO's two hemes are 86 atoms, got \(byName)")
+    }
+
+    /// A class that is not here refuses, as any unknown name does.
+    @Test("a structure with no heme says so")
+    func absentClassRefuses() throws {
+        do {
+            let n = try count("the heme", in: "1ubq")
+            Issue.record("ubiquitin answered with \(n) atoms")
+        } catch let e as SelectionError {
+            #expect(e.description.contains("is called"),
+                    "got: \(e.description)")
+        }
+    }
+
+    /// **AND IT IS THE WHOLE CLASS NAME, NOT A PREFIX OF ONE.**
+    ///
+    /// NAD's class is "Nicotinamide-adenine dinucleotide". The full name
+    /// resolves; `the nicotinamide` does not, because a partial match would
+    /// make `select the n` pick a cofactor GAWP had guessed at.
+    ///
+    /// **MY FIRST VERSION OF THIS TEST WAS WRONG TWICE**, and both wrong
+    /// premises are worth recording. `select the hem` DOES resolve, to 86
+    /// atoms — HEM is a real component id and the article fallback finds
+    /// it, which is right and has nothing to do with this matcher. And
+    /// `select the h` resolves to ZERO atoms rather than refusing, because
+    /// `h` is hydrogen and 1HHO has none: a true answer, reported by the
+    /// run as selecting no atoms.
+    @Test("the whole class name, not a prefix of one")
+    func theWholeClassName() throws {
+        let full = try count("the nicotinamide-adenine dinucleotide",
+                             in: "synth-cofactors")
+        #expect(full > 0, "the full class name resolved to \(full)")
+        do {
+            let n = try count("the nicotinamide", in: "synth-cofactors")
+            Issue.record("a partial class name answered with \(n) atoms")
+        } catch {
+            // Refused, which is the answer.
+        }
+        do {
+            let n = try count("the glutathione", in: "1hho")
+            Issue.record("a class not in this structure answered \(n) atoms")
+        } catch {
+            // Refused.
+        }
+    }
+}

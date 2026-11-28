@@ -1486,10 +1486,17 @@ extension Parser {
         if articled { t.remove(at: j) }
         t[j] = word(format)
         // "as pdb file", "as a PDB format"
+        // **ONE WORD, NOT THE REST OF THE SENTENCE.** This read
+        // `t.removeSubrange((j + 1)..<t.count)`, which handled `as pdb file`
+        // — where the word is last — and silently dropped everything after
+        // it in `export the figure as a png image at 300 dpi`: the dpi the
+        // user asked for, gone, with the statement reporting success. Found
+        // by reading my own diff an hour after writing it, which is the only
+        // reason it is not in the release.
         if j + 1 < t.count,
            ["file", "files", "format", "image", "picture"]
                .contains(t[j + 1].lower) {
-            t.removeSubrange((j + 1)..<t.count)
+            t.remove(at: j + 1)
         }
         // **AND `save` MEANS `export` ONCE A FORMAT IS NAMED.** `save the
         // structure as pdb` is the sentence a crystallographer writes; §4's

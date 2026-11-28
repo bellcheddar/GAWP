@@ -16271,8 +16271,8 @@ was published as a dead sentence because a kinase has none.
 
 | | 1.42, as published | 1.42, re-measured | 2026-11-28 |
 |---|---:|---:|---:|
-| understood | 64.7% | 67.2% | **78.6%** |
-| dead | 15.8% | 13.3% | **3.1%** |
+| understood | 64.7% | 67.2% | **78.9%** |
+| dead | 15.8% | 13.3% | **2.8%** |
 | of those, SILENT | not measured | 0 | **0** |
 | refused | 19.5% | 19.5% | 18.3% |
 
@@ -16304,7 +16304,22 @@ check that can tell — 0.00% of pixels differ from the cartoon alone, with
 
 | | |
 |---|---|
-| tests | 2,073 → 2,107 |
+| tests | 2,073 → 2,115 |
 | automaton transitions | 607 → 649 |
 | gate stages | +1 (`style-hide-check.sh`) |
 | guards that could not fail, found by mutating | 2, both written tonight |
+| verbs `help <verb>` can demonstrate | 7 of 26 → **26 of 26** |
+
+**`help <verb>` worked for seven verbs.** The menus name seven and help's
+general text lists all twenty-six, so for nineteen it named a word and could
+show nothing. `V1_3.md` recorded this for `mutate` alone, and the reason it
+looked unfixable — "a menu item cannot name a residue number" — is true of a
+menu item and not of an example. 22 example sentences, each taken from a
+committed fixture or a corpus template, parse-checked by the catalogue's own
+test.
+
+**And one number the gate made somebody retype.** Phase 1–3 check 1.14 was
+pinned to "8 states, 607 transitions", so every vocabulary addition failed it
+at the END of a twenty-minute run. It asserts the states exactly and the
+transitions as a floor now; the byte-for-byte comparison beside it still pins
+the committed export.

@@ -219,6 +219,10 @@ struct PronounAndGroundTests {
 @Suite("the command layer freezes a vague term into the script")
 struct CommandLayerFreezeTests {
 
+    /// The closure gives the WHOLE record, not a resolution string: the
+    /// app's stamp was a bare date while `gawp-cli`'s carried the criterion,
+    /// so one sentence had two provenances depending on which binary drew
+    /// it — the divergence this file is about, reintroduced by its own fix.
     private func scriptAfter(_ line: String,
                              freezing: @escaping (Statement) -> String?)
         throws -> [String] {
@@ -226,7 +230,12 @@ struct CommandLayerFreezeTests {
         _ = try CommandLayer.run(
             CommandLayer.compile(line), on: &scene,
             atomsIn: { _ in 100 }, tallyOf: { _ in nil },
-            frozenBinding: freezing)
+            frozenBinding: { st in
+                freezing(st).map {
+                    FreezeBinding(subject: st.object?.text, resolution: $0,
+                                  stamp: "frozen 2026-11-28, by this test")
+                }
+            })
         return scene.scene.script
     }
 
@@ -366,5 +375,47 @@ struct PerStyleHideTests {
         let fromEnum = Set(Style.allCases.map(\.rawValue))
         #expect(SelectionEngine.styleWords == fromEnum,
                 "engine \(SelectionEngine.styleWords.sorted()) vs enum \(fromEnum.sorted())")
+    }
+}
+
+/// **THE THREE THINGS READING MY OWN DIFF FOUND**, an hour after writing it.
+/// Each was a defect of the exact kind the evening was spent removing, and
+/// each is guarded here because "I noticed in review" is not a guard.
+@Suite("what the diff review caught")
+struct DiffReviewTests {
+
+    /// **THE DPI SURVIVED, 2026-11-28.** `rewriteFormatTail` dropped the
+    /// word "file" by removing everything after the format, which also
+    /// removed `at 300 dpi` from `export the figure as a png image at 300
+    /// dpi` — the user's own instruction, gone, with the statement
+    /// reporting success.
+    @Test("a format tail does not swallow what follows it")
+    func theTailKeepsWhatFollows() throws {
+        #expect(try Canon.parse("export the figure as a png image at 300 dpi")
+                .render() == "export the figure as png at 300 dpi")
+        #expect(try Canon.parse("export the figure as png at 300 dpi")
+                .render() == "export the figure as png at 300 dpi")
+        // And the case the removal was there for still works.
+        #expect(try Canon.parse("export the structure as pdb file")
+                .render() == "export the structure as pdb")
+    }
+
+    /// **A STYLE-HIDE HID NO ATOMS, SO IT REPORTS NONE.** The caller's
+    /// count is what the OBJECT resolved to, and for `the surface` that is a
+    /// number about a style — printed on the card as "hide → N atoms" for a
+    /// statement that hid none of them.
+    @Test("hiding a style reports no atom count")
+    func aStyleHideCountsNoAtoms() throws {
+        var scene = SceneState()
+        _ = scene.apply(try Canon.parse("show atoms as surface"),
+                        atomsAffected: 660)
+        let e = scene.apply(try Canon.parse("hide the surface"),
+                            atomsAffected: 660)
+        #expect(e.atomsAffected == nil,
+                "it reported \(e.atomsAffected.map(String.init) ?? "nil") atoms")
+        // A hide of a SELECTION still reports its count.
+        let w = scene.apply(try Canon.parse("hide the water"),
+                            atomsAffected: 103)
+        #expect(w.atomsAffected == 103, "a real hide lost its count")
     }
 }
