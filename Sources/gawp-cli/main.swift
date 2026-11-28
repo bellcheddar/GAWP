@@ -56,6 +56,21 @@ func flagValue(_ name: String) -> String? {
 //
 // The comment lives OUTSIDE the literal because that test parses this
 // array, and prose naming a flag inside it is read as an entry.
+/// What `parse --as-typed` says about an action the command bar performs
+/// instead of parsing. See that branch.
+func describe(_ action: CommandLayer.TypedAction) -> String {
+    switch action {
+    case .undo:  return "the command bar drops the last line; no statement"
+    case .redo:  return "the command bar puts it back; no statement"
+    case .pan(let d):
+        return "the command bar pans \(d) a fifth of the view and writes "
+            + "the absolute `pan the view to X Y Z`"
+    case .sequence(let shown):
+        return "the command bar \(shown ? "opens" : "closes") the sequence "
+            + "panel; chrome, so no statement"
+    }
+}
+
 let knownFlags: Set<String> = [
     "--air-gap", "--all", "--ao", "--as-typed", "--backbone", "--bounces",
     "--check", "--cli", "--denoise", "--dpi", "--dry-run",
@@ -349,6 +364,23 @@ do {
         // asked, which is whether the sentence has a meaning at all.
         if rest.first == "--as-typed" {
             let said = rest.dropFirst().joined(separator: " ")
+            // **AN ACTION IS SOMETHING THE COMMAND BAR DOES**, and this
+            // flag asks what the command bar does. `undo`, `pan left` and
+            // `show the sequence` are answered before the parser and write
+            // no statement, so `compile` has nothing to say about them and
+            // this reported them as refusals — which is how
+            // `language-coverage.sh` came to count `show the sequence` dead
+            // on the day it was built.
+            //
+            // The same error this evening started with: measuring one
+            // binary and publishing the number as if it were about the
+            // other. There is no `render` line because there is no
+            // statement; the harness reads `action` and counts it
+            // understood.
+            if let action = CommandLayer.typedAction(said) {
+                print("action    \(said) — \(describe(action))")
+                exit(0)
+            }
             let echo = CommandLayer.compile(said, cameraDistance: 40)
             if case .answered(let text)? = echo.problem {
                 // `help` is an answer, not a failure. Reported as one here

@@ -16332,11 +16332,11 @@ instructions. `V1_4.md` §5 is the record; this is what the numbers did.
 
 | | 1.42, as published | 1.42, re-measured | first pass | second pass |
 |---|---:|---:|---:|---:|
-| understood | 64.7% | 67.2% | 78.6% | **80.5%** |
+| understood | 64.7% | 67.2% | 78.6% | **81.1%** |
 | dead | 15.8% | 13.3% | 3.1% | **1.5%** |
 | of those, SILENT | not measured | 0 | 0 | **0** |
-| tests | 2,073 | 2,073 | 2,107 | **2,170** |
-| automaton transitions | 607 | 607 | 649 | **669** |
+| tests | 2,073 | 2,073 | 2,107 | **2,171** |
+| automaton transitions | 607 | 607 | 649 | **663** |
 
 **Five sentences of fable's 323 are still dead, and three of them are
 decisions**: `select D184` and `select the nucleotide` each name two things
@@ -16354,6 +16354,7 @@ language gap.
 | the `--script` harness refusing lines it had applied | `undo`, `redo` and `pan left` are resolved before the parser, and the harness diagnoses by compiling |
 | the app refusing to mutate an ensemble | it guards on the resolved residue COUNT, and ten models of residue 45 are ten residues |
 | `--screenshot` does not run a `--script` | found while trying to photograph a panel; the store shot uses `--storeshot`, which does |
+| the harness could not see an ACTION | `undo` and `pan left` sat in the REFUSED band while working in the app, and `show the sequence` fell into the dead band the moment it became an action — `parse --as-typed` had nothing to say about a sentence the command bar answers before the parser |
 
 **And one change measured and NOT made.** Removing the three lines in
 `Renderer.noun` that re-emit a definite article — so `the water` canonicalises

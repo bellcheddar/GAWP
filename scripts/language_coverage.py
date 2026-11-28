@@ -172,6 +172,19 @@ def render_of(cli: str, said: str) -> tuple[bool, list[str]]:
     r = subprocess.run([cli, "parse", "--as-typed", said],
                        capture_output=True, text=True, timeout=60)
     out = (r.stdout or "") + (r.stderr or "")
+    # **AN ACTION IS UNDERSTOOD AND HAS NO STATEMENT.** `undo`, `pan left`
+    # and `show the sequence` are answered by the command bar before the
+    # parser, so there is no line to resolve and nothing for the dead-band
+    # check to do. Reported with no lines, which `main` counts as
+    # understood.
+    #
+    # Before this, `parse --as-typed` had nothing to say about them and
+    # they came back as refusals — which is how `show the sequence` was
+    # counted dead on the day it was built. The same mistake this harness
+    # was repaired for at the top of the night: measuring one binary and
+    # publishing the number as if it were about the other.
+    if re.search(r"^action\s+", out, re.M):
+        return True, []
     lines = [m.group(1).strip()
              for m in re.finditer(r"^render\s+(.*)$", out, re.M)]
     if lines:
