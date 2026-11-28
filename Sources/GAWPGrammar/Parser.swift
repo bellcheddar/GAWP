@@ -182,6 +182,7 @@ struct Parser {
         rewriteHowMany()
         rewriteOnOffSwitches()
         rewriteStopSpinning()
+        rewriteAddHydrogens()
         rewriteSelectionAlgebra()
         try rewriteCameraLeniency()
         rewriteFamiliarSpellings()
@@ -1963,6 +1964,50 @@ extension Parser {
             }
             k += 1
         }
+    }
+
+    /// **`add hydrogens` IS `compute hydrogens`, 2026-11-28.**
+    ///
+    /// Marc's standing question — *"whether a figure should carry riding
+    /// hydrogens by default"* — answered on his *"complete the list"*: **a
+    /// figure does not carry them unless it is asked**, and even then GAWP
+    /// places them without editing the structure. A crystal structure's
+    /// hydrogens are not observed, so drawing them by default would put
+    /// something in every figure that is not in the data, and §9's honesty
+    /// line would travel with every caption whether its author chose it or
+    /// not.
+    ///
+    /// So `add` is not a 27th verb: it is the word people type for what
+    /// `compute hydrogens` does, and that report now says plainly that
+    /// nothing was added. **ACTUALLY adding them is a separate decision**
+    /// with a cost the report cannot hide: `HydrogenPlacement.Placed`
+    /// carries no atom NAME, and inventing HA/HB2/HG1 would put names into
+    /// an exported PDB that a downstream tool reads as measurements.
+    ///
+    /// **NARROW, AND THE FIRST VERSION WAS NOT.** Mapping `add` → `compute`
+    /// in the synonym table made `add a surface` into `compute a surface`,
+    /// `add shadows` into `compute shadows` and `add the ligand` into
+    /// `compute the ligand` — three sentences that mean something else, one
+    /// of which is a style request. Only hydrogens: everything else `add`
+    /// could begin stays refused, where the model can ask.
+    mutating func rewriteAddHydrogens() {
+        guard let first = cur, first.lower == "add" else { return }
+        var at = i + 1
+        if at < t.count, ["the", "all", "some"].contains(t[at].lower) {
+            at += 1
+        }
+        guard at < t.count,
+              ["hydrogens", "hydrogen", "hs", "protons"].contains(t[at].lower)
+        else { return }
+        t[i] = Token(kind: .word, raw: "compute", lower: "compute",
+                     value: nil, unit: nil)
+        // **AND THE NOUN, or the verb swap is worse than the refusal.**
+        // `add protons` became `compute protons`, and `ComputeDispatch`
+        // matches on the word "hydrogen" — so it was a compute of something
+        // GAWP does not compute, which is a statement that parses and then
+        // reports nothing. One spelling out, as everywhere else.
+        t[at] = Token(kind: .word, raw: "hydrogens", lower: "hydrogens",
+                      value: nil, unit: nil)
     }
 
     /// **`show the hydrogen bonds between A and B` IS A MEASUREMENT.**

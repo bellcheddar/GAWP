@@ -104,3 +104,61 @@ struct ShowAMeasurementTests {
                 == "measure the radius of gyration of the protein")
     }
 }
+
+/// **`add hydrogens` — AND THE ANSWER TO WHETHER A FIGURE CARRIES THEM.**
+///
+/// `V1_3.md` §3 left Marc the question: *"whether a figure should carry
+/// riding hydrogens by default, which is Marc's to answer."* Answered on his
+/// *"complete the list"*: **not by default.** A crystal structure's
+/// hydrogens are not observed, so drawing them unasked would put something
+/// in every figure that is not in the data.
+///
+/// `add` is therefore not a 27th verb. It is the word people type for what
+/// `compute hydrogens` does, and that report now says plainly that nothing
+/// was added — which it did not before, so a user who typed `add hydrogens`
+/// read a sentence about 598 hydrogens and could reasonably believe the
+/// structure had them.
+@Suite("add hydrogens computes them and says they are not added")
+struct AddHydrogensTests {
+
+    private func render(_ s: String) throws -> String {
+        try Canon.parse(s).render()
+    }
+
+    @Test("every spelling becomes compute hydrogens")
+    func theSpellings() throws {
+        for said in ["add hydrogens", "add the hydrogens", "add protons",
+                     "add hs", "add all hydrogens"] {
+            let out = try render(said)
+            #expect(out.hasPrefix("compute "), "`\(said)` became \(out)")
+            #expect(out.contains("hydrogens"),
+                    "`\(said)` lost the noun: \(out)")
+        }
+    }
+
+    /// **AND NOTHING ELSE `add` COULD BEGIN.** The first version mapped the
+    /// verb wholesale in the synonym table, which made `add a surface` into
+    /// `compute a surface`, `add shadows` into `compute shadows` and `add
+    /// the ligand` into `compute the ligand` — three sentences that mean
+    /// something else, one of them a style request. They stay refused,
+    /// where the model can ask.
+    @Test("add anything else is still refused")
+    func onlyHydrogens() throws {
+        for said in ["add a surface", "add shadows", "add outlines",
+                     "add the ligand", "add water"] {
+            let out = try? render(said)
+            #expect(out == nil,
+                    "`\(said)` was given a meaning: \(out ?? "")")
+        }
+    }
+
+    /// The noun is canonicalised as well as the verb, or the swap is worse
+    /// than the refusal: `ComputeDispatch` matches on the word "hydrogen",
+    /// so `compute protons` is a compute of something GAWP does not
+    /// compute — a statement that parses and reports nothing.
+    @Test("a synonym noun is canonicalised too")
+    func theNounToo() throws {
+        #expect(try render("add protons") == "compute hydrogens")
+        #expect(try render("add hs") == "compute hydrogens")
+    }
+}

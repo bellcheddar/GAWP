@@ -112,10 +112,21 @@ public enum ComputeDispatch {
                         + "atom that takes one already has one",
                     method: HydrogenPlacement.basis, scope: forNoun)
             }
+            // **AND IT SAYS THEY ARE NOT IN THE FIGURE, 2026-11-28.**
+            //
+            // The comment above has said "placed, not added" since this was
+            // written, and the REPORT did not: it ended at the counts, so a
+            // user who typed `add hydrogens` — which canonicalises here —
+            // read a sentence about 598 hydrogens and could reasonably
+            // believe the structure now had them. Saying so is the whole of
+            // R2 in one clause.
             return Result(
                 summary: "\(h.hydrogens.count) hydrogens over \(scopeText) · "
                     + "\(h.determined) determined by geometry, "
-                    + "\(h.rotatable) rotatable at a default torsion",
+                    + "\(h.rotatable) rotatable at a default torsion · "
+                    + "computed, NOT added to the structure: the figure and "
+                    + "an exported file still have the atoms the file came "
+                    + "with",
                 method: HydrogenPlacement.basis,
                 scope: forNoun)
         case let k where k.contains("ramachandran"):
