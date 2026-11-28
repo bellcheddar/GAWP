@@ -21,6 +21,36 @@ if [ -z "$total" ] || [ "$total" -lt 1 ]; then
   echo "cite      the suite reported no count; not touching anything" >&2
   exit 1
 fi
+# **AND IT REFUSES AN IMPLAUSIBLE COUNT, which `< 1` is not.**
+#
+# On 2026-11-28 this ran while the gate was running its own suite, parsed a
+# PARTIAL log, and wrote `**55 tests green**` into the README — four figures
+# down to two. `HelpAndErrorTests.readmeCountIsPlausible` caught it on the
+# next gate, which is the right safety net and the wrong place for the only
+# check: the script had already published the wrong number into the document
+# a reader sees first.
+#
+# Two refusals. A count below a thousand cannot be this suite; and a count
+# that has DROPPED by more than 5% means tests disappeared, which does not
+# happen without somebody deleting them on purpose — in which case they can
+# run this again with GAWP_CITE_FORCE=1 and say so in the commit.
+current=$(grep -oE '\*\*[0-9,]+ tests, 0 failures' RELEASE_REVIEW.md 2>/dev/null \
+          | head -1 | grep -oE '[0-9,]+' | tr -d ',')
+if [ "$total" -lt 1000 ] && [ "${GAWP_CITE_FORCE:-0}" != "1" ]; then
+  echo "cite      REFUSED: the suite reported $total tests, which cannot be" >&2
+  echo "          this suite. Nothing was written. A partial or concurrent" >&2
+  echo "          test run is the usual cause — run it alone." >&2
+  exit 1
+fi
+if [ -n "$current" ] && [ "${GAWP_CITE_FORCE:-0}" != "1" ]; then
+  floor=$(( current * 95 / 100 ))
+  if [ "$total" -lt "$floor" ]; then
+    echo "cite      REFUSED: $total tests against $current in the documents," >&2
+    echo "          a drop of more than 5%. Tests do not vanish on their own." >&2
+    echo "          GAWP_CITE_FORCE=1 if they were deleted on purpose." >&2
+    exit 1
+  fi
+fi
 # The same spelling the document uses: a thousands separator.
 pretty=$(printf "%'d" "$total" | tr -d ' ')
 before=$(grep -oE '\*\*[0-9,]+ tests, 0 failures' RELEASE_REVIEW.md | head -1)

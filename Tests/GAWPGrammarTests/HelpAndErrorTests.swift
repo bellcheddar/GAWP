@@ -147,3 +147,57 @@ struct DocumentedCountTests {
         #expect(claimed >= 1000, "\(why)")
     }
 }
+
+/// **THE SCRIPT THAT WRITES THE NUMBER MUST REFUSE A WRONG ONE.**
+///
+/// `readmeCountIsPlausible` above is the safety net and it worked: on
+/// 2026-11-28 `cite-counts.sh` ran while the gate was running its own
+/// suite, parsed a PARTIAL log, and wrote `**55 tests green**` into the
+/// README — four figures down to two. The gate caught it.
+///
+/// But a test that catches it afterwards is the wrong place for the only
+/// check: by then the wrong number is in the document a reader sees first.
+/// The script refuses now, and these assert that it does.
+@Suite("the count is refused before it is published")
+struct CiteCountGuardTests {
+
+    private func script() throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try String(
+            contentsOf: root.appendingPathComponent("scripts/cite-counts.sh"),
+            encoding: .utf8)
+    }
+
+    @Test("a count below a thousand is refused, not written")
+    func lowCountRefused() throws {
+        let s = try script()
+        #expect(s.contains("-lt 1000"),
+                "nothing stops a two-figure count reaching the README")
+        #expect(s.contains("REFUSED"),
+                "the refusal does not say it refused")
+    }
+
+    /// **AND A DROP IS REFUSED TOO.** 55 is obviously wrong; 1,900 against
+    /// 2,218 is not obvious and is the same failure. Tests do not vanish
+    /// without somebody deleting them, so a fall of more than 5% is a
+    /// question rather than a new figure.
+    @Test("a large drop is refused")
+    func dropRefused() throws {
+        let s = try script()
+        #expect(s.contains("95 / 100"),
+                "a count that dropped by a third would be published")
+        #expect(s.contains("GAWP_CITE_FORCE"),
+                "there is no way to publish a genuine reduction")
+    }
+
+    /// The guard must read the figure already in the documents, or it has
+    /// nothing to compare against.
+    @Test("it compares against the figure already published")
+    func comparesAgainstCurrent() throws {
+        let s = try script()
+        #expect(s.contains("RELEASE_REVIEW.md"),
+                "the guard has no previous figure to compare with")
+    }
+}
