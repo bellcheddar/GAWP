@@ -159,3 +159,145 @@ struct RecoveryFlagsTests {
         }
     }
 }
+
+/// **A STATEMENT TYPED INTO AN EMPTY WINDOW SAID `applied`.**
+///
+/// With no structure loaded, `show the protein as cartoon` reported
+///
+///     applied show the protein as cartoon
+///                line: (the line says nothing)
+///
+/// `applied`, about a figure with no atoms in it — R2's plain prohibition,
+/// a plausible wrong answer where a loud absence belongs. The cause is one
+/// line: `explainEmptyResult` opens with `guard let s = structure … else
+/// { return }`, so the one case whose reason is CERTAIN is the one case it
+/// never spoke about.
+///
+/// Found on 2026-11-28 by replaying a session GAWP had saved itself, whose
+/// first two lines are a load's defaults journalled ahead of the load.
+/// See `V1_4.md` §6.
+@Suite("an empty window says why a statement did nothing")
+struct NothingLoadedTests {
+
+    @Test("the explainer speaks before it requires a structure")
+    func itSpeaksWithNoStructure() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        guard let r = src.range(of: "private func explainEmptyResult") else {
+            Issue.record("explainEmptyResult is gone")
+            return
+        }
+        let rest = src[r.upperBound...]
+        // The no-structure branch must come BEFORE the guard that needs one,
+        // which is the whole of the fix.
+        let branch = rest.range(of: "structure == nil")
+        let needs = rest.range(of: "guard let s = structure")
+        guard let branch, let needs else {
+            Issue.record("no `structure == nil` branch in explainEmptyResult")
+            return
+        }
+        #expect(branch.lowerBound < needs.lowerBound,
+                "the no-structure branch sits after the guard that returns on it")
+    }
+
+    /// **AND IT NAMES THE WAY OUT.** A refusal that does not say what to do
+    /// instead is half a message; `load 1ubq` and File ▸ Open are the two
+    /// routes, and both are in it.
+    @Test("it says how to make the line work")
+    func itNamesTheWayOut() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // **ANCHORED ON THE WHOLE PHRASE.** "no structure is loaded" occurs
+        // three times in this file — a renderer reason and a record refusal
+        // come first — so the short anchor found someone else's message and
+        // failed on it.
+        guard let r = src.range(of: "changed nothing: no structure is loaded") else {
+            Issue.record("the no-structure message is gone")
+            return
+        }
+        let near = String(src[r.lowerBound...].prefix(400))
+        #expect(near.contains("load 1ubq"), "it does not say how to load one")
+        #expect(near.contains("File ▸ Open"), "it names only the typed route")
+        // **AND IT DOES NOT MISPREDICT THE FIX.** `show the protein as
+        // spheres` then a load of 1crn renders a ribbon: the load writes its
+        // own opening look over the earlier line. A message promising the
+        // line "will work as written" was measured false before it shipped.
+        #expect(near.contains("type this line again"),
+                "the message implies the line survives the load, which it does not")
+        #expect(!near.contains("will work as written"),
+                "the mispredicting wording is back")
+    }
+
+    /// **`load` ITSELF IS EXEMPT**, because a load with no structure loaded
+    /// is the normal case and the statement that fixes it.
+    @Test("a load is not told that nothing is loaded")
+    func loadIsExempt() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        guard let r = src.range(of: "structure == nil") else {
+            Issue.record("no no-structure branch")
+            return
+        }
+        let branch = String(src[r.lowerBound...].prefix(500))
+        #expect(branch.contains("st.verb != .load"),
+                "a `load` would be told that nothing is loaded, which is the statement that loads something")
+    }
+}
+
+/// **⌘S WROTE A SCRIPT WHOSE FIRST TWO LINES WERE DEAD.**
+///
+/// `saveSession` and the crash copy both read `scene.scene.script`, the
+/// append-only journal. A load's opening look is applied inside the load's
+/// own handling, so the journal reads
+///
+///     show the protein as cartoon
+///     colour the protein by rainbow
+///     load "…/1crn.cif"
+///
+/// and replaying what GAWP itself wrote prints "(the line says nothing)"
+/// twice. The figure survived only because `load` re-applies the defaults —
+/// §1 held by luck rather than by the script.
+///
+/// `--printscript` has printed both sources side by side since it was
+/// written, and calls the cards "the file that would be saved". It was
+/// right. See `V1_4.md` §6.
+@Suite("a saved session is the window's script, not the journal")
+struct SavedSourceTests {
+
+    private func writers() throws -> String {
+        try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+    }
+
+    @Test("neither writer reads the journal")
+    func noWriterReadsTheJournal() throws {
+        let src = try writers()
+        for name in ["private func saveSession", "private func writeRecovery"] {
+            guard let r = src.range(of: name) else {
+                Issue.record("\(name) is gone")
+                continue
+            }
+            let rest = src[r.upperBound...]
+            let end = rest.range(of: "\n    private ")?.lowerBound
+                ?? rest.endIndex
+            let body = String(rest[..<end])
+            #expect(!body.contains("scene.scene.script"),
+                    "\(name) still writes the journal, whose first lines are a load's defaults ahead of the load")
+            #expect(body.contains("activeStatements") || body.contains("script.text()"),
+                    "\(name) does not read the window's own script")
+        }
+    }
+
+    /// **AND A DISABLED LINE STAYS DISABLED.** `activeStatements` is the
+    /// enabled cards; `text()` writes `# off:` for the rest. A saved session
+    /// that silently re-enabled a line the author switched off would be a
+    /// different figure.
+    @Test("the saved text keeps a switched-off line switched off")
+    func offStaysOff() throws {
+        let ws = try AppSurfaceTests.code(
+            at: "Sources/GAWPStyle/ScriptWorkspace.swift")
+        guard let r = ws.range(of: "public func text()") else {
+            Issue.record("ScriptWorkspace.text() is gone")
+            return
+        }
+        let body = String(ws[r.lowerBound...].prefix(600))
+        #expect(body.contains("# off: "), "a disabled line is written as if it ran")
+        #expect(body.contains("ScriptStamp"), "the §11 header is missing")
+    }
+}

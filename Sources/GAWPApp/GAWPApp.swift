@@ -1338,6 +1338,28 @@ struct ShellView: View {
             if eff.count > effectsBefore,
                let n = eff[effectsBefore...].last?.atomsAffected {
                 affectedNothing = n == 0
+            } else if eff.count == effectsBefore,
+                      let st = try? Canon.parse(line),
+                      st.object != nil,
+                      !st.verb.objectIsNotAnAtomSelection,
+                      st.verb != .load {
+                // **AND A STATEMENT THAT RECORDED NO EFFECT AT ALL, which
+                // this could not see.** Both branches above need an effect
+                // to exist before they can call its count zero, so the
+                // quietest failure of the three — a statement that touched
+                // the scene nowhere and left no trace to count — fell
+                // through as "fine".
+                //
+                // It is how `show the protein as cartoon` in an empty window
+                // reported `applied` and was tallied in the ZERO of "0
+                // statement(s) changed nothing and said nothing", by the one
+                // instrument built to catch exactly that. Found 2026-11-28;
+                // V1_4 §6 has the run.
+                //
+                // `nil` is not `0`: nobody counted, which is a different
+                // thing from counting nothing, and the harness now says so
+                // rather than assuming the better of the two.
+                affectedNothing = true
             }
             // **TWO SIGNALS, REPORTED SEPARATELY, because collapsing them
             // into one verdict made the instrument lie twice.**
@@ -5035,8 +5057,12 @@ struct ShellView: View {
     }
 
     private func writeRecovery() {
+        // The cards, for the reason `saveSession` gives at length: the
+        // journal carries a load's defaults ahead of the load, so a crash
+        // copy taken from it opens with two lines that do nothing.
+        let lines = script.activeStatements.map { $0.render(locale: .enGB) }
         if let override = Self.recoveryOverride {
-            SessionRecovery.write(scene.scene.script, in: override)
+            SessionRecovery.write(lines, in: override)
             return
         }
         guard let base = Self.recoveryBase else { return }
@@ -5044,7 +5070,7 @@ struct ShellView: View {
         guard !Self.instrumentFlags.contains(where: args.contains) else {
             return
         }
-        SessionRecovery.write(scene.scene.script, in: base)
+        SessionRecovery.write(lines, in: base)
     }
 
     /// **FILE ▸ RECOVER LAST SESSION.**
@@ -5576,7 +5602,28 @@ struct ShellView: View {
     /// survive a relaunch. An accession does not have the problem — `load
     /// 1ubq` comes back from the cache or the network.
     private func saveSession(named: String?) {
-        let lines = scene.scene.script
+        // **THE CARDS, NOT THE JOURNAL.** `scene.scene.script` is an
+        // append-only record of what was applied, and a load's opening look
+        // is applied inside the load's own handling — so the journal reads
+        //
+        //     show the protein as cartoon
+        //     colour the protein by rainbow
+        //     load "…/1crn.cif"
+        //
+        // and the two lines GAWP wrote itself are dead on replay: applied
+        // before any structure exists, they style nothing and say nothing.
+        // The figure only survives because `load` re-applies the defaults.
+        // §1 held by luck rather than by the script, and R2 broken at the
+        // same time.
+        //
+        // `ScriptWorkspace.text()` is the window's own script and is in the
+        // right order, with §11's header, `# off:` for a disabled line and
+        // the frozen bindings indented. `--printscript` has printed both
+        // beside each other since it was written and calls this one "the
+        // file that would be saved"; it was the harness that was right.
+        //
+        // Found 2026-11-28 by replaying a session GAWP had saved. V1_4 §6.
+        let lines = script.activeStatements.map { $0.render(locale: .enGB) }
         guard !lines.isEmpty else {
             problem("There is nothing to save yet: the session has no "
                  + "statements in it.", head: "Nothing to save")
@@ -5595,8 +5642,8 @@ struct ShellView: View {
         // the app joining lines with newlines would be a second writer of
         // a format `Script.text` already owns — which is how two readers
         // of the same file come to disagree about it.
-        let text = lines.joined(separator: "\n")
-        let canonical = (try? Script.parse(text))?.text ?? text
+        // One writer of §11's format, which `ScriptWorkspace` already is.
+        let canonical = script.text()
         do {
             try (canonical + "\n").write(to: url, atomically: true,
                                           encoding: .utf8)
@@ -5778,6 +5825,48 @@ struct ShellView: View {
     /// because a card is the surface the app already uses for everything it
     /// has to say.
     private func explainEmptyResult(_ line: String) {
+        // **NOTHING LOADED IS THE LOUDEST CASE, AND IT WAS THE SILENT ONE.**
+        //
+        // `guard let s = structure` returned before saying anything, so a
+        // statement typed into an empty window reported `applied` and
+        // explained nothing:
+        //
+        //     applied show the protein as cartoon
+        //                line: (the line says nothing)
+        //
+        // `applied`, about a figure with no atoms in it. R2 forbids exactly
+        // that — a plausible wrong answer rather than a loud absence — and
+        // this is the one case where the reason is certain, because with no
+        // structure there is nothing any statement could have acted on.
+        //
+        // Found on 2026-11-28 by replaying a session GAWP had saved itself:
+        // its first two lines are the load's defaults, journalled ahead of
+        // the load (V1_4 §6), and they printed this.
+        if structure == nil,
+           let st = try? Canon.parse(line),
+           st.object != nil,
+           !st.verb.objectIsNotAnAtomSelection,
+           st.verb != .load {
+            // **AND THE MESSAGE SAYS WHAT ACTUALLY HAPPENS NEXT.** The
+            // first version ended "load one first and the line will work as
+            // written", which is false and was measured to be false before
+            // it shipped: `show the protein as spheres` followed by a load
+            // of 1crn renders a RIBBON, because `applyLoadDefaults` writes
+            // `show the protein as cartoon` over it without a word. The
+            // script says spheres and the figure is a cartoon — §1 broken in
+            // the live direction, recorded in V1_4 §6 with the run.
+            //
+            // A refusal that mispredicts the fix is R2's own failure in the
+            // place it is least excusable, so this one says to type the line
+            // again afterwards.
+            note("`\(st.render())` changed nothing: no structure is loaded, "
+                 + "so there are no atoms for it to act on. It is in the "
+                 + "script, but loading a structure applies that "
+                 + "structure's own opening look over it — so load one "
+                 + "(`load 1ubq`, or File ▸ Open) and type this line again "
+                 + "after it.")
+            return
+        }
         guard let s = structure,
               let st = try? Canon.parse(line),
               let object = st.object else { return }
