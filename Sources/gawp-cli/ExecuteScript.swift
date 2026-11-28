@@ -619,6 +619,55 @@ func executeScript(_ script: Script, to outPath: String,
         // `show the active site` against a structure with a different
         // ligand lines a different pocket, and the word says nothing about
         // which. `frozenPocket` records the shell and the component.
+        // **A BINDING THE SCRIPT ALREADY CARRIES IS CHECKED, NOT REPLACED.**
+        //
+        // §6: *"replay uses the frozen binding — identical figure,
+        // forever"*, and `re-resolve` is the only way to update one. So a
+        // statement that arrives WITH a binding is not re-frozen; what
+        // happens instead is that the record is read back and compared with
+        // what the word means in this structure now, and any difference is
+        // said out loud. A reader of the figure can then tell whether the
+        // word still means what it meant, which is the whole purpose §6
+        // gives for writing it down.
+        //
+        // **WHAT IS DRAWN IS STILL RESOLVED FROM THE STRUCTURE**, and that
+        // is a deliberate stop rather than the finish: making the renderer
+        // draw the frozen atoms instead means threading the binding through
+        // every selection path, and a half-wired version of that silently
+        // changes figures. Recorded in `V1_4.md` §4.
+        if let st = loaded, !statement.bindings.isEmpty,
+           let binding = statement.bindings.first,
+           statement.object?.text.lowercased().contains("pocket") == true
+            || statement.object?.text.lowercased().contains("cofactor") == true {
+            let engine = SelectionEngine(structure: st)
+            let (frozen, missing) = engine.fromFrozenRanges(binding.resolution)
+            let tag = statement.verb.rawValue
+                .padding(toLength: 10, withPad: " ", startingAt: 0)
+            print("\(tag)\(statement.render())")
+            for b in statement.bindings { print("\(tag)  " + b.render()) }
+            if frozen.count > 0 {
+                let now = (try? engine.resolve(statement.object!))?.count ?? 0
+                if now != frozen.count {
+                    print("\(tag)  FROZEN AND NOW DIFFER: the record is "
+                          + "\(frozen.count) atoms and `"
+                          + "\(statement.object?.text ?? "")` is \(now) here. "
+                          + "The figure is drawn from the structure; "
+                          + "`re-resolve` updates the record.")
+                } else {
+                    print("\(tag)  the frozen record still matches this "
+                          + "structure (\(frozen.count) atoms)")
+                }
+            }
+            if !missing.isEmpty {
+                print("\(tag)  NOT IN THIS STRUCTURE: "
+                      + missing.joined(separator: ", ")
+                      + " — the binding was frozen against different "
+                      + "numbering")
+            }
+            scene.apply(statement)
+            frozenBindings += statement.bindings.count
+            continue
+        }
         if let st = loaded,
            let resolved = SelectionEngine(structure: st)
                .frozenPocket(of: statement), !resolved.isEmpty {

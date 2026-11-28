@@ -265,3 +265,50 @@ struct CofactorClassNameTests {
         }
     }
 }
+
+/// **READING A FROZEN BINDING BACK.**
+///
+/// §6 promises *"replay uses the frozen binding — identical figure,
+/// forever"*, and until 2026-11-28 nothing read one back: `residueRanges`
+/// wrote `E/49-55, E/57` into the script and no code anywhere turned that
+/// text into atoms again. A record nobody can read is half a record.
+@Suite("a frozen binding can be read back")
+struct FrozenRangeTests {
+
+    /// The round trip: what was written is what comes back.
+    @Test("the ranges a figure was frozen with resolve to the same atoms")
+    func roundTrip() throws {
+        let s = try BindingSiteTests.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        let pocket = try engine.resolve(
+            Canon.parse("select the pocket").object!)
+        let text = SelectionEngine.residueRanges(of: pocket, in: s)
+        let (back, missing) = engine.fromFrozenRanges(text)
+        #expect(missing.isEmpty, "could not read: \(missing)")
+        #expect(back.count == pocket.count,
+                "wrote \(pocket.count) atoms and read \(back.count)")
+    }
+
+    /// **A RANGE THIS STRUCTURE DOES NOT HAVE IS NAMED, NOT DROPPED.** A
+    /// binding frozen against one numbering and replayed against another is
+    /// the case §6 exists for, and silence is the one answer that cannot be
+    /// right.
+    @Test("a range from another numbering is reported")
+    func missingRangesAreNamed() throws {
+        let s = try BindingSiteTests.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        let (sel, missing) = engine.fromFrozenRanges("E/49-55, Z/900-905")
+        #expect(sel.count > 0, "the half that exists was not read")
+        #expect(missing == ["Z/900-905"], "\(missing)")
+    }
+
+    /// Malformed text is missing rather than silently empty.
+    @Test("text that is not a range is reported as missing")
+    func malformedIsReported() throws {
+        let s = try BindingSiteTests.structure("1atp")
+        let (sel, missing) = SelectionEngine(structure: s)
+            .fromFrozenRanges("the usual suspects")
+        #expect(sel.count == 0)
+        #expect(!missing.isEmpty, "nothing was reported as unreadable")
+    }
+}

@@ -1234,6 +1234,52 @@ public struct SelectionEngine {
             + "\(Int(pocketShell)) Å of \(ids)"
     }
 
+    /// **READING A FROZEN BINDING BACK.**
+    ///
+    /// §6 promises *"replay uses the frozen binding — identical figure,
+    /// forever"*, and nothing read one back: `residueRanges` wrote
+    /// `E/49-55, E/57` into the script and no code anywhere turned that
+    /// text into atoms again. A record nobody can read is half a record.
+    ///
+    /// Returns the atoms, and the ranges that found NOTHING. Those matter
+    /// more than the atoms: a binding frozen against one numbering and
+    /// replayed against another is exactly the case §6 exists for, and the
+    /// difference has to be loud. An empty list of missing ranges is the
+    /// claim that this structure still contains what the figure was drawn
+    /// from.
+    public func fromFrozenRanges(_ text: String)
+        -> (selection: Selection, missing: [String]) {
+        var out = Selection(universe: structure.atomCount)
+        var missing: [String] = []
+        for part in text.split(separator: ",") {
+            let token = part.trimmingCharacters(in: .whitespaces)
+            guard !token.isEmpty else { continue }
+            let halves = token.split(separator: "/", maxSplits: 1)
+            guard halves.count == 2 else {
+                missing.append(token)
+                continue
+            }
+            let chain = String(halves[0])
+            let numbers = halves[1].split(separator: "-")
+            let lo = Int(numbers.first ?? "")
+            let hi = numbers.count > 1 ? Int(numbers[1]) : lo
+            guard let lo, let hi, lo <= hi else {
+                missing.append(token)
+                continue
+            }
+            var found = false
+            for (i, r) in structure.residues.enumerated()
+            where !r.atoms.isEmpty {
+                guard structure.chains[r.chainIndex].authAsymID == chain,
+                      let n = r.authSeqID, n >= lo, n <= hi else { continue }
+                for a in structure.residues[i].atoms { out.insert(a) }
+                found = true
+            }
+            if !found { missing.append(token) }
+        }
+        return (out, missing)
+    }
+
     /// **THE EXACT MACHINE RECORD §6 ASKS FOR**, in §6's own notation:
     /// `E/120-123, E/168, E/170-173`.
     ///
