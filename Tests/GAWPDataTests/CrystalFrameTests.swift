@@ -168,3 +168,68 @@ struct SymmetryMateTests {
         #expect(try SymmetryExpander.mates(of: s).isEmpty)
     }
 }
+
+/// **"WITHIN 5 Å" MUST MEAN ATOMS, NOT BOUNDING BOXES.**
+///
+/// The first version counted a mate as near when its bounding BOX came
+/// within the radius, and reported "16 mate(s) within 5 Å". A box can be
+/// within 5 Å while no pair of atoms is, so that was a claim about the
+/// crystal the measurement did not support — the same class of error as
+/// every message corrected on 2026-11-28, in a number rather than a
+/// sentence.
+///
+/// The box is a prefilter now and the atoms decide. The counts halved:
+/// 1ATP 16 → 8, 1CRN 16 → 10, 1UBQ 18 → 10, which is also the textbook
+/// range for contacting neighbours in a protein crystal — the honest number
+/// turned out to be the plausible one.
+@Suite("a mate is near when its atoms are near")
+struct MateRadiusTests {
+
+    /// **THE MEASUREMENT IS WHAT THE WORD SAYS.** Every mate reported must
+    /// have an atom pair within the radius, checked here the slow, direct
+    /// way rather than by the grid the expander uses.
+    @Test("every reported mate really has an atom within the radius")
+    func everyMateIsGenuinelyClose() throws {
+        for id in ["1atp", "1crn", "1ubq"] {
+            let s = try VagueTermTests.structure(id)
+            let mates = try SymmetryExpander.mates(of: s, within: 5)
+            var points: [SIMD3<Double>] = []
+            for i in 0..<s.atoms.count {
+                points.append(SIMD3(Double(s.atoms.x[i]),
+                                    Double(s.atoms.y[i]),
+                                    Double(s.atoms.z[i])))
+            }
+            for mate in mates.dropFirst() {
+                var closest = Double.greatestFiniteMagnitude
+                for p in points {
+                    let m = mate.transform.apply(x: Float(p.x),
+                                                 y: Float(p.y),
+                                                 z: Float(p.z))
+                    let q = SIMD3<Double>(Double(m.x), Double(m.y),
+                                          Double(m.z))
+                    for other in points {
+                        closest = min(closest, simd_distance(q, other))
+                        if closest <= 5 { break }
+                    }
+                    if closest <= 5 { break }
+                }
+                #expect(closest <= 5.0 + 1e-3,
+                        "\(id) \(mate.provenance) is \(closest) Å away and was reported as within 5")
+            }
+        }
+    }
+
+    /// **AND A SMALLER RADIUS FINDS NO MORE.** A monotonic count is the
+    /// cheapest check that the radius is being used at all: the box version
+    /// would have returned the same list for 2 Å and 5 Å in many cases,
+    /// because the boxes overlap either way.
+    @Test("a smaller radius finds no more mates")
+    func monotonic() throws {
+        let s = try VagueTermTests.structure("1atp")
+        let near = try SymmetryExpander.mates(of: s, within: 2).count
+        let far = try SymmetryExpander.mates(of: s, within: 5).count
+        #expect(near <= far, "2 Å found \(near) and 5 Å found \(far)")
+        #expect(far > near,
+                "the radius changes nothing between 2 Å and 5 Å, so it is probably unused")
+    }
+}

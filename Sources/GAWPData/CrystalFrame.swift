@@ -155,6 +155,13 @@ public enum SymmetryExpander {
             hi = simd_max(hi, p)
         }
 
+        // One grid over the asymmetric unit, queried by every candidate.
+        // `NeighbourGrid` asserts the query radius is no larger than its
+        // cell, so the cell IS the radius.
+        let grid = NeighbourGrid(x: s.atoms.x, y: s.atoms.y, z: s.atoms.z,
+                                 atoms: Array(0..<s.atoms.count),
+                                 cellSize: Float(radius))
+
         var out: [AssemblyInstance] = [AssemblyExpander.identity()]
         let asymIDs = Array(Set(s.chains.map(\.labelAsymID))).sorted()
         for (k, op) in ops.enumerated() {
@@ -180,6 +187,16 @@ public enum SymmetryExpander {
                         let gap = simd_max(simd_max(lo - chi, clo - hi),
                                            SIMD3<Double>(repeating: 0))
                         if simd_length(gap) > radius { continue }
+                        // **AND THEN THE ATOMS, because the box is not the
+                        // molecule.** The box test above is a prefilter: a
+                        // bounding box can come within 5 Å while no pair of
+                        // atoms does, and reporting that as "16 mates within
+                        // 5 Å" is a claim about the crystal that the
+                        // measurement does not support. Same class of error
+                        // as every message corrected today, in a number
+                        // rather than a sentence.
+                        if !anyAtomWithin(radius, of: grid, under: t,
+                                          points: points) { continue }
                         // **AND IT MUST NOT LAND ON THE ORIGINAL.** A
                         // special position maps the ASU onto itself; a copy
                         // drawn there doubles every atom and reads as a real
@@ -196,6 +213,23 @@ public enum SymmetryExpander {
             }
         }
         return out
+    }
+
+    /// True when any atom of the transformed copy comes within `radius` of
+    /// an atom of the original. Stops at the first one: the question is
+    /// whether this mate is a neighbour, not how many contacts it makes.
+    private static func anyAtomWithin(_ radius: Double,
+                                      of grid: NeighbourGrid,
+                                      under t: Transform,
+                                      points: [SIMD3<Double>]) -> Bool {
+        for p in points {
+            let m = t.apply(x: Float(p.x), y: Float(p.y), z: Float(p.z))
+            if !grid.neighbours(ofX: m.x, m.y, m.z,
+                                radius: Float(radius)).isEmpty {
+                return true
+            }
+        }
+        return false
     }
 
     private static func corners(lo: SIMD3<Double>,

@@ -114,6 +114,22 @@ def main():
     total_ops = sum(len(v) for v in seen.values())
     text = HEADER.format(version=gemmi.__version__, count=len(seen),
                          ops=total_ops, entries="\n".join(lines))
+    # **DO NOT TOUCH THE FILE WHEN NOTHING CHANGED.**
+    #
+    # Rewriting identical bytes still updates the mtime, and the gate's
+    # parity stage refuses to compare an app bundle against a source file
+    # NEWER than it — correctly, since a stale bundle reports agreement that
+    # means nothing. So the first run of this generator inside the gate made
+    # every later stage think the tree had moved, and the gate failed on a
+    # file whose content it had just confirmed was identical.
+    #
+    # A generator that reports "unchanged" is also the honest thing for a
+    # reader: "wrote" when nothing was written is a small lie of the kind
+    # this project keeps finding.
+    if OUT.exists() and OUT.read_text(encoding="utf-8") == text:
+        print(f"{OUT.relative_to(ROOT)} is already up to date: "
+              f"{len(seen)} names, {total_ops} operators")
+        return
     OUT.write_text(text, encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)}: {len(seen)} names, "
           f"{total_ops} operators, {len(text)} bytes")

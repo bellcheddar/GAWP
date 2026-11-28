@@ -16424,3 +16424,41 @@ statement with no structure loaded. With the overwrite fixed the statement
 genuinely does take effect on load, and the note beside it says no atoms are
 affected yet, so nothing misleads — but the word is doing two jobs.
 
+### Crystallographic symmetry mates — 2026-11-28
+
+Marc chose gemmi over a hand-written operator table, so
+`scripts/make-spacegroup-table.py` generates
+`Sources/GAWPData/SpaceGroupTable.swift` from the IUCr tables gemmi
+carries: **1184 group spellings, 16,699 operators**, committed, so tests
+read the Swift file and never gemmi and R7 is untouched.
+
+| | operators | mates within 5 Å |
+|---|---|---|
+| 1ATP (P 21 21 21) | 4 | 8 |
+| 1CRN (P 1 21 1) | 2 | 10 |
+| 1UBQ (P 21 21 21) | 4 | 10 |
+
+**Verified without a second copy of the table.** Every one of the 1184
+settings must be closed under composition modulo lattice translations, which
+a typo almost always breaks; and no mate may put an atom within 1.8 Å of the
+asymmetric unit, which a wrong operator would. The cell frame's determinant
+must equal the analytic volume — two computations on purpose — and 1CRN does
+most of the checking because it is monoclinic, where an orthorhombic-only
+test sees nothing.
+
+**Three mistakes worth keeping.** A Hall symbol contains a double quote
+(`-P 32"`), which made 382 compile errors from one character. `M · I · M⁻¹`
+is the identity to 1e-7 and not bit for bit, and `SceneRenderer.build`
+decides whether to instance a structure at all by an exact `isIdentity` — so
+a rounded identity would have made every crystal draw as an instanced scene,
+with an identical figure. And "within 5 Å" first meant bounding boxes, which
+overcounted by about half (1ATP 16 → 8); 8 to 10 contacting neighbours is
+the textbook range, so the honest number was also the plausible one.
+
+**The new gate stage broke the gate once:** re-deriving the table rewrote
+the file, updating its mtime even with identical bytes, and the parity stage
+correctly refuses a bundle older than a source. The generator now leaves an
+unchanged file alone.
+
+Not built: placing the mates in the viewport, and §1.3's grammar.
+
