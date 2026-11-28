@@ -152,6 +152,34 @@
         {
           "symbol" : "rmsd",
           "to" : "afterVerb"
+        },
+        {
+          "symbol" : "phi",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "psi",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "omega",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "chi1",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "chi2",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "chi3",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "chi4",
+          "to" : "afterVerb"
         }
       ]
     },
@@ -865,6 +893,34 @@
         },
         {
           "symbol" : "rmsd",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "phi",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "psi",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "omega",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chi1",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chi2",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chi3",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "chi4",
           "to" : "afterEntity"
         }
       ]
@@ -2858,7 +2914,14 @@
       "distance",
       "angle",
       "dihedral",
-      "rmsd"
+      "rmsd",
+      "phi",
+      "psi",
+      "omega",
+      "chi1",
+      "chi2",
+      "chi3",
+      "chi4"
     ],
     "neutrals" : [
       "white",

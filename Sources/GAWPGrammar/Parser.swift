@@ -183,6 +183,7 @@ struct Parser {
         rewriteOnOffSwitches()
         rewriteStopSpinning()
         rewriteAddHydrogens()
+        rewriteChiNumber()
         rewriteSelectionAlgebra()
         try rewriteCameraLeniency()
         rewriteFamiliarSpellings()
@@ -383,7 +384,8 @@ struct Parser {
                 _ = advanceWord()
             }
             if let kind = matchPhrase(Vocab.measureKinds) {
-                let display = Vocab.propertyDisplay[kind] ?? kind
+                let display = Vocab.torsionDisplay[kind]
+                    ?? Vocab.propertyDisplay[kind] ?? kind
                 // The article is part of the canonical form for the singular
                 // noun kinds, and absent for the plural and acronym ones.
                 st.object = .literal(
@@ -396,7 +398,27 @@ struct Parser {
                 // to the colour-modifier path, which then wanted a hue.
                 if isWord("in") || isWord("of") {
                     let head = advanceWord()
-                    let scope = try consumeName()
+                    var scope = try consumeName()
+                    // **AND `of chain A` AFTER IT, 2026-11-28.**
+                    //
+                    // `consumeName` stops at a filter head, and `of` is one
+                    // — so `measure clashes in residue 45 of chain A` came
+                    // back *Expected end of statement, found "of"*, and so
+                    // did every other measurement of one residue in a
+                    // structure with more than one chain.
+                    //
+                    // That is a refusal with no way out: residue 45 of a
+                    // two-chain file names two residues, a torsion of two
+                    // residues is two numbers, and the sentence that says
+                    // which one did not parse. The tail is taken into the
+                    // same name here rather than by changing `consumeName`,
+                    // which every verb shares.
+                    while isWord("of") {
+                        _ = advanceWord()
+                        let more = try consumeName()
+                        guard !more.isEmpty else { break }
+                        scope += " of \(more)"
+                    }
                     st.modifiers.append(Modifier(kind: .forTarget,
                                                  canonical: "\(head) \(scope)",
                                                  operands: [scope]))
@@ -1961,6 +1983,38 @@ extension Parser {
                     + (articled ? [word("the")] : []) + [word(stem)])
                 k += articled ? 5 : 4
                 continue
+            }
+            k += 1
+        }
+    }
+
+    /// **`chi 1` IS ONE KIND SPELLED AS TWO TOKENS.**
+    ///
+    /// `measure chi 1 of residue 45` is the sentence a structural biologist
+    /// says, and the number is part of the measurement's NAME rather than an
+    /// operand — χ1 and χ2 are different angles of different atoms, not one
+    /// angle with a parameter. So the two tokens are joined into the kind
+    /// `chi1`, which `Vocab.torsionDisplay` writes back as `chi 1`: one
+    /// spelling in the script, the one that was typed.
+    ///
+    /// Only after `measure`, and only before a digit 1–4: `chi` is not a
+    /// word GAWP claims anywhere else, and `measure chi 9 of residue 45`
+    /// has no answer to give — it stays refused rather than becoming a
+    /// measurement of nothing.
+    mutating func rewriteChiNumber() {
+        guard let first = cur,
+              first.lower == "measure"
+                || Vocab.verbSynonyms[first.lower] == "measure" else { return }
+        var k = i + 1
+        while k + 1 < t.count {
+            if t[k].lower == "chi", t[k + 1].kind == .number,
+               let v = t[k + 1].value, v >= 1, v <= 4, v == v.rounded() {
+                let joined = "chi\(Int(v))"
+                t.replaceSubrange(k...(k + 1), with: [
+                    Token(kind: .word, raw: joined, lower: joined,
+                          value: nil, unit: nil),
+                ])
+                return
             }
             k += 1
         }

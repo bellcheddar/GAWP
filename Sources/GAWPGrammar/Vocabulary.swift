@@ -763,6 +763,17 @@ enum Vocab {
     static let measureKinds: [String] = [
         "hydrogen bonds", "buried area", "radius of gyration", "centre of mass",
         "contacts", "clashes", "distance", "angle", "dihedral", "rmsd",
+        // **THE TORSIONS BY NAME, 2026-11-28.** `V1_3.md` §3 left the
+        // dihedral as a language decision: a dihedral needs four atoms and
+        // §5's `between X and Y` names two, so the choice was a four-way
+        // `between` — a shape no other measurement needs — or *"the form a
+        // structural biologist actually says: `measure chi 1 of residue 45
+        // of chain A`, or `measure phi of residue 45`"*. Marc's "complete
+        // the list" chose the second.
+        //
+        // Longest first, because `matchPhrase` takes the first match and
+        // `chi1` must be tried before `chi`.
+        "phi", "psi", "omega", "chi1", "chi2", "chi3", "chi4",
     ]
 
     /// Measurement kinds whose canonical form carries the definite article.
@@ -772,6 +783,13 @@ enum Vocab {
     /// **the** buried area between …", but "measure hydrogen bonds between …"
     /// and "measure clashes in …" with no article. Singular noun measurements
     /// take it; plural and acronym ones do not.
+    /// `chi1` is matched as one token and WRITTEN as two, because `chi 1`
+    /// is how it is said and how §3's own examples read. The parser joins
+    /// the two tokens before matching; this puts the space back.
+    static let torsionDisplay: [String: String] = [
+        "chi1": "chi 1", "chi2": "chi 2", "chi3": "chi 3", "chi4": "chi 4",
+    ]
+
     static let articledMeasureKinds: Set<String> = [
         "buried area", "radius of gyration", "centre of mass",
         "distance", "angle", "dihedral",

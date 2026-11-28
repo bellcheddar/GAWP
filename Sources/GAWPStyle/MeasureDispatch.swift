@@ -175,6 +175,65 @@ public enum LoadDefaults {
                       || k.contains("center of mass"):
             guard let a else { return nil }
             return Measure.centreOfMassResult(s, of: a)
+        // **φ, ψ, ω AND χ, 2026-11-28.** `V1_3.md` §3's open language
+        // decision, taken on Marc's "complete the list": the form a
+        // structural biologist says, `measure chi 1 of residue 45 of chain
+        // A`. The arithmetic and the four atoms come from `Torsion`, which
+        // reads `AminoAcidGeometry`'s own table rather than a second
+        // definition of which atoms a χ is of.
+        // **φ, ψ, ω AND χ, 2026-11-28.** `V1_3.md` §3's open language
+        // decision, taken on Marc's "complete the list": the form a
+        // structural biologist says, `measure chi 1 of residue 45 of chain
+        // A`. The arithmetic and the four atoms come from `Torsion`, which
+        // reads `AminoAcidGeometry`'s own table rather than a second
+        // definition of which atoms a χ is of.
+        case let k where Torsion.Kind.allCases.contains(where: {
+            $0.canonical == k
+        }):
+            guard let kind = Torsion.Kind.allCases.first(where: {
+                $0.canonical == k
+            }) else { return nil }
+            // **ONE RESIDUE, WHICH IS WHAT THE SENTENCE NAMES.** A torsion
+            // of forty residues is forty numbers, and answering with the
+            // first would be the wrong kind of helpful. Each refusal names
+            // the way out, because `residue 45` in a two-chain file is two
+            // residues and `of chain E` is how to say which.
+            guard let target = statement.modifiers
+                    .first(where: { $0.kind == .forTarget })?.operands.first
+            else {
+                return Measure.torsionRefused(kind, why:
+                    "\(k) is of one residue and this sentence names none. "
+                    + "Say `measure \(k) of residue 45` — or `of residue 45 "
+                    + "of chain E` where there is more than one chain.")
+            }
+            guard let sel = resolve(target), sel.count > 0 else {
+                return Measure.torsionRefused(kind, why:
+                    "`\(target)` is not in this structure")
+            }
+            // The atom table carries its residue's index; `residue(ofAtom:)`
+            // returns the Residue itself, and comparing those would make two
+            // identical residues in different chains look like one.
+            let residues = Set(sel.atomIndices.map {
+                Int(s.atoms.residueIndex[$0])
+            })
+            guard residues.count == 1, let r = residues.first else {
+                // **THE EXAMPLE NAMES A CHAIN THIS STRUCTURE HAS.** It read
+                // "`of residue 45 of chain E`" — a chain haemoglobin does
+                // not have, offered to somebody holding haemoglobin. An
+                // example the reader cannot use is a refusal with no way
+                // out wearing one.
+                let chain = residues.sorted().first.map {
+                    s.chains[s.residues[$0].chainIndex].authAsymID
+                } ?? "A"
+                let number = residues.sorted().first
+                    .flatMap { s.residues[$0].authSeqID }
+                    .map(String.init) ?? "45"
+                return Measure.torsionRefused(kind, why:
+                    "`\(target)` names \(residues.count) residues, and \(k) "
+                    + "is of one. Say which — `of residue \(number) of chain "
+                    + "\(chain)`.")
+            }
+            return Measure.torsion(s, residue: r, kind: kind)
         default:
             // A measurement GAWP cannot compute is not silently skipped: the
             // line is still written, and the absence of a frozen binding

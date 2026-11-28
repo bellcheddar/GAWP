@@ -25,6 +25,29 @@ public enum MeasureKind: String, Sendable, Equatable {
     case rmsd
     case radiusOfGyration = "radius of gyration"
     case centreOfMass = "centre of mass"
+
+    /// **THE UNIT OF THE SINGLE NUMBER, IN ONE PLACE.**
+    ///
+    /// `frozenRecord` formatted it as `"%.2f Å"` and `report` chose between
+    /// Å, Å² and degrees — two formatters, and the first was wrong about
+    /// every angle. It was unreachable until 2026-11-28: `.angle` has no
+    /// case in `MeasureDispatch` and `.dihedral` was refused by name, so no
+    /// angular measurement had ever produced a result to format. Giving φ a
+    /// sentence made it reachable, and the first run printed **−65.49 Å**
+    /// for a torsion.
+    ///
+    /// A number with the wrong unit is the plausible wrong answer R2
+    /// forbids, in the one place a reader copies into a caption.
+    public var unit: String {
+        switch self {
+        case .buriedArea: return " Å²"
+        case .angle, .dihedral: return "°"
+        case .distance, .rmsd, .radiusOfGyration: return " Å"
+        // A count has no unit, and a centre of mass is three numbers whose
+        // own text carries them.
+        case .hydrogenBonds, .contacts, .clashes, .centreOfMass: return ""
+        }
+    }
 }
 
 /// One measured pair, for drawing a dashed line between two atoms.
@@ -114,7 +137,7 @@ public struct MeasureResult: Sendable, Equatable {
         case .contacts, .clashes:
             head = "\(pairs.count) \(kind.rawValue)"
         default:
-            head = value.map { String(format: "%.2f Å", $0) } ?? "—"
+            head = value.map { String(format: "%.2f", $0) + kind.unit } ?? "—"
         }
         return "\(head) · \(criteria)"
     }
@@ -127,13 +150,7 @@ public struct MeasureResult: Sendable, Equatable {
         case .contacts, .clashes:
             head = "\(pairs.count) \(kind.rawValue)"
         default:
-            head = value.map { String(format: "%.2f", $0) } ?? "—"
-            if kind == .distance || kind == .rmsd || kind == .radiusOfGyration
-                || kind == .buriedArea {
-                head += kind == .buriedArea ? " Å²" : " Å"
-            } else if kind == .angle || kind == .dihedral {
-                head += "°"
-            }
+            head = value.map { String(format: "%.2f", $0) + kind.unit } ?? "—"
         }
         return "   -> \(head) · \(criteria)         [frozen \(frozen)]"
     }
@@ -584,6 +601,52 @@ public enum Measure {
         // The points the number is between, so the figure can draw it.
         if let p = ca, let q = cb { r.endpoints = [p, q] }
         return r
+    }
+
+    /// **A TORSION, AS A MEASUREMENT.**
+    ///
+    /// Built here rather than in `MeasureDispatch` because every other kind
+    /// is — `hydrogenBonds`, `clashes`, `buriedArea` — and because
+    /// `MeasureResult`'s memberwise initialiser is internal to this module.
+    /// A second construction site in `GAWPStyle` would be the third copy of
+    /// what a measurement's criteria look like.
+    ///
+    /// **THE CRITERIA NAME THE FOUR ATOMS.** A number on its own is not
+    /// reproducible: χ2 of a leucine and χ2 of a tryptophan are different
+    /// atoms, and §3's whole argument is that a measurement carries what
+    /// produced it.
+    public static func torsion(_ s: Structure, residue r: Int,
+                               kind: Torsion.Kind,
+                               frozen: String = Aligner.today())
+        -> MeasureResult {
+        do {
+            let m = try Torsion.measure(s, residue: r, kind: kind)
+            return MeasureResult(
+                kind: .dihedral, subject: kind.canonical, value: m.degrees,
+                pairs: [],
+                criteria: "\(m.kind.canonical) of \(m.residue), the torsion "
+                    + m.atoms.joined(separator: "–"),
+                frozen: frozen)
+        } catch let e as Torsion.Absent {
+            return MeasureResult(
+                kind: .dihedral, subject: kind.canonical, value: nil,
+                pairs: [], criteria: e.reason, frozen: frozen)
+        } catch {
+            return MeasureResult(
+                kind: .dihedral, subject: kind.canonical, value: nil,
+                pairs: [], criteria: "\(kind.canonical) could not be measured",
+                frozen: frozen)
+        }
+    }
+
+    /// A torsion that was asked for without one residue to measure it of.
+    /// The reason is the caller's, because only the caller knows what the
+    /// sentence named.
+    public static func torsionRefused(_ kind: Torsion.Kind, why: String,
+                                      frozen: String = Aligner.today())
+        -> MeasureResult {
+        MeasureResult(kind: .dihedral, subject: kind.canonical, value: nil,
+                      pairs: [], criteria: why, frozen: frozen)
     }
 
     public static func radiusOfGyration(_ s: Structure, of sel: Selection,
