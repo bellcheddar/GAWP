@@ -133,6 +133,7 @@ struct Parser {
         rewriteMakeIntoItsMeaning()
         rewriteStyleFirst()
         rewriteBareColourBy()
+        rewriteResidueCodeAndNumber()
         rewriteSaveAnImage()
         dropTheSourceAfterAnAccession()
         // **`show only X` IS REFUSED HERE, AND EXPANDED IN THE COMMAND
@@ -1165,6 +1166,62 @@ extension Parser {
     /// A style-first `colour` means something else again (`colour the
     /// surface red` is a decoration's colour), and a style-first `select`
     /// means nothing at all.
+    /// **`Asp184` IS HOW THE FIELD WRITES A RESIDUE.**
+    ///
+    /// Three-letter code against the number, no space — it is in every
+    /// paper, every figure legend and every email about a structure, and
+    /// GAWP answered *nothing in this structure is called 'Asp184'*.
+    ///
+    ///     Asp184   →   residue 184 named ASP
+    ///
+    /// **THE CODE IS KEPT, NOT DROPPED.** Rewriting to a bare `residue 184`
+    /// would be shorter and would be the plausible wrong answer R2 exists
+    /// to prevent: someone typing `Asp184` believes residue 184 is an
+    /// aspartate, and if the file is numbered differently they would be
+    /// handed a glutamate without being told. `residue 184 named ASP`
+    /// already parses, already resolves, and already matches nothing when
+    /// the type is wrong — which the app explains and the CLI now does too.
+    ///
+    /// **ONE-LETTER CODES ARE LEFT ALONE**, and that is the whole reason
+    /// this is restricted to three. `D184` means Asp184 to one reader and
+    /// chain D residue 184 to another, and both conventions are in daily
+    /// use. A rewrite would have to choose, silently, in a sentence about
+    /// an atom someone is going to publish. It stays refused, where the
+    /// model can ask which was meant.
+    mutating func rewriteResidueCodeAndNumber() {
+        var k = 0
+        while k < t.count {
+            let w = t[k].lower
+            // Three letters then digits, nothing else.
+            guard w.count >= 4 else { k += 1; continue }
+            let letters = String(w.prefix(3))
+            let digits = String(w.dropFirst(3))
+            guard !digits.isEmpty, digits.allSatisfy(\.isNumber),
+                  letters.allSatisfy(\.isLetter),
+                  let code = Vocab.residueNameWords[letters] else {
+                k += 1
+                continue
+            }
+            func word(_ s: String) -> Token {
+                Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+            }
+            let number = Token(kind: .number, raw: digits, lower: digits,
+                               value: Double(digits), unit: nil)
+            // **THE CODE GOES BACK UPPERCASE.** The lookup compares
+            // lowercased words, so a token built with both fields
+            // lowercased rendered `named asp` while `select the
+            // aspartates` renders `named ASP` — one thing spelled two ways
+            // in the script a user reads back.
+            let codeToken = Token(kind: .word, raw: code,
+                                  lower: code.lowercased(),
+                                  value: nil, unit: nil)
+            t.replaceSubrange(k...k, with: [
+                word("residue"), number, word("named"), codeToken,
+            ])
+            k += 4
+        }
+    }
+
     /// **`colour by chain` MEANS COLOUR EVERYTHING BY CHAIN.**
     ///
     /// Measured 2026-11-27 against fable's 323 sentences: eight of the 51

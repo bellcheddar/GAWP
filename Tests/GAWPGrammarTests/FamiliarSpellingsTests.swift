@@ -222,3 +222,65 @@ struct ButTests {
                 "parity corpus lines that no longer parse, each of which costs the whole sweep: \(broken)")
     }
 }
+
+/// **`Asp184` — THE WAY THE FIELD WRITES A RESIDUE.**
+///
+/// Three-letter code against the number, no space. It is in every paper,
+/// every figure legend and every email about a structure, and GAWP answered
+/// *nothing in this structure is called 'Asp184'*. Measured against fable's
+/// 323 sentences on 2026-11-27, where it sat in the refused band with its
+/// one-letter sibling.
+@Suite("a residue written the way a paper writes it")
+struct ResidueCodeAndNumberTests {
+
+    private func render(_ s: String) throws -> String {
+        try Canon.parse(s).render()
+    }
+
+    @Test("a three-letter code and a number name a residue")
+    func threeLetterCode() throws {
+        #expect(try render("select Asp184") == "select residue 184 named ASP")
+        #expect(try render("select ASP184") == "select residue 184 named ASP")
+        #expect(try render("select asp184") == "select residue 184 named ASP")
+        #expect(try render("show Lys72 as sticks")
+                == "show residue 72 named LYS as sticks")
+    }
+
+    /// **THE CODE IS KEPT, NOT DROPPED**, and this is the test that says
+    /// why.
+    ///
+    /// Rewriting to a bare `residue 184` would be shorter and would be the
+    /// plausible wrong answer R2 exists to prevent: someone who types
+    /// `Asp184` believes residue 184 is an aspartate, and if the file is
+    /// numbered differently they would be handed a glutamate without being
+    /// told. Measured on 1ATP, where 184 IS an aspartate: `select Asp184`
+    /// selects 8 atoms and `select Glu184` matches nothing and says so.
+    @Test("the code survives the rewrite, so a wrong one cannot pass")
+    func theCodeIsCarried() throws {
+        let line = try render("select Glu184")
+        #expect(line.contains("named GLU"),
+                "the rewrite produced `\(line)`, which no longer says which residue type was asked for")
+        #expect(line != "select residue 184")
+    }
+
+    /// **ONE-LETTER CODES ARE LEFT ALONE, DELIBERATELY.**
+    ///
+    /// `D184` means Asp184 to one reader and chain D residue 184 to
+    /// another, and both conventions are in daily use. A rewrite would have
+    /// to choose, silently, in a sentence about an atom someone is going to
+    /// publish. It stays refused, where the model can ask which was meant.
+    @Test("a one-letter code is not guessed at")
+    func oneLetterIsNotGuessed() throws {
+        #expect(try render("select D184") == "select D184")
+        #expect(try render("select A100") == "select A100")
+    }
+
+    /// Words that merely end in digits are not residues.
+    @Test("an ordinary word with a number is untouched")
+    func notEveryWordWithDigits() throws {
+        #expect(try render("select chain A") == "select chain A")
+        #expect(try render("select residue 184") == "select residue 184")
+        // `cys` is a code; `cysx` is not, and neither is a four-letter stem.
+        #expect(try render("select Cys199") == "select residue 199 named CYS")
+    }
+}
