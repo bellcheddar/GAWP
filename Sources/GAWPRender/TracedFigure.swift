@@ -132,12 +132,22 @@ public enum TracedFigure {
             throw Refusal.nothingVisible
         }
 
-        // Palette index 0 is the renderer's default grey; 1...n are
-        // `Palette.all`, so index i is `Palette.all[i - 1]`.
-        var rgb: [SIMD4<Float>] = [SIMD4(0.70, 0.71, 0.74, 1)]
-        for entry in Palette.all.prefix(255) {
-            let c = entry.colour
-            rgb.append(SIMD4(c.r, c.g, c.b, 1))
+        // **THE SAME PALETTE THE RASTER DRAWS WITH, not a second copy.**
+        //
+        // This built `[grey] + Palette.all` and the raster builds
+        // `GPUGeometry.indices()` — `[grey 80%] + Palette.all + the grey
+        // steps + THE RAINBOW BLOCK`. So every ramp colour indexed past the
+        // end of the tracer's shorter table and padded to the default grey:
+        // `show the protein as spheres with shadows` traced a uniformly
+        // GREY figure of a script whose raster is rainbow N→C, losing the
+        // one thing the figure was showing. Marc saw it as "nothing looks
+        // ray-traced".
+        //
+        // `PaletteTexture.indices()` is the layout's one owner, and its own
+        // comment says why: "Two copies of a layout is precisely the drift
+        // this build has spent its time removing."
+        let rgb: [SIMD4<Float>] = PaletteTexture.indices().map {
+            SIMD4($0.r, $0.g, $0.b, 1)
         }
         try tracer.build(positionRadius: spheres, colourIndices: indices,
                          palette: rgb, ribbon: state.ribbon)

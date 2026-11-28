@@ -345,21 +345,52 @@ struct MarkingTests {
         }
     }
 
-    @Test("the band straddles the silhouette")
-    func straddles() {
+    /// **THE BAND IS INSIDE THE SILHOUETTE, which is a departure from
+    /// Mol\*.** It straddled until 2026-11-28, and a straddling band paints
+    /// pixels OUTSIDE the mark — so a selected object's painted extent grew
+    /// by the scale on every side. Invisible on a protein; on a water three
+    /// pixels across it is most of the object, and Marc saw a water change
+    /// size when he clicked it.
+    ///
+    /// The impostor's own `r *= 1.22` was removed for the same reason —
+    /// "it changed the GEOMETRY to show a UI state" — and the outline was
+    /// doing it in screen space instead.
+    @Test("the band is drawn inside the silhouette, never outside")
+    func insideOnly() {
         let e = edges()
-        // One pixel outside the block, on its left edge: outer.
-        #expect(e[3][1] == .outer,
-                "the pixel just outside the marked block is \(e[3][1]), not an outer edge")
-        // The block's own left column: inside the mark, so the brighter half.
+        // One pixel outside the block: NOT painted. This is the whole fix.
+        #expect(e[3][1] == .none,
+                "the pixel outside the marked block is \(e[3][1]); painting it grows the object")
+        // The block's own left column: the band.
         #expect(e[3][2] == .inner,
                 "the marked block's own edge pixel is \(e[3][2]), not an inner edge")
         // The middle of the block has no boundary within reach.
         #expect(e[3][3] == .none,
                 "the middle of a 3×3 block reported \(e[3][3])")
-        // Two pixels out is beyond a scale-1 central difference.
         #expect(e[3][0] == .none,
                 "a pixel two out from the block reported \(e[3][0])")
+    }
+
+    /// **THE POINT, AS A MEASUREMENT: the painted extent equals the
+    /// silhouette.** Every painted pixel must be a marked one, at any
+    /// scale — which is what lets the band be thickened without anything
+    /// appearing to change size.
+    @Test("no scale paints a pixel outside the mark")
+    func extentNeverGrows() {
+        let (ids, w, h) = block()
+        func marked(_ x: Int, _ y: Int) -> Bool { ids[y * w + x] == 1 }
+        for scale in 1...4 {
+            for y in 0..<h {
+                for x in 0..<w {
+                    let e = Marking.edge(atX: x, y: y, width: w, height: h,
+                                         scale: scale, marked: marked)
+                    if e != .none {
+                        #expect(marked(x, y),
+                                "scale \(scale) painted unmarked pixel \(x),\(y)")
+                    }
+                }
+            }
+        }
     }
 
     @Test("the inner half is the brighter colour")
@@ -385,8 +416,9 @@ struct MarkingTests {
     @Test("a wider scale thickens the band and steps over small features")
     func scaleWidens() {
         let e = edges(scale: 2)
-        #expect(e[3][0] == .outer && e[3][1] == .outer,
-                "at scale 2 the two pixels outside the block are \(e[3][0]) and \(e[3][1]); the band should be two deep")
+        // Inside-only: a wider scale reaches FURTHER IN, never out.
+        #expect(e[3][0] == .none && e[3][1] == .none,
+                "at scale 2 the pixels outside the block are \(e[3][0]) and \(e[3][1]); neither may be painted")
         #expect(e[3][2] == .inner,
                 "at scale 2 the block's own left column is \(e[3][2])")
         #expect(e[3][3] == .none,
@@ -409,21 +441,23 @@ struct MarkingTests {
         var colour = [UInt8](repeating: 10, count: w * h * 4)
         let painted = Marking.apply(to: &colour, ids: ids,
                                     width: w, height: h) { $0 == 0 }
-        // **20, AND THE NUMBER IS THE POINT.** Twelve outside: three on
-        // each side of the block, and NOT the four diagonal corners, which
-        // have the same answer two pixels to their left as two to their
-        // right and so sit on no boundary at all. Eight inside: the block's
-        // own ring, every pixel but its centre. A central difference gives
-        // a band with a mitred corner, not a rounded one, and that is what
-        // Mol*'s looks like too.
-        #expect(painted == 20,
-                "\(painted) pixels outlined; a 3×3 block in a 7×7 image takes 12 outside and 8 inside")
-        // BGRA: the pixel left of the block carries the outer colour.
+        // **8, AND THE NUMBER IS THE POINT.** The block's own ring, every
+        // pixel but its centre, and nothing outside — it was 20 while the
+        // band straddled, the twelve extra being the pixels that made a
+        // selected water look bigger. A central difference gives a mitred
+        // corner, not a rounded one.
+        #expect(painted == 8,
+                "\(painted) pixels outlined; a 3×3 block's own ring is 8 and nothing outside it may be painted")
+        // The pixel OUTSIDE the block is untouched: still the 10 it was.
         let o = (3 * w + 1) * 4
-        #expect(colour[o + 2] == Marking.edgeColour.r
-                && colour[o + 1] == Marking.edgeColour.g
-                && colour[o] == Marking.edgeColour.b,
-                "the outer edge pixel is BGRA \(colour[o]), \(colour[o + 1]), \(colour[o + 2])")
+        #expect(colour[o] == 10 && colour[o + 1] == 10 && colour[o + 2] == 10,
+                "the pixel outside the block was painted BGRA \(colour[o]), \(colour[o + 1]), \(colour[o + 2])")
+        // And the block's own edge carries the band's colour.
+        let i = (3 * w + 2) * 4
+        let bright = Marking.colour(for: .inner)!
+        #expect(colour[i + 2] == bright.0 && colour[i + 1] == bright.1
+                && colour[i] == bright.2,
+                "the inner edge pixel is BGRA \(colour[i]), \(colour[i + 1]), \(colour[i + 2])")
     }
 
     /// Bonds are not atoms, and nothing is nothing. Both are excluded from

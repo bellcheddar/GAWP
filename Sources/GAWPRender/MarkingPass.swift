@@ -20,6 +20,23 @@
 //     it: `edge = max(|m(x+s) - m(x-s)|, |m(y+s) - m(y-s)|)`. A central
 //     difference, so the band straddles the silhouette — half outside the
 //     marked region, half inside it.
+//
+// **GAWP DRAWS THE BAND INSIDE ONLY, and that is a deliberate departure
+// from Mol\*.** Marc, 2026-11-28: *"clicking on a water changes the size of
+// the water; this should not happen. Nothing should ever change size on
+// selection."*
+//
+// He was right and it was this. A straddling band paints pixels OUTSIDE the
+// silhouette, so a selected object's painted extent grows by the scale on
+// every side. On a protein that is invisible; on a water drawn three pixels
+// across it is most of the object, and selecting one made it visibly
+// larger. The impostor's own `r *= 1.22` was removed for exactly this
+// reason — "it changed the GEOMETRY to show a UI state" — and the outline
+// was quietly doing the same thing in screen space.
+//
+// Inside-only also makes the band THICKER safely, which is the other half
+// of what he asked for: at any width the silhouette is unchanged, so the
+// halo can be read at a glance without moving anything.
 //   - The side is told apart by the mask AT the pixel, and the inner half is
 //     multiplied by `innerEdgeFactor` (default 1.5) "for added contrast".
 //   - `edgeScale` (default 1, multiplied by the device pixel ratio) is the
@@ -54,7 +71,11 @@ public enum Marking {
 
     /// Mol*'s `edgeScale` default, in pixels. Multiplied by the backing
     /// scale at the call site, as Mol* multiplies by the device pixel ratio.
-    public static let edgeScale = 1
+    /// **TWO, not Mol\*'s one.** Marc asked for a thicker halo on
+    /// 2026-11-28, and inside-only drawing is what makes a thicker one safe:
+    /// the band grows inwards, so the silhouette is the same width at any
+    /// scale.
+    public static let edgeScale = 2
 
     /// Mol*'s `innerEdgeFactor` default. The half of the band that lies
     /// INSIDE the marked region is multiplied by this, which is what makes
@@ -85,10 +106,16 @@ public enum Marking {
         func at(_ px: Int, _ py: Int) -> Bool {
             marked(min(max(px, 0), width - 1), min(max(py, 0), height - 1))
         }
+        // **ONLY A MARKED PIXEL CAN BE AN EDGE.** Checked first, so an
+        // unmarked pixel beside the silhouette is never painted and the
+        // object's extent cannot grow. `.outer` therefore no longer occurs
+        // from this function; the case stays because an exported figure's
+        // older frames and the tests still describe both halves.
+        guard at(x, y) else { return .none }
         let horizontal = at(x + s, y) != at(x - s, y)
         let vertical = at(x, y + s) != at(x, y - s)
         guard horizontal || vertical else { return .none }
-        return at(x, y) ? .inner : .outer
+        return .inner
     }
 
     /// The colour an edge pixel takes, as 8-bit sRGB.
@@ -194,8 +221,8 @@ final class MarkingGPUPass {
     }
 
     /// **THE SAME FOUR SAMPLES AS `Marking.edge`.** A central difference
-    /// either side of the pixel; the band straddles the silhouette; the half
-    /// inside the marked region is multiplied for contrast. The drawable
+    /// either side of the pixel, painted on MARKED pixels only so the
+    /// silhouette never grows, at `innerEdgeFactor` for contrast. The drawable
     /// holds sRGB-encoded values — the colour-vision pass linearises by hand
     /// for the same reason — so the colour is written as it is stored.
     static let shader = #"""
@@ -228,13 +255,15 @@ final class MarkingGPUPass {
                            uint2 gid [[thread_position_in_grid]]) {
         if (gid.x >= tex.get_width() || gid.y >= tex.get_height()) { return; }
         int x = int(gid.x), y = int(gid.y), s = max(1, u.scale);
+        // INSIDE ONLY — see `Marking.edge`. An unmarked pixel is never
+        // painted, so a selected object never grows.
+        if (!markedAt(ids, selection, x, y, u.sentinel)) { return; }
         bool l = markedAt(ids, selection, x - s, y, u.sentinel);
         bool r = markedAt(ids, selection, x + s, y, u.sentinel);
         bool d = markedAt(ids, selection, x, y - s, u.sentinel);
         bool t = markedAt(ids, selection, x, y + s, u.sentinel);
         if (l == r && d == t) { return; }
-        bool inner = markedAt(ids, selection, x, y, u.sentinel);
-        float3 c = inner ? min(u.colour * u.innerEdgeFactor, 1.0) : u.colour;
+        float3 c = min(u.colour * u.innerEdgeFactor, 1.0);
         tex.write(float4(c, 1.0), gid);
     }
     """#

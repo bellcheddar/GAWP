@@ -230,7 +230,14 @@ enum OnDeviceTranslator {
                                            styles: styles,
                                            decorations: decorations,
                                            flags: flags))
-            guard let out = try? await session.respond(to: request) else {
+            // **THE METER'S SIGNAL.** Recorded around the real call, so the
+            // bar reflects a request GAWP actually made rather than a guess
+            // at what the Neural Engine is doing — which a sandboxed app
+            // cannot read at all.
+            await MainActor.run { FrameCounter.shared.modelBegan() }
+            let answer = try? await session.respond(to: request)
+            await MainActor.run { FrameCounter.shared.modelEnded() }
+            guard let out = answer else {
                 return nil
             }
             let line = out.content

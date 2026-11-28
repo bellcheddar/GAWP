@@ -152,6 +152,75 @@ struct MarginView: View {
     }
 
     /// The header, and the chips that filter what is under it.
+    /// **THE ON-DEVICE MODEL'S ACTIVITY, as a bar.**
+    ///
+    /// Marc asked for "an ANE meter bar to show when the ANE is active,
+    /// with appropriate heatmap-style colouring". It reports what GAWP can
+    /// actually know and says so: a sandboxed app cannot read the Neural
+    /// Engine's load — there is no public API, `powermetrics` needs root —
+    /// so this is GAWP's OWN demand on the model, measured around the real
+    /// `LanguageModelSession.respond` call.
+    ///
+    /// A meter showing an invented system percentage would be a plausible
+    /// wrong answer in a place nobody could check, which is the one thing
+    /// R2 forbids outright. The label says "asking the model" rather than
+    /// "ANE %", and the last duration is shown because that is the number a
+    /// user can act on.
+    ///
+    /// Heatmap: cool when idle, through amber, to hot while in flight.
+    @ViewBuilder private var modelMeter: some View {
+        let activity = FrameCounter.shared.modelActivity
+        let calls = FrameCounter.shared.modelCalls
+        if calls > 0 || activity > 0 {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text("on-device model")
+                        .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                      weight: .semibold))
+                        .foregroundStyle(swiftUIColour(theme.accent))
+                    Spacer(minLength: 0)
+                    Text(activity > 0.99
+                         ? "asking"
+                         : String(format: "%.0f ms",
+                                  FrameCounter.shared.modelLastDuration * 1000))
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                        .monospacedDigit()
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                }
+                // **STEPPED, NOT A GRADIENT.** `AppSurfaceTests` bans every
+                // gradient in the app — tell 2 of §7's "does it look
+                // generated" list — and a meter made of discrete cells reads
+                // as a measurement anyway, where a smooth wash reads as
+                // decoration.
+                HStack(spacing: 1) {
+                    ForEach(0..<Self.meterCells, id: \.self) { i in
+                        let lit = Double(i) < activity * Double(Self.meterCells)
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(lit
+                                  ? Self.heatmap[i * Self.heatmap.count
+                                                 / Self.meterCells]
+                                  : swiftUIColour(theme.border).opacity(0.4))
+                    }
+                }
+                .frame(height: 4)
+                .accessibilityLabel("On-device model activity")
+                .accessibilityValue(activity > 0.99 ? "asking" : "idle")
+            }
+        }
+    }
+
+    /// Twelve cells: enough that a short call still lights several, few
+    /// enough that each is visible at the margin's width.
+    static let meterCells = 12
+
+    /// Cool to hot, so a glance reads load rather than a colour code.
+    static let heatmap: [Color] = [
+        Color(red: 0.16, green: 0.49, blue: 0.75),
+        Color(red: 0.30, green: 0.73, blue: 0.62),
+        Color(red: 0.95, green: 0.73, blue: 0.22),
+        Color(red: 0.86, green: 0.31, blue: 0.20),
+    ]
+
     @ViewBuilder private var stateSection: some View {
         if !state.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
@@ -258,10 +327,24 @@ struct MarginView: View {
             // **PINNED.** Outside the scroll view, so it stays put. The
             // vertical padding matches `lines`, so pinning it did not move
             // it: it sits exactly where it sat when it scrolled.
-            stateSection
-                .padding(.top, CGFloat(IconMetrics.gridUnit))
+            VStack(alignment: .leading,
+                   spacing: CGFloat(IconMetrics.gridUnit)) {
+                stateSection
+                modelMeter
+            }
+            .padding(.top, CGFloat(IconMetrics.gridUnit))
             column
         }
+        // **ONE LEFT EDGE FOR EVERYTHING IN THE MARGIN.**
+        //
+        // `stateSection` had `.padding(.top, 8)` and no horizontal padding
+        // at all, so the "in force" box and the filter chips ran flush to
+        // the margin's rule on one side and to the window's edge on the
+        // other, while the script lines sat at 8. That is Marc's "the main
+        // margin panel looks messy, with no padding at the edge of the
+        // app", and it is one value in one place rather than four.
+        .padding(.horizontal, Chrome.panel)
+        .padding(.vertical, Chrome.inner)
         // `maxHeight: .infinity` is not decoration. A `ScrollView` has no
         // intrinsic height, so inside an HStack it sizes to its content and
         // drags the whole row short with it -- which collapsed the chrome to
@@ -491,7 +574,16 @@ private struct MarginSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         if glass {
-            content.glassEffect(.regular, in: .rect(cornerRadius: 0))
+            // **A SCRIM INSIDE THE GLASS, and a panel shape rather than a
+            // square full-height strip.** The glass alone put text straight
+            // over a moving structure; the scrim sits above the blur and
+            // below the words, so the structure still reads as shape and
+            // colour while the script is legible over it.
+            content
+                .background(swiftUIColour(theme.chromeGround)
+                                .opacity(Chrome.scrim))
+                .glassEffect(.regular,
+                             in: .rect(cornerRadius: Chrome.panelRadius))
         } else {
             content.background(swiftUIColour(theme.glass))
         }

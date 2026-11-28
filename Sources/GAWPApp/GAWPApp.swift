@@ -1094,6 +1094,51 @@ final class FrameCounter {
     /// a picture is never taken as evidence of how it was made.
     var tracedFrames = 0
 
+    // MARK: - The on-device model's activity
+
+    /// **WHEN GAWP LAST ASKED THE ON-DEVICE MODEL SOMETHING**, and how long
+    /// the answer took.
+    ///
+    /// **THIS IS NOT A SYSTEM ANE UTILISATION READING, and must not be
+    /// presented as one.** A sandboxed app cannot read the Neural Engine's
+    /// load: there is no public API, `powermetrics` needs root, and an IOKit
+    /// probe is not something the App Store ships. What GAWP knows exactly
+    /// is when IT is using the model — `OnDeviceTranslator` calls
+    /// `LanguageModelSession.respond`, Apple runs that on the ANE — so the
+    /// meter reports GAWP's own demand and says so in its label.
+    ///
+    /// A meter that invented a percentage would be the kind of plausible
+    /// wrong answer R2 forbids, in a place nobody could check it.
+    var modelCallStarted: Date?
+    var modelLastFinished: Date?
+    var modelLastDuration: Double = 0
+    var modelCalls = 0
+
+    /// 0 while idle, rising to 1 while a request is in flight and decaying
+    /// after it answers, so a short call still registers on the eye.
+    ///
+    /// The decay is 1.5 s because a translation takes 0.3–1 s: without it
+    /// the bar flashed and was gone before anyone looked at it.
+    var modelActivity: Double {
+        if modelCallStarted != nil { return 1 }
+        guard let done = modelLastFinished else { return 0 }
+        let since = Date().timeIntervalSince(done)
+        return since >= 1.5 ? 0 : 1 - (since / 1.5)
+    }
+
+    func modelBegan() {
+        modelCallStarted = Date()
+        modelCalls += 1
+    }
+
+    func modelEnded() {
+        if let t = modelCallStarted {
+            modelLastDuration = Date().timeIntervalSince(t)
+        }
+        modelCallStarted = nil
+        modelLastFinished = Date()
+    }
+
     /// GPU milliseconds per frame, as reported by the command buffer.
     private(set) var gpuSamples: [Double] = []
     func recordGPU(_ seconds: Double) {
@@ -2191,7 +2236,19 @@ struct ShellView: View {
         .onChange(of: requests.toOpen) { _, url in
             if let url { open(url) }
         }
-        .preferredColorScheme(nil)   // follow the system; both palettes exist
+        // **THE GLASS MUST BE IN THE SAME SCHEME AS THE TEXT.**
+        //
+        // This was `nil` — follow the system — while `theme` is GAWP's own
+        // choice, which defaults to dark. On a Mac set to Light that put
+        // 95% grey text on light-scheme Liquid Glass, and the placeholders,
+        // menus and segmented pickers followed macOS too. Most of "the
+        // text cannot be read" was this, not the scrim: fable found it by
+        // reading `FileRequests.appearance` against this line.
+        //
+        // §7.2's rule is unaffected — the two palettes are still built
+        // independently and selected, never inverted. This only tells
+        // AppKit which of them the window is in.
+        .preferredColorScheme(theme.appearance == .dark ? .dark : .light)
         // ⌘K from ANY workspace, per §1. A zero-size button rather than a
         // visible control, because §6 is explicit that the layer itself never
         // moves and nothing should appear or disappear to serve a shortcut.
@@ -2531,11 +2588,20 @@ struct ShellView: View {
                         // as the panel is tall. Both fields are inputs;
                         // they belong on the same row.
                         }
-                            .background(swiftUIColour(theme.chromeGround)
-                                            .opacity(0.92))
+                            // **NO OPAQUE FILL UNDER THE GLASS.** This
+                            // painted `chromeGround` at 0.92 beneath a
+                            // panel whose own `.glassSurface` then sampled
+                            // it, so the ruler was effectively opaque and
+                            // the structure never showed through — the
+                            // glass was doing nothing but costing a pass.
+                            // `GlassSurfaceTests.thePanelIsGlass` could not
+                            // see it: it searches inside `RibbonView` and
+                            // this is in `ShellView`.
+                            //
+                            // The panel carries its own scrim now, inside
+                            // the glass where it belongs.
                             .clipShape(RoundedRectangle(
-                                cornerRadius:
-                                    CGFloat(IconMetrics.gridUnit) / 2))
+                                cornerRadius: Chrome.panelRadius))
                     }
                     // **THE COMMAND CAPSULE** — Fable step 5. It was a
                     // full-width strip across the bottom of the window,
@@ -3564,6 +3630,17 @@ struct ShellView: View {
         // A replay is where lines DISAPPEAR, which is the case the
         // statement log cannot see. See `InteractionTest.liveScript`.
         InteractionTest.liveScript = scene.scene.script
+        // **AND THE GROUND THE SCRIPT STATED REACHES THE CANVAS.** One
+        // place decides it — `SceneState.ground`, written only by `colour
+        // the background in …` — and the viewport reads it here rather than
+        // from a `FigureAppearance` built once at startup.
+        // One resolver for the phrase, `FigureAppearance.groundColour`,
+        // which exists because two of them disagreed about `in light grey`.
+        CanvasWorkspace.Engine.current?.statedGround = scene.scene.ground.map {
+            var a = FigureAppearance()
+            a.background = $0
+            return a.groundColour
+        }
         // **AND THE CRASH COPY, because a replay is a script change too.**
         //
         // `writeRecovery` was wired into `submit` alone, and `undo`, `redo`
@@ -6294,6 +6371,17 @@ struct ShellView: View {
         // refreshed at the top of `submit` it lagged by one statement, so
         // the harness read a script missing the line it had just caused.
         InteractionTest.liveScript = scene.scene.script
+        // **AND THE GROUND THE SCRIPT STATED REACHES THE CANVAS.** One
+        // place decides it — `SceneState.ground`, written only by `colour
+        // the background in …` — and the viewport reads it here rather than
+        // from a `FigureAppearance` built once at startup.
+        // One resolver for the phrase, `FigureAppearance.groundColour`,
+        // which exists because two of them disagreed about `in light grey`.
+        CanvasWorkspace.Engine.current?.statedGround = scene.scene.ground.map {
+            var a = FigureAppearance()
+            a.background = $0
+            return a.groundColour
+        }
         // **AND THE CRASH COPY, after every statement.** `V1_3.md` §3: the
         // script was in the window and nowhere else until somebody pressed
         // ⌘S. See `SessionRecovery` — it writes silently and costs a few
@@ -7053,6 +7141,16 @@ struct CanvasWorkspace: View {
         var ribbon: RibbonMesh?
         /// Biological assembly copies, when the file declares them.
         var instances: InstanceTransforms?
+        /// **THE GROUND THE SCRIPT STATED**, or nil when it never said.
+        ///
+        /// `colour the background in white` writes `SceneState.ground` so
+        /// that "the app and the CLI cannot disagree about a figure's
+        /// ground" — and the viewport read neither. It took
+        /// `figureAppearance`, a `let` built once at startup and never
+        /// updated, so the canvas was white whatever the script said and
+        /// whatever the appearance was. Marc saw the second half of that as
+        /// "the dark mode has a white canvas background".
+        var statedGround: Colour?
         /// The scale a property-coloured figure needs, if the scene has one.
         var legend: Legend?
         var camera: Camera
@@ -7352,11 +7450,24 @@ struct CanvasWorkspace: View {
                 tracedRevision = 0
                 return false
             }
-            var rgb: [SIMD4<Float>] = [SIMD4(0.70, 0.71, 0.74, 1)]
-            for entry in Palette.all.prefix(255) {
-                let c = entry.colour
-                rgb.append(SIMD4(c.r, c.g, c.b, 1))
+    // **THE SAME PALETTE THE RASTER DRAWS WITH, not a second copy.**
+            //
+            // This built `[grey] + Palette.all` and the raster builds
+            // `GPUGeometry.indices()` — `[grey 80%] + Palette.all + the grey
+            // steps + THE RAINBOW BLOCK`. So every ramp colour indexed past the
+            // end of the tracer's shorter table and padded to the default grey:
+            // `show the protein as spheres with shadows` traced a uniformly
+            // GREY figure of a script whose raster is rainbow N→C, losing the
+            // one thing the figure was showing. Marc saw it as "nothing looks
+            // ray-traced".
+            //
+            // `PaletteTexture.indices()` is the layout's one owner, and its own
+            // comment says why: "Two copies of a layout is precisely the drift
+            // this build has spent its time removing."
+            let rgb: [SIMD4<Float>] = PaletteTexture.indices().map {
+                SIMD4($0.r, $0.g, $0.b, 1)
             }
+
             guard (try? t.build(positionRadius: spheres,
                                 colourIndices: indices,
                                 palette: rgb,
@@ -9055,9 +9166,28 @@ struct CanvasWorkspace: View {
                 // theme's viewport ground IS the app's. Once there is a
                 // figure, the viewport shows what will be exported; before
                 // there is one, the chrome colour is all there is to show.
-                let g = structure == nil
-                    ? theme.viewportGround
-                    : Self.figureGround(figureAppearance)
+                // **DARK MODE KEEPS A DARK CANVAS UNTIL THE SCRIPT ASKS
+                // FOR A GROUND.** Marc, 2026-11-28: "the dark mode has a
+                // white canvas background; make it black."
+                //
+                // The rule above — the viewport shows what will be exported
+                // — is right, and the white it was showing is a DEFAULT
+                // nobody asked for: §4 wants a white ground for journals, so
+                // a figure with no `colour the background` line exports
+                // white. Showing that default over a dark app is the
+                // complaint.
+                //
+                // So the default yields to the appearance and a STATED
+                // ground does not: `colour the background in white` is a
+                // decision about the figure and the viewport shows it, in
+                // either appearance. WYSIWYG therefore holds for every
+                // figure that says what its ground is, and the export is
+                // untouched either way — `figureGround` still decides what
+                // leaves the app.
+                let g = engine.statedGround
+                    ?? (structure == nil || theme.appearance == .dark
+                        ? theme.viewportGround
+                        : Self.figureGround(figureAppearance))
                 // FRAME COUNTING, so "the viewport draws" is a measurement
                 // rather than a claim. `--frametest <seconds>` reports how
                 // many frames the display link actually produced and what the

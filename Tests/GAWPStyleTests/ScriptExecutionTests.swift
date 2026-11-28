@@ -160,11 +160,23 @@ struct TracedFigureTests {
                 "the shader still derives colour from the index")
         #expect(!tracer.contains("fract(idx * 0.17)"),
                 "the colour hash is still there")
-        // The palette moved with the trace; it is supplied in one place now.
+        // **THE RASTER'S OWN PALETTE, not a second copy of part of it.**
+        //
+        // This asserted `Palette.all.prefix(255)`, which is what the tracer
+        // built — and the raster builds `PaletteTexture.indices()`:
+        // `[grey 80%] + Palette.all + the grey steps + THE RAINBOW BLOCK`.
+        // So every ramp colour indexed past the end of the tracer's shorter
+        // table and padded to grey, and `show the protein as spheres with
+        // shadows` traced a GREY figure of a script whose raster is rainbow
+        // N→C. Marc reported it as "nothing looks ray-traced".
+        //
+        // The test encoded the shorter table, so it passed throughout.
         let shared = try TracedFigureTests.code(
             "Sources/GAWPRender/TracedFigure.swift")
-        #expect(shared.contains("Palette.all.prefix(255)"),
-                "the tracer is not given the real palette")
+        #expect(shared.contains("PaletteTexture.indices()"),
+                "the tracer is not given the raster's own palette")
+        #expect(!shared.contains("Palette.all.prefix(255)"),
+                "the tracer is building its own shorter palette again")
     }
 
     static func code(_ path: String) throws -> String {
