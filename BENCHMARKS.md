@@ -16363,3 +16363,48 @@ tests, including the corpus templates and the sixteen lines the on-device
 model is shown. Those are training data, so it is a spec change with a
 retraining consequence rather than a tidy-up. `V1_4.md` §3b has the three
 lines and the measurement.
+
+### A saved session's first two lines were dead — 2026-11-28
+
+`save the session` and the crash copy both read `scene.scene.script`, the
+append-only journal of what was applied. A load's opening look is applied
+inside the load's own handling, so the journal records it BEFORE the load,
+and the file GAWP wrote for a one-statement session was
+
+```
+show the protein as cartoon
+colour the protein by rainbow
+load "…/1crn.cif"
+```
+
+Replaying what GAWP itself had written printed `(the line says nothing)`
+twice. The figure survived only because `load` re-applies the defaults —
+§1 held by luck rather than by the script, and R2 broken beside it.
+
+`--printscript` prints both sources side by side and has called the cards
+"the file that would be saved" since it was written. Both writers now read
+`ScriptWorkspace`: §11's header, `# off:` for a disabled line, the frozen
+bindings, and the load first. The crash copy replays as three live lines.
+
+**Three smaller ones came out of the same thread.** `writeRecovery` was
+wired into `submit` alone, so `undo`, `redo` and clicking a card off all
+returned before it and left the crash copy holding the line just taken
+back. A statement typed into an empty window reported `applied` and
+explained nothing, because `explainEmptyResult` opens with `guard let s =
+structure`. And the quiet-failure counter needs an effect to exist before
+it can call its count zero, so a statement that recorded none fell through
+as fine — which is how two dead lines were tallied in the ZERO of "0
+statement(s) changed nothing and said nothing" by the instrument built for
+exactly that case.
+
+**And a default no longer overwrites a statement the author made.** `show
+the protein as spheres` then a load of 1crn rendered a RIBBON — the opening
+look written over the earlier line without a word, so the script said
+spheres and the figure was a cartoon. §1 in the live direction. Suppressed
+at the call site, keyed on verb and subject, so the style default goes and
+the colour default stays: `atoms=327 visible=327 ribbon=0 colours=46`.
+
+**One is left, in `V1_4.md` §6b:** `applied` is still the verdict word for a
+statement that applied to nothing. The note beside it now explains, so
+nobody is misled, but the word is wrong.
+

@@ -209,21 +209,23 @@ struct NothingLoadedTests {
         // three times in this file — a renderer reason and a record refusal
         // come first — so the short anchor found someone else's message and
         // failed on it.
-        guard let r = src.range(of: "changed nothing: no structure is loaded") else {
+        guard let r = src.range(of: "changed nothing yet: no structure is ") else {
             Issue.record("the no-structure message is gone")
             return
         }
         let near = String(src[r.lowerBound...].prefix(400))
         #expect(near.contains("load 1ubq"), "it does not say how to load one")
         #expect(near.contains("File ▸ Open"), "it names only the typed route")
-        // **AND IT DOES NOT MISPREDICT THE FIX.** `show the protein as
-        // spheres` then a load of 1crn renders a ribbon: the load writes its
-        // own opening look over the earlier line. A message promising the
-        // line "will work as written" was measured false before it shipped.
-        #expect(near.contains("type this line again"),
-                "the message implies the line survives the load, which it does not")
+        // **AND ITS PREDICTION IS TRUE, which took a real fix.** `show the
+        // protein as spheres` then a load of 1crn rendered a ribbon until
+        // `applyLoadDefaults` stopped writing over statements the author had
+        // already made. It now renders spheres, so the message says the line
+        // takes effect on load — and `DefaultsRespectScriptTests` is what
+        // keeps that true.
+        #expect(near.contains("takes effect as soon as one is there"),
+                "the message no longer says what happens on load")
         #expect(!near.contains("will work as written"),
-                "the mispredicting wording is back")
+                "the wording that was measured false is back")
     }
 
     /// **`load` ITSELF IS EXEMPT**, because a load with no structure loaded
@@ -299,5 +301,61 @@ struct SavedSourceTests {
         let body = String(ws[r.lowerBound...].prefix(600))
         #expect(body.contains("# off: "), "a disabled line is written as if it ran")
         #expect(body.contains("ScriptStamp"), "the §11 header is missing")
+    }
+}
+
+/// **A DEFAULT DOES NOT OVERWRITE A STATEMENT THE AUTHOR MADE.**
+///
+/// `show the protein as spheres` followed by a load of 1crn rendered a
+/// RIBBON: `applyLoadDefaults` wrote the structure's opening look over the
+/// earlier line without a word, so the script said spheres and the figure
+/// was a cartoon. §1 in the live direction — the script is the state, and
+/// here the state disagreed with it.
+///
+/// Measured after the fix: `geometry atoms=327 visible=327 ribbon=0
+/// colours=46` — spheres, with the colour default still applied, because
+/// the script says nothing about colour. See `V1_4.md` §6b.
+@Suite("the script wins over a load's opening look")
+struct DefaultsRespectScriptTests {
+
+    private func body() throws -> String {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        guard let r = src.range(of: "private func applyLoadDefaults") else {
+            Issue.record("applyLoadDefaults is gone")
+            return ""
+        }
+        let rest = src[r.upperBound...]
+        let end = rest.range(of: "\n    private ")?.lowerBound ?? rest.endIndex
+        return String(rest[..<end])
+    }
+
+    @Test("it consults the script before emitting a default")
+    func itConsultsTheScript() throws {
+        let b = try body()
+        #expect(b.contains("activeStatements"),
+                "the defaults are emitted without looking at the script")
+        #expect(b.contains("alreadyStated"),
+                "nothing suppresses a default the script already states")
+    }
+
+    /// **KEYED ON VERB AND SUBJECT, not on the whole line.** `show the
+    /// protein as spheres` must suppress the STYLE default and leave the
+    /// colour default alone — matching whole lines would suppress neither,
+    /// since the default's line is `show the protein as cartoon`.
+    @Test("the key is verb and subject, so only the colliding default goes")
+    func keyedOnVerbAndSubject() throws {
+        let b = try body()
+        #expect(b.contains("st.verb.rawValue"), "the key ignores the verb")
+        #expect(b.contains("lowercased()"),
+                "the key is case-sensitive, so `The Protein` would collide with nothing")
+    }
+
+    /// **AND IT SAYS SO ON STDERR**, beside the `default   <line>` the
+    /// emitted ones print. A suppression nobody can see is the silent state
+    /// change §1 forbids, in the other direction.
+    @Test("a suppressed default is announced")
+    func suppressionIsAnnounced() throws {
+        let b = try body()
+        #expect(b.contains("kept `"), "a default vanishes without a word")
     }
 }

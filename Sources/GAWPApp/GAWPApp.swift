@@ -4273,10 +4273,48 @@ struct ShellView: View {
     /// read, edit, delete and regenerate from. A default applied behind the
     /// script would be precisely the silent state change §1 forbids.
     private func applyLoadDefaults(for s: Structure) {
+        // **A DEFAULT DOES NOT OVERWRITE A STATEMENT THE AUTHOR MADE.**
+        //
+        // `show the protein as spheres` followed by a load of 1crn rendered
+        // a RIBBON: the opening look was written over the earlier line
+        // without a word, so the script said spheres and the figure was a
+        // cartoon. §1 in the live direction — the script is the state, and
+        // here the state disagreed with it.
+        //
+        // The suppression belongs here rather than in `Defaults.scriptLines`,
+        // which is pure and knows nothing about the session. This is the one
+        // place that has both: the structure's opening look and the script
+        // the author has already written.
+        //
+        // Keyed on verb + subject, which is what a default would collide
+        // with: a `show` of the protein suppresses the style default and
+        // leaves the colour default alone, so loading after `show the
+        // protein as spheres` still gets its rainbow.
+        //
+        // (Not written with a backticked ellipsis — `MaterialVocabularyTests`
+        // parses every backticked verb-initial line in this file and fills
+        // `…` with a NOUN, so a fragment standing for the rest of a
+        // predicate fails it. A comment the grammar checks is a comment that
+        // cannot drift, which is worth the phrasing.)
+        //
+        // Found 2026-11-28 while checking that a refusal's own advice was
+        // true. V1_4 §6b.
+        let alreadyStated = Set(
+            script.activeStatements.compactMap { st -> String? in
+                guard let o = st.object?.text else { return nil }
+                return "\(st.verb.rawValue) \(o.lowercased())"
+            })
         for line in Defaults.scriptLines(
             chainCount: LoadDefaults.polymerChainCount(s),
             isPredicted: LoadDefaults.looksPredicted(s),
             subject: LoadDefaults.polymerSubject(s)) {
+            if let st = try? Canon.parse(line), let o = st.object?.text,
+               alreadyStated.contains("\(st.verb.rawValue) \(o.lowercased())") {
+                let kept = "default   kept `\(line)` out: the script "
+                    + "already says it\n"
+                FileHandle.standardError.write(Data(kept.utf8))
+                continue
+            }
             let echo = CommandLayer.compile(
                 line, known: Set(scene.scene.names.keys))
             guard let card = try? CommandLayer.run(
@@ -5847,24 +5885,29 @@ struct ShellView: View {
            st.object != nil,
            !st.verb.objectIsNotAnAtomSelection,
            st.verb != .load {
-            // **AND THE MESSAGE SAYS WHAT ACTUALLY HAPPENS NEXT.** The
-            // first version ended "load one first and the line will work as
-            // written", which is false and was measured to be false before
-            // it shipped: `show the protein as spheres` followed by a load
-            // of 1crn renders a RIBBON, because `applyLoadDefaults` writes
-            // `show the protein as cartoon` over it without a word. The
-            // script says spheres and the figure is a cartoon — §1 broken in
-            // the live direction, recorded in V1_4 §6 with the run.
+            // **AND THE MESSAGE SAYS WHAT ACTUALLY HAPPENS NEXT**, which
+            // took three goes and one real fix to make true.
             //
-            // A refusal that mispredicts the fix is R2's own failure in the
-            // place it is least excusable, so this one says to type the line
-            // again afterwards.
-            note("`\(st.render())` changed nothing: no structure is loaded, "
-                 + "so there are no atoms for it to act on. It is in the "
-                 + "script, but loading a structure applies that "
-                 + "structure's own opening look over it — so load one "
-                 + "(`load 1ubq`, or File ▸ Open) and type this line again "
-                 + "after it.")
+            // It first ended "load one first and the line will work as
+            // written". Measuring that before shipping it: `show the protein
+            // as spheres` then a load of 1crn rendered a RIBBON, because
+            // `applyLoadDefaults` wrote the opening look over the earlier
+            // line without a word. So the message was changed to say the
+            // line would be overwritten and to type it again.
+            //
+            // Then the overwrite itself was fixed — a default does not
+            // overwrite a statement the author made, see
+            // `applyLoadDefaults` — and the line DOES now take effect on
+            // load: `visible=327 ribbon=0`, spheres, with the colour default
+            // still applied because the script says nothing about colour.
+            //
+            // So it says that. The lesson is in the sequence rather than the
+            // wording: a refusal's advice is a claim about behaviour, and
+            // the only way to know it is true is to run it. V1_4 §6b.
+            note("`\(st.render())` changed nothing yet: no structure is "
+                 + "loaded, so there are no atoms for it to act on. It is "
+                 + "in the script and takes effect as soon as one is there "
+                 + "— `load 1ubq`, or File ▸ Open.")
             return
         }
         guard let s = structure,
