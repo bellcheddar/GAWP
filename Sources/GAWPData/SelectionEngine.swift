@@ -1923,6 +1923,66 @@ public struct SelectionEngine {
                     + "draws it and `hide \(lower)` takes it off.")
         }
 
+        // **THE SEQUENCE PANEL IS PART OF THE WINDOW, NOT THE FIGURE.**
+        //
+        // `show the sequence` is an ACTION the command bar performs — it
+        // opens the panel and writes no statement, because fable's rule 3
+        // keeps chrome out of a figure's provenance. A `.gawp` FILE
+        // therefore cannot open one, and a file containing that line
+        // reached here as a name and answered "nothing in this structure is
+        // called 'the sequence'", which is true and explains nothing.
+        //
+        // The message says which of the two it is, so somebody who typed
+        // the line into a script learns the rule rather than the symptom.
+        if ["the sequence", "sequence", "the sequences"].contains(lower) {
+            throw SelectionError.notAnAtomSelection(
+                text,
+                because: "it is the chain read out as letters, in a panel "
+                    + "beside the figure. Typing `show the sequence` opens "
+                    + "it; a SCRIPT cannot, because a panel is part of the "
+                    + "window rather than part of the figure and an "
+                    + "exported figure is the same either way.")
+        }
+
+        // **SYMMETRY, THE UNIT CELL AND THE ASSEMBLY ARE IN THE FILE.**
+        //
+        // The last three of fable's 323 that are not decisions, and the
+        // refusal was the uninformative kind: *"nothing in this structure
+        // is called 'the unit cell'"* — false of any crystal structure, and
+        // false in the same way the metal, the cofactor and the heme were.
+        // 1ATP carries its assembly (a 2-mer with one generator) and its
+        // symmetry operations, and `Structure` has read both since Phase 1.
+        //
+        // What is missing is the ability to BUILD the copies, which is the
+        // `SYMMETRY_MAPS.md` work. Saying that is the difference between a
+        // missing feature and a wrong answer about the data — R2's own
+        // distinction — and the message names what the file holds so a
+        // reader knows the information is there to be used.
+        if ["symmetry mates", "the symmetry mates", "symmetry",
+            "the unit cell", "unit cell", "the biological assembly",
+            "biological assembly", "the assembly", "symmetry copies"]
+            .contains(lower) {
+            let assemblies = s.assemblies.count
+            let ops = s.operations.count
+            var has: [String] = []
+            if assemblies > 0 {
+                has.append("\(assemblies) assembl\(assemblies == 1 ? "y" : "ies")")
+            }
+            if ops > 0 { has.append("\(ops) symmetry operation(s)") }
+            // `couldNotResolveHere`, passed through verbatim.
+            // `unsupportedEntity` quotes its argument as a noun's NAME and
+            // appends "needs data GAWP has not computed yet" — which made
+            // this read as a whole sentence in quotation marks with a
+            // second reason bolted onto the end. The same mistake as the
+            // apo pocket's first message, eight hours apart.
+            throw SelectionError.couldNotResolveHere(
+                "GAWP reads this file's symmetry"
+                + (has.isEmpty ? "" : " — \(has.joined(separator: ", "))")
+                + " — and does not BUILD the copies yet, so there are no "
+                + "atoms for `\(text)` to select. The file has them; GAWP "
+                + "cannot make them. (`SYMMETRY_MAPS.md` is that work.)")
+        }
+
         // **A LABEL IS A DECORATION, NOT ATOMS.**
         //
         // `select the labels` and `colour the labels red` land here, and

@@ -288,3 +288,64 @@ struct FlatFilterMessageTests {
                 "\(near.count) atoms near \(asps.count) aspartate atoms")
     }
 }
+
+/// **THE LAST OF THE FALSE REFUSALS.**
+///
+/// *"Nothing in this structure is called 'the unit cell'"* is false of any
+/// crystal structure, in exactly the way the metal, the cofactor, the heme
+/// and `D184` were false — and 1ATP carries its assembly and its symmetry
+/// operations, which `Structure` has read since Phase 1. What is missing is
+/// the ability to BUILD the copies, which is the `SYMMETRY_MAPS.md` work.
+///
+/// R2's own distinction: a missing feature said out loud is not a wrong
+/// answer about the data.
+@Suite("symmetry is in the file and GAWP says what it cannot do")
+struct SymmetryMessageTests {
+
+    private func refusal(_ phrase: String) throws -> String {
+        let s = try VagueTermTests.structure("1atp")
+        do {
+            let n = try SelectionEngine(structure: s)
+                .resolve(Canon.parse("select \(phrase)").object!).count
+            return "resolved to \(n) atoms"
+        } catch let e as SelectionError {
+            return e.description
+        }
+    }
+
+    @Test("it says GAWP cannot build them, not that the file lacks them")
+    func itNamesWhatIsMissing() throws {
+        for phrase in ["the unit cell", "symmetry mates",
+                       "the biological assembly"] {
+            let said = try refusal(phrase)
+            #expect(said.contains("The file has them"),
+                    "`\(phrase)`: \(said)")
+            #expect(!said.contains("nothing in this structure is called"),
+                    "`\(phrase)` still denies the data exists: \(said)")
+            // And it names what this file actually carries.
+            #expect(said.contains("assembl"), "`\(phrase)`: \(said)")
+        }
+    }
+
+    /// **AND IT IS NOT WRAPPED IN A SECOND REASON.** The first version
+    /// threw `unsupportedEntity`, which quotes its argument as a noun's
+    /// name and appends "needs data GAWP has not computed yet" — the same
+    /// mistake the apo pocket's first message made, eight hours earlier.
+    @Test("the refusal is one sentence, not a quoted one inside another")
+    func oneReasonNotTwo() throws {
+        let said = try refusal("the unit cell")
+        #expect(!said.contains("needs data GAWP has not computed"),
+                "two reasons: \(said)")
+    }
+
+    /// **AND THE SEQUENCE PANEL SAYS WHICH OF THE TWO IT IS.** Typing it
+    /// opens the panel; a script cannot, because chrome is not part of the
+    /// figure — and a file that names it now learns the rule rather than
+    /// the symptom.
+    @Test("a script that names the sequence panel is told why")
+    func theSequencePanelInAScript() throws {
+        let said = try refusal("the sequence")
+        #expect(said.contains("part of the window"), said.isEmpty ? "" : "\(said)")
+        #expect(!said.contains("nothing in this structure is called"), "\(said)")
+    }
+}
