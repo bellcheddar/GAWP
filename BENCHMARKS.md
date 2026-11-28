@@ -16323,3 +16323,42 @@ pinned to "8 states, 607 transitions", so every vocabulary addition failed it
 at the END of a twenty-minute run. It asserts the states exactly and the
 transitions as a floor now; the byte-for-byte comparison beside it still pins
 the committed export.
+
+### 2026-11-28 — "complete the list" (v1.4, the second pass)
+
+Marc, at half past two: *"I'm not asleep yet, I want you to complete the
+list while I'm asleep."* §3's four decisions and §3b's four findings taken as
+instructions. `V1_4.md` §5 is the record; this is what the numbers did.
+
+| | 1.42, as published | 1.42, re-measured | first pass | second pass |
+|---|---:|---:|---:|---:|
+| understood | 64.7% | 67.2% | 78.6% | **80.5%** |
+| dead | 15.8% | 13.3% | 3.1% | **1.5%** |
+| of those, SILENT | not measured | 0 | 0 | **0** |
+| tests | 2,073 | 2,073 | 2,107 | **2,170** |
+| automaton transitions | 607 | 607 | 649 | **669** |
+
+**Five sentences of fable's 323 are still dead, and three of them are
+decisions**: `select D184` and `select the nucleotide` each name two things
+and GAWP refuses to choose, naming both readings. The remaining two are the
+symmetry trio — `SYMMETRY_MAPS.md` work, a real feature rather than a
+language gap.
+
+**What the second pass found that nobody was looking for:**
+
+| | |
+|---|---|
+| `−65.49 Å` printed for an ANGLE | two formatters, one wrong about every angle since it was written, unreachable until φ got a sentence |
+| the same text parsed two ways | `within 2.8 Å of atoms of element MN` gave a different tree when re-read, so a saved script resolved differently from the session that wrote it |
+| `show a surface` → `show a as surface` | a sentence about a thing called "a", which parses and selects nothing |
+| the `--script` harness refusing lines it had applied | `undo`, `redo` and `pan left` are resolved before the parser, and the harness diagnoses by compiling |
+| the app refusing to mutate an ensemble | it guards on the resolved residue COUNT, and ten models of residue 45 are ten residues |
+| `--screenshot` does not run a `--script` | found while trying to photograph a panel; the store shot uses `--storeshot`, which does |
+
+**And one change measured and NOT made.** Removing the three lines in
+`Renderer.noun` that re-emit a definite article — so `the water` canonicalises
+to `water`, which is GRAMMAR §5's own spelling — moves 22 assertions in 13
+tests, including the corpus templates and the sixteen lines the on-device
+model is shown. Those are training data, so it is a spec change with a
+retraining consequence rather than a tidy-up. `V1_4.md` §3b has the three
+lines and the measurement.
