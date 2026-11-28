@@ -375,18 +375,6 @@ public struct SelectionEngine {
                     + "`show the ramachandran` turns it on; clicking a point "
                     + "writes the `select` line for that residue.")
 
-        case .sequence:
-            // **A PANEL IS NOT A SET OF ATOMS**, and the sequence panel is
-            // the same ruling as the ramachandran above: `show the
-            // sequence` turns it on, and the residues IN it are selected by
-            // clicking one, which writes its own line.
-            throw SelectionError.notAnAtomSelection(
-                "the sequence",
-                because: "it is the chain read out as letters, drawn in a "
-                    + "panel beside the figure. `show the sequence` opens "
-                    + "it; clicking a residue there writes the `select` "
-                    + "line for it.")
-
         case .view:
             // **THE CAMERA IS NOT A SET OF ATOMS**, and the two nouns added
             // with it get the same ruling as `the map` and `the

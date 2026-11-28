@@ -168,11 +168,6 @@ extension UnappliedStatements {
                let t = st.object?.text,
                SceneState.namesTheLabels(t)
                 || SceneState.namesAStyle(t) != nil { continue }
-            // `show the sequence` / `hide the sequence` open and close a
-            // panel; there are no atoms to resolve, and the engine says so
-            // in as many words.
-            if let t = st.object?.text.lowercased(),
-               t == "the sequence" || t == "sequence" { continue }
             // `select nothing` / `deselect`: the scene clears the selection,
             // which is the whole effect. Nothing to resolve.
             if st.verb == .select,

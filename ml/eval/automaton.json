@@ -632,18 +632,6 @@
           "to" : "afterEntity"
         },
         {
-          "symbol" : "the sequence",
-          "to" : "afterEntity"
-        },
-        {
-          "symbol" : "sequence",
-          "to" : "afterEntity"
-        },
-        {
-          "symbol" : "the sequences",
-          "to" : "afterEntity"
-        },
-        {
           "symbol" : "the ramachandran",
           "to" : "afterEntity"
         },
@@ -1371,18 +1359,6 @@
         },
         {
           "symbol" : "maps",
-          "to" : "afterEntity"
-        },
-        {
-          "symbol" : "the sequence",
-          "to" : "afterEntity"
-        },
-        {
-          "symbol" : "sequence",
-          "to" : "afterEntity"
-        },
-        {
-          "symbol" : "the sequences",
           "to" : "afterEntity"
         },
         {
@@ -2868,9 +2844,6 @@
       "difference map",
       "map",
       "maps",
-      "the sequence",
-      "sequence",
-      "the sequences",
       "the ramachandran",
       "ramachandran",
       "the ramachandran plot",

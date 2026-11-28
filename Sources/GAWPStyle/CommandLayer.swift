@@ -102,19 +102,6 @@ public struct SceneState: Sendable {
     /// overlay toggled by a click with no line behind it would be state the
     /// script cannot reproduce, and the figure would not regenerate.
     public private(set) var ramachandranShown = false
-    /// `show the sequence` / `hide the sequence`, and here for the reason
-    /// above: a panel turned on by a click with no line behind it is state
-    /// the script cannot reproduce.
-    ///
-    /// **OPTIONAL, because "said nothing" and "said hide" are different.**
-    /// The panel is open by default and the menu toggle still works, so a
-    /// script that mentions it decides and a script that does not leaves
-    /// the chrome alone. The first version was a plain `Bool` and the app
-    /// read `sequenceShown || showSequence` — with the toggle defaulting to
-    /// true, `hide the sequence` could never hide anything. Measured by
-    /// screenshotting it: 0.04% of pixels differed, which is the script
-    /// panel gaining a line and nothing else.
-    public private(set) var sequenceShown: Bool?
     public private(set) var mapSigma: Float = 1.5
     /// B-factor sharpening in Å², from `sharpen the map by −50 Å²`.
     ///
@@ -555,10 +542,6 @@ public struct SceneState: Sendable {
             if key.lowercased().contains("ramachandran") {
                 ramachandranShown = true
             }
-            if key.lowercased() == "the sequence"
-                || key.lowercased() == "sequence" {
-                sequenceShown = true
-            }
             if key.lowercased().contains("map") {
                 mapShown = true
                 if let m = s.modifiers.first(where: { $0.kind == .atSigma }) {
@@ -620,11 +603,6 @@ public struct SceneState: Sendable {
             // nothing and leave the plot on screen.
             if key.lowercased().contains("ramachandran") {
                 ramachandranShown = false
-            }
-            if key.lowercased() == "the sequence"
-                || key.lowercased() == "sequence" {
-                sequenceShown = false
-                return SceneEffect(verb: s.verb, line: line)
             }
             // **`hide the labels` TAKES THE LABELS OFF**, for exactly the
             // reason above and found the same way: a label is a decoration
@@ -1432,6 +1410,12 @@ extension CommandLayer {
         /// The direction word, for `relativePan` to resolve against a
         /// camera the library cannot see.
         case pan(String)
+        /// `show the sequence` / `hide the sequence`. CHROME, so it writes
+        /// no statement — fable's rule 3, enforced by `ChromeToggleTests`:
+        /// the exported figure does not differ, and a chrome line in a
+        /// published figure's provenance is a claim about the science that
+        /// is not one.
+        case sequence(Bool)
     }
 
     /// What the command bar does with a line before the parser sees it, or
@@ -1442,6 +1426,10 @@ extension CommandLayer {
             return .undo
         }
         if ["redo", "redo that"].contains(word) { return .redo }
+        if ["show the sequence", "show sequence",
+            "open the sequence"].contains(word) { return .sequence(true) }
+        if ["hide the sequence", "hide sequence",
+            "close the sequence"].contains(word) { return .sequence(false) }
         let parts = word.split(separator: " ").map(String.init)
         guard parts.count == 2, panVerbs.contains(parts[0]),
               panDirections.contains(parts[1]) else { return nil }

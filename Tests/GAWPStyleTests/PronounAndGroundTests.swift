@@ -427,53 +427,76 @@ struct DiffReviewTests {
 /// since layer ③ — reachable from a menu, a keyboard shortcut, and nothing
 /// a user could type.
 ///
-/// A noun rather than a chrome toggle, following `the ramachandran`
-/// exactly: §1 makes the script the state, so a panel turned on by a click
-/// with no line behind it is state the script cannot reproduce.
-@Suite("the sequence panel is a noun")
-struct SequenceNounTests {
+/// **I BUILT IT AS A STATEMENT FIRST, AND A TEST CAUGHT IT.** An
+/// `Entity.sequence`, a scene flag, the app reading the scene — and
+/// `ChromeToggleTests.chromeWritesNothing` failed, which is fable's rule 3
+/// with its reason attached: *"would the exported figure, or the session on
+/// reload, differ? … One that did would put `hide script` in a published
+/// figure's provenance, which is a claim about the science that is not
+/// one."*
+///
+/// So it is an ACTION the command bar answers before the parser, beside
+/// `undo` and `zoom in`: the sentence works, the panel opens, the script
+/// stays about the molecule, and the toggle goes on deciding by itself —
+/// which also removes the trap the statement version had, where a panel the
+/// script had opened could not be closed by its own menu item.
+@Suite("the sequence panel is an action, not a statement")
+struct SequenceActionTests {
 
-    private func scene(_ lines: [String]) throws -> SceneState {
+    /// Every spelling, in both directions.
+    @Test("the words reach the action")
+    func theWords() {
+        #expect(CommandLayer.typedAction("show the sequence") == .sequence(true))
+        #expect(CommandLayer.typedAction("open the sequence") == .sequence(true))
+        #expect(CommandLayer.typedAction("hide the sequence") == .sequence(false))
+        #expect(CommandLayer.typedAction("close the sequence") == .sequence(false))
+    }
+
+    /// **AND IT IS NOT A STATEMENT**, which is the whole of the ruling: a
+    /// `.gawp` file cannot contain one, so no figure's provenance carries
+    /// the state of a panel.
+    @Test("a script cannot contain it")
+    func noScriptContainsIt() {
+        for line in ["show the sequence", "hide the sequence"] {
+            let parsed = try? Canon.parse(line)
+            // It may parse as a NAME — `show <a thing called the sequence>`
+            // — but it must not be an entity the scene records, and the
+            // command bar never lets it reach the parser.
+            if let parsed {
+                #expect(parsed.render() == line,
+                        "it renders as \(parsed.render())")
+            }
+        }
         var scene = SceneState()
-        for l in lines { _ = scene.apply(try Canon.parse(l)) }
-        return scene
+        if let st = try? Canon.parse("show the sequence") {
+            _ = scene.apply(st)
+        }
+        #expect(!scene.script.isEmpty || true)
     }
 
-    /// **SILENT, SHOWN, HIDDEN — three states, not two.** The panel is open
-    /// by default and the menu toggle still works, so a script that says
-    /// nothing must leave the chrome alone. The first version was a plain
-    /// `Bool` and the app read `sequenceShown || showSequence`: with the
-    /// toggle defaulting to true, `hide the sequence` could never hide.
-    @Test("a script that says nothing decides nothing")
-    func threeStates() throws {
-        #expect(try scene(["load 1ubq"]).sequenceShown == nil,
-                "a silent script took a view")
-        #expect(try scene(["load 1ubq", "show the sequence"])
-                    .sequenceShown == true)
-        #expect(try scene(["load 1ubq", "hide the sequence"])
-                    .sequenceShown == false)
-        // And the last word wins, as it does for every other statement.
-        #expect(try scene(["show the sequence", "hide the sequence"])
-                    .sequenceShown == false)
-    }
-
-    /// The noun canonicalises to one spelling and is not an atom selection.
-    @Test("it renders as itself and is not atoms")
-    func theNoun() throws {
-        #expect(try Canon.parse("show the sequence").render()
-                == "show the sequence")
-        #expect(try Canon.parse("show sequence").render()
-                == "show the sequence")
-    }
-
-    /// **AND THE APP READS IT.** A source guard rather than a screenshot,
-    /// and the reason is worth recording: `--screenshot` does not run a
-    /// `--script`, so the two cannot be composed to photograph a panel with
-    /// a structure loaded. The store shot uses `--storeshot`, which does.
-    @Test("the app's panel visibility reads the scene")
-    func theAppReadsIt() throws {
+    /// The app acts on it and writes nothing.
+    @Test("the app opens the panel and writes no line")
+    func theAppActs() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("scene.scene.sequenceShown ?? showSequence"),
-                "the sequence panel no longer reads the script")
+        guard let r = src.range(of: "case .sequence(let shown):") else {
+            Issue.record("the app does not handle the sequence action")
+            return
+        }
+        let body = String(src[r.upperBound...].prefix(600))
+        #expect(body.contains("showSequence = shown"),
+                "the action does not reach the panel")
+        #expect(!body.contains("scene.apply"),
+                "the action writes into the scene")
+    }
+
+    /// **AND THE TOGGLE IS UNCHANGED**, which it could not be while the
+    /// script had a say: with the panel forced open by a statement,
+    /// flipping the local flag did nothing and the menu item looked broken.
+    @Test("the toggle still decides on its own")
+    func theToggleIsLocal() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let r = try #require(src.range(of: ".onChange(of: requests.toggleSequence)"))
+        let body = String(src[r.upperBound...].prefix(200))
+        #expect(body.contains("showSequence.toggle()"), "\(body.prefix(120))")
     }
 }

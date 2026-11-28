@@ -3126,23 +3126,7 @@ struct ShellView: View {
     /// site reads these rather than the raw toggles, so Focus mode cannot
     /// be half-applied by a view that forgot about it.
     private var scriptVisible: Bool { showScript && !focusMode }
-    /// **AND THE SCRIPT HAS A SAY, 2026-11-28.**
-    ///
-    /// `show the sequence` and `hide the sequence` were dead ends: the
-    /// panel has existed since layer ③, reachable from a menu, a keyboard
-    /// shortcut and nothing a user could type. `SceneState.sequenceShown`
-    /// records the statement, and this is where the statement reaches the
-    /// panel.
-    ///
-    /// **THE SCRIPT WINS WHEN IT HAS SPOKEN.** The panel is open by default
-    /// and the toggle still works, so the rule is: a script that says
-    /// nothing leaves the chrome alone, and a script that says something
-    /// decides — otherwise replaying a figure would depend on which panels
-    /// happened to be open, which is the thing §1 exists to prevent.
-    private var sequenceVisible: Bool {
-        guard !focusMode else { return false }
-        return scene.scene.sequenceShown ?? showSequence
-    }
+    private var sequenceVisible: Bool { showSequence && !focusMode }
     /// The context bar is chrome too, and in the top half, which is the
     /// half Fable's rule protects most.
     private var contextBarVisible: Bool { !focusMode }
@@ -4758,6 +4742,28 @@ struct ShellView: View {
         switch CommandLayer.typedAction(word) {
         case .undo: undoLastStatement(); return
         case .redo: redoLastStatement(); return
+        // **THE SEQUENCE PANEL IS CHROME, AND CHROME WRITES NO SENTENCE.**
+        //
+        // Fable's rule 3, which `ChromeToggleTests` enforces: *would the
+        // exported figure, or the session on reload, differ?* It would not,
+        // and the test's own comment says what writing one would cost —
+        // "that would put `hide script` in a published figure's provenance,
+        // which is a claim about the science that is not one."
+        //
+        // I built it as a STATEMENT first, with an `Entity.sequence` and a
+        // scene flag, and that test is what caught it. So it is an action
+        // the command bar answers before the parser, beside `undo` and
+        // `zoom in`: the sentence works, the panel opens, the script stays
+        // about the molecule, and the toggle keeps deciding on its own.
+        case .sequence(let shown):
+            if focusMode, shown { leaveFocusMode() }
+            showSequence = shown
+            note(shown
+                 ? "The sequence panel is open. It is part of the window "
+                     + "rather than part of the figure, so no line is "
+                     + "written and an exported figure is the same either way."
+                 : "The sequence panel is closed.")
+            return
         case .pan, .none: break
         }
         // **`pan left` BECOMES THE ABSOLUTE SENTENCE A DRAG WRITES.**
