@@ -1,87 +1,73 @@
-GAWP 1.41 (41) — recent changes
+GAWP 1.42 (42) — recent changes
 
-Five things GAWP could not do, and three that were wrong.
+A new first screen, and a scale bar that was lying.
 
-CLICK A RESIDUE AND SEE IT
+THE THREE DOORS
 
-Click any residue, on a cartoon or a surface, and its atoms appear. Click
-it again and they go. Command-click to open several at once. Clicking a
-surface used to do nothing at all: the surface told the picker "something
-is drawn here, but it is not an atom", and nothing resolved it to the
-residue underneath. It does now.
+Opening GAWP used to give you four lines of grey text: "Drop a structure
+here", "or press ⌘O", a list of file extensions, and a note that some
+structures are built in. Every word true, and not one of them a way in.
 
-COUNT
+Now there are three, side by side, because there are three places a
+structure actually comes from. The Protein Data Bank, by accession.
+AlphaFold DB, by UniProt accession, with the pLDDT key beside the field
+so you know which parts to believe. And a file on this Mac.
 
-"how many waters are near the ligand". The answer comes in the unit your
-noun asked about, which is the point: a water is one oxygen in most files
-and three in a neutron structure, so answering in atoms would be
-arithmetically correct and useless. Waters count as waters, chains as
-chains, "the protein" in residues. An NMR ensemble counts per model and
-says so, instead of multiplying everything by ten.
+Each door writes sentences rather than calling a loader. Type 1ubq and
+your script gains "load 1ubq", "show the protein as cartoon", "colour
+the protein by rainbow". The promise on the screen is kept by lines
+you can read, undo and save. Nothing on that screen is typed that could
+be read: the examples come from the structures inside the app, the pLDDT
+key from the ramp the viewer draws with, the file types from the reader.
 
-SAVE AND REOPEN A SESSION
+There are four sentences at the foot that run on the built-in 1ATP, and
+a dark/light switch at the top of the window. Dark is now the default.
 
-Command-S. Closing GAWP used to lose the figure, because Command-S was
-bound to Export and nothing wrote your script anywhere.
+CLICKING A RESIDUE
 
-There is nothing to save beyond the script, and that is not a shortcut:
-every visible change writes a sentence, so the sentences ARE the session.
-A saved session is an ordinary .gawp file, so reopening one is opening a
-script, and a colleague can read it in a text editor.
+Click any residue, on a cartoon or a surface, and its atoms appear.
+Click again and they go. Command-click for several. A click on a surface
+used to do nothing at all.
 
-COORDINATES OUT
+THE SCALE BAR WAS WRONG IN EVERY SCREENSHOT
 
-"export the ligand as pdb", or as cif. Pull a ligand and its pocket out
-and send it to a chemist, which you do fifty times a week and could not
-do at all. A PDB file is fixed-width and from 1976: five columns for the
-serial, four for the residue number, one for the chain. Other tools
-handle an overflow by wrapping the number or renaming the chain, and the
-file that comes out is readable and wrong. GAWP refuses, names what will
-not fit and points at cif. Your residue numbering is untouched, because a
-chemist told "Lys72" has to find Lys72.
+Not in the app, and not in anything you exported: in the pictures of
+GAWP itself. The bar was three times too long, so it said ubiquitin was
+11 Å across when it is about 30.
 
-UNDO, REDO AND HELP
+Two causes, and both were the same mistake made twice: two places
+deciding one fact. The screenshot renders the molecule with a camera of
+its own and then drew the bar from a different camera; and it scales the
+picture to fit the window, which the bar did not know about.
 
-Command-Z. There is nothing to invert: your script is the state, so undo
-drops the last line and replays the rest. A "load" is not undone, and
-GAWP says why rather than greying out a menu item. Type "help" for what
-you can say, or "help colour" for the sentences a word appears in: it is
-generated from the sentences GAWP accepts, so it cannot teach you one
-that does not work.
+It is checked now by arithmetic rather than by eye. The molecule is
+framed to fit the window, so at the scale the bar claims the molecule
+has to come out about the size of the window it visibly fits inside. The
+old bar made it twice as tall as the window.
 
-MUTATE A RESIDUE
+A wrong scale bar is worse than no scale bar. A reader measures off it.
 
-"mutate residue 45 of chain A to alanine". The one sentence that changes
-coordinates, allowed because the sentence is in your script and the
-result is deterministic: undo it and the residue comes back.
+HIDING SOMETHING NO LONGER MOVES THE PICTURE
 
-Every bond length, angle and chi angle was MEASURED from the 66,847
-residues in the 118 structures committed to GAWP's repository, not
-recalled, and the test suite measures them again on every run. They land
-where a crystallographer would put them: CA-CB at 1.522 A against Engh
-and Huber's 1.521, chi-1 at -65 degrees for almost every residue, with
-valine and serine the two that differ. If the new sidechain would clash,
-GAWP rotates to find room and tells you whether you are looking at the
-common rotamer or one it was forced into.
+Hide a chain and the view used to zoom quietly onto whatever was left.
+Fitting the molecule to the window belongs to opening one, not to every
+sentence you type. Open a second structure and it still reframes, which
+is when you want it.
 
-It is not a modelling program: no minimisation, no backbone change, no
-repacking of the neighbours. That sentence travels with the figure.
-Proline is refused by name, and so is an NMR ensemble, where mutating one
-model of ten is not a model of anything.
+MORE OF WHAT YOU CAN SAY
 
-AND THREE THAT WERE WRONG
+"colour by chain" coloured nothing at all. It parsed, it was accepted,
+and the figure did not change. Eight sentences had that shape, the
+worst kind of failure this program can have. They colour everything now,
+which is what "colour red" has always done.
 
-The sequence ruler now follows the figure's colours. Colour the protein
-by B-factor and the ruler changes with it, which it did not.
+"Asp184" works: the way every paper writes a residue. It keeps the ASP,
+so if residue 184 is not an aspartate GAWP tells you nothing matched
+rather than handing you the wrong one.
 
-The ruler panel and the script margin are glass again, so the structure
-shows through them.
+And the command-line tool now says "nothing matched" in words where it
+used to print a zero and stop. The app has explained that for a week;
+the two had drifted apart.
 
-Four camera sentences (turn, pan, zoom and save the view) were telling
-you they had done nothing while doing exactly what you asked. Five false
-reports in the one place you read. Also: "zoom in" now means a fifth
-closer, and writes the absolute distance into your script so the figure
-still reproduces.
-
-Coverage of 323 plausible sentences: 64.7% understood, with the band that
-parses and silently does nothing at 15.8%. 2,065 tests.
+2,073 tests. Coverage of 323 plausible sentences: 67.2% understood, with
+the band that parses and silently does nothing down to 13.3%.
