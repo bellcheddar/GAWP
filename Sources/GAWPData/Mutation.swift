@@ -107,6 +107,66 @@ public enum Mutation {
     /// Mutate one residue, returning the new structure and what was done.
     ///
     /// `r` is an index into `residues`.
+    /// **EVERY MODEL OF AN ENSEMBLE, 2026-11-28.**
+    ///
+    /// `V1_3.md` §3 left this as Marc's: *"Mutating all ten is the other
+    /// defensible answer, and it is a decision rather than a repair: each
+    /// model would be rebuilt at its own backbone and the report would be
+    /// ten reports. Marc's, if he wants it."* He wants it — "complete the
+    /// list" — so a sentence naming residue 45 of a ten-model ensemble
+    /// mutates residue 45 in all ten.
+    ///
+    /// **THE HARD PART WAS ALREADY DONE.** The clash test has been
+    /// model-aware since the refusal was written — it skips atoms of other
+    /// models, because a clash against another model's atoms measures the
+    /// ensemble's spread rather than a steric problem. That is exactly what
+    /// made the single-model mutation of an ensemble report 51 clashes, and
+    /// it is why mutating all ten reports each model's own.
+    ///
+    /// Each model is rebuilt at ITS OWN backbone, which is the whole reason
+    /// this is not one mutation copied ten times: the ten conformations
+    /// differ, and a sidechain built on model 1's backbone and pasted into
+    /// model 7 sits where no conformer of that residue is.
+    ///
+    /// The peers are found by (chain, author number, insertion code) rather
+    /// than by index arithmetic: an ensemble's residues are one per model,
+    /// and assuming a stride would break on the first file that orders them
+    /// differently.
+    public static func mutateEveryModel(_ s: Structure, residue r: Int,
+                                        to target: String) throws
+        -> (structure: Structure, reports: [Report]) {
+        guard r >= 0, r < s.residueCount else {
+            throw Refusal(reason: "there is no residue \(r) in \(s.id).")
+        }
+        let want = s.residues[r]
+        let chain = s.chains[want.chainIndex].authAsymID
+        let peers = (0..<s.residueCount).filter { i in
+            let res = s.residues[i]
+            return s.chains[res.chainIndex].authAsymID == chain
+                && res.authSeqID == want.authSeqID
+                && res.insCode == want.insCode
+                && !res.atoms.isEmpty
+        }
+        guard !peers.isEmpty else {
+            throw Refusal(reason:
+                "residue \(want.authSeqID ?? -1) of chain \(chain) has no "
+                + "observed atoms in \(s.id).")
+        }
+        var current = s
+        var reports: [Report] = []
+        for peer in peers {
+            // **THE INDEX SURVIVES THE REBUILD**, which is what lets this
+            // feed forward: the rebuild walks every residue and appends one
+            // per residue, so residue indices are stable even though atom
+            // indices are not.
+            let (next, report) = try core(current, residue: peer,
+                                          to: target)
+            current = next
+            reports.append(report)
+        }
+        return (current, reports)
+    }
+
     public static func mutate(_ s: Structure, residue r: Int,
                               to target: String) throws
         -> (structure: Structure, report: Report) {
@@ -150,7 +210,25 @@ public enum Mutation {
                 + "mutation in one of them would leave "
                 + "\(s.modelNumbers.count - 1) copies of the original "
                 + "residue overlaid on it, which is not a model of anything. "
-                + "GAWP will not guess whether you meant all of them.")
+                + "Use `mutateEveryModel` to change all "
+                + "\(s.modelNumbers.count).")
+        }
+        return try core(s, residue: r, to: target)
+    }
+
+    /// The mutation itself, for ONE residue, with no view about ensembles.
+    ///
+    /// Split out on 2026-11-28 so `mutateEveryModel` can call it per model.
+    /// The checks above it — the residue exists, the target is an amino
+    /// acid, proline is refused — are about the SENTENCE and belong to the
+    /// caller; this is about the atoms.
+    private static func core(_ s: Structure, residue r: Int,
+                             to target: String) throws
+        -> (structure: Structure, report: Report) {
+        guard let code = AminoAcidGeometry.code(for: target) else {
+            throw Refusal(reason:
+                "`\(target)` is not an amino acid I know. Name one of the "
+                + "twenty, as a three-letter code or in full.")
         }
         let old = s.residues[r]
         guard let rows = AminoAcidGeometry.build[code] else {

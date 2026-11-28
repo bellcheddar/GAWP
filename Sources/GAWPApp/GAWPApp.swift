@@ -3417,18 +3417,53 @@ struct ShellView: View {
             for a in sel.atomIndices {
                 residues.insert(Int(current.atoms.residueIndex[a]))
             }
-            guard residues.count == 1, let r = residues.first else {
+            // **TEN MODELS OF ONE RESIDUE ARE ONE RESIDUE, 2026-11-28.**
+            //
+            // An ensemble's residues are one per model, so `residue 45 of
+            // chain A` resolves to ten of them and this guard refused with
+            // "names 10 residues, and a mutation is one residue" — a true
+            // sentence about the wrong thing, and the reason the ensemble
+            // case never reached `Mutation`'s own refusal in the app at all.
+            //
+            // Grouped by what a reader calls a residue — chain, author
+            // number, insertion code — so ten models of residue 45 are one
+            // group and residues 45 AND 46 are two.
+            let named = Set(residues.map { i -> String in
+                let res = current.residues[i]
+                let chain = current.chains[res.chainIndex].authAsymID
+                return "\(chain)/\(res.authSeqID ?? -1)\(res.insCode ?? "")"
+            })
+            guard named.count == 1, let r = residues.sorted().first else {
                 problem("`\(st.render())` NOT APPLIED — "
-                        + "`\(object.text)` names \(residues.count) residues, "
+                        + "`\(object.text)` names \(named.count) residues, "
                         + "and a mutation is one residue. Write one line "
                         + "each.")
                 continue
             }
             do {
-                let (out, report) = try Mutation.mutate(current, residue: r,
-                                                        to: target)
+                // Marc's ruling of 2026-11-28: all of them. Each model is
+                // rebuilt at its own backbone — see `mutateEveryModel`.
+                let (out, reports) = try Mutation.mutateEveryModel(
+                    current, residue: r, to: target)
                 current = out
-                note(report.summary)
+                guard let report = reports.first else { continue }
+                if reports.count > 1 {
+                    let rotated = reports.filter(\.rotated).count
+                    let clashing = reports.filter { !$0.clashes.isEmpty }.count
+                    var said = "\(report.from)\(report.residue) → "
+                        + "\(report.to) in each of \(reports.count) models"
+                    if rotated > 0 {
+                        said += " · \(rotated) rotated off the commonest "
+                            + "rotamer to avoid a clash"
+                    }
+                    said += clashing == 0
+                        ? " · no clashes in any model"
+                        : " · clashes remain in \(clashing) of "
+                            + "\(reports.count)"
+                    note(said)
+                } else {
+                    note(report.summary)
+                }
                 lastMutation = report
             } catch let e as Mutation.Refusal {
                 problem("`\(st.render())` NOT APPLIED — \(e.reason)")

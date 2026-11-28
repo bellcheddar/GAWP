@@ -980,9 +980,29 @@ do {
             exit(1)
         }
         do {
-            let (out, report) = try Mutation.mutate(structure, residue: r,
-                                                    to: target)
-            print(report.summary)
+            // **ALL THE MODELS, Marc's ruling of 2026-11-28.** On a single
+            // model this is the same call it always was: `mutateEveryModel`
+            // finds the peers of the named residue, and a crystal structure
+            // has exactly one.
+            let (out, reports) = try Mutation.mutateEveryModel(
+                structure, residue: r, to: target)
+            guard let report = reports.first else {
+                print("error: nothing to mutate", to: &stdErr)
+                exit(1)
+            }
+            if reports.count > 1 {
+                let rotated = reports.filter(\.rotated).count
+                let clashing = reports.filter { !$0.clashes.isEmpty }.count
+                print("\(report.from)\(report.residue) → \(report.to) in "
+                      + "each of \(reports.count) models · \(rotated) "
+                      + "rotated off the commonest rotamer · clashes remain "
+                      + "in \(clashing) of \(reports.count)")
+                for (i, each) in reports.enumerated() {
+                    print("  model \(i + 1)  \(each.summary)")
+                }
+            } else {
+                print(report.summary)
+            }
             print("basis     \(Mutation.basis)")
             if report.clashes.count > 1 {
                 for c in report.clashes.dropFirst().prefix(5) {

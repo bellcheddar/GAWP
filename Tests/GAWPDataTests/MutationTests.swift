@@ -317,3 +317,93 @@ struct MutationTests {
                     == ["C", "CA", "N", "O"])
     }
 }
+
+/// **EVERY MODEL OF AN ENSEMBLE, Marc's ruling of 2026-11-28.**
+///
+/// `V1_3.md` §3 recorded the choice and left it: *"Mutating all ten is the
+/// other defensible answer, and it is a decision rather than a repair: each
+/// model would be rebuilt at its own backbone and the report would be ten
+/// reports. Marc's, if he wants it."* He wants it.
+///
+/// The thing that made the single-model version wrong is also what makes
+/// this right: the clash test skips atoms of other models, because a clash
+/// against another model's atoms measures the ensemble's spread rather than
+/// a steric problem. Mutating one model of 1D3Z reported 51 clashes, every
+/// one an artefact; mutating all ten reports each model's own.
+@Suite("a mutation across an ensemble")
+struct EnsembleMutationTests {
+
+    static func structure(_ name: String) throws -> Structure {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/\(name).cif"))
+    }
+
+    private func residue45(_ s: Structure) throws -> Int {
+        try #require((0..<s.residueCount).first {
+            s.residues[$0].authSeqID == 45
+                && s.chains[s.residues[$0].chainIndex].authAsymID == "A"
+                && !s.residues[$0].atoms.isEmpty
+        }, "no residue 45 of chain A")
+    }
+
+    /// **ONE REPORT PER MODEL, AND THE ATOMS TO MATCH.** 1D3Z is ten models
+    /// of ubiquitin; PHE45 → ALA takes 16 atoms out and puts 1 in, in each.
+    @Test("all ten models are mutated")
+    func allTenModels() throws {
+        let s = try Self.structure("1d3z")
+        #expect(s.modelNumbers.count == 10, "\(s.modelNumbers.count) models")
+        let before = s.atomCount
+        let (out, reports) = try Mutation.mutateEveryModel(
+            s, residue: try residue45(s), to: "alanine")
+        #expect(reports.count == 10, "\(reports.count) reports")
+        let removed = reports.reduce(0) { $0 + $1.atomsRemoved }
+        let added = reports.reduce(0) { $0 + $1.atomsAdded }
+        #expect(out.atomCount == before - removed + added,
+                "\(before) − \(removed) + \(added) ≠ \(out.atomCount)")
+        // Every model, not the first ten residues of one.
+        #expect(Set(reports.map(\.residue)).count == 1,
+                "the reports name \(Set(reports.map(\.residue))) residues")
+    }
+
+    /// **THE 51 PHANTOM CLASHES ARE GONE.** That number was the new CB
+    /// meeting the residue it had just replaced, in the other nine models.
+    @Test("no clash is reported against another model")
+    func noCrossModelClashes() throws {
+        let s = try Self.structure("1d3z")
+        let (_, reports) = try Mutation.mutateEveryModel(
+            s, residue: try residue45(s), to: "alanine")
+        let total = reports.reduce(0) { $0 + $1.clashes.count }
+        #expect(total == 0, "\(total) clashes across the ensemble")
+    }
+
+    /// **AND EACH MODEL IS ITS OWN ANSWER**, which is why this is not one
+    /// mutation copied ten times: the ten conformations differ, so a
+    /// sidechain that fits in nine of them may not fit in the tenth.
+    /// Tryptophan into PHE45 rotates in every model and still clashes in
+    /// one — a result that cannot come from copying.
+    @Test("a tight mutation differs from model to model")
+    func eachModelIsItsOwn() throws {
+        let s = try Self.structure("1d3z")
+        let (_, reports) = try Mutation.mutateEveryModel(
+            s, residue: try residue45(s), to: "tryptophan")
+        #expect(reports.count == 10)
+        let clashing = reports.filter { !$0.clashes.isEmpty }.count
+        #expect(clashing >= 1 && clashing < 10,
+                "\(clashing) of 10 models clash, which looks copied")
+    }
+
+    /// A crystal structure has one model, and this is the same call.
+    @Test("one model is still one mutation")
+    func oneModelIsUnchanged() throws {
+        let s = try Self.structure("1ubq")
+        let r = try #require((0..<s.residueCount).first {
+            s.residues[$0].authSeqID == 45
+        })
+        let (_, reports) = try Mutation.mutateEveryModel(
+            s, residue: r, to: "alanine")
+        #expect(reports.count == 1, "\(reports.count) reports for one model")
+    }
+}
