@@ -36,6 +36,21 @@ public enum ScriptReport {
     public enum Outcome: String, Sendable, Equatable {
         /// Changed the scene.
         case applied
+        /// **ENTERED THE SCRIPT WITHOUT TOUCHING ATOMS.**
+        ///
+        /// `applied` was carrying two meanings — *recorded in the script*
+        /// and *changed the figure* — which coincide everywhere in GAWP
+        /// except one place: a statement typed into an empty window reported
+        /// `applied show the protein as cartoon` about a figure with no
+        /// atoms in it. True of the script and false of the picture.
+        ///
+        /// Marc chose the third word on 2026-11-28 over keeping it or
+        /// letting the atom count decide everywhere.
+        ///
+        /// **IT IS THE SAME CLASS AS `applied` FOR PARITY.** `Line.applied`
+        /// below covers both, so what the two binaries are held to is
+        /// unchanged; only what a reader is told is finer.
+        case recorded
         /// Changed nothing, but reported something a user can read.
         case said
         /// Refused, with a reason.
@@ -58,11 +73,19 @@ public enum ScriptReport {
 
         /// Whether the statement reached the scene. The one axis both
         /// binaries can report, and so the only one compared.
-        public var applied: Bool { outcome == .applied }
+        /// Both words mean the statement was accepted and journalled; see
+        /// `Outcome.recorded` for why they are one class here and two words
+        /// in the output.
+        public var applied: Bool { outcome == .applied || outcome == .recorded }
 
         /// Fixed-width so a diff lines up and an eye can scan a column.
+        ///
+        /// **NINE, because `recorded` is eight.** At 8 the new word filled
+        /// the column exactly and printed `recordedshow the protein as
+        /// cartoon`, with no space at all — a fixed-width column that stops
+        /// separating anything the moment a word reaches its width.
         public var rendered: String {
-            let tag = outcome.rawValue.padding(toLength: 8, withPad: " ",
+            let tag = outcome.rawValue.padding(toLength: 9, withPad: " ",
                                                startingAt: 0)
             let count = atoms.map { "  \($0)" } ?? ""
             return "\(tag)\(statement)\(count)"

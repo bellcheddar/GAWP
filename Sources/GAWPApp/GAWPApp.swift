@@ -1482,8 +1482,16 @@ struct ShellView: View {
             // `applied` alone), so this changes what a reader is told and
             // not what the two binaries are held to.
             let journalled = scene.mutations > mutationsBefore
+            // **`recorded` WHEN NOTHING WAS TOUCHED.** Marc's decision of
+            // 2026-11-28: `applied` meant both "in the script" and "changed
+            // the figure", and those come apart in an empty window, where
+            // `applied show the protein as cartoon` was true of the script
+            // and false of the picture. Same parity class — see
+            // `ScriptReport.Line.applied` — so the binaries are held to what
+            // they were, and a reader is told which of the two happened.
+            let touchedNothing = affectedNothing || structure == nil
             let outcome: ScriptReport.Outcome =
-                journalled ? .applied
+                journalled ? (touchedNothing ? .recorded : .applied)
                 : !refused.isEmpty ? .refused
                 : (!said.isEmpty || changed) ? .said
                 : .silent

@@ -233,11 +233,17 @@ struct NothingLoadedTests {
     @Test("a load is not told that nothing is loaded")
     func loadIsExempt() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        guard let r = src.range(of: "structure == nil") else {
-            Issue.record("no no-structure branch")
+        // **ANCHORED ON THE FUNCTION, not on `structure == nil`.** That
+        // phrase now appears first in the script report's verdict line,
+        // several thousand lines earlier, so the window opened on the wrong
+        // code and the test failed about prose it was not looking at.
+        guard let f = src.range(of: "private func explainEmptyResult"),
+              let r = src.range(of: "structure == nil",
+                                range: f.upperBound..<src.endIndex) else {
+            Issue.record("no no-structure branch in explainEmptyResult")
             return
         }
-        let branch = String(src[r.lowerBound...].prefix(500))
+        let branch = String(src[r.lowerBound...].prefix(600))
         #expect(branch.contains("st.verb != .load"),
                 "a `load` would be told that nothing is loaded, which is the statement that loads something")
     }

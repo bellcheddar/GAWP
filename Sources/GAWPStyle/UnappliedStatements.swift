@@ -147,7 +147,7 @@ extension UnappliedStatements {
     /// selections at all.
     public static func forEmptyResolution(
         statements: [Statement],
-        resolve: (ObjectPhrase) -> EmptyOrCount
+        resolve: (ObjectPhrase, String?) -> EmptyOrCount
     ) -> [Notice] {
         var out: [Notice] = []
         for st in statements {
@@ -198,7 +198,7 @@ extension UnappliedStatements {
             // them. A REFUSAL still reports — "nothing is called 'chain A'"
             // is a different thing from "there are none".
             if st.verb == .count {
-                if case .refused(let why) = resolve(object) {
+                if case .refused(let why) = resolve(object, st.bindings.first?.resolution) {
                     out.append(Notice(
                         verb: st.verb.rawValue,
                         reason: "`\(st.render())` — \(why)"))
@@ -222,7 +222,13 @@ extension UnappliedStatements {
             // predicate too.
             if SceneState.namesSymmetryMates(st) { continue }
             if st.verbPhrase != nil { continue }   // `call that X` names
-            switch resolve(object) {
+            // **THE STATEMENT'S OWN RECORD TRAVELS WITH IT.** §6: a
+            // frozen binding answers where today's resolver refuses, so the
+            // figure draws — and this reporter resolved without the record
+            // and printed a refusal for a statement that had just worked. A
+            // figure that is right beside a message saying it is wrong is
+            // worse than either.
+            switch resolve(object, st.bindings.first?.resolution) {
             // **THE SENTENCE READS AFTER THE TAG, not on its own.**
             // `lines` prefixes every notice with "not applied —", so a
             // reason that also says "changed nothing" printed *select not

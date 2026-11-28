@@ -533,6 +533,14 @@ extension Parser {
         case "within":
             i += 1
             let m = try consumeMeasure()
+            // **THE BARE RADIUS** — `within 5 Å` with no target, which is
+            // `SYMMETRY_MAPS.md` §1.3's own spelling for the crystal
+            // copies. Taken only when no `of` follows, so every existing
+            // sentence parses exactly as it did.
+            if !isWord("of") {
+                return Filter(kind: .withinRadius, negated: negated,
+                              canonical: "within \(m)", operands: [m])
+            }
             try expect("of")
             // **A PHRASE OR A NAME.** `within 4 Å of the ligand` names a
             // thing and `within 4 Å of hydrophobic residues` describes one;

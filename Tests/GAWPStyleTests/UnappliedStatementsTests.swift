@@ -171,7 +171,7 @@ struct EmptyResolutionNoticeTests {
     -> [UnappliedStatements.Notice] {
         UnappliedStatements.forEmptyResolution(
             statements: lines.compactMap { try? Canon.parse($0) },
-            resolve: { object in
+            resolve: { object, _ in
                 if let why = refusals[object.text] { return .refused(why) }
                 // **THE DEFAULT IS EMPTY, and the first version of this
                 // helper defaulted to 1.** That made

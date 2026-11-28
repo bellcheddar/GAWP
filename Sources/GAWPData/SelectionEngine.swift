@@ -307,6 +307,62 @@ public struct SelectionEngine {
         }
     }
 
+    /// **§6'S PROMISE, FOR THE CASE WHERE IT WAS BROKEN WORST.**
+    ///
+    /// *"Replay uses the frozen binding — identical figure, forever."* A
+    /// script carrying
+    ///
+    ///     show the cofactor as sticks
+    ///       -> the cofactor = ATP (frozen 2020-01-01)
+    ///
+    /// was REFUSED on replay — "none of ATP is on PDBe's cofactor list" —
+    /// because today's resolver disagreed with the record the figure was
+    /// published with. The figure still drew, but the statement did not
+    /// apply, so the ATP came back as the load default's spheres instead of
+    /// sticks: a published figure that is not the published figure.
+    ///
+    /// **THE RECORD ANSWERS ONLY WHERE THE RESOLVER REFUSES.** Marc's
+    /// decision of 2026-11-28, from three options, and the narrowest: the
+    /// ordinary resolution runs first and its answer is always preferred, so
+    /// a figure that draws today draws identically tomorrow. The record is
+    /// consulted where there is currently NO figure — which is why
+    /// `ExecuteScript`'s warning, that a half-wired threading of bindings
+    /// silently changes figures, cannot apply here. Nothing that works can
+    /// change.
+    ///
+    /// The other half — whether frozen atoms are what gets DRAWN when the
+    /// resolver succeeds but disagrees — is deliberately not this. The CLI
+    /// reports that divergence loudly and it stays reported.
+    public func resolve(_ object: ObjectPhrase,
+                        honouringRecord record: String?) throws -> Selection {
+        do {
+            return try resolve(object)
+        } catch {
+            guard let record, !record.isEmpty else { throw error }
+            // The range form — `E/49-55, E/57` — which `fromFrozenRanges`
+            // already reads back and reports missing ranges for.
+            let (ranges, _) = fromFrozenRanges(record)
+            if ranges.count > 0 { return ranges }
+            // The component form — `the cofactor = ATP (…)`. Three-letter
+            // and shorter codes, upper case, which is what a chemical
+            // component id is; the words around them are lower case prose.
+            let ids = record
+                .components(separatedBy: CharacterSet(charactersIn: " ,()=\n"))
+                .filter { w in
+                    w.count >= 2 && w.count <= 5
+                        && w.allSatisfy { $0.isUppercase || $0.isNumber }
+                        && w.contains(where: { $0.isLetter })
+                }
+            guard !ids.isEmpty else { throw error }
+            let set = Set(ids)
+            let sel = structure.selection {
+                set.contains(structure.residue(ofAtom: $0).compID)
+            }
+            guard sel.count > 0 else { throw error }
+            return sel
+        }
+    }
+
     public func resolve(_ object: ObjectPhrase) throws -> Selection {
         switch object {
         case .noun(let n): return try resolve(n)
@@ -896,6 +952,28 @@ public struct SelectionEngine {
                        of entity: Entity? = nil) throws -> Selection {
         let s = structure
         switch f.kind {
+
+        // **A BARE RADIUS SELECTS NOTHING ON ITS OWN.**
+        //
+        // `within 5 Å` with no target is meaningful only on a noun that
+        // already says what the distance is measured FROM — the crystal
+        // copies, which are near the asymmetric unit because there is
+        // nothing else for them to be near. `show the symmetry mates within
+        // 5 Å` never reaches here: the statement is intercepted as a scene
+        // property before any selection is attempted.
+        //
+        // Anywhere else the honest answer is a refusal that names the
+        // missing half, not a guess at what the user meant. The compiler
+        // asked this question — the switch stopped being exhaustive the
+        // moment the filter existed — which is the right way round.
+        case .withinRadius:
+            throw SelectionError.couldNotResolveHere(
+                "`within \(f.operands.first ?? "")` needs something to be "
+                + "within — say `within \(f.operands.first ?? "") of the "
+                + "ligand`, or the thing you are measuring from. The bare "
+                + "form reads only on `the symmetry mates`, which are near "
+                + "this copy because there is nothing else for them to be "
+                + "near.")
 
         case .inScope:
             // `in chain A`, `in the mutant`. A structure name scopes to a whole

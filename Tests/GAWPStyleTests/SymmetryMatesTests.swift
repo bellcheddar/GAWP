@@ -63,8 +63,40 @@ struct SymmetryMatesStatementTests {
     func showIsNotReportedUnapplied() throws {
         let st = try Canon.parse("show the symmetry mates")
         let notices = UnappliedStatements.forEmptyResolution(
-            statements: [st], resolve: { _ in .refused("should not be asked") })
+            statements: [st], resolve: { _, _ in .refused("should not be asked") })
         #expect(notices.isEmpty,
                 "\(notices.map(\.reason))")
+    }
+}
+
+/// **THE RADIUS THE SENTENCE STATES REACHES THE SCENE.**
+///
+/// `SYMMETRY_MAPS.md` §1.3 writes `show the symmetry mates within 5 Å`, and
+/// the grammar gained that bare-radius filter on 2026-11-28. It arrives as
+/// a noun-phrase FILTER rather than a statement modifier, which is the part
+/// that had to be read for the number to reach the expansion.
+@Suite("a stated radius reaches the expansion")
+struct StatedRadiusTests {
+
+    @Test("the scene takes the radius from the sentence")
+    func radiusReaches() throws {
+        let st = try Canon.parse("show the symmetry mates within 12 Å")
+        let r = SceneState.symmetryRadius(st)
+        #expect(r == 12, "the scene read \(String(describing: r))")
+    }
+
+    @Test("with no radius stated the default stands")
+    func defaultStands() throws {
+        let st = try Canon.parse("show the symmetry mates")
+        #expect(SceneState.symmetryRadius(st) == nil,
+                "a radius appeared from nowhere")
+    }
+
+    /// And the statement still reaches the scene property, filter and all.
+    @Test("a filtered sentence still names the mates")
+    func stillNamesTheMates() throws {
+        let st = try Canon.parse("show the symmetry mates within 12 Å")
+        #expect(SceneState.namesSymmetryMates(st),
+                "the filter stopped the statement being recognised")
     }
 }

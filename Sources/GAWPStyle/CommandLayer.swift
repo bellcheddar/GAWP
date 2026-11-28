@@ -79,6 +79,20 @@ public struct SceneState: Sendable {
     /// source of truth this project keeps finding.
     public private(set) var symmetryMateRadius: Double?
 
+    /// **THE FROZEN RECORDS THE SCRIPT CARRIES**, by the phrase they are
+    /// about, lower-cased.
+    ///
+    /// §6's replay promise needs the record where the figure is DRAWN, and
+    /// the renderer resolves a phrase by its text with no statement in
+    /// reach. The bindings already travel on the statement into `apply`, so
+    /// this is the one place that sees both; it is a map rather than a
+    /// second parse of the script, because two readers of one record is how
+    /// this project's figures come to disagree with their own provenance.
+    ///
+    /// Consulted ONLY when the ordinary resolution throws — see
+    /// `SelectionEngine.resolve(_:honouringRecord:)`.
+    public private(set) var frozen: [String: String] = [:]
+
     /// Statements only — the script WITHOUT its frozen binding lines.
     ///
     /// `script` gained those lines so the record travels with a figure, and
@@ -356,6 +370,19 @@ public struct SceneState: Sendable {
     /// no modifier kind of its own yet, so this reads the `withinOf` form —
     /// `within 5 Å of …` — and the default stands for the bare one.
     public static func symmetryRadius(_ s: Statement) -> Double? {
+        // **THE BARE RADIUS FIRST** — `show the symmetry mates within 5 Å`,
+        // §1.3's own spelling, which the grammar gained on 2026-11-28. It
+        // arrives as a noun-phrase FILTER, not a statement modifier, which
+        // is why both are read here.
+        if case .noun(let n)? = s.object {
+            for f in n.filters where f.kind == .withinRadius {
+                if let raw = f.operands.first,
+                   let v = Double(raw.filter({ $0.isNumber || $0 == "." })),
+                   v > 0 {
+                    return v
+                }
+            }
+        }
         for m in s.modifiers where m.kind == .withinOf {
             for operand in m.operands {
                 if let v = Double(operand.filter({ $0.isNumber || $0 == "." })),
@@ -480,6 +507,13 @@ public struct SceneState: Sendable {
         // Indented, which is the form §3 specifies and the form
         // `Script.parse` reads back.
         for b in s.bindings { script.append("  " + b.render()) }
+        // **AND THE RECORD IS KEPT, not only written.** A record the script
+        // carries and nothing can read back is half a record — the sentence
+        // `fromFrozenRanges` was written for.
+        if let subject = s.bindings.first?.subject ?? s.object?.text,
+           let record = s.bindings.first?.resolution, !record.isEmpty {
+            frozen[subject.lowercased()] = record
+        }
 
         // A PRONOUN RESOLVES TO THE LAST SELECTION.
         //
@@ -1360,7 +1394,13 @@ public enum CommandLayer {
             return Card(title: "Applied — \(names) not drawn in v1",
                         body: .effects(applied), chips: chips)
         }
-        return Card(title: "Applied", body: .effects(applied), chips: chips)
+        // **"Recorded" WHEN THE STATEMENT TOUCHED NO ATOMS**, the same
+        // distinction the script report makes — the card is the app's own
+        // verdict and saying `Applied` over an empty window was the case
+        // that prompted it.
+        let touched = applied.contains { ($0.atomsAffected ?? 0) > 0 }
+        return Card(title: touched ? "Applied" : "Recorded",
+                    body: .effects(applied), chips: chips)
     }
 }
 

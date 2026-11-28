@@ -471,7 +471,7 @@ do {
                         // two (`invert`, then `expand … by 4 Å`) needs the
                         // ATOMS the first one came to, and re-resolving its
                         // phrase would need the antecedent before it.
-                        resolve: { object in
+                        resolve: { object, record in
                             do {
                                 // **NIL BINDS NOTHING.** Binding an empty
                                 // selection instead would make `it` resolve
@@ -481,7 +481,12 @@ do {
                                 let bound = pronoun.map {
                                     engine.binding(pronounsTo: $0)
                                 } ?? engine
-                                let sel = try bound.resolve(object)
+                                // **AND THE STATEMENT'S OWN RECORD ANSWERS
+                                // WHERE THE RESOLVER REFUSES** — §6, so this
+                                // report agrees with the figure the same
+                                // script produces.
+                                let sel = try bound.resolve(
+                                    object, honouringRecord: record)
                                 pronoun = sel
                                 return .count(sel.count)
                             } catch let e as SelectionError {

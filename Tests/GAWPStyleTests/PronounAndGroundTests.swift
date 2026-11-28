@@ -126,7 +126,7 @@ struct PronounAndGroundTests {
         var pronoun: Selection?
         let notices = UnappliedStatements.forEmptyResolution(
             statements: statements,
-            resolve: { object in
+            resolve: { object, _ in
                 do {
                     let bound = pronoun.map { engine.binding(pronounsTo: $0) }
                         ?? engine

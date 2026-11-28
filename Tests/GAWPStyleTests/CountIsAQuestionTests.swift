@@ -75,7 +75,7 @@ struct CountIsAQuestionTests {
         let count = try Canon.parse("count the disulfides")
         let show = try Canon.parse("show the disulfides")
         let notices = UnappliedStatements.forEmptyResolution(
-            statements: [count, show], resolve: { _ in .count(0) })
+            statements: [count, show], resolve: { _, _ in .count(0) })
         #expect(notices.count == 1,
                 "got \(notices.map(\.reason))")
         #expect(notices.first?.verb == "hide" || notices.first?.verb == "show",
@@ -90,7 +90,7 @@ struct CountIsAQuestionTests {
         let count = try Canon.parse("count the residues in chain Q")
         let notices = UnappliedStatements.forEmptyResolution(
             statements: [count],
-            resolve: { _ in .refused("nothing is called 'chain Q'") })
+            resolve: { _, _ in .refused("nothing is called 'chain Q'") })
         #expect(notices.count == 1, "a refused count said nothing")
         #expect(notices.first?.reason.contains("chain Q") == true,
                 "got \(notices.first?.reason ?? "nothing)")")

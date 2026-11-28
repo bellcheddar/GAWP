@@ -174,3 +174,109 @@ struct SymmetryMateSelectionTests {
         }
     }
 }
+
+/// **§6: THE RECORD ANSWERS WHERE THE RESOLVER REFUSES.**
+///
+/// Marc's decision of 2026-11-28, the narrowest of three. A script carrying
+///
+///     show the cofactor as sticks
+///       -> the cofactor = ATP (frozen 2020-01-01)
+///
+/// was refused on replay — today's resolver disagrees, because PDBe does not
+/// call ATP a cofactor — so the figure came back with the ATP as the load
+/// default's spheres instead of sticks. A published figure that is not the
+/// published figure.
+@Suite("a frozen record answers where the resolver refuses")
+struct HonouredRecordTests {
+
+    private func engine() throws -> SelectionEngine {
+        SelectionEngine(structure: try VagueTermTests.structure("1atp"))
+    }
+
+    @Test("the record resolves a term today's resolver refuses")
+    func recordAnswers() throws {
+        let e = try engine()
+        let object = try #require(Canon.parse("show the cofactor").object)
+        // Without it: refused.
+        #expect(throws: (any Error).self) { try e.resolve(object) }
+        // With it: the ATP the figure was published with.
+        let sel = try e.resolve(object,
+                                honouringRecord: "the cofactor = ATP (frozen 2020-01-01)")
+        #expect(sel.count == 31, "\(sel.count) atoms, not ATP's 31")
+    }
+
+    /// **NOTHING THAT WORKS CAN CHANGE.** The ordinary resolution runs
+    /// first and its answer is always preferred — which is the whole reason
+    /// this shape was chosen over threading the record through every
+    /// selection path, and why `ExecuteScript`'s warning about silently
+    /// changed figures cannot apply.
+    @Test("a working term is unaffected by a record that disagrees")
+    func workingTermWins() throws {
+        let e = try engine()
+        let object = try #require(Canon.parse("show water").object)
+        let plain = try e.resolve(object).count
+        let withRecord = try e.resolve(object, honouringRecord: "water = ATP").count
+        #expect(plain == withRecord,
+                "a record changed a term that resolves: \(plain) then \(withRecord)")
+    }
+
+    /// **A STALE RECORD STILL REFUSES.** A record naming something this
+    /// structure does not contain must not quietly select nothing: that
+    /// would turn a loud failure into an empty figure.
+    @Test("a record this structure cannot satisfy refuses")
+    func staleRecordRefuses() throws {
+        let e = try engine()
+        let object = try #require(Canon.parse("show the cofactor").object)
+        #expect(throws: (any Error).self) {
+            try e.resolve(object, honouringRecord: "the cofactor = ZZZ (frozen 2020-01-01)")
+        }
+    }
+
+    @Test("no record at all changes nothing")
+    func noRecord() throws {
+        let e = try engine()
+        let object = try #require(Canon.parse("show the cofactor").object)
+        #expect(throws: (any Error).self) {
+            try e.resolve(object, honouringRecord: nil)
+        }
+    }
+}
+
+/// **`within 5 Å` WITH NO TARGET** — `SYMMETRY_MAPS.md` §1.3's own spelling,
+/// which the grammar could not read until Marc chose to add the filter on
+/// 2026-11-28 rather than amend the spec to require a target.
+@Suite("the bare radius filter")
+struct BareRadiusTests {
+
+    @Test("the spec's own sentence parses")
+    func specSentenceParses() throws {
+        let st = try Canon.parse("show the symmetry mates within 5 Å")
+        #expect(st.render() == "show the symmetry mates within 5 Å",
+                "\(st.render())")
+    }
+
+    /// **EVERY EXISTING SENTENCE PARSES AS IT DID.** The bare form is taken
+    /// only when no `of` follows, so the targeted filter is untouched.
+    @Test("the targeted form is unchanged")
+    func targetedUnchanged() throws {
+        let st = try Canon.parse("show water within 5 Å of the ligand")
+        #expect(st.render() == "show water within 5 Å of the ligand",
+                "\(st.render())")
+    }
+
+    /// **AND A BARE RADIUS ON AN ORDINARY NOUN IS REFUSED BY NAME.**
+    /// "Within 5 Å" of nothing in particular is not a selection anyone can
+    /// check, so it says what is missing instead of guessing.
+    @Test("a bare radius that names nothing is refused")
+    func refusedElsewhere() throws {
+        let s = try VagueTermTests.structure("1atp")
+        let object = try #require(Canon.parse("select water within 5 Å").object)
+        do {
+            _ = try SelectionEngine(structure: s).resolve(object)
+            Issue.record("a bare radius resolved on water")
+        } catch let e as SelectionError {
+            #expect(e.description.contains("needs something to be within"),
+                    "\(e.description)")
+        }
+    }
+}

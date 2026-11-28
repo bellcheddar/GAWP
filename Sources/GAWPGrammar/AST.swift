@@ -359,6 +359,20 @@ public struct Filter: Equatable, Sendable {
     /// vocabulary tables are shared to avoid.
     public enum Kind: String, Sendable, CaseIterable {
         case inScope, range, named, within, beyond, touching, withProperty
+        /// **A RADIUS WITH NO TARGET** — `show the symmetry mates within 5 Å`.
+        ///
+        /// `SYMMETRY_MAPS.md` §1.3 writes that sentence and the grammar had
+        /// only `within N Å of X`, so the spec's own example did not parse
+        /// and the radius was the 5 Å default. Marc chose to add the filter
+        /// on 2026-11-28 rather than amend the spec to require a target.
+        ///
+        /// It is only meaningful for a noun that already implies what the
+        /// distance is measured FROM — the crystal copies are near the
+        /// asymmetric unit, there being nothing else for them to be near.
+        /// On any other noun it is refused by name rather than guessed at,
+        /// because "within 5 Å" of nothing in particular is not a selection
+        /// anyone can check.
+        case withinRadius
         case ofStructure, thatMoved, mutatedFrom, presentIn, missingFrom
         case equivalent, atMember, flag, when, byProperty
         /// `sidechains without hydrogens` — GRAMMAR.md §5.4 names `without

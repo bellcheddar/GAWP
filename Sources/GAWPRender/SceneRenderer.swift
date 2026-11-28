@@ -220,6 +220,21 @@ public enum SceneRenderer {
         // took the default grey, which is the §12.2 figure with its entire
         // point removed: the comparison is the colours.
         var engine = SelectionEngine(structure: structure)
+        // **EVERY RESOLUTION HERE HONOURS THE SCRIPT'S OWN RECORD.**
+        //
+        // §6: replay uses the frozen binding. The record answers only where
+        // the ordinary resolution REFUSES (Marc's decision of 2026-11-28),
+        // so a figure that draws today draws identically tomorrow — but a
+        // published figure whose term the resolver no longer agrees with now
+        // draws as published instead of silently losing its statement.
+        //
+        // One closure, used by every site below, because a resolution path
+        // that honours the record in three places out of five is the defect
+        // this project keeps repairing.
+        let resolving: (ObjectPhrase, String?) -> Selection? = { object, phrase in
+            let record = phrase.flatMap { scene.frozen[$0.lowercased()] }
+            return try? engine.resolve(object, honouringRecord: record)
+        }
         if let selfName { engine.selfName = selfName }
         engine.peers = peers
         let total = structure.atomCount
@@ -241,7 +256,7 @@ public enum SceneRenderer {
         if let key = scene.selected {
             let text = scene.names[key] ?? key
             if let object = try? Canon.parse("show \(text)").object,
-               let sel = try? engine.resolve(object) {
+               let sel = resolving(object, text) {
                 for i in 0..<total where sel.contains(i) {
                     let r = Int(structure.atoms.residueIndex[i])
                     if r >= 0 { selectedResidues.insert(r) }
@@ -271,8 +286,17 @@ public enum SceneRenderer {
                   let object = st.object else {
                 return "'\(text)' does not parse as a selection"
             }
-            do { _ = try engine.resolve(object); return nil }
-            catch { return "\(error)" }
+            // **THE RECORD SILENCES THE REFUSAL TOO**, and must: this is
+            // the function that produces the "why did nothing happen"
+            // message, so a frozen term the record CAN answer would
+            // otherwise draw correctly above and still be complained about
+            // underneath. A figure that is right beside a refusal saying it
+            // is wrong is worse than either.
+            do {
+                _ = try engine.resolve(
+                    object, honouringRecord: scene.frozen[text.lowercased()])
+                return nil
+            } catch { return "\(error)" }
         }
 
         func atoms(of objectText: String) -> Selection? {
@@ -293,7 +317,7 @@ public enum SceneRenderer {
                 ?? scene.rankingBy[text]
             guard let st = try? Canon.parse("show \(text)"),
                   let object = st.object,
-                  let sel = try? engine.resolve(object) else { return nil }
+                  let sel = resolving(object, text) else { return nil }
             return sel
         }
 
@@ -792,7 +816,7 @@ public enum SceneRenderer {
                 guard let st = try? Canon.parse(line),
                       st.verb == .colour || st.verb == .show,
                       let object = st.object,
-                      let sel = try? engine.resolve(object),
+                      let sel = resolving(object, object.text),
                       legendAtoms.allSatisfy({ sel.contains($0) })
                 else { continue }
                 let flat = st.modifiers.contains { $0.kind == .inColour }
@@ -1286,7 +1310,7 @@ public enum SceneRenderer {
                   let style = Style(rawValue: name),
                   style.group == .polymer else { continue }
             var residues: Set<Int>?
-            if let object = st.object, let sel = try? engine.resolve(object) {
+            if let object = st.object, let sel = resolving(object, object.text) {
                 var found: Set<Int> = []
                 for i in 0..<total where sel.contains(i) {
                     let r = Int(structure.atoms.residueIndex[i])
