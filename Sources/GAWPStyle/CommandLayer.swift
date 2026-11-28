@@ -345,7 +345,7 @@ public struct SceneState: Sendable {
     /// all of them and a future spelling for free. Matching text would have
     /// been the fifth place in this repository where one fact is spelled
     /// twice.
-    static func namesSymmetryMates(_ s: Statement) -> Bool {
+    public static func namesSymmetryMates(_ s: Statement) -> Bool {
         guard case .noun(let n)? = s.object else { return false }
         return n.entity == .symmetryMates
     }
@@ -355,7 +355,7 @@ public struct SceneState: Sendable {
     /// §1.3 writes `show the symmetry mates within 5 Å`; the bare radius has
     /// no modifier kind of its own yet, so this reads the `withinOf` form —
     /// `within 5 Å of …` — and the default stands for the bare one.
-    static func symmetryRadius(_ s: Statement) -> Double? {
+    public static func symmetryRadius(_ s: Statement) -> Double? {
         for m in s.modifiers where m.kind == .withinOf {
             for operand in m.operands {
                 if let v = Double(operand.filter({ $0.isNumber || $0 == "." })),

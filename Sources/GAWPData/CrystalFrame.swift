@@ -232,6 +232,39 @@ public enum SymmetryExpander {
         return false
     }
 
+    /// **THE FROZEN RECORD** — `SYMMETRY_MAPS.md` §1.3: *"`symmetry mates
+    /// within 5 Å` resolves to a specific operator-and-translation set, and
+    /// that freezes."*
+    ///
+    /// Deterministic from the file, so why freeze it at all? Because the
+    /// ATOMS can move: `mutate` is the one verb that changes coordinates,
+    /// and a figure published with eight neighbours must not come back with
+    /// seven because a sidechain was replaced. The set is a claim about the
+    /// structure as it was when the sentence ran.
+    ///
+    /// §1.3's own shape: the count, the operators, the translations.
+    public static func frozenRecord(of s: Structure,
+                                    within radius: Double) -> String? {
+        guard let mates = try? mates(of: s, within: radius) else { return nil }
+        let generated = mates.dropFirst()
+        guard !generated.isEmpty else { return nil }
+        // `symop 2 + lattice (1,0,0)` is the provenance each instance
+        // carries; the record groups them the way §1.3 writes it.
+        var symops: [String] = []
+        var shifts: [String] = []
+        for m in generated {
+            let parts = m.provenance.components(separatedBy: " + lattice ")
+            let op = parts[0].replacingOccurrences(of: "symop ", with: "")
+            if !symops.contains(op) { symops.append(op) }
+            let shift = parts.count > 1 ? parts[1] : "(0,0,0)"
+            if !shifts.contains(shift) { shifts.append(shift) }
+        }
+        let n = generated.count
+        return "\(n) mate\(n == 1 ? "" : "s") · symops "
+            + symops.sorted().joined(separator: ",")
+            + " · translations " + shifts.joined(separator: ",")
+    }
+
     private static func corners(lo: SIMD3<Double>,
                                 hi: SIMD3<Double>) -> [SIMD3<Double>] {
         var c: [SIMD3<Double>] = []

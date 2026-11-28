@@ -233,3 +233,56 @@ struct MateRadiusTests {
                 "the radius changes nothing between 2 Å and 5 Å, so it is probably unused")
     }
 }
+
+/// **THE FROZEN RECORD** — `SYMMETRY_MAPS.md` §1.3: *"`symmetry mates
+/// within 5 Å` resolves to a specific operator-and-translation set, and that
+/// freezes."*
+///
+/// Deterministic from the file, so why freeze? Because the ATOMS can move:
+/// `mutate` is the one verb that changes coordinates, and a figure published
+/// with eight neighbours must not come back with seven because a sidechain
+/// was replaced. The set is a claim about the structure as it was.
+@Suite("the mates freeze into the script")
+struct MateFreezeTests {
+
+    @Test("the record names the count, the operators and the translations")
+    func recordShape() throws {
+        let s = try VagueTermTests.structure("1atp")
+        let r = try #require(SymmetryExpander.frozenRecord(of: s, within: 5))
+        #expect(r.contains("8 mates"), "\(r)")
+        #expect(r.contains("symops "), "\(r)")
+        #expect(r.contains("translations "), "\(r)")
+    }
+
+    /// **THE IDENTITY IS NOT A MATE OF ITSELF**, so operator 1 must not be
+    /// in the record — a record claiming the structure is its own neighbour
+    /// would be wrong in the provenance of every crystal figure.
+    @Test("the identity operator is not in the record")
+    func identityExcluded() throws {
+        let s = try VagueTermTests.structure("1atp")
+        let r = try #require(SymmetryExpander.frozenRecord(of: s, within: 5))
+        let ops = r.components(separatedBy: "symops ")[1]
+            .components(separatedBy: " ·")[0]
+        #expect(!ops.components(separatedBy: ",").contains("1"),
+                "operator 1 is the identity and is in the record: \(ops)")
+    }
+
+    /// A smaller radius freezes a smaller set — the record is a measurement,
+    /// not a constant.
+    @Test("the record follows the radius")
+    func recordFollowsRadius() throws {
+        let s = try VagueTermTests.structure("1atp")
+        let near = SymmetryExpander.frozenRecord(of: s, within: 2)
+        let far = try #require(SymmetryExpander.frozenRecord(of: s, within: 5))
+        #expect(near != far, "2 Å and 5 Å froze the same record: \(far)")
+    }
+
+    /// **A FILE WITH NO CELL FREEZES NOTHING**, rather than freezing a
+    /// claim of zero mates — which would put "0 mates" in the provenance of
+    /// every predicted model.
+    @Test("a prediction has no record")
+    func predictionHasNoRecord() throws {
+        let s = try VagueTermTests.structure("synth-pred")
+        #expect(SymmetryExpander.frozenRecord(of: s, within: 5) == nil)
+    }
+}

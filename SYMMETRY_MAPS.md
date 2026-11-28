@@ -79,12 +79,31 @@ radius of 5 Å. What exists:
 settings is closed under composition modulo lattice translations, and no
 mate puts an atom within 1.8 Å of the asymmetric unit.
 
-**NOT yet built: the freeze.** §1.3 says the resolved
-operator-and-translation set freezes into the script, and it does not yet —
-the radius is in the scene and the set is recomputed. **The bare `within 5
-Å` spelling is also not parsed**: the grammar has `within N Å of X` and no
-bare-radius filter, so the radius is the default until that filter exists.
-Both are the next piece of this section.
+**The freeze is built**, in both binaries, because a figure's provenance
+must not depend on which one drew it:
+
+```
+show the symmetry mates
+   -> the symmetry mates = 8 mates · symops 2,3,4 · translations (0,0,-1),(0,0,0),… [2026-11-28]
+```
+
+Deterministic from the file, so why freeze it at all? Because the ATOMS can
+move. `mutate` is the one verb that changes coordinates, and a figure
+published with eight neighbours must not come back with seven because a
+sidechain was replaced. The identity is excluded — a record claiming the
+structure is its own neighbour would be wrong in every crystal figure's
+provenance.
+
+**NOT yet built, and both are small:**
+
+- **Reading the freeze BACK on replay.** §6's rule is that the frozen
+  binding is the authority, and the replay still recomputes. This is the
+  same half of §6 that `V1_4.md` §4 records for every other frozen term, so
+  it is one piece of work rather than a symmetry one.
+- **The bare `within 5 Å` spelling.** The grammar has `within N Å of X` and
+  no bare-radius filter, so the radius is the 5 Å default until that filter
+  exists. `SceneState.symmetryRadius` already reads a radius when one is
+  given.
 
 **The assembly wins when both are asked for**, and says so rather than
 silently composing: an assembly operator multiplied by a crystal operator

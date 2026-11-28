@@ -5177,8 +5177,20 @@ struct ShellView: View {
         let text = statement.object?.text.lowercased() ?? ""
         guard text.contains("cofactor") || text.contains("co-factor")
                 || text.contains("pocket") || text.contains("active site")
-                || text.contains("binding site") else { return nil }
+                || text.contains("binding site")
+                || text.contains("symmetry mate")
+                || text.contains("crystal contact") else { return nil }
         guard let s = structure else { return nil }
+        // **THE CRYSTAL COPIES FREEZE TOO** — §1.3. Before the engine is
+        // built, because this one needs no selection: the set comes from the
+        // operators and the atoms, not from resolving a noun.
+        if SceneState.namesSymmetryMates(statement),
+           let record = SymmetryExpander.frozenRecord(
+            of: s, within: SceneState.symmetryRadius(statement) ?? 5.0) {
+            return FreezeBinding(subject: statement.object?.text,
+                                 resolution: record,
+                                 stamp: AssertedAnnotation.stampToday())
+        }
         let engine = SelectionEngine(structure: s)
         if let cofactor = engine.frozenCofactor(of: statement) {
             return FreezeBinding(subject: statement.object?.text,

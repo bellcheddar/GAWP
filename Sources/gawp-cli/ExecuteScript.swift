@@ -682,6 +682,24 @@ func executeScript(_ script: Script, to outPath: String,
             frozenBindings += statement.bindings.count
             continue
         }
+        // **THE CRYSTAL COPIES FREEZE** — §1.3, and in BOTH binaries: a
+        // figure's provenance must not depend on which one drew it, which is
+        // the lesson the pocket freeze above is already a record of.
+        if let st = loaded, SceneState.namesSymmetryMates(statement),
+           let record = SymmetryExpander.frozenRecord(
+            of: st, within: SceneState.symmetryRadius(statement) ?? 5.0) {
+            var frozen = statement
+            frozen.bindings = [FreezeBinding(
+                subject: statement.object?.text, resolution: record,
+                stamp: AssertedAnnotation.stampToday())]
+            let tag = statement.verb.rawValue
+                .padding(toLength: 10, withPad: " ", startingAt: 0)
+            print("\(tag)\(frozen.render())")
+            for b in frozen.bindings { print("\(tag)  " + b.render()) }
+            scene.apply(frozen)
+            frozenBindings += 1
+            continue
+        }
         if let st = loaded,
            let resolved = SelectionEngine(structure: st)
                .frozenPocket(of: statement), !resolved.isEmpty {
