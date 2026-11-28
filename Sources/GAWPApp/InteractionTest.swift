@@ -343,10 +343,26 @@ enum InteractionTest {
         // this reads it, so the two runs cannot disagree about which one
         // they are.
         if residueOfAtom.isEmpty {
-            let only = await aSplashDoorOpensAStructure(window: window)
-            print("\(only.passed ? "ok  " : "FAIL") \(only.name) — \(only.note)")
-            print("interaction \(only.passed ? 1 : 0)/1 passed")
-            exit(only.passed ? 0 : 1)
+            // **BOTH OF THESE NEED A SESSION NOBODY HAS TOUCHED.**
+            //
+            // The second one measures whether a click moves the figure, and
+            // it can only do that while the script names no camera
+            // statement — which is the condition the fit was wrongly
+            // guarded by. Placed in the loaded run it passed against the
+            // OLD code as well, because the drag and zoom checks above it
+            // have already written camera lines and the fit it is looking
+            // for can no longer happen. A check that runs only where the
+            // defect is impossible is this project's signature mistake,
+            // and it took a mutation to see it.
+            var fresh = [await aSplashDoorOpensAStructure(window: window)]
+            fresh.append(await aClickDoesNotMoveTheFigure(window: window,
+                                                          camera: camera))
+            for r in fresh {
+                print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
+            }
+            let bad = fresh.filter { !$0.passed }.count
+            print("interaction \(fresh.count - bad)/\(fresh.count) passed")
+            exit(bad == 0 ? 0 : 1)
         }
         var results = [oneViewportRectangle(window: window)]
         results.append(centreBelongsToTheViewport(window: window))
@@ -950,6 +966,136 @@ extension InteractionTest {
             name: name, passed: true,
             note: "one click wrote \(written.count) lines beginning "
                 + "`\(load)`, and the structure arrived")
+    }
+
+    /// **A STATEMENT DOES NOT MOVE THE CAMERA.**
+    ///
+    /// Fitting the scene to the window was guarded only by "the script says
+    /// nothing about the camera", which stays true for a whole session
+    /// until someone drags — so it ran after every statement, and hiding
+    /// something silently zoomed the view onto what was left.
+    ///
+    /// **THREE WRONG GUESSES BEFORE A MEASUREMENT.** Clicking a residue was
+    /// the symptom I reported to Marc, and a mutation showed the old code
+    /// passing this check: a residue's sticks sit inside the protein.
+    /// `show the water as spheres` and `show the protein as surface` move
+    /// the fitted extent by 0.1 Å. Only a statement that changes what is
+    /// VISIBLE moves it, which is why this hides the protein first — and
+    /// why it now refuses to pass unless the extent it reads actually
+    /// moved.
+    ///
+    /// **MEASURED IN PIXELS, from the picture itself.** `figureCentre` is
+    /// where the atoms actually are on the drawable, so this compares the
+    /// same number before and after a real posted click. A source assertion
+    /// could only check that some condition was written down; this checks
+    /// that the figure held still, which is what was complained about.
+    ///
+    /// Runs AFTER `clickOpensAndClosesAResidue`, which leaves a residue
+    /// open — so this click lands on one and closes it, exercising the same
+    /// rebuild in the other direction.
+    static func aClickDoesNotMoveTheFigure(
+        window: NSWindow, camera: @escaping () -> Camera) async -> Result {
+        let name = "a statement does not move the camera"
+        guard let metal = metalFrame(in: window) else {
+            return Result(name: name, passed: false, note: "no viewport")
+        }
+        guard let pixels = figureCentre(), pixels.count > 0 else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: no atom pixels, so there is no figure "
+                    + "to click on.")
+        }
+        // **THE CAMERA, NOT THE DRAWN PIXELS.**
+        //
+        // The first version compared `figureCentre` before and after, and
+        // reported the FIXED build moving the figure 29×14 pixels. It had
+        // not: `figureCentre` is the centroid of drawn ATOM pixels, and the
+        // statement below adds waters all round the protein, so the
+        // centroid moves while the camera sits exactly still. A measurement
+        // that cannot tell "the view was refitted" from "the picture gained
+        // atoms" answers a different question from the one asked.
+        let before = camera()
+        let scale = window.backingScaleFactor
+        let centre = CGPoint(x: metal.minX + CGFloat(pixels.x) / scale,
+                             y: metal.minY + CGFloat(pixels.y) / scale)
+        var target: CGPoint?
+        search: for radius in stride(from: 0.0, through: 240.0, by: 12.0) {
+            for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
+                let a = degrees * Double.pi / 180
+                let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
+                                y: centre.y + CGFloat(sin(a)) * radius)
+                if atomAt(Int((p.x - metal.minX) * scale),
+                          Int((p.y - metal.minY) * scale)) {
+                    target = p
+                    break search
+                }
+                if radius == 0 { break }
+            }
+        }
+        guard let hit = target else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: found no atom pixel to click within "
+                    + "240 pt of the figure's centre.")
+        }
+        let height = window.contentView?.bounds.height ?? 0
+        await clickOnce(at: CGPoint(x: hit.x, y: height - hit.y), in: window)
+        await settle(0.6)
+        // **AND A STATEMENT THAT CHANGES THE EXTENT**, which is the one the
+        // old code actually moved.
+        //
+        // The click alone did NOT catch it, and a mutation proved that: a
+        // residue's sticks sit inside the protein, so the fitted centre and
+        // radius barely change and the refit lands the figure back where it
+        // was. I had reported "clicking a residue nudges the figure" to
+        // Marc from reading the code; measured, it does not. What the old
+        // code moved was any statement that grows the figure — showing the
+        // waters puts atoms well outside the protein, the fit rescales to
+        // include them, and everything on screen shifts.
+        //
+        // Through `statementRequested`, the channel a menu item uses, so
+        // these are sentences a user could have typed.
+        //
+        // TWO of them, and the check below refuses to pass unless one
+        // actually changed the extent. `show the water as spheres` alone
+        // did not: measured, it left the drawn extent exactly as it was,
+        // so the old code refitted to the same numbers and the camera held
+        // still for the wrong reason — a pass that proved nothing.
+        let extentBefore = fittedExtent?.radius
+        FileRequests.shared.statementRequested = "hide the protein"
+        await settle(1.0)
+        FileRequests.shared.statementRequested =
+            "show residues 1 to 10 as sticks"
+        await settle(1.5)
+        let extentAfter = fittedExtent?.radius
+        guard let e0 = extentBefore, let e1 = extentAfter,
+              abs(e1 - e0) > 0.5 else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: the statements left the extent at "
+                    + "\(extentAfter.map { String(format: "%.1f", $0) } ?? "nil") Å, "
+                    + "so a refit would have been a no-op and this proves "
+                    + "nothing about whether one happened.")
+        }
+        let after = camera()
+        // A refit changes BOTH: `Camera.frame(centre:radius:)` sets the
+        // target to the new centre and the distance from the new radius.
+        let moved = abs(after.distance - before.distance)
+            / max(before.distance, 0.001)
+        let shifted = simd_distance(after.target, before.target)
+        guard moved <= 0.001, shifted <= 0.001 else {
+            return Result(
+                name: name, passed: false,
+                note: String(format: "a statement refitted the view: "
+                             + "distance %.2f to %.2f, target moved %.2f Å. "
+                             + "Only a load should do that.",
+                             before.distance, after.distance, shifted))
+        }
+        return Result(
+            name: name, passed: true,
+            note: String(format: "distance held at %.2f while the extent "
+                         + "it would have been fitted to moved %.1f to "
+                         + "%.1f Å", after.distance, e0, e1))
     }
 
     static func clickOpensAndClosesAResidue(window: NSWindow) async
@@ -1650,6 +1796,21 @@ extension InteractionTest {
     /// run. A screen whose controls are exercised by nothing is the shape
     /// of this project's commonest defect — wired on one path and not the
     /// others — sitting on the one screen where it would be seen first.
+    /// **THE EXTENT THE SCENE WOULD BE FITTED TO**, reported on every
+    /// rebuild.
+    ///
+    /// A check that a statement does not refit the view is worthless unless
+    /// the statement it uses would have caused a refit. The first two
+    /// attempts proved nothing and said they had passed: a residue's sticks
+    /// sit inside the protein, and `show the water as spheres` turned out
+    /// to leave the drawn extent exactly as it was, so in both cases the
+    /// old code refitted to the same numbers and the camera held still for
+    /// the wrong reason.
+    ///
+    /// So the check reads this and REFUSES to pass unless the extent
+    /// actually moved. A premise that is never checked is how a guard comes
+    /// to pass on the build it was written to fail.
+    @MainActor static var fittedExtent: (centre: SIMD3<Float>, radius: Float)?
     @MainActor static var splashFirstChip: CGRect = .zero
     @MainActor static var findField: CGRect = .zero
     @MainActor static var commandField: CGRect = .zero

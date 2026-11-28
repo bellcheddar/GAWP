@@ -6391,6 +6391,34 @@ struct CanvasWorkspace: View {
         var lastScene: SceneState?
         var lastStructure: Structure?
 
+        /// **THE `load` LINES THE VIEW WAS LAST FITTED TO.**
+        ///
+        /// Fitting the scene to the window was guarded only by "the script
+        /// says nothing about the camera", which stays true for a whole
+        /// session until someone drags — so it ran after EVERY statement,
+        /// and every statement rebuilds. Hide something and the view
+        /// silently zooms and recentres on what is left.
+        ///
+        /// **MEASURED, after I described the symptom wrongly.** I told Marc
+        /// that clicking a residue nudged the figure, from reading this
+        /// code. It does not: a residue's sticks sit inside the protein, so
+        /// the fit lands on the same numbers and nothing moves. Two further
+        /// guesses were also wrong — `show the water as spheres` and `show
+        /// the protein as surface` move the fitted extent by 0.1 Å, because
+        /// the protein dominates it.
+        ///
+        /// What does move is a statement that changes what is VISIBLE:
+        /// `hide the protein` then `show residues 1 to 10 as sticks` took
+        /// the camera from 139.77 to 132.73 with the target shifting 2.15 Å.
+        /// That is the defect, and it is not the one I reported.
+        ///
+        /// Fitting belongs to a LOAD. The script is the state, so "a
+        /// different thing is on screen" is exactly "the `load` lines
+        /// changed" — which also covers opening a second structure, where
+        /// refitting is wanted, and excludes every styling statement, where
+        /// it is not.
+        var framedFor: [String] = []
+
         /// **THE HOVER, APPLIED.** Writes the halo and nothing else: it
         /// deliberately does not touch the SELECTION, because the pointer
         /// crossing a line is not a selection and must not read like one.
@@ -6949,8 +6977,27 @@ struct CanvasWorkspace: View {
                 guard let st = try? Canon.parse(line) else { return false }
                 return ViewStatements.isCameraStatement(st)
             }
-            if !saysWhereTheCameraIs {
+            // **AND ONLY WHEN WHAT IS LOADED HAS CHANGED.**
+            //
+            // The guard above stays true for a whole session until someone
+            // touches the camera, so on its own it fitted the scene after
+            // every statement: hide something and the view zooms onto what
+            // is left, without being asked. See `framedFor` for the
+            // measurement, and for the two symptoms I guessed wrongly
+            // before taking one.
+            // Reported whether or not it is used, so a check can ask
+            // whether a statement WOULD have moved the view. `apply` is
+            // not main-actor isolated and the report is, so it is hopped
+            // rather than made nonisolated: the harness reads it on the
+            // main actor between statements, never during one.
+            let extent = (built.centre, built.radius)
+            Task { @MainActor in InteractionTest.fittedExtent = extent }
+            let loads = state.script.filter { line in
+                (try? Canon.parse(line))?.verb == .load
+            }
+            if !saysWhereTheCameraIs, loads != framedFor {
                 camera.frame(centre: built.centre, radius: built.radius)
+                framedFor = loads
             }
         }
     }
