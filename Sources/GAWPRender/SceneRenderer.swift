@@ -355,6 +355,22 @@ public enum SceneRenderer {
                 for i in 0..<total where sel.contains(i) { visible[i] = true }
                 continue
             }
+            // **A HIDE THAT NAMES A STYLE TAKES THE STYLE OFF, NOT THE
+            // ATOMS.** `hide the surface` reached here and hid 660 of 660
+            // atoms — the whole of ubiquitin — because `the surface`
+            // resolved like any other object, which is the failure the old
+            // `hide atoms as surface` rewrite had and the reason that
+            // rewrite was removed.
+            //
+            // **THERE ARE TWO IMPLEMENTATIONS OF HIDE**, and that is why
+            // fixing the scene was not enough: `SceneState.apply` keeps a
+            // model, and this loop re-walks `scene.script` and re-derives
+            // visibility from the text. Dropping the style in the scene
+            // stopped the surface being DRAWN and this loop still hid every
+            // atom, so the figure came out empty while the scene dictionary
+            // looked perfect. Measured by rendering it — a scene is not a
+            // figure, and my first test for this asserted the dictionary.
+            if SceneState.namesAStyle(key) != nil { continue }
             guard let sel = atoms(of: key) else {
                 if hidReported.insert(key).inserted {
                     notify("hide      \(key) HID NOTHING: "

@@ -1754,6 +1754,25 @@ public struct SelectionEngine {
                 + "the ligand` — and `\(text)` refers to it from then on.")
         }
 
+        // **A STYLE IS A REPRESENTATION, NOT ATOMS.**
+        //
+        // `select the surface`, `colour the surface by electrostatics`.
+        // "Nothing in this structure is called 'the surface'" is true and
+        // tells a user nothing: the surface is on their screen. The styles
+        // are listed from `Style`'s own cases by the scene, which this
+        // module cannot import — so the words are checked here against the
+        // same spellings, and `styleWordsAgree` fails if the two drift.
+        if Self.styleWords.contains(lower)
+            || (lower.hasPrefix("the ")
+                && Self.styleWords.contains(String(lower.dropFirst(4)))) {
+            throw SelectionError.notAnAtomSelection(
+                text,
+                because: "a \(lower.replacingOccurrences(of: "the ", with: "")) "
+                    + "is a way of DRAWING atoms rather than a set of them. "
+                    + "`show <selection> as \(lower.replacingOccurrences(of: "the ", with: ""))` "
+                    + "draws it and `hide \(lower)` takes it off.")
+        }
+
         // **A LABEL IS A DECORATION, NOT ATOMS.**
         //
         // `select the labels` and `colour the labels red` land here, and
@@ -1834,6 +1853,15 @@ public struct SelectionEngine {
     /// test `pronounSetsAgree` fails if they ever diverge.
     public static let pronouns: Set<String> = ["it", "that", "them",
                                                "those", "these"]
+
+    /// The style names, as `GAWPStyle.Style` spells them. `GAWPData` cannot
+    /// import `GAWPStyle`, which is why this list is here; the test
+    /// `styleWordsAgree` compares the two and fails if either moves.
+    public static let styleWords: Set<String> = [
+        "lines", "sticks", "ball and stick", "spheres", "dots",
+        "cartoon", "ribbon", "tube", "worm", "trace",
+        "surface", "mesh", "volume", "slice",
+    ]
 
     /// **BINDS THE PRONOUNS TO WHAT THEY REFER TO**, by resolving the
     /// antecedent phrase once and naming the result.

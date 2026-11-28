@@ -289,6 +289,24 @@ public struct SceneState: Sendable {
     /// One predicate, because the pre-run report in `gawp-cli` has to say
     /// the same thing `apply` will do, and two spellings of "is this the
     /// background" is how the report and the figure come to disagree.
+    /// **THE STYLE A HIDE NAMES**, or nil when the object is a selection.
+    ///
+    /// `the surface`, `surface`, `the surfaces`, `the cartoon` — the
+    /// representation rather than a thing that has one. Matched against
+    /// `Style`'s own cases, so a style added to the grammar is hideable the
+    /// same day and a word that is not a style stays a selection.
+    public static func namesAStyle(_ key: String) -> String? {
+        var k = key.lowercased().trimmingCharacters(in: .whitespaces)
+        for prefix in ["the ", "all the ", "every "] where k.hasPrefix(prefix) {
+            k = String(k.dropFirst(prefix.count))
+            break
+        }
+        if k.hasSuffix("s"), Style(rawValue: String(k.dropLast())) != nil {
+            k = String(k.dropLast())
+        }
+        return Style(rawValue: k)?.rawValue
+    }
+
     /// `the labels`, `labels`, `all the labels` — the decoration itself
     /// rather than a thing that has one.
     public static func namesTheLabels(_ key: String) -> Bool {
@@ -600,6 +618,49 @@ public struct SceneState: Sendable {
                 labelled.removeAll()
                 labelEachResidue.removeAll()
                 return SceneEffect(verb: s.verb, line: line)
+            }
+            // **`hide the surface` TAKES THE SURFACE OFF, 2026-11-28.**
+            //
+            // The gap `V1_3.md` §3 recorded — *"`hide the surface` hides the
+            // atoms, not the surface… a style is not a thing the hide verb
+            // can name yet"* — and three of fable's 323 (`hide the surface`,
+            // `turn off the surface`, `hide the cartoon`).
+            //
+            // `rewriteStyleFirst` already refuses to rewrite these, and its
+            // comment says exactly why: `hide the surface` became `hide
+            // atoms as surface`, which GAWP applied as *hide → 660 atoms*,
+            // the style ignored and the whole figure dark. That refusal
+            // asked for this: the hide has to name the STYLE, which is a
+            // thing the SCENE knows about and the engine does not, because
+            // a style is not made of atoms.
+            //
+            // **ONE STYLE PER KEY is what makes it well defined.** A figure
+            // carries a surface over a cartoon as two keys (`show the
+            // protein as cartoon`, `show atoms as surface`) — the §2.13
+            // acceptance case — so dropping every key whose style is the
+            // named one leaves the cartoon exactly as it was. When the
+            // surface is the only thing asserted, the selection is left
+            // with no style, which IS what "hide the surface" means then.
+            //
+            // **AND THE KEY IS *NOT* ADDED TO `hidden`.** The first version
+            // did both — dropped the style and hid the key — and the
+            // rendered figure came out nearly EMPTY while the scene
+            // dictionary looked perfect: `styles["the protein"] ==
+            // "cartoon"` with the surface gone. `show atoms as surface` is
+            // keyed on `atoms`, so `hidden.insert("atoms")` hides every atom
+            // in the structure, cartoon included.
+            //
+            // That is the same failure the old `hide atoms as surface`
+            // rewrite had, arrived at from the other direction, and my test
+            // for it passed because it asserted the DICTIONARY rather than
+            // the picture. The surface is drawn because `styles[key]` says
+            // surface; removing that entry is the whole of taking it off.
+            if let named = Self.namesAStyle(key) {
+                for k in styles.filter({ $0.value == named }).map(\.key) {
+                    styles.removeValue(forKey: k)
+                }
+                return SceneEffect(verb: s.verb, line: line,
+                                   atomsAffected: atomsAffected)
             }
             hidden.insert(key)
         case .colour:

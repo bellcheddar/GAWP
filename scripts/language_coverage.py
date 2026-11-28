@@ -134,6 +134,22 @@ def resolve(cli: str, structure: str, line: str, png: str) -> tuple[int, bool]:
     m = re.search(r"selected\s+(\d+) of", o)
     n = int(m.group(1)) if m else -1
     spoken = bool(re.search(r"NOTHING MATCHED|selects nothing|error:", o))
+    # **THE ENGINE'S OWN CLASSIFICATION, not a guess from this file.**
+    #
+    # `hide the labels`, `show the ramachandran` and `colour the background
+    # in white` name things that are NOT MADE OF ATOMS — a decoration, an
+    # overlay, the figure's ground — and the scene applies all three. The
+    # engine says so in as many words ("is not an atom selection"), and this
+    # harness counted them dead anyway, because it asked only whether atoms
+    # had resolved.
+    #
+    # Scoring them dead is the same mistake as scoring 1crn's disulfides
+    # dead against a kinase: a measurement that reports working behaviour as
+    # a defect. The marker is the engine's phrase rather than a list of
+    # nouns kept here, so a noun added tomorrow is classified by the code
+    # that knows.
+    if "is not an atom selection" in o:
+        return -2, True
     return n, spoken
 
 
@@ -177,7 +193,7 @@ def main() -> int:
     out_dir = tempfile.mkdtemp(prefix="gawp-coverage-")
     png = os.path.join(out_dir, "frame.png")
     understood, dead, refused, elsewhere = [], [], [], []
-    absent, silent = [], []
+    absent, silent, scene_level = [], [], []
 
     for said in rows:
         parsed, lines = render_of(cli, said)
@@ -202,6 +218,7 @@ def main() -> int:
         # **THE SENTENCE IS ALIVE IF ANY OF ITS LINES RESOLVES HERE.**
         alive = False
         quiet_here = False
+        not_atoms = False
         for l in selecting:
             if needs_an_antecedent(l):
                 n, spoken = resolve_in_a_script(cli, structure, l)
@@ -210,8 +227,17 @@ def main() -> int:
             if n > 0:
                 alive = True
                 break
+            if n == -2:
+                not_atoms = True
+                break
             if not spoken:
                 quiet_here = True
+        # Not an atom selection at all: the scene applies it, and there are
+        # no atoms for this check to count.
+        if not_atoms:
+            understood.append(said)
+            scene_level.append(said)
+            continue
         if alive:
             understood.append(said)
             continue
@@ -254,6 +280,8 @@ def main() -> int:
           % len(elsewhere))
     print("            %4d          understood, absent from %s, alive "
           "elsewhere" % (len(absent), os.path.basename(structure)))
+    print("            %4d          understood, not made of atoms (a "
+          "decoration, an overlay, the ground)" % len(scene_level))
     print()
     if absent:
         print("absent from this structure, satisfied by another fixture:")

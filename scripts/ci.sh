@@ -984,6 +984,19 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   rad=$(echo "$scale_line" | sed -E 's/.*radius ([0-9.]+) .*/\1/')
   ./scripts/scale-check.sh "$ppa" "$rad" 900
 
+  # **AND `hide the surface` MUST LEAVE WHAT WAS UNDER IT.**
+  #
+  # Built on 2026-11-28, with the scene dropping the style correctly and
+  # every unit test passing — and the rendered figure came out nearly empty,
+  # because there are two implementations of hide and the renderer's one went
+  # on hiding all 660 atoms of ubiquitin. The unit test asserted the scene's
+  # dictionary, which was true of a figure with nothing in it.
+  #
+  # Three figures and the relation between them. Both branches proved by
+  # mutation: with the renderer's skip removed it fails, and it cannot pass
+  # on a build that never draws a surface either.
+  ./scripts/style-hide-check.sh
+
   echo "shot      a malformed size is refused"
 
   # **AND `light` MUST ACTUALLY RENDER LIGHT.**

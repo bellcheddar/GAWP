@@ -279,3 +279,92 @@ struct CommandLayerFreezeTests {
                 "the original binding was replaced: \(frozen)")
     }
 }
+
+/// **`hide the surface` TAKES THE SURFACE OFF.**
+///
+/// The gap `V1_3.md` §3 recorded on 2026-11-26: *"`hide the surface` hides
+/// the atoms, not the surface… a style is not a thing the hide verb can name
+/// yet."* Three of fable's 323 say it.
+///
+/// `rewriteStyleFirst` already refuses to rewrite these and its comment says
+/// why: `hide the surface` became `hide atoms as surface`, which GAWP applied
+/// as *hide → 660 atoms* — the style ignored and the whole figure dark. That
+/// refusal asked for this fix, because the hide has to name the STYLE, and a
+/// style is a thing the scene knows about rather than a set of atoms.
+@Suite("a hide can name a style")
+struct PerStyleHideTests {
+
+    private func scene(_ lines: [String]) throws -> SceneState {
+        var scene = SceneState()
+        for l in lines { _ = scene.apply(try Canon.parse(l)) }
+        return scene
+    }
+
+    /// **THESE TEST THE SCENE, AND THE SCENE IS NOT THE FIGURE.**
+    ///
+    /// Every assertion in this suite passed while the rendered figure came
+    /// out nearly EMPTY: there are two implementations of hide —
+    /// `SceneState.apply` keeps this model, and `SceneRenderer.build`
+    /// re-walks the script and re-derives visibility from the text — and the
+    /// second went on hiding all 660 atoms of ubiquitin. The dictionary read
+    /// `styles["the protein"] == "cartoon"` for a picture with nothing in
+    /// it.
+    ///
+    /// `scripts/style-hide-check.sh` renders three figures and is the check
+    /// that can tell. These stay because they say WHICH half is wrong when
+    /// one of them is.
+    ///
+    /// **THE CASE THE ACCEPTANCE SUITE ALREADY DRAWS**: a surface over a
+    /// cartoon, as two keys. Hiding the surface must leave the cartoon.
+    @Test("hiding the surface leaves the cartoon that was under it")
+    func theCartoonSurvives() throws {
+        let s = try scene(["show the protein as cartoon",
+                           "show atoms as surface",
+                           "hide the surface"])
+        #expect(s.styles["the protein"] == "cartoon",
+                "the cartoon went with the surface: \(s.styles)")
+        #expect(!s.styles.values.contains("surface"),
+                "the surface is still asserted: \(s.styles)")
+        // **AND THE KEY IS NOT HIDDEN.** Hiding it is what emptied the
+        // figure: `show atoms as surface` is keyed on `atoms`, so hiding
+        // that key hides every atom in the structure.
+        #expect(!s.hidden.contains("atoms"),
+                "hiding the surface hid every atom: \(s.hidden)")
+    }
+
+    /// Every spelling, and the cartoon can be hidden the same way.
+    @Test("the surface, surfaces and the cartoon are all hideable")
+    func everySpelling() throws {
+        for word in ["hide the surface", "turn off the surface",
+                     "hide surface", "hide the surfaces"] {
+            let s = try scene(["show atoms as surface", word])
+            #expect(!s.styles.values.contains("surface"),
+                    "`\(word)` left the surface: \(s.styles)")
+        }
+        let c = try scene(["show the protein as cartoon", "hide the cartoon"])
+        #expect(!c.styles.values.contains("cartoon"),
+                "the cartoon survived being hidden: \(c.styles)")
+    }
+
+    /// **AND A HIDE THAT NAMES A SELECTION IS UNTOUCHED.** This is the whole
+    /// risk: `hide the water` must stay a hide of atoms, not be read as a
+    /// style nobody asked about.
+    @Test("hiding a selection still hides atoms")
+    func selectionsAreUntouched() throws {
+        let s = try scene(["show the protein as cartoon", "hide the water"])
+        #expect(s.hidden.contains("the water"),
+                "the water was not hidden: \(s.hidden)")
+        #expect(s.styles["the protein"] == "cartoon",
+                "a hide of atoms removed a style: \(s.styles)")
+    }
+
+    /// **ONE WORD LIST, TWO MODULES.** `GAWPData` cannot import
+    /// `GAWPStyle`, so the style names exist twice; the comment on each
+    /// promises this test.
+    @Test("the style words agree with the Style enum")
+    func styleWordsAgree() {
+        let fromEnum = Set(Style.allCases.map(\.rawValue))
+        #expect(SelectionEngine.styleWords == fromEnum,
+                "engine \(SelectionEngine.styleWords.sorted()) vs enum \(fromEnum.sorted())")
+    }
+}
