@@ -1308,8 +1308,40 @@ extension Parser {
         for k in (i + 1)..<t.count where t[k].lower == "as" { return }
 
         // 1. `show [the] STYLE [of|for NOUN]` — the style comes first.
+        //
+        // **`a` AND `an` TOO, 2026-11-28.** Only `the` was skipped, so
+        // `show a surface` left the article where the noun should be and
+        // rendered **`show a as surface`** — a sentence about a thing
+        // called "a", which parses, reads as nonsense and selects nothing.
+        // `generate a surface for the protein` and `make me a surface` both
+        // reach here, so the indefinite article is the commoner one.
+        //
+        // **AND AN ADJECTIVE IN FRONT OF THE STYLE.** `show a transparent
+        // surface` is one of fable's 323: the adjective is a DECORATION the
+        // grammar already has, so it moves to the tail where §3 writes it.
+        // 50% because that is the figure convention and the number anyone
+        // adjusts first; it is written into the script, so it is visible
+        // and changeable rather than a hidden default.
         var at = i + 1
-        if t[at].lower == "the", at + 1 < t.count { at += 1 }
+        if ["the", "a", "an"].contains(t[at].lower), at + 1 < t.count {
+            at += 1
+        }
+        var transparency: [Token] = []
+        if at + 1 < t.count,
+           ["transparent", "see-through", "translucent"].contains(t[at].lower) {
+            var probe2 = self
+            probe2.i = at + 1
+            if probe2.matchStyle() != nil {
+                transparency = [
+                    Token(kind: .comma, raw: ",", lower: ",",
+                          value: nil, unit: nil),
+                    Token(kind: .percent, raw: "50%", lower: "50%",
+                          value: 50, unit: "%"),
+                    word("transparent"),
+                ]
+                t.remove(at: at)
+            }
+        }
         var probe = self
         probe.i = at
         if probe.matchStyle() != nil {
@@ -1321,12 +1353,14 @@ extension Parser {
                 t.append(word("atoms"))
                 t.append(word("as"))
                 t.append(contentsOf: style)
+                t.append(contentsOf: transparency)
                 return
             }
             // `of` or `for` introduces the object: swap the two sides.
             if ["of", "for"].contains(t[styleEnd].lower), styleEnd + 1 < t.count {
                 let style = Array(t[at..<styleEnd])
                 let object = Array(t[(styleEnd + 1)..<t.count])
+                defer { t.append(contentsOf: transparency) }
                 t.removeSubrange(i + 1..<t.count)
                 t.append(contentsOf: object)
                 t.append(word("as"))

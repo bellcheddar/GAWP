@@ -264,3 +264,50 @@ struct DescribedTargetTests {
         #expect(a == b, "typed \(a) vs canonical \(b)")
     }
 }
+
+/// **`show a transparent surface` — AN ARTICLE AND AN ADJECTIVE.**
+///
+/// The last of fable's 323 that was dead for a reason the language could
+/// fix. `rewriteStyleFirst` skipped only `the`, so `show a surface` left the
+/// article where the noun should be and rendered **`show a as surface`** — a
+/// sentence about a thing called "a", which parses, reads as nonsense and
+/// selects nothing. `generate a surface for the protein` and `make me a
+/// surface` both reach that rewrite, so the indefinite article is the
+/// commoner one.
+@Suite("an article and an adjective in front of a style")
+struct StyleArticleAndAdjectiveTests {
+
+    private func render(_ s: String) throws -> String {
+        try Canon.parse(s).render()
+    }
+
+    @Test("an indefinite article is not the object")
+    func theArticleIsNotTheObject() throws {
+        #expect(try render("show a surface") == "show atoms as surface")
+        #expect(try render("show an envelope") != "show an as envelope")
+        #expect(try render("show the surface") == "show atoms as surface")
+        #expect(try render("show a cartoon") == "show atoms as cartoon")
+    }
+
+    /// **THE ADJECTIVE BECOMES THE DECORATION THE GRAMMAR ALREADY HAS**, at
+    /// the figure convention of 50% — written into the script, so it is
+    /// visible and changeable rather than a hidden default.
+    @Test("transparent moves to the tail as a percentage")
+    func transparentBecomesAPercentage() throws {
+        #expect(try render("show a transparent surface")
+                == "show atoms as surface, 50% transparent")
+        #expect(try render("show a transparent surface of the protein")
+                == "show the protein as surface, 50% transparent")
+    }
+
+    /// **AND A STATED PERCENTAGE IS UNTOUCHED**, which is the risk: a
+    /// rewrite that supplied its own number over the user's would be worse
+    /// than the dead end it replaces.
+    @Test("a percentage the user wrote wins")
+    func theUsersNumberWins() throws {
+        #expect(try render("show the protein as surface, 70% transparent")
+                == "show the protein as surface, 70% transparent")
+        #expect(try render("show both as cartoon, 70% transparent")
+                == "show both as cartoon, 70% transparent")
+    }
+}
