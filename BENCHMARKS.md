@@ -16335,11 +16335,11 @@ instructions. `V1_4.md` §5 is the record; this is what the numbers did.
 | understood | 64.7% | 67.2% | 78.6% | **81.1%** |
 | dead | 15.8% | 13.3% | 3.1% | **1.5%** |
 | of those, SILENT | not measured | 0 | 0 | **0** |
-| tests | 2,073 | 2,073 | 2,107 | **2,171** |
+| tests | 2,073 | 2,073 | 2,107 | **2,174** |
 | automaton transitions | 607 | 607 | 649 | **663** |
 
-**Five sentences of fable's 323 are still dead, and three of them are
-decisions**: `select D184` and `select the nucleotide` each name two things
+**Five sentences of fable's 323 are still dead, all five say something
+true, and two of them are decisions**: `select D184` and `select the nucleotide` each name two things
 and GAWP refuses to choose, naming both readings. The remaining two are the
 symmetry trio — `SYMMETRY_MAPS.md` work, a real feature rather than a
 language gap.
