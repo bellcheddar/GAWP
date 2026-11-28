@@ -196,6 +196,20 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// §14, the way `FORMAT` was.
     case nucleicAcid = "the nucleic acid"
     case helices, sheets, loops, interface, pocket
+    /// **THE CRYSTAL COPIES AROUND THIS ONE** — `SYMMETRY_MAPS.md` §1.3.
+    ///
+    /// **NOT AN ATOM SELECTION, and that is the whole of its design.** §1.2
+    /// is explicit that instances are an orthogonal axis rather than a third
+    /// hierarchy level: a mate is a transform plus a label, never a new
+    /// structure and never atoms of its own. So `select the symmetry mates`
+    /// is refused by name and `show the symmetry mates` sets a scene
+    /// property, exactly as `colour the background in …` does.
+    ///
+    /// §1.5 says what the word is for, and it is not showing mates as an end
+    /// in itself: "is this interface real?" and "is my ligand at a crystal
+    /// contact?" are the two daily questions, and both start from seeing
+    /// which copies come near this one.
+    case symmetryMates = "the symmetry mates"
     /// **DISULPHIDE BRIDGES**, found by geometry.
     ///
     /// `select the disulfides` parsed as a literal name before today and

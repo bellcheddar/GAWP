@@ -199,6 +199,15 @@ struct AbbreviationRoutingTests {
     /// are sidechain and backbone. `h2o` and `hoh` are water, `hoh` being
     /// the PDB component code for it.
     static let entityMeanings: [(word: String, means: String)] = [
+        // **THE CRYSTAL COPIES** — `SYMMETRY_MAPS.md` §1.3. `crystal
+        // contact` is what §1.5 says the word is actually FOR: "is this
+        // interface real?" is asked about a contact, and the answer is the
+        // mates. The canonical spelling is plural because a crystal has
+        // several.
+        ("symmetry mate", "the symmetry mates"),
+        ("symmetry mates", "the symmetry mates"),
+        ("crystal contact", "the symmetry mates"),
+        ("crystal contacts", "the symmetry mates"),
         ("wat", "water"), ("h2o", "water"), ("hoh", "water"),
         ("hydro", "hydrogens"), ("hydrogen", "hydrogens"),
         ("lig", "the ligand"), ("ligand", "the ligand"),

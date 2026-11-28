@@ -220,6 +220,27 @@ enum Vocab {
         // list, found here by diffing `Entity.allCases` against this table
         // and now guarded by a test that does the same.
         ("the cofactor", .cofactor), ("the co-factor", .cofactor),
+        // **THE CRYSTAL COPIES** — `SYMMETRY_MAPS.md` §1.3. Added here and
+        // not only to the parser, for the reason the comment above gives:
+        // this list is what the exported automaton and the on-device
+        // model's prompt are generated from, so a noun missing from it is a
+        // noun the model can never suggest. `EntityVocabularyTests` diffs
+        // `Entity.allCases` against this table and would have said so.
+        //
+        // `the symmetry mate` singular too: somebody asking about ONE
+        // contact says it that way, and the answer is the same list.
+        // Every spelling, not only the canonical one: the singulariser maps
+        // `crystal contact` here, and a phrase it maps TO that this table
+        // does not list parses as a literal name instead — which is what
+        // `SynonymRoutingTests` said, by name, on the first run.
+        ("the symmetry mates", .symmetryMates),
+        ("the symmetry mate", .symmetryMates),
+        ("symmetry mates", .symmetryMates),
+        ("symmetry mate", .symmetryMates),
+        ("the crystal contacts", .symmetryMates),
+        ("the crystal contact", .symmetryMates),
+        ("crystal contacts", .symmetryMates),
+        ("crystal contact", .symmetryMates),
         // **FABLE'S NOUN TABLE, 2026-11-27.** Each of these was PARSING as
         // a literal name and selecting nothing, which is the dead end that
         // now reports itself — so they were found by reading the report and
@@ -383,6 +404,12 @@ enum Vocab {
         // resolve-one-or-propose rule is in `SelectionEngine`.
         "cofactor": "the cofactor", "co-factor": "the cofactor",
         "cofactors": "the cofactor", "co-factors": "the cofactor",
+        // The canonical spelling is the PLURAL here, because a crystal has
+        // several and §1.3 writes it that way.
+        "symmetry mate": "the symmetry mates",
+        "symmetry mates": "the symmetry mates",
+        "crystal contact": "the symmetry mates",
+        "crystal contacts": "the symmetry mates",
     ]
 
     // MARK: Filters (GRAMMAR.md §5.1) — all keyword-led

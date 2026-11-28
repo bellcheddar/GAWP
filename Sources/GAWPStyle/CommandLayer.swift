@@ -63,6 +63,22 @@ public struct SceneState: Sendable {
     /// the LAST one wins exactly as it does for every other property.
     public private(set) var ground: String?
 
+    /// **THE CRYSTAL COPIES THE SCRIPT ASKED FOR** — `SYMMETRY_MAPS.md`
+    /// §1.3, and nil when it never asked.
+    ///
+    /// A scene property rather than a selection, because §1.2 makes an
+    /// instance a transform plus a label and never atoms. `show the symmetry
+    /// mates` writes it, `hide the symmetry mates` clears it, and the last
+    /// one wins exactly as it does for the ground.
+    ///
+    /// The RADIUS is here and the operators are not: which operators come
+    /// within it is a property of the structure, resolved where the atoms
+    /// are and frozen into the script per §1.3 — *"`symmetry mates within 5
+    /// Å` resolves to a specific operator-and-translation set, and that
+    /// freezes"*. Keeping the resolved set in the scene would be the second
+    /// source of truth this project keeps finding.
+    public private(set) var symmetryMateRadius: Double?
+
     /// Statements only — the script WITHOUT its frozen binding lines.
     ///
     /// `script` gained those lines so the record travels with a figure, and
@@ -321,6 +337,36 @@ public struct SceneState: Sendable {
         return k == "the background" || k == "background"
     }
 
+    /// Whether a statement's object is the crystal copies.
+    ///
+    /// On the ENTITY, not the text: `Entity.symmetryMates` is what the
+    /// vocabulary maps every spelling to — `the symmetry mates`, the
+    /// singular, and `the crystal contacts` — so matching the entity catches
+    /// all of them and a future spelling for free. Matching text would have
+    /// been the fifth place in this repository where one fact is spelled
+    /// twice.
+    static func namesSymmetryMates(_ s: Statement) -> Bool {
+        guard case .noun(let n)? = s.object else { return false }
+        return n.entity == .symmetryMates
+    }
+
+    /// The radius a `within N Å` asked for, when the statement says one.
+    ///
+    /// §1.3 writes `show the symmetry mates within 5 Å`; the bare radius has
+    /// no modifier kind of its own yet, so this reads the `withinOf` form —
+    /// `within 5 Å of …` — and the default stands for the bare one.
+    static func symmetryRadius(_ s: Statement) -> Double? {
+        for m in s.modifiers where m.kind == .withinOf {
+            for operand in m.operands {
+                if let v = Double(operand.filter({ $0.isNumber || $0 == "." })),
+                   v > 0 {
+                    return v
+                }
+            }
+        }
+        return nil
+    }
+
     /// The ground a statement declares, or nil if it declares none.
     ///
     /// Static so the CLI can ask a script what ground it will end up with
@@ -531,6 +577,23 @@ public struct SceneState: Sendable {
                 names[object.text] = phrase
             }
         case .show:
+            // **THE CRYSTAL COPIES, before anything tries to select them.**
+            //
+            // `SYMMETRY_MAPS.md` §1.2: an instance is a transform plus a
+            // label and never atoms, so this cannot go through the selection
+            // path — and the engine's own refusal for the noun says "`show
+            // the symmetry mates` draws them", which was a message telling
+            // the user to run the statement it had just refused. A sentence
+            // that contradicts itself is worse than either half.
+            //
+            // The radius defaults to 5 Å, which is §1.3's own example and
+            // the distance a crystallographer means by a contact. Returning
+            // here is what keeps the renderer from seeing the phrase as a
+            // selection at all, exactly as the ground does below.
+            if Self.namesSymmetryMates(s) {
+                symmetryMateRadius = Self.symmetryRadius(s) ?? 5.0
+                return SceneEffect(verb: s.verb, line: line)
+            }
             // `show the map at 3 sigma` — SYMMETRY_MAPS.md §2.2's own
             // example. `atSigma` parsed into the AST and the scene threw it
             // away, so the statement drew nothing at all: another modifier
@@ -598,6 +661,13 @@ public struct SceneState: Sendable {
                 if let material { materials[key] = material }
             }
         case .hide:
+            // The other half: `hide the symmetry mates` clears the request,
+            // and does NOT go through `hidden`, which is a set of selection
+            // keys. A copy is not a selection.
+            if Self.namesSymmetryMates(s) {
+                symmetryMateRadius = nil
+                return SceneEffect(verb: s.verb, line: line)
+            }
             // `hide the ramachandran` turns the overlay off. It is not an
             // atom selection, so adding it to `hidden` alone would hide
             // nothing and leave the plot on screen.

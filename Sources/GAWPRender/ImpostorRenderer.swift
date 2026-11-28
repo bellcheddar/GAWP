@@ -22,6 +22,14 @@ public final class InstanceTransforms {
     public let count: Int
     public let buffer: MTLBuffer
     public private(set) var provenance: [String]
+    /// **THE TRANSFORMS THEMSELVES**, kept rather than only uploaded.
+    ///
+    /// The buffer is for the GPU and cannot be read back usefully, so a
+    /// caller that needs to know WHERE the copies are — the camera, which
+    /// has to frame them — had nothing to ask. Framing on the asymmetric
+    /// unit alone is why the first crystal-packing figure ran off all four
+    /// edges, and why a biological dimer framed one monomer.
+    public private(set) var transforms: [Transform]
 
     public var residentBytes: Int { count * 48 }
 
@@ -33,6 +41,7 @@ public final class InstanceTransforms {
         }
         count = list.count
         provenance = list.map(\.provenance)
+        transforms = list.map(\.transform)
         var rows = [Float]()
         rows.reserveCapacity(count * 12)
         for i in list {

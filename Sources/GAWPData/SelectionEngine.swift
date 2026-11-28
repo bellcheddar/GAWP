@@ -347,6 +347,28 @@ public struct SelectionEngine {
         case .atoms, .residues, .chains:
             return Selection.all(universe: s.atomCount)
 
+        // **A MATE IS NOT ATOMS**, which `SYMMETRY_MAPS.md` §1.2 settles:
+        // instances are an orthogonal axis, so a mate is a transform plus a
+        // label and never a selectable thing. `show the symmetry mates` is a
+        // scene statement; selecting them is refused here by name, with the
+        // count said out loud so the refusal is informative rather than
+        // merely correct.
+        //
+        // The compiler asked this question — the switch stopped being
+        // exhaustive the moment the entity existed — which is the right way
+        // round: a new noun that nobody decided the meaning of cannot
+        // compile.
+        case .symmetryMates:
+            let n = (try? SymmetryExpander.mates(of: s, within: 5).count) ?? 1
+            throw SelectionError.notAnAtomSelection(
+                "the symmetry mates",
+                because: "they are copies of this structure placed by the "
+                    + "crystal's own operators — \(max(0, n - 1)) of them "
+                    + "within 5 Å — and a copy is a transform rather than "
+                    + "atoms of its own. `show the symmetry mates` draws "
+                    + "them; to select atoms NEAR one, say what you want of "
+                    + "this copy, because that is where the atoms are.")
+
         case .map:
             // A MAP HAS NO ATOMS. `the map` is a volume, and `show the map as
             // mesh` is handled by the volume renderer rather than the
@@ -2002,8 +2024,14 @@ public struct SelectionEngine {
                 + "(SYMMETRY_MAPS.md §1.2: a transform and a label), so "
                 + "`\(text)` is not something a selection can name.")
         }
-        if ["symmetry mates", "the symmetry mates", "symmetry",
-            "the unit cell", "unit cell", "symmetry copies"]
+        // **`the symmetry mates` LEFT THIS LIST when it became an Entity.**
+        //
+        // It stayed for one build and made the new `case .symmetryMates`
+        // unreachable — a guard that cannot fail, created and caught inside
+        // ten minutes, because this string branch runs before entity
+        // resolution. The lattice spellings below have no entity of their
+        // own and still belong here.
+        if ["symmetry", "the unit cell", "unit cell", "symmetry copies"]
             .contains(lower) {
             let assemblies = s.assemblies.count
             let ops = s.operations.count

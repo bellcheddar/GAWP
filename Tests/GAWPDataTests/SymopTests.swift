@@ -1,6 +1,8 @@
 import Testing
 import simd
 @testable import GAWPData
+// `Canon` for the selection refusal's own sentence.
+@testable import GAWPGrammar
 
 /// **THE OPERATORS ARE REFERENCE DATA AND DO NOT COME FROM MEMORY.**
 ///
@@ -131,6 +133,44 @@ struct SymopTests {
             let name = try #require(s.spaceGroupName, "\(id) states no group")
             let ops = try Symop.operators(ofSpaceGroup: name)
             #expect(!ops.isEmpty, "\(id) (\(name)) expanded to nothing")
+        }
+    }
+}
+
+/// **SELECTING THE MATES IS REFUSED BY NAME, with the count.**
+///
+/// The word is in the vocabulary now, so a user who says it deserves better
+/// than "not an atom selection": `SYMMETRY_MAPS.md` §1.2 is the reason —
+/// an instance is a transform plus a label — and the number of mates is the
+/// thing that makes the refusal useful rather than merely correct.
+@Suite("a mate is not atoms, and the refusal says why")
+struct SymmetryMateSelectionTests {
+
+    @Test("selecting them is refused, and says how many there are")
+    func selectingIsRefused() throws {
+        let s = try VagueTermTests.structure("1atp")
+        do {
+            _ = try SelectionEngine(structure: s)
+                .resolve(Canon.parse("select the symmetry mates").object!)
+            Issue.record("the mates resolved to atoms")
+        } catch let e as SelectionError {
+            let said = e.description
+            #expect(said.contains("8 of them"), "\(said)")
+            #expect(said.contains("transform rather than atoms"), "\(said)")
+        }
+    }
+
+    /// A file with no cell says so instead of claiming zero mates.
+    @Test("a prediction's refusal does not claim a count it cannot have")
+    func predictionRefusal() throws {
+        let s = try VagueTermTests.structure("synth-pred")
+        do {
+            _ = try SelectionEngine(structure: s)
+                .resolve(Canon.parse("select the symmetry mates").object!)
+            Issue.record("a prediction resolved symmetry mates")
+        } catch let e as SelectionError {
+            #expect(e.description.contains("0 of them"),
+                    "a model with no cell reported mates: \(e.description)")
         }
     }
 }

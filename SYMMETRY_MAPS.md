@@ -49,6 +49,48 @@ Symmetry expansion is deterministic from the file and needs no freeze.
 **`symmetry mates within 5 Å` resolves to a specific operator-and-translation set,
 and that freezes.**
 
+### 1.3a Built — 2026-11-28
+
+`show the symmetry mates` and `hide the symmetry mates` work, at a default
+radius of 5 Å. What exists:
+
+- `Structure.cell` and `.spaceGroupName`, read from `_cell` and
+  `_symmetry.space_group_name_H-M`. All six cell items or none.
+- `SpaceGroupTable`, generated from gemmi's IUCr tables by
+  `scripts/make-spacegroup-table.py` and committed: **1184 group spellings,
+  16,699 operators**. Tests read the Swift file, never gemmi, so R7 holds.
+  Marc chose gemmi over a hand-written subset.
+- `Symop`, parsing the xyz triplets, with translations kept as exact
+  rationals — `1/3` as a Double, multiplied out by a 3-fold axis, drifts.
+- `CrystalFrame`, fractional ↔ Cartesian in the PDB convention.
+- `SymmetryExpander.mates`, returning `AssemblyInstance`s per §1.2, with
+  per-instance provenance (`symop 2 + lattice (1,0,0)`), dropping an
+  operator that maps the asymmetric unit onto itself.
+- The renderer draws them through the instance path, and the camera frames
+  them.
+
+| | operators | mates within 5 Å |
+|---|---|---|
+| 1ATP | 4 | 8 |
+| 1CRN | 2 | 10 |
+| 1UBQ | 4 | 10 |
+
+**Verified without a second copy of the table:** every one of the 1184
+settings is closed under composition modulo lattice translations, and no
+mate puts an atom within 1.8 Å of the asymmetric unit.
+
+**NOT yet built: the freeze.** §1.3 says the resolved
+operator-and-translation set freezes into the script, and it does not yet —
+the radius is in the scene and the set is recomputed. **The bare `within 5
+Å` spelling is also not parsed**: the grammar has `within N Å of X` and no
+bare-radius filter, so the radius is the default until that filter exists.
+Both are the next piece of this section.
+
+**The assembly wins when both are asked for**, and says so rather than
+silently composing: an assembly operator multiplied by a crystal operator
+places a copy nowhere the file describes, and §1.1's three sources are a
+list of transform sets rather than something to compose.
+
 ## 1.4 Default on load — DECIDED
 
 PyMOL and ChimeraX show the file contents (the asymmetric unit). Mol* and the RCSB

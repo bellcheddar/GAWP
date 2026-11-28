@@ -827,6 +827,47 @@ public enum SceneRenderer {
                    + "operations)")
         }
 
+        // **AND THE CRYSTAL COPIES, when the script asked for them.**
+        //
+        // `SYMMETRY_MAPS.md` §1.3. The radius is on the scene because the
+        // script said it; which operators fall inside it is a property of
+        // the structure, resolved here where the atoms are.
+        //
+        // **THE ASSEMBLY WINS IF BOTH ARE ASKED FOR**, and says so rather
+        // than silently composing: an assembly transform and a crystal
+        // operator multiplied together place a copy nowhere the file
+        // describes, and §1.1's three sources are a LIST of transform sets
+        // rather than something to compose. Composing them is a figure that
+        // looks like a lattice and is not one.
+        if let radius = scene.symmetryMateRadius {
+            if state.instances != nil {
+                notify("symmetry  not drawn: this structure already draws "
+                       + "its biological assembly, and an assembly operator "
+                       + "composed with a crystal operator places a copy "
+                       + "nowhere the file describes. Hide the assembly "
+                       + "first.")
+            } else if let mates = try? SymmetryExpander.mates(
+                        of: structure, within: radius),
+                      mates.contains(where: { !$0.isIdentity }),
+                      let transforms = try? InstanceTransforms(
+                        device: device, instances: mates) {
+                state.instances = transforms
+                // Split out: the compiler could not type-check the one
+                // expression in reasonable time.
+                let drawn = transforms.count - 1
+                let distinct = Set(mates.dropFirst().map(\.provenance)).count
+                notify("symmetry  \(drawn) mate(s) within \(radius) Å, by "
+                       + "\(distinct) operator-and-translation(s)")
+            } else {
+                // Named, never silent: a crystal with no near neighbour at
+                // this radius is a real answer, and so is a file with no
+                // cell.
+                notify("symmetry  no mate comes within \(radius) Å"
+                       + (structure.cell == nil
+                          ? " — this file states no unit cell" : ""))
+            }
+        }
+
         // DOES THE SCRIPT ASK FOR A POLYMER STYLE?
         //
         // Needed HERE, before the surface block, and `polymerStyle` is
@@ -1616,6 +1657,30 @@ public enum SceneRenderer {
         // nothing: the one piece of information needed to answer the click
         // was computed, used once and dropped.
         state.surfacedAtoms = surfacedAtoms
+        // **AND THE COPIES ARE PART OF THE FIGURE**, so the camera frames
+        // them.
+        //
+        // `visiblePoints` held the asymmetric unit alone and the camera
+        // frames on it, so a figure drawing instances framed ONE of them:
+        // the crystal packing ran off all four edges with ribbons cut
+        // mid-strand, and a biological dimer framed one monomer. Found by
+        // looking at the first symmetry figure rather than at its numbers —
+        // the geometry was right and the picture was wrong.
+        //
+        // Pre-existing: the assembly path has drawn instances since its own
+        // gap was closed, and nothing framed them. The mates only made it
+        // visible, because a crystal has copies on every side and a dimer
+        // has one.
+        if let instances = state.instances, instances.count > 1 {
+            let asu = state.visiblePoints
+            state.visiblePoints.reserveCapacity(asu.count * instances.count)
+            for t in instances.transforms where !t.isIdentity {
+                for p in asu {
+                    let m = t.apply(x: p.x, y: p.y, z: p.z)
+                    state.visiblePoints.append(SIMD4(m.x, m.y, m.z, p.w))
+                }
+            }
+        }
         // The surface reaches a probe radius past the atoms under it.
         if !surfacedAtoms.isEmpty {
             let probe = SurfaceBuilder.Parameters().probeRadius

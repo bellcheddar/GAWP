@@ -216,6 +216,38 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the symmetry mates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the symmetry mate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "symmetry mates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "symmetry mate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the crystal contacts",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the crystal contact",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "crystal contacts",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "crystal contact",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the solvent",
           "to" : "afterEntity"
         },
@@ -943,6 +975,38 @@
         },
         {
           "symbol" : "the co-factor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the symmetry mates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the symmetry mate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "symmetry mates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "symmetry mate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the crystal contacts",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the crystal contact",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "crystal contacts",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "crystal contact",
           "to" : "afterEntity"
         },
         {
@@ -2740,6 +2804,14 @@
       "the ligand",
       "the cofactor",
       "the co-factor",
+      "the symmetry mates",
+      "the symmetry mate",
+      "symmetry mates",
+      "symmetry mate",
+      "the crystal contacts",
+      "the crystal contact",
+      "crystal contacts",
+      "crystal contact",
       "the solvent",
       "solvent",
       "the metal ions",

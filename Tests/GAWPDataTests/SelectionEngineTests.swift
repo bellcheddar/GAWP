@@ -326,7 +326,11 @@ struct SymmetryMessageTests {
     /// cases against the fixture built to reach them.
     @Test("the lattice says GAWP cannot build it, not that the file lacks it")
     func itNamesWhatIsMissing() throws {
-        for phrase in ["the unit cell", "symmetry mates"] {
+        // **`symmetry mates` LEFT THIS LIST on 2026-11-28**, when it became
+        // `Entity.symmetryMates` and stopped taking the lattice path — and
+        // this test failed, which is right. The unit cell has no entity of
+        // its own and is still the lattice's question.
+        for phrase in ["the unit cell"] {
             let said = try refusal(phrase)
             // **AND IT STATES THE OPERATORS IT KNOWS.** The table is
             // carried now, so "needs a table GAWP does not carry" became

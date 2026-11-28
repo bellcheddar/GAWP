@@ -206,6 +206,21 @@ extension UnappliedStatements {
                 continue
             }
             if st.verb.objectIsNotAnAtomSelection { continue }
+            // **AND A STATEMENT WHOSE OBJECT IS NOT A SELECTION**, which is
+            // a different thing from a verb whose object never is.
+            //
+            // `show the symmetry mates` sets a scene property — §1.2 makes
+            // an instance a transform rather than atoms — and this reporter
+            // was resolving the noun anyway and printing the engine's
+            // refusal, whose own text says "`show the symmetry mates` draws
+            // them". A message telling the user to run the statement it had
+            // just refused.
+            //
+            // Here rather than at the 35 places that resolve a selection
+            // across nine files: this is the ONE reporter both the app and
+            // the CLI use, which is why `declaredGround` is a shared
+            // predicate too.
+            if SceneState.namesSymmetryMates(st) { continue }
             if st.verbPhrase != nil { continue }   // `call that X` names
             switch resolve(object) {
             // **THE SENTENCE READS AFTER THE TAG, not on its own.**
