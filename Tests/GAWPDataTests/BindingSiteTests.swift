@@ -363,7 +363,11 @@ struct AssemblyAnswerTests {
     @Test("the unit cell says the crystallographic copies are unbuilt")
     func theLattice() throws {
         let said = try refusal("the unit cell", in: "1atp")
-        #expect(said.contains("CRYSTALLOGRAPHIC"), "\(said)")
+        // The wording moved when the operator table landed: GAWP now KNOWS
+        // the operators and has not placed the copies, which is a different
+        // sentence from "the table is missing".
+        #expect(said.contains("does not place the copies"), "\(said)")
+        #expect(said.contains("operators are known"), "\(said)")
         #expect(said.contains("Biological assemblies are a separate thing"),
                 "\(said)")
     }

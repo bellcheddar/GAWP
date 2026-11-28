@@ -878,6 +878,22 @@ do {
         if let c = s.cell {
             print("  cell           \(c.described)")
         }
+        // **AND THE MATES, counted.** `SYMMETRY_MAPS.md` §1.5 says what
+        // symmetry is actually for — "is this interface real?" and "is my
+        // ligand at a crystal contact?" — and both start from knowing how
+        // many copies come near this one. The expansion is reported here
+        // because this is the command that says what was read.
+        if let g = s.spaceGroupName, s.cell != nil {
+            if let ops = try? Symop.operators(ofSpaceGroup: g) {
+                let mates = (try? SymmetryExpander.mates(of: s, within: 5))
+                    ?? []
+                print("  symmetry       \(ops.count) operators, "
+                      + "\(max(0, mates.count - 1)) mate(s) within 5 Å")
+            } else {
+                // Named, never silent: a group GAWP lacks must be said.
+                print("  symmetry       space group \(g) is not in GAWP's table")
+            }
+        }
         if let first = s.residues.first, let last = s.residues.last {
             // Author numbering is the default frame (GRAMMAR.md §9.1).
             print("  author range   \(first.compID)\(first.authSeqID.map(String.init) ?? "?")"

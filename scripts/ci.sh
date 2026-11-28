@@ -2046,6 +2046,34 @@ for gen in make-pdb-fixture make-predicted-fixture make-assembly-fixture; do
   echo "  $gen.py reproduces its fixture exactly"
 done
 
+# **THE SPACE-GROUP TABLE IS GENERATED FROM GEMMI AND COMMITTED.**
+#
+# `Sources/GAWPData/SpaceGroupTable.swift` carries the IUCr operators for
+# 1184 group spellings. Tests read the Swift file and never gemmi, so R7
+# holds and the build keeps no Python dependency — but the generator and the
+# committed file can still drift apart after a gemmi upgrade.
+#
+# **AND IT SAYS SO WHEN IT CANNOT CHECK.** A stage that passes quietly when
+# its tool is missing is the release-only dependency that goes untested
+# between releases, so this prints COULD NOT CHECK exactly as the mouse
+# interaction stage does when the screen is locked.
+if python3 -c "import gemmi" 2>/dev/null; then
+  python3 scripts/make-spacegroup-table.py > /dev/null \
+    || { echo "make-spacegroup-table.py failed" >&2; exit 1; }
+  if ! git diff --quiet -- Sources/GAWPData/SpaceGroupTable.swift; then
+    echo "error: make-spacegroup-table.py no longer reproduces the committed table" >&2
+    git diff --stat -- Sources/GAWPData/SpaceGroupTable.swift >&2
+    git checkout -- Sources/GAWPData/SpaceGroupTable.swift 2>/dev/null
+    exit 1
+  fi
+  gemmi_v=$(python3 -c "import gemmi; print(gemmi.__version__)")
+  echo "  make-spacegroup-table.py reproduces the committed table (gemmi $gemmi_v)"
+else
+  echo "  spacegroup COULD NOT CHECK — gemmi is not installed, so the"
+  echo "             committed table was not re-derived this run."
+  echo "             pip install gemmi --break-system-packages"
+fi
+
 echo "── regenerate ──"
 cat > /tmp/gawp-ci-prov.gawp <<'SCRIPT'
 load 1ubq

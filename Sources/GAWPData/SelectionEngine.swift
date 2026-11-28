@@ -2023,16 +2023,27 @@ public struct SelectionEngine {
             // either was a claim the message could not back; they are read
             // now, so it says them.
             var carries = has
-            if let g = s.spaceGroupName { carries.append("space group \(g)") }
+            if let g = s.spaceGroupName {
+                // **AND HOW MANY OPERATORS THAT GROUP HAS.** The table is
+                // carried now (`SpaceGroupTable`, generated from gemmi), so
+                // the message can state the number instead of implying GAWP
+                // does not know it. What is missing is the expansion, not
+                // the operators — and a refusal that says which of the two
+                // is the difference between a missing feature and a gap in
+                // the data.
+                let n = (try? Symop.operators(ofSpaceGroup: g))?.count
+                carries.append("space group \(g)"
+                               + (n.map { " (\($0) operators)" } ?? ""))
+            }
             if let c = s.cell { carries.append("cell \(c.described)") }
             throw SelectionError.couldNotResolveHere(
                 "GAWP reads this file's symmetry"
                 + (carries.isEmpty ? "" : " — \(carries.joined(separator: ", "))")
-                + " — and does not expand the CRYSTALLOGRAPHIC lattice yet, "
-                + "so there are no mates to select. Expanding a group name "
-                + "into its operators needs a space-group table GAWP does "
-                + "not carry. Biological assemblies are a separate thing "
-                + "and are drawn. (`SYMMETRY_MAPS.md` §1 is that work.)")
+                + " — and does not place the copies yet. The operators "
+                + "are known; applying them to the atoms and drawing the "
+                + "result is the part that is missing, so there are no "
+                + "mates to select. Biological assemblies are a separate "
+                + "thing and are drawn. (`SYMMETRY_MAPS.md` §1.)")
         }
 
         // **A LABEL IS A DECORATION, NOT ATOMS.**

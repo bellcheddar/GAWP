@@ -328,8 +328,16 @@ struct SymmetryMessageTests {
     func itNamesWhatIsMissing() throws {
         for phrase in ["the unit cell", "symmetry mates"] {
             let said = try refusal(phrase)
-            #expect(said.contains("CRYSTALLOGRAPHIC"),
+            // **AND IT STATES THE OPERATORS IT KNOWS.** The table is
+            // carried now, so "needs a table GAWP does not carry" became
+            // false the moment it was generated — the fifth message tonight
+            // to need correcting because the code underneath it moved.
+            #expect(said.contains("4 operators"),
+                    "`\(phrase)` does not say how many operators: \(said)")
+            #expect(said.contains("The operators are known"),
                     "`\(phrase)`: \(said)")
+            #expect(!said.contains("GAWP does not carry"),
+                    "`\(phrase)` still claims the table is missing: \(said)")
             #expect(!said.contains("nothing in this structure is called"),
                     "`\(phrase)` still denies the data exists: \(said)")
             // And it names what this file actually carries.

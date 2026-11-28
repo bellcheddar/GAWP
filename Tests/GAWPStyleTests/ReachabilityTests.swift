@@ -209,6 +209,7 @@ struct ReachabilityTests {
         "RayTraceError", "RenderError", "ResolverError", "SceneError",
         "SceneRenderError", "SelectionError", "ColourError", "ExportError",
         "MessagePackError", "GeneratorError", "AnnotationError",
+        "SymopError",
 
         // Metal shader SOURCE, consumed as a string by the pipeline that
         // compiles it inside the same module.
@@ -224,6 +225,11 @@ struct ReachabilityTests {
         "InstanceTransforms", "MeshRequest", "AccumulationReset",
         "PathTraceSettings", "FramedNumber", "PositionRadius",
         "ResidueDensitySupport", "SiftsSegment", "StructureEntity",
+        // `CrystalFrame` and `SpaceGroupTable` were made INTERNAL rather
+        // than exempted when this test asked about them — the honest answer
+        // to "why is a public type no other module names public?" is that it
+        // should not be. They are listed nowhere for that reason.
+        //
         // `UnitCell` travels in `Structure.cell` and is consumed through it
         // — the CLI's `cif` report prints `c.described` and the selection
         // engine's lattice refusal names the cell, neither writing the type.
