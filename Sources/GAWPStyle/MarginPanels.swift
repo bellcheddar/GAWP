@@ -195,6 +195,69 @@ public enum MarginPanels {
         return chips
     }
 
+    /// **UNIPROT'S FEATURES, AS CHIPS ON THIS MODEL'S RESIDUES.**
+    ///
+    /// The first source in Marc's list that needs the network, keyed by the
+    /// accession SIFTS gives for the chain — never by uploading a sequence.
+    ///
+    /// The header chip carries the accession and the entry name, so a reader
+    /// can see WHICH protein the panel decided this chain is; that is the
+    /// claim most worth being able to dispute, and the one a panel showing
+    /// only features would hide. It also says how much of the canonical
+    /// sequence this model covers, because a construct that is a third of the
+    /// protein changes what every feature below it means.
+    public static func uniprotChips(_ entry: UniProtEntry,
+                                    mapping: SiftsMapping,
+                                    in s: Structure,
+                                    authorChain: String) -> [Chip] {
+        let shown = entry.features.filter { shownUniProt($0) }
+        var chips = [Chip(id: "UniProt",
+                          label: "UniProt \(entry.accession)",
+                          count: shown.count,
+                          state: .ready)]
+        for (i, f) in shown.enumerated() {
+            let placed = UniProtFeatures.residues(
+                of: f, accession: entry.accession, mapping: mapping,
+                in: s, authorChain: authorChain)
+            // **PLACED AND SHOWABLE ARE DIFFERENT.** A feature can land on a
+            // residue the sequence declares and the coordinates never saw —
+            // β2AR's glycosylation sequons do — so the chip is drawn either
+            // way and says which it is.
+            let residues = ResiduePhrase.observed(placed, in: s)
+            chips.append(Chip(id: "UniProt.\(i)",
+                              label: f.label,
+                              count: nil,
+                              residues: residues,
+                              state: residues.isEmpty
+                                     ? .absent(placed.isEmpty
+                                               ? "(outside this chain)"
+                                               : "(not modelled)")
+                                     : .ready))
+        }
+        return chips
+    }
+
+    /// Whether a UniProt feature belongs in the panel at all. See
+    /// `UniProtFeatures.shownTypes` for why the secondary structure is not
+    /// among them.
+    static func shownUniProt(_ f: UniProtFeature) -> Bool {
+        UniProtFeatures.shownTypes.contains(f.type)
+    }
+
+    /// What a UniProt chip's tooltip says: the feature's own words, and the
+    /// positions IN UNIPROT NUMBERING, labelled as such. A reader comparing
+    /// the panel against the UniProt page needs the number the page uses, and
+    /// it is not the number on the ruler.
+    public static func note(for f: UniProtFeature, accession: String) -> String {
+        var parts = [f.type]
+        if !f.description.isEmpty { parts.append(f.description) }
+        if let l = f.ligand, !l.isEmpty { parts.append("ligand \(l)") }
+        parts.append(f.start == f.end
+                     ? "\(accession) position \(f.start)"
+                     : "\(accession) positions \(f.start)–\(f.end)")
+        return parts.joined(separator: " · ")
+    }
+
     /// What a deposited site's tooltip says: who claimed it, how many
     /// residues it declared, and how many of them are not in this model.
     ///
