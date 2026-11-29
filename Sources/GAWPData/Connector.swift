@@ -54,12 +54,31 @@ public struct ConnectorManifest: Sendable, Codable, Equatable {
 
     public func endpoint(_ id: String) -> Endpoint? { endpoints.first { $0.id == id } }
 
-    public func url(_ endpoint: Endpoint, accession: String) -> URL? {
+    /// **A QUERY IS PART OF THE REQUEST AND PART OF THE RECORD.**
+    ///
+    /// KLIFS keys on a query string rather than a path segment —
+    /// `?pdb-codes=1atp` — and before 2026-11-29 this builder could only
+    /// substitute into a path. Added as a named parameter rather than by
+    /// letting callers paste one into `path`, so the egress ledger still
+    /// sees a structured request and `URLComponents` does the escaping.
+    ///
+    /// Sorted by name, so the URL for a given request is the same every
+    /// time: the cache is keyed by accession, but a URL that varied between
+    /// runs would make the ledger's record of what was sent unreproducible.
+    public func url(_ endpoint: Endpoint, accession: String,
+                    query: [String: String] = [:]) -> URL? {
         let path = endpoint.path.replacingOccurrences(
             of: "{accession}",
             with: accession.addingPercentEncoding(
                 withAllowedCharacters: .urlPathAllowed) ?? accession)
-        return URL(string: "\(scheme)://\(host)\(path)")
+        guard var parts = URLComponents(
+            string: "\(scheme)://\(host)\(path)") else { return nil }
+        if !query.isEmpty {
+            parts.queryItems = query.keys.sorted().map {
+                URLQueryItem(name: $0, value: query[$0])
+            }
+        }
+        return parts.url
     }
 }
 
@@ -91,12 +110,25 @@ public enum FetchError: Error, CustomStringConvertible, Equatable {
     /// distrust every other message the tool prints.
     case notRemote(String)
     case badURL
+    /// **AN HTTP STATUS IS A FACT, not a sentence.**
+    ///
+    /// It was folded into `.transport("HTTP 404 from …")`, so a caller that
+    /// wanted to tell "this service has never heard of this protein" from
+    /// "the network is down" had to parse English. GPCRdb answers 404 for a
+    /// protein that is not a GPCR, which is a real finding; every other
+    /// failure is not, and a panel that reported them alike would print
+    /// "not a GPCR" under a receptor.
+    ///
+    /// The description is unchanged, so nothing a user reads moves.
+    case httpStatus(Int, host: String)
     case transport(String)
 
     public var description: String {
         switch self {
         case .noTransport:
             "no network transport is installed; GAWP is running on cache and local compute only"
+        case .httpStatus(let code, let host):
+            "HTTP \(code) from \(host)"
         case .blocked(let d, let host):
             switch d {
             case .blockedByAirGap:
@@ -146,6 +178,7 @@ public actor Fetcher {
     /// actually asking the user about this action, naming the destination.
     public func fetch(_ manifest: ConnectorManifest, endpointID: String,
                       accession: String, reason: String,
+                      query: [String: String] = [:],
                       consentGiven: Bool = false) async throws -> Data {
         guard let endpoint = manifest.endpoint(endpointID) else {
             throw FetchError.unknownEndpoint(endpointID)
@@ -165,7 +198,8 @@ public actor Fetcher {
             return data
         }
 
-        guard let url = manifest.url(endpoint, accession: accession) else {
+        guard let url = manifest.url(endpoint, accession: accession,
+                                     query: query) else {
             throw FetchError.badURL
         }
 
@@ -272,6 +306,59 @@ public enum Connectors {
         ],
         licence: "CC-BY 4.0", version: "2026-11")
 
+    /// **PFAM, through InterPro.** Keyed by the UniProt accession SIFTS
+    /// already gives, so nothing of the user's leaves: `{accession}` is the
+    /// whole request. EMBL-EBI serves InterPro under CC0.
+    public static let pfam = ConnectorManifest(
+        id: "pfam", name: "Pfam (InterPro)", host: "www.ebi.ac.uk",
+        endpoints: [
+            Endpoint(id: "entries",
+                     path: "/interpro/api/entry/pfam/protein/uniprot/{accession}/",
+                     kind: "pfam", egress: .accession),
+        ],
+        licence: "CC0 1.0", version: "2026-11")
+
+    /// **KLIFS — the kinase pocket, keyed by PDB ID and answering in AUTHOR
+    /// numbering.**
+    ///
+    /// Two endpoints because it takes two requests: the entry gives a
+    /// `structure_ID` and the 85-position pocket mapping is keyed by that.
+    /// Declared as two so the egress ledger records both, rather than one
+    /// call pretending to be atomic.
+    ///
+    /// **It needs no SIFTS hop**, which is the opposite of every other
+    /// source here: `Xray_position` is the number on the ruler already.
+    /// Applying the hop to it would be a second translation of an
+    /// already-translated number.
+    ///
+    /// KLIFS is CC-BY 4.0 (Kooistra et al., *Nucleic Acids Res.* 2016).
+    public static let klifs = ConnectorManifest(
+        id: "klifs", name: "KLIFS", host: "klifs.net",
+        endpoints: [
+            Endpoint(id: "structures", path: "/api/structures_pdb_list",
+                     kind: "klifs", egress: .accession),
+            Endpoint(id: "pocket", path: "/api/interactions_match_residues",
+                     kind: "klifs", egress: .accession),
+        ],
+        licence: "CC-BY 4.0", version: "2026-11")
+
+    /// **GPCRdb — generic (Ballesteros–Weinstein) numbering and the
+    /// transmembrane segments.**
+    ///
+    /// Keyed by GPCRdb's own protein name, which is the UniProt ENTRY NAME
+    /// lowercased — `ADRB2_HUMAN` becomes `adrb2_human` — and not the
+    /// accession. Its `sequence_number` is a UniProt position, so this one
+    /// does take the SIFTS hop.
+    ///
+    /// GPCRdb is CC-BY 4.0 (Kooistra et al., *Nucleic Acids Res.* 2021).
+    public static let gpcrdb = ConnectorManifest(
+        id: "gpcrdb", name: "GPCRdb", host: "gpcrdb.org",
+        endpoints: [
+            Endpoint(id: "residues", path: "/services/residues/{accession}/",
+                     kind: "gpcrdb", egress: .accession),
+        ],
+        licence: "CC-BY 4.0", version: "2026-11")
+
     public static let uniprot = ConnectorManifest(
         id: "uniprot", name: "UniProt", host: "rest.uniprot.org",
         endpoints: [
@@ -354,7 +441,8 @@ public enum Connectors {
         hasLocalEquivalent: true)
 
     public static let all: [ConnectorManifest] =
-        [rcsb, rcsbModels, sifts, uniprot, alphafold, ccd, emdb,
+        [rcsb, rcsbModels, sifts, uniprot, pfam, klifs, gpcrdb,
+         alphafold, ccd, emdb,
          localFilesystem]
 
     /// `DATASOURCES.md` §4's v1 shipping set: "RCSB · PDBe + SIFTS ·

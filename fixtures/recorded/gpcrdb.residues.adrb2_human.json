@@ -1,0 +1,614 @@
+[
+ {
+  "sequence_number": 1,
+  "amino_acid": "M",
+  "protein_segment": "N-term",
+  "display_generic_number": null
+ },
+ {
+  "sequence_number": 25,
+  "amino_acid": "T",
+  "protein_segment": "N-term",
+  "display_generic_number": null
+ },
+ {
+  "sequence_number": 26,
+  "amino_acid": "Q",
+  "protein_segment": "TM1",
+  "display_generic_number": "1.25x25"
+ },
+ {
+  "sequence_number": 61,
+  "amino_acid": "F",
+  "protein_segment": "TM1",
+  "display_generic_number": "1.60x60"
+ },
+ {
+  "sequence_number": 62,
+  "amino_acid": "E",
+  "protein_segment": "ICL1",
+  "display_generic_number": "12.48x48"
+ },
+ {
+  "sequence_number": 65,
+  "amino_acid": "Q",
+  "protein_segment": "ICL1",
+  "display_generic_number": "12.51x51"
+ },
+ {
+  "sequence_number": 66,
+  "amino_acid": "T",
+  "protein_segment": "TM2",
+  "display_generic_number": "2.37x37"
+ },
+ {
+  "sequence_number": 97,
+  "amino_acid": "K",
+  "protein_segment": "TM2",
+  "display_generic_number": "2.68x67"
+ },
+ {
+  "sequence_number": 98,
+  "amino_acid": "M",
+  "protein_segment": "ECL1",
+  "display_generic_number": "23.49x49"
+ },
+ {
+  "sequence_number": 101,
+  "amino_acid": "F",
+  "protein_segment": "ECL1",
+  "display_generic_number": "23.52x52"
+ },
+ {
+  "sequence_number": 102,
+  "amino_acid": "G",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.21x21"
+ },
+ {
+  "sequence_number": 103,
+  "amino_acid": "N",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.22x22"
+ },
+ {
+  "sequence_number": 104,
+  "amino_acid": "F",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.23x23"
+ },
+ {
+  "sequence_number": 105,
+  "amino_acid": "W",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.24x24"
+ },
+ {
+  "sequence_number": 106,
+  "amino_acid": "C",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.25x25"
+ },
+ {
+  "sequence_number": 107,
+  "amino_acid": "E",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.26x26"
+ },
+ {
+  "sequence_number": 108,
+  "amino_acid": "F",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.27x27"
+ },
+ {
+  "sequence_number": 109,
+  "amino_acid": "W",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.28x28"
+ },
+ {
+  "sequence_number": 110,
+  "amino_acid": "T",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.29x29"
+ },
+ {
+  "sequence_number": 111,
+  "amino_acid": "S",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.30x30"
+ },
+ {
+  "sequence_number": 112,
+  "amino_acid": "I",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.31x31"
+ },
+ {
+  "sequence_number": 113,
+  "amino_acid": "D",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.32x32"
+ },
+ {
+  "sequence_number": 114,
+  "amino_acid": "V",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.33x33"
+ },
+ {
+  "sequence_number": 115,
+  "amino_acid": "L",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.34x34"
+ },
+ {
+  "sequence_number": 116,
+  "amino_acid": "C",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.35x35"
+ },
+ {
+  "sequence_number": 117,
+  "amino_acid": "V",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.36x36"
+ },
+ {
+  "sequence_number": 118,
+  "amino_acid": "T",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.37x37"
+ },
+ {
+  "sequence_number": 119,
+  "amino_acid": "A",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.38x38"
+ },
+ {
+  "sequence_number": 120,
+  "amino_acid": "S",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.39x39"
+ },
+ {
+  "sequence_number": 121,
+  "amino_acid": "I",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.40x40"
+ },
+ {
+  "sequence_number": 122,
+  "amino_acid": "E",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.41x41"
+ },
+ {
+  "sequence_number": 123,
+  "amino_acid": "T",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.42x42"
+ },
+ {
+  "sequence_number": 124,
+  "amino_acid": "L",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.43x43"
+ },
+ {
+  "sequence_number": 125,
+  "amino_acid": "C",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.44x44"
+ },
+ {
+  "sequence_number": 126,
+  "amino_acid": "V",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.45x45"
+ },
+ {
+  "sequence_number": 127,
+  "amino_acid": "I",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.46x46"
+ },
+ {
+  "sequence_number": 128,
+  "amino_acid": "A",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.47x47"
+ },
+ {
+  "sequence_number": 129,
+  "amino_acid": "V",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.48x48"
+ },
+ {
+  "sequence_number": 130,
+  "amino_acid": "D",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.49x49"
+ },
+ {
+  "sequence_number": 131,
+  "amino_acid": "R",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.50x50"
+ },
+ {
+  "sequence_number": 132,
+  "amino_acid": "Y",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.51x51"
+ },
+ {
+  "sequence_number": 133,
+  "amino_acid": "F",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.52x52"
+ },
+ {
+  "sequence_number": 134,
+  "amino_acid": "A",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.53x53"
+ },
+ {
+  "sequence_number": 135,
+  "amino_acid": "I",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.54x54"
+ },
+ {
+  "sequence_number": 136,
+  "amino_acid": "T",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.55x55"
+ },
+ {
+  "sequence_number": 137,
+  "amino_acid": "S",
+  "protein_segment": "TM3",
+  "display_generic_number": "3.56x56"
+ },
+ {
+  "sequence_number": 138,
+  "amino_acid": "P",
+  "protein_segment": "ICL2",
+  "display_generic_number": "34.50x50"
+ },
+ {
+  "sequence_number": 145,
+  "amino_acid": "L",
+  "protein_segment": "ICL2",
+  "display_generic_number": "34.57x57"
+ },
+ {
+  "sequence_number": 146,
+  "amino_acid": "T",
+  "protein_segment": "TM4",
+  "display_generic_number": "4.38x38"
+ },
+ {
+  "sequence_number": 172,
+  "amino_acid": "H",
+  "protein_segment": "TM4",
+  "display_generic_number": "4.64x64"
+ },
+ {
+  "sequence_number": 173,
+  "amino_acid": "W",
+  "protein_segment": "ECL2",
+  "display_generic_number": null
+ },
+ {
+  "sequence_number": 195,
+  "amino_acid": "T",
+  "protein_segment": "ECL2",
+  "display_generic_number": null
+ },
+ {
+  "sequence_number": 196,
+  "amino_acid": "N",
+  "protein_segment": "TM5",
+  "display_generic_number": "5.35x36"
+ },
+ {
+  "sequence_number": 237,
+  "amino_acid": "E",
+  "protein_segment": "TM5",
+  "display_generic_number": "5.76x76"
+ },
+ {
+  "sequence_number": 238,
+  "amino_acid": "G",
+  "protein_segment": "ICL3",
+  "display_generic_number": null
+ },
+ {
+  "sequence_number": 261,
+  "amino_acid": "S",
+  "protein_segment": "ICL3",
+  "display_generic_number": null
+ },
+ {
+  "sequence_number": 262,
+  "amino_acid": "S",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.24x24"
+ },
+ {
+  "sequence_number": 263,
+  "amino_acid": "K",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.25x25"
+ },
+ {
+  "sequence_number": 264,
+  "amino_acid": "F",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.26x26"
+ },
+ {
+  "sequence_number": 265,
+  "amino_acid": "C",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.27x27"
+ },
+ {
+  "sequence_number": 266,
+  "amino_acid": "L",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.28x28"
+ },
+ {
+  "sequence_number": 267,
+  "amino_acid": "K",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.29x29"
+ },
+ {
+  "sequence_number": 268,
+  "amino_acid": "E",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.30x30"
+ },
+ {
+  "sequence_number": 269,
+  "amino_acid": "H",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.31x31"
+ },
+ {
+  "sequence_number": 270,
+  "amino_acid": "K",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.32x32"
+ },
+ {
+  "sequence_number": 271,
+  "amino_acid": "A",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.33x33"
+ },
+ {
+  "sequence_number": 272,
+  "amino_acid": "L",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.34x34"
+ },
+ {
+  "sequence_number": 273,
+  "amino_acid": "K",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.35x35"
+ },
+ {
+  "sequence_number": 274,
+  "amino_acid": "T",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.36x36"
+ },
+ {
+  "sequence_number": 275,
+  "amino_acid": "L",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.37x37"
+ },
+ {
+  "sequence_number": 276,
+  "amino_acid": "G",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.38x38"
+ },
+ {
+  "sequence_number": 277,
+  "amino_acid": "I",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.39x39"
+ },
+ {
+  "sequence_number": 278,
+  "amino_acid": "I",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.40x40"
+ },
+ {
+  "sequence_number": 279,
+  "amino_acid": "M",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.41x41"
+ },
+ {
+  "sequence_number": 280,
+  "amino_acid": "G",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.42x42"
+ },
+ {
+  "sequence_number": 281,
+  "amino_acid": "T",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.43x43"
+ },
+ {
+  "sequence_number": 282,
+  "amino_acid": "F",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.44x44"
+ },
+ {
+  "sequence_number": 283,
+  "amino_acid": "T",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.45x45"
+ },
+ {
+  "sequence_number": 284,
+  "amino_acid": "L",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.46x46"
+ },
+ {
+  "sequence_number": 285,
+  "amino_acid": "C",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.47x47"
+ },
+ {
+  "sequence_number": 286,
+  "amino_acid": "W",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.48x48"
+ },
+ {
+  "sequence_number": 287,
+  "amino_acid": "L",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.49x49"
+ },
+ {
+  "sequence_number": 288,
+  "amino_acid": "P",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.50x50"
+ },
+ {
+  "sequence_number": 289,
+  "amino_acid": "F",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.51x51"
+ },
+ {
+  "sequence_number": 290,
+  "amino_acid": "F",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.52x52"
+ },
+ {
+  "sequence_number": 291,
+  "amino_acid": "I",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.53x53"
+ },
+ {
+  "sequence_number": 292,
+  "amino_acid": "V",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.54x54"
+ },
+ {
+  "sequence_number": 293,
+  "amino_acid": "N",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.55x55"
+ },
+ {
+  "sequence_number": 294,
+  "amino_acid": "I",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.56x56"
+ },
+ {
+  "sequence_number": 295,
+  "amino_acid": "V",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.57x57"
+ },
+ {
+  "sequence_number": 296,
+  "amino_acid": "H",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.58x58"
+ },
+ {
+  "sequence_number": 297,
+  "amino_acid": "V",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.59x59"
+ },
+ {
+  "sequence_number": 298,
+  "amino_acid": "I",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.60x60"
+ },
+ {
+  "sequence_number": 299,
+  "amino_acid": "Q",
+  "protein_segment": "TM6",
+  "display_generic_number": "6.61x61"
+ },
+ {
+  "sequence_number": 300,
+  "amino_acid": "D",
+  "protein_segment": "ECL3",
+  "display_generic_number": null
+ },
+ {
+  "sequence_number": 303,
+  "amino_acid": "I",
+  "protein_segment": "ECL3",
+  "display_generic_number": null
+ },
+ {
+  "sequence_number": 304,
+  "amino_acid": "R",
+  "protein_segment": "TM7",
+  "display_generic_number": "7.31x30"
+ },
+ {
+  "sequence_number": 328,
+  "amino_acid": "R",
+  "protein_segment": "TM7",
+  "display_generic_number": "7.55x55"
+ },
+ {
+  "sequence_number": 329,
+  "amino_acid": "S",
+  "protein_segment": "H8",
+  "display_generic_number": "8.47x47"
+ },
+ {
+  "sequence_number": 341,
+  "amino_acid": "C",
+  "protein_segment": "H8",
+  "display_generic_number": "8.59x59"
+ },
+ {
+  "sequence_number": 342,
+  "amino_acid": "L",
+  "protein_segment": "C-term",
+  "display_generic_number": null
+ },
+ {
+  "sequence_number": 413,
+  "amino_acid": "L",
+  "protein_segment": "C-term",
+  "display_generic_number": null
+ }
+]

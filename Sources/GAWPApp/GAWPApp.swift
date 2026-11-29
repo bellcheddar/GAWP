@@ -2585,6 +2585,91 @@ struct ShellView: View {
         submit(ResidueOpening.selectStatement(open))
     }
 
+    /// **PFAM.** Keyed by the UniProt accession, in UniProt numbering.
+    private func pfamChips(accession: String, mapping: SiftsMapping,
+                           fetcher: Fetcher, in s: Structure,
+                           chain: String) async -> [MarginPanels.Chip] {
+        do {
+            let data = try await fetcher.fetch(
+                Connectors.pfam, endpointID: "entries", accession: accession,
+                reason: "Pfam domains for \(accession)")
+            let domains = try Pfam.parse(data)
+            return MarginPanels.pfamChips(domains, accession: accession,
+                                          mapping: mapping, in: s,
+                                          authorChain: chain)
+        } catch {
+            return [MarginPanels.Chip(id: "Pfam", label: "Pfam",
+                                      state: .absent("(\(error))"))]
+        }
+    }
+
+    /// **KLIFS.** Keyed by PDB ID, answering in AUTHOR numbering, and it
+    /// takes two requests: the entry gives a `structure_ID` and the pocket
+    /// is keyed by that.
+    ///
+    /// **A structure that is not a kinase is not a failure.** KLIFS answers
+    /// with an empty list, and the chip says `(not a kinase)` rather than
+    /// reporting an error for the commonest case in the PDB.
+    private func klifsChips(pdb: String, fetcher: Fetcher,
+                            in s: Structure) async -> [MarginPanels.Chip] {
+        do {
+            let list = try await fetcher.fetch(
+                Connectors.klifs, endpointID: "structures", accession: pdb,
+                reason: "KLIFS pocket for \(pdb.uppercased())",
+                query: ["pdb-codes": pdb.lowercased()])
+            // **AN EMPTY LIST IS THE ONLY THING THAT MEANS "NOT A KINASE".**
+            // Anything else — a block, a timeout, a parse failure — is a
+            // reason we do not know, and saying "not a kinase" about a
+            // structure nobody asked about is a finding GAWP has not made.
+            guard let entry = try Klifs.parseStructures(list).first else {
+                return [MarginPanels.Chip(id: "KLIFS", label: "KLIFS",
+                                          state: .absent("(not a kinase)"))]
+            }
+            let pocket = try Klifs.parsePocket(try await fetcher.fetch(
+                Connectors.klifs, endpointID: "pocket",
+                accession: String(entry.structureID),
+                reason: "KLIFS pocket residues for \(pdb.uppercased())",
+                query: ["structure_ID": String(entry.structureID)]))
+            return MarginPanels.klifsChips(entry, pocket: pocket, in: s)
+        } catch {
+            return [MarginPanels.Chip(id: "KLIFS", label: "KLIFS",
+                                      state: .absent("(\(error))"))]
+        }
+    }
+
+    /// **GPCRdb.** Keyed by the UniProt ENTRY NAME lowercased, answering in
+    /// UniProt numbering. A protein GPCRdb has never heard of answers 404,
+    /// and that reads as `(not a GPCR)` rather than as a fault.
+    private func gpcrdbChips(entry: UniProtEntry, accession: String,
+                             mapping: SiftsMapping, fetcher: Fetcher,
+                             in s: Structure,
+                             chain: String) async -> [MarginPanels.Chip] {
+        let name = GPCRdb.proteinName(uniprotEntryName: entry.name)
+        do {
+            let data = try await fetcher.fetch(
+                Connectors.gpcrdb, endpointID: "residues", accession: name,
+                reason: "GPCRdb numbering for \(name)")
+            return MarginPanels.gpcrdbChips(try GPCRdb.parse(data),
+                                            accession: accession,
+                                            mapping: mapping, in: s,
+                                            authorChain: chain)
+        } catch let e as FetchError {
+            // **404 MEANS NOT A GPCR. A BLOCK MEANS WE DID NOT ASK.**
+            // GPCRdb answers 404 for a protein it has never heard of, which
+            // is a real finding; a policy refusal is not, and reporting it
+            // as one would put "not a GPCR" under a receptor.
+            if case .httpStatus(let code, _) = e, code == 404 {
+                return [MarginPanels.Chip(id: "GPCRdb", label: "GPCRdb",
+                                          state: .absent("(not a GPCR)"))]
+            }
+            return [MarginPanels.Chip(id: "GPCRdb", label: "GPCRdb",
+                                      state: .absent("(\(e))"))]
+        } catch {
+            return [MarginPanels.Chip(id: "GPCRdb", label: "GPCRdb",
+                                      state: .absent("(\(error))"))]
+        }
+    }
+
     /// **THE RESIDUES A CLICK HAS OPENED, read out of the script.**
     ///
     /// §1 makes the script the state, so the open set is exactly the set of
@@ -4830,7 +4915,8 @@ struct ShellView: View {
         return MarginPanels.structureChips(derivedSites, in: s)
             + MarginPanels.pdbChips(s.depositedSites, in: s)
             + uniprotChips
-            + MarginPanels.pendingAnnotations(besides: ["UniProt"])
+            + MarginPanels.pendingAnnotations(
+                besides: ["UniProt", "Pfam", "KLIFS", "GPCRdb"])
     }
 
     /// **THE UNIPROT CHIPS, or the one chip that says why there are none.**
@@ -4904,11 +4990,21 @@ struct ShellView: View {
         }
         let policy = NetworkPolicy(
             airGapped: false, standingConsent: [.accession],
-            allowedHosts: [Connectors.sifts.host, Connectors.uniprot.host])
+            // **EVERY HOST THIS FUNCTION ACTUALLY ASKS.** It listed two and
+            // called four: KLIFS and GPCRdb were blocked by the policy, and
+            // the blocks were caught and rendered as "(not a kinase)" and
+            // "(not a GPCR)" — about 1ATP, which IS a kinase. A refusal
+            // dressed as a finding is exactly R2's plausible wrong answer,
+            // and it is worse here than a visible failure because a reader
+            // has no reason to doubt it.
+            allowedHosts: [Connectors.sifts.host, Connectors.uniprot.host,
+                           Connectors.pfam.host, Connectors.klifs.host,
+                           Connectors.gpcrdb.host])
         let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
                               transport: URLSessionTransport())
         let resolver = EntityResolver(fetcher: fetcher)
         let chain = Set(s.chains.map(\.authAsymID)).sorted().first ?? "A"
+        let accession0 = accession.normalised
         do {
             let mapping = try await resolver.sifts(
                 accession.normalised,
@@ -4921,14 +5017,26 @@ struct ShellView: View {
                 accession: accession,
                 reason: "annotations for \(accession)")
             let entry = try UniProtFeatures.parse(data)
-            let chips = MarginPanels.uniprotChips(entry, mapping: mapping,
+            var chips = MarginPanels.uniprotChips(entry, mapping: mapping,
                                                   in: s, authorChain: chain)
-            guard structureRevision == revision else { return }
-            uniprotState = .ready
-            uniprotResult = chips
             note("UniProt \(entry.accession) · \(entry.name) · "
                  + "\(entry.features.count) features, "
                  + "\(UniProtFeatures.withheld(entry.features)) not shown")
+
+            // **THE OTHER THREE, EACH ON ITS OWN TERMS.** They share the
+            // SIFTS mapping already in hand — one request, not four — and
+            // each failure is caught separately, because "no Pfam domain"
+            // must not take KLIFS down with it.
+            chips += await pfamChips(accession: accession, mapping: mapping,
+                                     fetcher: fetcher, in: s, chain: chain)
+            chips += await klifsChips(pdb: accession0, fetcher: fetcher, in: s)
+            chips += await gpcrdbChips(entry: entry, accession: accession,
+                                       mapping: mapping, fetcher: fetcher,
+                                       in: s, chain: chain)
+
+            guard structureRevision == revision else { return }
+            uniprotState = .ready
+            uniprotResult = chips
         } catch {
             // **THE REASON TRAVELS.** "UniProt said no" and "we never asked"
             // are different, and a reader deciding whether to trust an empty

@@ -212,10 +212,13 @@ public enum MarginPanels {
                                     in s: Structure,
                                     authorChain: String) -> [Chip] {
         let shown = entry.features.filter { shownUniProt($0) }
-        var chips = [Chip(id: "UniProt",
-                          label: "UniProt \(entry.accession)",
-                          count: shown.count,
-                          state: .ready)]
+        // **THE SOURCE HEADER SELECTS WHAT THE SOURCE PLACED.** It carried
+        // a count and no residues, so it drew INERT beside its own live
+        // chips — which reads as "this one failed" rather than "this is a
+        // heading". Collected as the chips are built, so the header cannot
+        // claim residues the chips below it do not have.
+        var everything: [String] = []
+        var chips: [Chip] = []
         for (i, f) in shown.enumerated() {
             let placed = UniProtFeatures.residues(
                 of: f, accession: entry.accession, mapping: mapping,
@@ -225,6 +228,9 @@ public enum MarginPanels {
             // β2AR's glycosylation sequons do — so the chip is drawn either
             // way and says which it is.
             let residues = ResiduePhrase.observed(placed, in: s)
+            for r in residues where !everything.contains(r) {
+                everything.append(r)
+            }
             chips.append(Chip(id: "UniProt.\(i)",
                               label: f.label,
                               count: nil,
@@ -235,7 +241,9 @@ public enum MarginPanels {
                                                : "(not modelled)")
                                      : .ready))
         }
-        return chips
+        return [Chip(id: "UniProt", label: "UniProt \(entry.accession)",
+                     count: shown.count, residues: everything,
+                     state: .ready)] + chips
     }
 
     /// Whether a UniProt feature belongs in the panel at all. See
@@ -243,6 +251,129 @@ public enum MarginPanels {
     /// among them.
     static func shownUniProt(_ f: UniProtFeature) -> Bool {
         UniProtFeatures.shownTypes.contains(f.type)
+    }
+
+    /// **PFAM DOMAINS.** UniProt positions, so they take the SIFTS hop, and
+    /// a discontinuous domain contributes all of its fragments to one chip —
+    /// it is one domain, however many pieces the file splits it into.
+    public static func pfamChips(_ domains: [PfamDomain],
+                                 accession: String,
+                                 mapping: SiftsMapping,
+                                 in s: Structure,
+                                 authorChain: String) -> [Chip] {
+        guard !domains.isEmpty else {
+            return [Chip(id: "Pfam", label: "Pfam",
+                         state: .absent("(no Pfam domains)"))]
+        }
+        var everything: [String] = []
+        var chips: [Chip] = []
+        for d in domains {
+            var placed: [Int] = []
+            for range in d.fragments {
+                let feature = UniProtFeature(type: d.type, start: range.lowerBound,
+                                             end: range.upperBound, description: d.name)
+                placed += UniProtFeatures.residues(
+                    of: feature, accession: accession, mapping: mapping,
+                    in: s, authorChain: authorChain)
+            }
+            let residues = ResiduePhrase.observed(placed, in: s)
+            for r in residues where !everything.contains(r) {
+                everything.append(r)
+            }
+            chips.append(Chip(id: "Pfam.\(d.accession)", label: d.label,
+                              residues: residues,
+                              state: residues.isEmpty
+                                     ? .absent("(not in this chain)") : .ready))
+        }
+        return [Chip(id: "Pfam", label: "Pfam", count: domains.count,
+                     residues: everything, state: .ready)] + chips
+    }
+
+    /// **THE KINASE POCKET.** KLIFS answers in AUTHOR numbering, so these
+    /// residues take no hop at all — see `DomainAnnotations`.
+    ///
+    /// The header carries the conformation, because `DFG-in` is the first
+    /// thing a kinase reader wants and it is a property of the structure
+    /// rather than of any residue. Then one chip per subpocket, which is how
+    /// the 85 positions are actually talked about.
+    public static func klifsChips(_ structure: KlifsStructure,
+                                  pocket: [KlifsPosition],
+                                  in s: Structure) -> [Chip] {
+        var chips = [Chip(id: "KLIFS", label: "KLIFS · \(structure.summary)",
+                          count: pocket.compactMap(\.residue).count,
+                          residues: ResiduePhrase.observed(
+                              residueIndices(pocket.compactMap(\.residue),
+                                             chain: structure.chain, in: s),
+                              in: s),
+                          state: .ready)]
+        var order: [String] = []
+        var byRegion: [String: [Int]] = [:]
+        for p in pocket {
+            guard let n = p.residue else { continue }
+            if byRegion[p.region] == nil { order.append(p.region) }
+            byRegion[p.region, default: []].append(n)
+        }
+        for region in order {
+            let residues = ResiduePhrase.observed(
+                residueIndices(byRegion[region] ?? [],
+                               chain: structure.chain, in: s), in: s)
+            chips.append(Chip(id: "KLIFS.\(region)", label: region,
+                              count: byRegion[region]?.count,
+                              residues: residues,
+                              state: residues.isEmpty
+                                     ? .absent("(not modelled)") : .ready))
+        }
+        return chips
+    }
+
+    /// Author numbers to residue indices, for the one source that gives them.
+    static func residueIndices(_ numbers: [Int], chain: String,
+                               in s: Structure) -> [Int] {
+        var wanted = Set(numbers)
+        var out: [Int] = []
+        for (i, r) in s.residues.enumerated() {
+            guard let n = r.authSeqID, wanted.contains(n),
+                  r.chainIndex >= 0, r.chainIndex < s.chains.count,
+                  s.chains[Int(r.chainIndex)].authAsymID == chain else { continue }
+            out.append(i)
+            wanted.remove(n)
+        }
+        return out
+    }
+
+    /// **GPCRdb's SEGMENTS.** UniProt positions, so they take the hop. One
+    /// chip per transmembrane helix and loop, which is the unit a GPCR
+    /// reader names — `TM3`, `ECL2`, `H8`.
+    public static func gpcrdbChips(_ residues: [GPCRdbResidue],
+                                   accession: String,
+                                   mapping: SiftsMapping,
+                                   in s: Structure,
+                                   authorChain: String) -> [Chip] {
+        let segments = GPCRdb.segments(residues)
+        guard !segments.isEmpty else {
+            return [Chip(id: "GPCRdb", label: "GPCRdb",
+                         state: .absent("(not a GPCR)"))]
+        }
+        var everything: [String] = []
+        var chips: [Chip] = []
+        for (name, positions) in segments {
+            var placed: [Int] = []
+            for p in positions {
+                let one = UniProtFeature(type: name, start: p, end: p,
+                                         description: name)
+                placed += UniProtFeatures.residues(
+                    of: one, accession: accession, mapping: mapping,
+                    in: s, authorChain: authorChain)
+            }
+            let here = ResiduePhrase.observed(placed, in: s)
+            for r in here where !everything.contains(r) { everything.append(r) }
+            chips.append(Chip(id: "GPCRdb.\(name)", label: name,
+                              count: positions.count, residues: here,
+                              state: here.isEmpty
+                                     ? .absent("(not modelled)") : .ready))
+        }
+        return [Chip(id: "GPCRdb", label: "GPCRdb", count: segments.count,
+                     residues: everything, state: .ready)] + chips
     }
 
     /// What a UniProt chip's tooltip says: the feature's own words, and the

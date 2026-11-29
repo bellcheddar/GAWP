@@ -60,3 +60,40 @@ P07550 rather than 1ATP's kinase because `fixtures/recorded/sifts.mappings.2rh1.
 already maps 2RH1 chain A to it: the whole chain — SIFTS to accession,
 accession to features, UniProt numbering to author numbering — runs offline
 against committed files, which is R7.
+
+## Pfam, KLIFS and GPCRdb — recorded 2026-11-29, same rule as UniProt
+
+Marc authorised three more accession-keyed GETs, one per service, for the
+same reason as the UniProt entry above: writing a parser from memory of a
+schema gives a green suite over a wrong field name and an empty panel against
+the live service.
+
+| file | request | trimmed? |
+|---|---|---|
+| `pfam.entries.P07550.json` | `www.ebi.ac.uk/interpro/api/entry/pfam/protein/uniprot/P07550/` | no — 520 bytes whole |
+| `klifs.structures.1atp.json` | `klifs.net/api/structures_pdb_list?pdb-codes=1atp` | no |
+| `klifs.residues.5902.json` | `klifs.net/api/interactions_match_residues?structure_ID=5902` | no — all 85 positions |
+| `gpcrdb.residues.adrb2_human.json` | `gpcrdb.org/services/residues/adrb2_human/` | **yes** — 413 residues to 72 |
+
+**What the GPCRdb trim keeps and why.** The full reply is every residue of
+the protein, 40 KB. What is committed is every residue of TM3 and TM6 — two
+whole segments, so a parser that mis-handles a boundary shows — plus the
+first and last residue of all fourteen other segments. Every branch runs on
+real rows: numbered and unnumbered residues, helices and loops, N- and
+C-terminus.
+
+**Three facts about these services that the fixtures record.**
+
+KLIFS is keyed by **PDB id**, not by accession, and it answers in **author
+numbering already** — `Xray_position` is the number on the ruler, so the
+SIFTS hop that UniProt and Pfam need does not apply and must not be applied.
+It also costs TWO requests: the entry gives a `structure_ID`, and the pocket
+mapping is keyed by that.
+
+GPCRdb is keyed by its own protein name, which is the UniProt **entry name**
+lowercased — `ADRB2_HUMAN` → `adrb2_human` — not the accession. Its
+`sequence_number` IS the UniProt position, so that one does need the hop.
+
+Pfam arrives through InterPro and a domain may be **discontinuous**: one
+entry, several `fragments`, each with its own start and end. A parser that
+reads `fragments[0]` alone would silently shorten every split domain.

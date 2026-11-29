@@ -82,8 +82,11 @@ public struct URLSessionTransport: Transport {
 
         if let http = response as? HTTPURLResponse,
            !(200...299).contains(http.statusCode) {
-            throw FetchError.transport("HTTP \(http.statusCode) from "
-                                       + (url.host ?? "host"))
+            // Its own case, so a caller can tell a 404 — which some
+            // services use to mean "no record", a real finding — from a
+            // failure. See `FetchError.httpStatus`.
+            throw FetchError.httpStatus(http.statusCode,
+                                        host: url.host ?? "host")
         }
         guard data.count <= maximumBytes else {
             throw FetchError.transport(

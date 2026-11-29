@@ -20,8 +20,10 @@ of these hosts:
 | `files.rcsb.org` | RCSB PDB coordinate files and the Chemical Component Dictionary | an accession, e.g. `1UBQ` |
 | `models.rcsb.org` | RCSB Model Server (BinaryCIF) | an accession |
 | `search.rcsb.org` | RCSB search, for `load` completions | the characters typed so far |
-| `www.ebi.ac.uk` | PDBe SIFTS residue mappings | an accession |
+| `www.ebi.ac.uk` | PDBe SIFTS residue mappings, and Pfam domains through InterPro | an accession |
 | `rest.uniprot.org` | UniProt entries | an accession |
+| `klifs.net` | KLIFS kinase pocket numbering and conformation | an accession |
+| `gpcrdb.org` | GPCRdb generic numbering and transmembrane segments | a protein name, e.g. `adrb2_human` |
 | `alphafold.ebi.ac.uk` | AlphaFold DB predicted models | a UniProt accession |
 | `ftp.ebi.ac.uk` | EMDB electron density maps | an accession |
 

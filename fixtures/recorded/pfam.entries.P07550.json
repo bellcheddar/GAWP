@@ -1,0 +1,41 @@
+{
+ "count": 1,
+ "next": null,
+ "previous": null,
+ "results": [
+  {
+   "metadata": {
+    "accession": "PF00001",
+    "name": "7 transmembrane receptor (rhodopsin family)",
+    "source_database": "pfam",
+    "type": "domain",
+    "integrated": "IPR000276",
+    "member_databases": null,
+    "go_terms": null
+   },
+   "proteins": [
+    {
+     "accession": "p07550",
+     "protein_length": 413,
+     "source_database": "reviewed",
+     "organism": "9606",
+     "in_alphafold": true,
+     "entry_protein_locations": [
+      {
+       "fragments": [
+        {
+         "start": 50,
+         "end": 326,
+         "dc-status": "CONTINUOUS"
+        }
+       ],
+       "representative": false,
+       "model": "PF00001",
+       "score": 1.5e-66
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
