@@ -4806,6 +4806,7 @@ struct ShellView: View {
     private var marginAnnotationChips: [MarginPanels.Chip] {
         guard let s = structure else { return [] }
         return MarginPanels.structureChips(derivedSites, in: s)
+            + MarginPanels.pdbChips(s.depositedSites, in: s)
             + MarginPanels.pendingAnnotations()
     }
 

@@ -146,15 +146,48 @@ struct LivePanelTests {
     }
 
     /// A pending source is inert, and says why rather than looking live.
+    ///
+    /// **PDB IS NOT AMONG THEM.** It is the one source in Marc's list whose
+    /// answer is already in the coordinate file — `_struct_site` — so it is
+    /// drawn live by `pdbChips` and never waits. A chip that said "PDB …"
+    /// would be waiting for a letter it had already opened.
     @Test("a pending database chip is not live and shows its state")
     func pendingChipsAreInert() {
         let pending = MarginPanels.pendingAnnotations()
-        #expect(pending.count == MarginPanels.annotationSources.count)
+        #expect(pending.count == MarginPanels.annotationSources.count - 1, "\(pending.count) sources are pending, of \(MarginPanels.annotationSources.count) named")
+        #expect(!pending.contains { $0.id == "PDB" }, "PDB is drawn from the file and must not be pending")
         for chip in pending {
             #expect(!chip.isLive, "'\(chip.label)' is pending and drew live")
             #expect(chip.display.hasSuffix("…"),
                     "'\(chip.display)' does not say it is waiting")
         }
+    }
+
+    /// **THE PDB SOURCE IS LIVE WITHOUT THE NETWORK**, and its chips reach
+    /// atoms like every other chip in the panel.
+    @Test("the entry's own SITE records are live chips that select atoms")
+    func depositedSitesAreLive() throws {
+        let s = try Self.structure("1atp")
+        let chips = MarginPanels.pdbChips(s.depositedSites, in: s)
+        #expect(chips.count == s.depositedSites.count + 1, "\(chips.count) chips for \(s.depositedSites.count) sites, expected one more than the sites")
+        #expect(chips.first?.id == "PDB", "the first chip is the source header")
+        for chip in chips where chip.isLive {
+            let text = try #require(Self.sentence(chip))
+            let n = try Self.atoms(text, s)
+            #expect(n > 0, "chip '\(chip.display)' submits '\(text)' which selects no atoms")
+        }
+    }
+
+    /// A structure with no SITE records is ANSWERED, not waiting. 1CRN has
+    /// none, and a chip that waits forever for an answer the file already
+    /// gave is the silence R2 forbids.
+    @Test("a structure with no site records says so rather than pending")
+    func noSitesIsAnswered() throws {
+        let s = try Self.structure("1crn")
+        let chips = MarginPanels.pdbChips(s.depositedSites, in: s)
+        #expect(chips.count == 1, "1CRN produced \(chips.count) PDB chips")
+        #expect(!chips[0].isLive, "1CRN's PDB chip drew live with nothing behind it")
+        #expect(chips[0].state == .absent("(no site records)"), "1CRN's PDB chip reads '\(chips[0].display)'")
     }
 }
 

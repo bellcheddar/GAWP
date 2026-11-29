@@ -248,6 +248,11 @@ public struct MMCIFReader {
            g != "?", g != ".", !g.isEmpty {
             structure.spaceGroupName = g.trimmingCharacters(in: .whitespaces)
         }
+        // **THE SITE RECORDS, which nothing read either.** `_struct_site` is
+        // the depositor's own answer to "what is the binding site", and GAWP
+        // had only its own distance sweep. See `DepositedSites`.
+        structure.depositedSites = DepositedSites.read(
+            block, residues: structure.residues, chains: structure.chains)
         return structure
     }
 

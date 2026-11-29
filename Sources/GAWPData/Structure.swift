@@ -324,6 +324,14 @@ public struct Structure: Sendable {
     /// `P 21 21 21`. Not parsed into operators — see `cell`.
     public var spaceGroupName: String?
 
+    /// The `_struct_site` records the entry carries, if any.
+    ///
+    /// A `var` with an empty default for the same reason `method` and `cell`
+    /// are: the reader fills it after construction, and every other way of
+    /// building a `Structure` — binary CIF, PDB, a test fixture written by
+    /// hand — keeps working and simply has none. See `DepositedSites`.
+    public var depositedSites: [DepositedSite] = []
+
     public var atomCount: Int { atoms.count }
     public var residueCount: Int { residues.count }
     public var observedResidueCount: Int { residues.lazy.filter(\.isObserved).count }
