@@ -2,7 +2,7 @@
 
 > **A molecular viewer you drive in plain English. No command language to learn.**
 
-![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-2%2C065%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
+![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-2%2C251%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
 
 <table>
 <tr>
@@ -72,12 +72,23 @@ percentage of pixels that change when a surface is hidden, the contrast between
 the two palettes — because a viewer that cannot be checked is a viewer whose
 figures cannot be either.
 
-<img src="docs/images/gawp-ubiquitin.png" alt="GAWP showing ubiquitin as a rainbow cartoon with the waters hidden. The script margin on the right lists the three sentences that made the figure; the command bar at the bottom shows the last one typed." width="100%">
+<img src="docs/images/gawp-splash.png" alt="GAWP's opening window: three doors — a PDB accession, an AlphaFold DB accession, or a file on this Mac — and four example sentences that open the built-in 1ATP and run on it." width="100%">
 
-<sup>Ubiquitin (1UBQ) after three sentences. The margin on the right is the
-script — it *is* the figure's definition, not a log of it — and the box above
-it lists what is in force. The waters are hidden because the third sentence
-says so.</sup>
+<sup>What GAWP opens to. Three ways in — a deposited structure by accession, a
+predicted model by UniProt accession, or a file on this Mac — and four
+sentences you can click to see what one does. Thirteen structures ship inside
+the app, so it works with the network off.</sup>
+
+<img src="docs/images/gawp-haemoglobin.png" alt="GAWP showing haemoglobin as a cartoon coloured by chain, with the haem groups as spheres coloured by element and the waters hidden. The script margin on the right lists the seven sentences that made the figure; the sequence panel along the bottom shows the ruler, sites, sequence, secondary structure and B-factor tracks." width="100%">
+
+<sup>Haemoglobin (1HHO), waters hidden, after seven sentences. The margin on
+the right is the script — it *is* the figure's definition, not a log of it —
+and the box above it lists what is in force. Read the margin top to bottom and
+you have the figure: it is the same text you would send someone else to get the
+same picture. The panel along the bottom is the sequence, with the ruler,
+the sites GAWP found by itself, the secondary structure and the B-factors;
+the glass is doing its job, which is to let the structure show through the
+things written over it.</sup>
 
 ---
 

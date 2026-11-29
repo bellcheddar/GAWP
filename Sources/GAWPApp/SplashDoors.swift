@@ -82,11 +82,25 @@ struct SplashDoors: View {
             // store's 1440x900 the band was 935 pt tall holding 470 pt of
             // content, so half the screen was emptiness with a rule drawn
             // round it. Framed empty space reads as something missing.
-            Spacer(minLength: 0)
+            //
+            // **AND THE SLACK IS SHARED OUT RATHER THAN POOLED.** With one
+            // `Spacer` above the footer, all of it collected in a single
+            // 400 pt hole between the doors and "Or start with a sentence",
+            // which is the same defect one step along: not framed emptiness
+            // now, but a window in two halves with nothing joining them.
+            // Two equal spacers put the doors and the starter sentences in
+            // one composition and leave the breathing room either side of
+            // it, where it reads as margin instead of as absence.
+            //
+            // The links and the version stay pinned to the bottom, because
+            // a colophon in the middle of a window is not a colophon.
+            Spacer(minLength: unit * 2)
+            starters
             // NO RULE ABOVE THE FOOTER. With the bays no longer stretched,
             // it was a line drawn under 400 pt of nothing — furniture
             // marking a boundary that the gap already marks. §2 removes
             // exactly this.
+            Spacer(minLength: unit * 2)
             footer
         }
         .padding(.top, unit * 5)
@@ -273,7 +287,11 @@ struct SplashDoors: View {
 
     // MARK: - The foot: sentences, then who made it
 
-    private var footer: some View {
+    /// **THE STARTER SENTENCES, which are an invitation and not a
+    /// colophon.** They were inside `footer`, pinned to the bottom of the
+    /// window with the links, four hundred points below the doors they
+    /// follow from. They belong with the doors; the links do not.
+    @ViewBuilder private var starters: some View {
         VStack(alignment: .leading, spacing: unit * 2) {
             if let demo = samples.first {
                 Text("Or start with a sentence. These open the built-in "
@@ -297,6 +315,14 @@ struct SplashDoors: View {
                     }
                 }
             }
+        }
+        .padding(.horizontal, unit * 4)
+    }
+
+    // MARK: - The foot: who made it
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: unit * 2) {
             HStack(spacing: unit * 2) {
                 ForEach(Self.links, id: \.title) { link in
                     Link(link.title, destination: URL(string: link.url)!)

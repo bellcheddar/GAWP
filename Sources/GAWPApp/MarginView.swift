@@ -33,9 +33,16 @@ struct MarginView: View {
     let script: [String]
     let theme: Theme
 
-    /// The concept's 280 pt. Wide enough for `show the protein as cartoon in
-    /// deep blue` to set on two lines rather than four.
-    static let width: CGFloat = 280
+    /// **304, NOT THE CONCEPT'S 280.**
+    ///
+    /// 280 was measured when the column was only text. It now carries a
+    /// gutter on the left and a colour swatch and a notes toggle on the
+    /// right, and all three take their width off the sentence: at 280 with
+    /// `Chrome.panel` either side, a 24 pt gutter and the swatch, `show the
+    /// protein as cartoon in deep blue` was back to setting on three lines.
+    /// 304 puts the text column back where the concept put it, which is the
+    /// number that was actually being chosen.
+    static let width: CGFloat = 304
 
     /// **TRUE WHILE `ImageRenderer` IS DRAWING THIS, AND IT CHANGES TWO
     /// THINGS.** Both are holes in the rasteriser rather than choices.
@@ -147,7 +154,7 @@ struct MarginView: View {
                                         subject: filter))
                 .font(.system(size: CGFloat(TypeScale.size(.caption))))
                 .foregroundStyle(swiftUIColour(theme.warning))
-                .padding(.vertical, 4)
+                .padding(.vertical, Chrome.hair)
         }
     }
 
@@ -244,14 +251,17 @@ struct MarginView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 6)
-            .padding(.horizontal, 8)
-            .background(RoundedRectangle(cornerRadius: 6)
-                .fill(swiftUIColour(theme.accent).opacity(0.10)))
-            .overlay(RoundedRectangle(cornerRadius: 6)
-                .stroke(swiftUIColour(theme.accent).opacity(0.30),
-                        lineWidth: 1))
-            .padding(.bottom, 8)
+            // **THE WELL THE REST OF THE APP ALREADY HAS.** This was a
+            // bespoke box: 8/6 padding, radius 6, an accent fill at 0.10
+            // and an accent ring at 0.30 — a seventh corner radius and a
+            // fifth material, both of which fable's review counted. It is
+            // the same kind of thing as a typed field, a recessed area
+            // inside a panel, so it is the same shape: `Chrome.wellRadius`
+            // and the well's own fill, which also puts the state at ~0.88
+            // over the structure rather than 0.10 of accent over glass.
+            // "In force" stays accent, because the heading is the signal.
+            .entryWell(theme)
+            .padding(.bottom, Chrome.tight)
         }
         if !subjects.isEmpty && !snapshot {
             // Chips are controls, so they have no business in an exported
@@ -263,7 +273,7 @@ struct MarginView: View {
                     ForEach(subjects, id: \.self) { s in chip(s, s) }
                 }
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, Chrome.tight)
         }
     }
 
@@ -275,8 +285,11 @@ struct MarginView: View {
                 .font(.system(size: CGFloat(TypeScale.size(.caption))))
                 .foregroundStyle(swiftUIColour(on ? theme.chromeGround
                                                   : theme.secondaryText))
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
+                // 8/4, on the grid. 7/2 made a chip 15 pt tall, which is
+                // smaller than the 18 pt a capsule needs to read as a
+                // control and off the scale besides.
+                .padding(.horizontal, Chrome.tight)
+                .padding(.vertical, Chrome.hair)
                 .background(Capsule().fill(on
                     ? swiftUIColour(theme.accent)
                     : swiftUIColour(theme.chip)))
@@ -509,11 +522,14 @@ private struct MarginLine: View {
         HStack(alignment: .firstTextBaseline,
                spacing: CGFloat(IconMetrics.gridUnit)) {
             // THE GUTTER. Tabular figures so 9 and 10 do not shift the column.
+            // 24, NOT 18: a three-figure statement number is ordinary in a
+            // session's script and 18 pt at 11 pt tabular holds two. A
+            // gutter that clips its own numbers stops being a gutter.
             Text(isContinuation ? "" : "\(number)")
                 .font(.system(size: CGFloat(TypeScale.size(.caption)))
                     .monospacedDigit())
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
-                .frame(width: 18, alignment: .trailing)
+                .frame(width: 24, alignment: .trailing)
 
             Text(Self.typeset(line, theme: theme))
                 .font(.system(size: CGFloat(TypeScale.size(.body))))

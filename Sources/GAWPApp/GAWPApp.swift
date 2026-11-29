@@ -234,20 +234,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 + "e.g. 1440x900.\n").utf8))
             exit(1)
         }
-        // NEXT TURN OF THE RUN LOOP, because at this point SwiftUI has not
-        // necessarily made the window yet and `windows.first` would be nil.
-        DispatchQueue.main.async {
-            guard let window = NSApplication.shared.windows.first(where: {
-                $0.isVisible && $0.contentView != nil
-            }) else {
-                FileHandle.standardError.write(Data(
-                    "--window: no window to resize\n".utf8))
-                return
-            }
+        // **IT WAITS FOR THE WINDOW, AND FAILS LOUDLY IF IT NEVER COMES.**
+        //
+        // This was a single `DispatchQueue.main.async`, on the reasoning
+        // that SwiftUI would have made the window by the next turn of the
+        // run loop. When it had not — on a launch that restores saved
+        // state, or a slow first Metal device — the flag printed one line
+        // to stderr and RETURNED, leaving the window at whatever size it
+        // came up as. A caller that then captured it got an image of the
+        // wrong shape, which is the silent wrong answer R2 forbids, and a
+        // caller that checked the frame first got "no GAWP window at
+        // 1440x900" with no hint that the flag had already given up.
+        //
+        // Ten seconds of polling, then `exit(1)`: a screenshot of the
+        // wrong size is worse than no screenshot, and the exit code is
+        // what a script can see.
+        Self.resize(to: size, attemptsLeft: 100)
+    }
+
+    /// `static`, so the retry closure carries nothing but the size: an
+    /// `AppDelegate` is not `Sendable` and sending one into
+    /// `asyncAfter` does not compile. Everything this needs is on
+    /// `NSApplication.shared`.
+    private static func resize(to size: CGSize, attemptsLeft: Int) {
+        if let window = NSApplication.shared.windows.first(where: {
+            $0.isVisible && $0.contentView != nil
+        }) {
             var frame = window.frame
             frame.size = size
             window.setFrame(frame, display: true)
             print("window    \(Int(size.width))x\(Int(size.height)) points")
+            return
+        }
+        guard attemptsLeft > 0 else {
+            FileHandle.standardError.write(Data((
+                "--window: no window appeared in 10 s, so "
+                + "\(Int(size.width))x\(Int(size.height)) was never set. "
+                + "A launch that restores saved state shows no window at "
+                + "all: pass -ApplePersistenceIgnoreState YES.\n").utf8))
+            exit(1)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            Self.resize(to: size, attemptsLeft: attemptsLeft - 1)
         }
     }
 }
@@ -2507,7 +2535,6 @@ struct ShellView: View {
                 VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
                     if let ribbon = shownRibbon, workspace == .canvas,
                        sequenceVisible {
-                        VStack(spacing: 0) {
                         RibbonView(ribbon: ribbon, theme: theme,
                                    colouring: requests.sequenceColouring,
                                    figureColours: figureResidueColours,
@@ -2515,6 +2542,9 @@ struct ShellView: View {
                                    selected: selectedSpan,
                                    outlined: Set(searchResult?.columns ?? []),
                                    window: seqWindow,
+                                   header: GAWPApp.isRenderingSnapshot
+                                           ? nil
+                                           : AnyView(sequenceColouringToggle),
                                    onScrub: { f in
                                        seqWindow = seqWindow?.centred(
                                            on: seqWindow?.column(
@@ -2534,9 +2564,18 @@ struct ShellView: View {
                             // chain that fits has none, and taking 32 pt
                             // of viewport for a row that is not drawn is
                             // the kind of furniture §2 refuses.
+                            // **AND THE HEADER'S OWN HEIGHT, WHEN IT IS
+                            // DRAWN.** A fixed height with a new row inside
+                            // it is exactly how the whole-chain row came to
+                            // be honoured in the layout and squeezed in the
+                            // draw. Nothing is added in a snapshot, where
+                            // the header is `nil`, or the stored figure
+                            // carries a band of empty glass.
                             .frame(height: CGFloat(IconMetrics.gridUnit)
                                    * (seqWindow.map { !$0.isWholeChain }
-                                      == true ? 14 : 10))
+                                      == true ? 14 : 10)
+                                   + (GAWPApp.isRenderingSnapshot
+                                      ? 0 : RibbonView.headerHeight))
                             // **THE WINDOW IS ESTABLISHED FROM A REAL
                             // WIDTH**, not guessed: how many residues read
                             // at a readable size is a question about the
@@ -2561,24 +2600,16 @@ struct ShellView: View {
                                         }
                                     }
                             })
-                        // **THE COLOURING TOGGLE, ON THE PANEL.** Marc,
-                        // 2026-11-25: *"add toggle to sequence so it can
-                        // show chemistry (default on load), and current
-                        // coloring"*.
+                        // **THE COLOURING TOGGLE IS IN THE PANEL'S HEADER
+                        // NOW**, passed to `RibbonView` above rather than
+                        // stacked under it. It was here, in a
+                        // `VStack(spacing: 0)` wrapped round the panel and
+                        // clipped to `Chrome.panelRadius` — the wrapper and
+                        // the clip existed only to make a control outside
+                        // the glass look as though it were inside it. One
+                        // surface needs neither.
                         //
-                        // It existed, on the View menu, where nobody looking
-                        // at the sequence row would think to look for it —
-                        // the same gap as every other thing this project has
-                        // built and not wired: reachable, and reachable from
-                        // the wrong place. It belongs beside the row it
-                        // changes.
-                        //
-                        // STILL CHROME, so it still writes no sentence: the
-                        // exported figure and the reloaded session are
-                        // identical either way, which is the test §1 applies
-                        // to everything that is not a statement.
-                        sequenceColouringToggle
-                        // **THE FIND BOX IS NOT HERE ANY MORE.** Marc,
+                        // **THE FIND BOX IS NOT HERE EITHER.** Marc,
                         // 2026-11-25: *"move the find box to the left of
                         // the 'ask…' panel and make it the same style as
                         // the ask box"*. It sat under the tracks, which
@@ -2587,21 +2618,16 @@ struct ShellView: View {
                         // field in the window as far from the command bar
                         // as the panel is tall. Both fields are inputs;
                         // they belong on the same row.
-                        }
-                            // **NO OPAQUE FILL UNDER THE GLASS.** This
-                            // painted `chromeGround` at 0.92 beneath a
-                            // panel whose own `.glassSurface` then sampled
-                            // it, so the ruler was effectively opaque and
-                            // the structure never showed through — the
-                            // glass was doing nothing but costing a pass.
-                            // `GlassSurfaceTests.thePanelIsGlass` could not
-                            // see it: it searches inside `RibbonView` and
-                            // this is in `ShellView`.
-                            //
-                            // The panel carries its own scrim now, inside
-                            // the glass where it belongs.
-                            .clipShape(RoundedRectangle(
-                                cornerRadius: Chrome.panelRadius))
+                        //
+                        // **AND NO OPAQUE FILL UNDER THE GLASS.** The
+                        // wrapper painted `chromeGround` at 0.92 beneath a
+                        // panel whose own `.glassSurface` then sampled it,
+                        // so the ruler was effectively opaque and the
+                        // structure never showed through.
+                        // `GlassSurfaceTests.thePanelIsGlass` could not see
+                        // it: it searches inside `RibbonView`, and that was
+                        // in `ShellView`. The panel carries its own scrim,
+                        // inside the glass where it belongs.
                     }
                     // **THE COMMAND CAPSULE** — Fable step 5. It was a
                     // full-width strip across the bottom of the window,
@@ -2745,6 +2771,28 @@ struct ShellView: View {
 
     private func onShellAppear() {
         _ = GAWPApp.argvEcho
+        // **READ BEFORE ANYTHING CAN WRITE IT.**
+        //
+        // The notice below used to read the recovery file where it is
+        // ANNOUNCED, at the end of this function — after `--open` has opened
+        // its file, which replays its statements, each of which calls
+        // `writeRecovery`. So opening any `.gawp` file produced:
+        //
+        //     An unsaved session from last time is still here: 6
+        //     statement(s), 1hho. File ▸ Recover Last Session brings it back.
+        //
+        // about the file that had just been opened, written four hundred
+        // milliseconds earlier by this same launch, and "Recover Last
+        // Session" would have offered back what was already on screen. A
+        // confident sentence about the user's own work, and wrong: R2's
+        // plausible wrong answer in the one place a person cannot check it
+        // without reading the container.
+        //
+        // The file at LAUNCH is the only thing that can be a session from
+        // last time, so it is read here, once, before any of it runs.
+        let sessionAtLaunch: [String]? = Self.recoveryBase.flatMap {
+            SessionRecovery.read(in: $0)
+        }
         // **AN INSTRUMENT FOR TIER 2, which had none.**
         //
         // The translator is reachable only from the command bar, because
@@ -3181,8 +3229,7 @@ struct ShellView: View {
         //
         // Nothing is said when there is nothing to recover, which is the
         // ordinary case and the one where a line would be noise.
-        if let base = Self.recoveryBase,
-           let lines = SessionRecovery.read(in: base),
+        if let lines = sessionAtLaunch,
            !CommandLine.arguments.contains("--screenshot"),
            !CommandLine.arguments.contains("--storeshot") {
             note("An unsaved session from last time is still here: "
@@ -4078,9 +4125,38 @@ struct ShellView: View {
     /// not on and off: they are two different questions the row can answer,
     /// and a switch labelled "chemistry" would imply the other state has no
     /// name.
+    /// **THE PANEL'S HEADER ROW, INSIDE THE PANEL.**
+    ///
+    /// This was a right-aligned picker in the stack BELOW `RibbonView`,
+    /// which is outside the panel's glass, carrying its own 16 across and 4
+    /// down — a padding nothing else in the app used. Fable's review of
+    /// 2026-11-28 counted it among the "inconsistent border shapes and
+    /// sizes, wasted space, different padding": a control that belongs to
+    /// this panel, floating on the canvas under it.
+    ///
+    /// It is a header now, inside the glass, taking the panel's own inset
+    /// like every row it sits above — a titled surface rather than a box
+    /// with something stuck to its underside. The title earns its place
+    /// twice: the panel had nothing naming it, and a lone segmented control
+    /// does not say what it is choosing between.
+    ///
+    /// The property keeps its name because `SequenceRowColourTests` asks
+    /// for it by name, which is the check that there is a control at all
+    /// and not only a `--seqcolour` flag.
+    ///
+    /// STILL CHROME, so it still writes no sentence: the exported figure
+    /// and the reloaded session are identical either way, which is the test
+    /// §1 applies to everything that is not a statement. Hence the snapshot
+    /// guard, and `RibbonView.headerHeight` is added to the panel's frame
+    /// under the SAME condition — a reserved 28 pt for a header that is not
+    /// drawn would be a band of empty glass across every stored figure.
     @ViewBuilder private var sequenceColouringToggle: some View {
         if !GAWPApp.isRenderingSnapshot {
             HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                Text("sequence")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  weight: .semibold))
+                    .foregroundStyle(swiftUIColour(theme.accent))
                 Spacer(minLength: 0)
                 Picker("", selection: Binding(
                     get: { requests.sequenceColouring },
@@ -4096,8 +4172,6 @@ struct ShellView: View {
                       + "chemistry, or the colours the figure itself is "
                       + "using. Neither changes the figure.")
             }
-            .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 2)
-            .padding(.bottom, CGFloat(IconMetrics.gridUnit) / 2)
         }
     }
 
@@ -4388,6 +4462,11 @@ struct ShellView: View {
     /// read, edit, delete and regenerate from. A default applied behind the
     /// script would be precisely the silent state change §1 forbids.
     private func applyLoadDefaults(for s: Structure) {
+        // Held until the `load` is in the journal. See `pendingOpeningLook`.
+        if deferringOpeningLook {
+            pendingOpeningLook = s
+            return
+        }
         // **A DEFAULT DOES NOT OVERWRITE A STATEMENT THE AUTHOR MADE.**
         //
         // `show the protein as spheres` followed by a load of 1crn rendered
@@ -4418,7 +4497,12 @@ struct ShellView: View {
             chainCount: LoadDefaults.polymerChainCount(s),
             isPredicted: LoadDefaults.looksPredicted(s),
             subject: LoadDefaults.polymerSubject(s),
-            notOverwriting: script.activeStatements)
+            // **THE WHOLE FILE, WHEN THERE IS A FILE.** See
+            // `replayStatements`: replaying a script knows what is coming,
+            // and a default the file states is the file's line, not a
+            // default. Both lists, because a replay can follow statements
+            // the session already carried.
+            notOverwriting: replayStatements + script.activeStatements)
         // Said out loud, because a default that vanishes without a word is
         // the silent state change §1 forbids, in the other direction.
         for line in look.kept {
@@ -4862,6 +4946,43 @@ struct ShellView: View {
     /// `V1_4.md` §9 keeps those apart.
     @State private var replayBindings: [String: FreezeBinding] = [:]
 
+    /// **THE WHOLE FILE IS THE HORIZON WHEN A FILE IS BEING REPLAYED.**
+    ///
+    /// `Defaults.scriptLines(notOverwriting:)` suppresses an opening-look
+    /// line the script already states. The CLI passes the whole script and
+    /// says why in `ExecuteScript`: "a batch run can look ahead and an
+    /// interactive session cannot, because in a session the later statements
+    /// do not exist yet". True of typing, and FALSE of opening a `.gawp`
+    /// file — where every statement exists before the first one runs, and
+    /// the app was passing only the ones that had already run.
+    ///
+    /// So a file saying `load 1hho` then `show the protein as cartoon`
+    /// replayed as the default cartoon, the default colour, and then the
+    /// author's own two lines again: six statements in, eight out, with the
+    /// first two belonging to nobody. §1 says a script replays to the same
+    /// figure; it should also replay to the same script.
+    @State private var replayStatements: [Statement] = []
+
+    /// **THE OPENING LOOK WAITS UNTIL THE `load` IS IN THE JOURNAL.**
+    ///
+    /// `adopt` applies the defaults, and it is called from inside the load,
+    /// which is itself inside `run()` — while the `load` statement has
+    /// reached the CARDS (appended before it ran, deliberately) and has NOT
+    /// yet reached `scene.scene.script`, which happens at the single
+    /// `CommandLayer.run` below. So the journal read
+    ///
+    ///     show the protein as cartoon
+    ///     colour the protein by chain
+    ///     load 1hho
+    ///
+    /// and the margin, which renders the journal, showed a script that
+    /// styles a protein before loading one. The cards were fixed for exactly
+    /// this in open item 12 and the journal was not: GAWP's two script
+    /// sources, repaired one at a time, which is this project's signature
+    /// defect.
+    @State private var pendingOpeningLook: Structure?
+    @State private var deferringOpeningLook = false
+
     private func openScript(at url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -4903,14 +5024,20 @@ struct ShellView: View {
                 replayBindings[statement.render()] = b
             }
         }
+        // **AND WHAT THE FILE IS GOING TO SAY**, so a default the file
+        // states is not emitted ahead of it. See `replayStatements`.
+        replayStatements = parsed.statements
         for statement in parsed.statements {
             utterance = statement.render()
             compile()
             run()
         }
         // Cleared, so a statement TYPED later resolves freshly: the record
-        // belongs to the script that arrived, not to the session.
+        // belongs to the script that arrived, not to the session. The
+        // horizon goes with it: once the file has run, the next `load` is
+        // an interactive one and cannot see the future again.
         replayBindings = [:]
+        replayStatements = []
     }
 
     /// Runs one statement as if it had been typed.
@@ -5234,9 +5361,11 @@ struct ShellView: View {
     }
 
     private func writeRecovery() {
-        // The cards, for the reason `saveSession` gives at length: the
-        // journal carries a load's defaults ahead of the load, so a crash
-        // copy taken from it opens with two lines that do nothing.
+        // The cards, for the reason `saveSession` gives at length. (The
+        // journal's load ordering — which is what that reason USED to turn
+        // on — was repaired on 2026-11-28: see `pendingOpeningLook`. The
+        // cards remain the source because they are what `disable` and
+        // `delete` act on, so they are what the session actually is.)
         let lines = script.activeStatements.map { $0.render(locale: .enGB) }
         if let override = Self.recoveryOverride {
             SessionRecovery.write(lines, in: override)
@@ -6233,7 +6362,11 @@ struct ShellView: View {
             // already happened by then. Measured, reverted, and recorded
             // as open item 12 before this was found.
             loadedInThisRun.append(script.append(st))
+            // See `pendingOpeningLook`: the defaults this load causes are
+            // held until the `load` itself has reached the journal.
+            deferringOpeningLook = true
             loadStructure(named: target, as: given)
+            deferringOpeningLook = false
         }
 
         applyStyleSheets(echo)
@@ -6382,6 +6515,13 @@ struct ShellView: View {
         // SAID FOR EVERY LINE THAT RAN, per criterion 1.4.
         for line in echo.lines { explainEmptyResult(line) }
         cards.append(card)
+        // **AND NOW THE OPENING LOOK**, with the `load` ahead of it in the
+        // journal rather than behind it. Before `liveScript` below, or the
+        // harness reads a script missing the lines this just caused.
+        if let opened = pendingOpeningLook {
+            pendingOpeningLook = nil
+            applyLoadDefaults(for: opened)
+        }
         // **AFTER THE APPLY, NOT BEFORE.** See `InteractionTest.liveScript`:
         // refreshed at the top of `submit` it lagged by one statement, so
         // the harness read a script missing the line it had just caused.
@@ -10260,6 +10400,25 @@ struct RibbonView: View {
     /// which is what a chain short enough to read whole gets.
     var window: SequenceWindow?
     /// A click or drag along the minimap, as a fraction of its width.
+    /// **THE PANEL'S OWN HEADER, DRAWN INSIDE THE PANEL.**
+    ///
+    /// `AnyView` because the header belongs to `ShellView` — it drives
+    /// `requests.sequenceColouring`, which this view only reads — and there
+    /// is one call site. Making the whole view generic to carry one
+    /// optional row would cost more than it buys.
+    ///
+    /// `nil` while `ImageRenderer` is drawing: the header is chrome, and the
+    /// caller drops `headerHeight` from the frame under the same condition.
+    var header: AnyView?
+
+    /// What the header costs the panel: a segmented control is 24 pt, plus
+    /// this stack's own 4 pt gap. The caller adds it to the panel's height,
+    /// because that height is fixed there — and a fixed height with a new
+    /// row inside it is how the whole-chain row came to be drawn clipped
+    /// rather than absent, which is the mistake this constant exists to not
+    /// repeat.
+    static let headerHeight: CGFloat = 28
+
     var onScrub: (Double) -> Void = { _ in }
     /// The span under the pointer, highlighted but not selected.
     @State private var hovered: RibbonSpan?
@@ -10664,6 +10823,9 @@ struct RibbonView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+            if let header {
+                header.frame(maxWidth: .infinity, alignment: .leading)
+            }
             ForEach(tracks, id: \.self) { track in
                 trackRow(track)
             }

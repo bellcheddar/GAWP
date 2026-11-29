@@ -179,7 +179,7 @@ enum InteractionTest {
     /// sides:
     ///
     ///   - a measurement's dashed line drawn 140 px left of the atoms it
-    ///     measures, which is exactly half the 280 pt margin;
+    ///     measures, which is exactly half the margin (280 pt then, 304 now);
     ///   - a lasso that selects what is 140 px to the left of the loop, and
     ///     nothing at all where the loop actually is;
     ///   - a figure framed about the middle of the WINDOW rather than the

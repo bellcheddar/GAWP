@@ -50,11 +50,40 @@ cp "$SRC" "$DATA/shots-current.gawp"
 
 pkill -9 -f "$APP/Contents/MacOS/GAWP" 2>/dev/null || true
 mkdir -p "$OUT"
+
+# **A RECOVERY NOTICE IS NOT PART OF THE PICTURE.**
+#
+# The app offers back any session that ended without a save, in a banner
+# across the bottom of the window — correct behaviour, and in a screenshot it
+# is a notice about a session nobody looking at the picture has ever seen. It
+# also makes the shot depend on how the LAST run of this script ended, which
+# is the opposite of reproducible.
+#
+# Moved aside rather than deleted, and put back afterwards, because the file
+# may hold work that was never saved: this is a screenshot tool and it has no
+# business losing a session to take a prettier picture.
+RECOVERY="$DATA/Library/Application Support/GAWP/recovered.gawp"
+HELD="${TMPDIR:-/tmp}/gawp-recovered-held.gawp"
+if [ -f "$RECOVERY" ]; then
+    mv "$RECOVERY" "$HELD"
+    trap 'kill -9 $app 2>/dev/null || true
+          [ -f "$HELD" ] && mv "$HELD" "$RECOVERY"' EXIT
+fi
 log="${TMPDIR:-/tmp}/gawp-shots-$NAME.log"
-"$APP/Contents/MacOS/GAWP" --window "$SIZE" \
-    --open "$DATA/shots-current.gawp" > "$log" 2>&1 &
+# **`-ApplePersistenceIgnoreState YES`, OR THERE IS NO WINDOW AT ALL.**
+#
+# Without it the app restores its saved state on launch and never shows a
+# window, so this script failed with "no GAWP window at $SIZE points after
+# 10 s" and, below that, "(no GAWP window at all)" — which reads like a
+# crash or a locked screen and is neither. Every interaction stage in
+# `ci.sh` already passes it; this one did not, and so the last real
+# screenshot of the application was taken on 2026-11-21.
+"$APP/Contents/MacOS/GAWP" -ApplePersistenceIgnoreState YES \
+    --window "$SIZE" --open "$DATA/shots-current.gawp" > "$log" 2>&1 &
 app=$!
-trap 'kill -9 $app 2>/dev/null || true' EXIT
+# Keeps whatever the recovery trap above installed, and adds the app to it.
+trap 'kill -9 $app 2>/dev/null || true
+      [ -n "${HELD:-}" ] && [ -f "$HELD" ] && mv "$HELD" "$RECOVERY"' EXIT
 
 want_w="${SIZE%x*}"; want_h="${SIZE#*x}"
 win=""
