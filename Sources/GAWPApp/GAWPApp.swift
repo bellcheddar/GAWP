@@ -2297,6 +2297,24 @@ struct ShellView: View {
                 focusMode = true
             }
         }
+        // **⌘E OUTSIDE THE CANVAS SAYS SO, AND RELEASES THE FLAG.**
+        //
+        // `exportRequested` is a Bool and the ONLY thing that clears it is
+        // `performExport`, which lives on `CanvasWorkspace`. In the Script,
+        // Sheet or Timeline workspace that view is not in the tree, so the
+        // flag stuck at `true` — and every later ⌘E was a true-to-true
+        // write that `onChange` does not fire on. One ⌘E in the Script
+        // workspace broke export for the rest of the session, silently.
+        // Found in fable's end-to-end review, 2026-11-29.
+        //
+        // This handler is on `ShellView`, which is always present, so it is
+        // the one place that can answer when the canvas cannot.
+        .onChange(of: requests.exportRequested) { _, wanted in
+            guard wanted, workspace != .canvas else { return }
+            requests.exportRequested = false
+            note("⌘E exports the figure, and the figure is in the Canvas. "
+                 + "Switch to it (⌘1) and export from there.")
+        }
         .onChange(of: requests.zoomIn) { _, _ in
             seqWindow = seqWindow?.zoomed(by: 0.6)
         }
@@ -2435,12 +2453,23 @@ struct ShellView: View {
             return
         }
         guard gesture.mutatesState else { return }
-        // **A SITE MARKER SELECTS WHAT IT STANDS FOR.** A click on one
-        // cysteine of a disulphide selects both; on one contact residue of
-        // a ligand site, the site. Only for a single-column click — a DRAG
-        // is a deliberate range and must not be widened to an annotation
-        // the user did not aim at.
-        if case .click(let c) = gesture, let ribbon,
+        // **A SITE MARKER SELECTS WHAT IT STANDS FOR — ON THE SITES ROW.**
+        //
+        // A click on one cysteine of a disulphide selects both; on one
+        // contact residue of a ligand site, the site. The annotation is the
+        // pair, and selecting half of it answers a different question from
+        // the one the click asked. Only for a single-column click: a DRAG
+        // is a deliberate range and must not be widened.
+        //
+        // **AND ONLY WHERE THE MARKER IS.** This used to apply to every
+        // row, because the gesture did not say which row it came from. So
+        // clicking residue 50 in the RULER, or its letter in the sequence,
+        // selected the disulphide partner 81 as well — which is exactly
+        // what "off register" looks like from outside, and survived the
+        // repair of the geometry that first caused it. A reader pointing at
+        // the sequence is pointing at a residue; a reader pointing at the
+        // sites row is pointing at an annotation.
+        if case .click(let c, .sites) = gesture, let ribbon,
            let site = ribbon.siteStatement(atColumn: c),
            let parsed = try? Canon.parse(site) {
             _ = scene.apply(parsed)
@@ -2584,7 +2613,11 @@ struct ShellView: View {
     /// bottom of the viewport. Lifted out for the same reason as
     /// `canvasFurniture`.
     @ViewBuilder private var bottomStripContent: some View {
-                VStack(spacing: CGFloat(IconMetrics.gridUnit)) {
+                // `Chrome.tight` between the two panels, the same 8 pt the
+                // margin keeps from the window's edge and the panels keep
+                // from each other everywhere else. It was `gridUnit`, which
+                // is the same number by accident rather than by rule.
+                VStack(spacing: Chrome.tight) {
                     if let ribbon = shownRibbon, workspace == .canvas,
                        sequenceVisible {
                         RibbonView(ribbon: ribbon, theme: theme,
@@ -2787,11 +2820,23 @@ struct ShellView: View {
                     // for `1UBQ` and the command bar's placeholder read `nd
                     // residue number` for `find residue number`.
                     //
-                    // The maximum is what this frame is really for — a
-                    // command bar the full width of a 27-inch display is
-                    // unreadable — and with a flexible child the capsule
-                    // still fills whatever it is given up to that.
-                    .frame(maxWidth: CGFloat(Shell.capsuleMaxWidth))
+                    // **AND THE MAXIMUM IS GONE: IT MATCHES THE SEQUENCE
+                    // PANEL.** Marc, 2026-11-29: *"make the command and
+                    // find bottom glass panel the same width as the
+                    // sequence panel"*. The 720 pt cap made the two glass
+                    // surfaces at the bottom of the window two different
+                    // widths, centred on each other, which is the
+                    // "inconsistent border shapes and sizes" fable's review
+                    // counted and the one place two panels sit directly one
+                    // above the other where the mismatch is unmissable.
+                    //
+                    // `Shell.capsuleMaxWidth` stays where it is, because a
+                    // command bar the full width of a 27-inch display IS
+                    // unreadable — on a window wider than the panel it is
+                    // still the limit. The sequence panel is the narrower
+                    // of the two at every ordinary window size, so it wins,
+                    // and the strip's own spacing gives the gap between.
+                    .frame(maxWidth: .infinity)
                     .background(GeometryReader { geo in
                         Color.clear
                             .onAppear {
@@ -3053,7 +3098,7 @@ struct ShellView: View {
                     print("site      no marker on this structure"); exit(1)
                 }
                 let label = r.columns[c].siteLabel ?? "?"
-                handleRibbon(.click(c))
+                handleRibbon(.click(c, .sequence))
                 let sel = scene.scene.selected ?? "nothing"
                 var note = "site      column \(c) [\(label)] -> "
                 note += sel
@@ -4349,6 +4394,7 @@ struct ShellView: View {
                         sites: derivedSites,
                         siteMarkersVisible: requests.siteMarkersVisible,
                         bottomInset: bottomStrip,
+                        trailingInset: requests.marginWidth,
                         spinAxis: spinAxis,
                         structureName: structureName,
                         peers: structures,
@@ -4378,12 +4424,30 @@ struct ShellView: View {
                         // which a transient card is not.
                         onRendererNotice: recordNotices,
                         onExportRefused: { line in
+                            // **AND IT REACHES A SURFACE.** `cards` is the
+                            // record and nothing on screen renders it: the
+                            // card stack was drawn inside `StatusOverlay`,
+                            // which was deleted on 2026-11-25. So every
+                            // word ⌘E had to say — "NOT WRITTEN, nothing is
+                            // loaded", "`export as svg` has no container",
+                            // "the PDF could not be written", the
+                            // legible-type warning — was written to a sink,
+                            // and a refused export looked exactly like a
+                            // successful one.
+                            //
+                            // `note(_:)` was repaired for this on 2026-11-27
+                            // by also setting `liveAnswer`; this closure was
+                            // built the same way and was not. Found in
+                            // fable's end-to-end review, 2026-11-29, and it
+                            // is the reason every other export defect in
+                            // that review could go unnoticed.
                             cards.append(CommandLayer.Card(
                                 title: "Export",
                                 body: .note(line),
                                 chips: [CommandLayer.Chip(
                                     source: .computed,
                                     detail: "export")]))
+                            liveAnswer = .said(line)
                         },
                         onStatement: submit,
                         // The camera's own sentence, recorded by the
@@ -7100,6 +7164,28 @@ struct CanvasWorkspace: View {
     /// How much of the bottom of the panel the floating strip occupies,
     /// MEASURED from the strip itself rather than recomputed here.
     var bottomInset: CGFloat = 0
+
+    /// **AND HOW MUCH OF THE TRAILING EDGE THE MARGIN OCCUPIES.**
+    ///
+    /// The canvas is full bleed — it ignores the safe area, so it runs the
+    /// whole width of the window UNDER the script margin, which is docked
+    /// with `safeAreaInset`. Anything aligned `.trailing` is therefore laid
+    /// out against the WINDOW's edge and drawn behind the margin's glass.
+    ///
+    /// **THE SCALE BAR HAS BEEN INVISIBLE SINCE THE MARGIN WAS DOCKED.**
+    /// It takes `bottomInset` and nothing for the trailing edge, so §2's
+    /// bar — the one piece of chrome whose entire job is to state a
+    /// distance, and the subject of a long repair in `INTERFACE.md` for
+    /// being wrong at every zoom but one — was being drawn underneath the
+    /// script column. Two of today's screenshots have no scale bar in them
+    /// and nobody noticed, because a missing thing looks like a thing you
+    /// were not looking for. Found 2026-11-29 while placing the zoom
+    /// control in the same corner and finding that it vanished too.
+    ///
+    /// Measured from the margin, like `bottomInset` is measured from the
+    /// strip, rather than recomputed from `MarginView.width` — a second
+    /// copy of a number is how the overlay and the panel come to disagree.
+    var trailingInset: CGFloat = 0
     /// The axis the figure is turning about, or nil when it is still. Owned
     /// by the shell, which runs the script; applied here, which holds the
     /// camera.
@@ -8305,6 +8391,88 @@ struct CanvasWorkspace: View {
     /// written here parses back to itself — and a tenth of an ångström is
     /// finer than any gesture a hand makes, so the same drag twice does not
     /// write two different lines.
+    /// **ONE PATH TO THE CAMERA'S DISTANCE**, for the wheel and for the
+    /// control on screen.
+    ///
+    /// The wheel's closure did this inline, so a second way to zoom meant a
+    /// second copy of "move the camera, settle, write the sentence" — and
+    /// the sentence is the part that must not be forgotten. §1 allows no
+    /// state change without a statement and the camera is state, so a zoom
+    /// that moved the figure and wrote no line would be the viewport
+    /// click's old defect rebuilt in a new control.
+    func zoomBy(_ factor: Float, _ engine: Engine) {
+        engine.camera.zoom(factor: factor)
+        engine.settle()
+        onCameraSentence(
+            "zoom the view to "
+            + "\(Self.coordinate(engine.camera.distance)) angstroms")
+    }
+
+    /// **A ZOOM CONTROL THAT IS NOT A MOUSE.**
+    ///
+    /// Marc, 2026-11-29, choosing it from three readings of *"the zoom
+    /// scroller wheel we built is not present"*: an on-screen control in the
+    /// viewport, so zoom does not depend on owning a scrolling mouse. The
+    /// wheel itself has worked since 2026-11-26 and the gate drives a real
+    /// `CGEvent` at it; what was missing was anything to look at.
+    ///
+    /// Three ways to use one control, all through `zoomBy`: the two buttons
+    /// step by a quarter, and dragging anywhere on the capsule zooms
+    /// continuously, which is the scrubbing a scroller is for.
+    ///
+    /// **IT IS CHROME AND IT STAYS OUT OF FIGURES.** `isRenderingSnapshot`
+    /// keeps it out of every stored figure and screenshot, like the entry
+    /// fields and the filter chips, and it is drawn only when there is a
+    /// scene to move — a control over an empty viewport is a button that
+    /// does nothing.
+    ///
+    /// **ON FABLE'S OVERLAY BUDGET**, whose rule is "at most three
+    /// persistent things sit on the viewport, none in the top half": this is
+    /// a fourth, on the trailing edge, below the midline. Marc asked for it
+    /// by name, which is the only thing that spends a design rule here.
+    /// Recorded rather than spent quietly.
+    @ViewBuilder func zoomControl(_ engine: Engine) -> some View {
+        if !GAWPApp.isRenderingSnapshot, engine.scene != nil {
+            VStack(spacing: 0) {
+                Button { zoomBy(1 / 1.25, engine) } label: {
+                    Text(verbatim: "+")
+                        .font(.system(size: CGFloat(TypeScale.size(.title)),
+                                      weight: .medium))
+                        .frame(width: 30, height: 30)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Zoom in. Dragging this control zooms continuously.")
+                Rectangle()
+                    .fill(swiftUIColour(theme.border).opacity(0.6))
+                    .frame(width: 18, height: 1)
+                Button { zoomBy(1.25, engine) } label: {
+                    Text(verbatim: "\u{2212}")
+                        .font(.system(size: CGFloat(TypeScale.size(.title)),
+                                      weight: .medium))
+                        .frame(width: 30, height: 30)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Zoom out. Dragging this control zooms continuously.")
+            }
+            .foregroundStyle(swiftUIColour(theme.text))
+            .glassSurface(theme, radius: Chrome.wellRadius)
+            // **DRAG TO SCRUB.** Up is in, the direction the wheel moves for
+            // the same result. Per delta rather than accumulated, so a long
+            // drag is a smooth zoom rather than a jump when it ends, and
+            // clamped so a fast flick cannot invert the factor.
+            .gesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { v in
+                        let step = Float(-v.translation.height) / 400
+                        zoomBy(1 / (1 + max(-0.5, min(0.5, step))), engine)
+                    })
+            .padding(.trailing, Chrome.tight)
+            .accessibilityLabel("Zoom")
+        }
+    }
+
     static func coordinate(_ v: Float) -> String {
         let r = (v * 10).rounded() / 10
         return r == r.rounded() ? String(Int(r)) : String(r)
@@ -8726,8 +8894,22 @@ struct CanvasWorkspace: View {
             guard vw > 0, vh > 0 else { return }
             let height = Int((Double(width) * Double(vh)
                               / Double(vw)).rounded())
-            // The FIGURE's ground. See `figureGround`.
-            let g = Self.figureGround(figureAppearance)
+            // **THE STATED GROUND WINS, HERE AS IN THE VIEWPORT.**
+            //
+            // This read `figureGround(figureAppearance)` alone, and
+            // `figureAppearance` is a `let` built once and never updated —
+            // so `colour the background in black` gave a black viewport and
+            // a WHITE PNG. The viewport has honoured `engine.statedGround`
+            // since 2026-11-28 and `gawp-cli` reads `scene.ground`; the app's
+            // own ⌘E was the third reader and the only one still guessing.
+            // §1 says the script is the figure, and a background the script
+            // states is part of the figure. Found in fable's end-to-end
+            // review, 2026-11-29.
+            //
+            // The DEFAULT is unchanged and still `figureGround`: a figure
+            // that says nothing about its ground leaves the app on white,
+            // whatever appearance the window happens to be wearing.
+            let g = engine.statedGround ?? Self.figureGround(figureAppearance)
             // The raster frame is for the RASTER containers only. A PDF
             // re-renders its own raster layer without the ribbon, inside
             // `VectorFigure`, because a hybrid figure that carried a
@@ -9601,13 +9783,7 @@ struct CanvasWorkspace: View {
                     // A wheel notch is a discrete event with no end to
                     // settle at: dropping the tier and restoring it in the
                     // same statement would cost a frame and buy nothing.
-                    onZoom: { factor in
-                        engine.camera.zoom(factor: factor)
-                        engine.settle()
-                        onCameraSentence(
-                            "zoom the view to "
-                            + "\(Self.coordinate(engine.camera.distance)) angstroms")
-                    })
+                    onZoom: { factor in zoomBy(factor, engine) })
                 }
             }
             // **`.ignoresSafeArea` USED TO BE HERE, AND THAT WAS THE BUG.**
@@ -9761,7 +9937,10 @@ struct CanvasWorkspace: View {
                         onStatement: onStatement)
                 }
             }
-            .onChange(of: sceneState.script.count) { _, _ in
+            // **THE REVISION, NOT THE COUNT.** See `SceneState.revision`:
+            // a change that deletes one line and adds another nets to zero,
+            // and the canvas never heard about it.
+            .onChange(of: sceneState.revision) { _, _ in
                 labelled = Self.labelledResidues(sceneState, structure)
                 applySelection()
                 applyCamera()
@@ -9784,6 +9963,14 @@ struct CanvasWorkspace: View {
             // are drawn over the bottom of the panel now, so the figure's
             // own furniture sits above them rather than behind them — the
             // overlap that started this whole pass, in the other direction.
+            // Trailing edge, below the midline: clear of the scale bar at
+            // the bottom corner, of the legend at the other, and of the
+            // margin, which is a `safeAreaInset` and so is not over the
+            // canvas at all.
+            .overlay(alignment: .trailing) {
+                zoomControl(engine)
+                    .padding(.trailing, trailingInset)
+            }
             .overlay(alignment: .bottomTrailing) {
                 GeometryReader { geo in
                     // **INSIDE A `TimelineView`, OR IT NEVER UPDATES.**
@@ -9830,6 +10017,15 @@ struct CanvasWorkspace: View {
                     }
                 }
                 .padding(.bottom, bottomInset)
+                // **AND CLEAR OF THE MARGIN**, or it is drawn under it. See
+                // `trailingInset`: the canvas is full bleed and this
+                // overlay is aligned to the WINDOW's trailing edge, so the
+                // bar has been behind the script column since the margin
+                // was docked. Not in a snapshot, where there is no margin
+                // over the figure and the bar belongs at the figure's own
+                // corner.
+                .padding(.trailing,
+                         GAWPApp.isRenderingSnapshot ? 0 : trailingInset)
             }
             // WHAT IS LOADED, AND WHAT IS WRONG WITH IT.
             // Its own view, because inlining it defeated the type checker.
@@ -10054,7 +10250,10 @@ struct CanvasWorkspace: View {
             // script line, and the converse has to hold too — a script line
             // that changed nothing visible would make the script a log rather
             // than the live state.
-            .onChange(of: sceneState.script.count) { _, _ in
+            // **THE REVISION, NOT THE COUNT.** See `SceneState.revision`:
+            // a change that deletes one line and adds another nets to zero,
+            // and the canvas never heard about it.
+            .onChange(of: sceneState.revision) { _, _ in
                 if let structure {
                     engine.peers = peers
                     engine.selfName = structureName
@@ -10757,7 +10956,32 @@ struct RibbonView: View {
                     // "confidence". A reader who does not already know what
                     // a row holds has nowhere to find out.
                     .help(Self.tooltip(for: track, ribbon: ribbon))
+                    // **AND THE COLOURING REACHES THE ROW THAT DRAWS IT.**
+                    //
+                    // `RibbonView` has held `colouring` and `figureColours`
+                    // since the toggle was built, and passed NEITHER to
+                    // `TrackRow`, whose own `colouring` defaults to
+                    // `.chemistry`. So the segmented control set the state,
+                    // the state reached this view, and the view dropped it
+                    // on the floor: Chemistry and Figure Colours drew the
+                    // same row, and `--seqcolour chemistry` and
+                    // `--seqcolour figure` rendered byte-identical PNGs.
+                    //
+                    // Marc reported it on 2026-11-27 and again on
+                    // 2026-11-29. The first repair was real and was one
+                    // layer up: the colours used to be READ off a static
+                    // `Engine.current`, which SwiftUI does not observe, and
+                    // they are pushed now. They were pushed to a view that
+                    // never passed them on, which is why fixing the push
+                    // changed nothing a user could see.
+                    //
+                    // A default argument is what let this compile and keep
+                    // compiling. `SequenceRowColourTests` asked whether the
+                    // control existed and whether it reached
+                    // `requests.sequenceColouring`, which were both true.
                     TrackRow(ribbon: ribbon, track: track, theme: theme,
+                             colouring: colouring,
+                             figureColours: figureColours,
                              hovered: hovered, selected: selected,
                              outlined: outlined, window: window)
                         .contentShape(Rectangle())
@@ -10862,7 +11086,7 @@ struct RibbonView: View {
                                     InteractionTest.lastShown = shown
                                     guard let start = dragStart, start != c
                                     else {
-                                        onGesture(.click(c))
+                                        onGesture(.click(c, track))
                                         return
                                     }
                                     onGesture(.drag(RibbonSpan(
@@ -11182,9 +11406,30 @@ struct TrackRow: View {
                         with: .color(ink), style: style)
                 }
             }
-            if let hovered, hovered.to >= hovered.from {
-                let x = CGFloat(hovered.from) * w
-                let width = CGFloat(hovered.to - hovered.from + 1) * w
+            if let hovered, hovered.to >= hovered.from,
+               hovered.to >= shown.lowerBound, hovered.from <= shown.upperBound {
+                // **WINDOW-RELATIVE, LIKE EVERY OTHER MARK ON THIS ROW.**
+                //
+                // This was `CGFloat(hovered.from) * w` — an ABSOLUTE column
+                // index times the window's cell width — while the selection
+                // fill two blocks up uses `c - shown.lowerBound` and the
+                // search outline uses `run.lowerBound - shown.lowerBound`.
+                // Three marks on one row, two of them window-relative and
+                // one not, so on any zoomed panel the box you are dragging
+                // sat `shown.lowerBound` cells to the RIGHT of the cells it
+                // was actually selecting. Marc: *"clicking on a residue in
+                // the ruler is still off register"* — the click was landing
+                // on the right column and the box was drawn in the wrong
+                // place, which is indistinguishable from outside.
+                //
+                // Found by fable's end-to-end review, 2026-11-29. Clamped to
+                // the window as well, so a span that starts before the first
+                // visible column draws from the edge rather than off it.
+                let from = max(hovered.from, shown.lowerBound)
+                let to = min(hovered.to, shown.upperBound)
+                let x = SequenceRowGeometry.leadingX(
+                    ofColumn: from, shown: shown, width: size.width)
+                let width = CGFloat(to - from + 1) * w
                 let rect = CGRect(x: x, y: 0.5,
                                   width: max(width, 1),
                                   height: size.height - 1)

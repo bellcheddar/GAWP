@@ -141,8 +141,8 @@ struct RibbonLinkTests {
         // deliberate range and must not be widened.
         #expect(body.contains("ribbon.siteStatement(atColumn:"),
                 "a click on a site marker no longer selects the annotation")
-        #expect(body.contains("if case .click(let c) = gesture"),
-                "a drag is widened to an annotation the user did not aim at")
+        #expect(body.contains("if case .click(let c, .sites) = gesture"),
+                "a click outside the sites row is widened to an annotation the user did not aim at")
     }
 
     /// **STRUCTURE → PANEL.** And from the EXPLICIT selection, not the

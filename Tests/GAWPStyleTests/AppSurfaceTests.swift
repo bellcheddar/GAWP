@@ -1806,10 +1806,18 @@ struct ScriptDrivesRenderTests {
                 "the render no longer reads the script's order, so a show cannot undo a hide")
         #expect(src.contains("scene.colours"),
                 "colour does not reach the render")
-        // Redrawn when the script grows, not only when a structure loads.
-        // An APP concern: the shared renderer knows nothing about SwiftUI.
-        #expect(app.contains(".onChange(of: sceneState.script.count)"),
+        // Redrawn when the script CHANGES, not only when a structure loads,
+        // and not only when the number of lines changes. An APP concern:
+        // the shared renderer knows nothing about SwiftUI.
+        //
+        // It asked for `script.count` until 2026-11-29, and a count is not a
+        // revision: closing an open residue deletes one card and submits
+        // `select nothing`, which nets to zero, so the sticks and the halo
+        // stayed on screen. Found in fable's end-to-end review.
+        #expect(app.contains(".onChange(of: sceneState.revision)"),
                 "a new statement does not redraw")
+        #expect(!app.contains(".onChange(of: sceneState.script.count)"),
+                "a count is back where a revision belongs, so a change that removes one line and adds another never reaches the GPU")
     }
 
     /// Resolved through `SelectionEngine` from the statement's own object text.

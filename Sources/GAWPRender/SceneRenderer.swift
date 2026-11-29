@@ -757,21 +757,38 @@ public enum SceneRenderer {
         // own selection rather than by looking for the word, so `show the
         // solvent as spheres` counts too and a structure called "water-1"
         // does not.
-        var waterRadius: Float? = Structure.pymolNonbondedRadius
+        // **WHICH WATERS, NOT WHETHER ANY.**
+        //
+        // This used to clear `waterRadius` for the WHOLE STRUCTURE as soon
+        // as one style's selection touched one water, and break out of the
+        // loop. Clicking a water in the viewport writes `show residue 305
+        // of chain A as sticks`, which is a style, so one click on one
+        // water put every water in the structure back to van der Waals —
+        // six times the size, all at once, from a click that was asking
+        // about a single molecule. Reported twice by Marc, and the first
+        // repair fixed the selection OUTLINE, which was a different real
+        // defect wearing the same symptom.
+        //
+        // The waters an explicit style names are collected instead, and
+        // they are the only ones exempt. `show water as spheres` still
+        // names them all, which is the case the exemption exists for.
+        let waterRadius: Float? = Structure.pymolNonbondedRadius
+        var styledWater = Selection(universe: total)
         for (key, _) in scene.styles {
             guard let sel = atoms(of: key) else { continue }
-            let touchesWater = (0..<total).contains { i in
-                guard sel.contains(i) else { return false }
+            for i in 0..<total where sel.contains(i) {
                 let r = Int(structure.atoms.residueIndex[i])
-                guard r >= 0, r < structure.residues.count else { return false }
-                return ["HOH", "DOD", "WAT"]
-                    .contains(structure.residues[r].compID)
+                guard r >= 0, r < structure.residues.count else { continue }
+                if ["HOH", "DOD", "WAT"]
+                    .contains(structure.residues[r].compID) {
+                    styledWater.insert(i)
+                }
             }
-            if touchesWater { waterRadius = nil; break }
         }
         let attrs = structure.renderAttributes(
             radiusScale: drawsSpheres ? sphereScale : 0,
-            waterRadius: waterRadius)
+            waterRadius: waterRadius,
+            fullSizeWater: styledWater.isEmpty ? nil : styledWater)
         guard attrs.atomCount > 0,
               let geometry = try? GPUGeometry(device: device,
                                               atomCount: attrs.atomCount)

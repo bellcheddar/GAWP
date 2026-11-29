@@ -2198,12 +2198,45 @@ public struct SelectionEngine {
         // part that never happened. A component id of the same shape (`G39`,
         // `A12`) resolves above and never reaches here.
         if let (code, number) = Self.oneLetterCodeAndNumber(text) {
+            // **`D184` IS ASP184. Marc's ruling, 2026-11-29:** *"D184 means
+            // Asp184 and NOT chain D residue 184, D184 is the correct
+            // nomenclature for the residue and not the chain."*
+            //
+            // It used to refuse and name both readings, on the argument
+            // that both conventions are in daily use and a silent choice
+            // would be made in a sentence about an atom somebody is going
+            // to publish. The argument was sound and the premise was not:
+            // this is how a paper writes a residue, and a chain is written
+            // `chain D` when it is meant.
+            //
+            // **AND IT IS SAFE HERE, WHERE IT WOULD NOT BE IN THE PARSER.**
+            // A component id of this shape — `G39` in a duplex, `A12` —
+            // resolves far above this line, so by the time a name reaches
+            // here it is not a component in this structure. Rewriting
+            // one-letter codes in the parser instead would have turned
+            // guanine 39 into glycine 39 in every nucleic-acid structure,
+            // which is the kind of silent wrong answer this whole file is
+            // arranged to prevent.
+            // Each code that letter can mean, standard first. A paper
+            // writes a methylated lysine K72 as well, so a structure that
+            // has MLY where another has LYS answers the same sentence.
+            let codes = Self.oneLetterCodesAndNumber(text)?.0 ?? [code]
+            for candidate in codes {
+                let residue = s.selection { a in
+                    let r = s.residue(ofAtom: a)
+                    return r.compID == candidate && r.authSeqID == number
+                }
+                if !residue.isEmpty { return residue }
+            }
+            // Read as a residue and there is no such residue. The chain
+            // form is named because somebody who meant it needs the words,
+            // not because GAWP is still undecided.
+            let chain = text.prefix(1).uppercased()
             throw SelectionError.couldNotResolveHere(
-                "'\(text)' could be two things and GAWP will not choose. "
-                + "For \(code)\(number) the residue, say `residue "
-                + "\(number) named \(code)`; for residue \(number) of "
-                + "chain \(text.prefix(1).uppercased()), say `residue "
-                + "\(number) of chain \(text.prefix(1).uppercased())`.")
+                "'\(text)' means \(code)\(number), and this structure has "
+                + "no \(code) at \(number). If you meant residue "
+                + "\(number) of chain \(chain), say `residue \(number) of "
+                + "chain \(chain)`.")
         }
 
         throw SelectionError.unresolvedReference(text)
@@ -2238,16 +2271,43 @@ public struct SelectionEngine {
     /// Only a letter that IS an amino-acid code: `X7` is not a residue and
     /// must stay an ordinary unresolved name.
     static func oneLetterCodeAndNumber(_ text: String) -> (String, Int)? {
+        guard let (codes, number) = oneLetterCodesAndNumber(text),
+              let first = codes.first else { return nil }
+        return (first, number)
+    }
+
+    /// **EVERY THREE-LETTER CODE THAT LETTER CAN MEAN, STANDARD FIRST.**
+    ///
+    /// This was `oneLetterTable.first(where: { $0.value == want })`, which is
+    /// a search over a DICTIONARY: `K` maps from `LYS` and also from `KCX`,
+    /// `MLY`, `M3L` and `ALY`, the modified lysines the table carries so a
+    /// methylated structure still aligns against its native counterpart, and
+    /// `first` over a dictionary returns whichever the hash seed puts first.
+    /// Measured on 1ATP: `select K72` resolved to **MLY**72 and refused,
+    /// about a structure whose catalytic LYS72 is one of the most written-
+    /// about residues in the kinase literature. The same binary could answer
+    /// differently on the next launch.
+    ///
+    /// So the order is stated rather than discovered: the standard residue
+    /// first, then the modified forms, each tried against the structure in
+    /// turn. `K72` is LYS72 where there is one and MLY72 where the file has
+    /// a methylated lysine there, which is what the paper means by K72 in
+    /// both cases. Alphabetical among the modified ones, so two runs of the
+    /// same binary cannot disagree.
+    public static func oneLetterCodesAndNumber(_ text: String) -> ([String], Int)? {
         guard text.count >= 2, let letter = text.first,
               letter.isLetter else { return nil }
         let digits = String(text.dropFirst())
         guard !digits.isEmpty, digits.allSatisfy(\.isNumber),
               let number = Int(digits) else { return nil }
         let want = Character(letter.uppercased())
-        guard let comp = Aligner.oneLetterTable.first(where: {
-            $0.value == want && $0.key.count == 3
-        })?.key else { return nil }
-        return (comp, number)
+        let all = Aligner.oneLetterTable
+            .filter { $0.value == want && $0.key.count == 3 }
+            .map(\.key)
+        guard !all.isEmpty else { return nil }
+        let standard = all.filter { ComponentRef.aminoAcids.contains($0) }.sorted()
+        let modified = all.filter { !ComponentRef.aminoAcids.contains($0) }.sorted()
+        return (standard + modified, number)
     }
 
     /// §1.4's reference register, matching the grammar's own set and the

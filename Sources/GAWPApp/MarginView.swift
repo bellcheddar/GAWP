@@ -175,6 +175,21 @@ struct MarginView: View {
     /// user can act on.
     ///
     /// Heatmap: cool when idle, through amber, to hot while in flight.
+    /// **ITS OWN PANEL, ABOVE "IN FORCE", AND LIT WHEN IT IS READY.**
+    ///
+    /// Marc, 2026-11-29: *"move 'on-device model' meter to its own panel
+    /// above the 'in force' panel, use the same style as the 'in force'
+    /// panel, and make it coloured somehow when not active to show it is
+    /// ready"*. So it takes `entryWell`, the same recessed shape the state
+    /// panel and the typed fields use, and it is drawn whether or not the
+    /// model has been asked anything yet.
+    ///
+    /// **AND IT ONLY SAYS "READY" WHEN IT IS.** `OnDeviceTranslator
+    /// .isAvailable` is false when Apple Intelligence is off, when the
+    /// model is still downloading, and on a Mac that cannot run it. A bar
+    /// glowing "ready" in those cases would be the plausible wrong answer
+    /// R2 forbids, about the one feature a user cannot check for
+    /// themselves, so an unavailable model says so and the cells stay dark.
     @ViewBuilder private var modelMeter: some View {
         // Read through a function because a `@ViewBuilder` takes views,
         // not statements: `_ = meter.pulse` on its own line is a `()` the
@@ -183,7 +198,8 @@ struct MarginView: View {
         // body is being evaluated, however many frames down the stack.
         let reading = Self.meterReading()
         let activity = reading.activity
-        if reading.calls > 0 || activity > 0 {
+        let ready = OnDeviceTranslator.isAvailable
+        if ready || reading.calls > 0 || activity > 0 {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text("on-device model")
@@ -193,8 +209,10 @@ struct MarginView: View {
                     Spacer(minLength: 0)
                     Text(activity > 0.99
                          ? "asking"
-                         : String(format: "%.0f ms",
-                                  reading.duration * 1000))
+                         : reading.calls == 0
+                           ? (ready ? "ready" : "unavailable")
+                           : String(format: "%.0f ms",
+                                    reading.duration * 1000))
                         .font(.system(size: CGFloat(TypeScale.size(.caption))))
                         .monospacedDigit()
                         .foregroundStyle(swiftUIColour(theme.secondaryText))
@@ -207,17 +225,30 @@ struct MarginView: View {
                 HStack(spacing: 1) {
                     ForEach(0..<Self.meterCells, id: \.self) { i in
                         let lit = Double(i) < activity * Double(Self.meterCells)
+                        let heat = Self.heatmap[i * Self.heatmap.count
+                                                / Self.meterCells]
                         RoundedRectangle(cornerRadius: 1)
-                            .fill(lit
-                                  ? Self.heatmap[i * Self.heatmap.count
-                                                 / Self.meterCells]
+                            // **READY IS A COLOUR, NOT AN ABSENCE.** An
+                            // idle meter was the border colour at 0.4,
+                            // which reads as broken rather than waiting.
+                            // Ready shows the heatmap's own hues at a
+                            // quarter strength: the same bar, banked.
+                            // A model that is NOT available stays grey,
+                            // because that is what it is.
+                            .fill(lit ? heat
+                                  : ready ? heat.opacity(0.22)
                                   : swiftUIColour(theme.border).opacity(0.4))
                     }
                 }
                 .frame(height: 4)
                 .accessibilityLabel("On-device model activity")
-                .accessibilityValue(activity > 0.99 ? "asking" : "idle")
+                .accessibilityValue(activity > 0.99 ? "asking"
+                                    : ready ? "ready" : "unavailable")
             }
+            // The in-force panel's own shape, which is the app's one
+            // recessed-area shape. See `GlassSurface.entryWell`.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .entryWell(theme)
         }
     }
 
@@ -377,10 +408,23 @@ struct MarginView: View {
             // it: it sits exactly where it sat when it scrolled.
             VStack(alignment: .leading,
                    spacing: CGFloat(IconMetrics.gridUnit)) {
-                stateSection
                 modelMeter
+                stateSection
             }
-            .padding(.top, CGFloat(IconMetrics.gridUnit))
+            // **CLEAR OF THE APPEARANCE SWITCH**, which floats at the
+            // shell's top-trailing corner — over this column, 16 pt down
+            // and 16 pt in. The first panel used to be "in force", whose
+            // heading is two short words, so the switch sat beside it and
+            // the collision was invisible. The model meter's heading row
+            // runs the full width, and "ready" landed underneath the
+            // switch. A panel the chrome overlaps is a panel a reader
+            // cannot read, which is the whole of Marc's complaint about
+            // the glass.
+            //
+            // Not in a snapshot, where the switch is not drawn and the
+            // reserved band would be an empty strip in a stored figure.
+            .padding(.top, snapshot ? CGFloat(IconMetrics.gridUnit)
+                                    : CGFloat(IconMetrics.gridUnit) * 5)
             column
         }
         // **ONE LEFT EDGE FOR EVERYTHING IN THE MARGIN.**

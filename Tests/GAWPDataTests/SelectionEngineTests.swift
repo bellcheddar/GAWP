@@ -178,24 +178,63 @@ struct OneLetterCodeTests {
         }
     }
 
-    @Test("both readings are named, with the sentence for each")
-    func bothReadingsAreNamed() throws {
+    /// **`D184` IS ASP184.** Marc's ruling of 2026-11-29: *"D184 means
+    /// Asp184 and NOT chain D residue 184, D184 is the correct nomenclature
+    /// for the residue and not the chain."*
+    ///
+    /// This test used to assert the opposite — that GAWP names both readings
+    /// and chooses neither — which was a defensible rule and the wrong one:
+    /// it is how a paper writes a residue, and a chain is written `chain D`
+    /// when it is meant. The assertion is inverted rather than deleted,
+    /// because the behaviour still needs holding in place.
+    @Test("a one-letter code and a number is the residue")
+    func oneLetterCodeIsTheResidue() throws {
         let said = try refusal("D184")
-        #expect(said.contains("residue 184 named ASP"),
-                "the residue reading is missing: \(said)")
-        #expect(said.contains("residue 184 of chain D"),
-                "the chain reading is missing: \(said)")
-        #expect(!said.contains("nothing in this structure is called"),
-                "the old message came back: \(said)")
+        #expect(said == "resolved to 8 atoms",
+                "D184 did not resolve to ASP184 of 1ATP: \(said)")
+    }
+
+    /// And when the structure has no such residue it says what it read the
+    /// word as, rather than offering a choice it is no longer making.
+    @Test("a one-letter code that names nothing says what it read")
+    func oneLetterCodeThatNamesNothing() throws {
+        let said = try refusal("D9999")
+        #expect(said.contains("means ASP9999"),
+                "the reading is not stated: \(said)")
+        #expect(said.contains("residue 9999 of chain D"),
+                "the chain form is not offered to someone who meant it: \(said)")
+    }
+
+    /// **AND WHICH THREE-LETTER CODE IT PICKS IS NOT UP TO THE HASH SEED.**
+    ///
+    /// `K` maps from LYS and from KCX, MLY, M3L and ALY, the modified
+    /// lysines the alignment table carries. The lookup was
+    /// `oneLetterTable.first(where:)` — a search over a DICTIONARY — and on
+    /// 1ATP it picked MLY, so `select K72` refused about a structure whose
+    /// catalytic LYS72 is one of the most written-about residues in the
+    /// kinase literature. The same binary could have answered differently
+    /// on the next launch.
+    @Test("the standard residue wins a shared one-letter code")
+    func standardCodeWinsFirst() throws {
+        let said = try refusal("K72")
+        #expect(said == "resolved to 9 atoms",
+                "K72 did not resolve to LYS72 of 1ATP: \(said)")
+        let codes = SelectionEngine.oneLetterCodesAndNumber("K72")?.0 ?? []
+        #expect(codes.first == "LYS",
+                "the standard residue is not tried first: \(codes)")
+        #expect(codes.contains("MLY"),
+                "the modified forms are no longer reachable: \(codes)")
     }
 
     /// Every letter that is an amino acid, and none that is not.
     @Test("a letter that is not a residue code stays an ordinary refusal")
     func onlyRealCodes() throws {
+        // Each is read AS A RESIDUE now, whether or not 1ATP has one
+        // there. What matters is that the letter was understood as a code.
         for p in ["K72", "W12", "Y5"] {
             let said = try refusal(p)
-            #expect(said.contains("could be two things"),
-                    "`\(p)` did not name both readings: \(said)")
+            #expect(said.contains("resolved to") || said.contains("means"),
+                    "`\(p)` was not read as a residue code: \(said)")
         }
         // B, J, O, U, X and Z are not amino-acid letters in this table's
         // three-letter range, so they are names like any other.

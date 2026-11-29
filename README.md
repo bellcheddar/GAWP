@@ -2,7 +2,7 @@
 
 > **A molecular viewer you drive in plain English. No command language to learn.**
 
-![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-2%2C251%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
+![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-2%2C254%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
 
 <table>
 <tr>
@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 26 verbs, **2,251 tests green**, and acceptance checks
+**How it is tested.** 26 verbs, **2,254 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **73 on the language** and the data, **82 on the figures**. Sixteen of
@@ -81,8 +81,9 @@ the app, so it works with the network off.</sup>
 
 <img src="docs/images/gawp-haemoglobin.png" alt="GAWP showing haemoglobin as a cartoon coloured by chain, with the haem groups as spheres coloured by element and the waters hidden. The script margin on the right lists the seven sentences that made the figure; the sequence panel along the bottom shows the ruler, sites, sequence, secondary structure and B-factor tracks." width="100%">
 
-<sup>Haemoglobin (1HHO), waters hidden, after seven sentences. The margin on
-the right is the script — it *is* the figure's definition, not a log of it —
+<sup>Haemoglobin (1HHO), waters hidden, after seven sentences. Top right is the
+on-device model, idle and ready; under it, what is in force. The margin below
+them is the script — it *is* the figure's definition, not a log of it —
 and the box above it lists what is in force. Read the margin top to bottom and
 you have the figure: it is the same text you would send someone else to get the
 same picture. The panel along the bottom is the sequence, with the ruler,
@@ -147,8 +148,13 @@ canonical sentence still works, because the parser never needed it.
 
 ### The meter in the margin
 
-A small stepped bar shows when GAWP is asking the model, cool to hot, with the
-last answer's time beside it.
+A panel at the top of the margin, above the one that says what is in force. A
+stepped bar runs cool to hot while GAWP is asking the model, with the last
+answer's time beside it; between questions the bar sits banked at a quarter
+strength and reads `ready`, so you can tell a model that is waiting from one
+that is not there. A Mac with Apple Intelligence off says `unavailable` and
+the bar stays grey, because a bar glowing `ready` in that case would be the
+one claim a user cannot check for themselves.
 
 **It reports GAWP's own demand, not system ANE utilisation, and the label says
 so.** A sandboxed app cannot read the Neural Engine's load — there is no public
@@ -263,6 +269,13 @@ new qualifiers, never a twenty-seventh verb.
 | **Ensembles** | `models`, `frames`, `predictions`, `structures`, `seeds` | `show models 1 to 5` |
 | **Chrome** | `the view`, `the background`, `the session`, `the Ramachandran` | `colour the background in white` |
 | **Pronouns** | `it`, `that`, `them`, `these`, `those` | `colour it by element` |
+| **A residue by name** | `Asp184`, `ASP184`, `D184` | `select D184` |
+
+`D184` is Asp184, the way a paper writes it, not residue 184 of chain D —
+a chain is `chain D` when it is meant. Where a letter can mean several
+components the standard residue is tried first and the modified forms after,
+so `K72` is LYS72 in a structure that has one and the methylated lysine in a
+structure that has that instead.
 
 ### The qualifiers
 
@@ -338,8 +351,11 @@ Four ways in: **drop** a structure on the viewport, **⌘O**, double-click a
 is resolved from the bundle, then the cache, then the PDB or AlphaFold DB in
 that order, so the reference structures open with the network off.
 
-Drag orbits, ⇧-drag pans, the wheel or a pinch zooms. A click opens the residue
-under it. ⌘E exports at the journal preset's pixel width rather than the
+Drag orbits, ⇧-drag pans, the wheel or a pinch zooms, and a control on the
+right of the viewport zooms for anyone without a scrolling mouse: its two
+buttons step, and dragging it scrubs. A click opens the residue under it. Every
+one of those writes the sentence it means, so the script is still the whole of
+the figure after an hour of mousing. ⌘E exports at the journal preset's pixel width rather than the
 screen's, because a screen is about 110 dpi and a journal wants 300.
 
 ### Without a window

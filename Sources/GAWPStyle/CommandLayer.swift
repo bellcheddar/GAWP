@@ -48,6 +48,21 @@ public struct SceneEffect: Sendable, Equatable {
 
 /// Scene state with no mutating surface except `apply`.
 public struct SceneState: Sendable {
+
+    /// **HOW MANY TIMES THIS SCENE HAS CHANGED**, for a view that needs to
+    /// know THAT it changed rather than how.
+    ///
+    /// The canvas used to re-apply on `script.count`, which is a count and
+    /// not a revision: a change that removes one line and adds another nets
+    /// to zero and never reached the GPU. Clicking an open residue to close
+    /// it does exactly that — the `show residue … as sticks` card is
+    /// deleted and `select nothing` is submitted — so the sticks and the
+    /// halo stayed on screen until some unrelated statement happened to
+    /// change the count. Found in fable's end-to-end review, 2026-11-29.
+    ///
+    /// Monotonic within one scene and reset by a rebuild, which is fine:
+    /// `onChange` fires on any difference, in either direction.
+    public private(set) var revision = 0
     /// Statement lines in application order. This is the script.
     public private(set) var script: [String] = []
 
@@ -447,6 +462,7 @@ public struct SceneState: Sendable {
         guard isCamera(s.verb) else {
             return SceneEffect(verb: s.verb, line: s.render())
         }
+        revision &+= 1
         var index = script.count - 1
         var replacing: Int?
         while index >= 0, let st = try? Canon.parse(script[index]),
@@ -476,6 +492,7 @@ public struct SceneState: Sendable {
     public mutating func dropTrailingTurn() {
         guard let last = script.last, let st = try? Canon.parse(last),
               st.verb == .turn else { return }
+        revision &+= 1
         script.removeLast()
         if !effects.isEmpty { effects.removeLast() }
     }
@@ -488,6 +505,7 @@ public struct SceneState: Sendable {
                               locale: ScriptLocale = .enGB,
                               atomsAffected: Int? = nil) -> SceneEffect {
         let line = s.render(locale: locale)
+        revision &+= 1
         script.append(line)
         // Recorded before the switch, for every statement with a subject, so
         // the render loops can replay the script's own order.

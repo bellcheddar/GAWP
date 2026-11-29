@@ -108,10 +108,10 @@ struct AnnotationRibbonTests {
     func gestures() {
         #expect(RibbonGesture.hover(RibbonSpan(from: 0, to: 3)).mutatesState
                 == false)
-        #expect(RibbonGesture.click(5).mutatesState)
+        #expect(RibbonGesture.click(5, .sequence).mutatesState)
         #expect(RibbonGesture.drag(RibbonSpan(from: 0, to: 3)).mutatesState)
         // A click is a one-column span, so the three share one mapping.
-        #expect(RibbonGesture.click(5).span == RibbonSpan(from: 5, to: 5))
+        #expect(RibbonGesture.click(5, .sequence).span == RibbonSpan(from: 5, to: 5))
         // A hover that wrote a script line would fill the script with noise as
         // the pointer moved.
         #expect(!RibbonGesture.hover(RibbonSpan(from: 1, to: 2)).mutatesState)

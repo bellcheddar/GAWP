@@ -116,18 +116,25 @@ struct ChromeToggleTests {
                 "the tool rail is back in the window")
     }
 
-    /// Fable's capsule: bottom-centre, 480 to 720 pt. The numbers live in
-    /// the model, not in the view, because geometry only the view can see
-    /// is geometry nothing checks — and a second copy of 720 was exactly
-    /// what the command bar carried before this.
+    /// Fable's capsule was bottom-centre, 480 to 720 pt. **Marc replaced the
+    /// maximum on 2026-11-29:** *"make the command and find bottom glass
+    /// panel the same width as the sequence panel"*. Two glass surfaces
+    /// directly above one another at two different widths is the
+    /// "inconsistent border shapes and sizes" fable's own review counted, in
+    /// the one place a reader cannot miss it.
+    ///
+    /// The numbers stay in the model rather than the view, which is what
+    /// this test is really for: geometry only the view can see is geometry
+    /// nothing checks, and a second copy of 720 is exactly what the command
+    /// bar carried before any of this.
     @Test("the capsule's width is the model's, and only the model's")
     func capsuleWidth() throws {
         #expect(Shell.capsuleMinWidth == 480)
         #expect(Shell.capsuleMaxWidth == 720)
         let src = try Self.app()
-        #expect(src.contains("CGFloat(Shell.capsuleMaxWidth)"),
-                "the capsule's width is hardcoded in the view")
         #expect(!src.contains(".frame(maxWidth: 720)"),
-                "a second hardcoded copy of the capsule width is back")
+                "a hardcoded copy of the capsule width is back")
+        #expect(!src.contains(".frame(minWidth: CGFloat(Shell.capsuleMinWidth)"),
+                "the capsule demands a minimum again, which overhangs a window narrower than it")
     }
 }

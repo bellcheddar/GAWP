@@ -75,12 +75,43 @@ struct WaterSizeTests {
             .deletingLastPathComponent()
             .appendingPathComponent("Sources/GAWPRender/SceneRenderer.swift")
         let src = try String(contentsOf: url, encoding: .utf8)
-        guard let r = src.range(of: "var waterRadius: Float?") else {
-            Issue.record("the renderer no longer chooses a water radius")
+        guard let r = src.range(of: "var styledWater = Selection") else {
+            Issue.record("the renderer no longer collects the styled waters")
             return
         }
         let block = String(src[r.lowerBound...].prefix(900))
         #expect(block.contains("atoms(of: key)"),
                 "the renderer stopped resolving the selection and is matching text")
+    }
+
+    /// **AND IT IS WHICH WATERS, NOT WHETHER ANY.**
+    ///
+    /// The exemption used to be one `Float?` for the whole structure, cleared
+    /// as soon as one style's selection touched one water. Clicking a water
+    /// in the viewport writes `show residue 305 of chain A as sticks`, which
+    /// IS a style, so a single click on a single water put every water in the
+    /// structure back to van der Waals — six times the size, all at once,
+    /// from a click asking about one molecule. Marc reported it twice.
+    @Test("one styled water does not resize the rest")
+    func oneStyledWaterDoesNotResizeTheRest() throws {
+        let s = try Self.ubiquitin()
+        let waters = (0..<s.atomCount).filter { Self.isWater(s, atom: $0) }
+        guard let first = waters.first, waters.count > 1 else {
+            Issue.record("the fixture has fewer than two waters")
+            return
+        }
+        var exempt = Selection(universe: s.atomCount)
+        exempt.insert(first)
+        let attrs = s.renderAttributes(
+            radiusScale: 1.0,
+            waterRadius: Structure.pymolNonbondedRadius,
+            fullSizeWater: exempt)
+        #expect(attrs.positionRadius[first].radius > 1.0,
+                "the water a style named is still drawn at PyMOL's size")
+        for i in waters.dropFirst() {
+            #expect(attrs.positionRadius[i].radius
+                    == Structure.pymolNonbondedRadius,
+                    "a water nobody styled was resized by another water's style")
+        }
     }
 }

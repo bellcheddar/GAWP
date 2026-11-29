@@ -503,15 +503,30 @@ public struct ChainSequence: Sendable {
 public enum RibbonGesture: Sendable, Equatable {
     /// Highlight in 3D, change nothing.
     case hover(RibbonSpan)
-    /// Select.
-    case click(Int)
+    /// Select, and the row it was aimed at.
+    ///
+    /// **THE TRACK IS PART OF THE GESTURE**, because one of the rows means
+    /// something different from the others. A click on the SITES row is a
+    /// click on an annotation and selects what that annotation stands for —
+    /// one cysteine of a disulphide selects both, because the annotation is
+    /// the pair. A click on the sequence, the ruler or the B-factor band is
+    /// a click on a RESIDUE and must select that residue.
+    ///
+    /// Without the track, the sites rule applied to every row: clicking
+    /// residue 50 in the RULER of a structure where 50 is half a disulphide
+    /// selected 50 and 81, and clicking a ligand-contact residue selected
+    /// the whole site. Marc, twice: *"clicking on a residue in the ruler is
+    /// off register"*. It was not a geometry error the second time; the
+    /// geometry was repaired and the symptom stayed, because the click was
+    /// landing on the right column and being widened afterwards.
+    case click(Int, RibbonTrack)
     /// Select a range.
     case drag(RibbonSpan)
 
     public var span: RibbonSpan {
         switch self {
         case .hover(let s), .drag(let s): s
-        case .click(let c): RibbonSpan(from: c, to: c)
+        case .click(let c, _): RibbonSpan(from: c, to: c)
         }
     }
 

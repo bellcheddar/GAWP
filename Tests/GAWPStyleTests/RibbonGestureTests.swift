@@ -30,7 +30,7 @@ struct RibbonGestureTests {
     func hoverIsInert() throws {
         let span = RibbonSpan(from: 3, to: 9)
         #expect(!RibbonGesture.hover(span).mutatesState)
-        #expect(RibbonGesture.click(4).mutatesState)
+        #expect(RibbonGesture.click(4, .sequence).mutatesState)
         #expect(RibbonGesture.drag(span).mutatesState)
 
         // And the handler guards on it rather than on the case, so a gesture
@@ -43,7 +43,7 @@ struct RibbonGestureTests {
     /// A click is a one-residue span, so one code path serves all three.
     @Test("a click is a span of one")
     func clickIsASpan() {
-        let g = RibbonGesture.click(7)
+        let g = RibbonGesture.click(7, .sequence)
         #expect(g.span.from == 7 && g.span.to == 7, "\(g.span)")
         let d = RibbonGesture.drag(RibbonSpan(from: 2, to: 6))
         #expect(d.span.from == 2 && d.span.to == 6, "\(d.span)")

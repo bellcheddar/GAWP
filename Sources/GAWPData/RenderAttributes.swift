@@ -84,9 +84,25 @@ public extension Structure {
     /// der Waals waters is asking for them on purpose.
     public static let pymolNonbondedRadius: Float = 0.25
 
+    /// **AND `fullSizeWater` IS WHICH WATERS AN EXPLICIT STYLE NAMED.**
+    ///
+    /// `waterRadius` was all or nothing: one style anywhere in the script
+    /// whose selection touched a water put EVERY water in the structure
+    /// back to van der Waals. Clicking a water in the viewport writes
+    /// `show residue 305 of chain A as sticks` — a style statement — so a
+    /// single click on one water made every water in the structure jump
+    /// from 0.25 Å to 1.52 Å. Marc, twice: *"clicking on a water changes
+    /// the size of the water"*, and after the first repair, *"waters are
+    /// still changing size on click"*. The first repair was of the
+    /// selection outline, which was a real defect and not this one.
+    ///
+    /// The rule it was reaching for is per-water, not per-structure: a
+    /// water somebody styled on purpose is drawn at the size that style
+    /// asks for, and the rest of the solvent stays at PyMOL's size.
     func renderAttributes(visible: Selection? = nil,
                           radiusScale: Float = 1.0,
-                          waterRadius: Float? = nil) -> RenderAttributes {
+                          waterRadius: Float? = nil,
+                          fullSizeWater: Selection? = nil) -> RenderAttributes {
         var pr = [PositionRadius](); pr.reserveCapacity(atomCount)
         // Which residues are water, resolved once rather than per atom.
         // `HOH`, `DOD` (a neutron structure's heavy water) and `WAT` are the
@@ -100,7 +116,7 @@ public extension Structure {
         }
         for i in 0..<atomCount {
             var radius = Element.radius(z: atoms.elementZ[i]) * radiusScale
-            if let w = waterRadius {
+            if let w = waterRadius, fullSizeWater?.contains(i) != true {
                 let r = Int(atoms.residueIndex[i])
                 if r >= 0, r < waterResidue.count, waterResidue[r] { radius = w }
             }
