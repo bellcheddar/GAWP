@@ -16462,3 +16462,57 @@ unchanged file alone.
 
 Not built: placing the mates in the viewport, and §1.3's grammar.
 
+
+---
+
+## 2026-11-29 · the parser's `and` was exponential, and GAWP wrote the sentence
+
+| residues joined by `and` | before | after |
+|---|---|---|
+| 6 | 0.1 s | 0.0 s |
+| 12 | **14.4 s** | 0.37 s |
+| 25 | no answer in 20 min | 0.10 s |
+| 60 | — | 0.22 s |
+| 150 | — | 0.54 s |
+
+Debug build, `gawp-cli parse "select residue 1 of chain A and …"`, `/usr/bin/time -p`.
+
+**It was not a slow path, it was a hang, in a line a user never typed.**
+`ResidueOpening.selectStatement` joins every open residue with `and`, so a
+drag across a dozen residues on the sequence ruler — and, from today, a click
+on an annotation chip or an interaction row — wrote a statement the parser
+would not come back from. The annotation chips are what found it: the new
+`LivePanelTests` resolves what every live chip submits, and the style bundle
+died with SIGBUS (rc 138) part-way through the first structure.
+
+`sample` named the loop in one read: `parseFilters → andBeginsNounPhrase →
+parseNounPhrase → parseFilters`, each level re-parsing the whole tail, 2ⁿ
+times over. `andBeginsNounPhrase` is a LOOKAHEAD — it parses the tail,
+discards the phrase and restores the cursor — so its answer depends on
+nothing but the cursor and `stopAtFilters`, and caching it on that pair is
+exact rather than an approximation of the grammar. Nothing the grammar
+accepts or refuses moved: §5.2 still refuses `and` between filters, and the
+conjunction's parts and their order are asserted unchanged.
+
+**Measured, not assumed, that the cache is the whole story:** the ratio test
+in `ConjunctionCostTests` compares 40 residues against 20 rather than a wall
+clock, so it means the same thing on a loaded machine, and the absolute
+ceiling sits two orders of magnitude above the cost and two below the defect.
+
+**And the cache was only half of it.** The cost per term went linear; the
+STACK did not. Deciding the first `and` still descends through every `and`
+after it, one frame per term, and at sixty the style and grammar bundles both
+died with SIGBUS (rc 138) — a crash, where R2 wants a refusal.
+
+| 60 residues | parse |
+|---|---|
+| as a conjunction, `residue 1 of chain A and residue 2 of chain A and …` | refused: `tooManyConjuncts` |
+| as §5's list, `residues 1 and 2 and … of chain A` | 0.01 s |
+| as a list of **300** | milliseconds |
+
+So GAWP writes the list. `ResiduePhrase.listed` groups the open residues by
+chain, and the conjunction now joins CHAINS — two or three, however many
+residues are open. A hand-typed chain past 48 conjuncts is refused in its own
+words, and the refusal is raised for the whole statement: the truncated
+lookahead otherwise fell through to §5.2 and told the user they had joined two
+FILTERS, which they had not. Measured both ways before and after.

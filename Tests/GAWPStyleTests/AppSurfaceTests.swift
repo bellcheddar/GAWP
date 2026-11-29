@@ -1061,11 +1061,21 @@ struct StructureLoadingTests {
                 "\(writes) places write the selection bitmask; only applySelection, previewHover and the rebuild's carry-over may")
         // The click emits a statement. The phrase itself moved into
         // `residuePhrase` on 2026-11-22 so the measure tool shares the
-        // author-numbering rule rather than keeping a second copy of it.
+        // author-numbering rule rather than keeping a second copy of it,
+        // and OUT OF THIS TARGET on 2026-11-29: the annotation chips and
+        // the interaction rows have to write the same sentence the ruler
+        // does, and `GAWPData.ResiduePhrase` is the one place it is spelt.
         #expect(src.contains("onStatement(\"select \\(phrase)\")"),
                 "a viewport click does not write a select statement")
-        #expect(src.contains("residue \\(n) of chain \\(chain)"),
+        let phrasing = try AppSurfaceTests.code(
+            at: "Sources/GAWPData/ResiduePhrase.swift")
+        #expect(phrasing.contains("residue \\(n) of chain \\(chain)"),
                 "the selection phrase no longer uses author numbering")
+        // **AND THE APP DOES NOT KEEP A SECOND COPY.** That is the half of
+        // this check that matters now: a view that built the phrase itself
+        // would open residues the ruler could not close.
+        #expect(!src.contains("\"residue \\(n) of chain"),
+                "the app spells the residue phrase itself again")
         // And the script is read back, which is the half that did not exist.
         //
         // `selected`, NOT `lastSelection`. 2026-11-22: `lastSelection` is the

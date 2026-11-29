@@ -65,25 +65,69 @@ public enum MarginPanels {
         }
     }
 
-    /// One chip: a label, what it counts, and the sentence it writes.
+    /// One chip: a label, what it counts, and what clicking it does to the
+    /// structure on the canvas.
+    ///
+    /// **A CHIP OPENS RESIDUES, IT DOES NOT GUESS A NOUN.** Marc,
+    /// 2026-11-29: *"all annotations and chips should be interactive with the
+    /// structure on the canvas like the sequence ruler is."*
+    ///
+    /// The first version of this panel wrote `select the metal sites` and
+    /// `select the modified residues` — English that reads perfectly and
+    /// that §5's vocabulary does not contain. Both chips drew LIVE, and both
+    /// would have answered *nothing in this structure is called "the metal
+    /// sites"*. A chip that looks live and does nothing is the silence R2
+    /// forbids, and guessing at the grammar from another module is how it
+    /// got there.
+    ///
+    /// So a chip carries `residues`: the phrases `ResiduePhrase` already
+    /// writes, the same ones the sequence ruler opens. Clicking runs the
+    /// ruler's own rule over them — sticks on, and selected — rather than
+    /// hoping a noun exists. `statement` remains for the chips that name
+    /// something the grammar really does have a word for.
     public struct Chip: Sendable, Equatable, Identifiable {
         public let id: String
+        /// What the chip reads as, COUNT INCLUDED. The panel drew
+        /// "2 metal sites 2" because the label already carried the count and
+        /// the view appended it again; `display` is now the only text any
+        /// view is allowed to draw.
         public let label: String
         /// How many residues, interactions or components it stands for. Nil
         /// while pending, and nil for a row that is not a count.
         public let count: Int?
-        /// The statement clicking it submits, or nil when there is nothing
-        /// to say. Never a scene change without one.
+        /// The residues clicking it opens, as phrases §5 resolves. Empty
+        /// when the chip names something that is not a residue set.
+        public let residues: [String]
+        /// The statement clicking it submits when it has no residues, or nil
+        /// when there is nothing to say. Never a scene change without one.
         public let statement: String?
         public let state: SourceState
 
         public init(id: String, label: String, count: Int? = nil,
+                    residues: [String] = [],
                     statement: String? = nil, state: SourceState = .ready) {
             self.id = id
             self.label = label
             self.count = count
+            self.residues = residues
             self.statement = statement
             self.state = state
+        }
+
+        /// The one text a view draws. See `label`.
+        public var display: String {
+            guard let note = state.note else { return label }
+            return "\(label) \(note)"
+        }
+
+        /// Whether clicking it reaches the structure at all.
+        ///
+        /// **THIS IS THE GUARD THAT THE OLD CHIPS COULD NOT FAIL.** A chip is
+        /// live when it is actionable AND it has residues to open or a
+        /// sentence to submit — not when it merely holds a string that looks
+        /// like English.
+        public var isLive: Bool {
+            state.isActionable && (!residues.isEmpty || statement != nil)
         }
     }
 
@@ -126,35 +170,71 @@ public enum MarginPanels {
     ///
     /// So the panel is useful before a single request leaves the machine,
     /// and the four database sources fill in beside it.
-    public static func structureChips(_ sites: [DerivedAnnotation]) -> [Chip] {
-        var counts: [DerivedAnnotation.Kind: Int] = [:]
-        for a in sites { counts[a.kind, default: 0] += 1 }
-        return DerivedAnnotation.Kind.allCases.compactMap { kind in
-            guard let n = counts[kind], n > 0 else { return nil }
+    /// **TWO ROWS OF CHIPS: a kind, then each site inside it.**
+    ///
+    /// The kind chip opens every residue of that kind at once; the site
+    /// chips open one site each, so a reader can walk the four metal sites
+    /// of a structure one at a time instead of lighting all four together.
+    /// That is what the sequence ruler gives a reader over a residue range,
+    /// in a panel, over sites.
+    ///
+    /// Every chip's residues come from the annotation's OWN residue indices
+    /// through `ResiduePhrase` — never from a noun guessed at §5's
+    /// vocabulary. See `Chip`.
+    public static func structureChips(_ sites: [DerivedAnnotation],
+                                      in s: Structure) -> [Chip] {
+        var chips: [Chip] = []
+        for kind in DerivedAnnotation.Kind.allCases {
+            let ofKind = sites.filter { $0.kind == kind }
+            guard !ofKind.isEmpty else { continue }
             // `counted` is the house-style name: the margin once printed
             // "3 ligandContact · 2 metalSite", a raw identifier leaking into
             // the one surface the style governs most strictly.
-            let name = kind.counted(n)
-            return Chip(id: "structure.\(kind)", label: name, count: n,
-                        // **THE SENTENCE IS THE GRAMMAR'S OWN.** `select the
-                        // disulphides` is a phrase §5 already resolves, so a
-                        // chip types what a reader could have typed.
-                        statement: statement(for: kind),
-                        state: .ready)
+            // **OBSERVED ONLY.** A residue the sequence declares and the
+            // coordinates never saw cannot be drawn and selects nothing;
+            // see `ResiduePhrase.observed`.
+            let every = ResiduePhrase.observed(
+                ofKind.flatMap(\.residues), in: s)
+            chips.append(Chip(id: "structure.\(kind)",
+                              label: kind.counted(ofKind.count),
+                              count: ofKind.count,
+                              residues: every,
+                              state: every.isEmpty
+                                     ? .absent("(not modelled)") : .ready))
+            // One chip per site, but only where there is more than one to
+            // tell apart: a lone disulphide named twice is noise.
+            guard ofKind.count > 1 else { continue }
+            // **TWO CHIPS CALLED "Mn site" ARE ONE CHIP, TWICE.** 1ATP has
+            // two manganese sites and `DerivedAnnotation` names both after
+            // the element, so the panel offered a reader two identical
+            // capsules and no way to know which was which until they
+            // clicked. Where the labels of a kind collide, the site's own
+            // residue number joins the label — and only there, because
+            // `SEP197 197` is worse than `SEP197`.
+            var times: [String: Int] = [:]
+            for a in ofKind { times[a.label, default: 0] += 1 }
+            for (i, a) in ofKind.enumerated() {
+                let residues = ResiduePhrase.observed(a.residues, in: s)
+                var label = a.label
+                if times[a.label, default: 0] > 1,
+                   let first = a.residues.first,
+                   first >= 0, first < s.residues.count,
+                   let n = s.residues[first].authSeqID {
+                    label += " \(n)"
+                }
+                // **A SITE WITH NO ATOMS IS STILL DRAWN, AND SAYS SO.**
+                // Dropping it would make the kind chip count four sites and
+                // the panel show three, which is the quiet kind of wrong.
+                chips.append(Chip(id: "structure.\(kind).\(i)",
+                                  label: label,
+                                  count: nil,
+                                  residues: residues,
+                                  state: residues.isEmpty
+                                         ? .absent("(not modelled)")
+                                         : .ready))
+            }
         }
-    }
-
-    /// What clicking a structure chip writes, or nil where the grammar has
-    /// no phrase for that kind. A chip with no sentence is drawn inert
-    /// rather than drawn live and doing nothing.
-    static func statement(for kind: DerivedAnnotation.Kind) -> String? {
-        switch kind {
-        case .disulphide:      return "select the disulphides"
-        case .metalSite:       return "select the metal sites"
-        case .ligandContact:   return "select the binding site"
-        case .modifiedResidue: return "select the modified residues"
-        case .motif, .chainBreak: return nil
-        }
+        return chips
     }
 
     /// What a panel says when the machine has no network.
@@ -187,14 +267,28 @@ public enum ModelDetails {
         public var id: String { label }
         public let label: String
         public let value: String
+        /// The residues clicking it opens, as phrases §5 resolves — the
+        /// sequence ruler's own sentences, so a ligand row puts the ligand
+        /// on the canvas in sticks exactly as clicking its residues would.
+        ///
+        /// **EMPTY FOR A WHOLE CHAIN, DELIBERATELY.** Opening 350 residues
+        /// as sticks is not what a reader asking "what is chain A" wants to
+        /// see; a chain row selects the chain through the sentence below and
+        /// leaves the cartoon alone.
+        public let residues: [String]
         /// The sentence that selects what this row names, when there is one.
         public let statement: String?
 
-        public init(label: String, value: String, statement: String? = nil) {
+        public init(label: String, value: String,
+                    residues: [String] = [], statement: String? = nil) {
             self.label = label
             self.value = value
+            self.residues = residues
             self.statement = statement
         }
+
+        /// Whether clicking it reaches the structure at all.
+        public var isLive: Bool { !residues.isEmpty || statement != nil }
     }
 
     /// The identifier and the experiment. One row per fact the file states,
@@ -262,39 +356,54 @@ public enum ModelDetails {
         var ligands: [String: Int] = [:]
         var cofactors: [String: Int] = [:]
         var additives: [String: Int] = [:]
+        // The residue indices behind each bucket, so a row can OPEN what it
+        // names rather than hope the grammar has a noun for it.
+        var ligandAt: [Int] = []
+        var cofactorAt: [Int] = []
+        var additiveAt: [Int] = []
         var waters = 0
-        for r in s.residues
+        for (i, r) in s.residues.enumerated()
         where s.entities[r.entityID]?.type != .polymer {
             let id = r.compID.uppercased()
             if id == "HOH" || id == "DOD" || id == "WAT" {
                 waters += 1
             } else if Cofactors.cofactorClass(of: id) != nil {
                 cofactors[id, default: 0] += 1
+                cofactorAt.append(i)
             } else if ModelHonesty.additives.contains(id) {
                 additives[id, default: 0] += 1
+                additiveAt.append(i)
             } else {
                 ligands[id, default: 0] += 1
+                ligandAt.append(i)
             }
         }
         func row(_ label: String, _ counts: [String: Int],
-                 _ phrase: String) -> Row? {
+                 _ at: [Int], _ phrase: String) -> Row? {
             guard !counts.isEmpty else { return nil }
             let text = counts.keys.sorted().map { id -> String in
                 let n = counts[id] ?? 0
                 return n > 1 ? "\(id) × \(n)" : id
             }.joined(separator: ", ")
-            return Row(label: label, value: text, statement: phrase)
+            return Row(label: label, value: text,
+                       residues: ResiduePhrase.observed(at, in: s),
+                       statement: phrase)
         }
         var rows: [Row] = []
-        if let r = row("ligand", ligands, "select the ligand") { rows.append(r) }
-        if let r = row("co-factor", cofactors,
+        if let r = row("ligand", ligands, ligandAt, "select the ligand") {
+            rows.append(r)
+        }
+        if let r = row("co-factor", cofactors, cofactorAt,
                        "select the cofactor") { rows.append(r) }
         // **NAMED AS WHAT IT IS.** `ModelHonesty` says it straight:
         // "crystallisation chemistry, not a ligand of interest".
-        if let r = row("crystallisation", additives,
+        if let r = row("crystallisation", additives, additiveAt,
                        "select " + (additives.keys.sorted().first ?? "")) {
             rows.append(r)
         }
+        // **THE WATERS ARE SELECTED, NOT OPENED.** There are three hundred of
+        // them in a good crystal structure and sticks on all of them is a
+        // white hedge where the figure was.
         if waters > 0 {
             rows.append(Row(label: "water", value: "\(waters)",
                             statement: "select the water"))

@@ -28,6 +28,37 @@ struct Parser {
     /// being taken from `carve around the ligand`.
     var verbIsSpin = false
 
+    /// What `andBeginsNounPhrase` has already answered. See it for why this
+    /// is the difference between a parse and a hang.
+    var andLookahead: [AndLookahead: Bool] = [:]
+
+    /// **HOW DEEP THE `and` LOOKAHEAD IS NESTED, and the loud end of it.**
+    ///
+    /// The cache made a long conjunction cheap; it did not make it shallow.
+    /// Deciding whether the first `and` begins a noun phrase still means
+    /// descending through every `and` after it, one frame per term, and a
+    /// test thread's stack went at sixty — SIGBUS, which is a crash and not
+    /// a refusal. R2 wants the opposite.
+    ///
+    /// **EIGHT, MEASURED DOWNWARDS TWICE.** Forty-eight was the first guess
+    /// and sixteen the second, and neither is a limit at all: a test thread
+    /// died at forty and again at twenty — SIGBUS, the crash the limit
+    /// exists to replace. A limit only reachable by overflowing the stack is
+    /// not a limit. Each level of this mutual recursion
+    /// (`parseFilters → andBeginsNounPhrase → parseNounPhrase`) is three
+    /// large debug frames, and a worker thread's 512 KB holds about sixteen
+    /// of them.
+    ///
+    /// Eight is half of what the stack takes and more than anything real
+    /// needs. Nobody types eight things joined by `and`; and GAWP writes one
+    /// phrase per CHAIN through `ResiduePhrase.listed`, so what the app
+    /// emits is two or three conjuncts however many residues are open —
+    /// every fixture in the tree has fewer chains than this. Past it is a
+    /// hand-written sentence with a shorter spelling, and the error names
+    /// the spelling.
+    var andDepth = 0
+    static let conjunctionLimit = 8
+
     init(_ tokens: [Token]) { self.t = tokens }
 
     // MARK: cursor
@@ -95,7 +126,29 @@ struct Parser {
             throw GrammarError.nestedBoolean(input)
         }
         var p = Parser(try Lexer.tokenise(input))
-        return try p.parseStatement(raw: input)
+        // **THE OVERRUN WINS, whether the parse finished or threw.**
+        //
+        // The lookahead stops descending at the limit and answers "that is
+        // not a noun phrase". On its own that makes the sentence mean LESS
+        // than it says — and measured, it says so in the wrong words: the
+        // `and` falls through to §5.2 and the user is told they joined two
+        // FILTERS, which they did not. So the flag is read on both paths
+        // and replaces whatever the truncation caused. R2: the loud error
+        // has to be the true one.
+        do {
+            let st = try p.parseStatement(raw: input)
+            if p.conjunctionOverrun {
+                throw GrammarError.tooManyConjuncts(
+                    limit: Parser.conjunctionLimit)
+            }
+            return st
+        } catch {
+            if p.conjunctionOverrun {
+                throw GrammarError.tooManyConjuncts(
+                    limit: Parser.conjunctionLimit)
+            }
+            throw error
+        }
     }
 
     mutating func parseStatement(raw: String) throws -> Statement {
@@ -529,7 +582,56 @@ struct Parser {
     /// rolling back. Deciding it by keyword lists instead would mean a second
     /// definition of what a noun phrase is, which is the divergence this
     /// project keeps paying for one layer down.
+    /// **THE ANSWER IS CACHED, OR THE GRAMMAR IS EXPONENTIAL.**
+    ///
+    /// Measured 2026-11-29, in a debug build: `select residue 1 of chain A
+    /// and …` took 0.1 s at six residues, 14 s at twelve, and had not
+    /// finished after twenty minutes at twenty-five. Doubling per residue,
+    /// which is what a `sample` of the hung process shows —
+    /// `parseFilters → andBeginsNounPhrase → parseNounPhrase → parseFilters`
+    /// with no memory, each level re-parsing the whole tail.
+    ///
+    /// **And the sentence is one GAWP writes itself.** `ResidueOpening`
+    /// joins the open residues with `and`, so a drag across a dozen residues
+    /// on the sequence ruler — or a click on an annotation chip — produced a
+    /// statement the parser would not come back from. A hang, not an error,
+    /// in the one surface §1 makes load-bearing.
+    ///
+    /// This is a LOOKAHEAD: it parses the tail, throws the result away and
+    /// restores the cursor. So its answer depends on nothing but the token
+    /// stream, the cursor and `stopAtFilters` — `t` never changes during a
+    /// parse and the three verb flags are set once, before the object — and
+    /// a cache keyed on the pair is exact rather than an approximation of
+    /// the grammar. Linear thereafter: 60 residues parse in milliseconds.
+    struct AndLookahead: Hashable {
+        let at: Int
+        let stopAtFilters: Bool
+    }
     mutating func andBeginsNounPhrase() -> Bool {
+        let key = AndLookahead(at: i, stopAtFilters: stopAtFiltersStorage)
+        if let remembered = andLookahead[key] { return remembered }
+        // **THE DEPTH IS THE STACK.** Past the limit the answer is "no" and
+        // `parseStatement` raises `tooManyConjuncts` rather than letting the
+        // sentence run off the end of the thread. Not cached: the limit is
+        // a property of where this call sits, not of the tokens under it.
+        guard andDepth < Self.conjunctionLimit else {
+            conjunctionOverrun = true
+            return false
+        }
+        andDepth += 1
+        let answer = andBeginsNounPhraseUncached()
+        andDepth -= 1
+        andLookahead[key] = answer
+        return answer
+    }
+
+    /// Set when the limit above was reached, so the refusal is raised by the
+    /// statement rather than swallowed as "that `and` is not a noun phrase".
+    /// A quiet truncation here would select SOME of what was asked for,
+    /// which is R2's plausible wrong answer exactly.
+    var conjunctionOverrun = false
+
+    mutating func andBeginsNounPhraseUncached() -> Bool {
         let save = i
         defer { i = save }
         guard let c = cur, c.lower == "and" else { return false }

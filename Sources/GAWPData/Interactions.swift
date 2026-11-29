@@ -285,24 +285,15 @@ public enum Interactions {
         return (dx * dx + dy * dy + dz * dz).squareRoot()
     }
 
+    /// **THE SAME SENTENCE THE RULER WRITES.** `ResiduePhrase` holds the one
+    /// spelling; this used to be a second copy of it, and two copies of a
+    /// phrase that has to match exactly is one copy too many.
     static func label(_ s: Structure, residue r: Int) -> String? {
-        guard r >= 0, r < s.residues.count else { return nil }
-        let res = s.residues[r]
-        guard let n = res.authSeqID else { return nil }
-        let chain = s.chains[Int(res.chainIndex)].authAsymID
-        return "residue \(n) of chain \(chain)"
+        ResiduePhrase.of(r, in: s)
     }
 
     /// The distinct residues a set of atoms belongs to, in order.
     static func residueLabels(_ s: Structure, _ atoms: [Int]) -> [String] {
-        var seen = Set<Int>()
-        var out: [String] = []
-        for a in atoms {
-            let r = Int(s.atoms.residueIndex[a])
-            guard seen.insert(r).inserted, let l = label(s, residue: r)
-            else { continue }
-            out.append(l)
-        }
-        return out
+        ResiduePhrase.ofAtoms(atoms, in: s)
     }
 }

@@ -114,6 +114,20 @@ struct MarginView: View {
     /// would be this project's signature defect three panels wide.
     var onStatement: (String) -> Void = { _ in }
 
+    /// **THE SEQUENCE RULER'S OWN ACTION, offered to the panels.** Marc,
+    /// 2026-11-29: *"all annotations and chips should be interactive with
+    /// the structure on the canvas like the sequence ruler is."*
+    ///
+    /// The phrases go to `ResidueOpening` — the one rule a ruler click, a
+    /// viewport click and now a chip all run — so a chip puts sticks on the
+    /// residues it names AND selects them, and a second click closes what
+    /// the first opened. It writes script lines, like everything else.
+    ///
+    /// Separate from `onStatement` because the two are different acts: this
+    /// one OPENS a residue set, that one submits a sentence about something
+    /// the grammar has a noun for. A chip that has residues uses this.
+    var onOpen: ([String]) -> Void = { _ in }
+
     /// Annotations, as chips with counts. Concept 04 of the five Marc was
     /// shown on 2026-11-29: *"all chips should be interactive with the
     /// structure"*.
@@ -316,14 +330,16 @@ struct MarginView: View {
     /// the silence R2 forbids — the commonest way a panel lies.
     @ViewBuilder
     private func chipView(_ chip: MarginPanels.Chip) -> some View {
-        let live = chip.state.isActionable && chip.statement != nil
-        let label = chip.count.map { "\(chip.label) \($0)" }
-            ?? [chip.label, chip.state.note].compactMap { $0 }
-                .joined(separator: " ")
+        // `display` and `isLive` live on the chip, not here: the panel drew
+        // "2 metal sites 2" because this view appended a count the label
+        // already carried, and it drew dead chips live because it asked
+        // only whether a string existed.
+        let live = chip.isLive
         Button {
-            if let s = chip.statement { onStatement(s) }
+            if !chip.residues.isEmpty { onOpen(chip.residues) }
+            else if let s = chip.statement { onStatement(s) }
         } label: {
-            Text(label)
+            Text(chip.display)
                 .font(.system(size: CGFloat(TypeScale.size(.caption))))
                 .monospacedDigit()
                 .lineLimit(1)
@@ -340,7 +356,11 @@ struct MarginView: View {
         }
         .buttonStyle(.plain)
         .disabled(!live)
-        .help(chip.statement ?? (chip.state.note ?? chip.label))
+        // **THE TOOLTIP SAYS WHAT THE CLICK WILL DO**, so there is no
+        // hidden rule about which chips draw sticks and which only select.
+        .help(chip.residues.isEmpty
+              ? (chip.statement ?? chip.state.note ?? chip.label)
+              : "show and select " + chip.residues.joined(separator: ", "))
     }
 
     /// **ANNOTATIONS.** Five sources; the structure's own needs no network
@@ -349,7 +369,9 @@ struct MarginView: View {
         VStack(alignment: .leading, spacing: 5) {
             panelHead("annotations",
                       annotations.isEmpty ? "no structure"
-                        : "\(annotations.filter { $0.state.isActionable }.count)"
+                        // LIVE, not merely actionable: the header counted
+                        // chips that had nothing to click.
+                        : "\(annotations.filter(\.isLive).count)"
                           + " of \(annotations.count)")
             if offline {
                 Text(MarginPanels.offlineLine)
@@ -375,9 +397,7 @@ struct MarginView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(interactions) { kind in
                         Button {
-                            guard !kind.residues.isEmpty else { return }
-                            onStatement("select "
-                                + kind.residues.joined(separator: " and "))
+                            onOpen(kind.residues)
                         } label: {
                             HStack(spacing: 6) {
                                 Text(kind.name)
@@ -432,7 +452,11 @@ struct MarginView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(modelRows) { row in
                             Button {
-                                if let s = row.statement { onStatement(s) }
+                                if !row.residues.isEmpty {
+                                    onOpen(row.residues)
+                                } else if let s = row.statement {
+                                    onStatement(s)
+                                }
                             } label: {
                                 HStack(alignment: .firstTextBaseline,
                                        spacing: 6) {
@@ -450,7 +474,10 @@ struct MarginView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .disabled(row.statement == nil)
+                            .disabled(!row.isLive)
+                            .help(row.residues.isEmpty
+                                  ? (row.statement ?? row.value)
+                                  : "show and select " + row.value)
                         }
                     }
                 }

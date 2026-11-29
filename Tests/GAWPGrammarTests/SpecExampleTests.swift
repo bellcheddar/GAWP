@@ -39,6 +39,30 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
+        // **A SENTENCE THE ANNOTATIONS PANEL GUESSED AT, quoted in the
+        // decision-log row that says it was a defect.**
+        //
+        // `INTERFACE.md`, 2026-11-29: the first margin annotations panel
+        // wrote this for its metal-site chip. It reads like English and
+        // `the metal sites` is not in §5's vocabulary, so the chip drew
+        // live and would have answered *nothing in this structure is called
+        // "the metal sites"*. The chips carry residue phrases now.
+        //
+        // Backticked in the log on purpose, by the same argument as
+        // `turn on shadows` below: unbackticking the sentence would hide
+        // the thing the entry is about. And this table is the guard — if §5
+        // ever gains the noun, `exceptionsStillFail` says so.
+        //
+        // **ITS SIBLING IS NOT HERE, AND THAT IS THE INTERESTING HALF.**
+        // `select the modified residues` PARSES: `consumeName` takes it as
+        // a literal name, and it fails at RESOLUTION instead, with the same
+        // message. A table of unparsable sentences cannot hold it, which is
+        // why the panel's own guard (`LivePanelTests`) resolves what every
+        // live chip would submit rather than only parsing it.
+        "select the metal sites":
+            "not in §5's vocabulary; the annotations panel guessed it and "
+            + "the chip is residue phrases now (INTERFACE.md, 2026-11-29)",
+
         // **A SENTENCE THE COMMAND BAR ACCEPTS AND THE PARSER CANNOT.**
         //
         // `show only the binding site` is in README.md because it is

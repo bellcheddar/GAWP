@@ -55,8 +55,24 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
     /// a user stops.
     case measurementNeedsTwo(String, kind: String)
 
+    /// **TOO MANY NOUN PHRASES JOINED BY `and` IN ONE SENTENCE.**
+    ///
+    /// Each one costs a frame of the parser's lookahead, so a long enough
+    /// chain overflows the stack — and a crash is not a refusal. The limit
+    /// is far beyond anything a person types and the message names the
+    /// shorter sentence, which is also the one GAWP writes for itself:
+    /// §5's list, `residues 45 and 46 and 47 of chain A`, is ONE noun
+    /// phrase and has no limit worth stating.
+    case tooManyConjuncts(limit: Int)
+
     public var description: String {
         switch self {
+        case .tooManyConjuncts(let limit):
+            return "More than \(limit) things joined by \"and\" in one "
+                     + "statement. Residues of the same chain go in one "
+                     + "phrase — `select residues 45 and 46 and 47 of chain "
+                     + "A` — which has no such limit; or name the set once "
+                     + "with `call … ` and use the name."
         case .meansTwoStatements(let said, let first, let second):
             return "\"\(said)\" is two statements, and a line is one. Write:"
                      + "\n  \(first)\n  \(second)"

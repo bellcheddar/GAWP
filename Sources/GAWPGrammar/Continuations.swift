@@ -109,6 +109,13 @@ public enum Continuations {
             // then refuses.
             case .measurementNeedsTwo:
                 return .dead
+            // **AND A SENTENCE WITH TOO MANY `and`s IS DEAD.** Adding words
+            // to it only adds conjuncts, so no continuation rescues it; the
+            // shorter spelling is a different sentence. Keeping it out of
+            // the decoder's mask also keeps the model from being led down a
+            // chain it cannot finish.
+            case .tooManyConjuncts:
+                return .dead
             case .expected(_, let got):
                 // "end" is the sentinel the parser uses when it ran out of
                 // input — and it is spelled more than one way, which is itself

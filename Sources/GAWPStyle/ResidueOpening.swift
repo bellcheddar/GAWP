@@ -1,4 +1,5 @@
 import Foundation
+import GAWPData
 
 /// **WHAT A CLICK ON A RESIDUE DOES, for every surface that offers one.**
 ///
@@ -60,13 +61,54 @@ public enum ResidueOpening {
         return out
     }
 
+    /// **THE SET OPEN AFTER A CLICK ON A PANEL CHIP OR ROW.**
+    ///
+    /// Marc, 2026-11-29: *"all annotations and chips should be interactive
+    /// with the structure on the canvas like the sequence ruler is."*
+    ///
+    /// A chip names a SET — a metal site, a ligand, the residues making
+    /// hydrogen bonds — so it toggles as a set, and it composes without a
+    /// modifier key:
+    ///
+    ///   * **not all open** → the ones that are missing are added. Clicking
+    ///     metal site 1 and then metal site 2 shows both, which is what a
+    ///     reader comparing two sites is trying to do.
+    ///   * **all already open** → exactly those close again, and anything
+    ///     opened from another chip stays.
+    ///
+    /// No ⌘ branch, unlike a click on a single residue. ⌘ exists on the
+    /// ruler because a plain click there has to be able to mean "just this
+    /// one"; a chip already names exactly what it means, so there is nothing
+    /// for the modifier to disambiguate — and a modifier a panel needs and
+    /// never shows is a rule nobody can discover.
+    public static func after(chip phrases: [String],
+                             open: [String]) -> [String] {
+        guard !phrases.isEmpty else { return open }
+        let have = Set(open)
+        if phrases.allSatisfy(have.contains) {
+            let drop = Set(phrases)
+            return open.filter { !drop.contains($0) }
+        }
+        var out = open
+        for p in phrases where !out.contains(p) { out.append(p) }
+        return out
+    }
+
     /// The sentence that selects what is open, so the halo and the sticks
     /// cannot disagree about which residues are being looked at.
     ///
     /// `select nothing` for an empty set, which is a statement and not a
     /// silence: §1 allows no state change without one.
     public static func selectStatement(_ open: [String]) -> String {
+        // **ONE PHRASE PER CHAIN, not one per residue.** This joined every
+        // open residue with `and`, and a drag across the ruler therefore
+        // wrote a conjunction as long as the drag: the parser's lookahead
+        // recurses through the tail, so sixty of them overflowed the stack
+        // and twelve of them took fourteen seconds. `ResiduePhrase.listed`
+        // writes §5's list production instead — `residues 45 and 46 and 47
+        // of chain A` — which is flat, and leaves the conjunction for
+        // joining chains, where the count is two or three.
         open.isEmpty ? "select nothing"
-                     : "select " + open.joined(separator: " and ")
+                     : "select " + ResiduePhrase.listed(open)
     }
 }

@@ -2563,6 +2563,26 @@ struct ShellView: View {
         submit(ResidueOpening.selectStatement(open))
     }
 
+    /// **A PANEL CHIP REACHES THE CANVAS THROUGH THE RULER'S OWN PATH.**
+    ///
+    /// Marc, 2026-11-29: *"all annotations and chips should be interactive
+    /// with the structure on the canvas like the sequence ruler is."*
+    ///
+    /// Not "something like" the ruler: the same three lines the ruler runs.
+    /// `ResidueOpening` decides, `setOpenResidues` writes the `show … as
+    /// sticks` cards, `submit` writes the selection. So a residue opened
+    /// from the annotations panel is the SAME open residue as one opened
+    /// from the sequence row — clicking it on the ruler closes it, undo
+    /// reaches it, and ⌘S saves it, none of which would be true of a panel
+    /// that poked the scene directly.
+    private func openFromPanel(_ phrases: [String]) {
+        guard !phrases.isEmpty else { return }
+        let open = ResidueOpening.after(chip: phrases,
+                                        open: openResiduePhrases)
+        setOpenResidues(open)
+        submit(ResidueOpening.selectStatement(open))
+    }
+
     /// **THE RESIDUES A CLICK HAS OPENED, read out of the script.**
     ///
     /// §1 makes the script the state, so the open set is exactly the set of
@@ -4771,6 +4791,7 @@ struct ShellView: View {
             // which is the command bar's own funnel. §1 allows no state
             // change without a script line.
             onStatement: { submit($0) },
+            onOpen: { openFromPanel($0) },
             annotations: marginAnnotationChips,
             interactions: marginInteractions,
             modelRows: structure.map { ModelDetails.all(of: $0) } ?? [],
@@ -4783,8 +4804,8 @@ struct ShellView: View {
     /// pending until their lookups land, and say so rather than showing an
     /// empty panel that cannot be told from a structure with no annotations.
     private var marginAnnotationChips: [MarginPanels.Chip] {
-        guard structure != nil else { return [] }
-        return MarginPanels.structureChips(derivedSites)
+        guard let s = structure else { return [] }
+        return MarginPanels.structureChips(derivedSites, in: s)
             + MarginPanels.pendingAnnotations()
     }
 
@@ -8565,11 +8586,11 @@ struct CanvasWorkspace: View {
     }
 
     static func residuePhrase(_ r: Int, in s: Structure) -> String? {
-        guard r >= 0, r < s.residueCount else { return nil }
-        let res = s.residues[r]
-        guard let n = res.authSeqID else { return nil }
-        let chain = s.chains[Int(res.chainIndex)].authAsymID
-        return "residue \(n) of chain \(chain)"
+        // **ONE SPELLING, IN `GAWPData`.** The ruler, the viewport, the
+        // interaction rows and the annotation chips all have to produce the
+        // SAME sentence for the same residue, or two of them open the same
+        // atoms twice and neither closes the other.
+        ResiduePhrase.of(r, in: s)
     }
 
     /// **WHAT TO SAY ABOUT THE RESIDUE UNDER THE POINTER.**
