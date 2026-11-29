@@ -16,7 +16,12 @@ struct LoadDefaultsTests {
     func defaultsMatchTheSpec() {
         // Single chain: light grey cartoon.
         let single = Defaults.scriptLines(chainCount: 1, isPredicted: false)
-        #expect(single.contains("show the protein as cartoon"), "\(single)")
+        // **WITH SHADOWS, since 2026-11-29**: Marc asked for every structure
+        // to open traced, and the sentence is how it is asked for — the look
+        // is a line in the script, so it replays elsewhere and the export
+        // cannot disagree with the viewport about it.
+        #expect(single.contains("show the protein as cartoon with shadows"),
+                "\(single)")
         // §5's single-chain row said "light grey cartoon" until 2026-11-20,
         // when Marc ruled against a monochrome default after the G4 figure
         // comparison. Both the row and this expectation moved together — this
@@ -283,7 +288,8 @@ struct DefaultSubjectTests {
     func nucleicGetsItsOwnSubject() {
         let dna = Defaults.scriptLines(chainCount: 2, isPredicted: false,
                                        subject: "the nucleic acid")
-        #expect(dna.contains("show the nucleic acid as cartoon"), "\(dna)")
+        #expect(dna.contains("show the nucleic acid as cartoon with shadows"),
+                "\(dna)")
         #expect(dna.contains("colour the nucleic acid by chain"), "\(dna)")
         #expect(!dna.contains { $0.contains("the protein") }, "\(dna)")
     }

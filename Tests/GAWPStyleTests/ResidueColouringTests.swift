@@ -126,9 +126,16 @@ struct RibbonLinkTests {
         let end = after.range(of: "\n    private ")?.lowerBound
             ?? after.endIndex
         let body = String(after[..<end])
-        #expect(body.contains("ribbon.statement(for:"),
-                "a click no longer turns into a statement")
-        #expect(body.contains("script.append(parsed)"),
+        // **THE SAME THING A CLICK ON THE STRUCTURE DOES**, through the
+        // same funnel: `setOpenResidues` writes the `show … as sticks` and
+        // `submit` writes the selection. It used to apply to the scene and
+        // append to the cards here, which was a second route into the
+        // figure and gave a different answer from the viewport's.
+        #expect(body.contains("ResidueOpening.after(click:"),
+                "a click on the ruler no longer opens the residue it names")
+        #expect(body.contains("setOpenResidues(open)"),
+                "the ruler no longer shows sticks, so it disagrees with the viewport")
+        #expect(body.contains("submit(ResidueOpening.selectStatement(open))"),
                 "a click changes the scene without writing a script line")
         // Attached to every row, so the ruler is clickable too.
         #expect(app.contains("ForEach(tracks, id: \\.self)"),

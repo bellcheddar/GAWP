@@ -457,7 +457,27 @@ public enum Defaults {
         // commit apart, and visible only by running every fixture through the
         // same path.
         let look = appearance(chainCount: chainCount, isPredicted: isPredicted)
-        var lines = ["show \(subject) as \(look.style.rawValue)"]
+        // **EVERY STRUCTURE OPENS TRACED.** Marc, 2026-11-29: *"all
+        // structures should be raytraced as default on load"*.
+        //
+        // `with shadows` is the sentence that asks for it — `TracedFigure`
+        // reads exactly this decoration — so the default is a LINE IN THE
+        // SCRIPT rather than a setting of the renderer's. That matters for
+        // three reasons, and they are the whole of why it is done this way:
+        // the look replays on another machine from the same file; the
+        // viewport and the exported figure cannot disagree about it; and a
+        // reader who does not want it deletes a line they can see.
+        //
+        // Tracing happens on the SETTLED frame only. Dragging stays raster,
+        // because §2 budgets 8.3 ms for an interactive frame and a traced
+        // sample does not fit in it — so this costs nothing until the camera
+        // stops, and then refines in place.
+        //
+        // **A GPU THAT CANNOT TRACE SAYS SO** rather than quietly drawing
+        // the figure without them: see `shadowsUnavailable` in the app. The
+        // line is emitted on every machine, because a default that depended
+        // on the hardware would make one file open as two different scripts.
+        var lines = ["show \(subject) as \(look.style.rawValue) with shadows"]
         if isPredicted {
             lines.append("colour \(subject) by pLDDT")
         } else if chainCount > 1 {

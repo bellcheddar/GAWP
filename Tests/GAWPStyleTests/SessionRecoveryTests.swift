@@ -412,7 +412,7 @@ struct SharedDefaultsMatcherTests {
         let look = Defaults.scriptLines(chainCount: 1, isPredicted: false,
                                         subject: "the protein",
                                         notOverwriting: [one])
-        #expect(look.emit.contains("show the protein as cartoon"),
+        #expect(look.emit.contains("show the protein as cartoon with shadows"),
                 "styling the ligand suppressed the protein's style default")
         #expect(look.kept.isEmpty, "something was kept out: \(look.kept)")
     }
@@ -423,11 +423,11 @@ struct SharedDefaultsMatcherTests {
         let look = Defaults.scriptLines(chainCount: 1, isPredicted: false,
                                         subject: "the protein",
                                         notOverwriting: [one])
-        #expect(!look.emit.contains("show the protein as cartoon"),
+        #expect(!look.emit.contains("show the protein as cartoon with shadows"),
                 "the default would overwrite the author's own style")
         // And it is REPORTED as kept out, not just absent — the caller
         // announces this list, and an empty one would announce nothing.
-        #expect(look.kept == ["show the protein as cartoon"],
+        #expect(look.kept == ["show the protein as cartoon with shadows"],
                 "kept: \(look.kept)")
         // And only that one: the colour default is untouched.
         #expect(look.emit.contains(where: { $0.hasPrefix("colour ") }),

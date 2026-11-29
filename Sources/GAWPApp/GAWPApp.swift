@@ -2500,14 +2500,61 @@ struct ShellView: View {
             }
             return
         }
-        guard let ribbon,
-              let line = ribbon.statement(for: gesture.span,
-                                          chain: ribbonChain),
-              let parsed = try? Canon.parse(line) else { return }
-        _ = scene.apply(parsed)
-        _ = script.append(parsed)
-        InteractionTest.statements.append(parsed.render())
-        contents.scriptStatementCount = scene.scene.statementCount
+        // **A CLICK ON THE RULER OPENS THE RESIDUE, exactly as a click on
+        // the molecule does.** Marc, 2026-11-29.
+        //
+        // It used to write a bare `select residue 45 of chain A`: the halo
+        // lit and no atoms were drawn, while the same residue clicked on the
+        // structure got `show … as sticks` and a selection of everything
+        // open. Two surfaces one above the other answering the same gesture
+        // two different ways, and the sequence — the one a reader is most
+        // likely to click — was the one that did less.
+        //
+        // Through `setOpenResidues` and `submit`, which is the route the
+        // viewport click takes, rather than this function's old
+        // `scene.apply` + `script.append`: one funnel, so the sticks, the
+        // halo, the script and the saved cards cannot be given four
+        // different answers by two call sites. The decision itself is
+        // `ResidueOpening`'s, shared with the canvas.
+        guard let ribbon, let s = structure else { return }
+        let span = gesture.span
+        let phrases: [String] = (span.from...max(span.from, span.to))
+            .compactMap { c -> String? in
+                guard c >= 0, c < ribbon.columns.count,
+                      let r = ribbon.columns[c].residueIndex else { return nil }
+                return CanvasWorkspace.residuePhrase(r, in: s)
+            }
+        guard !phrases.isEmpty else { return }
+        // A DRAG IS A RANGE AND NEVER A TOGGLE. Dragging across a span that
+        // happens to contain an open residue must not close it, which is
+        // what the click rule would do.
+        let open = phrases.count == 1
+            ? ResidueOpening.after(click: phrases[0],
+                                   open: openResiduePhrases, adding: false)
+            : ResidueOpening.after(drag: phrases,
+                                   open: openResiduePhrases, adding: false)
+        setOpenResidues(open)
+        submit(ResidueOpening.selectStatement(open))
+    }
+
+    /// **THE RESIDUES A CLICK HAS OPENED, read out of the script.**
+    ///
+    /// §1 makes the script the state, so the open set is exactly the set of
+    /// `show <residue …> as sticks` lines in it. A second copy kept beside
+    /// the script would disagree the first time a line was undone or edited.
+    /// `CanvasWorkspace.openedResidues` reads the same thing off the journal
+    /// for the viewport's own click.
+    private var openResiduePhrases: [String] {
+        script.cards.compactMap { card in
+            let st = card.statement
+            guard card.enabled, st.verb == .show,
+                  st.modifiers.contains(where: {
+                      $0.kind == .asStyle && $0.canonical == "as sticks"
+                  }),
+                  let text = st.object?.text,
+                  text.hasPrefix("residue ") else { return nil }
+            return text
+        }
     }
 
     /// Rebuilds the scene from the whole script after any card edit.
@@ -8120,9 +8167,33 @@ struct CanvasWorkspace: View {
         /// a build over every primitive; doing it per frame would turn a
         /// refinement into a stall, and doing it never would trace the
         /// previous figure.
+        /// Said once, not once a frame: see `prepareTracer`.
+        var shadowsRefused = false
+
         func prepareTracer(scene state: SceneState,
                            state built: SceneGPUState) -> Bool {
-            guard renderer.device.supportsRaytracing else { return false }
+            // **A GPU THAT CANNOT TRACE SAYS SO.**
+            //
+            // Every structure now opens with `with shadows` in its script
+            // (Marc, 2026-11-29), so on a Mac without ray tracing the script
+            // would state a look the figure does not have and nothing would
+            // mention it — R2's plausible wrong answer, arriving by default
+            // on every load rather than when somebody asked for something
+            // exotic. The export path has said this since it was written;
+            // the viewport said nothing.
+            //
+            // ONCE. This is called from the draw loop, so an unguarded
+            // notice would be sixty identical lines a second.
+            guard renderer.device.supportsRaytracing else {
+                if !shadowsRefused {
+                    shadowsRefused = true
+                    notices.append("shadows   NOT DRAWN — this GPU has no "
+                                   + "ray tracing, so the figure is rastered. "
+                                   + "The script still states `with shadows`, "
+                                   + "and a Mac that can trace will draw it.")
+                }
+                return false
+            }
             if tracedRevision == 1, tracer != nil { return true }
             guard let t = try? RayTracedTierC(device: renderer.device) else {
                 tracedRevision = 0
@@ -8266,6 +8337,25 @@ struct CanvasWorkspace: View {
             notices.removeAll()
             guard let built = try? SceneRenderer.build(
                 scene: state, structure: s, device: renderer.device,
+                // **THE MESH, NOT THE RAYMARCH.** Marc, 2026-11-29:
+                // *"`show surface` should hide the space-filling and show a
+                // smooth molecular surface that matches the colour of the
+                // current displayed structure."*
+                //
+                // The raymarched surface carries ONE palette slot for the
+                // whole thing, so a rainbow protein came out in whichever
+                // colour the first surfaced atom happened to have — and
+                // `SceneRenderer` printed a caveat beside it rather than
+                // drawing the right picture. The mesh is coloured per vertex
+                // and is what the export and `gawp-cli` have always drawn,
+                // so this also ends the viewport and the file disagreeing
+                // about the same script.
+                //
+                // It costs a marching-cubes pass per scene change rather
+                // than a shader uniform per drag. That is the price of the
+                // picture being right, and it is paid once per statement
+                // rather than once per frame.
+                surfaces: .mesh,
                 // **THE PEERS, so cross-structure phrases resolve.**
                 //
                 // Without them `residues of the mutant` put sticks on BOTH
@@ -8605,27 +8695,18 @@ struct CanvasWorkspace: View {
         // means and what §9.1 makes load-bearing. One copy of that rule, in
         // `residuePhrase`, shared with the measure tool.
         guard let phrase = Self.residuePhrase(r, in: s) else { return }
-        var open = openedResidues
-        if let at = open.firstIndex(of: phrase) {
-            // **ALREADY OPEN: CLOSE IT.** A plain click on an open residue
-            // closes everything; ⌘ closes only the one clicked, which is
-            // what a toggle means when several are open.
-            if adding {
-                open.remove(at: at)
-            } else {
-                open = []
-            }
-        } else if adding {
-            open.append(phrase)
-        } else {
-            open = [phrase]
-        }
+        // **THE RULE IS IN `ResidueOpening`, SHARED WITH THE RULER.** It
+        // lived here and the ruler had no equivalent at all, so clicking a
+        // residue in the sequence wrote a bare `select` and drew no atoms
+        // while clicking the same residue on the molecule opened it. See
+        // `ResidueOpening`.
+        let open = ResidueOpening.after(click: phrase,
+                                        open: openedResidues,
+                                        adding: adding)
         onOpenResidues(open)
         // The selection follows what is open, so the halo and the sticks
         // cannot disagree about which residues are being looked at.
-        onStatement(open.isEmpty
-                    ? "select nothing"
-                    : "select " + open.joined(separator: " and "))
+        onStatement(ResidueOpening.selectStatement(open))
     }
 
     /// The residues a click has opened, read out of the script: every

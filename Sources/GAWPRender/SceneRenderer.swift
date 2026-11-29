@@ -467,6 +467,9 @@ public enum SceneRenderer {
         /// der Waals sphere it was built from, so framing on the atoms clips
         /// the surface — visibly, along the left edge of 1UBQ.
         var surfacedAtoms: [Int] = []
+        /// A surface asked for over a polymer style, held until that style's
+        /// mesh exists so the two can share one buffer. See `RibbonMesh.append`.
+        var overlaySurface: InterleavedMesh?
 
         var colours = [UInt8](repeating: 0, count: total)
         // Collected here and attached once `state` exists.
@@ -1237,10 +1240,25 @@ public enum SceneRenderer {
                     for i in surfaced where i < total { visible[i] = false }
                     if wantsPolymerStyle {
                         state.surfaceOverModel = mesh
+                        // **AND IT IS DRAWN, not only handed to the vector
+                        // exporter.** `surfaceOverModel` is read by
+                        // `gawp-cli`, which composites two offscreen frames
+                        // on the CPU — something a live `CAMetalLayer`
+                        // cannot do — so in the app a surface over the
+                        // default cartoon went into this slot and never
+                        // reached the screen. What the reader saw was the
+                        // raymarched surface in ONE colour with the atoms
+                        // showing past it. Marc, 2026-11-29.
+                        //
+                        // Held here and appended to the polymer style's own
+                        // mesh once that is built, below: same pipeline,
+                        // same vertex layout, one buffer, one draw. See
+                        // `RibbonMesh.append`.
+                        overlaySurface = mesh
                         notify("surface   \(mesh.vertexCount) vertices, "
                                + "\(mesh.triangleCount) triangles, "
                                + "\(SurfaceBuilder.distinctColours(in: mesh)) "
-                               + "colours — composited OVER the polymer style "
+                               + "colours — drawn over the polymer style "
                                + "rather than replacing it (task 2.13)")
                     } else {
                         // The surface IS the figure, and the single slot is
@@ -1455,6 +1473,12 @@ public enum SceneRenderer {
                    return structure.residues[r].atoms.lowerBound
                })) == true {
                 state.ribbon = m
+                // **THE SURFACE RIDES WITH THE CARTOON.** See the note where
+                // `overlaySurface` is set: one buffer, one draw, per-vertex
+                // colour, and the atoms beneath it already hidden.
+                if let over = overlaySurface, over.vertexCount > 0 {
+                    m.append(vertices: over.vertices, indices: over.indices)
+                }
                 state.ribbonGeometry = geo
                 state.ribbonResidueColours = residueColour
                 for (key, style) in scene.styles

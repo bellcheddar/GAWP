@@ -18,7 +18,13 @@ struct RibbonGestureTests {
         #expect(src.contains("onGesture(.hover("), "hover is not wired")
         #expect(src.contains("onGesture(.click("), "click is not wired")
         #expect(src.contains("onGesture(.drag("), "drag is not wired")
-        #expect(src.contains("ribbon.statement(for: gesture.span"),
+        // **A CLICK OPENS THE RESIDUE, as a click on the molecule does.**
+        // Marc, 2026-11-29. It used to write a bare `select`, so the ruler
+        // lit a halo and drew no atoms while the same residue clicked on the
+        // structure got its sticks. The two go through one rule now.
+        #expect(src.contains("ResidueOpening.after(click:"),
+                "a click on the ruler no longer opens the residue it names")
+        #expect(src.contains("ResidueOpening.selectStatement(open)"),
                 "a gesture never becomes a statement")
     }
 

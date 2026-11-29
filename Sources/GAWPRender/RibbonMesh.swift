@@ -480,13 +480,50 @@ public final class RibbonMesh {
         indexCount = idx.count
         guard vertexCount > 0, indexCount > 0 else {
             vertices = nil; indices = nil
+            held = ([], [])
             return false
         }
+        held = (verts, idx)
         vertices = device.makeBuffer(bytes: verts, length: verts.count * 4,
                                      options: .storageModeShared)
         indices = device.makeBuffer(bytes: idx, length: idx.count * 4,
                                     options: .storageModeShared)
         return vertices != nil && indices != nil
+    }
+
+    /// The vertices and indices last uploaded, so a second mesh can be added
+    /// to this one. See `append`.
+    private var held: (verts: [Float], idx: [UInt32]) = ([], [])
+
+    /// **ADDS A SECOND MESH TO THIS ONE, in one buffer and one draw.**
+    ///
+    /// Marc, 2026-11-29: *"`show surface` should hide the space-filling and
+    /// show a smooth molecular surface that matches the colour of the current
+    /// displayed structure."*
+    ///
+    /// The app drew the raymarched surface, which carries ONE palette slot
+    /// for the whole thing — so a rainbow protein got a surface in whichever
+    /// colour the first surfaced atom happened to be, and `SceneRenderer`
+    /// printed a caveat about it rather than drawing the right picture. The
+    /// MESH is coloured per vertex and has been built and thrown away on
+    /// every app frame that asked for a surface, because a surface over a
+    /// cartoon went to `surfaceOverModel`, which only `gawp-cli` reads.
+    ///
+    /// Appending rather than adding a second slot to the renderer: the
+    /// surface and the cartoon share this class's pipeline, vertex layout
+    /// and shader already — the comment on `upload` says so — so one buffer
+    /// draws both, depth-tested against each other, with no new parameter
+    /// threaded through nine render overloads.
+    @discardableResult
+    public func append(vertices verts: [Float], indices idx: [UInt32]) -> Bool {
+        guard !verts.isEmpty, !idx.isEmpty else { return false }
+        guard vertexCount > 0 else { return upload(vertices: verts, indices: idx) }
+        let base = UInt32(vertexCount)
+        var merged = held.verts
+        merged.append(contentsOf: verts)
+        var mergedIdx = held.idx
+        mergedIdx.append(contentsOf: idx.map { $0 + base })
+        return upload(vertices: merged, indices: mergedIdx)
     }
 
     public var residentBytes: Int {
