@@ -284,13 +284,13 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **81.1%** | the parser accepts it and it does what it says |
+| **understood** | **81.4%** | the parser accepts it and it does what it says |
 | **refused** | 17.3% | not understood, so it goes to the model and comes back as a suggestion |
-| **dead** | **1.5%** | parses but selects nothing in any structure |
+| **dead** | **1.2%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
 
 The last row is the one that matters. **Nothing in the dead band is silent:**
-in all five cases GAWP says what it did not do, in terms that are true of the
+in all four cases GAWP says what it did not do, in terms that are true of the
 structure in front of you. A viewer that quietly selects nothing produces an
 empty figure and no reason; this one tells you, every time.
 
