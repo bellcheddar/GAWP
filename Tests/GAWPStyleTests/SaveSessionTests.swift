@@ -69,7 +69,10 @@ struct SaveSessionTests {
         }
         let body = String(src[r.upperBound...])
         guard let intercept = body.range(of: "saveSession(named:"),
-              let applied = body.range(of: "try? CommandLayer.run(") else {
+              // `try?` became a `do`/`catch` on 2026-11-29: a run that
+              // threw used to return in silence. The order is what this
+              // test is about, and the call is still the marker.
+              let applied = body.range(of: "try CommandLayer.run(") else {
             Issue.record("the session save is not in run()")
             return
         }

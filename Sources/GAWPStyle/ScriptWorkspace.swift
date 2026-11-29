@@ -119,6 +119,38 @@ public struct ScriptWorkspace: Sendable {
         return id
     }
 
+    /// **A DRAG'S SENTENCE REPLACES THE LAST ONE, HERE AS IN THE JOURNAL.**
+    ///
+    /// `SceneState.replaceTrailingCamera` has done this since drags began
+    /// writing sentences, and the app called it and nothing else — so a
+    /// turn, pan or zoom made with the mouse reached the journal, which the
+    /// margin renders, and never reached the CARDS, which are what ⌘S
+    /// writes, what the crash copy holds, and what a rebuild replays. The
+    /// margin showed `turn the view 30 degrees about y`; the saved file did
+    /// not contain it; and any rebuild — an undo, an edit, opening a second
+    /// residue — dropped the orientation and snapped the figure back to its
+    /// default. Found in fable's end-to-end review, 2026-11-29.
+    ///
+    /// Same rule as the journal's: walk back over a run of camera
+    /// statements and replace the one with this verb, so a hundred drag
+    /// events leave one line and not a hundred. Anything else appends.
+    @discardableResult
+    public mutating func replaceTrailingCamera(_ s: Statement) -> Int? {
+        func isCamera(_ v: Verb) -> Bool {
+            v == .turn || v == .pan || v == .zoom
+        }
+        guard isCamera(s.verb) else { return nil }
+        var i = cards.count - 1
+        while i >= 0, isCamera(cards[i].statement.verb) {
+            if cards[i].statement.verb == s.verb {
+                cards[i].statement = s
+                return cards[i].id
+            }
+            i -= 1
+        }
+        return append(s)
+    }
+
     /// §3: "edited in place". Re-parsed, so an edit cannot introduce a line
     /// the grammar would not accept.
     public mutating func edit(_ id: Int, to text: String) throws {

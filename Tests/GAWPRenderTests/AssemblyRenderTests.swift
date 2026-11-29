@@ -42,8 +42,15 @@ struct AssemblyRenderTests {
         let app = try AssemblyRenderTests.code("Sources/GAWPApp/GAWPApp.swift")
         let cli = try AssemblyRenderTests.code(
             "Sources/gawp-cli/ExecuteScript.swift")
-        #expect(app.contains("instances: engine.instances"),
+        // The app has two of these now: the viewport draws
+        // `engine.instances`, and ⌘E builds its own scene with `.mesh`
+        // surfaces and falls back to the engine's — see the note at that
+        // call. Both must pass instances or a biological assembly exports
+        // as one copy.
+        #expect(app.contains("instances: engine.selfInstances ?? engine.instances"),
                 "the app draws the asymmetric unit")
+        #expect(app.contains("instances: forExport?.instances"),
+                "the app EXPORTS the asymmetric unit")
         #expect(cli.contains("instances: state.instances"),
                 "the CLI exports the asymmetric unit")
     }

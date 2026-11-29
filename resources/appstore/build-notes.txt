@@ -1,81 +1,62 @@
-GAWP 1.44 (44) — recent changes
+GAWP 1.45 (45) — recent changes
 
-Things that were built and were not connected to anything.
+What a saved script keeps, and what an exported figure contains.
 
-THE SEQUENCE ROW'S COLOUR BUTTONS
+THE SCRIPT YOU SAVE IS THE SCRIPT YOU MADE
 
-Chemistry and Figure Colours did nothing at all. The panel held both
-settings and never passed either to the row that draws the cells, so the
-two buttons rendered the same picture. They were measured before and
-after by rendering one script each way: the two images used to be
-identical byte for byte, and now differ as the setting says they should.
+GAWP keeps the script in two places: the column you read down the right
+of the window, and the cards that get saved. Three things reached one
+and not the other.
 
-CLICKING THE SEQUENCE SELECTS WHAT YOU CLICKED
+Turning the figure with the mouse wrote its sentence into the column and
+not into the file, so a saved script lost the orientation you had chosen,
+and the first undo snapped the view back to where the structure opened.
 
-A click on any row of the panel was widened to whatever annotation sat
-in that column, so clicking residue 50 of a structure where 50 is half a
-disulphide selected 50 and 81. That behaviour is right on the sites row,
-where the marker is, and wrong everywhere else: the ruler and the
-sequence are rows of residues. A click now knows which row it landed on.
+A frozen record is GAWP's note of what a vague word meant on the day you
+used it: which atoms "the binding site" was, which copies "the symmetry
+mates" were. Those notes reached the column and not the file, so a saved
+script carried none of them, the script panel always said nothing was
+frozen, and opening a script that had records and saving it again
+stripped them out.
 
-The box you drag across the panel was also drawn one window-offset to
-the right of the cells it was selecting, on any chain long enough to be
-zoomed. Both of these read as "the ruler is off register" and they were
-two different faults.
+Undo took the line back and left the work it had done. Undo a
+measurement and its dashed line and its number stayed on the figure, and
+went into the exported file, while the script no longer mentioned it.
+The same for a spin that kept spinning and an alignment that stayed
+aligned, each under a note that said "Undid". All of it is derived from
+the surviving script now.
 
-THE SCALE BAR IS BACK
+EXPORT
 
-It had not been removed. The figure fills the whole window, including
-the part behind the script column, so the bar was being drawn underneath
-that column and had been since the column was docked. Nothing said so,
-because a missing thing looks like a thing you were not looking for.
+A figure exported from the app is rebuilt the way the command-line tool
+builds it. Before this, a surface exported as an empty picture: the
+viewport draws surfaces one way for speed, that way hides the atoms
+underneath, and the exporter was handed the viewport's own scene. Two
+structures you had superposed exported as one, unaligned.
 
-A ZOOM CONTROL
+Export also tells you when it fails. A disk that is full, a folder that
+has gone, a renderer that produced nothing: all of these returned in
+silence and let the app report that the figure had been written. Every
+message export had to give was being written to a surface that was
+deleted months ago.
 
-On the right of the figure, above the scale bar. The two buttons step in
-and out, and dragging the control zooms continuously. Scrolling and
-pinching still work; this is for a mouse that does not scroll. Like a
-drag or a click, it writes the sentence it means, so the script is still
-the whole of the figure after an hour of mousing.
+SMALLER THINGS WITH SHARP EDGES
 
-THE ON-DEVICE MODEL HAS ITS OWN PANEL
+"sharpen the map by 50" said Applied and changed nothing, then changed
+the map on the next unrelated statement.
 
-At the top of the margin, above what is in force. Between questions the
-bar sits banked and reads "ready"; while GAWP is asking it runs cool to
-hot and reads "asking"; afterwards it gives the time the answer took. On
-a Mac with Apple Intelligence switched off it reads "unavailable" and
-stays grey, which is the honest answer and the one you cannot check for
-yourself.
+"load 2rh1 as the receptor" lost the name whenever the structure came
+from the network rather than from the Mac, so a later sentence about
+the receptor was told it had never been loaded.
 
-The meter could not light at all before this release. It was in the
-right place, reading the right numbers from the real call, and nothing
-told the view to draw again while the model was working.
+Dismissing one problem silenced every later one that did not come from
+the command bar, so an unreadable file opened in silence.
 
-D184 IS ASP184
+The View menu now tells the truth about Air-Gap Mode. It always read
+"Off", and air-gap mode is shown nowhere else, so the one setting that
+stops GAWP touching the network could not be checked from the interface.
 
-The way a paper writes a residue. It used to refuse and offer two
-readings, on the argument that D184 means chain D residue 184 to some
-people; a chain is written "chain D" when it is meant. Fixing it
-uncovered a worse fault: which three-letter code a letter resolved to
-was decided by a hash lookup, so "select K72" on the PKA structure
-resolved to the methylated lysine rather than the catalytic LYS72, and
-the same build could have answered differently next time it launched.
+Recovering a session into a window that already has one used to suggest
+opening a new window. There is no new window.
 
-WATERS STOP CHANGING SIZE
-
-Clicking a residue shows it as sticks, and showing anything that touches
-a water used to put every water in the structure back to full van der
-Waals size. One click on one water made the whole solvent shell swell.
-Waters you style are drawn at the size you asked for; the rest stay at
-PyMOL's size.
-
-AND EXPORT SAYS WHEN IT FAILS
-
-Every message ⌘E had to give was written somewhere nothing displayed, so
-a refused export looked exactly like a successful one. An exported
-figure also ignored a background the script had set: black on screen,
-white in the file. Both fixed. More of the export path still differs
-from what is on screen, and that is the next piece of work.
-
-2,254 tests, 155 acceptance checks, and seventeen that drive the real
-mouse pointer at the real window.
+2,254 tests, 155 acceptance checks.

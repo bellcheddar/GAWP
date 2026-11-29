@@ -39,10 +39,29 @@ public struct SceneEffect: Sendable, Equatable {
     public let line: String
     public let atomsAffected: Int?
 
-    public init(verb: Verb, line: String, atomsAffected: Int? = nil) {
+    /// **WHAT THE STATEMENT FROZE, CARRIED BACK TO THE CALLER.**
+    ///
+    /// The journal's copy of a statement gets its binding here; the CARDS get
+    /// a statement re-parsed from this `line`, and text carries no bindings.
+    /// So a figure made in the app wrote no `-> …` line into its saved
+    /// script, the workspace header always read "0 frozen", the amber rows
+    /// never appeared, and opening a `.gawp` with frozen records and saving
+    /// it STRIPPED them. §6's whole argument is that the reader of a figure
+    /// can tell what a word meant on the day it was drawn, and the app is
+    /// where figures are made. Found in fable's end-to-end review,
+    /// 2026-11-29.
+    ///
+    /// On the effect rather than resolved a second time by the app: two
+    /// calls to the freezer are two answers that can differ, which is the
+    /// divergence this file keeps being repaired for.
+    public var bindings: [FreezeBinding] = []
+
+    public init(verb: Verb, line: String, atomsAffected: Int? = nil,
+                bindings: [FreezeBinding] = []) {
         self.verb = verb
         self.line = line
         self.atomsAffected = atomsAffected
+        self.bindings = bindings
     }
 }
 
@@ -1395,8 +1414,12 @@ public enum CommandLayer {
             if let binding = frozenBinding?(s) {
                 statement.bindings = [binding]
             }
-            applied.append(scene.apply(statement, locale: locale,
-                                       atomsAffected: atomsIn?(s) ?? nil))
+            var effect = scene.apply(statement, locale: locale,
+                                     atomsAffected: atomsIn?(s) ?? nil)
+            // See `SceneEffect.bindings`: the cards are built from the
+            // effect's line, and a line is text.
+            effect.bindings = statement.bindings
+            applied.append(effect)
         }
         var chips = [Chip(source: .computed, detail: "\(applied.count) statement(s)")]
         if let m = echo.authoredWith {

@@ -283,6 +283,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct GAWPApp: App {
 
+    /// **THE MENUS READ THIS, SO THE APP HAS TO OBSERVE IT.**
+    ///
+    /// Two menu titles are computed from `FileRequests.shared` — the
+    /// air-gap item and the site-markers item — and this type held no
+    /// observed object at all, only the delegate adaptor. So the menu
+    /// always read "Air-Gap Mode: Off" and "Hide Site Markers" whatever
+    /// the state was, and air-gap mode is shown nowhere else in the
+    /// interface: a user could not tell whether the one setting that stops
+    /// the app touching the network was on. Found in fable's end-to-end
+    /// review, 2026-11-29.
+    @ObservedObject private var requests = FileRequests.shared
+
     /// One menu item per catalogue entry, shortcut and all.
     ///
     /// `@ViewBuilder` over the array rather than a `ForEach`, because a
@@ -3780,6 +3792,36 @@ struct ShellView: View {
             fresh.apply(card.statement)
         }
         scene = fresh
+        // **AND EVERYTHING ELSE THE SCRIPT PRODUCES.**
+        //
+        // A rebuild replayed the SCENE and left four pieces of derived
+        // state exactly as they were, because each is appended to by its
+        // own verb and cleared by nothing:
+        //
+        //   * `measurements` — undo a `measure` and its dashed line, its
+        //     Sheet row and its number stayed, and were still drawn into
+        //     an exported figure whose own embedded script no longer
+        //     stated the measurement;
+        //   * `assertions` — the same, for `annotate`;
+        //   * `spinAxis` — undo a `spin` and it kept spinning;
+        //   * `alignments` — undo an `align` and it stayed aligned.
+        //
+        // In each case the app said "Undid …" while the thing was still
+        // there, which is R2's plausible wrong answer about the user's own
+        // act. Found in fable's end-to-end review, 2026-11-29.
+        //
+        // Cleared and re-derived from the surviving lines rather than
+        // unwound statement by statement: the script IS the state (§1), so
+        // what these hold is a function of the script and not a history.
+        measurements = []
+        assertions = []
+        spinAxis = nil
+        alignments = [:]
+        let surviving = script.cards.filter(\.enabled).map(\.line)
+        recordMeasurements(surviving)
+        recordAssertions(surviving)
+        runAlignments(surviving)
+        applySpin(surviving)
         contents.scriptStatementCount = scene.scene.statementCount
         // A replay is where lines DISAPPEAR, which is the case the
         // statement log cannot see. See `InteractionTest.liveScript`.
@@ -3847,7 +3889,7 @@ struct ShellView: View {
             problem("\(accession): \(why)")
         case .success(let a):
             note("\(a.normalised) is not on this Mac; fetching it.")
-            Task { await fetchStructure(a) }
+            Task { await fetchStructure(a, named: given) }
         }
     }
 
@@ -3858,7 +3900,16 @@ struct ShellView: View {
     /// thing the user asked for and is entitled to a receipt for — including
     /// which host answered and how many bytes arrived.
     @MainActor
-    private func fetchStructure(_ accession: Accession) async {
+    /// `named` is `load x as NAME`'s chosen name, and it has to travel.
+    ///
+    /// It did not: the fetch path adopted the structure as the accession,
+    /// so after `load 2rh1 as the receptor` fetched from the network, a
+    /// later `align the receptor to …` was refused with "the receptor was
+    /// never loaded" — while the same script against a cached or bundled
+    /// copy worked, because THAT path passes the name. Found in fable's
+    /// end-to-end review, 2026-11-29.
+    private func fetchStructure(_ accession: Accession,
+                                named given: String? = nil) async {
         let (manifest, endpoint) = accession.connector
         let policy = NetworkPolicy(
             airGapped: requests.airGapped,
@@ -3881,7 +3932,7 @@ struct ShellView: View {
                 reason: "load \(accession.normalised)")
             let structure = try MMCIFReader().read(data,
                                                    id: accession.normalised)
-            adopt(structure, named: accession.normalised)
+            adopt(structure, named: given ?? accession.normalised)
             if let r = ledger.all.last {
                 note("Fetched \(accession.normalised) from \(manifest.name) "
                      + "· \(data.count) bytes · \(r.decision.rawValue)")
@@ -5178,6 +5229,16 @@ struct ShellView: View {
               st.verb == .turn || st.verb == .pan || st.verb == .zoom
         else { return }
         scene.replaceTrailingCamera(st)
+        // **AND THE CARDS, WHICH ARE WHAT GETS SAVED.** This line alone
+        // was missing, so every orientation reached by mouse was in the
+        // margin and in no file: ⌘S wrote `script.text()`, the crash copy
+        // wrote `script.activeStatements`, and a rebuild replayed the
+        // cards — so a drag survived until the next undo and then the
+        // figure snapped back to its default. See
+        // `ScriptWorkspace.replaceTrailingCamera`, and
+        // `gawp-two-script-sources` for why one of these is always the one
+        // that was forgotten.
+        script.replaceTrailingCamera(st)
     }
 
     private func submit(_ statement: String) {
@@ -5255,6 +5316,14 @@ struct ShellView: View {
         // A statement is an act, and an act clears the problem on the line.
         // `OverlayLine.clears(_:)` is where what counts as an act is
         // decided, so two views cannot disagree about it.
+        //
+        // **THE RESET ALSO LIVES IN `run()`**, because this one is on
+        // `submit` and `submit` is not the only way a statement runs: File
+        // ▸ Open, a dropped file, a replayed `.gawp`, a translated PyMOL
+        // script and the tool menu all go through `compile(); run()`. So
+        // one Dismiss silenced every later problem from all of those —
+        // open an unreadable file after dismissing anything and the app
+        // said nothing at all. Found in fable's review, 2026-11-29.
         if OverlayLine.clears(.statement) {
             problemDismissed = false
             // BOTH BELONG TO THE ACT THAT RAISED THEM, and this is that
@@ -5513,9 +5582,15 @@ struct ShellView: View {
         // already has statements would interleave two figures and the script
         // would describe neither.
         guard scene.scene.script.isEmpty else {
+            // **NOT "OPEN A NEW WINDOW".** There is no New Window: the
+            // item was replaced by Open Structure, and nothing in the app
+            // calls `openWindow`. Telling a reader to do something the
+            // program cannot do is worse than saying nothing, because they
+            // will look for it. Found in fable's review, 2026-11-29.
             note("This window already has \(scene.scene.script.count) "
-                 + "statement(s). Open a new window and recover there, so "
-                 + "neither script is mixed into the other.")
+                 + "statement(s), and recovering into it would interleave "
+                 + "two figures. Save or clear this script first, then "
+                 + "File ▸ Recover Last Session.")
             return
         }
         for line in lines { submit(line) }
@@ -5594,9 +5669,13 @@ struct ShellView: View {
     /// means, and the figure and the table would then print different numbers
     /// for the same script line — the exact drift the app's engine records
     /// having already suffered once with `SceneRenderer`.
-    private func recordMeasurements(_ echo: CommandLayer.Echo) {
+    /// **TAKES LINES, NOT AN ECHO**, so a REBUILD can replay it.
+    /// `rebuildFromScript` has to re-derive what these produce — see the
+    /// note there — and an `Echo` is a thing the command layer makes from
+    /// an utterance, which a rebuild does not have.
+    private func recordMeasurements(_ lines: [String]) {
         guard let s = structure else { return }
-        for line in echo.lines {
+        for line in lines {
             guard let st = try? Canon.parse(line), st.verb == .measure else {
                 continue
             }
@@ -5753,8 +5832,12 @@ struct ShellView: View {
     /// bitwise identical" is true by construction instead of by careful
     /// arithmetic. Task 1.11's acceptance, honoured here by storing the
     /// alignment beside the set rather than rewriting the structure.
-    private func runAlignments(_ echo: CommandLayer.Echo) {
-        for line in echo.lines {
+    /// **TAKES LINES, NOT AN ECHO**, so a REBUILD can replay it.
+    /// `rebuildFromScript` has to re-derive what these produce — see the
+    /// note there — and an `Echo` is a thing the command layer makes from
+    /// an utterance, which a rebuild does not have.
+    private func runAlignments(_ lines: [String]) {
+        for line in lines {
             guard let st = try? Canon.parse(line) else { continue }
             switch st.verb {
             case .align:
@@ -5879,8 +5962,12 @@ struct ShellView: View {
     /// `spin nothing` is the stop form because `select nothing` already is:
     /// a second spelling for "stop" would be a word the grammar does not
     /// have, and §4 is a closed verb list.
-    private func applySpin(_ echo: CommandLayer.Echo) {
-        for line in echo.lines {
+    /// **TAKES LINES, NOT AN ECHO**, so a REBUILD can replay it.
+    /// `rebuildFromScript` has to re-derive what these produce — see the
+    /// note there — and an `Echo` is a thing the command layer makes from
+    /// an utterance, which a rebuild does not have.
+    private func applySpin(_ lines: [String]) {
+        for line in lines {
             guard let st = try? Canon.parse(line), st.verb == .spin else {
                 continue
             }
@@ -5895,13 +5982,17 @@ struct ShellView: View {
         }
     }
 
-    private func recordAssertions(_ echo: CommandLayer.Echo) {
+    /// **TAKES LINES, NOT AN ECHO**, so a REBUILD can replay it.
+    /// `rebuildFromScript` has to re-derive what these produce — see the
+    /// note there — and an `Echo` is a thing the command layer makes from
+    /// an utterance, which a rebuild does not have.
+    private func recordAssertions(_ lines: [String]) {
         // **THE SILENT GUARD.** `annotate` with no structure loaded recorded
         // nothing and said nothing, so a script whose `load` had not yet
         // produced a structure lost every annotation in it without a word.
         // R2: a missing feature must be loud.
         guard let s = structure else {
-            let asked = echo.lines.filter {
+            let asked = lines.filter {
                 (try? Canon.parse($0))?.verb == .annotate
             }
             for line in asked {
@@ -5909,7 +6000,7 @@ struct ShellView: View {
             }
             return
         }
-        for line in echo.lines {
+        for line in lines {
             guard let st = try? Canon.parse(line), st.verb == .annotate,
                   let object = st.object,
                   let name = st.modifiers
@@ -6392,6 +6483,9 @@ struct ShellView: View {
     /// scene, so §1's invariant holds by construction rather than by care.
     private func run() {
         guard let echo = pending else { return }
+        // Every path that runs a statement passes here, which is why the
+        // reset belongs here as well as in `submit`. See the note there.
+        if OverlayLine.clears(.statement) { problemDismissed = false }
 
         // **A LINE THAT DID NOT PARSE SAYS WHY, HERE.**
         //
@@ -6486,13 +6580,12 @@ struct ShellView: View {
         }
 
         applyStyleSheets(echo)
-        runAlignments(echo)
+        runAlignments(echo.lines)
         runComputations(echo)
-        applySpin(echo)
-        reapplySharpening()
+        applySpin(echo.lines)
         reportUnrunVerbs(echo)
-        recordMeasurements(echo)
-        recordAssertions(echo)
+        recordMeasurements(echo.lines)
+        recordAssertions(echo.lines)
         // **A `with …` GAWP NEITHER DRAWS NOR COMPUTES IS REFUSED, not
         // applied.** Dropping the clause does not style a subset and fail
         // quietly: it styles EVERYTHING. `show residues with clashes as
@@ -6624,13 +6717,33 @@ struct ShellView: View {
                 .first { $0.kind == .asName }?.operands.first)
             return
         }
-        guard let card = try? CommandLayer.run(
-            echo, on: &scene, atomsIn: { atomsAffected(by: $0) },
-            tallyOf: { tally(of: $0) },
-            frozenBinding: { frozenResolution(of: $0) }) else { return }
+        // **A RUN THAT THREW USED TO RETURN IN SILENCE**, so a statement
+        // the command layer refused looked exactly like one it accepted:
+        // the field cleared, no card appeared, nothing was said. Found in
+        // fable's end-to-end review, 2026-11-29.
+        let card: CommandLayer.Card
+        do {
+            card = try CommandLayer.run(
+                echo, on: &scene, atomsIn: { atomsAffected(by: $0) },
+                tallyOf: { tally(of: $0) },
+                frozenBinding: { frozenResolution(of: $0) })
+        } catch {
+            problem("\(echo.lines.first ?? utterance) — \(error)")
+            return
+        }
         // SAID FOR EVERY LINE THAT RAN, per criterion 1.4.
         for line in echo.lines { explainEmptyResult(line) }
         cards.append(card)
+        // **SHARPENING, AFTER THE STATEMENT IS APPLIED AND NOT BEFORE.**
+        //
+        // This ran above, among the other side effects, and it reads
+        // `scene.scene.mapSharpenB`, which is written by `SceneState.apply`
+        // — which had not run yet. So `sharpen the map by 50` reported
+        // Applied and the map did not change, and the NEXT unrelated
+        // statement re-transformed it and announced "Re-transformed at
+        // 50 Å²" out of nowhere. Undoing a sharpen lagged the same way.
+        // Found in fable's end-to-end review, 2026-11-29.
+        reapplySharpening()
         // **AND NOW THE OPENING LOOK**, with the `load` ahead of it in the
         // journal rather than behind it. Before `liveScript` below, or the
         // harness reads a script missing the lines this just caused.
@@ -6696,10 +6809,19 @@ struct ShellView: View {
         // panel renders. Parsed from the echo's own canonical lines, so the
         // panel cannot show something the command layer did not run.
         for line in echo.lines {
-            guard let parsed = try? Canon.parse(line) else { continue }
+            guard var parsed = try? Canon.parse(line) else { continue }
             // A `load` is already in, put there before it ran so it sits
             // ahead of the defaults it caused.
             if parsed.verb == .load, !loadedInThisRun.isEmpty { continue }
+            // **WITH WHATEVER IT FROZE.** `Canon.parse` reads text and text
+            // carries no bindings, so the card got the statement without
+            // its `-> …` record while the journal kept it — and the cards
+            // are what ⌘S writes. See `SceneEffect.bindings`.
+            if case .effects(let applied) = card.body,
+               let effect = applied.first(where: { $0.line == line }),
+               !effect.bindings.isEmpty {
+                parsed.bindings = effect.bindings
+            }
             _ = script.append(parsed)
         }
         loadedInThisRun.removeAll()
@@ -8922,9 +9044,34 @@ struct CanvasWorkspace: View {
                 // `.matte` default here as well, so a figure composed
                 // with `use the Glass style` exported matte from the app
                 // and glossy from the CLI — the same scene, two pictures.
+                // **BUILT FOR EXPORT, NOT TAKEN FROM THE VIEWPORT.**
+                //
+                // This rendered `engine.geometry/bonds/ribbon/instances` —
+                // the LIVE scene, which `Engine.apply` builds with the
+                // default `.raymarch` surfaces. A raymarched surface hides
+                // the atoms under it and lives as an SDF field that
+                // `ImpostorRenderer.render` has no path for, so a PNG of
+                // `show the protein as surface` contained neither the
+                // surface nor the atoms it covers: an empty figure, written
+                // without a word. The live scene also carries no peers, so
+                // a superposition exported as one structure, unaligned.
+                //
+                // Rebuilt here with `.mesh` and the peers, exactly as
+                // `writeScriptFigure` and `gawp-cli` do — three callers of
+                // one builder rather than one of them improvising. Found in
+                // fable's end-to-end review, 2026-11-29.
+                let forExport = structure.flatMap {
+                    try? SceneRenderer.build(
+                        scene: sceneState, structure: $0,
+                        device: engine.renderer.device,
+                        surfaces: .mesh, selfName: structureName,
+                        peers: peers, notify: { _ in })
+                }
                 frame = try? engine.renderer.render(
-                    geometry: engine.geometry, bonds: engine.bonds,
-                    ribbon: engine.ribbon, instances: engine.instances,
+                    geometry: forExport?.geometry ?? engine.geometry,
+                    bonds: forExport?.bonds ?? engine.bonds,
+                    ribbon: forExport?.ribbon ?? engine.ribbon,
+                    instances: forExport?.instances ?? engine.instances,
                     camera: exportCamera, width: width, height: height,
                     clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                              Double(g.b), 1),
@@ -8937,7 +9084,18 @@ struct CanvasWorkspace: View {
                     // divergence, in this exact function.
                     samples: ExportSampling.settle,
                     material: Self.figureMaterial(sceneState))
-                guard frame != nil else { return }
+                // A render that produced nothing says so. It returned
+                // in silence, and the caller's "The figure was written"
+                // ran only on the branch below — so an export that failed
+                // here simply stopped, with the save panel already
+                // dismissed and nothing on screen to say why.
+                guard frame != nil else {
+                    onExportRefused(
+                        "`export as \(asked.format)` NOT WRITTEN — the "
+                        + "renderer produced no frame at \(width)x\(height). "
+                        + "Nothing was saved.")
+                    return
+                }
                 // **`with shadows`, which the app accepted and dropped.**
                 //
                 // It routes to tier C, which path-traces, and the app had
@@ -9036,13 +9194,25 @@ struct CanvasWorkspace: View {
                 ? Double(height) / (2 * halfHeight)
                     * 72 / Double(asked.preset.minimumDPI) : 0
             if let container, let frame {
-                let pen = Self.write(frame, legend: engine.legend,
-                                     script: sceneState.script,
-                                     preset: asked.preset,
-                                     container: container,
-                                     measurements: placed,
-                                     pointsPerAngstrom: perAngstrom,
-                                     ground: g, to: url)
+                let pen: (inked: Int, screened: Int, flattened: Int,
+                          softened: Int, edged: Int, illegiblePoints: Double?)
+                do {
+                    pen = try Self.write(frame, legend: engine.legend,
+                                         script: sceneState.script,
+                                         preset: asked.preset,
+                                         container: container,
+                                         measurements: placed,
+                                         pointsPerAngstrom: perAngstrom,
+                                         ground: g, to: url)
+                } catch {
+                    // The write failed and the user is told, rather than
+                    // being told the opposite. See the `writePNG` call.
+                    onExportRefused(
+                        "`export as \(asked.format)` NOT WRITTEN — "
+                        + "\(url.lastPathComponent) could not be written: "
+                        + "\(error)")
+                    return
+                }
                 // SAID OUT LOUD, because these run on export only: the
                 // live path never reads its depth buffer back, so the
                 // viewport cannot show them and a user comparing the two
@@ -9370,6 +9540,8 @@ struct CanvasWorkspace: View {
     /// tell apart from one where `with hatching` did nothing.
     @discardableResult
     static func write(_ frame: ImpostorRenderer.Frame, legend: Legend?,
+                      // `throws`, because the write can fail. See the call
+                      // to `RasterExport.writePNG` at the end of this body.
                       script: [String], preset: JournalPreset,
                       container: RasterExport.Container,
                       // **THE FIGURE'S OWN FURNITURE, and no default on
@@ -9383,8 +9555,8 @@ struct CanvasWorkspace: View {
                       measurements: [MeasurementLines.Placed],
                       pointsPerAngstrom: Double, ground: Colour,
                       to url: URL)
-        -> (inked: Int, screened: Int, flattened: Int, softened: Int,
-            edged: Int, illegiblePoints: Double?) {
+        throws -> (inked: Int, screened: Int, flattened: Int, softened: Int,
+                   edged: Int, illegiblePoints: Double?) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let dpi = preset.minimumDPI
@@ -9505,7 +9677,17 @@ struct CanvasWorkspace: View {
         // TIFF figure is NOT regenerable. Passing the record anyway would
         // make the writer silently drop it, which is §7's promise failing
         // without saying so.
-        try? RasterExport.writePNG(
+        // **THE WRITE IS NOT SWALLOWED.** This was `try?`, and the caller
+        // goes on to say "The figure was written" and "Pen passes applied"
+        // whatever happened — a disk that is full, a folder that vanished
+        // between the save panel and the write, a path the sandbox will not
+        // take. The user is told their figure exists and it does not, which
+        // is R2's plausible wrong answer about the one thing they asked for.
+        // Found in fable's end-to-end review, 2026-11-29.
+        //
+        // Thrown rather than reported here: this function knows what went
+        // wrong and the caller knows how to tell the user.
+        try RasterExport.writePNG(
             rgba: pixels, width: frame.width, height: frame.height,
             dpi: dpi, order: .bgra,
             provenance: (container == .png && (record?.keysFit(.png) ?? false))

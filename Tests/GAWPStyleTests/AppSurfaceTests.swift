@@ -3109,8 +3109,13 @@ struct VerbReportingTests {
                     || src.contains("\(applied), "),
                     "\(applied) is applied by the app and not listed as runnable")
         }
-        #expect(src.contains("recordAssertions(echo)"),
+        // It takes the LINES now, so a rebuild can replay it: undo used
+        // to leave annotations and measurements on screen while saying
+        // "Undid". See `rebuildFromScript`.
+        #expect(src.contains("recordAssertions(echo.lines)"),
                 "the app no longer applies annotate at all")
+        #expect(src.contains("recordAssertions(surviving)"),
+                "a rebuild no longer re-derives the annotations, so undo leaves them drawn")
     }
 
     /// `export` IS NOT UNAPPLIED, IT IS DEFERRED. Its clause chooses the
