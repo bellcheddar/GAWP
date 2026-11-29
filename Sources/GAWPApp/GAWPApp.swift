@@ -2674,7 +2674,7 @@ struct ShellView: View {
                             // boundary that is already a shape does not
                             // need a line as well.
                             // Wide enough for its own prompt: at 240 pt
-                            // the monospaced `find residue number, name or
+                            // the prompt `find residue number, name or
                             // motif` was cut off mid-word, which is a worse
                             // way to say what a field takes than not saying
                             // it at all.
@@ -4119,16 +4119,21 @@ struct ShellView: View {
             // the prompt it disappears the moment it is no longer true.
             TextField("find a residue, name or motif", text: $searchQuery)
                 .textFieldStyle(.plain)
-                .font(.system(size: CGFloat(TypeScale.size(.body)),
-                              design: .monospaced))
+                // The margin's proportional face, not a terminal's. The
+                // reasoning is written out once, over the `ask` field in
+                // `CommandBar`; this is the other half of the same pair.
+                .font(.system(size: CGFloat(TypeScale.size(.body))))
                 .focused($searchFocused)
                 .onSubmit {
                     if let line = searchResult?.statement { submit(line) }
                 }
             if let r = searchResult, !searchQuery.isEmpty {
                 Text(r.summary)
-                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                                  design: .monospaced))
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    // Tabular digits, not a tabular face: the summary is a
+                    // count that must not jiggle as it changes, inside a
+                    // well whose prompt is set as a sentence.
+                    .monospacedDigit()
                     .foregroundStyle(swiftUIColour(theme.secondaryText))
             }
         }
@@ -6641,8 +6646,9 @@ struct CommandBar: View {
             if let line = GAWPApp.snapshotUtterance {
                 Text(line.isEmpty
                      ? CommandLayer.placeholder(for: workspace) : line)
-                    .font(.system(size: CGFloat(TypeScale.size(.body)),
-                                  design: .monospaced))
+                    // The same face as the live field below, or the snapshot
+                    // stops being a picture of the app.
+                    .font(.system(size: CGFloat(TypeScale.size(.body))))
                     .foregroundStyle(swiftUIColour(
                         line.isEmpty ? theme.secondaryText : theme.text))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -6650,18 +6656,28 @@ struct CommandBar: View {
                 TextField(CommandLayer.placeholder(for: workspace),
                           text: $utterance)
                     .textFieldStyle(.plain)
-                    // **MONOSPACED, LIKE EVERYTHING ELSE THE LANGUAGE IS
-                    // WRITTEN IN.** The compiled echo directly beneath this
-                    // field, the script in the margin and the accession
-                    // completions are all monospaced; the one place a user
-                    // actually TYPES a statement was not, so the sentence
-                    // changed shape between being written and being read
-                    // back. Marc asked for the two entry boxes to share
-                    // their fonts and styles; this is the font they share,
-                    // and it is the one the rest of the app already uses
-                    // for GAWP's own sentences.
-                    .font(.system(size: CGFloat(TypeScale.size(.body)),
-                                  design: .monospaced))
+                    // **THE MARGIN'S PROPORTIONAL FACE, NOT A TERMINAL'S.**
+                    //
+                    // This was `design: .monospaced`, and the comment here
+                    // justified it by saying "the script in the margin and
+                    // the accession completions are all monospaced". THE
+                    // MARGIN NEVER WAS. `MarginView`'s own header says why
+                    // in as many words — "**A PROPORTIONAL FACE, NOT
+                    // MONOSPACE.** Every other viewer sets its script in a
+                    // terminal font, which says *this is a log* — the thing
+                    // GAWP's grammar exists to deny" — so the sentence you
+                    // typed and the same sentence in the margin were two
+                    // different shapes, and a comment asserting they matched
+                    // is how that survived every review of this file. A
+                    // false justification is worse than none: it answers the
+                    // question before anybody asks it.
+                    //
+                    // Fable's design review of 2026-11-28 caught the
+                    // mismatch; Marc ruled the same day that the margin
+                    // stays proportional and the fields follow it. The
+                    // completions keep their monospace, because an accession
+                    // is a code and not a sentence.
+                    .font(.system(size: CGFloat(TypeScale.size(.body))))
                     .foregroundStyle(swiftUIColour(theme.text))
                     .focused($focused)
                     .onSubmit(onCompile)
@@ -6721,8 +6737,11 @@ struct EchoView: View {
         VStack(alignment: .leading, spacing: Chrome.hair) {
             ForEach(Array(echo.lines.enumerated()), id: \.offset) { _, line in
                 Text(line)
-                    .font(.system(size: CGFloat(TypeScale.size(.body)),
-                                  design: .monospaced))
+                    // The echo is the typed sentence read back, so it is set
+                    // in the face the field types and the margin keeps. It
+                    // sits directly under the field: a change of face across
+                    // that 12 pt gap is read as a change of meaning.
+                    .font(.system(size: CGFloat(TypeScale.size(.body))))
                     .foregroundStyle(swiftUIColour(theme.text))
                     .textSelection(.enabled)
             }
@@ -10087,13 +10106,17 @@ struct CardView: View {
             if editing {
                 TextField("", text: draft, onCommit: onCommitEdit)
                     .textFieldStyle(.plain)
-                    .font(.system(size: CGFloat(TypeScale.size(.body)),
-                                  design: .monospaced))
+                    // Editing a statement in place must not change its face,
+                    // or the card moves under the caret as you start to type.
+                    .font(.system(size: CGFloat(TypeScale.size(.body))))
                     .foregroundStyle(swiftUIColour(theme.text))
             } else {
+                // A card carries the same statement the margin carries, so it
+                // is set the same way: proportional, with tabular digits so a
+                // residue number keeps its column. The bindings below stay
+                // monospaced — a provenance stamp is a record, not a sentence.
                 Text(card.line)
-                    .font(.system(size: CGFloat(TypeScale.size(.body)),
-                                  design: .monospaced))
+                    .font(.system(size: CGFloat(TypeScale.size(.body))))
                     .monospacedDigit()
                     // §3: "Every line can be disabled. A disabled line stays
                     // in the file as a comment so the script remains a

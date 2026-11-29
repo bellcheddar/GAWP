@@ -1826,9 +1826,10 @@ extension InteractionTest {
     ///
     /// What a harness can check about that is geometry: two wells, side by
     /// side, not overlapping, the same height, and both inside the capsule
-    /// that holds them. The fonts are one call to `entryWell` and one
-    /// `design: .monospaced`, which a source sweep can see and a person can
-    /// read; the shapes are what moves when somebody changes a frame.
+    /// that holds them. The fonts are one call to `entryWell` and the
+    /// margin's proportional face at `.body` in both fields, which a source
+    /// sweep can see and a person can read; the shapes are what moves when
+    /// somebody changes a frame.
     static func theTwoEntryBoxesAreDistinct(window: NSWindow) async -> Result {
         let name = "the two entry boxes are two boxes"
         let find = findField, command = commandField
