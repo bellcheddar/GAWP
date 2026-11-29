@@ -1217,6 +1217,10 @@ func executeScript(_ script: Script, to outPath: String,
     var decorationsAsked: Set<String> = []
     for (_, set) in scene.decorations { decorationsAsked.formUnion(set) }
     let shadowsAsked = decorationsAsked.contains("shadows")
+    /// The traced frame, when the script asked for shadows. Nil means
+    /// the raster render below produces the figure.
+    var tracedFrame: ImpostorRenderer.Frame?
+
     if rest.contains("--trace") || shadowsAsked {
         if shadowsAsked {
             print("tier C    `with shadows` — tracing, because shadows are "
@@ -1253,10 +1257,17 @@ func executeScript(_ script: Script, to outPath: String,
             print("tier C    \(refusal.description)", to: &stdErr)
             exit(1)
         }
-        try RasterExport.writePNG(traced, dpi: plan.dpi, to: outPath)
-        print("wrote     \(outPath)  \(plan.pixelWidth)×\(height) "
-              + "at \(plan.dpi) dpi · spec \(stamp.version) · path traced")
-        return
+        // **AND IT GOES THROUGH THE SAME COMPOSITION AS THE RASTER ONE.**
+        //
+        // This wrote the PNG here and RETURNED, six hundred lines before the
+        // legend and the scale bar are drawn — so `show the protein as
+        // cartoon with shadows` produced a figure with no legend, no scale
+        // bar and no provenance. A ramp-coloured traced figure had a colour
+        // scale nobody could read, which is §4 rule ② broken in the file.
+        //
+        // The frame carries on as `tracedFrame` instead, and the raster
+        // render below is skipped rather than the whole pipeline after it.
+        tracedFrame = traced
     }
     // §6'S MATERIAL, FROM THE SCRIPT THAT ASKED FOR IT.
     //
@@ -1305,7 +1316,10 @@ func executeScript(_ script: Script, to outPath: String,
               + "\(figureLighting.ambient)")
     }
 
-    var frame = try renderer.render(
+    // A traced frame replaces the raster render and nothing else: every
+    // composition step below — legend, scale bar, colour-vision check,
+    // provenance — runs on whichever one this is.
+    var frame = try tracedFrame ?? renderer.render(
         geometry: state.geometry, bonds: state.bonds, ribbon: state.ribbon,
         instances: state.instances, camera: camera,
         width: plan.pixelWidth, height: height,

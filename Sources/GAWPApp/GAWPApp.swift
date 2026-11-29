@@ -2686,6 +2686,16 @@ struct ShellView: View {
                                        focused: $commandFocused,
                                        onCompile: submitLine)
                         }
+                        // **ONE INSET FOR BOTH WELLS, APPLIED HERE.**
+                        //
+                        // The find well had no outer padding and the ask
+                        // well carried its own 8, so inside a single capsule
+                        // one field sat flush against the rim and the other
+                        // did not — fable measured five different left text
+                        // edges in this capsule. The gap between them and
+                        // the gap to the rim are now the same number, which
+                        // is what makes two boxes read as a pair.
+                        .padding(Chrome.tight)
                     }
                     // **NO MINIMUM, BECAUSE IT WAS WIDER THAN THE WINDOW
                     // GIVES.**
@@ -6677,10 +6687,13 @@ struct CommandBar: View {
             // capsule carried two of them, one of which was the wrong shape.
             //
             // The caller's is the one that survives, because it is the one
-            // that knows the capsule's radius and its width constraints. The
-            // padding stays: it is the gap between the text and the rim, and
-            // it was doing that job before the glass went under it.
-            .padding(CGFloat(IconMetrics.gridUnit))
+            // that knows the capsule's radius and its width constraints.
+            //
+            // **AND THE PADDING IS GONE WITH IT.** It was this view's own 8
+            // on top of the well's 12, which put the ask field's text at 20
+            // from the rim while the find field's sat at 12 — two boxes in
+            // one capsule at two different insets. The row above owns that
+            // gap now, once, for both.
             // **THE CAPSULE OWNS THE SURFACE NOW.** This ended with
             // `.frame(maxWidth: .infinity)` and an opaque square
             // background, which painted a rectangle over the glass the

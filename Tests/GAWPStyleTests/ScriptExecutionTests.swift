@@ -187,3 +187,54 @@ struct TracedFigureTests {
                           encoding: .utf8)
     }
 }
+
+/// **A TRACED FIGURE IS STILL A FIGURE, so it carries a figure's furniture.**
+///
+/// `with shadows` wrote its PNG and returned six hundred lines before the
+/// legend and the scale bar are drawn, so a path-traced figure came out with
+/// neither — and a ramp-coloured one therefore had a colour scale nobody
+/// could read, which is §4 rule ② broken in the file rather than on screen.
+///
+/// The traced frame now replaces the raster RENDER and nothing else; every
+/// composition step after it runs on whichever frame this is.
+@Suite("the traced path composes like the raster one")
+struct TracedFurnitureTests {
+
+    @Test("the traced branch does not write and return on its own")
+    func noEarlyReturn() throws {
+        let src = try TracedFigureTests.code(
+            "Sources/gawp-cli/ExecuteScript.swift")
+        guard let r = src.range(of: "tier C    %@ traced in %.2fs") else {
+            Issue.record("the tier C branch is gone")
+            return
+        }
+        // Between the trace and the end of its block there must be no PNG
+        // write: that was the early return which skipped the furniture.
+        let after = String(src[r.upperBound...].prefix(900))
+        #expect(!after.contains("RasterExport.writePNG"),
+                "the traced branch writes its own PNG again, which skips the legend and the scale bar")
+        #expect(after.contains("tracedFrame = traced"),
+                "the traced frame is not handed to the composition")
+    }
+
+    /// And the raster render is the thing that yields to it — not the
+    /// pipeline.
+    @Test("a traced frame replaces the render, not the composition")
+    func replacesTheRenderOnly() throws {
+        let src = try TracedFigureTests.code(
+            "Sources/gawp-cli/ExecuteScript.swift")
+        #expect(src.contains("var frame = try tracedFrame ?? renderer.render("),
+                "the raster render does not yield to a traced frame")
+        // The furniture is still downstream of that one variable.
+        guard let f = src.range(of: "var frame = try tracedFrame"),
+              let legend = src.range(of: "LegendRenderer.draw"),
+              let bar = src.range(of: "ScaleBarRenderer.draw") else {
+            Issue.record("the furniture calls moved")
+            return
+        }
+        #expect(f.lowerBound < legend.lowerBound,
+                "the legend is drawn before the frame exists")
+        #expect(f.lowerBound < bar.lowerBound,
+                "the scale bar is drawn before the frame exists")
+    }
+}

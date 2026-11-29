@@ -125,19 +125,29 @@ extension View {
     /// same hairline. The fill is faint on purpose — it has to separate two
     /// fields on glass without becoming a second pane competing with the
     /// capsule around them.
+    /// **CONCENTRIC WITH THE PANEL IT SITS IN.** The radius was 9.6
+    /// (`gridUnit * 1.2`) inside an 18 pt capsule, which is neither the
+    /// panel's radius minus its padding nor anything else in particular —
+    /// fable counted eight corner radii across four surfaces. A well is
+    /// `panelRadius - tight`, so its curve follows the rim around it instead
+    /// of arguing with it.
+    ///
+    /// 12 horizontal and 6 vertical gives a 32 pt field at 13 pt type, and
+    /// the fill is 0.70 rather than 0.55: a well sits on the panel's own
+    /// 0.60 scrim, so the text inside it has about 0.88 under it, which is
+    /// what makes a typed sentence readable over a moving structure.
     func entryWell(_ theme: Theme) -> some View {
         self
-            .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 1.5)
-            .padding(.vertical, CGFloat(IconMetrics.gridUnit) * 0.75)
+            .padding(.horizontal, Chrome.inner)
+            .padding(.vertical, Chrome.hair + 2)
             .background(
-                RoundedRectangle(cornerRadius:
-                                    CGFloat(IconMetrics.gridUnit) * 1.2,
+                RoundedRectangle(cornerRadius: Chrome.wellRadius,
                                  style: .continuous)
-                    .fill(swiftUIColour(theme.chromeGround).opacity(0.55))
+                    .fill(swiftUIColour(theme.chromeGround)
+                            .opacity(Chrome.wellFill))
             )
             .overlay(
-                RoundedRectangle(cornerRadius:
-                                    CGFloat(IconMetrics.gridUnit) * 1.2,
+                RoundedRectangle(cornerRadius: Chrome.wellRadius,
                                  style: .continuous)
                     .strokeBorder(swiftUIColour(theme.border).opacity(0.7),
                                   lineWidth: 1)

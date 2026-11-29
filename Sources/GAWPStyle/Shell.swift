@@ -82,7 +82,10 @@ public enum Shell {
     public static let capsuleMinWidth: Float = 480
     public static let capsuleMaxWidth: Float = 720
     /// A capsule reads as one object rather than as a panel edge.
-    public static let capsuleCornerRadius: Float = 18
+    /// 16, the panel radius every glass surface now uses. At 18 the capsule
+    /// was the only surface with that curve, and the 9.6 pt wells inside it
+    /// were not concentric with it either. See `Chrome` in `GAWPApp`.
+    public static let capsuleCornerRadius: Float = 16
 
 
     /// The eight constant actions, in §2's order and grouping.
