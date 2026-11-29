@@ -28,6 +28,7 @@
 import SwiftUI
 import GAWPGrammar
 import GAWPStyle
+import GAWPData
 
 struct MarginView: View {
     let script: [String]
@@ -103,6 +104,36 @@ struct MarginView: View {
     var onFilter: (String?) -> Void = { _ in }
     /// What the pointer is over, for the one line. Nil on leaving.
     var onPointed: ((label: String, evidence: String)?) -> Void = { _ in }
+
+    // MARK: - the three new panels (Marc, 2026-11-29)
+
+    /// **A CHIP IS A SENTENCE.** Every row in the three panels below writes
+    /// the statement it means through this, which is `submit` — the same
+    /// funnel the command bar uses. §1 allows no state change without a
+    /// script line, and a panel that filtered the figure without writing one
+    /// would be this project's signature defect three panels wide.
+    var onStatement: (String) -> Void = { _ in }
+
+    /// Annotations, as chips with counts. Concept 04 of the five Marc was
+    /// shown on 2026-11-29: *"all chips should be interactive with the
+    /// structure"*.
+    var annotations: [MarginPanels.Chip] = []
+    /// What the ligand is doing, computed from the atoms. See `Interactions`.
+    var interactions: [Interactions.Kind] = []
+    /// What the file contains, folded on load.
+    var modelRows: [ModelDetails.Row] = []
+    /// The one line the model panel is folded TO.
+    var modelSummary: String = ""
+    /// True when the machine has no network, so the database sources say so
+    /// rather than waiting forever. Marc's ruling on question 1: the air-gap
+    /// requirement is dropped and the absence is flagged.
+    var offline: Bool = false
+
+    /// **FOLDED ON LOAD**, which Marc asked for by name. A `@State` rather
+    /// than a script line on purpose: folding a panel changes what the
+    /// reader can see and nothing about the figure, so §1 has no claim on
+    /// it — the same reason the filter chips write no sentence.
+    @State private var modelOpen = false
 
     @ViewBuilder private var lines: some View {
         // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN.**
@@ -250,6 +281,183 @@ struct MarginView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .entryWell(theme)
         }
+    }
+
+
+    // MARK: - the panels
+
+    /// A panel's heading: a word, and what it has to say about itself.
+    ///
+    /// **THE HEADER IS DRAWN BEFORE THE DATA**, which is Marc's answer to
+    /// question 4. A panel that appeared when its content did would make the
+    /// column jump on every load and would leave a reader unable to tell a
+    /// source that found nothing from one that was never asked.
+    @ViewBuilder
+    private func panelHead(_ title: String, _ trailing: String?) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.accent))
+            Spacer(minLength: 0)
+            if let trailing {
+                Text(trailing)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .monospacedDigit()
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+        }
+    }
+
+    /// One chip. Live when it has a sentence, inert when it does not.
+    ///
+    /// **AN INERT CHIP LOOKS INERT.** A pending or absent source has nothing
+    /// to select, and a chip that looked live and did nothing on click is
+    /// the silence R2 forbids — the commonest way a panel lies.
+    @ViewBuilder
+    private func chipView(_ chip: MarginPanels.Chip) -> some View {
+        let live = chip.state.isActionable && chip.statement != nil
+        let label = chip.count.map { "\(chip.label) \($0)" }
+            ?? [chip.label, chip.state.note].compactMap { $0 }
+                .joined(separator: " ")
+        Button {
+            if let s = chip.statement { onStatement(s) }
+        } label: {
+            Text(label)
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .monospacedDigit()
+                .lineLimit(1)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(
+                    Capsule().fill(swiftUIColour(theme.chip)
+                        .opacity(live ? 1 : 0.45)))
+                .overlay(Capsule().strokeBorder(
+                    swiftUIColour(live ? theme.accent : theme.border)
+                        .opacity(live ? 0.55 : 0.4)))
+                .foregroundStyle(swiftUIColour(
+                    live ? theme.text : theme.secondaryText))
+        }
+        .buttonStyle(.plain)
+        .disabled(!live)
+        .help(chip.statement ?? (chip.state.note ?? chip.label))
+    }
+
+    /// **ANNOTATIONS.** Five sources; the structure's own needs no network
+    /// and is complete offline, and the four databases fill in beside it.
+    @ViewBuilder private var annotationsPanel: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            panelHead("annotations",
+                      annotations.isEmpty ? "no structure"
+                        : "\(annotations.filter { $0.state.isActionable }.count)"
+                          + " of \(annotations.count)")
+            if offline {
+                Text(MarginPanels.offlineLine)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.warning))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ScrollView {
+                FlowChips(chips: annotations) { chipView($0) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .entryWell(theme)
+    }
+
+    /// **INTERACTIONS**, computed from the atoms rather than posted to a
+    /// web service — see `Interactions` for why that matters here.
+    @ViewBuilder private var interactionsPanel: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            panelHead("interactions",
+                      interactions.isEmpty ? "no ligand" : nil)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(interactions) { kind in
+                        Button {
+                            guard !kind.residues.isEmpty else { return }
+                            onStatement("select "
+                                + kind.residues.joined(separator: " and "))
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(kind.name)
+                                    .foregroundStyle(swiftUIColour(
+                                        kind.count == nil ? theme.secondaryText
+                                                          : theme.text))
+                                Spacer(minLength: 0)
+                                Text(kind.count.map(String.init) ?? "not computed")
+                                    .monospacedDigit()
+                                    .foregroundStyle(swiftUIColour(
+                                        theme.secondaryText))
+                            }
+                            .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(kind.residues.isEmpty)
+                        // The criteria travel with the count: a contact
+                        // number without its cutoff is not a measurement.
+                        .help(kind.note ?? kind.criteria)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .entryWell(theme)
+    }
+
+    /// **THE MODEL, folded on load**, which is what Marc asked for and the
+    /// reason the summary line has to be worth reading on its own.
+    @ViewBuilder private var modelPanel: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    modelOpen.toggle()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(modelOpen ? "▾" : "▸")
+                        .font(.system(size: 8))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    panelHead("model", modelSummary.isEmpty ? nil
+                                                            : modelSummary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Model details")
+            .accessibilityValue(modelOpen ? "expanded" : "collapsed")
+            if modelOpen {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(modelRows) { row in
+                            Button {
+                                if let s = row.statement { onStatement(s) }
+                            } label: {
+                                HStack(alignment: .firstTextBaseline,
+                                       spacing: 6) {
+                                    Text(row.label)
+                                        .foregroundStyle(swiftUIColour(
+                                            theme.secondaryText))
+                                    Spacer(minLength: 0)
+                                    Text(row.value)
+                                        .multilineTextAlignment(.trailing)
+                                        .foregroundStyle(swiftUIColour(
+                                            theme.text))
+                                }
+                                .font(.system(
+                                    size: CGFloat(TypeScale.size(.caption))))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(row.statement == nil)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .entryWell(theme)
     }
 
     /// **WHAT THE METER SHOULD DRAW, AND THE RECORD THAT IT DID.**
@@ -402,7 +610,12 @@ struct MarginView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // **THE PANELS NEED A GAP BETWEEN THEM.** `Chrome.tight` is the gap
+        // every other pair of glass surfaces in the app uses — the command
+        // capsule and the sequence panel were set to it on 2026-11-29 for
+        // the same reason — so four panels in a column do not read as one
+        // tall panel with lines drawn across it.
+        VStack(alignment: .leading, spacing: Chrome.tight) {
             // **PINNED.** Outside the scroll view, so it stays put. The
             // vertical padding matches `lines`, so pinning it did not move
             // it: it sits exactly where it sat when it scrolled.
@@ -425,7 +638,28 @@ struct MarginView: View {
             // reserved band would be an empty strip in a stored figure.
             .padding(.top, snapshot ? CGFloat(IconMetrics.gridUnit)
                                     : CGFloat(IconMetrics.gridUnit) * 5)
+            // **FOUR PANELS, A QUARTER EACH.** Marc, 2026-11-29, after
+            // seeing the five concepts: *"make them all 25% height"*, and
+            // *"panels will scroll"*.
+            //
+            // Equal quarters by construction: four greedy siblings in a
+            // VStack divide what is left between them, so the script keeps
+            // a quarter rather than whatever the other three leave. Each
+            // scrolls inside its own quarter, which is what makes a
+            // quarter enough.
+            //
+            // **A FOLDED PANEL TAKES ITS HEADER AND NO MORE.** The model
+            // panel loads folded, and a quarter of the column spent on one
+            // summary line would be the opposite of what folding is for;
+            // the space goes to the script until it is opened.
             column
+                .frame(maxHeight: .infinity)
+            if !snapshot {
+                annotationsPanel.frame(maxHeight: .infinity)
+                interactionsPanel.frame(maxHeight: .infinity)
+                modelPanel
+                    .frame(maxHeight: modelOpen ? .infinity : nil)
+            }
         }
         // **ONE LEFT EDGE FOR EVERYTHING IN THE MARGIN.**
         //
@@ -517,6 +751,61 @@ struct MarginView: View {
                 lines
                 Spacer(minLength: 0)
             }
+        }
+    }
+}
+
+
+/// **CHIPS THAT WRAP.** Concept 04 lays the annotation sources out as chips
+/// "to fill the width rather than stack", and SwiftUI has no flow container:
+/// an `HStack` clips and a `VStack` wastes the column. Thirty lines of
+/// `Layout` rather than a dependency.
+private struct FlowChips<Item: Identifiable, Content: View>: View {
+    let chips: [Item]
+    @ViewBuilder let content: (Item) -> Content
+
+    var body: some View {
+        FlowLayout(spacing: 4) {
+            ForEach(chips) { content($0) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct FlowLayout: Layout {
+    var spacing: CGFloat = 4
+
+    func sizeThatFits(proposal: ProposedViewSize,
+                      subviews: Subviews,
+                      cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0, x + s.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            x += s.width + spacing
+            rowHeight = max(rowHeight, s.height)
+        }
+        return CGSize(width: width, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize,
+                       subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for v in subviews {
+            let s = v.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + s.width > bounds.maxX {
+                x = bounds.minX
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
+            x += s.width + spacing
+            rowHeight = max(rowHeight, s.height)
         }
     }
 }

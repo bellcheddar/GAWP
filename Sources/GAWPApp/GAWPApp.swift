@@ -22,6 +22,7 @@
 // model, not the view.
 
 import SwiftUI
+import Network
 import GAWPGrammar
 import GAWPStyle
 import GAWPData
@@ -55,6 +56,31 @@ final class FileRequests: ObservableObject {
     /// and the save panel must not be raised until there is something to put
     /// in the file.
     @Published var exportRequested = false
+
+    /// **IS THERE A NETWORK?** Marc, 2026-11-29: *"remove the air gap
+    /// requirement, network is now required, if the computer is offline this
+    /// will be flagged and things that can be computed locally will be
+    /// provided"*.
+    ///
+    /// So the annotation panel needs to know, and needs to know BEFORE it
+    /// asks: a panel that shows five sources waiting and then five timeouts
+    /// has told the reader nothing for thirty seconds. `NWPathMonitor` is
+    /// the system's own answer and costs nothing to watch.
+    ///
+    /// **OPTIMISTIC UNTIL THE FIRST PATH ARRIVES.** The monitor reports
+    /// asynchronously, and starting at `false` would flash "no network"
+    /// across the panel on every launch of a machine that has one.
+    @Published var networkReachable = true
+
+    private let pathMonitor = NWPathMonitor()
+
+    private init() {
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let up = path.status == .satisfied
+            Task { @MainActor in self?.networkReachable = up }
+        }
+        pathMonitor.start(queue: DispatchQueue(label: "gawp.network.path"))
+    }
 
     /// **THE THREE CHROME TOGGLES**, Fable steps 5 and 6: show or hide the
     /// script (⌥⌘I), show or hide the sequence panel (⌥⌘B), and Focus mode
@@ -4740,7 +4766,53 @@ struct ShellView: View {
             onPointed: { p in
                 pointed = p.map { .init(label: $0.label,
                                         evidence: $0.evidence) }
-            })
+            },
+            // **A CHIP WRITES THE SENTENCE IT MEANS**, through `submit`,
+            // which is the command bar's own funnel. §1 allows no state
+            // change without a script line.
+            onStatement: { submit($0) },
+            annotations: marginAnnotationChips,
+            interactions: marginInteractions,
+            modelRows: structure.map { ModelDetails.all(of: $0) } ?? [],
+            modelSummary: structure.map { ModelDetails.summary(of: $0) } ?? "",
+            offline: !FileRequests.shared.networkReachable)
+    }
+
+    /// **THE ANNOTATION CHIPS.** The structure's own sources are computed
+    /// from the file and are complete offline; the four databases are
+    /// pending until their lookups land, and say so rather than showing an
+    /// empty panel that cannot be told from a structure with no annotations.
+    private var marginAnnotationChips: [MarginPanels.Chip] {
+        guard structure != nil else { return [] }
+        return MarginPanels.structureChips(derivedSites)
+            + MarginPanels.pendingAnnotations()
+    }
+
+    /// **WHAT THE LIGAND IS DOING.** Computed, not fetched: see
+    /// `Interactions` for why posting coordinates to a web service is the
+    /// one thing this panel must not do.
+    ///
+    /// Derived on every draw like the rest of the margin, and cheap enough
+    /// to be — the grids are built over the ligand's own atoms, not the
+    /// structure's.
+    private var marginInteractions: [Interactions.Kind] {
+        guard let s = structure else { return [] }
+        var ligand = Selection(universe: s.atomCount)
+        var environment = Selection(universe: s.atomCount)
+        for i in 0..<s.atomCount {
+            let r = s.residue(ofAtom: i)
+            let polymer = s.entities[r.entityID]?.type == .polymer
+            let water = ["HOH", "DOD", "WAT"]
+                .contains(r.compID.uppercased())
+            // **THE WATERS GO WITH THE ENVIRONMENT**, because a water
+            // bridge is a water between the ligand and the protein and a
+            // water counted as part of the ligand would bridge to itself.
+            if polymer || water { environment.insert(i) }
+            else { ligand.insert(i) }
+        }
+        guard ligand.count > 0 else { return [] }
+        return Interactions.profile(s, subject: ligand,
+                                    environment: environment)
     }
 
     /// Opens the panel on a readable window of this chain.
