@@ -1159,6 +1159,14 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     exit 1
   fi
 
+  # **THE APP'S OWN ⌘E, WHICH NOTHING HAS EVER RUN.** `performExport` ends
+  # in a save panel, so no unattended stage could reach it, and three
+  # defects lived in it at once — including a surface that exported as a
+  # blank page while the app reported the figure written. It needs a drawn
+  # window, which is why it sits among the stages that do.
+  echo "── the app's export ──"
+  ./scripts/export-check.sh || exit 1
+
   echo "── frames (outside the checkout) ──"
   ( cd / && frame_check outside \
       "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \

@@ -3109,13 +3109,19 @@ struct VerbReportingTests {
                     || src.contains("\(applied), "),
                     "\(applied) is applied by the app and not listed as runnable")
         }
-        // It takes the LINES now, so a rebuild can replay it: undo used
-        // to leave annotations and measurements on screen while saying
-        // "Undid". See `rebuildFromScript`.
-        #expect(src.contains("recordAssertions(echo.lines)"),
+        // It takes STATEMENTS, so a rebuild can replay it and a frozen
+        // record survives the trip. Undo used to leave annotations and
+        // measurements on screen while saying "Undid"; and with lines,
+        // `FrozenRecords.isFrozen` was vacuously false, because text
+        // carries no bindings. See `statements(of:)`.
+        #expect(src.contains("recordAssertions(running)"),
                 "the app no longer applies annotate at all")
         #expect(src.contains("recordAssertions(surviving)"),
                 "a rebuild no longer re-derives the annotations, so undo leaves them drawn")
+        #expect(src.contains("map(\\.statement)"),
+                "a rebuild re-derives from rendered lines, which carry no frozen records, so every frozen value is recomputed")
+        #expect(!src.contains("private func recordAssertions(_ lines: [String])"),
+                "the runners take lines again, and a line cannot be frozen")
     }
 
     /// `export` IS NOT UNAPPLIED, IT IS DEFERRED. Its clause chooses the

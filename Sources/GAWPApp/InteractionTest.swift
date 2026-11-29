@@ -1945,3 +1945,31 @@ extension InteractionTest {
                 : faults.joined(separator: "; "))
     }
 }
+
+/// **WHERE `--exportto` SENDS THE APP'S OWN ⌘E**, or nil.
+///
+/// `performExport` ends in an `NSSavePanel`, so no unattended run had ever
+/// executed it — and it is a DIFFERENT code path from `writeScriptFigure`,
+/// which is what `--out` and `gawp-cli` use. Three defects lived in it at
+/// once and all three were found by reading the code rather than by running
+/// it: the surface that exported as an empty picture, the stated ground the
+/// file ignored, and every message it had to give going to a card stack
+/// nothing renders. Fable counted the missing test as a finding of its own,
+/// and it was the right call.
+///
+/// A DESTINATION, NOT A MODE: `--exportto` skips the panel and changes
+/// nothing else about the export. The panel is still what makes any
+/// user-chosen destination writable — a sandboxed app writes only there or
+/// inside its own container, which is where the harness points it.
+///
+/// Here rather than on either caller because the launch hook is on the shell
+/// and the export is on `CanvasWorkspace`, and a second copy of a flag's
+/// spelling is how `--storeshot --script` came to mean nothing.
+enum HarnessExport {
+    static func destination() -> URL? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--exportto"),
+              i + 1 < args.count else { return nil }
+        return URL(fileURLWithPath: args[i + 1])
+    }
+}

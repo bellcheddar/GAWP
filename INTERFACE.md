@@ -61,10 +61,13 @@ data actually is.**
 
 - Full-bleed viewport. No menu bar furniture, no docked panel stack, no object list,
   no modal dialogs.
-- **Tool rail**, in the top toolbar beside the workspace tabs: the seven
-  things reached for constantly. *Was "left, 47px" until 2026-11-24; see
-  the decision log.*
-  (select · lasso · measure — cartoon · sticks · surface — map).
+- ~~**Tool rail**, in the top toolbar beside the workspace tabs: the seven
+  things reached for constantly (select · lasso · measure — cartoon ·
+  sticks · surface — map).~~ *Was "left, 47px" until 2026-11-24, a toolbar
+  until 2026-11-26, and is **out of the window** since: Marc's ruling that
+  GAWP is driven by sentences. The menu bar carries what it held — a
+  Workspace menu on ⌘1–⌘4 and a Tool menu for the three pointer modes. Both
+  views were deleted from the source on 2026-11-29; see the decision log.*
 - **One context-sensitive line**, immediately above the command field: names the
   structure at rest, the selection and its verbs when something is selected, what
   the pointer is over, a measurement's answer, an armed tool's next click, or a
@@ -72,8 +75,10 @@ data actually is.**
   inspector, top right" until 2026-11-25; see the decision log.*
 - Scale bar bottom right. ~~Structure badge top left.~~ *(Removed 2026-11-22.)*
 
-**Risk managed:** discoverability. The rail carries the constant actions and the
-workspace tabs advertise the rest, so **⌘K is never the only route** to a feature.
+**Risk managed:** discoverability. ~~The rail carries the constant actions and
+the workspace tabs advertise the rest,~~ **the menu bar carries both**, so
+**⌘K is never the only route** to a feature. The rule is unchanged and it is
+the rule that matters; only what satisfies it moved.
 
 ---
 
@@ -238,6 +243,8 @@ has to exist from the first statement the app ever executes.
 
 | Date | Decision |
 |------|----------|
+| 2026-11-29 | **The tool rail and the workspace tabs are deleted, not merely unplaced.** `ToolRail` and `WorkspaceTabs` stayed in `GAWPApp.swift`, complete and uninstantiated, for the three days after Marc's 2026-11-26 ruling, with two tests asserting they are NOT placed in the window. Fable's end-to-end review read 85 lines of reachable-by-nothing chrome exactly as this project's named defect class — built and not wired — and filed it as a finding. Code nothing calls is not a feature held in reserve; it is a claim every later reader has to disprove. The ruling stands and the views are gone; `Shell.Tool` and `ToolIcon` stay, because the Tool menu uses the first and the icon set is §2's own. §2's prose is struck through rather than rewritten, so the rule it manages — ⌘K is never the only route — stays readable beside what now satisfies it. |
+| 2026-11-29 | **The app's own ⌘E can be run, and now is.** `performExport` ends in an `NSSavePanel`, so no unattended stage had ever executed it — a function that held three defects at once on 2026-11-29, all three found by READING it rather than by running it. `--exportto <path>` skips the panel and changes nothing else; `scripts/export-check.sh` drives two cases through it and measures the pixels, because the failure it catches is a perfectly valid PNG of nothing. **It needs a drawn window**: the app's export shares the viewport's Metal device and drawable, so a run with no window exports a blank page with a scale bar on it — measured, not assumed — which is why this stage sits with the others that need the screen, and declines rather than fails when the session is locked. |
 | 2026-11-17 | Unified shell; Canvas is the skeleton, not one option among five |
 | 2026-11-17 | Script, Timeline, Sheet are workspaces on ⌘1–⌘4 within the Canvas shell |
 | 2026-11-17 | Workspace tabs are progressive — they appear only when their data exists |

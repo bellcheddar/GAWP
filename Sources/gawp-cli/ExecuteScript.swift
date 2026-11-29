@@ -549,24 +549,14 @@ func executeScript(_ script: Script, to outPath: String,
                 selection: selection, text: name, in: s,
                 structureID: loadedIdentifier ?? "?")
             let note = frozenNote.annotation
-            let residues = note.residues
             let unnumbered = frozenNote.unnumbered
             annotations.append(note)
             // §3's worked form: the statement, then its frozen line indented.
-            let record = residues.isEmpty
-                // LOUD, per R2. An assertion over nothing is the one case
-                // where silence is actively harmful: the user believes they
-                // have recorded something and have not.
-                ? "resolved to NO residues — nothing was recorded"
-                : "v\(note.version) · \(residues.count) residue(s): "
-                  + residues.prefix(5)
-                      .map { "\($0.expectedCompID ?? "")\($0.number)/\($0.chain)" }
-                      .joined(separator: ", ")
-                  + (residues.count > 5 ? " … \(residues.count - 5) more" : "")
-                  + (unnumbered > 0
-                     ? "; \(unnumbered) residue(s) have no author number and "
-                       + "were not recorded"
-                     : "")
+            // **THE RECORD IS BUILT IN `GAWPData`**, shared with the app,
+            // which wrote no annotation record at all while this one was
+            // written here. See `AssertedAnnotation.frozenRecord`.
+            let record = AssertedAnnotation.frozenRecord(
+                of: note, unnumbered: unnumbered)
             var frozen = statement
             // REPLACED, not appended. §6 calls `re-resolve` the way to
             // UPDATE a binding, and appending left the stale 2020 record in

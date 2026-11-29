@@ -272,6 +272,41 @@ public extension AssertedAnnotation {
                                    residues: residues), unnumbered)
     }
 
+    /// **THE `-> …` RECORD AN `annotate` FREEZES INTO THE SCRIPT**, for both
+    /// binaries.
+    ///
+    /// Built inline in `gawp-cli` and nowhere else. So a figure annotated at
+    /// the command line carried `-> v1 · 7 residue(s): LEU44/A, …` and the
+    /// same figure annotated in the app carried nothing at all: no amber row
+    /// on the card, no record in the saved script, and nothing for
+    /// `re-resolve` to replace — §6's claim that a reader can tell what a
+    /// word meant on the day it was drawn, true of one of the two ways to
+    /// draw it.
+    ///
+    /// FIVE RESIDUES AND A COUNT, not the whole list: the record is read in
+    /// a margin column and in a terminal, and a 180-residue interface would
+    /// bury the line that caused it. The count is exact, which is the part a
+    /// reader checks.
+    static func frozenRecord(of note: AssertedAnnotation,
+                             unnumbered: Int) -> String {
+        let residues = note.residues
+        // LOUD, per R2. An assertion over nothing is the one case where
+        // silence is actively harmful: the user believes they have recorded
+        // something and have not.
+        guard !residues.isEmpty else {
+            return "resolved to NO residues — nothing was recorded"
+        }
+        return "v\(note.version) · \(residues.count) residue(s): "
+            + residues.prefix(5)
+                .map { "\($0.expectedCompID ?? "")\($0.number)/\($0.chain)" }
+                .joined(separator: ", ")
+            + (residues.count > 5 ? " … \(residues.count - 5) more" : "")
+            + (unnumbered > 0
+               ? "; \(unnumbered) residue(s) have no author number and "
+                 + "were not recorded"
+               : "")
+    }
+
     /// Which residue indices of `s` this annotation covers, for the ribbon.
     ///
     /// Matched on chain and author number, which is what the annotation

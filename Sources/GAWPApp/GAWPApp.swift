@@ -3069,6 +3069,41 @@ struct ShellView: View {
             }
             runWhenReady(0)
         }
+        // **THE APP'S OWN ⌘E, DRIVEN.** See `exportDestination` and the
+        // panel branch in `performExport`: this is the only way an
+        // unattended run reaches that function at all, and it reached it
+        // for the first time on 2026-11-29.
+        if let destination = HarnessExport.destination() {
+            func exportWhenReady(_ attempt: Int) {
+                // The same rule as `--run`: ask, do not guess a delay.
+                guard structure != nil || attempt > 40 else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        exportWhenReady(attempt + 1)
+                    }
+                    return
+                }
+                requests.exportRequested = true
+                // Long enough for a settled render and a path trace, and
+                // then the file is reported rather than assumed: the whole
+                // point is that a silent failure here used to look like a
+                // success.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6.0) {
+                    let fm = FileManager.default
+                    let size = (try? fm.attributesOfItem(
+                        atPath: destination.path)[.size] as? Int) ?? nil
+                    guard let size, size > 0 else {
+                        FileHandle.standardError.write(Data(
+                            "export    NOT WRITTEN \(destination.path)\n"
+                                .utf8))
+                        exit(1)
+                    }
+                    print("export    wrote \(destination.lastPathComponent)"
+                          + " · \(size) bytes")
+                    exit(0)
+                }
+            }
+            exportWhenReady(0)
+        }
         if CommandLine.arguments.contains("--seqwindow") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
                 guard let r = ribbon else { print("seq       no ribbon"); exit(2) }
@@ -3669,13 +3704,31 @@ struct ShellView: View {
             return st
         }
         guard !lines.isEmpty else {
-            if structure != nil, structure?.atomCount != pristine.atomCount {
+            // **A GUARD THAT COULD NOT FIRE FOR HALF THE MUTATIONS GAWP
+            // MAKES.** It compared ATOM COUNTS, and a substitution of the
+            // same size changes none: `mutate residue 45 of chain A to LEU`
+            // on an ILE is seven heavy atoms either way. So undoing one of
+            // those left the mutated residue in the coordinates with no
+            // line in the script that accounts for it — the exact state
+            // this function exists to prevent, for every mutation that
+            // happens not to change the count. Found in fable's end-to-end
+            // review, 2026-11-29.
+            //
+            // Asked of what was DONE rather than inferred from a number:
+            // `mutationsApplied` is set where the coordinates are actually
+            // replaced, so it cannot be true of a structure that was never
+            // mutated or false of one that was.
+            if mutationsApplied {
+                mutationsApplied = false
                 structure = pristine
                 refresh(pristine)
             }
             return
         }
         var current = pristine
+        // See the guard above and `mutationsApplied`: what was DONE, not a
+        // count that a same-size substitution leaves unchanged.
+        var changed = false
         for st in lines {
             guard let object = st.object,
                   let target = st.modifiers
@@ -3723,6 +3776,7 @@ struct ShellView: View {
                 let (out, reports) = try Mutation.mutateEveryModel(
                     current, residue: r, to: target)
                 current = out
+                changed = true
                 guard let report = reports.first else { continue }
                 if reports.count > 1 {
                     let rotated = reports.filter(\.rotated).count
@@ -3748,9 +3802,19 @@ struct ShellView: View {
                 problem("`\(st.render())` NOT APPLIED — \(error)")
             }
         }
+        // **WHETHER THESE ATOMS ARE THE FILE'S.** See the guard above: the
+        // restore cannot be inferred from a count.
+        mutationsApplied = changed
         structure = current
         refresh(current)
     }
+
+    /// **TRUE WHEN THE COORDINATES ON SCREEN ARE NOT THE FILE'S.**
+    ///
+    /// Set where the atoms are replaced and read by the restore in
+    /// `applyMutations`, which used to compare atom counts and therefore
+    /// missed every same-size substitution.
+    @State private var mutationsApplied = false
 
     /// Everything that has to follow a change of atoms: the ribbon, the
     /// derived annotations and the renderer's own geometry. Shared by the
@@ -3817,7 +3881,13 @@ struct ShellView: View {
         assertions = []
         spinAxis = nil
         alignments = [:]
-        let surviving = script.cards.filter(\.enabled).map(\.line)
+        //
+        // **THE CARDS' STATEMENTS, NOT THEIR LINES.** A card holds the
+        // parsed statement and its frozen record; `\.line` renders it back
+        // to text, and text carries no bindings, so re-deriving from lines
+        // recomputed every frozen measurement and annotation a rebuild
+        // touched. See the note on `recordMeasurements`.
+        let surviving = script.cards.filter(\.enabled).map(\.statement)
         recordMeasurements(surviving)
         recordAssertions(surviving)
         runAlignments(surviving)
@@ -3876,10 +3946,62 @@ struct ShellView: View {
     /// the identical line in `gawp-cli` fetched it from RCSB — the connectors,
     /// the cache, the ledger and the policy have all existed since Phase 1,
     /// reachable from one of the two binaries.
-    private func loadStructure(named accession: String, as given: String? = nil) {
-        if let url = Self.locate(accession) {
-            loadStructure(at: url, failing: accession, as: given)
+    /// **A `load` THAT FAILED TAKES ITS LINE BACK OUT OF THE SCRIPT.**
+    ///
+    /// The card is appended BEFORE the load runs, so the defaults the load
+    /// causes sit behind it rather than in front — see the note at the call
+    /// site, which is a repair of its own. When the load then failed, the
+    /// line stayed: a missing file, an accession no host had, a refused
+    /// fetch or air-gap mode left the script asserting `load 2rh1` with
+    /// nothing loaded. The margin showed it, ⌘S wrote it, and opening that
+    /// file replayed a figure the session never had. §1 makes the script
+    /// the state, so a line that did not happen is not state. Fable's A12.
+    ///
+    /// The REBUILD is the point: a withdrawal that left the journal alone
+    /// would be this project's signature defect — the two script sources,
+    /// repaired one at a time — and the network path withdraws after the
+    /// statement has already reached the journal.
+    private func withdrawLoad(_ accession: String) {
+        let wanted = accession
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+            .lowercased()
+        guard let card = script.cards.last(where: {
+            $0.statement.verb == .load
+                && ($0.statement.object?.text ?? "")
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+                    .lowercased() == wanted
+        }) else { return }
+        do {
+            try script.delete(card.id)
+        } catch {
+            // SAID, NOT SWALLOWED. A delete is refused when a following
+            // line's pronoun depends on this one, and then the script
+            // genuinely cannot lose the line without changing what the
+            // next one means. The reader needs to know which of the two
+            // states they are in.
+            problem("`\(card.line)` did not load, and its line cannot be "
+                    + "removed: \(error)")
             return
+        }
+        rebuildFromScript()
+        note("`\(card.line)` did not load, so its line is not in the script.")
+        writeRecovery()
+    }
+
+    /// **WHETHER A `load` PUT A STRUCTURE IN THE SESSION**, so the caller
+    /// can take the line back out when it did not. See `withdrawLoad`.
+    ///
+    /// `.fetching` is neither: the answer arrives on another turn of the
+    /// loop, and the line stands until it does. Reporting that as failure
+    /// would delete every network load the instant it started.
+    enum LoadOutcome { case loaded, fetching, failed }
+
+    @discardableResult
+    private func loadStructure(named accession: String,
+                               as given: String? = nil) -> LoadOutcome {
+        if let url = Self.locate(accession) {
+            return loadStructure(at: url, failing: accession, as: given)
+                ? .loaded : .failed
         }
         // SHAPE FIRST, BECAUSE IT COSTS NOTHING. A request for `hello` is
         // refused here with a sentence that says why, rather than becoming a
@@ -3887,9 +4009,11 @@ struct ShellView: View {
         switch Accession.classify(accession) {
         case .failure(let why):
             problem("\(accession): \(why)")
+            return .failed
         case .success(let a):
             note("\(a.normalised) is not on this Mac; fetching it.")
             Task { await fetchStructure(a, named: given) }
+            return .fetching
         }
     }
 
@@ -3947,6 +4071,11 @@ struct ShellView: View {
                 problem("\(manifest.name) could not supply "
                      + "\(accession.normalised): \(error)")
             }
+            // **AND THE LINE GOES.** By the time a fetch fails the statement
+            // has reached both script sources and the run that made it has
+            // finished, so this is the one path that withdraws after the
+            // fact. See `withdrawLoad`.
+            withdrawLoad(accession.normalised)
         }
     }
 
@@ -3971,8 +4100,9 @@ struct ShellView: View {
     /// user-chosen file only inside that scope, and the entitlement alone is
     /// not enough: without it this reads nothing and reports a corrupt file,
     /// which is the wrong diagnosis for a permissions problem.
+    @discardableResult
     private func loadStructure(at url: URL, failing name: String? = nil,
-                               as given: String? = nil) {
+                               as given: String? = nil) -> Bool {
         let label = name ?? url.lastPathComponent
         // **`load "x.dcd"` AND OPENING x.dcd MUST MEAN THE SAME THING.**
         //
@@ -3984,7 +4114,7 @@ struct ShellView: View {
         // already hit tonight, in the same pair of routes.
         if DCDReader.canRead(url) {
             openTrajectory(at: url)
-            return
+            return true
         }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -4017,7 +4147,7 @@ struct ShellView: View {
                 problem("\(label) could not be read. GAWP reads \(readable), "
                      + "and maps as .ccp4, .mrc and .mtz.")
             }
-            return
+            return false
         }
         // THE NAME THE USER GAVE IT, when they gave one. `load mutant.cif
         // as the mutant` means every later line says `the mutant`, and
@@ -4025,6 +4155,7 @@ struct ShellView: View {
         // something the session had never heard of.
         adopt(structure, named: given ?? url.deletingPathExtension()
                                             .lastPathComponent.uppercased())
+        return true
     }
 
     /// Everything that has to happen once a structure exists, from wherever
@@ -5602,6 +5733,34 @@ struct ShellView: View {
              + "to keep it somewhere you can find.")
     }
 
+    /// **THE STATEMENTS A RUN IS ABOUT, CARRYING WHAT THE SCRIPT FROZE.**
+    ///
+    /// An `Echo` holds canonical LINES, and a line is text: `Canon.parse`
+    /// hands it back with `bindings` empty whatever the file said. So the
+    /// four side-effect runners asked `FrozenRecords.isFrozen` of a
+    /// statement that could not have a record, the answer was always false,
+    /// and the app recomputed every frozen measurement and annotation on
+    /// open — the defect `FrozenRecords.swift` was written to prevent, and
+    /// an invisible one, because the margin showed the record from the file
+    /// while the figure used a number computed today.
+    ///
+    /// The record comes from `replayBindings`, the same map
+    /// `frozenResolution` reads, so the runners and the freezer cannot
+    /// disagree about what a line brought with it.
+    ///
+    /// **A STATEMENT TYPED NOW HAS NO RECORD AND MUST NOT BE GIVEN ONE**:
+    /// it is being frozen, not replayed, and treating it as frozen would
+    /// stop the app computing anything at all.
+    private func statements(of echo: CommandLayer.Echo) -> [Statement] {
+        echo.lines.compactMap { line in
+            guard var st = try? Canon.parse(line) else { return nil }
+            if let carried = replayBindings[st.render()] {
+                st.bindings = [carried]
+            }
+            return st
+        }
+    }
+
     /// **WHAT A VAGUE TERM MEANT IN THIS STRUCTURE** (§6), or nil.
     ///
     /// `gawp-cli run --out` was the only production caller of
@@ -5614,6 +5773,79 @@ struct ShellView: View {
     /// Both terms through one function, so a third cannot be added to the
     /// CLI alone: `SelectionEngine`'s two freezers are the readers, and
     /// this is the one place the app asks them.
+    /// **`re-resolve` REPLACES A FROZEN RECORD (§6), and this said so and
+    /// did nothing.**
+    ///
+    /// It printed "its frozen value is replaced" and left the record on the
+    /// card, the stale number in the margin and the old residues in the
+    /// figure. The one verb whose whole job is to correct an out-of-date
+    /// answer was itself giving a plausible wrong one, which is R2 at its
+    /// sharpest. Found in fable's end-to-end review, 2026-11-29.
+    ///
+    /// Three places hold a record and all three are released: the pre-pass
+    /// set that decides what counts as frozen, the map of records the FILE
+    /// brought, and the cards ⌘S writes. Releasing two of the three would
+    /// be this project's signature defect in a new place.
+    private func reResolve(_ st: Statement) {
+        let subject = st.object?.text ?? ""
+        let key = subject.lowercased()
+        guard !key.isEmpty else { return }
+        // From here on nothing about this subject is frozen, so every
+        // rebuild recomputes it.
+        reResolved.insert(key)
+        // And the record the file brought goes with it, or
+        // `frozenResolution` hands the stale one straight back to the next
+        // card.
+        for line in replayBindings.keys {
+            if let s = try? Canon.parse(line),
+               FrozenRecords.subject(of: s) == key {
+                replayBindings.removeValue(forKey: line)
+            }
+        }
+        let touched = script.release(subject: key)
+        guard !touched.isEmpty else {
+            // NAMED, not a shrug. The CLI's lesson about `unalign`: the
+            // message says what was looked for rather than announcing a
+            // state of the session.
+            note("Nothing in this script holds a frozen record for "
+                 + "\(subject), so there is nothing to re-resolve.")
+            return
+        }
+        // WHERE THE NEW ANSWER COMES FROM. A rebuild re-derives everything
+        // the script produces, and `recordAssertions` fills
+        // `annotationRecords` as it goes — so the figure and the record are
+        // the same resolution rather than two.
+        rebuildFromScript()
+        var replaced = 0
+        for id in touched {
+            guard let card = script.cards.first(where: { $0.id == id }),
+                  let fresh = annotationRecords[card.line] else { continue }
+            try? script.freeze(id, to: [fresh])
+            replaced += 1
+        }
+        var said = "Re-resolved \(subject) against the structure as it is "
+                 + "now: \(replaced) of \(touched.count) record(s) replaced"
+        // **A RELEASED RECORD IS SAID OUT LOUD.** A measurement's record is
+        // frozen by the command layer and not by this pass, so its card
+        // comes back stating nothing until the line runs again — which is
+        // honest, and silence about it would not be.
+        if replaced < touched.count {
+            said += ", the rest released rather than guessed at"
+        }
+        note(said + ".")
+        // The crash copy holds the script, and the script just changed.
+        writeRecovery()
+    }
+
+    /// **WHAT AN `annotate` IN THIS RUN RESOLVED TO**, keyed by its line.
+    ///
+    /// `recordAssertions` runs before `CommandLayer.run` builds the card, so
+    /// the record exists before there is anywhere to put it. Carried in a
+    /// slot rather than computed again by `frozenResolution`, for the reason
+    /// written there: two calls to a freezer are two answers that can
+    /// differ. Cleared by the next run.
+    @State private var annotationRecords: [String: FreezeBinding] = [:]
+
     private func frozenResolution(of statement: Statement) -> FreezeBinding? {
         // **A RECORD THE SCRIPT BROUGHT WINS OVER A FRESH ONE.** §6: "replay
         // uses the frozen binding". Checked before the text guard below,
@@ -5621,6 +5853,12 @@ struct ShellView: View {
         // freeze at all today.
         if let carried = replayBindings[statement.render()] {
             return carried
+        }
+        // **AN `annotate` FROZEN A MOMENT AGO BY `recordAssertions`**, which
+        // resolved the selection and therefore knows the answer. See
+        // `annotationRecords`.
+        if let fresh = annotationRecords[statement.render()] {
+            return fresh
         }
         // **THE WORD IS CHECKED BEFORE THE ENGINE IS BUILT.** Constructing
         // a `SelectionEngine` builds a neighbour grid over every atom, and
@@ -5669,16 +5907,21 @@ struct ShellView: View {
     /// means, and the figure and the table would then print different numbers
     /// for the same script line — the exact drift the app's engine records
     /// having already suffered once with `SceneRenderer`.
-    /// **TAKES LINES, NOT AN ECHO**, so a REBUILD can replay it.
-    /// `rebuildFromScript` has to re-derive what these produce — see the
-    /// note there — and an `Echo` is a thing the command layer makes from
-    /// an utterance, which a rebuild does not have.
-    private func recordMeasurements(_ lines: [String]) {
+    /// **TAKES STATEMENTS, NOT LINES AND NOT AN ECHO.**
+    ///
+    /// A rebuild has to re-derive what these produce — see the note in
+    /// `rebuildFromScript` — and an `Echo` is a thing the command layer
+    /// makes from an utterance, which a rebuild does not have. So the first
+    /// version took `[String]`, and **a line is text, and text carries no
+    /// bindings**: every statement these runners saw arrived from
+    /// `Canon.parse` with `bindings` empty, which made
+    /// `FrozenRecords.isFrozen` vacuously false and every frozen
+    /// measurement and annotation recomputed on open — the exact defect
+    /// `FrozenRecords.swift` was written to prevent. A statement carries
+    /// its own record, and a card already holds one.
+    private func recordMeasurements(_ statements: [Statement]) {
         guard let s = structure else { return }
-        for line in lines {
-            guard let st = try? Canon.parse(line), st.verb == .measure else {
-                continue
-            }
+        for st in statements where st.verb == .measure {
             // The same rule as an annotation: a measurement's frozen number
             // is a dated claim, and numbers are what people copy.
             if FrozenRecords.isFrozen(st, reResolved: reResolved) {
@@ -5832,13 +6075,20 @@ struct ShellView: View {
     /// bitwise identical" is true by construction instead of by careful
     /// arithmetic. Task 1.11's acceptance, honoured here by storing the
     /// alignment beside the set rather than rewriting the structure.
-    /// **TAKES LINES, NOT AN ECHO**, so a REBUILD can replay it.
-    /// `rebuildFromScript` has to re-derive what these produce — see the
-    /// note there — and an `Echo` is a thing the command layer makes from
-    /// an utterance, which a rebuild does not have.
-    private func runAlignments(_ lines: [String]) {
-        for line in lines {
-            guard let st = try? Canon.parse(line) else { continue }
+    /// **TAKES STATEMENTS, NOT LINES AND NOT AN ECHO.**
+    ///
+    /// A rebuild has to re-derive what these produce — see the note in
+    /// `rebuildFromScript` — and an `Echo` is a thing the command layer
+    /// makes from an utterance, which a rebuild does not have. So the first
+    /// version took `[String]`, and **a line is text, and text carries no
+    /// bindings**: every statement these runners saw arrived from
+    /// `Canon.parse` with `bindings` empty, which made
+    /// `FrozenRecords.isFrozen` vacuously false and every frozen
+    /// measurement and annotation recomputed on open — the exact defect
+    /// `FrozenRecords.swift` was written to prevent. A statement carries
+    /// its own record, and a card already holds one.
+    private func runAlignments(_ statements: [Statement]) {
+        for st in statements {
             switch st.verb {
             case .align:
                 guard let object = st.object,
@@ -5888,9 +6138,7 @@ struct ShellView: View {
                      + "so this is exact.")
                 rebuildFromScript()
             case .reResolve:
-                let subject = (st.object?.text ?? "")
-                note("Re-resolving \(subject) against the structure as it is "
-                     + "now; its frozen value is replaced.")
+                reResolve(st)
             case .compare:
                 runComparison(st)
             default:
@@ -5962,15 +6210,20 @@ struct ShellView: View {
     /// `spin nothing` is the stop form because `select nothing` already is:
     /// a second spelling for "stop" would be a word the grammar does not
     /// have, and §4 is a closed verb list.
-    /// **TAKES LINES, NOT AN ECHO**, so a REBUILD can replay it.
-    /// `rebuildFromScript` has to re-derive what these produce — see the
-    /// note there — and an `Echo` is a thing the command layer makes from
-    /// an utterance, which a rebuild does not have.
-    private func applySpin(_ lines: [String]) {
-        for line in lines {
-            guard let st = try? Canon.parse(line), st.verb == .spin else {
-                continue
-            }
+    /// **TAKES STATEMENTS, NOT LINES AND NOT AN ECHO.**
+    ///
+    /// A rebuild has to re-derive what these produce — see the note in
+    /// `rebuildFromScript` — and an `Echo` is a thing the command layer
+    /// makes from an utterance, which a rebuild does not have. So the first
+    /// version took `[String]`, and **a line is text, and text carries no
+    /// bindings**: every statement these runners saw arrived from
+    /// `Canon.parse` with `bindings` empty, which made
+    /// `FrozenRecords.isFrozen` vacuously false and every frozen
+    /// measurement and annotation recomputed on open — the exact defect
+    /// `FrozenRecords.swift` was written to prevent. A statement carries
+    /// its own record, and a card already holds one.
+    private func applySpin(_ statements: [Statement]) {
+        for st in statements where st.verb == .spin {
             if let axis = Spin.axis(of: st) {
                 spinAxis = axis
                 note("Spinning about \(Spin.name(of: axis)). "
@@ -5982,26 +6235,34 @@ struct ShellView: View {
         }
     }
 
-    /// **TAKES LINES, NOT AN ECHO**, so a REBUILD can replay it.
-    /// `rebuildFromScript` has to re-derive what these produce — see the
-    /// note there — and an `Echo` is a thing the command layer makes from
-    /// an utterance, which a rebuild does not have.
-    private func recordAssertions(_ lines: [String]) {
+    /// **TAKES STATEMENTS, NOT LINES AND NOT AN ECHO.**
+    ///
+    /// A rebuild has to re-derive what these produce — see the note in
+    /// `rebuildFromScript` — and an `Echo` is a thing the command layer
+    /// makes from an utterance, which a rebuild does not have. So the first
+    /// version took `[String]`, and **a line is text, and text carries no
+    /// bindings**: every statement these runners saw arrived from
+    /// `Canon.parse` with `bindings` empty, which made
+    /// `FrozenRecords.isFrozen` vacuously false and every frozen
+    /// measurement and annotation recomputed on open — the exact defect
+    /// `FrozenRecords.swift` was written to prevent. A statement carries
+    /// its own record, and a card already holds one.
+    private func recordAssertions(_ statements: [Statement]) {
+        // The records belong to THIS run. See `annotationRecords`.
+        annotationRecords = [:]
         // **THE SILENT GUARD.** `annotate` with no structure loaded recorded
         // nothing and said nothing, so a script whose `load` had not yet
         // produced a structure lost every annotation in it without a word.
         // R2: a missing feature must be loud.
         guard let s = structure else {
-            let asked = lines.filter {
-                (try? Canon.parse($0))?.verb == .annotate
-            }
-            for line in asked {
-                problem("`\(line)` could not be recorded: no structure is loaded")
+            for st in statements where st.verb == .annotate {
+                problem("`\(st.render())` could not be recorded: "
+                        + "no structure is loaded")
             }
             return
         }
-        for line in lines {
-            guard let st = try? Canon.parse(line), st.verb == .annotate,
+        for st in statements {
+            guard st.verb == .annotate,
                   let object = st.object,
                   let name = st.modifiers
                       .first(where: { $0.kind == .asName })?.operands.first
@@ -6032,6 +6293,21 @@ struct ShellView: View {
                 continue
             }
             assertions.append(frozen.annotation)
+            // **AND THE RECORD GOES INTO THE SCRIPT.** `gawp-cli` has
+            // frozen every annotation into a `-> v1 · 7 residue(s): …`
+            // line since Phase 3; the app wrote none, so the amber row §3
+            // specifies never appeared for an `annotate`, a saved script
+            // stated no record, and `re-resolve` had nothing to replace.
+            //
+            // KEPT HERE AND READ BY `frozenResolution`, rather than frozen
+            // a second time when the card is made: two calls to the
+            // freezer are two answers that can differ, which is the
+            // divergence this file keeps being repaired for.
+            annotationRecords[st.render()] = FreezeBinding(
+                subject: nil,
+                resolution: AssertedAnnotation.frozenRecord(
+                    of: frozen.annotation, unnumbered: frozen.unnumbered),
+                stamp: AssertedAnnotation.stampToday())
             var said = "\(name): \(frozen.annotation.residues.count) residue(s)"
             if frozen.unnumbered > 0 {
                 said += ", \(frozen.unnumbered) with no author number and "
@@ -6575,17 +6851,30 @@ struct ShellView: View {
             // See `pendingOpeningLook`: the defaults this load causes are
             // held until the `load` itself has reached the journal.
             deferringOpeningLook = true
-            loadStructure(named: target, as: given)
+            let outcome = loadStructure(named: target, as: given)
             deferringOpeningLook = false
+            // **AND IF IT DID NOT LOAD, THE LINE GOES AND THE RUN STOPS** —
+            // here, before `CommandLayer.run` puts the same statement into
+            // the journal as well. See `withdrawLoad`. Fable's A12.
+            if outcome == .failed {
+                withdrawLoad(target)
+                loadedInThisRun.removeAll()
+                utterance = ""
+                pending = nil
+                return
+            }
         }
 
         applyStyleSheets(echo)
-        runAlignments(echo.lines)
+        // **WITH WHAT THE SCRIPT FROZE ATTACHED**, which is why these four
+        // take statements. See `statements(of:)`.
+        let running = statements(of: echo)
+        runAlignments(running)
         runComputations(echo)
-        applySpin(echo.lines)
+        applySpin(running)
         reportUnrunVerbs(echo)
-        recordMeasurements(echo.lines)
-        recordAssertions(echo.lines)
+        recordMeasurements(running)
+        recordAssertions(running)
         // **A `with …` GAWP NEITHER DRAWS NOR COMPUTES IS REFUSED, not
         // applied.** Dropping the clause does not style a subset and fail
         // quietly: it styles EVERYTHING. `show residues with clashes as
@@ -6838,90 +7127,26 @@ struct ShellView: View {
 
 // MARK: - Chrome
 
-/// §2: "the tool rail is exactly the eight constant actions, at 47px" — read
-/// from `Shell`, not restated here.
-struct ToolRail: View {
-    let theme: Theme
-    /// The mode tool currently in force, so the rail shows which one it is.
-    let active: Shell.Tool
-    let use: (Shell.Tool) -> Void
-
-    var body: some View {
-        // **HORIZONTAL SINCE THE RAIL BECAME A TOOLBAR.** It was a 60 pt
-        // column down the left of the window; the tools and the workspace
-        // tabs answer the same question, so they share one row and the
-        // viewport gets the column back.
-        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-            // Grouped exactly as `Shell.Tool.group` says, with separators
-            // between groups — the grouping is the model's, not the view's.
-            ForEach(0...2, id: \.self) { group in
-                ForEach(Shell.Tool.allCases.filter { $0.group == group },
-                        id: \.self) { tool in
-                    // **THE RAIL DID NOTHING.** Seven icons with tooltips and
-                    // no actions, under a §2 sentence promising that "⌘K is
-                    // never the only route to a feature" — so ⌘K was the only
-                    // route and the risk that sentence manages was unmanaged.
-                    // A tester clicking `cartoon` got silence.
-                    Button { use(tool) } label: {
-                        ToolIcon(tool: tool,
-                                 colour: swiftUIColour(
-                                    tool.isMode && tool == active
-                                        ? theme.text : theme.secondaryText))
-                            .frame(width: CGFloat(IconMetrics.size) + 8,
-                                   height: CGFloat(IconMetrics.size) + 8)
-                            .background(
-                                RoundedRectangle(
-                                    cornerRadius: CGFloat(IconMetrics.gridUnit / 2))
-                                    .fill(tool.isMode && tool == active
-                                          ? swiftUIColour(theme.border)
-                                          : .clear))
-                    }
-                    .buttonStyle(.plain)
-                    .help(tool.rawValue)
-                }
-                // The separator turned with the rail: a 1 pt rule the
-                // height of an icon, not the width of one.
-                if group < 2 {
-                    Rectangle()
-                        .fill(swiftUIColour(theme.border))
-                        .frame(width: 1, height: CGFloat(IconMetrics.size))
-                }
-            }
-        }
-        .padding(.vertical, CGFloat(IconMetrics.gridUnit) / 2)
-    }
-}
-
-/// Tabs appear only when the session has data for them (§3's risk: "nobody who
-/// just wants to spin a structure ever sees a code panel"). Absent, never
-/// disabled — a greyed tab is still a tab, and still the Python tell.
-struct WorkspaceTabs: View {
-    let available: [Workspace]
-    @Binding var selection: Workspace
-    let theme: Theme
-
-    var body: some View {
-        HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-            ForEach(available, id: \.self) { w in
-                Button(w.title) { selection = w }
-                    .buttonStyle(.plain)
-                    .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                                  weight: selection == w ? .semibold : .regular))
-                    .foregroundStyle(swiftUIColour(
-                        selection == w ? theme.text : theme.secondaryText))
-                    .keyboardShortcut(KeyEquivalent(
-                        Character("\(w.shortcutIndex)")), modifiers: .command)
-            }
-            // **NO TRAILING SPACER SINCE THE TABS JOINED THE TOOLBAR.**
-            // It used to own a full-width row, so a spacer held the tabs
-            // left. In a shared row it pushed everything after it — the
-            // tools — to the far right of the window, which is where they
-            // appeared in the first render after the merge. The toolbar
-            // owns the spacing now.
-        }
-        .padding(.vertical, CGFloat(IconMetrics.gridUnit))
-    }
-}
+// **THE TOOL RAIL AND THE WORKSPACE TABS ARE NOT HERE, and that is the
+// ruling rather than an omission.**
+//
+// Marc, 2026-11-26: *"Remove the top menu and icons; let's do this to double
+// down on making GAWP fully language-driven."* Four of the seven icons were
+// sentences already and are in the Show menu; the three pointer MODES, which
+// the language genuinely cannot say, have a Tool menu, and the workspaces a
+// Workspace menu on ⌘1–⌘4. §2's rule that "⌘K is never the only route to a
+// feature" survives the removal because the MENU BAR is that other route.
+// The decision log's 2026-11-26 row is the full argument.
+//
+// **THE TWO VIEWS THEMSELVES ARE DELETED**, 2026-11-29, rather than kept
+// where nothing can reach them. They sat here complete and uninstantiated
+// for three days, with two tests asserting they are not placed in the
+// window — which is to say the file contained 85 lines of chrome that could
+// only be read as built-and-not-wired, this project's named defect class.
+// Fable's end-to-end review read them exactly that way and filed them as a
+// finding. Code nothing calls is not a feature in reserve; it is a claim the
+// reader has to disprove. `Shell.Tool` and `ToolIcon` stay: the Tool menu
+// uses the first and the icon set is §2's own.
 
 /// **THE COMPLETION LIST, out of the corner and into the tray.**
 ///
@@ -7333,7 +7558,10 @@ struct CanvasWorkspace: View {
     /// A format the app cannot write, said on the app's own surface rather
     /// than in a modal. See the ⌘E handler for why this is not an `NSAlert`.
     var onExportRefused: (String) -> Void = { _ in }
-    @State private var engine: Engine? = Engine()
+    /// **NOT `= Engine()`.** See `Engine.shared()`: a default expression is
+    /// re-evaluated on every initialisation of the view struct, and this one
+    /// compiles Metal pipelines.
+    @State private var engine: Engine? = Engine.shared()
     /// Drag and magnify report CUMULATIVE values, so each change has to be
     /// differenced against the last or the camera accelerates away.
     /// Submits a statement to the command layer, so a click in the viewport
@@ -7566,6 +7794,37 @@ struct CanvasWorkspace: View {
         /// both live there — and the unsafety is the compiler's inability to
         /// prove that, not a race anyone has seen.
         nonisolated(unsafe) static weak var current: Engine?
+
+        /// **ONE ENGINE PER PROCESS, BUILT ONCE.**
+        ///
+        /// `@State private var engine: Engine? = Engine()` re-evaluates its
+        /// default EVERY time SwiftUI initialises the view struct — which is
+        /// every time an ancestor's body runs, so several times per
+        /// statement, per hover and per resize. `@State` keeps the first
+        /// value and throws the rest away, and `Engine.init` is not cheap:
+        /// it builds an `ImpostorRenderer`, a `MetalLayerHost` with its
+        /// device and three command queues, an `AccumulationPass` and a
+        /// `SurfaceRaymarch`, each compiling its own Metal pipelines. The
+        /// app was building and discarding a complete renderer to answer a
+        /// keystroke. Found in fable's end-to-end review, 2026-11-29.
+        ///
+        /// STRONG, unlike `current`: this one is the owner. Bounded by the
+        /// same single-window assumption stated above, and it fails the same
+        /// way on the day there are two.
+        nonisolated(unsafe) private static var made: Engine?
+
+        /// The engine, built on the first ask and handed back after that.
+        /// `nil` means Metal is unavailable, which stays `nil` rather than
+        /// being retried per frame.
+        nonisolated(unsafe) private static var tried = false
+        static func shared() -> Engine? {
+            if !tried {
+                tried = true
+                made = Engine()
+            }
+            return made
+        }
+
         let host: MetalLayerHost
         let renderer: ImpostorRenderer
         var geometry: GPUGeometry
@@ -9164,22 +9423,46 @@ struct CanvasWorkspace: View {
                     transparentLayers = composed.layers
                 }
             }
-            let panel = NSSavePanel()
-            panel.allowedContentTypes = container.map {
-                $0 == .png ? [UTType.png] : [UTType.tiff]
-            } ?? [UTType.pdf]
-            panel.nameFieldStringValue =
-                (structure?.id ?? "figure") + "."
-                + (container?.rawValue ?? "pdf")
-            panel.message = "Export at \(width) px, "
-                + "\(asked.preset.minimumDPI) dpi — "
-                + asked.preset.rawValue
-            guard panel.runModal() == .OK, let url = panel.url else {
-                return
+            // **A DESTINATION THE HARNESS CAN GIVE, so this function can
+            // be RUN.**
+            //
+            // Everything above is the app's own ⌘E — a different code path
+            // from `writeScriptFigure`, which is what `--out` and
+            // `gawp-cli` use — and it ends in a modal save panel, so no
+            // unattended run has ever reached it. That is why three defects
+            // lived here at once until they were read rather than measured:
+            // the surface that exported as an empty picture, the stated
+            // ground the file ignored, and every failure message going to a
+            // card stack nothing renders. Fable counted the absence of a
+            // test as its own finding, and it was the right call.
+            //
+            // `--exportto <path>` skips the panel and nothing else. A
+            // sandboxed app can write where the user picked or inside its
+            // own container, so the harness passes a container path; the
+            // panel is still what makes any other destination writable,
+            // which is why this is a destination and not a mode.
+            let url: URL
+            if let given = HarnessExport.destination() {
+                url = given
+            } else {
+                let panel = NSSavePanel()
+                panel.allowedContentTypes = container.map {
+                    $0 == .png ? [UTType.png] : [UTType.tiff]
+                } ?? [UTType.pdf]
+                panel.nameFieldStringValue =
+                    (structure?.id ?? "figure") + "."
+                    + (container?.rawValue ?? "pdf")
+                panel.message = "Export at \(width) px, "
+                    + "\(asked.preset.minimumDPI) dpi — "
+                    + asked.preset.rawValue
+                guard panel.runModal() == .OK, let picked = panel.url else {
+                    return
+                }
+                // The SAVE PANEL is what makes the destination writable: a
+                // sandboxed app has no path of its own, and the entitlement
+                // covers only what the user picked here.
+                url = picked
             }
-            // The SAVE PANEL is what makes the destination writable: a
-            // sandboxed app has no path of its own, and the entitlement
-            // covers only what the user picked here.
             // PLACED ONCE, for whichever path runs: the same projection
             // the viewport overlay uses, so the file and the screen agree
             // about where a measurement is.

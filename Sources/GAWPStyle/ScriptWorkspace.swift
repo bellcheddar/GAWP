@@ -164,6 +164,47 @@ public struct ScriptWorkspace: Sendable {
         cards[i].statement = parsed
     }
 
+    /// **RELEASES THE FROZEN RECORDS FOR ONE SUBJECT, which is what §6's
+    /// `re-resolve` is for**, returning the cards it touched.
+    ///
+    /// The record goes before the new one is computed, deliberately. A card
+    /// that states nothing is honest; a card still stating a 2020 residue
+    /// list beside a figure drawn from today's is the wrong answer this
+    /// whole mechanism exists to prevent, and it is the state the app was
+    /// left in — `re-resolve` said "its frozen value is replaced" and
+    /// replaced nothing. Re-freezing with today's answer is the caller's
+    /// job, because only the caller has the structure.
+    ///
+    /// Matched on `FrozenRecords.subject`, the same key the pre-pass
+    /// collects, so a verb cannot be re-resolved under one spelling and
+    /// frozen under another.
+    @discardableResult
+    public mutating func release(subject: String) -> [Int] {
+        let key = subject.lowercased()
+        var touched: [Int] = []
+        for i in cards.indices where !cards[i].statement.bindings.isEmpty {
+            guard FrozenRecords.subject(of: cards[i].statement) == key
+            else { continue }
+            cards[i].statement.bindings = []
+            touched.append(cards[i].id)
+        }
+        return touched
+    }
+
+    /// Puts a freshly computed record on a card, replacing any it holds.
+    ///
+    /// REPLACED, NOT APPENDED, for the reason `gawp-cli` records at its own
+    /// freezing site: appending left the stale record in the script beside
+    /// the new one, which is two answers to the same question and worse
+    /// than either.
+    public mutating func freeze(_ id: Int,
+                                to bindings: [FreezeBinding]) throws {
+        guard let i = cards.firstIndex(where: { $0.id == id }) else {
+            throw ReorderError.noSuchCard(id)
+        }
+        cards[i].statement.bindings = bindings
+    }
+
     public mutating func setEnabled(_ id: Int, _ on: Bool) throws {
         guard let i = cards.firstIndex(where: { $0.id == id }) else {
             throw ReorderError.noSuchCard(id)
