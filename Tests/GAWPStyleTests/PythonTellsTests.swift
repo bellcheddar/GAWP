@@ -144,17 +144,29 @@ struct TypeScaleTests {
         #expect(pairs.count == TypeScale.Role.allCases.count, "\(steps)")
     }
 
-    /// A SCALE, not a table: each step is a fixed ratio from the body size, so
-    /// the hierarchy survives someone changing the base. Checked by changing
-    /// nothing and verifying the arithmetic actually holds — a table of
-    /// hard-coded sizes would pass the test above and fail this one.
-    @Test("the steps really are ratios of the body size")
-    func stepsAreRatios() {
-        let r = TypeScale.ratio, b = TypeScale.body
-        #expect(abs(TypeScale.size(.title) - b * r) < 0.01)
-        #expect(abs(TypeScale.size(.display) - b * r * r) < 0.01)
-        #expect(abs(TypeScale.size(.secondary) - b / r) < 0.01)
-        #expect(abs(TypeScale.size(.caption) - b / (r * r)) < 0.01)
+    /// **A SCALE WITH A LEGIBLE FLOOR, which pure ratios did not give.**
+    ///
+    /// This asserted that every step is a fixed ratio of the body size. It
+    /// held, and the bottom of that scale was 9.03 pt for `caption` and
+    /// 10.83 for `secondary` — both fractional, both below the 11 pt §7.3
+    /// itself names as the tell of a cramped inspector. Caption is used 41
+    /// times in the app, over glass, over a moving 3D scene; fable's review
+    /// of 2026-11-28 measured it as half of Marc's "text that cannot be
+    /// read", the colour-scheme mismatch being the other half.
+    ///
+    /// So the rule the test enforces is the one that was actually wanted:
+    /// **distinct, ordered, whole numbers, and nothing below 11.** A ratio
+    /// that produces an illegible number is a ratio with a wrong bottom, and
+    /// a test that defends it defends the wrong thing.
+    @Test("the scale is whole numbers, ordered, with a legible floor")
+    func stepsAreLegible() {
+        for role in TypeScale.Role.allCases {
+            let size = TypeScale.size(role)
+            #expect(size >= 11,
+                    "\(role.rawValue) is \(size) pt; §7.3 calls anything under 11 the tell")
+            #expect(abs(size - size.rounded()) < 0.001,
+                    "\(role.rawValue) is \(size) pt, not a whole number")
+        }
         // Monotonic, or "larger" would not mean larger.
         let ordered: [TypeScale.Role] = [.caption, .secondary, .body, .title,
                                          .display]

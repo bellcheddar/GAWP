@@ -193,15 +193,28 @@ public enum TypeScale {
         case caption, secondary, body, emphasis, title, display
     }
 
-    /// Steps from the body size, so changing `body` moves the whole scale.
+    /// **INTEGERS, AND NOTHING UNDER 11 ON GLASS.**
+    ///
+    /// The pure 1.2 ratio gave `caption` 9.03 pt and `secondary` 10.83 —
+    /// both fractional, and both below the 11 pt §7.3 names as the tell of
+    /// a cramped inspector. Caption is used 41 times across the app,
+    /// including every line number, every "in force" row and every chip, and
+    /// four places derived a 7 pt from it. Over a moving 3D scene that is
+    /// the size half of Marc's "text that cannot be read"; the colour-scheme
+    /// mismatch was the other half.
+    ///
+    /// Fable's review of 2026-11-28 set these numbers. The ratio stays for
+    /// the upper steps, where it reads correctly; the lower two are stated
+    /// outright rather than derived, because a scale that derives an
+    /// illegible number is a scale with a wrong bottom.
     public static func size(_ role: Role) -> Float {
         switch role {
-        case .caption:   body / (ratio * ratio)     // ~9
-        case .secondary: body / ratio               // ~11
+        case .caption:   11
+        case .secondary: 12
         case .body:      body                       // 13
         case .emphasis:  body                       // same size, more weight
-        case .title:     body * ratio               // ~16
-        case .display:   body * ratio * ratio       // ~19
+        case .title:     16
+        case .display:   19
         }
     }
 
@@ -211,7 +224,11 @@ public enum TypeScale {
     /// is what a dense inspector needs.
     public static func weight(_ role: Role) -> Int {
         switch role {
-        case .caption, .secondary: 400
+        // Caption carries labels and numbers over glass, where 400 at 11 pt
+        // reads thin. Medium costs no space and is the cheapest legibility
+        // there is.
+        case .caption: 500
+        case .secondary: 400
         case .body: 400
         case .emphasis: 600
         case .title: 600

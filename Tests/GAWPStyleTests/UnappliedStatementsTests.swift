@@ -241,3 +241,46 @@ struct EmptyResolutionNoticeTests {
                 "the outcome is stated twice: \(out[0])")
     }
 }
+
+/// **THE REPORT'S OWN COLUMN, WRITTEN AND READ BY ONE NUMBER.**
+///
+/// `rendered` pads the verdict to a fixed width and `parse` drops the same
+/// count. They were 9 and 8 for one commit: every parsed line kept a leading
+/// space, no statement matched its twin in the other binary, and the gate
+/// reported `show the ligand as spheres` as "the app did not report it at
+/// all". The binaries agreed; the reader of their reports did not.
+@Suite("a report round-trips through its own parser")
+struct ScriptReportRoundTripTests {
+
+    @Test("every verdict word round-trips, statement and count intact")
+    func roundTrips() {
+        for outcome in ScriptReport.Outcome.allCases {
+            let line = ScriptReport.Line(
+                outcome: outcome,
+                statement: "show the ligand as spheres",
+                atoms: 31)
+            let back = ScriptReport.parse(line.rendered)
+            #expect(back.count == 1,
+                    "\(outcome.rawValue) parsed to \(back.count) line(s)")
+            guard let got = back.first else { continue }
+            #expect(got.statement == "show the ligand as spheres",
+                    "\(outcome.rawValue) gave `\(got.statement)` — a leading space means the widths disagree")
+            #expect(got.outcome == outcome, "\(outcome.rawValue) became \(got.outcome.rawValue)")
+            #expect(got.atoms == 31, "\(outcome.rawValue) lost its count")
+        }
+    }
+
+    /// **THE LONGEST WORD MUST STILL LEAVE A SEPARATOR.** `recorded` is
+    /// eight characters; at a width of eight it printed
+    /// `recordedshow the protein…`.
+    @Test("the column is wider than the longest verdict")
+    func columnSeparates() {
+        let longest = ScriptReport.Outcome.allCases
+            .map(\.rawValue.count).max() ?? 0
+        let line = ScriptReport.Line(outcome: .recorded,
+                                     statement: "show water", atoms: nil)
+        #expect(line.rendered.contains("recorded show"),
+                "no separator after the verdict: `\(line.rendered)`")
+        #expect(longest < 9, "a verdict word now fills the column: \(longest)")
+    }
+}

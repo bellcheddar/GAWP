@@ -391,11 +391,20 @@ struct MarginView: View {
         // vanished while its background drew, which is why the parameter
         // exists at all.
         .modifier(MarginSurface(theme: theme, glass: !snapshot))
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(swiftUIColour(theme.border))
-                .frame(width: 1)
-        }
+        // **A FLOATING PANEL, not a strip welded to the window edge.**
+        //
+        // Marc: "the main margin panel looks messy, with no padding at the
+        // edge of the app". It was a full-height square pane whose glass ran
+        // into the window's top, trailing and bottom edges, with a 1 pt rule
+        // down its leading side standing in for a border.
+        //
+        // The rule is gone with it: a panel with its own rounded glass shape
+        // does not need a line to say where it starts, and the line was the
+        // thing that made it read as a strip. The bottom strip already sits
+        // 8 pt in; this is the same number, so the two now agree.
+        .padding(.top, Chrome.tight)
+        .padding(.trailing, Chrome.tight)
+        .padding(.bottom, Chrome.tight)
     }
 
     @ViewBuilder private var column: some View {
@@ -482,8 +491,7 @@ private struct MarginLine: View {
                 HStack(spacing: 2) {
                     Image(systemName: showNotes
                           ? "chevron.down" : "chevron.right")
-                        .font(.system(size: CGFloat(TypeScale.size(.caption))
-                                      - 2))
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
                     Text(showNotes ? "hide"
                          : "\(notices.count) note"
                            + (notices.count == 1 ? "" : "s"))

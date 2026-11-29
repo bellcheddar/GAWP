@@ -73,20 +73,31 @@ public enum ScriptReport {
 
         /// Whether the statement reached the scene. The one axis both
         /// binaries can report, and so the only one compared.
+        /// **THE TAG COLUMN'S WIDTH, in ONE place.**
+        ///
+        /// Nine, because `recorded` is eight: at 8 the new word filled the
+        /// column exactly and printed `recordedshow the protein as cartoon`
+        /// with no space at all — a fixed-width column that stops separating
+        /// anything the moment a word reaches its width.
+        ///
+        /// **AND `parse` BELOW MUST USE THE SAME NUMBER.** It hardcoded 8
+        /// while this moved to 9, so every parsed line kept a leading space,
+        /// no statement matched its twin, and the gate reported `show the
+        /// ligand as spheres` as "the app did not report it at all". The
+        /// two binaries agreed perfectly; the reader of their reports did
+        /// not. Two copies of one layout, which is the defect this build
+        /// keeps removing — so there is one copy and it is here.
+        static let tagWidth = 9
+
         /// Both words mean the statement was accepted and journalled; see
         /// `Outcome.recorded` for why they are one class here and two words
         /// in the output.
         public var applied: Bool { outcome == .applied || outcome == .recorded }
 
         /// Fixed-width so a diff lines up and an eye can scan a column.
-        ///
-        /// **NINE, because `recorded` is eight.** At 8 the new word filled
-        /// the column exactly and printed `recordedshow the protein as
-        /// cartoon`, with no space at all — a fixed-width column that stops
-        /// separating anything the moment a word reaches its width.
         public var rendered: String {
-            let tag = outcome.rawValue.padding(toLength: 9, withPad: " ",
-                                               startingAt: 0)
+            let tag = outcome.rawValue.padding(toLength: Line.tagWidth,
+                                               withPad: " ", startingAt: 0)
             let count = atoms.map { "  \($0)" } ?? ""
             return "\(tag)\(statement)\(count)"
         }
@@ -99,7 +110,7 @@ public enum ScriptReport {
             guard let outcome = Outcome.allCases.first(where: {
                 s.hasPrefix($0.rawValue)
             }) else { return nil }
-            var rest = String(s.dropFirst(8))
+            var rest = String(s.dropFirst(Line.tagWidth))
             var atoms: Int?
             // The count is the last whitespace-separated field when it is a
             // number. Statements do not end in a bare integer -- `show

@@ -10318,7 +10318,7 @@ struct RibbonView: View {
                         .fixedSize()
                     Text("\(ribbon.columns.count) residues")
                         .font(.system(
-                            size: CGFloat(TypeScale.size(.caption)) - 2))
+                            size: CGFloat(TypeScale.size(.caption))))
                         .foregroundStyle(
                             swiftUIColour(theme.secondaryText).opacity(0.8))
                         .fixedSize()
@@ -10427,7 +10427,7 @@ struct RibbonView: View {
             guard let a = c.authorNumber, a % step == 0 else { continue }
             context.draw(
                 Text("\(a)")
-                    .font(.system(size: CGFloat(TypeScale.size(.caption)) - 2,
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
                                   design: .monospaced))
                     .foregroundStyle(ink),
                 at: CGPoint(x: CGFloat(i) * w + w / 2,
@@ -11472,7 +11472,7 @@ struct ViewportSiteOverlay: View {
                     .fixedSize()
             }
             Text(site.kind.glyph)
-                .font(.system(size: CGFloat(TypeScale.size(.caption)) - 1,
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
                               weight: .bold, design: .monospaced))
                 .foregroundStyle(swiftUIColour(
                     on ? theme.chromeGround : ink))
