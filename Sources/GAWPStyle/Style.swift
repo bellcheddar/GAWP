@@ -419,6 +419,7 @@ public enum Defaults {
     public static func scriptLines(chainCount: Int,
                                    isPredicted: Bool,
                                    subject: String = "the protein",
+                                   hasSmallMolecules: Bool = false,
                                    notOverwriting stated: [Statement])
         -> OpeningLook {
         let keys = Set(stated.compactMap { st -> String? in
@@ -429,7 +430,8 @@ public enum Defaults {
         var kept: [String] = []
         for line in scriptLines(chainCount: chainCount,
                                 isPredicted: isPredicted,
-                                subject: subject) {
+                                subject: subject,
+                                hasSmallMolecules: hasSmallMolecules) {
             guard let st = try? Canon.parse(line),
                   let o = st.object?.text,
                   keys.contains("\(st.verb.rawValue) \(o.lowercased())")
@@ -444,7 +446,8 @@ public enum Defaults {
 
     public static func scriptLines(chainCount: Int,
                                    isPredicted: Bool,
-                                   subject: String = "the protein")
+                                   subject: String = "the protein",
+                                   hasSmallMolecules: Bool = false)
         -> [String] {
         // THE POLYMER THE STRUCTURE ACTUALLY CONTAINS.
         //
@@ -504,6 +507,33 @@ public enum Defaults {
             // for explicit `colour … in light grey` statements, which is where
             // it can still happen.
             lines.append("colour \(subject) by rainbow")
+        }
+        // **THE SMALL MOLECULES OPEN AS STICKS.** Marc, 2026-11-29: *"All
+        // small molecules, ligands, co-factors and crystallization
+        // components should load as sticks by default unless instructed
+        // otherwise."*
+        //
+        // It was spheres, and spheres is the wrong default for the thing a
+        // reader is usually looking AT: full van der Waals hides the bonds,
+        // so ATP in a kinase site opened as a grey blob with no geometry in
+        // it. `Defaults.ligandAppearance` has said `.sticks` since Phase 2
+        // and nothing but a test ever called it.
+        //
+        // **A LINE, not a renderer setting** — the same argument as the
+        // shadows above. The hetero style used to be state with no sentence
+        // behind it, which is the one thing §1 forbids: it could not be
+        // seen in the margin, could not be replayed, and could not be
+        // changed by editing the script. "Unless instructed otherwise" is
+        // then free: `notOverwriting` already drops any default whose verb
+        // and object the author has written themselves.
+        //
+        // Emitted only when the file HAS any, because a default that
+        // resolves to nothing is not a default, it is noise. The water is
+        // not in the set: a hundred ordered waters as sticks is a white
+        // hedge where the figure was, and the renderer's own PyMOL-sized
+        // solvent handling stays in charge of them.
+        if hasSmallMolecules {
+            lines.append("show the small molecules as sticks")
         }
         return lines
     }

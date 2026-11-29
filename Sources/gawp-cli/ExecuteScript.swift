@@ -356,6 +356,7 @@ func executeScript(_ script: Script, to outPath: String,
                     chainCount: LoadDefaults.polymerChainCount(s),
                     isPredicted: LoadDefaults.looksPredicted(s),
                     subject: LoadDefaults.polymerSubject(s),
+                    hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
                     notOverwriting: script.statements).emit {
                     guard let parsed = try? Canon.parse(line) else { continue }
                     scene.apply(parsed)

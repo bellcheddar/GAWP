@@ -308,6 +308,22 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the small molecules",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "small molecules",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the small molecule",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "small molecule",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "heteroatoms",
           "to" : "afterEntity"
         },
@@ -1067,6 +1083,22 @@
         },
         {
           "symbol" : "β strands",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the small molecules",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "small molecules",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the small molecule",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "small molecule",
           "to" : "afterEntity"
         },
         {
@@ -2827,6 +2859,10 @@
       "strand",
       "β sheets",
       "β strands",
+      "the small molecules",
+      "small molecules",
+      "the small molecule",
+      "small molecule",
       "heteroatoms",
       "heteroatom",
       "hetero atoms",

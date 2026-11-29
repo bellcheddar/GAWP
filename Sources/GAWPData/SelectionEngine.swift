@@ -639,6 +639,22 @@ public struct SelectionEngine {
             // everything that is not the polymer, in one statement.
             return s.selection { s.atoms.isHetatm[$0] }
 
+        case .smallMolecules:
+            // **HETEROATOMS MINUS THE SOLVENT.** Marc's own list — small
+            // molecules, ligands, co-factors, crystallisation components —
+            // which is every non-polymer component except water. The ions
+            // are IN: a crystallisation buffer's sodium is as much a
+            // component of the drop as its glycerol, and the stick style
+            // still draws a sphere per atom, so a monatomic one stays
+            // visible rather than vanishing for want of a bond. Measured on
+            // 1ATP's two manganese before this was written.
+            return s.selection { a in
+                let r = s.residue(ofAtom: a)
+                guard !isPolymerAminoAcid(r) else { return false }
+                guard !["HOH", "DOD", "WAT"].contains(r.compID) else { return false }
+                return s.atoms.isHetatm[a]
+            }
+
         case .ligand:
             // A ligand is what is left once polymer, water, hydrogens and the
             // crystallisation additives are set aside. `SYMMETRY_MAPS.md` keeps

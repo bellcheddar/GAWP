@@ -175,6 +175,26 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// noun table; `hide heteroatoms` was parsing as the literal name
     /// "heteroatoms" and selecting nothing.
     case heteroatoms = "heteroatoms"
+    /// **EVERY NON-POLYMER COMPONENT EXCEPT WATER**, which is what a
+    /// structural biologist means by "the small molecules".
+    ///
+    /// Marc, 2026-11-29: *"All small molecules, ligands, co-factors and
+    /// crystallization components should load as sticks by default unless
+    /// instructed otherwise."* That set had no word in this grammar and
+    /// could not be said in one line:
+    ///
+    ///   * `heteroatoms` is every HETATM, which INCLUDES the water — and a
+    ///     hundred ordered waters drawn as sticks is a white hedge where the
+    ///     figure was;
+    ///   * `the ligand` deliberately excludes water, metals AND the
+    ///     crystallisation additives, so it is a third of what he asked for.
+    ///
+    /// So this is `heteroatoms` minus the solvent: the ligand, the
+    /// co-factors, the ions and the glycerol-and-sulfate chemistry that came
+    /// out of the drop. It is the set a default style wants, because it is
+    /// everything the polymer styles cannot draw and the reader still needs
+    /// to see.
+    case smallMolecules = "the small molecules"
     /// **A §6 FROZEN TERM, not a synonym for `the ligand`.**
     ///
     /// It was a synonym until 2026-11-26, which is right in a one-ligand

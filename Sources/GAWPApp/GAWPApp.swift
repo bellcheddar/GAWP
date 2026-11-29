@@ -524,6 +524,7 @@ struct GAWPApp: App {
                     chainCount: LoadDefaults.polymerChainCount(st),
                     isPredicted: LoadDefaults.looksPredicted(st),
                     subject: LoadDefaults.polymerSubject(st),
+                    hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
                     notOverwriting: replayed).emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
                 }
@@ -590,6 +591,7 @@ struct GAWPApp: App {
                     chainCount: LoadDefaults.polymerChainCount(st),
                     isPredicted: LoadDefaults.looksPredicted(st),
                     subject: LoadDefaults.polymerSubject(st),
+                    hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
                     notOverwriting: shot).emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
                 }
@@ -4936,6 +4938,7 @@ struct ShellView: View {
             chainCount: LoadDefaults.polymerChainCount(s),
             isPredicted: LoadDefaults.looksPredicted(s),
             subject: LoadDefaults.polymerSubject(s),
+                    hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
             // **THE WHOLE FILE, WHEN THERE IS A FILE.** See
             // `replayStatements`: replaying a script knows what is coming,
             // and a default the file states is the file's line, not a

@@ -259,6 +259,12 @@ enum Vocab {
         ("beta sheet", .sheets), ("the strands", .sheets),
         ("strands", .sheets), ("strand", .sheets),
         ("β sheets", .sheets), ("β strands", .sheets),
+        // **THE SMALL MOLECULES**, 2026-11-29. Longest-first matching puts
+        // these before `the small` would ever be tried as a name.
+        ("the small molecules", .smallMolecules),
+        ("small molecules", .smallMolecules),
+        ("the small molecule", .smallMolecules),
+        ("small molecule", .smallMolecules),
         // Every HETATM record, which nothing could say before.
         ("heteroatoms", .heteroatoms), ("heteroatom", .heteroatoms),
         ("hetero atoms", .heteroatoms), ("het atoms", .heteroatoms),

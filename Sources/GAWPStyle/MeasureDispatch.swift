@@ -38,6 +38,36 @@ public enum LoadDefaults {
         return max(ids.count, 1)
     }
 
+    /// **WHETHER THE FILE HAS ANYTHING `the small molecules` WOULD SELECT.**
+    ///
+    /// Marc, 2026-11-29: the small molecules, ligands, co-factors and
+    /// crystallisation components load as sticks. The default line is only
+    /// emitted when there is something for it to be about — 1UBQ is 660
+    /// atoms of ubiquitin and ordered water and nothing else, and a default
+    /// `show the small molecules as sticks` there would be a script line
+    /// that resolves to NOTHING, which GRAMMAR.md stopped counting as a
+    /// success on 2026-11-26.
+    ///
+    /// **IT ASKS THE SELECTION ENGINE, rather than holding a second opinion.**
+    ///
+    /// The first version was the same rule written again — non-polymer by
+    /// entity type, not water — and it was WRONG on `synth-pred.cif`: it said
+    /// yes where the phrase selects nothing, because the engine also requires
+    /// the atom to be a HETATM record and a synthetic file sets no such flag.
+    /// Two definitions of one set, disagreeing on the first fixture that
+    /// could tell them apart, in a predicate whose entire job is to predict
+    /// what the other one will do.
+    ///
+    /// So it resolves the real phrase against the real engine. It costs one
+    /// parse per load and it cannot drift.
+    public static func hasSmallMolecules(_ s: Structure) -> Bool {
+        guard let st = try? Canon.parse("select the small molecules"),
+              let object = st.object,
+              let hit = try? SelectionEngine(structure: s).resolve(object)
+        else { return false }
+        return hit.count > 0
+    }
+
     /// Runs a `measure` statement against a structure.
     ///
     /// The kind comes from the statement's object — "hydrogen bonds",
