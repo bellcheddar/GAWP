@@ -314,6 +314,21 @@ enum InteractionTest {
         //
         // Exit 2 is the distinct status for "could not measure", which
         // `ci.sh` reports loudly and does not read as a defect.
+        // **THE CHECKS THAT NEED NO POINTER RUN BEFORE THE FOCUS GATE.**
+        //
+        // The gate below is about synthetic MOUSE events and nothing else:
+        // the monitor reads an active app's queue, so a posted click on a
+        // locked screen measures nothing. The ANE meter check posts no
+        // events at all — it asks whether a view is redrawn when a model
+        // call begins, which is as true behind the login window as in front
+        // of it. Run after the gate, it was skipped on every locked-screen
+        // run, and a locked screen is how this machine spends most of its
+        // day: exactly the hours a gate is left to run unattended.
+        let pointerFree = [await theModelMeterLights(window: window)]
+        for r in pointerFree {
+            print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
+        }
+        let pointerFreeBad = pointerFree.filter { !$0.passed }.count
         if !NSApp.isActive || !window.isKeyWindow {
             let other = NSWorkspace.shared.frontmostApplication?
                 .localizedName ?? "another application"
@@ -328,7 +343,11 @@ enum InteractionTest {
                   + "\(window.isKeyWindow). Re-run with GAWP able to come "
                   + "to the front.")
             print("interaction COULD NOT MEASURE")
-            exit(2)
+            // **2 ONLY IF THERE IS NOTHING TO REPORT.** A pointer-free
+            // check that FAILED is a defect the machine could measure, and
+            // reporting it as "could not measure" would hide it behind the
+            // one condition the gate is told to forgive.
+            exit(pointerFreeBad == 0 ? 2 : 1)
         }
         // **THE SPLASH RUN, WHICH IS A DIFFERENT RUN.**
         //
@@ -360,8 +379,9 @@ enum InteractionTest {
             for r in fresh {
                 print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
             }
-            let bad = fresh.filter { !$0.passed }.count
-            print("interaction \(fresh.count - bad)/\(fresh.count) passed")
+            let bad = fresh.filter { !$0.passed }.count + pointerFreeBad
+            let total = fresh.count + pointerFree.count
+            print("interaction \(total - bad)/\(total) passed")
             exit(bad == 0 ? 0 : 1)
         }
         var results = [oneViewportRectangle(window: window)]
@@ -388,8 +408,9 @@ enum InteractionTest {
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
         }
-        let failed = results.filter { !$0.passed }.count
-        print("interaction \(results.count - failed)/\(results.count) passed")
+        let failed = results.filter { !$0.passed }.count + pointerFreeBad
+        let total = results.count + pointerFree.count
+        print("interaction \(total - failed)/\(total) passed")
         exit(failed == 0 ? 0 : 1)
     }
 
@@ -1814,6 +1835,67 @@ extension InteractionTest {
     @MainActor static var splashFirstChip: CGRect = .zero
     @MainActor static var findField: CGRect = .zero
     @MainActor static var commandField: CGRect = .zero
+
+    /// **WHAT THE ANE METER ACTUALLY DREW**, and how often it was asked to.
+    ///
+    /// Written by `MarginView.modelMeter` on every evaluation of its body.
+    /// Two values, because "the bar was never lit" has two causes that need
+    /// different answers: the margin was not on screen at all (nothing to
+    /// check), or the margin WAS drawn and the bar was dark (the defect).
+    @MainActor static var modelMeterDrawn: Double = 0
+    @MainActor static var modelMeterDraws = 0
+
+    /// **THE ANE METER LIGHTS WHILE THE MODEL IS WORKING.**
+    ///
+    /// Marc asked for "an ANE meter bar to show when the ANE is active". It
+    /// was built, placed in the margin, and fed from the real
+    /// `LanguageModelSession.respond` call — and it could not light, because
+    /// its numbers lived on `FrameCounter`, a plain class that SwiftUI
+    /// cannot observe. The margin redraws when the script changes;
+    /// `askTheModel` sets no state before it awaits; so for the whole of the
+    /// half-second the model is working, nothing asked the bar to be drawn.
+    ///
+    /// **A VALUE IS NOT A PIXEL.** Reading `ModelMeter.shared.activity` back
+    /// after `began()` would pass on the broken build and on this one: the
+    /// number was always right. So this reads what the VIEW drew, recorded
+    /// by `modelMeter` as it draws, which is the only thing that was ever
+    /// wrong.
+    ///
+    /// It drives the meter directly rather than asking the real model:
+    /// Apple Intelligence may be off on the machine running the gate, and a
+    /// check that silently passes when the feature is unavailable is the
+    /// shape this file exists to avoid. What is under test is the wiring
+    /// between a call starting and the bar being drawn, and that is exercised
+    /// either way.
+    static func theModelMeterLights(window: NSWindow) async -> Result {
+        let name = "the ANE meter lights while the model is asked"
+        let drawnBefore = modelMeterDraws
+        guard drawnBefore > 0 else {
+            return Result(
+                name: name, passed: false,
+                note: "INCONCLUSIVE: the margin has not been drawn at all, "
+                    + "so there is no meter to light.")
+        }
+        modelMeterDrawn = 0
+        ModelMeter.shared.began()
+        defer { ModelMeter.shared.ended() }
+        // Two seconds, which is many frames: a redraw caused by observation
+        // arrives on the next run-loop turn, and this is not measuring speed.
+        for _ in 0..<40 {
+            if modelMeterDrawn >= 1 { break }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let redraws = modelMeterDraws - drawnBefore
+        return Result(
+            name: name, passed: modelMeterDrawn >= 1,
+            note: modelMeterDrawn >= 1
+                ? String(format: "the bar drew at %.2f after the call began, "
+                         + "over %d redraws", modelMeterDrawn, redraws)
+                : String(format: "the bar never drew above %.2f in 2 s "
+                         + "(%d redraws of the margin): a call began and the "
+                         + "view that shows it was never asked to draw again",
+                         modelMeterDrawn, redraws))
+    }
 
     /// **TWO ENTRY BOXES, AND YOU CAN TELL THEM APART.**
     ///

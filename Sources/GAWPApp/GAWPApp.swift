@@ -1058,6 +1058,97 @@ struct GAWPApp: App {
     }
 }
 
+/// **WHEN GAWP IS ASKING THE ON-DEVICE MODEL SOMETHING**, and how long the
+/// last answer took.
+///
+/// **THIS IS NOT A SYSTEM ANE UTILISATION READING, and must not be presented
+/// as one.** A sandboxed app cannot read the Neural Engine's load: there is
+/// no public API, `powermetrics` needs root, and an IOKit probe is not
+/// something the App Store ships. What GAWP knows exactly is when IT is
+/// using the model — `OnDeviceTranslator` calls
+/// `LanguageModelSession.respond`, and Apple runs that on the ANE — so the
+/// meter reports GAWP's own demand and says so in its label. A meter that
+/// invented a percentage would be the kind of plausible wrong answer R2
+/// forbids, in a place nobody could check it.
+///
+/// **ITS OWN TYPE, AND `@Observable`, BECAUSE THE METER COULD NOT LIGHT.**
+///
+/// These four values lived on `FrameCounter`, which is a plain `final
+/// class`. `MarginView` read them straight out of the singleton, so the
+/// numbers were right and **nothing was subscribed to them**: SwiftUI
+/// invalidates a view when something it observes changes, and a plain class
+/// changes nothing it can see. The margin redraws when the SCRIPT changes,
+/// and `askTheModel` sets no state before it awaits — so during the half
+/// second the model is actually working, the one view that draws the bar was
+/// never asked to draw again. By the time a statement ran and the margin did
+/// redraw, the call was over and the activity had decayed.
+///
+/// Marc asked for "an ANE meter bar to show when the ANE is active". It was
+/// in the view tree, reading the right numbers from the right call, and it
+/// could not show the thing it was built to show: this project's signature
+/// defect in its quietest form. Found 2026-11-29 by asking what would have
+/// to be true for the bar to move.
+///
+/// `pulse` is why the DECAY is visible too. Observation delivers two events,
+/// `began` and `ended`; the fall from 1 to 0 over 1.5 s is a function of the
+/// clock and nothing would have asked the view to look at the clock again.
+/// The decay task bumps `pulse` ten times a second until the bar is down,
+/// and stops — no timer runs while GAWP is idle.
+@MainActor
+@Observable
+final class ModelMeter {
+    static let shared = ModelMeter()
+
+    private(set) var callStarted: Date?
+    private(set) var lastFinished: Date?
+    private(set) var lastDuration: Double = 0
+    private(set) var calls = 0
+    /// Bumped by the decay task so the view re-reads `activity`. Its value
+    /// means nothing; that it CHANGED is the whole point.
+    private(set) var pulse = 0
+
+    private var decay: Task<Void, Never>?
+
+    /// 0 while idle, 1 while a request is in flight, decaying after it
+    /// answers so a short call still registers on the eye. 1.5 s because a
+    /// translation takes 0.3 to 1 s: without the tail the bar was full for
+    /// one frame and gone.
+    var activity: Double {
+        if callStarted != nil { return 1 }
+        guard let done = lastFinished else { return 0 }
+        let since = Date().timeIntervalSince(done)
+        return since >= Self.decaySeconds
+            ? 0 : 1 - (since / Self.decaySeconds)
+    }
+
+    static let decaySeconds: Double = 1.5
+
+    func began() {
+        decay?.cancel()
+        decay = nil
+        callStarted = Date()
+        calls += 1
+    }
+
+    func ended() {
+        if let t = callStarted { lastDuration = Date().timeIntervalSince(t) }
+        callStarted = nil
+        lastFinished = Date()
+        decay?.cancel()
+        decay = Task { @MainActor [weak self] in
+            // Ten a second for the length of the decay, then nothing. A
+            // repeating timer left running would be a display link for a bar
+            // that is not moving.
+            for _ in 0..<Int(Self.decaySeconds * 10) + 1 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                guard let self, !Task.isCancelled else { return }
+                self.pulse &+= 1
+                if self.activity == 0 { return }
+            }
+        }
+    }
+}
+
 /// Counts frames the display link actually produced.
 ///
 /// `@MainActor` because every tick comes from the display link on the main
@@ -1122,50 +1213,11 @@ final class FrameCounter {
     /// a picture is never taken as evidence of how it was made.
     var tracedFrames = 0
 
-    // MARK: - The on-device model's activity
-
-    /// **WHEN GAWP LAST ASKED THE ON-DEVICE MODEL SOMETHING**, and how long
-    /// the answer took.
-    ///
-    /// **THIS IS NOT A SYSTEM ANE UTILISATION READING, and must not be
-    /// presented as one.** A sandboxed app cannot read the Neural Engine's
-    /// load: there is no public API, `powermetrics` needs root, and an IOKit
-    /// probe is not something the App Store ships. What GAWP knows exactly
-    /// is when IT is using the model — `OnDeviceTranslator` calls
-    /// `LanguageModelSession.respond`, Apple runs that on the ANE — so the
-    /// meter reports GAWP's own demand and says so in its label.
-    ///
-    /// A meter that invented a percentage would be the kind of plausible
-    /// wrong answer R2 forbids, in a place nobody could check it.
-    var modelCallStarted: Date?
-    var modelLastFinished: Date?
-    var modelLastDuration: Double = 0
-    var modelCalls = 0
-
-    /// 0 while idle, rising to 1 while a request is in flight and decaying
-    /// after it answers, so a short call still registers on the eye.
-    ///
-    /// The decay is 1.5 s because a translation takes 0.3–1 s: without it
-    /// the bar flashed and was gone before anyone looked at it.
-    var modelActivity: Double {
-        if modelCallStarted != nil { return 1 }
-        guard let done = modelLastFinished else { return 0 }
-        let since = Date().timeIntervalSince(done)
-        return since >= 1.5 ? 0 : 1 - (since / 1.5)
-    }
-
-    func modelBegan() {
-        modelCallStarted = Date()
-        modelCalls += 1
-    }
-
-    func modelEnded() {
-        if let t = modelCallStarted {
-            modelLastDuration = Date().timeIntervalSince(t)
-        }
-        modelCallStarted = nil
-        modelLastFinished = Date()
-    }
+    // **THE MODEL'S ACTIVITY LIVES IN `ModelMeter`**, not here. It was
+    // here, on a plain class, and the consequence is written out at
+    // length over that type: nothing in SwiftUI subscribes to a plain
+    // class, so the one view that draws it could not learn that a call
+    // had started.
 
     /// GPU milliseconds per frame, as reported by the command buffer.
     private(set) var gpuSamples: [Double] = []

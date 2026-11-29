@@ -24,6 +24,13 @@ SIZE="${GAWP_SHOTS_SIZE-1440x900}"
 PIXELS="${GAWP_SHOTS_PIXELS-2880x1800}"
 SETTLE="${GAWP_SHOTS_SETTLE-2}"
 
+# The window must be reachable for the whole capture, and a screen saver
+# starting between the launch and the `screencapture` is how a run that was
+# working ends as "no GAWP window at all". See `stay-awake.sh`.
+. "$(dirname "$0")/stay-awake.sh"
+stay_awake_begin 900
+say_if_locked || true
+
 [ $# -eq 2 ] || { echo "usage: shots.sh <name> <script.gawp>" >&2; exit 2; }
 NAME="$1"; SRC="$2"
 [ -f "$SRC" ] || { echo "shots     no script at $SRC" >&2; exit 1; }
@@ -83,7 +90,8 @@ log="${TMPDIR:-/tmp}/gawp-shots-$NAME.log"
 app=$!
 # Keeps whatever the recovery trap above installed, and adds the app to it.
 trap 'kill -9 $app 2>/dev/null || true
-      [ -n "${HELD:-}" ] && [ -f "$HELD" ] && mv "$HELD" "$RECOVERY"' EXIT
+      [ -n "${HELD:-}" ] && [ -f "$HELD" ] && mv "$HELD" "$RECOVERY"
+      stay_awake_end' EXIT
 
 want_w="${SIZE%x*}"; want_h="${SIZE#*x}"
 win=""

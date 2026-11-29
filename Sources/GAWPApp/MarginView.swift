@@ -176,9 +176,14 @@ struct MarginView: View {
     ///
     /// Heatmap: cool when idle, through amber, to hot while in flight.
     @ViewBuilder private var modelMeter: some View {
-        let activity = FrameCounter.shared.modelActivity
-        let calls = FrameCounter.shared.modelCalls
-        if calls > 0 || activity > 0 {
+        // Read through a function because a `@ViewBuilder` takes views,
+        // not statements: `_ = meter.pulse` on its own line is a `()` the
+        // builder tries to render. The reads still register with
+        // observation, which tracks whatever this thread touches while the
+        // body is being evaluated, however many frames down the stack.
+        let reading = Self.meterReading()
+        let activity = reading.activity
+        if reading.calls > 0 || activity > 0 {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text("on-device model")
@@ -189,7 +194,7 @@ struct MarginView: View {
                     Text(activity > 0.99
                          ? "asking"
                          : String(format: "%.0f ms",
-                                  FrameCounter.shared.modelLastDuration * 1000))
+                                  reading.duration * 1000))
                         .font(.system(size: CGFloat(TypeScale.size(.caption))))
                         .monospacedDigit()
                         .foregroundStyle(swiftUIColour(theme.secondaryText))
@@ -214,6 +219,36 @@ struct MarginView: View {
                 .accessibilityValue(activity > 0.99 ? "asking" : "idle")
             }
         }
+    }
+
+    /// **WHAT THE METER SHOULD DRAW, AND THE RECORD THAT IT DID.**
+    ///
+    /// Reads `ModelMeter`, which is `@Observable`, so evaluating this during
+    /// `body` subscribes the margin to it. That subscription is the whole
+    /// repair: the values used to live on `FrameCounter`, a plain class, and
+    /// the bar therefore could not move while a call was in flight — the
+    /// margin is redrawn when the SCRIPT changes, and asking the model
+    /// changes no script. See `ModelMeter` for the long version.
+    ///
+    /// `pulse` is read and thrown away on purpose. Observation delivers two
+    /// events, the call starting and the call ending; the fall from 1 to 0
+    /// over the following 1.5 s is a function of the clock, and without a
+    /// dependency that changes during it, nothing would ask the view to look
+    /// at the clock again.
+    ///
+    /// The harness statics are written HERE, where the bar is drawn, rather
+    /// than read back off `ModelMeter` by the check: the number was always
+    /// right, and a check that reads the number cannot see the defect.
+    @MainActor
+    static func meterReading() -> (activity: Double, calls: Int,
+                                   duration: Double) {
+        let meter = ModelMeter.shared
+        _ = meter.pulse
+        let activity = meter.activity
+        InteractionTest.modelMeterDraws += 1
+        InteractionTest.modelMeterDrawn =
+            max(InteractionTest.modelMeterDrawn, activity)
+        return (activity, meter.calls, meter.lastDuration)
     }
 
     /// Twelve cells: enough that a short call still lights several, few

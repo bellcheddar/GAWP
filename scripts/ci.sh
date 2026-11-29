@@ -77,7 +77,22 @@ if ! mkdir "$lockdir" 2>/dev/null; then
   mkdir "$lockdir"
 fi
 echo $$ > "$lockdir/pid"
-trap 'rm -rf "$lockdir"' EXIT
+
+# **THE SESSION STAYS AWAKE FOR THE WHOLE RUN, WHICH `caffeinate -dimsu
+# ./scripts/ci.sh` DOES NOT DO.** `-u` holds "the user is active" for five
+# seconds by default and `-t` is ignored when a utility is given, so every
+# unattended gate looked idle for nineteen of its twenty minutes, the screen
+# saver started, and its password setting turned that into a locked session —
+# which is why the interaction stage has reported COULD NOT MEASURE on nearly
+# every overnight run. The assertion has to be taken separately. See
+# `stay-awake.sh`.
+. "$(dirname "$0")/stay-awake.sh"
+stay_awake_begin 14400
+
+# **ONE TRAP, BECAUSE A SECOND `trap ... EXIT` REPLACES THE FIRST.** The
+# ledger's own `trap` above was silently discarded by this one, so every run
+# since has left its temporary ledger in /tmp.
+trap 'rm -rf "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 echo "── build ──"
 # **A VALUE COMPUTED AND NEVER READ IS A FEATURE THAT IS NOT WIRED**, and the
@@ -1099,8 +1114,11 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     # machine cannot take would make the gate unpassable on a locked
     # screen; reporting it as a pass would be the plausible wrong answer.
     # The release reviewer is told, in the one place they read.
-    grep -E '^(COULD NOT MEASURE|          active|interaction)' "$it_log" \
-      | sed 's/^/mouse     /'
+    # The pointer-free checks run before the focus gate and ARE measured
+    # on a locked screen, so their lines are shown here too — otherwise a
+    # real failure would be printed by the harness and dropped by the gate.
+    grep -E '^(COULD NOT MEASURE|          active|interaction|ok  |FAIL )' \
+      "$it_log" | sed 's/^/mouse     /'
     echo "mouse     NOT VERIFIED THIS RUN — re-run with GAWP able to come to the front" >&2
   else
     echo "the interaction harness failed. Its output:" >&2
@@ -1890,7 +1908,7 @@ cred_dir=$(mktemp -d /tmp/gawp-cred.XXXXXX)
 # BOTH, because a second `trap ... EXIT` REPLACES the first: setting this one
 # for $cred_dir alone would silently stop the lock being released, and the
 # next run would report a stale lock on every invocation.
-trap 'rm -rf "$cred_dir" "$lockdir"' EXIT
+trap 'rm -rf "$cred_dir" "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
 : > "$cred_dir/key.p8"
 printf 'APPLE_TEAM_ID=T\nASC_KEY_ID=K\nASC_ISSUER_ID=I\nASC_KEY_PATH=%s/key.p8\n' \
   "$cred_dir" > "$cred_dir/full.env"

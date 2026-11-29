@@ -234,9 +234,9 @@ enum OnDeviceTranslator {
             // bar reflects a request GAWP actually made rather than a guess
             // at what the Neural Engine is doing — which a sandboxed app
             // cannot read at all.
-            await MainActor.run { FrameCounter.shared.modelBegan() }
+            await MainActor.run { ModelMeter.shared.began() }
             let answer = try? await session.respond(to: request)
-            await MainActor.run { FrameCounter.shared.modelEnded() }
+            await MainActor.run { ModelMeter.shared.ended() }
             guard let out = answer else {
                 return nil
             }
