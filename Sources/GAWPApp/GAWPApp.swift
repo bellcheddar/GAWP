@@ -4367,6 +4367,20 @@ struct ShellView: View {
         // margin and the figure come to disagree about what is in a
         // structure.
         derivedSites = DerivedAnnotations.all(in: structure)
+        // **THE DATABASE PANEL STARTS ASKING.** Reset first, so a second
+        // load never shows the previous structure's answers while the new
+        // ones are in flight — the panel's own version of the stale-figure
+        // defect §1 exists to prevent.
+        uniprotState = .pending
+        uniprotResult = nil
+        // **`structureRevision` AS IT IS, not one past it.** It was
+        // incremented a few lines above, so `+ 1` made a stamp no load would
+        // ever carry: the guard in `fetchUniProtAnnotations` could not pass,
+        // every answer was discarded, and the panel sat on `UniProt …` for
+        // ever. A guard that cannot pass fails the same way a guard that
+        // cannot fire does — silently, and looking exactly like waiting.
+        let revision = structureRevision
+        Task { await fetchUniProtAnnotations(for: structure, revision: revision) }
         ribbon = Self.ribbon(for: structure)
         // See `InteractionTest.residueOfAtom`.
         InteractionTest.residueOfAtom = structure.atoms.residueIndex
@@ -4805,11 +4819,122 @@ struct ShellView: View {
     /// from the file and are complete offline; the four databases are
     /// pending until their lookups land, and say so rather than showing an
     /// empty panel that cannot be told from a structure with no annotations.
+    /// Where the UniProt lookup has got to. `.pending` until the two
+    /// requests land; see `fetchUniProtAnnotations`.
+    @State private var uniprotState: MarginPanels.SourceState = .pending
+    /// The chips it produced, or nil while there are none to show.
+    @State private var uniprotResult: [MarginPanels.Chip]?
+
     private var marginAnnotationChips: [MarginPanels.Chip] {
         guard let s = structure else { return [] }
         return MarginPanels.structureChips(derivedSites, in: s)
             + MarginPanels.pdbChips(s.depositedSites, in: s)
-            + MarginPanels.pendingAnnotations()
+            + uniprotChips
+            + MarginPanels.pendingAnnotations(besides: ["UniProt"])
+    }
+
+    /// **THE UNIPROT CHIPS, or the one chip that says why there are none.**
+    ///
+    /// Every outcome is a STATE WITH A REASON rather than an empty row.
+    /// `.pending` while the two requests are out, and after that one of:
+    /// offline, no PDB id to ask SIFTS about, no UniProt mapping for the
+    /// chain, or the service's own refusal. A panel that fell silent would
+    /// be indistinguishable from a protein UniProt knows nothing about, and
+    /// those are different facts.
+    private var uniprotChips: [MarginPanels.Chip] {
+        if let built = uniprotResult { return built }
+        return [MarginPanels.Chip(id: "UniProt", label: "UniProt",
+                                  state: uniprotState)]
+    }
+
+    /// **ASK SIFTS WHAT THIS CHAIN IS, THEN ASK UNIPROT ABOUT IT.**
+    ///
+    /// Two accession-keyed requests and nothing else leaves the machine:
+    /// §1.2 gives an accession standing consent precisely because it carries
+    /// none of the user's own data, and `NetworkPolicy` is built here with
+    /// `.accession` alone so a sequence could not be posted even if some
+    /// later caller asked it to. The sequence of THIS structure never goes
+    /// anywhere — the whole point of going through SIFTS is that a PDB id is
+    /// enough to learn what the protein is.
+    ///
+    /// Runs on load, off the main actor, and writes one piece of state when
+    /// it lands. A load that supersedes it is caught by `structureRevision`:
+    /// the answer is dropped rather than painted over a different structure,
+    /// which is the race a panel like this always has.
+    private func fetchUniProtAnnotations(for s: Structure, revision: Int) async {
+        func settle(_ state: MarginPanels.SourceState) {
+            guard structureRevision == revision else { return }
+            uniprotState = state
+            uniprotResult = nil
+        }
+        // **PENDING IS NOT AN ANSWER, AND IT MUST NOT BE A RESTING STATE.**
+        //
+        // Every failure below settles with a reason, but a request that
+        // simply never returns would leave `…` on the chip indefinitely,
+        // which reads as "still trying" and is indistinguishable from the
+        // bug that was actually here: a stamp the guard could never match.
+        // So the wait is bounded and runs out LOUDLY. §7.1 bans the spinner
+        // for the same reason — a surface that can only say "working" can
+        // never say "failed".
+        let deadline = Task { [revision] in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled, structureRevision == revision,
+                  uniprotResult == nil, uniprotState == .pending else { return }
+            uniprotState = .absent("(no answer in 20 s)")
+        }
+        defer { deadline.cancel() }
+        // A file off the disk has no accession to ask about. That is not a
+        // failure and must not read as one.
+        // **A PDB ID, judged by the same classifier `load` uses.** A file
+        // off the disk often has no usable id at all, and that is not a
+        // failure: SIFTS is keyed by entry, so there is simply nothing to
+        // ask. Said as `(no PDB id)` rather than left pending for ever.
+        let id = s.id.trimmingCharacters(in: .whitespaces)
+        guard case .success(let accession) = Accession.classify(id),
+              case .pdb = accession else {
+            settle(.absent("(no PDB id)"))
+            return
+        }
+        guard !requests.airGapped else { settle(.offline); return }
+        guard FileRequests.shared.networkReachable else {
+            settle(.offline); return
+        }
+        guard let cache = Self.structureCache() else {
+            settle(.absent("(no cache directory)")); return
+        }
+        let policy = NetworkPolicy(
+            airGapped: false, standingConsent: [.accession],
+            allowedHosts: [Connectors.sifts.host, Connectors.uniprot.host])
+        let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
+                              transport: URLSessionTransport())
+        let resolver = EntityResolver(fetcher: fetcher)
+        let chain = Set(s.chains.map(\.authAsymID)).sorted().first ?? "A"
+        do {
+            let mapping = try await resolver.sifts(
+                accession.normalised,
+                reason: "annotate \(accession.normalised.uppercased()) "
+                      + "chain \(chain)")
+            guard let accession = mapping.accessions(authorChain: chain).first
+            else { settle(.absent("(no UniProt mapping)")); return }
+            let data = try await fetcher.fetch(
+                Connectors.uniprot, endpointID: "entry",
+                accession: accession,
+                reason: "annotations for \(accession)")
+            let entry = try UniProtFeatures.parse(data)
+            let chips = MarginPanels.uniprotChips(entry, mapping: mapping,
+                                                  in: s, authorChain: chain)
+            guard structureRevision == revision else { return }
+            uniprotState = .ready
+            uniprotResult = chips
+            note("UniProt \(entry.accession) · \(entry.name) · "
+                 + "\(entry.features.count) features, "
+                 + "\(UniProtFeatures.withheld(entry.features)) not shown")
+        } catch {
+            // **THE REASON TRAVELS.** "UniProt said no" and "we never asked"
+            // are different, and a reader deciding whether to trust an empty
+            // panel needs to know which.
+            settle(.absent("(\(error))"))
+        }
     }
 
     /// **WHAT THE LIGAND IS DOING.** Computed, not fetched: see

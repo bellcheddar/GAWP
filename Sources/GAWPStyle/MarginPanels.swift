@@ -150,8 +150,9 @@ public enum MarginPanels {
     /// file, and `pdbChips` draws it live. A chip that said "PDB …" while the
     /// answer was already on disk would be waiting for a letter it had
     /// already opened.
-    public static func pendingAnnotations() -> [Chip] {
-        annotationSources.filter { $0 != "PDB" }.map {
+    public static func pendingAnnotations(besides wired: Set<String> = [])
+        -> [Chip] {
+        annotationSources.filter { $0 != "PDB" && !wired.contains($0) }.map {
             Chip(id: $0, label: $0, count: nil, statement: nil,
                  state: .pending)
         }

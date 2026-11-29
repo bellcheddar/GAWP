@@ -140,6 +140,49 @@ struct UniProtFeaturesTests {
         }
     }
 
+    /// **THE STRONGEST CHECK ON THE HOP: two independent sources naming the
+    /// same residues.**
+    ///
+    /// `DerivedAnnotations` finds disulphides by GEOMETRY — a pair of
+    /// cysteine sulphurs close enough to be bonded, in author numbering,
+    /// computed from these coordinates and nothing else. UniProt's
+    /// `Disulfide bond` features are a curated record in a different
+    /// numbering frame entirely, mapped across by SIFTS.
+    ///
+    /// They must name the same pairs. If the mapping were out by even one
+    /// residue the sets would differ, and no amount of "it landed on a
+    /// cysteine" would catch a shift of one along a chain with several of
+    /// them. Seen first in the real window on 1CRN, where the panel drew
+    /// `disulphide 3–40` from the atoms directly above `Disulfide bond 3–40`
+    /// from the database; this asserts it offline, on 2RH1, where the
+    /// construct's renumbering makes the agreement non-trivial.
+    @Test("UniProt's disulphides are the same pairs the geometry finds")
+    func twoSourcesAgree() throws {
+        let s = try Self.structure()
+        let m = try Self.mapping()
+        let e = try Self.entry()
+
+        func number(_ r: Int) -> Int? { s.residues[r].authSeqID }
+
+        var fromUniProt = Set<Set<Int>>()
+        for f in e.features where f.type == "Disulfide bond" {
+            let at = UniProtFeatures.residues(of: f, accession: "P07550",
+                                              mapping: m, in: s, authorChain: "A")
+            guard at.count == 2 else { continue }
+            fromUniProt.insert(Set(at.compactMap(number)))
+        }
+        var fromGeometry = Set<Set<Int>>()
+        for a in DerivedAnnotations.all(in: s) where a.kind == .disulphide {
+            fromGeometry.insert(Set(a.residues.compactMap(number)))
+        }
+        #expect(!fromUniProt.isEmpty, "the fixture's disulphides placed no pairs")
+        #expect(!fromGeometry.isEmpty, "2RH1's geometry found no disulphides")
+        // Every pair the database states and the model contains must be one
+        // the atoms agree about. The converse is not required: a structure
+        // can carry a disulphide UniProt has not recorded.
+        #expect(fromUniProt.isSubset(of: fromGeometry), "UniProt says \(fromUniProt.map { $0.sorted() }.sorted { ($0.first ?? 0) < ($1.first ?? 0) }) and the coordinates say \(fromGeometry.map { $0.sorted() }.sorted { ($0.first ?? 0) < ($1.first ?? 0) }) — the numbering hop is out")
+    }
+
     /// A position UniProt is not sure of is not a position.
     @Test("a non-EXACT location is not placed")
     func inexactIsRefused() throws {
