@@ -1,8 +1,8 @@
 # 🧬 GAWP
 
-> **A molecular viewer you drive in plain English. PyMOL and ChimeraX, without the command language.**
+> **A molecular viewer you drive in plain English. No command language to learn.**
 
-![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-2%2C065%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
+![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-2%2C065%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
 
 <table>
 <tr>
@@ -14,7 +14,7 @@
 
 ---
 
-**Graphical Atomic Workbench for Proteins**
+**GAWP: Graphical Atomic Workbench for Proteins**
 
 Why it matters: every molecular viewer in use today asks you to learn its own
 command language, and the one you learn first is the one you stay with, because
@@ -41,10 +41,42 @@ That is not a macro language wrapped around a viewer. It is the whole
 interface: the menus type those sentences, clicking a residue types one, and
 dragging the camera types one.
 
-It is a real program rather than a demonstration: 26 verbs and
-**2,245 tests green**, with 82 Phase 4 and 73 Phase 1–3 acceptance checks that
-run the binary and read its output, including 16 that drive the real mouse
-pointer at the real window.
+**A language model sits beside the grammar, not in front of it.** Canonical
+English parses with no model at all — that is the fast path, and it is the one
+almost every sentence takes. When a sentence is not one GAWP knows, it goes to
+**Apple's on-device Foundation model**, built into macOS 26, which runs on the
+**Apple Neural Engine**: the same silicon that does Face ID and live
+transcription, reached through the `FoundationModels` framework rather than any
+service. The model proposes a sentence in GAWP's grammar, the real parser
+checks it, and you are *offered* the result — it is never applied for you. A
+meter in the margin shows when GAWP is asking it.
+
+Nothing is sent anywhere. There is no API key, no account and no network call:
+the weights are already on the Mac, and a structure you have not published
+stays on the machine you opened it on.
+
+**Why macOS 26.** Two things in GAWP need it and neither has a fallback worth
+shipping. `FoundationModels` — the on-device model above — exists only from 26,
+and **Liquid Glass**, the material the panels are made of, is the system's own
+and is what lets the script sit over the structure without hiding it. The
+pre-26 approximations for both were tried and removed: a blurred rectangle is
+not Liquid Glass, and a cloud model is not an on-device one.
+
+**How it is tested.** 26 verbs, **2,245 tests green**, and 155 acceptance
+checks that are not unit tests at all: they run the built binary, read what it
+prints, and compare it against what the figure actually contains. Sixteen of
+them drive the real mouse pointer at the real window. Every figure claim in
+this README is a number some check measured — the scale bar's length, the
+percentage of pixels that change when a surface is hidden, the contrast between
+the two palettes — because a viewer that cannot be checked is a viewer whose
+figures cannot be either.
+
+<img src="docs/images/gawp-ubiquitin.png" alt="GAWP showing ubiquitin as a rainbow cartoon with the waters hidden. The script margin on the right lists the three sentences that made the figure; the command bar at the bottom shows the last one typed." width="100%">
+
+<sup>Ubiquitin (1UBQ) after three sentences. The margin on the right is the
+script — it *is* the figure's definition, not a log of it — and the box above
+it lists what is in force. The waters are hidden because the third sentence
+says so.</sup>
 
 ---
 
@@ -59,12 +91,69 @@ pointer at the real window.
 | **The script holds the state** | One statement a line, nothing changes without one | `GAWPStyle` |
 | **The data is read** | mmCIF, BinaryCIF, PDB, maps, trajectories | `GAWPData` |
 | **The figure is drawn** | Metal: impostors, surfaces, path tracing on demand | `GAWPRender` |
+| **If the sentence is not canonical** | Apple's on-device model proposes one that is, on the Neural Engine; the parser checks it and you accept or decline it | `GAWPApp` → `FoundationModels` |
 
 **And when a sentence is not one GAWP knows**, it goes to Apple's on-device
 Foundation model, which proposes a sentence in the grammar. The proposal is
 checked by the real parser and **offered, never applied**: a model that guesses
 a noun you did not say is the one failure this design exists to prevent.
 Nothing is sent anywhere, because the model runs on your Mac.
+
+---
+
+## 🧠 The on-device model, and what it is allowed to do
+
+GAWP uses a language model for exactly one job: **turning a sentence it does
+not understand into one it does.** It never draws, never selects, never
+decides what a word means, and never sees a structure.
+
+### How a sentence actually travels
+
+| | |
+|---|---|
+| **1. The parser tries first** | Canonical English parses with no model at all. 81% of a 323-sentence corpus takes this path, in microseconds |
+| **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 26 verbs, the nouns, the styles |
+| **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
+| **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
+| **5. You are offered it** | It appears as a suggestion you accept or ignore. **It is never applied for you** |
+
+Step 5 is the whole design. A model that silently selects `chain B` when you
+said something it misread would put a wrong figure in a paper with no trace of
+why, and that is the one failure this arrangement exists to prevent.
+
+### Which model, and where it runs
+
+| Where | Model | Runs on |
+|---|---|---|
+| **The app** | Apple Foundation Models, the system model built into macOS 26 — about 3 billion parameters, quantised, shipped with the OS | The **Apple Neural Engine**, through `FoundationModels`. No download, no key, no account |
+| **`gawp-cli translate`** | An optional locally fine-tuned `gawp_qwen3-1.7b_250k_r6_fused` — Qwen3 1.7B trained on 250k GAWP sentences | Your Mac, via MLX. Only if you have built it; the app never uses it |
+| **`gawp-cli plan`** | An optional `planner_qwen3-30b-a3b_4bit` for multi-step figure plans | Your Mac, via MLX. Optional in the same way |
+
+The app needs none of the optional ones. If the system model is unavailable —
+an older Mac, or Apple Intelligence switched off — GAWP says so and every
+canonical sentence still works, because the parser never needed it.
+
+### The meter in the margin
+
+A small stepped bar shows when GAWP is asking the model, cool to hot, with the
+last answer's time beside it.
+
+**It reports GAWP's own demand, not system ANE utilisation, and the label says
+so.** A sandboxed app cannot read the Neural Engine's load — there is no public
+API for it — so a percentage there would be invented. What GAWP knows exactly
+is when it called the model and how long the answer took, and that is what the
+meter shows.
+
+### What the model never touches
+
+- **It never resolves a vague term.** `the cofactor` is matched against PDBe's
+  published cofactor list and **frozen into the script** with the class, the
+  component and a date stamp. Replaying that script a year later gives the same
+  atoms even if the list has changed, because the answer is in the file rather
+  than in any weights.
+- **It never sees coordinates or sequence.** The prompt is your sentence and
+  GAWP's vocabulary.
+- **It cannot reach the network, because it is not on one.**
 
 ---
 
@@ -85,7 +174,144 @@ Nothing is sent anywhere, because the model runs on your Mac.
 
 ---
 
-## 🚀 Running it
+## 📖 The grammar
+
+Every sentence is **one verb, one thing to act on, and any number of
+qualifiers**. The vocabulary is closed and small: if a word is in these tables
+it works, and if it is not, the parser says so rather than guessing.
+
+```
+verb  [count] noun [filters…]  [modifiers…]
+   │       │     │       │            │
+   │       │     │       │            └─ as cartoon · in deep blue · by chain
+   │       │     │       └────────────── in chain A · within 4 Å of the ligand
+   │       │     └────────────────────── the protein · water · residues
+   │       └──────────────────────────── the top 5 · the first
+   └──────────────────────────────────── show · hide · colour · measure
+```
+
+Three rules make it predictable:
+
+1. **Filters are flat.** `water within 4 Å of the ligand in chain A` is a list
+   of conditions, never a nested expression, so there are no brackets and no
+   precedence to remember.
+2. **Every filter starts with its own keyword** — `in`, `of`, `named`,
+   `within`, `touching`, `more than`, `with`, `not` — so the parser never has
+   to look ahead and neither do you.
+3. **The canonical spelling is what gets written.** Type `waters near the lig`
+   and the script records `water within 4 Å of the ligand`. The script is the
+   figure, so it is kept in one spelling.
+
+### The 26 verbs
+
+Every verb GAWP has. The list is **closed**: new abilities become new nouns or
+new qualifiers, never a twenty-seventh verb.
+
+| Verb | What it does | Example |
+|---|---|---|
+| **`load`** | Opens a structure, by accession or path | `load 1ubq` |
+| **`show`** | Draws something, in a style | `show the ligand as sticks` |
+| **`hide`** | Stops drawing it | `hide water` |
+| **`colour`** | Colours a selection, flat or by a property | `colour the protein by B-factor` |
+| **`select`** | Marks atoms without changing how they look | `select residues within 5 Å of the ATP` |
+| **`call`** | Names a selection so you can reuse it | `call that the active site` |
+| **`count`** | Answers a number | `count the waters near the ligand` |
+| **`measure`** | Measures geometry, and freezes the criteria | `measure the distance between the ATP and Lys72` |
+| **`compute`** | Derives something: a surface, hydrogens, a map | `compute a surface` |
+| **`mutate`** | Replaces a residue at measured geometry | `mutate residue 45 of chain A to alanine` |
+| **`align`** | Superposes one structure on another | `align the mutant to wild type` |
+| **`unalign`** | Puts it back where it was deposited | `unalign the mutant` |
+| **`compare`** | Reports what differs between two | `compare the mutant with wild type` |
+| **`label`** | Writes text on the figure | `label the ligand with its name` |
+| **`annotate`** | Attaches a note that travels with the script | `annotate chain A as the kinase domain` |
+| **`use`** | Applies a saved style sheet | `use the Nature style` |
+| **`look at`** | Frames something | `look at the binding site` |
+| **`look along`** | Points the camera down an axis | `look along the z axis` |
+| **`turn`** | Rotates the view by an angle | `turn the view 90 degrees about y` |
+| **`pan`** | Slides the view. Typed as `pan left`; the script records where the camera ended, because a relative step cannot reproduce a figure | `pan the view to 10 0 0` |
+| **`zoom`** | Moves in or out | `zoom in` |
+| **`spin`** | Turns continuously, for a presentation | `spin the view` |
+| **`slice`** | Cuts a plane through a map or a surface | `slice the map through ATP` |
+| **`sharpen`** | Sharpens or blurs a map | `sharpen the map by 30 Å²` |
+| **`export`** | Writes the figure or the coordinates out | `export at 1200x900 as pdf` |
+| **`save`** | Writes the script | `save the session` |
+| **`re-resolve`** | Updates a frozen term against the structure as it is now | `re-resolve the cofactor` |
+
+### The nouns
+
+| Group | Words | Example |
+|---|---|---|
+| **Polymer** | `the protein`, `the nucleic acid`, `the DNA`, `the RNA` | `colour the protein by chain` |
+| **Parts** | `atoms`, `residues`, `chains`, `sidechains`, `backbone` | `show sidechains as sticks` |
+| **Structure** | `helices`, `sheets`, `strands`, `loops` | `colour helices in red` |
+| **Not polymer** | `the ligand`, `water`, `the solvent`, `metals`, `the ions`, `hydrogens`, `heteroatoms` | `hide heteroatoms` |
+| **Resolved for you** | `the cofactor`, `the pocket`, `the active site`, `the binding site`, `the interface` | `show the binding site as sticks` |
+| **Found by geometry** | `the disulfides`, `the N terminus`, `the C terminus` | `show the disulfides as sticks` |
+| **Crystal** | `the symmetry mates`, `the crystal contacts` | `show the symmetry mates within 5 Å` |
+| **Maps** | `the map`, `the difference map`, `the electron density` | `show the map at 1.5 sigma` |
+| **Ensembles** | `models`, `frames`, `predictions`, `structures`, `seeds` | `show models 1 to 5` |
+| **Chrome** | `the view`, `the background`, `the session`, `the Ramachandran` | `colour the background in white` |
+| **Pronouns** | `it`, `that`, `them`, `these`, `those` | `colour it by element` |
+
+### The qualifiers
+
+| Kind | Words | Example |
+|---|---|---|
+| **Styles** | `cartoon`, `ribbon`, `tube`, `worm`, `trace`, `spheres`, `sticks`, `lines`, `ball and stick`, `dots`, `surface`, `mesh`, `volume`, `slice` | `show the protein as cartoon` |
+| **Filters** | `in`, `of`, `named`, `within … of`, `within … Å`, `touching`, `more than … from`, `with`, `not`, `at frame`, `at model`, `present in`, `missing from`, `that moved` | `select residues within 4 Å of the ATP` |
+| **Properties** | `B-factor`, `occupancy`, `pLDDT`, `PAE`, `conservation`, `charge`, `element`, `chain`, `secondary structure`, `depth`, `hydrophobicity`, `RMSF`, `local resolution`, `RSCC` | `colour the protein by pLDDT` |
+| **Residue flags** | `hydrophobic`, `polar`, `charged`, `acidic`, `basic`, `aromatic`, `aliphatic`, `small`, `tiny`, `buried`, `exposed`, `flexible`, `rigid`, `conserved`, `variable`, `mutated`, `moved`, `clashing`, `observed`, `engineered`, `phosphorylated`, `glycosylated` | `colour the hydrophobic residues in orange` |
+| **Colours** | 12 hues — `red` `orange` `yellow` `lime` `green` `teal` `cyan` `blue` `indigo` `violet` `magenta` `pink` — each with `pale`, `light`, `deep`, `dark`, plus `white`, `black`, `grey` | `colour chain A in deep blue` |
+| **Decorations** | `with shadows`, `with outlines`, `with labels`, `with hydrogens`, `with sidechains`, `with ambient occlusion`, `with hatching`, `with arrows`, `with contacts`, `with clashes` | `show the protein as cartoon with shadows` |
+| **Measurements** | `distance`, `angle`, `dihedral`, `phi`, `psi`, `omega`, `chi1`–`chi4`, `hydrogen bonds`, `contacts`, `clashes`, `buried area`, `radius of gyration`, `centre of mass`, `rmsd` | `measure chi1 of residue 45 of chain A` |
+| **Ranking** | `the top`, `the best`, `the worst`, `the first`, `the last` | `colour the top 10 residues by B-factor in red` |
+
+### How well does it understand you?
+
+Against a 323-sentence corpus written by somebody who had not seen the
+grammar — the sentences a structural biologist would actually type:
+
+| | | |
+|---|---|---|
+| **understood** | **81.1%** | the parser accepts it and it does what it says |
+| **refused** | 17.3% | not understood, so it goes to the model and comes back as a suggestion |
+| **dead** | **1.5%** | parses but selects nothing in any structure |
+| **silently wrong** | **0** | — |
+
+The last row is the one that matters. **Nothing in the dead band is silent:**
+in all five cases GAWP says what it did not do, in terms that are true of the
+structure in front of you. A viewer that quietly selects nothing produces an
+empty figure and no reason; this one tells you, every time.
+
+**How it got there.** The 323 sentences were run through the real parser
+against every committed structure, and each one was put in one of those four
+bands by what it actually did — not by whether it looked plausible. Then every
+sentence in the dead band was read, and the cause fixed: usually a noun the
+grammar knew and the selector did not, or a refusal that was true but useless
+("nothing in this structure is called 'the unit cell'" — about a crystal
+structure that plainly has one). The measurement is re-run on every change, so
+the number above is produced by `scripts/language-coverage.sh` rather than
+remembered.
+
+---
+
+## 📦 Getting it
+
+GAWP is not on the App Store yet. **To be a tester, email
+[marc@marcdeller.com](mailto:marc@marcdeller.com) with the Apple ID you use on
+your Mac** — that address is what a TestFlight invitation goes to — and say
+roughly what you work on, which helps decide what to fix first. You need a Mac
+running macOS 26 or later; Apple Silicon is required for the on-device model.
+
+A TestFlight build installs and updates like an App Store app and needs no
+developer account of your own. When the App Store listing goes live this
+section becomes the link.
+
+Everything below builds it from source instead, which needs no invitation.
+
+---
+
+## 🚀 Building it
 
 Requires macOS 26 or later, Swift 6 and the full Xcode toolchain (swift-testing
 macros need it; `scripts/ci.sh` sets `DEVELOPER_DIR` rather than changing
@@ -202,7 +428,7 @@ what makes undo exactly "remove the last line and replay the rest".
 | `Sources/GAWPRender` | Analytic impostors, sparse SDF, progressive accumulation, path tracer |
 | `Sources/GAWPStyle` | Materials, export, annotation ribbon, provenance, planner |
 | `Sources/GAWPApp` | The macOS app: viewport, command layer, sequence panel, script margin |
-| `Sources/GAWPMigrate` | `.pml` reader, for coming from PyMOL |
+| `Sources/GAWPMigrate` | `.pml` script reader, for scripts brought from elsewhere |
 | `Sources/gawp-cli` | Headless driver for all of the above |
 | `fixtures/` | Committed structures and scripts: tests never touch the network |
 
@@ -213,7 +439,7 @@ The specs are the source of truth and each carries its own decision log:
 
 ---
 
-## 🧪 Two things worth knowing before changing anything
+## 🔒 Network, privacy and the ledger
 
 **Tests never touch the network.** Fixtures are committed, and connector tests
 run against recorded responses whose request-to-file mapping is derived from

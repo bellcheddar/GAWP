@@ -37,8 +37,8 @@
 <rect class="fm" x="12" y="198" width="150" height="76" rx="2"/>
 <text class="fm-t" x="24" y="220">Anything else</text>
 <text class="fm-s" x="24" y="238">Apple's on-device</text>
-<text class="fm-s" x="24" y="252">Foundation model</text>
-<text class="fm-s" x="24" y="266">proposes a sentence</text>
+<text class="fm-s" x="24" y="252">Foundation model (ANE)</text>
+<text class="fm-s" x="24" y="266">macOS 26, on your Mac</text>
 <path class="fm-arrow" d="M162,236 L196,236 L196,150 L226,150" marker-end="url(#tip-fm)"/>
 <text class="fm-s" x="172" y="300">offered, never applied:</text>
 <text class="fm-s" x="172" y="314">the parser checks it</text>
@@ -55,7 +55,7 @@
 <text class="n" x="244" y="128">closed vocabulary</text>
 <text class="n" x="244" y="146">one statement a line</text>
 <text class="n" x="244" y="164">no model needed</text>
-<text class="n" x="244" y="182">607 transitions</text>
+<text class="n" x="244" y="182">679 transitions</text>
 <rect class="lay-box" x="232" y="208" width="206" height="48" rx="2"/>
 <text class="lay" x="244" y="227">Every terminal is an English</text>
 <text class="lay" x="244" y="242">word. It parses like code.</text>

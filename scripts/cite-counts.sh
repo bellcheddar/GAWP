@@ -14,11 +14,25 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
-total=$(./scripts/test-fast.sh 2>&1 \
+# **THE PIPELINE CANNOT BE ALLOWED TO KILL THE SCRIPT.**
+#
+# This was one pipeline — run, grep, awk — under `set -euo pipefail`. When the
+# suite fails to build there is no "tests passed across" line, `grep` exits 1,
+# and the whole script dies RIGHT THERE: the refusals below, added this
+# morning to stop a bad count being published, could never run at all. The
+# only visible symptom was `exit=1` and not one word of explanation.
+#
+# Same rock as `grep -c` returning 0 and `png-diff.py` exiting non-zero: a
+# command whose non-zero exit is an ANSWER, inside a pipeline whose non-zero
+# exit is a FAILURE.
+run_output=$(./scripts/test-fast.sh 2>&1) || true
+total=$(printf '%s\n' "$run_output" \
         | grep -oE '[0-9]+ tests passed across' \
-        | awk '{s+=$1} END {print s}')
+        | awk '{s+=$1} END {print s}' || true)
 if [ -z "$total" ] || [ "$total" -lt 1 ]; then
-  echo "cite      the suite reported no count; not touching anything" >&2
+  echo "cite      the suite reported no count; not touching anything." >&2
+  echo "          The last lines of the run were:" >&2
+  printf '%s\n' "$run_output" | tail -5 | sed 's/^/          /' >&2
   exit 1
 fi
 # **AND IT REFUSES AN IMPLAUSIBLE COUNT, which `< 1` is not.**
