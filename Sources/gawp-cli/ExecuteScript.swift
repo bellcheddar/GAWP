@@ -2101,9 +2101,15 @@ func executeScript(_ script: Script, to outPath: String,
     // PNG bytes — and the first version of this fix reported success anyway,
     // which is the same defect I had just come here to repair. The export
     // line now names what was actually written.
+    // **AND HOW IT WAS DRAWN, which the traced branch used to say for
+    // itself.** Routing the traced frame through this write took its "path
+    // traced" with it, and the gate caught that in one run: a reader of a
+    // figure's provenance has to be able to tell a path-traced image from a
+    // rasterised one, and the two differ in what the picture is evidence of.
     print("wrote     \(outPath)  \(plan.pixelWidth)×\(height) "
           + "at \(plan.dpi) dpi · \(container.rawValue) · "
-          + "spec \(stamp.version)")
+          + "spec \(stamp.version)"
+          + (tracedFrame != nil ? " · path traced" : ""))
 }
 
 

@@ -6712,7 +6712,13 @@ struct EchoView: View {
     let onRun: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
+        // **THE PANEL SCALE, like the margin and the capsule.** 8 on all
+        // four sides was the only padding any of these three shared, and
+        // fable's review counted the rest as "wasted space, different
+        // padding". 16 across and 12 down is the panel recipe; the rows
+        // keep their 4 pt gap because a sequence row is a dense track and
+        // not prose.
+        VStack(alignment: .leading, spacing: Chrome.hair) {
             ForEach(Array(echo.lines.enumerated()), id: \.offset) { _, line in
                 Text(line)
                     .font(.system(size: CGFloat(TypeScale.size(.body)),
@@ -10643,7 +10649,8 @@ struct RibbonView: View {
             // window, and this is the chain they are a window onto.
             chainOverview
         }
-        .padding(CGFloat(IconMetrics.gridUnit))
+        .padding(.horizontal, Chrome.panel)
+        .padding(.vertical, Chrome.inner)
         .frame(maxWidth: .infinity, alignment: .leading)
         // **GLASS, NOT AN OPAQUE GROUND.** Marc, 2026-11-27: *"Ruler box
         // panel and margin, are all supposed to be glass so the structure

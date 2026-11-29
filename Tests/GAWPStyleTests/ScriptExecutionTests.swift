@@ -238,3 +238,32 @@ struct TracedFurnitureTests {
                 "the scale bar is drawn before the frame exists")
     }
 }
+
+/// **A TRACED FIGURE SAYS IT WAS TRACED.**
+///
+/// The traced branch used to print its own "wrote … path traced" line.
+/// Routing it through the shared write — so it would keep its legend and
+/// scale bar — took that marker with it, and the gate caught it in one run:
+/// `with shadows` produced a path-traced figure whose provenance claimed
+/// nothing of the kind.
+///
+/// A reader of a figure's provenance has to be able to tell a path-traced
+/// image from a rasterised one. The two are evidence of different things.
+@Suite("the provenance names the renderer that drew it")
+struct TracedProvenanceTests {
+
+    @Test("the shared write reports a traced frame as traced")
+    func writeSaysTraced() throws {
+        let src = try TracedFigureTests.code(
+            "Sources/gawp-cli/ExecuteScript.swift")
+        guard let r = src.range(of: "wrote     \\(outPath)  \\(plan.pixelWidth)") else {
+            Issue.record("the shared write line is gone")
+            return
+        }
+        let line = String(src[r.lowerBound...].prefix(400))
+        #expect(line.contains("path traced"),
+                "the shared write never says a figure was traced")
+        #expect(line.contains("tracedFrame != nil"),
+                "`path traced` is unconditional, so every raster figure claims it")
+    }
+}
