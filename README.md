@@ -226,8 +226,7 @@ new qualifiers, never a twenty-seventh verb.
 | **`label`** | Writes text on the figure | `label the ligand with its name` |
 | **`annotate`** | Attaches a note that travels with the script | `annotate chain A as the kinase domain` |
 | **`use`** | Applies a saved style sheet | `use the Nature style` |
-| **`look at`** | Frames something | `look at the binding site` |
-| **`look along`** | Points the camera down an axis | `look along the z axis` |
+| **`look at`** | Frames something, or points down an axis | `look at the binding site` · `look along the z axis` |
 | **`turn`** | Rotates the view by an angle | `turn the view 90 degrees about y` |
 | **`pan`** | Slides the view. Typed as `pan left`; the script records where the camera ended, because a relative step cannot reproduce a figure | `pan the view to 10 0 0` |
 | **`zoom`** | Moves in or out | `zoom in` |
