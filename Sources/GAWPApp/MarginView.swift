@@ -143,6 +143,13 @@ struct MarginView: View {
     /// requirement is dropped and the absence is flagged.
     var offline: Bool = false
 
+    /// Which annotation sources are expanded. The structure's own on load;
+    /// see `annotationsPanel`. A `@State` for the same reason `modelOpen`
+    /// is one: folding changes what the reader can see and nothing about
+    /// the figure, so §1 has no claim on it.
+    @State private var openSources: Set<String> =
+        MarginPanels.expandedByDefault
+
     /// **FOLDED ON LOAD**, which Marc asked for by name. A `@State` rather
     /// than a script line on purpose: folding a panel changes what the
     /// reader can see and nothing about the figure, so §1 has no claim on
@@ -379,8 +386,52 @@ struct MarginView: View {
                     .foregroundStyle(swiftUIColour(theme.warning))
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // **GROUPED BY SOURCE, AND THE DATABASES FOLD.**
+            //
+            // Five sources at once is 114 chips on 2RH1, and a quarter of
+            // the column shows twelve of them. A list nobody can reach is
+            // not an improvement on a list that was never fetched — which
+            // is what this panel had just become.
+            //
+            // The structure's own annotations open, because they need no
+            // network and are complete offline; the four databases are one
+            // line each until asked for. Same fold the model panel uses, so
+            // there is one gesture for "show me the rest" in the margin.
             ScrollView {
-                FlowChips(chips: annotations) { chipView($0) }
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(MarginPanels.grouped(annotations), id: \.source) {
+                        group in
+                        let open = openSources.contains(group.source)
+                        Button {
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                if open { openSources.remove(group.source) }
+                                else { openSources.insert(group.source) }
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(open ? "▾" : "▸")
+                                    .font(.system(size: 8))
+                                Text(group.source)
+                                    .font(.system(
+                                        size: CGFloat(TypeScale.size(.caption)),
+                                        weight: .semibold))
+                                Spacer(minLength: 0)
+                                Text(MarginPanels.summary(of: group.chips))
+                                    .font(.system(
+                                        size: CGFloat(TypeScale.size(.caption))))
+                                    .monospacedDigit()
+                            }
+                            .foregroundStyle(swiftUIColour(theme.secondaryText))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(group.source) annotations")
+                        .accessibilityValue(open ? "expanded" : "collapsed")
+                        if open {
+                            FlowChips(chips: group.chips) { chipView($0) }
+                        }
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

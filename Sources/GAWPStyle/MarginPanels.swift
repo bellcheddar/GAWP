@@ -87,6 +87,15 @@ public enum MarginPanels {
     /// something the grammar really does have a word for.
     public struct Chip: Sendable, Equatable, Identifiable {
         public let id: String
+        /// **WHICH SOURCE SAID THIS**, so the panel can group by it.
+        ///
+        /// A field rather than a prefix parsed back out of `id`: the id is
+        /// an identity and the source is a fact about the chip, and reading
+        /// data out of a key is how the two drift apart. Defaulted from the
+        /// id's first component, because every caller already names them
+        /// that way and a second place to get it wrong is a second place to
+        /// get it wrong.
+        public let source: String
         /// What the chip reads as, COUNT INCLUDED. The panel drew
         /// "2 metal sites 2" because the label already carried the count and
         /// the view appended it again; `display` is now the only text any
@@ -105,8 +114,11 @@ public enum MarginPanels {
 
         public init(id: String, label: String, count: Int? = nil,
                     residues: [String] = [],
-                    statement: String? = nil, state: SourceState = .ready) {
+                    statement: String? = nil, state: SourceState = .ready,
+                    source: String? = nil) {
             self.id = id
+            self.source = source
+                ?? id.split(separator: ".").first.map(String.init) ?? id
             self.label = label
             self.count = count
             self.residues = residues
@@ -129,6 +141,46 @@ public enum MarginPanels {
         public var isLive: Bool {
             state.isActionable && (!residues.isEmpty || statement != nil)
         }
+    }
+
+    /// **THE SOURCES IN PANEL ORDER, with the structure's own first.**
+    ///
+    /// It needs no network and is complete offline, so it is the half a
+    /// reader can always rely on and it opens expanded. The four databases
+    /// fold, because five sources at once is 114 chips on 2RH1 and a
+    /// quarter-panel shows twelve of them: a list nobody can reach is not
+    /// an improvement on a list that was never fetched.
+    public static let sourceOrder =
+        ["structure", "PDB", "UniProt", "Pfam", "KLIFS", "GPCRdb"]
+
+    /// Which sources open expanded. The structure's own, and nothing else.
+    public static let expandedByDefault: Set<String> = ["structure"]
+
+    /// The chips grouped for the panel, in `sourceOrder`, with anything
+    /// unrecognised kept at the end rather than dropped.
+    public static func grouped(_ chips: [Chip]) -> [(source: String,
+                                                     chips: [Chip])] {
+        var bySource: [String: [Chip]] = [:]
+        var order: [String] = []
+        for c in chips {
+            if bySource[c.source] == nil { order.append(c.source) }
+            bySource[c.source, default: []].append(c)
+        }
+        let known = sourceOrder.filter { bySource[$0] != nil }
+        let rest = order.filter { !sourceOrder.contains($0) }
+        return (known + rest).map { ($0, bySource[$0] ?? []) }
+    }
+
+    /// What a folded group's header says: how many of its chips can be
+    /// clicked, of how many it has.
+    public static func summary(of chips: [Chip]) -> String {
+        let live = chips.filter(\.isLive).count
+        if chips.count == 1, let only = chips.first, !only.isLive {
+            // A single inert chip IS its own summary — "(not a kinase)"
+            // rather than "0 of 1", which says less.
+            return only.state.note ?? "none"
+        }
+        return "\(live) of \(chips.count)"
     }
 
     /// The five annotation sources, in the order Marc named them.

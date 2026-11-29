@@ -157,7 +157,8 @@ public enum Interactions {
         let environmentRings = Rings.planar(in: s, bonds: bonds,
                                             atoms: environment)
         kinds.append(piStacking(s, subjectRings, environmentRings))
-        kinds.append(piCation(s, rings: subjectRings + environmentRings,
+        kinds.append(piCation(s, subjectRings: subjectRings,
+                              environmentRings: environmentRings,
                               subject: subject, environment: environment))
         return kinds
     }
@@ -214,11 +215,25 @@ public enum Interactions {
     public static let cationMax: Float = 6.0
     public static let cationOffsetMax: Float = 2.0
 
-    static func piCation(_ s: Structure, rings: [PlanarRing],
+    /// **BETWEEN THE TWO SETS, never inside one.**
+    ///
+    /// The first version took every ring and every cation from the union, so
+    /// on 1ATP it reported **seven** — and ATP has no cation at all. It was
+    /// counting lysines against aromatic side chains elsewhere in the
+    /// kinase: true interactions, and not what this panel is about. The
+    /// panel answers "what is the ligand doing", and a count inflated with
+    /// the protein's own internal chemistry is the same shape of error as
+    /// the salt-bridge artefact of 2026-11-29, where a charge rule meant for
+    /// ligands was applied to the backbone.
+    ///
+    /// So: the subject's rings against the environment's cations, and the
+    /// environment's rings against the subject's. Nothing within a set.
+    static func piCation(_ s: Structure, subjectRings: [PlanarRing],
+                         environmentRings: [PlanarRing],
                          subject: Selection, environment: Selection) -> Kind {
         let criteria = "cation to ring centroid ≤ \(cationMax) Å, "
             + "offset ≤ \(cationOffsetMax) Å"
-        guard !rings.isEmpty else {
+        guard !subjectRings.isEmpty || !environmentRings.isEmpty else {
             return Kind(name: "π-cation", count: nil, criteria: criteria,
                         note: "no planar ring here")
         }
@@ -226,27 +241,36 @@ public enum Interactions {
         // a lysine's NZ, an arginine's guanidinium carbon, and a metal ion.
         // A histidine is left out because whether it carries a charge
         // depends on a pH the file does not state.
-        var cations: [Int] = []
-        for a in subject.atomIndices + environment.atomIndices {
-            guard a < s.atoms.count else { continue }
-            let z = s.atoms.elementZ[a]
-            if metals.contains(z) { cations.append(a); continue }
-            let r = s.residues[Int(s.atoms.residueIndex[a])]
-            // See `Rings.closesOntoTheBackbone`: the atom indexes INTO the
-            // name table, it is not an index of it.
-            let name = s.atomName(a)
-            if r.compID == "LYS", name == "NZ" { cations.append(a) }
-            if r.compID == "ARG", name == "CZ" { cations.append(a) }
+        func cations(of selection: Selection) -> [Int] {
+            var out: [Int] = []
+            for a in selection.atomIndices {
+                guard a < s.atoms.count else { continue }
+                if metals.contains(s.atoms.elementZ[a]) { out.append(a); continue }
+                let r = s.residues[Int(s.atoms.residueIndex[a])]
+                // See `Rings.closesOntoTheBackbone`: the atom indexes INTO
+                // the name table, it is not an index of it.
+                let name = s.atomName(a)
+                if r.compID == "LYS", name == "NZ" { out.append(a) }
+                if r.compID == "ARG", name == "CZ" { out.append(a) }
+            }
+            return out
         }
-        guard !cations.isEmpty else {
+        let subjectCations = cations(of: subject)
+        let environmentCations = cations(of: environment)
+        guard !subjectCations.isEmpty || !environmentCations.isEmpty else {
             return Kind(name: "π-cation", count: nil, criteria: criteria,
                         note: "no lysine, arginine or metal cation here")
         }
+        // The two cross pairings, and neither of the two within-set ones.
+        let pairs: [([PlanarRing], [Int])] =
+            [(subjectRings, environmentCations),
+             (environmentRings, subjectCations)]
         var residues: [Int] = []
         var count = 0
-        for ring in rings {
+        for (rings, these) in pairs {
+          for ring in rings {
             let ringAtoms = Set(ring.atoms)
-            for a in cations where !ringAtoms.contains(a) {
+            for a in these where !ringAtoms.contains(a) {
                 let p = SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
                 guard simd_length(p - ring.centroid) <= cationMax,
                       Rings.offset(ring, to: p) <= cationOffsetMax
@@ -257,6 +281,7 @@ public enum Interactions {
                     if !residues.contains(r) { residues.append(r) }
                 }
             }
+          }
         }
         return Kind(name: "π-cation", count: count, criteria: criteria,
                     residues: residues.compactMap { ResiduePhrase.of($0, in: s) })

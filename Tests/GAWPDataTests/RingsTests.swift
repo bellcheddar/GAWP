@@ -196,4 +196,52 @@ struct RingsTests {
         #expect(cation.count != nil, "π-cation still says not computed: \(cation.note ?? "")")
         #expect(stacking.criteria.contains("planar"), "the criteria claim aromaticity rather than planarity: \(stacking.criteria)")
     }
+
+    /// **A COUNT INFLATED WITH THE PROTEIN'S OWN CHEMISTRY IS NOT AN ANSWER
+    /// ABOUT THE LIGAND.**
+    ///
+    /// The first π-cation took every ring and every cation from the union of
+    /// the two sets, and reported **seven** on 1ATP — where the ligand is
+    /// ATP, which has no cation. It was counting lysines against aromatic
+    /// side chains elsewhere in the kinase: true interactions, and not the
+    /// question the panel asks. The same shape as the salt-bridge artefact
+    /// of 2026-11-29, where a ligand charge rule reached the backbone.
+    ///
+    /// Asserted by CONSTRUCTION rather than by a number: an environment with
+    /// no cations and a subject with none can produce no cross pairs, however
+    /// many the protein has within itself.
+    @Test("π-cation counts between the two sets, never inside one")
+    func cationIsCrossScopeOnly() throws {
+        let s = try Self.cif("1atp.cif")
+        // Subject: the ligand alone. Environment: ONLY the aromatic side
+        // chains, with every lysine and arginine deliberately left out.
+        var ligand = Selection(universe: s.atomCount)
+        var aromaticsOnly = Selection(universe: s.atomCount)
+        for a in 0..<s.atomCount {
+            let r = s.residues[Int(s.atoms.residueIndex[a])]
+            if r.compID == "ATP" { ligand.insert(a) }
+            else if ["PHE", "TYR", "TRP", "HIS"].contains(r.compID) {
+                aromaticsOnly.insert(a)
+            }
+        }
+        let profile = Interactions.profile(s, subject: ligand,
+                                           environment: aromaticsOnly)
+        let cation = try #require(profile.first { $0.name == "π-cation" })
+        // ATP carries no cation and the environment has none either, so the
+        // only way to a positive count is counting within a set.
+        #expect((cation.count ?? 0) == 0, "π-cation reported \(cation.count ?? -1) where neither set holds a cation — it is counting pairs inside one set")
+
+        // And with the whole protein as the environment the number must be
+        // small: ATP's adenine against the kinase's own lysines and
+        // arginines, not every such pair in 350 residues.
+        var protein = Selection(universe: s.atomCount)
+        for a in 0..<s.atomCount {
+            let r = s.residues[Int(s.atoms.residueIndex[a])]
+            if s.entities[r.entityID]?.type == .polymer { protein.insert(a) }
+        }
+        let whole = Interactions.profile(s, subject: ligand,
+                                         environment: protein)
+        let wide = try #require(whole.first { $0.name == "π-cation" })
+        #expect((wide.count ?? 0) < 4, "π-cation reported \(wide.count ?? -1) for one ligand ring system; the union-scoped version reported 7 by counting the protein against itself")
+    }
 }
