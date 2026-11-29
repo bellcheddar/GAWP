@@ -1,73 +1,77 @@
-GAWP 1.42 (42) — recent changes
+GAWP 1.43 (43) — recent changes
 
-A new first screen, and a scale bar that was lying.
+Crystal packing, a ray tracer that was drawing in grey, and a margin you
+can read.
 
-THE THREE DOORS
+THE COPIES AROUND YOURS
 
-Opening GAWP used to give you four lines of grey text: "Drop a structure
-here", "or press ⌘O", a list of file extensions, and a note that some
-structures are built in. Every word true, and not one of them a way in.
+"show the symmetry mates" draws the crystal copies around the molecule
+you loaded, so the two questions a crystallographer asks about an
+interface are answerable here: is it real, and is my ligand sitting in
+one. "show the crystal contacts" is the same sentence. The radius is
+yours to set: "show the symmetry mates within 8 angstroms".
 
-Now there are three, side by side, because there are three places a
-structure actually comes from. The Protein Data Bank, by accession.
-AlphaFold DB, by UniProt accession, with the pLDDT key beside the field
-so you know which parts to believe. And a file on this Mac.
+The operators come from a table generated from gemmi's IUCr space-group
+tables, 1,184 group settings and 16,699 operators, committed rather than
+written from memory. Which copies are near is an atom-by-atom answer,
+not a comparison of bounding boxes, because the box answer overcounted
+by about half. A structure whose assembly is the identity alone is told
+so by name rather than being shown nothing.
 
-Each door writes sentences rather than calling a loader. Type 1ubq and
-your script gains "load 1ubq", "show the protein as cartoon", "colour
-the protein by rainbow". The promise on the screen is kept by lines
-you can read, undo and save. Nothing on that screen is typed that could
-be read: the examples come from the structures inside the app, the pLDDT
-key from the ramp the viewer draws with, the file types from the reader.
+And what the words meant on the day you said them is frozen into the
+script, with the count and the operators recorded beside the line.
 
-There are four sentences at the foot that run on the built-in 1ATP, and
-a dark/light switch at the top of the window. Dark is now the default.
+THE RAY TRACER HAD ALWAYS DRAWN IN GREY
 
-CLICKING A RESIDUE
+"with shadows" traced the figure correctly and coloured it from a second
+copy of the palette that was never filled in. Every traced figure since
+the tracer was built came out grey, which looks enough like a lighting
+choice that nobody questioned it. One palette now. A traced figure also
+keeps its legend and its scale bar, which an early return had been
+dropping, and it still says "path traced" in its provenance, which the
+repair briefly stopped it saying.
 
-Click any residue, on a cartoon or a surface, and its atoms appear.
-Click again and they go. Command-click for several. A click on a surface
-used to do nothing at all.
+THE GLASS
 
-THE SCALE BAR WAS WRONG IN EVERY SCREENSHOT
+The panels are on one scale now: one set of corner radii, one set of
+paddings, and a scrim inside the glass so the words have something to
+sit on while the structure still shows through as shape and colour. The
+canvas is black in dark mode, where it had been white. Selecting
+something no longer changes its size, which made a clicked water jump.
+The selection halo is thicker.
 
-Not in the app, and not in anything you exported: in the pictures of
-GAWP itself. The bar was three times too long, so it said ubiquitin was
-11 Å across when it is about 30.
+The sentence you type is set in the same face as the sentence in the
+margin. They were two different faces, and a comment in the source
+asserted they matched, which is how it survived every reading.
 
-Two causes, and both were the same mistake made twice: two places
-deciding one fact. The screenshot renders the molecule with a camera of
-its own and then drew the bar from a different camera; and it scales the
-picture to fit the window, which the bar did not know about.
+THE MARGIN IS A SCRIPT THAT REPLAYS
 
-It is checked now by arithmetic rather than by eye. The molecule is
-framed to fit the window, so at the scale the bar claims the molecule
-has to come out about the size of the window it visibly fits inside. The
-old bar made it twice as tall as the window.
+The column listed a load's opening look above the load that caused it,
+so the script on screen could not have produced the figure beside it.
+Opening a saved script also emitted defaults the file itself went on to
+state, so six statements in came out as eight. Both fixed: what you read
+down the margin is what you would send someone else to get your picture.
 
-A wrong scale bar is worse than no scale bar. A reader measures off it.
-
-HIDING SOMETHING NO LONGER MOVES THE PICTURE
-
-Hide a chain and the view used to zoom quietly onto whatever was left.
-Fitting the molecule to the window belongs to opening one, not to every
-sentence you type. Open a second structure and it still reframes, which
-is when you want it.
+Opening a file no longer offers to recover that same file, which it did
+because it read its own crash copy four hundred milliseconds after
+writing it.
 
 MORE OF WHAT YOU CAN SAY
 
-"colour by chain" coloured nothing at all. It parsed, it was accepted,
-and the figure did not change. Eight sentences had that shape, the
-worst kind of failure this program can have. They colour everything now,
-which is what "colour red" has always done.
+The binding site. The hydrogen bonds between two chains. Adding
+hydrogens, and a straight answer about whether a figure has any.
+Measuring phi, psi, omega and chi. Mutating a residue across every model
+of an NMR ensemble. Showing the sequence. Undo and redo as words you can
+type, not only keys. Help that shows a sentence for every one of the 26
+verbs rather than seven of them.
 
-"Asp184" works: the way every paper writes a residue. It keeps the ASP,
-so if residue 184 is not an aspartate GAWP tells you nothing matched
-rather than handing you the wrong one.
+The script now survives a crash: an unsaved session is kept, and File
+then Recover Last Session brings it back.
 
-And the command-line tool now says "nothing matched" in words where it
-used to print a zero and stop. The app has explained that for a week;
-the two had drifted apart.
+A meter in the margin shows when GAWP is asking the on-device model
+something and how long the last answer took. It reports GAWP's own
+demand on the Neural Engine, which is what a sandboxed app can honestly
+know, and says so in its label.
 
-2,073 tests. Coverage of 323 plausible sentences: 67.2% understood, with
-the band that parses and silently does nothing down to 13.3%.
+2,251 tests, 155 acceptance checks that run the built binary and compare
+what it prints against what the figure contains.
