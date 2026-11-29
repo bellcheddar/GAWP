@@ -2310,10 +2310,19 @@ a4=$(grep -oE "[0-9]+ passed, [0-9]+ failed" /tmp/gawp-ci-audit.log \
 # suites reported `0 failed`, with no error line anywhere. That is the same
 # defect as the unreachable diagnostic twenty lines above, in the same stage,
 # found the same way: by reading the silence instead of believing it.
-rmP4=$(grep -oE "[0-9]+ Phase 4 and [0-9]+ Phase 1–3" README.md \
-       | grep -oE "^[0-9]+" || true)
-rmP13=$(grep -oE "[0-9]+ Phase 4 and [0-9]+ Phase 1–3" README.md \
-        | grep -oE "and [0-9]+" | grep -oE "[0-9]+" || true)
+# **THE WORDING MOVED AND THIS CHECK WENT QUIET.** It matched "N Phase 4 and
+# M Phase 1-3", which left the README on 2026-11-28: the phase numbering is
+# how the build was organised and means nothing to a reader. The grep then
+# found nothing, printed "nothing to compare", and the stage reported
+# `README /` — a check that had stopped checking and said so only in a line
+# nobody reads as a failure.
+#
+# Matched on what the README says now, which names the two audits by what
+# they cover rather than by a build phase.
+rmP13=$(grep -oE "[0-9]+ on the language" README.md \
+        | grep -oE "[0-9]+" || true)
+rmP4=$(grep -oE "[0-9]+ on the figures" README.md \
+       | grep -oE "[0-9]+" || true)
 if [ -z "$rmP4" ]; then
   echo "      README cites no acceptance-check counts; nothing to compare" >&2
 fi
