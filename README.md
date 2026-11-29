@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 26 verbs, **2,247 tests green**, and 155 acceptance
+**How it is tested.** 26 verbs, **2,248 tests green**, and 155 acceptance
 checks that are not unit tests at all: they run the built binary, read what it
 prints, and compare it against what the figure actually contains. Sixteen of
 them drive the real mouse pointer at the real window. Every figure claim in

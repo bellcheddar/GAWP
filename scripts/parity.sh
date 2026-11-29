@@ -98,17 +98,30 @@ ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
 BOX="$HOME/Library/Containers/$ID/Data"
 cp "$SCRIPT" "$BOX/parity-input.gawp"
 
+# **EVERY VERDICT WORD, AND THE LIST IS A FOURTH READER OF THEM.**
+#
+# `ScriptReport.Outcome` gained `recorded` on 2026-11-28 — a statement that
+# entered the script without touching atoms — and the enum, `rendered` and
+# `parse` all learned it while this grep did not. So the app's line was
+# DISCARDED here, before the comparison ran, and the gate reported `show the
+# ligand as spheres` as "the app did not report it at all" when the app had
+# reported it perfectly well.
+#
+# A shell filter is as much a reader of that enum as any Swift code. If a
+# verdict word is ever added again, it goes here too.
+VERDICTS='^(applied|recorded|said|refused|silent|geometry)'
+
 OUT="${TMPDIR:-/tmp}/gawp-parity.$$"
 mkdir -p "$OUT"
 trap 'rm -rf "$OUT"' EXIT
 
 caffeinate -dimsu timeout 600 "$APP" -ApplePersistenceIgnoreState YES \
   --script "$BOX/parity-input.gawp" 2>/dev/null \
-  | grep -E '^(applied|said|refused|silent|geometry)' > "$OUT/app.txt" || true
+  | grep -E "$VERDICTS" > "$OUT/app.txt" || true
 
 caffeinate -dimsu timeout 900 "$CLI" run "$SCRIPT" --report \
   --export slide --out "$OUT/parity.png" --samples 1 2>/dev/null \
-  | grep -E '^(applied|said|refused|silent|geometry)' > "$OUT/cli.txt" || true
+  | grep -E "$VERDICTS" > "$OUT/cli.txt" || true
 
 [ -s "$OUT/app.txt" ] || { echo "parity   the app reported nothing" >&2; exit 1; }
 [ -s "$OUT/cli.txt" ] || { echo "parity   the cli reported nothing" >&2; exit 1; }

@@ -284,3 +284,32 @@ struct ScriptReportRoundTripTests {
         #expect(longest < 9, "a verdict word now fills the column: \(longest)")
     }
 }
+
+/// **THE SHELL FILTER IS A READER OF THE VERDICT ENUM TOO.**
+///
+/// `scripts/parity.sh` greps both binaries' reports for the verdict words
+/// before comparing them. When `recorded` was added, the enum, `rendered`
+/// and `parse` all learned it and that grep did not — so the app's line was
+/// discarded before the comparison ran, and the gate said `show the ligand
+/// as spheres` was one "the app did not report at all" when the app had
+/// reported it perfectly.
+///
+/// A list of these words in a shell script is as much a copy of the enum as
+/// any Swift, so this is the test that keeps the two in step.
+@Suite("every verdict word survives the parity filter")
+struct ParityFilterTests {
+
+    @Test("the filter names every outcome the enum has")
+    func filterCoversTheEnum() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let script = try String(
+            contentsOf: root.appendingPathComponent("scripts/parity.sh"),
+            encoding: .utf8)
+        for outcome in ScriptReport.Outcome.allCases {
+            #expect(script.contains(outcome.rawValue),
+                    "scripts/parity.sh drops `\(outcome.rawValue)` lines")
+        }
+    }
+}
