@@ -16516,3 +16516,46 @@ residues are open. A hand-typed chain past 48 conjuncts is refused in its own
 words, and the refusal is raised for the whole statement: the truncated
 lookahead otherwise fell through to §5.2 and told the user they had joined two
 FILTERS, which they had not. Measured both ways before and after.
+
+---
+
+## 2026-11-29 · ring perception, and the assumption it killed
+
+π-stacking and π-cation had said **not computed** since the interactions
+panel was built, for an honest reason: both need to know where the rings are,
+and a ring is not in a PDB file. `Rings` finds them as cycles in the inferred
+bond graph and keeps the flat ones.
+
+**The design was wrong and one measurement settled it.** Ring RMS from the
+best-fit plane, every five- and six-membered cycle in 1ATP:
+
+| ring | min | median | max |
+|---|---|---|---|
+| PHE, TYR, TRP, HIS | 0.000 | 0.004 | **0.012** |
+| PRO | **0.004** | 0.054 | 0.112 |
+| ATP, adenine | 0.031 | 0.043 | — |
+| ATP, ribose | — | — | 0.190 |
+
+**No flatness threshold separates proline from adenine.** The flattest
+proline is 0.004 Å and every adenine ring is 0.031 Å or worse, so a tolerance
+tight enough to reject the one rejects the ligand the feature exists to
+measure. I had assumed a pyrrolidine pucker would always show; refined
+side-chain restraints flatten some prolines below the coordinate error of a
+2.2 Å ligand.
+
+So 0.1 Å does the job it can do — adenine (0.043) in, ribose (0.190) out —
+and proline is excluded by CHEMISTRY: it is the only amino acid whose side
+chain closes onto its own backbone, so "this ring contains a backbone atom of
+a polymer residue" is exact rather than heuristic.
+
+**And the bug underneath it.** The backbone test read `s.atomNames[atom]`.
+`atomNames` is a NAME TABLE and an atom indexes into it through
+`atoms.nameID`, so that expression returns some other atom's name. It
+compiles, it never crashes, and every answer is wrong — the test rejected
+nothing and the prolines sailed through. The same mistake was in the π-cation
+cation test (`LYS NZ`, `ARG CZ`), so that was silently wrong too. Both now
+use `Structure.atomName(_:)`, which existed all along.
+
+Measured on 2RH1 after the repair: **π-stacking 1, π-cation 3**, with the
+criteria stated beside them — planar 5- or 6-rings, centroids ≤ 5.5 Å,
+offset ≤ 2.0 Å, planes ≤ 30° or ≥ 50°.

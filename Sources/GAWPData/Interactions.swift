@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 /// **WHAT THE LIGAND IS DOING, computed from the atoms in front of us.**
 ///
@@ -145,17 +146,120 @@ public enum Interactions {
         kinds.append(waterBridges(s, subject: subject,
                                   environment: environment))
 
-        // **AND THE TWO THAT ARE NOT COMPUTED**, named rather than left out.
-        kinds.append(Kind(
-            name: "π-stacking", count: nil,
-            criteria: "ring centroids ≤ 5.5 Å",
-            note: "needs ring perception over the ligand, which GAWP infers "
-                + "rather than reads"))
-        kinds.append(Kind(
-            name: "π-cation", count: nil,
-            criteria: "cation to ring centroid ≤ 6.0 Å",
-            note: "the same ring perception"))
+        // **AND THE TWO THAT USED TO SAY "not computed".**
+        //
+        // They needed to know where the rings are, and `Rings` now finds
+        // them from the inferred bonds. The criteria say PLANAR rather than
+        // aromatic, because flatness is what the coordinates can settle and
+        // aromaticity is not — see `Rings`.
+        let bonds = BondInference.infer(s)
+        let subjectRings = Rings.planar(in: s, bonds: bonds, atoms: subject)
+        let environmentRings = Rings.planar(in: s, bonds: bonds,
+                                            atoms: environment)
+        kinds.append(piStacking(s, subjectRings, environmentRings))
+        kinds.append(piCation(s, rings: subjectRings + environmentRings,
+                              subject: subject, environment: environment))
         return kinds
+    }
+
+    /// PLIP's cutoffs: centroids within 5.5 Å, offset within 2.0 Å, and the
+    /// planes either roughly parallel or roughly perpendicular. The band
+    /// between 30° and 50° is neither a sandwich nor a T and is not counted.
+    public static let stackingMax: Float = 5.5
+    public static let stackingOffsetMax: Float = 2.0
+
+    static func piStacking(_ s: Structure, _ a: [PlanarRing],
+                           _ b: [PlanarRing]) -> Kind {
+        let criteria = "planar 5- or 6-rings, centroids ≤ \(stackingMax) Å, "
+            + "offset ≤ \(stackingOffsetMax) Å, planes ≤ 30° (parallel) "
+            + "or ≥ 50° (T-shaped)"
+        guard !a.isEmpty, !b.isEmpty else {
+            // **NO RINGS IS NOT ZERO STACKING.** It is a different fact, and
+            // reporting it as a count of nought would read as "GAWP looked
+            // and there is none" when the right reading is "there is nothing
+            // here that could stack".
+            return Kind(name: "π-stacking", count: nil, criteria: criteria,
+                        note: a.isEmpty
+                            ? "no planar ring in the subject"
+                            : "no planar ring in the environment")
+        }
+        var residues: [Int] = []
+        var count = 0
+        for ringA in a {
+            for ringB in b {
+                // A ring is not stacked with itself, nor with a ring it
+                // shares atoms with: a fused system is one π system.
+                guard Set(ringA.atoms).isDisjoint(with: Set(ringB.atoms))
+                else { continue }
+                let gap = simd_length(ringB.centroid - ringA.centroid)
+                guard gap <= stackingMax else { continue }
+                guard Rings.offset(ringA, ringB) <= stackingOffsetMax
+                else { continue }
+                let angle = Rings.planeAngle(ringA, ringB)
+                guard angle <= 30 || angle >= 50 else { continue }
+                count += 1
+                for atom in ringA.atoms + ringB.atoms {
+                    let r = Int(s.atoms.residueIndex[atom])
+                    if !residues.contains(r) { residues.append(r) }
+                }
+            }
+        }
+        return Kind(name: "π-stacking", count: count, criteria: criteria,
+                    residues: residues.compactMap { ResiduePhrase.of($0, in: s) })
+    }
+
+    /// A cation within 6 Å of a ring's face. The offset test matters more
+    /// here than for stacking: a lysine beside a ring edge is 6 Å from its
+    /// centroid and is not interacting with the π system.
+    public static let cationMax: Float = 6.0
+    public static let cationOffsetMax: Float = 2.0
+
+    static func piCation(_ s: Structure, rings: [PlanarRing],
+                         subject: Selection, environment: Selection) -> Kind {
+        let criteria = "cation to ring centroid ≤ \(cationMax) Å, "
+            + "offset ≤ \(cationOffsetMax) Å"
+        guard !rings.isEmpty else {
+            return Kind(name: "π-cation", count: nil, criteria: criteria,
+                        note: "no planar ring here")
+        }
+        // **WHAT COUNTS AS A CATION**, and it is named rather than guessed:
+        // a lysine's NZ, an arginine's guanidinium carbon, and a metal ion.
+        // A histidine is left out because whether it carries a charge
+        // depends on a pH the file does not state.
+        var cations: [Int] = []
+        for a in subject.atomIndices + environment.atomIndices {
+            guard a < s.atoms.count else { continue }
+            let z = s.atoms.elementZ[a]
+            if metals.contains(z) { cations.append(a); continue }
+            let r = s.residues[Int(s.atoms.residueIndex[a])]
+            // See `Rings.closesOntoTheBackbone`: the atom indexes INTO the
+            // name table, it is not an index of it.
+            let name = s.atomName(a)
+            if r.compID == "LYS", name == "NZ" { cations.append(a) }
+            if r.compID == "ARG", name == "CZ" { cations.append(a) }
+        }
+        guard !cations.isEmpty else {
+            return Kind(name: "π-cation", count: nil, criteria: criteria,
+                        note: "no lysine, arginine or metal cation here")
+        }
+        var residues: [Int] = []
+        var count = 0
+        for ring in rings {
+            let ringAtoms = Set(ring.atoms)
+            for a in cations where !ringAtoms.contains(a) {
+                let p = SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
+                guard simd_length(p - ring.centroid) <= cationMax,
+                      Rings.offset(ring, to: p) <= cationOffsetMax
+                else { continue }
+                count += 1
+                for atom in ring.atoms + [a] {
+                    let r = Int(s.atoms.residueIndex[atom])
+                    if !residues.contains(r) { residues.append(r) }
+                }
+            }
+        }
+        return Kind(name: "π-cation", count: count, criteria: criteria,
+                    residues: residues.compactMap { ResiduePhrase.of($0, in: s) })
     }
 
     // MARK: the tests

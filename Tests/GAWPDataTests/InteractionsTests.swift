@@ -60,18 +60,28 @@ struct InteractionsTests {
                 "1ATP reports \(salt) salt bridges to its ligands, which is the artefact a charge rule applied to the backbone produces")
     }
 
-    /// **WHAT IS NOT COMPUTED IS NAMED.** A panel silently listing six of
-    /// eight interaction types reads as a structure with no stacking in it,
-    /// which is R2's plausible wrong answer about a negative result.
-    @Test("the two kinds that are not computed say so")
-    func uncomputedKindsAreLoud() throws {
+    /// **BOTH ARE COMPUTED NOW**, and this test turned over when they were.
+    ///
+    /// It used to assert the opposite — that π-stacking and π-cation report
+    /// no count and say why — and that was right while the rings were not
+    /// perceived. `Rings` finds them from the inferred bonds, so the honest
+    /// assertion is the other one: a count, or a NAMED reason there cannot
+    /// be one. "Not computed" with no reason remains the thing R2 forbids,
+    /// and that is what is still checked.
+    @Test("the two π kinds report a count, or a stated reason there is none")
+    func piKindsAreComputed() throws {
         let s = try Self.structure("1atp")
         let kinds = Self.profile(s)
         for name in ["π-stacking", "π-cation"] {
-            let k = kinds.first { $0.name == name }
-            #expect(k != nil, "\(name) is missing from the profile entirely")
-            #expect(k?.count == nil, "\(name) reports a count it cannot compute")
-            #expect(k?.note != nil, "\(name) is absent with no reason given")
+            let k = try #require(kinds.first { $0.name == name },
+                                 "\(name) is missing from the profile entirely")
+            #expect(k.count != nil || k.note != nil, "\(name) reports neither a count nor a reason")
+            if k.count == nil {
+                #expect(!(k.note ?? "").isEmpty, "\(name) is absent with an empty reason")
+            }
+            // The criteria are stated either way: a reader must be able to
+            // dispute the rule whether or not it found anything.
+            #expect(!k.criteria.isEmpty, "\(name) states no criteria")
         }
     }
 
