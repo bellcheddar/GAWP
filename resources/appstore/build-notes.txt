@@ -1,77 +1,81 @@
-GAWP 1.43 (43) — recent changes
+GAWP 1.44 (44) — recent changes
 
-Crystal packing, a ray tracer that was drawing in grey, and a margin you
-can read.
+Things that were built and were not connected to anything.
 
-THE COPIES AROUND YOURS
+THE SEQUENCE ROW'S COLOUR BUTTONS
 
-"show the symmetry mates" draws the crystal copies around the molecule
-you loaded, so the two questions a crystallographer asks about an
-interface are answerable here: is it real, and is my ligand sitting in
-one. "show the crystal contacts" is the same sentence. The radius is
-yours to set: "show the symmetry mates within 8 angstroms".
+Chemistry and Figure Colours did nothing at all. The panel held both
+settings and never passed either to the row that draws the cells, so the
+two buttons rendered the same picture. They were measured before and
+after by rendering one script each way: the two images used to be
+identical byte for byte, and now differ as the setting says they should.
 
-The operators come from a table generated from gemmi's IUCr space-group
-tables, 1,184 group settings and 16,699 operators, committed rather than
-written from memory. Which copies are near is an atom-by-atom answer,
-not a comparison of bounding boxes, because the box answer overcounted
-by about half. A structure whose assembly is the identity alone is told
-so by name rather than being shown nothing.
+CLICKING THE SEQUENCE SELECTS WHAT YOU CLICKED
 
-And what the words meant on the day you said them is frozen into the
-script, with the count and the operators recorded beside the line.
+A click on any row of the panel was widened to whatever annotation sat
+in that column, so clicking residue 50 of a structure where 50 is half a
+disulphide selected 50 and 81. That behaviour is right on the sites row,
+where the marker is, and wrong everywhere else: the ruler and the
+sequence are rows of residues. A click now knows which row it landed on.
 
-THE RAY TRACER HAD ALWAYS DRAWN IN GREY
+The box you drag across the panel was also drawn one window-offset to
+the right of the cells it was selecting, on any chain long enough to be
+zoomed. Both of these read as "the ruler is off register" and they were
+two different faults.
 
-"with shadows" traced the figure correctly and coloured it from a second
-copy of the palette that was never filled in. Every traced figure since
-the tracer was built came out grey, which looks enough like a lighting
-choice that nobody questioned it. One palette now. A traced figure also
-keeps its legend and its scale bar, which an early return had been
-dropping, and it still says "path traced" in its provenance, which the
-repair briefly stopped it saying.
+THE SCALE BAR IS BACK
 
-THE GLASS
+It had not been removed. The figure fills the whole window, including
+the part behind the script column, so the bar was being drawn underneath
+that column and had been since the column was docked. Nothing said so,
+because a missing thing looks like a thing you were not looking for.
 
-The panels are on one scale now: one set of corner radii, one set of
-paddings, and a scrim inside the glass so the words have something to
-sit on while the structure still shows through as shape and colour. The
-canvas is black in dark mode, where it had been white. Selecting
-something no longer changes its size, which made a clicked water jump.
-The selection halo is thicker.
+A ZOOM CONTROL
 
-The sentence you type is set in the same face as the sentence in the
-margin. They were two different faces, and a comment in the source
-asserted they matched, which is how it survived every reading.
+On the right of the figure, above the scale bar. The two buttons step in
+and out, and dragging the control zooms continuously. Scrolling and
+pinching still work; this is for a mouse that does not scroll. Like a
+drag or a click, it writes the sentence it means, so the script is still
+the whole of the figure after an hour of mousing.
 
-THE MARGIN IS A SCRIPT THAT REPLAYS
+THE ON-DEVICE MODEL HAS ITS OWN PANEL
 
-The column listed a load's opening look above the load that caused it,
-so the script on screen could not have produced the figure beside it.
-Opening a saved script also emitted defaults the file itself went on to
-state, so six statements in came out as eight. Both fixed: what you read
-down the margin is what you would send someone else to get your picture.
+At the top of the margin, above what is in force. Between questions the
+bar sits banked and reads "ready"; while GAWP is asking it runs cool to
+hot and reads "asking"; afterwards it gives the time the answer took. On
+a Mac with Apple Intelligence switched off it reads "unavailable" and
+stays grey, which is the honest answer and the one you cannot check for
+yourself.
 
-Opening a file no longer offers to recover that same file, which it did
-because it read its own crash copy four hundred milliseconds after
-writing it.
+The meter could not light at all before this release. It was in the
+right place, reading the right numbers from the real call, and nothing
+told the view to draw again while the model was working.
 
-MORE OF WHAT YOU CAN SAY
+D184 IS ASP184
 
-The binding site. The hydrogen bonds between two chains. Adding
-hydrogens, and a straight answer about whether a figure has any.
-Measuring phi, psi, omega and chi. Mutating a residue across every model
-of an NMR ensemble. Showing the sequence. Undo and redo as words you can
-type, not only keys. Help that shows a sentence for every one of the 26
-verbs rather than seven of them.
+The way a paper writes a residue. It used to refuse and offer two
+readings, on the argument that D184 means chain D residue 184 to some
+people; a chain is written "chain D" when it is meant. Fixing it
+uncovered a worse fault: which three-letter code a letter resolved to
+was decided by a hash lookup, so "select K72" on the PKA structure
+resolved to the methylated lysine rather than the catalytic LYS72, and
+the same build could have answered differently next time it launched.
 
-The script now survives a crash: an unsaved session is kept, and File
-then Recover Last Session brings it back.
+WATERS STOP CHANGING SIZE
 
-A meter in the margin shows when GAWP is asking the on-device model
-something and how long the last answer took. It reports GAWP's own
-demand on the Neural Engine, which is what a sandboxed app can honestly
-know, and says so in its label.
+Clicking a residue shows it as sticks, and showing anything that touches
+a water used to put every water in the structure back to full van der
+Waals size. One click on one water made the whole solvent shell swell.
+Waters you style are drawn at the size you asked for; the rest stay at
+PyMOL's size.
 
-2,251 tests, 155 acceptance checks that run the built binary and compare
-what it prints against what the figure contains.
+AND EXPORT SAYS WHEN IT FAILS
+
+Every message ⌘E had to give was written somewhere nothing displayed, so
+a refused export looked exactly like a successful one. An exported
+figure also ignored a background the script had set: black on screen,
+white in the file. Both fixed. More of the export path still differs
+from what is on screen, and that is the next piece of work.
+
+2,254 tests, 155 acceptance checks, and seventeen that drive the real
+mouse pointer at the real window.
