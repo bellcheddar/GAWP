@@ -1,4 +1,4 @@
-GAWP 1.46 (46) — recent changes
+GAWP 1.47 (47) — recent changes
 
 What a frozen record is for, and the export nobody had ever run.
 

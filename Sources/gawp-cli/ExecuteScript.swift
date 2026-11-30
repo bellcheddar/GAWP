@@ -1787,6 +1787,24 @@ func executeScript(_ script: Script, to outPath: String,
             why = h == 0
                 ? "this structure models no hydrogens, so there are none to show"
                 : "\(h) hydrogens are already shown"
+        case "shadows":
+            // **IT IS APPLIED, AND ON EVERY FIGURE.** `with shadows` reached
+            // the `default:` arm below and was reported as "not applied in
+            // v1" — which became false on 2026-11-29, when Marc asked for
+            // every structure to open traced and the loader started emitting
+            // this very decoration into the script. The exporter honours it;
+            // the reporter said it did not.
+            //
+            // The gate caught it by name ("a decoration the exporter
+            // supports was reported as unsupported"), which is the check
+            // that exists because a tool saying it cannot do the thing it
+            // has just done is worse than one that stays quiet.
+            //
+            // The condition is the hardware's, not the version's: see
+            // `prepareTracer`, which says so once when a GPU cannot trace.
+            why = "applied on the settled frame — the figure traces when the "
+                + "camera stops, and stays raster while it moves so an "
+                + "interactive frame keeps its 8.3 ms budget"
         case "labels":
             why = "use `label <selection>`, which draws one"
         case "arrows":

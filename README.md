@@ -192,6 +192,132 @@ meter shows.
 
 ---
 
+## 🗂 The margin panels
+
+The right-hand column is four panels, each a quarter of its height, each
+scrolling inside its own quarter. **Everything in them is clickable, and a
+click writes a sentence** — the same one the sequence ruler writes, so a
+residue opened from a panel is the same open residue as one opened from the
+ruler. Clicking it again closes it; undo reaches it; ⌘S saves it.
+
+**The script**, at the top, which is the figure's definition rather than a log
+of it.
+
+**Annotations**, grouped by source with a live count on every row, so you can
+see what each one found without expanding it:
+
+| Source | Needs the network | What it adds |
+|---|---|---|
+| the structure's own | **no** | disulphides, metal sites, ligand sites, PROSITE motifs, modified residues, chain breaks — found in the coordinates |
+| PDB | **no** | the entry's own `SITE` records, which are what the depositors said the site was |
+| UniProt | yes | binding and active sites, glycosylation, modified residues, domains, variants |
+| Pfam | yes | domain families, through InterPro |
+| KLIFS | yes | the 85-position kinase pocket, and whether the structure is DFG-in or out |
+| GPCRdb | yes | generic (Ballesteros–Weinstein) numbering and the transmembrane segments |
+
+The first two are complete offline. The four database sources are keyed by an
+**accession and never by uploading a sequence or a set of coordinates** — a
+PDB id is enough to learn what the protein is, which is the whole reason the
+lookup goes through SIFTS. Each says which state it is in: pending, offline,
+*(not a kinase)*, *(no UniProt mapping)*. **A source that was never asked is
+never reported as a finding.**
+
+Each annotation is placed on *this model's residues*. A UniProt feature is at
+a position in the canonical sequence; the residue you click is numbered by the
+author of a crystal structure, in a construct that may start at 29 and carry a
+fusion partner. Every source is mapped across — except KLIFS, which answers in
+author numbering already and must not be mapped twice.
+
+**Interactions**, computed from the atoms in front of you rather than posted to
+a web service: hydrogen bonds, hydrophobic contacts, salt bridges, metal
+coordination, halogen bonds, water bridges, π-stacking and π-cation. Every
+count carries the rule that produced it, because a contact number without its
+cutoff is not a measurement.
+
+**The model**, folded on load: the identifier, the experiment, the cell and
+space group, what each chain is, and the contents split into ligands,
+co-factors, crystallisation chemistry and water — because *"is that a fragment
+or a cryoprotectant?"* is a daily question and the file already knows.
+
+---
+
+## 🔬 What GAWP stands on
+
+GAWP vendors no scientific library: the parsers, the selection engine, the
+geometry and the renderer are its own. What is listed here is what it **draws
+on** — data it fetches by accession, criteria it adopts rather than invents,
+and one table it generates at build time. Every DOI below was resolved and
+checked against the paper it names.
+
+**Databases GAWP fetches from.** All by accession; see *Network, privacy and
+the ledger* below.
+
+**The call is the whole request.** `{accession}` is a PDB id, a UniProt
+accession or a ligand code, and it is all that is sent — these are `GET`s with
+no body, and GAWP makes no `POST` anywhere. Every one is written down here
+because a privacy claim you cannot check is a promise rather than a fact; the
+egress ledger records each call as it happens.
+
+| Source | What GAWP asks it | The call | Reference |
+|---|---|---|---|
+| RCSB PDB | coordinates | `files.rcsb.org/download/{accession}.cif` | [10.1093/nar/28.1.235](https://doi.org/10.1093/nar/28.1.235) |
+| RCSB Model Server | the same, as BinaryCIF | `models.rcsb.org/{accession}.bcif` | same |
+| RCSB CCD | what a ligand code means | `files.rcsb.org/ligands/view/{accession}.cif` | same |
+| PDBe SIFTS | residue-level PDB ↔ UniProt mapping, the hop every annotation takes | `www.ebi.ac.uk/pdbe/api/mappings/uniprot/{accession}` | [10.1093/nar/gky1114](https://doi.org/10.1093/nar/gky1114) |
+| UniProt | sequence features: sites, domains, modifications, variants | `rest.uniprot.org/uniprotkb/{accession}.json` | [10.1093/nar/gkae1010](https://doi.org/10.1093/nar/gkae1010) |
+| Pfam, via InterPro | domain families and their ranges | `www.ebi.ac.uk/interpro/api/entry/pfam/protein/uniprot/{accession}/` | [10.1093/nar/gkaa913](https://doi.org/10.1093/nar/gkaa913) |
+| KLIFS | the kinase, and whether it is DFG-in | `klifs.net/api/structures_pdb_list?pdb-codes={accession}` | [10.1093/nar/gkv1082](https://doi.org/10.1093/nar/gkv1082) |
+| KLIFS | the 85 pocket positions of that structure | `klifs.net/api/interactions_match_residues?structure_ID={id}` | same |
+| GPCRdb | generic numbering and transmembrane segments | `gpcrdb.org/services/residues/{name}/` | [10.1093/nar/gkaa1080](https://doi.org/10.1093/nar/gkaa1080) |
+| AlphaFold DB | predicted models, with pLDDT | `alphafold.ebi.ac.uk/files/AF-{accession}-F1-model_v6.cif` | [10.1093/nar/gkab1061](https://doi.org/10.1093/nar/gkab1061) |
+| EMDB | electron density maps | `ftp.ebi.ac.uk/pub/databases/emdb/structures/{accession}/map/{accession}.map.gz` | [10.1093/nar/gkad1019](https://doi.org/10.1093/nar/gkad1019) |
+| RCSB search | `load` completions, as you type | `search.rcsb.org` | same as RCSB PDB |
+
+Two of those are worth reading twice. **KLIFS costs two calls** — the first
+returns a `structure_ID` and the second is keyed by it — and it is the only
+source keyed by a **PDB id** rather than an accession. **GPCRdb is keyed by
+its own protein name**, which is the UniProt entry name lowercased:
+`ADRB2_HUMAN` becomes `adrb2_human`.
+
+**One endpoint is declared and deliberately not called.** `rest.uniprot.org/blast`
+would take a *sequence*, which is a different egress class entirely, so it is
+in the manifest marked `sequence` and nothing in the app reaches it. A local
+search is the intended answer there instead.
+
+
+**Methods and criteria GAWP implements.** Reimplemented in Swift, with the
+published rule stated in the figure rather than buried in the code.
+
+| Method | Where it shows | Reference |
+|---|---|---|
+| PLIP's interaction criteria | the cutoffs in the interactions panel | [10.1093/nar/gkab294](https://doi.org/10.1093/nar/gkab294) |
+| DSSP (Kabsch & Sander) | secondary structure along the sequence row | [10.1002/bip.360221211](https://doi.org/10.1002/bip.360221211) |
+| Shrake–Rupley | solvent-accessible surface area | [10.1016/0022-2836(73)90011-9](https://doi.org/10.1016/0022-2836(73)90011-9) |
+| Kabsch superposition | `align` and `compare` | [10.1107/S0567739476001873](https://doi.org/10.1107/S0567739476001873) |
+| Ramachandran | the φ/ψ plot and its outlier counts | [10.1016/S0022-2836(63)80023-6](https://doi.org/10.1016/S0022-2836(63)80023-6) |
+| Marching cubes | density isosurfaces | [10.1145/37401.37422](https://doi.org/10.1145/37401.37422) |
+| PROSITE patterns | the sequence motifs in the annotations panel | [10.1093/nar/gks1067](https://doi.org/10.1093/nar/gks1067) |
+| Bondi van der Waals radii | sphere and surface radii | [10.1021/j100785a001](https://doi.org/10.1021/j100785a001) |
+| Cordero covalent radii | bond inference | [10.1039/b801115j](https://doi.org/10.1039/b801115j) |
+
+**Used at build time, not shipped.**
+
+| Tool | What it does | Reference |
+|---|---|---|
+| gemmi | generates `SpaceGroupTable.swift` from the IUCr tables — 530 space groups written out by a program rather than by hand | [10.21105/joss.04200](https://doi.org/10.21105/joss.04200) |
+
+**Compared against, not used.** PyMOL, ChimeraX and Mol\* are the tools this
+one is measured against: GAWP reads `.pml` and `.cxc` scripts, and the
+acceptance checks compare its figures and counts with theirs. CCP4 is the
+ecosystem its file formats come from
+([10.1107/S2059798319011471](https://doi.org/10.1107/S2059798319011471)).
+
+**Swift packages**, the only code dependencies: `swift-collections`,
+`swift-async-algorithms`, and `swift-snapshot-testing` with `swift-custom-dump`
+for tests.
+
+---
+
 ## 📖 The grammar
 
 Every sentence is **one verb, one thing to act on, and any number of
