@@ -1,56 +1,46 @@
-What a frozen record is for, and the export nobody had ever run.
+Four panels in the margin, five annotation sources, and every interaction
+computed.
 
-A FROZEN RECORD STANDS UNTIL YOU ASK FOR A NEW ONE
+THE PANELS, AND EVERYTHING IN THEM IS CLICKABLE
 
-GAWP writes down what a vague word meant on the day you used it. Annotate
-the binding site and the script keeps the residues it was, with the date,
-on its own indented line. The point of that note is that a reader of your
-figure can tell whether a number came from the structure as it is today or
-from the structure as it stood when the claim was made.
+The right-hand column is four panels now: the script, the annotations, the
+interactions, and the model folded on load. A click on any chip opens those
+residues on the canvas exactly as a click on the sequence ruler does, because
+it runs the same rule — sticks on, selected, and a second click closes them.
+Undo reaches it and a save keeps it, because it is a line in the script like
+everything else.
 
-The app displayed those notes and never read them. Every annotation and
-every measurement in an opened script was worked out again against the
-current structure, so a script carrying a frozen distance showed one number
-beside a line that stated another, with nothing saying which the figure
-used. The notes stand now, and a line whose value is frozen says so.
+WHAT THE ANNOTATIONS PANEL KNOWS
 
-An annotation made in the app wrote no note at all, while the same
-annotation made at the command line wrote a full one. Both write the same
-note now.
+Grouped by source, with a live count on every row so you can see what each
+found without opening it.
 
-"re-resolve the binding site" is the one sentence that updates a frozen
-note. It said it had and it had not: the old residues stayed in the script,
-in the margin and in the figure. It replaces them now, and says how many it
-replaced.
+Two sources need no network at all. The structure's own annotations come out
+of the coordinates, and the PDB's SITE records were in the file all along --
+what the depositors said the site was, which is a different claim from the
+distance sweep GAWP does itself, so the panel keeps them apart.
 
-A LINE THAT DID NOT HAPPEN IS NOT IN YOUR SCRIPT
+Four more are fetched by accession: UniProt features, Pfam domains, the KLIFS
+kinase pocket with its DFG-in or DFG-out label, and GPCRdb's generic numbering
+and transmembrane segments. Each is placed on this model's residues through
+SIFTS, because a UniProt position is not a residue number in a construct that
+starts at 29 and carries a fusion partner.
 
-A load that failed left its sentence behind. A file that had moved, an
-accession no server had, air-gap mode turned on: the script went on saying
-"load 2rh1" with nothing loaded, and saving wrote that. Opening the file
-later replayed a figure the session never had. The line comes back out.
+Nothing of yours is ever sent. An accession goes out and that is all -- never
+a sequence, never coordinates. The README lists every call.
 
-Undoing a mutation restored the original atoms only when the new residue
-had a different number of atoms from the old one. Swapping a leucine for an
-isoleucine did not, so the undo left the mutation in the coordinates with
-nothing in the script accounting for it.
+A source that was not asked is never reported as a finding. Offline, no
+mapping, not a kinase, not a GPCR: each says which it is.
 
-THE FIGURE THE APP WRITES
+PI-STACKING AND PI-CATION ARE COMPUTED
 
-Exporting from the app runs code that, until this build, nothing had ever
-executed from start to finish outside the window: it ends in a save panel,
-and a save panel needs somebody to click it. Three faults had collected
-there in a week. It can be run unattended now, and it is, every time the
-project's checks run, on a real figure whose pixels are counted. An export
-that comes out empty is a valid picture file of nothing, and that is the
-one failure no other check could see.
+Those two rows said "not computed" for an honest reason: both need to know
+where the rings are, and a ring is not in a PDB file. The rings are found from
+the bonds now. Every count still carries the rule that produced it.
 
-SMALLER
+SMALL MOLECULES OPEN AS STICKS
 
-Typing a sentence rebuilt the whole drawing engine, with all its shaders,
-before answering. It is built once now.
-
-The row of tool icons and workspace tabs, taken out of the window last week
-so that GAWP is driven by sentences, is out of the source as well.
-
-2,264 tests, 155 acceptance checks.
+Ligands, co-factors, ions and the crystallisation chemistry open as sticks
+rather than as space-filling spheres, so a ligand in a pocket has visible
+geometry instead of being a grey blob. It is a line in the script, so your own
+style replaces it.
