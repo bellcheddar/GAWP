@@ -45,6 +45,23 @@ public enum ExportSampling {
     public static let settle = 20
     /// Path-traced exports converge more slowly, so tier C takes more.
     public static let traced = 64
+
+    /// **AND THE LIVE VIEW CONVERGES NO FASTER THAN THE EXPORT DOES.**
+    ///
+    /// The viewport asked `hasSettled()` for its verdict, whose default is
+    /// `settle` — the RASTER number, 20. A rastered figure is converged at
+    /// 20 jittered samples; a path-traced one at 20 is visibly speckled,
+    /// because Monte Carlo noise falls as 1/√N and 20 samples is nowhere
+    /// near. The constant above says so in its own comment and the live path
+    /// did not read it. Marc saw it as stippling on the ribbons.
+    ///
+    /// Higher than the export's 64, not lower, and the reason is that this
+    /// one is FREE once reached: an export pays for every sample it takes,
+    /// while the viewport accumulates one per frame and then holds the
+    /// finished image without tracing again. 256 at ~57 fps is about four
+    /// seconds of refinement after the camera stops, visibly improving
+    /// throughout, and nothing after that.
+    public static let liveTraced = 256
 }
 
 public enum JournalPreset: String, Sendable, Equatable, CaseIterable {

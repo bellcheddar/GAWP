@@ -14,6 +14,40 @@ struct AccumulationPassTests {
     /// This runs the real pass on the real device and checks the real
     /// arithmetic: averaging a constant must give that constant, and
     /// averaging two alternating values must converge on their mean.
+    /// **A SETTLED TRACED FIGURE HAS TO SURVIVE BEING SETTLED.**
+    ///
+    /// The live view traced only while `hasSettled()` was false, so the frame
+    /// after the twentieth sample fell through to the rasteriser and painted
+    /// over the finished traced picture. From outside that is ray tracing
+    /// appearing for a moment on every load and then vanishing — which is
+    /// exactly how Marc described it, and the gate had been printing it all
+    /// along as "20 of 174 frames path traced live".
+    ///
+    /// Holding the image must not cost a traced sample a frame, so the view
+    /// re-presents what the accumulator already holds. That requires the
+    /// accumulated texture to be reachable, and to be absent before there is
+    /// anything to show rather than an empty texture presented as a figure.
+    @Test("the accumulated image is reachable once, and only once, there is one")
+    func settledImageIsReachable() throws {
+        let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")
+        let queue = try #require(device.makeCommandQueue(),
+                                 "a device that cannot make a queue is broken")
+        let pass = try AccumulationPass(device: device)
+        #expect(pass.settledImage == nil,
+                "an accumulator with no samples offered an image to present")
+        let frame = try AccumulationPassTests.constant(0.5, device: device,
+                                                       queue: queue)
+        let buffer = try #require(queue.makeCommandBuffer(),
+                                  "a queue that cannot make a buffer is broken")
+        _ = try pass.accumulate(frame, in: buffer)
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        let held = try #require(pass.settledImage,
+                                "a sample was accumulated and nothing was held to re-present")
+        #expect(held.width == frame.width && held.height == frame.height,
+                "the held image is \(held.width)x\(held.height), the frame \(frame.width)x\(frame.height)")
+    }
+
     @Test("the pass computes a running mean on the GPU")
     func accumulatesAMean() throws {
         let device = try #require(MTLCreateSystemDefaultDevice(), "a Metal renderer with no device: this asserted NOTHING")

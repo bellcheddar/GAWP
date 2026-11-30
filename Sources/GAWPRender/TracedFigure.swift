@@ -62,6 +62,24 @@ public enum TracedFigure {
         scene.decorations.values.contains { $0.contains("shadows") }
     }
 
+    /// **THE STYLES TIER C WILL NOT DRAW, named once.**
+    ///
+    /// `render` refuses these and says so. The LIVE view had the same rule
+    /// written only in a doc comment — "Returns false when the figure asks
+    /// for something tier C will not draw, a surface, say" — and no code, so
+    /// it traced a surface figure as the ATOMS UNDERNEATH IT: lumpy van der
+    /// Waals spheres standing in for a solvent-excluded surface, which is
+    /// precisely the substitution `render` refuses by name a few lines down.
+    ///
+    /// Returning the names rather than a Bool so the caller can say which
+    /// style it is refusing, and so there is one owner of the rule instead
+    /// of two that drift.
+    public static func untraceable(_ scene: SceneState) -> [String] {
+        Array(Set(scene.styles.values.filter {
+            Style(rawValue: $0)?.group == .surface
+        }))
+    }
+
     /// Path-traces the scene, or refuses with a reason.
     ///
     /// `camera` keeps its ORIENTATION and loses its projection: tier C is a

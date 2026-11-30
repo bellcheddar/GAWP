@@ -8262,6 +8262,23 @@ struct CanvasWorkspace: View {
         /// The scene the tracer's acceleration structure was built from, so
         /// a rebuild happens when the figure changes and not every frame.
         var tracedRevision: Int = -1
+
+        /// **PICKING READS A BUFFER ONLY THE RASTERISER WRITES.**
+        ///
+        /// `pickLive` answers from `liveIDTexture`, filled as colour
+        /// attachment 1 of the raster pass. A traced frame writes no such
+        /// buffer, so a viewport that traces every frame leaves it stale and
+        /// a click finds "no atom pixels at all" — which the gate reported
+        /// the moment a traced figure stopped being painted over by the
+        /// rasteriser. The old bug was keeping picking alive by accident:
+        /// reverting to raster refreshed the ids as a side effect.
+        ///
+        /// So each settle draws ONE raster frame first, to leave a current
+        /// id buffer behind, and traces from the next frame on. The camera
+        /// does not move during a settle, so one is enough; without this
+        /// flag `samples == 0` would re-trigger it forever and nothing would
+        /// ever trace.
+        var pickIDsStale = true
         /// Task 4.1's raymarcher. Built once; the field is re-uploaded only
         /// when the scene changes, never when contour or carve move.
         var surface: SurfaceRaymarch?
@@ -8307,6 +8324,9 @@ struct CanvasWorkspace: View {
             guard scheduler.tier != .settled else { return }
             scheduler.settle()
             accumulation?.reset()
+            // A new settle: the camera has moved, so the id buffer behind
+            // the last one describes a view that is gone.
+            pickIDsStale = true
             host.resolutionScale = CGFloat(RenderTier.settled.resolutionScale)
         }
 
@@ -8499,6 +8519,8 @@ struct CanvasWorkspace: View {
         /// previous figure.
         /// Said once, not once a frame: see `prepareTracer`.
         var shadowsRefused = false
+        /// Said once, like `shadowsRefused`: this is read every frame.
+        var surfaceRefused = false
 
         func prepareTracer(scene state: SceneState,
                            state built: SceneGPUState) -> Bool {
@@ -8521,6 +8543,29 @@ struct CanvasWorkspace: View {
                                    + "ray tracing, so the figure is rastered. "
                                    + "The script still states `with shadows`, "
                                    + "and a Mac that can trace will draw it.")
+                }
+                return false
+            }
+            // **A SURFACE IS REFUSED, which this had only ever claimed.**
+            //
+            // The doc comment above has always said a surface returns false.
+            // Nothing below implemented it, so a `show … as surface with
+            // shadows` figure traced the atoms underneath the surface and
+            // presented overlapping spheres as a solvent-excluded surface —
+            // R2's plausible wrong answer, in the viewport, by default once
+            // shadows became one. The export has refused it by name since it
+            // was written; `TracedFigure.untraceable` is now the one owner
+            // of the rule so the two cannot disagree.
+            let refused = TracedFigure.untraceable(state)
+            guard refused.isEmpty else {
+                if !surfaceRefused {
+                    surfaceRefused = true
+                    notices.append("shadows   NOT TRACED — tier C does not "
+                                   + "draw \(ResiduePhrase.listed(refused)), "
+                                   + "which is raymarched rather than built "
+                                   + "from triangles. The figure is rastered "
+                                   + "and the script still states "
+                                   + "`with shadows`.")
                 }
                 return false
             }
@@ -8706,6 +8751,20 @@ struct CanvasWorkspace: View {
             // converged, path-traced picture of the WRONG FIGURE, and the
             // most convincing wrong answer this renderer could produce.
             tracedRevision = -1
+            // **AND SO IS THE PICK BUFFER, for the same reason.**
+            //
+            // `settle()` marks the ids stale when the CAMERA stops, and it
+            // only fires on the transition into `.settled`. A figure that
+            // loads while the view is already settled therefore never
+            // reached it: the one raster frame had been spent before this
+            // structure's geometry existed, leaving an empty id buffer that
+            // nothing refreshed, and a click found no atom anywhere on a
+            // figure plainly covered in them. The gate caught it as
+            // "the figure reports no atom pixels at all".
+            //
+            // The figure changing is exactly as invalidating as the camera
+            // moving, and this is where the figure changes.
+            pickIDsStale = true
             // **THE SELECTION SURVIVES A REBUILD, which it did not.**
             //
             // `geometry` is REPLACED here: `SceneRenderer.build` returns a
@@ -10531,8 +10590,43 @@ struct CanvasWorkspace: View {
                 FrameCounter.shared.cameraHalfHeight =
                     engine.camera.distance
                     * tan(engine.camera.fieldOfView * .pi / 360)
+                // A traced figure needs far more samples than a rastered
+                // one to stop being speckled: see `ExportSampling.liveTraced`.
+                // **WHETHER IT WILL TRACE, not whether it was asked to.**
+                //
+                // A figure that asks for shadows and cannot have them — a
+                // surface, or a GPU with no ray tracing — still rasters, and
+                // a jittered raster is converged at 20. Keying the target
+                // off the REQUEST alone sent those figures chasing 256
+                // raster samples for an image that stopped improving at 20,
+                // which is twelve times the GPU for nothing.
+                let wantsTracing = TracedFigure.wanted(sceneState)
+                    && TracedFigure.untraceable(sceneState).isEmpty
+                    && engine.renderer.device.supportsRaytracing
+                let settleTarget = wantsTracing
+                    ? ExportSampling.liveTraced : ExportSampling.settle
                 let settling = engine.tier == .settled
-                    && engine.accumulation?.hasSettled() == false
+                    && engine.accumulation?
+                        .hasSettled(target: settleTarget) == false
+                // **AND A TRACED FIGURE STAYS ON SCREEN ONCE IT IS DRAWN.**
+                //
+                // The traced branch below used to be gated on `settling`,
+                // which is false the moment accumulation reaches its twenty
+                // samples. So the figure traced, finished, and the very next
+                // frame fell through to the rasteriser and painted over it —
+                // for exactly twenty frames of every settle, which the gate
+                // reported all along as "20 of 174 frames path traced live"
+                // without anyone reading it as 154 frames of overwriting.
+                //
+                // Harmless while `with shadows` was something you asked for.
+                // From the day it became the default it was EVERY load, and
+                // from outside it looked like ray tracing not working at all:
+                // a flash of the good figure, then the plain one.
+                //
+                // `.settled` is the whole condition now. Settling traces a
+                // new sample; settled re-presents what is already there, so
+                // holding the picture costs no sample a frame.
+                let tracingNow = engine.tier == .settled
                 FrameCounter.shared.settledSamples =
                     engine.accumulation?.samples ?? 0
                 // **LIVE TIER C.** When the script asks for shadows and the
@@ -10540,18 +10634,58 @@ struct CanvasWorkspace: View {
                 // rather than by jittered raster. Dragging stays raster:
                 // §2 budgets 8.3 ms for an interactive frame and a traced
                 // sample does not fit in it.
-                if settling, TracedFigure.wanted(sceneState),
+                if tracingNow, wantsTracing,
                    let st = engine.scene,
                    let acc = engine.accumulation,
                    engine.prepareTracer(scene: sceneState, state: st) {
                     if let tracer = engine.tracer {
-                        try? engine.renderer.drawTraced(
-                            into: drawable, tracer: tracer,
-                            camera: engine.camera, accumulation: acc,
-                            sampleIndex: acc.samples,
-                            background: SIMD3(g.r, g.g, g.b))
-                        FrameCounter.shared.tracedFrames += 1
-                        return
+                        // ONE RASTER FRAME PER SETTLE, so a click still has
+                        // an id buffer to read. It presents the same image
+                        // the drag was already showing, so nothing flashes.
+                        if engine.pickIDsStale {
+                            engine.pickIDsStale = false
+                            try? engine.renderer.draw(
+                                into: drawable, geometry: engine.geometry,
+                                bonds: engine.bonds, ribbon: engine.ribbon,
+                                instances: engine.selfInstances
+                                    ?? engine.instances,
+                                camera: engine.camera,
+                                clear: MTLClearColorMake(Double(g.r),
+                                                         Double(g.g),
+                                                         Double(g.b), 1),
+                                // NOT into the accumulator: a raster sample
+                                // averaged into a traced mean is a different
+                                // image blended with the one being refined.
+                                accumulation: nil,
+                                sampleIndex: 0,
+                                surface: engine.surface?.field == nil
+                                    ? nil : engine.surface,
+                                surfaceUniforms: engine.surfaceUniforms,
+                                colourVision: colourVision,
+                                material: liveMaterial,
+                                peers: engine.composed.map {
+                                    ($0.state.geometry, $0.state.bonds,
+                                     $0.state.ribbon, $0.instances)
+                                })
+                            return
+                        }
+                        if settling {
+                            try? engine.renderer.drawTraced(
+                                into: drawable, tracer: tracer,
+                                camera: engine.camera, accumulation: acc,
+                                sampleIndex: acc.samples,
+                                background: SIMD3(g.r, g.g, g.b))
+                            FrameCounter.shared.tracedFrames += 1
+                            return
+                        }
+                        // Settled: show it again, trace nothing. If there is
+                        // nothing accumulated to show, fall through and
+                        // raster rather than present an empty drawable.
+                        if (try? engine.renderer.presentTraced(
+                                into: drawable, accumulation: acc)) == true {
+                            FrameCounter.shared.tracedFrames += 1
+                            return
+                        }
                     }
                 }
                 try? engine.renderer.draw(

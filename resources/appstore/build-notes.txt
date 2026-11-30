@@ -1,4 +1,4 @@
-GAWP 1.48 (48) — recent changes
+GAWP 1.49 (49) — recent changes
 
 Five figure effects were doing nothing, and saying they had worked.
 

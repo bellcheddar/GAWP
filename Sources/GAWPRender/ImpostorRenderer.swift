@@ -1324,6 +1324,37 @@ public extension ImpostorRenderer {
     /// two implementations, or a traced image would keep averaging frames
     /// from a camera that has moved — which looks like smearing, and reads
     /// as a renderer bug rather than a stale accumulator.
+    /// **SHOWS THE SETTLED TRACED IMAGE AGAIN, tracing nothing.**
+    ///
+    /// The live view traced only while the figure was still settling, and the
+    /// frame after it settled fell through to the rasteriser — so the traced
+    /// picture appeared, finished, and was immediately replaced by a rastered
+    /// one. Every load behaved that way once `with shadows` became the
+    /// default, which is what "ray tracing isn't working" looked like from
+    /// outside: it worked, for twenty frames, and then was painted over.
+    ///
+    /// Keeping it on screen must not cost a sample a frame, or a settled
+    /// figure would path-trace forever at 60 fps for an image that cannot
+    /// improve. This resolves what `AccumulationPass` already holds.
+    ///
+    /// Returns false when there is nothing accumulated to show, so the caller
+    /// can fall back rather than present an empty drawable.
+    @discardableResult
+    func presentTraced(into drawable: CAMetalDrawable,
+                       accumulation: AccumulationPass) throws -> Bool {
+        guard let mean = accumulation.settledImage,
+              drawable.texture.width > 0, drawable.texture.height > 0,
+              mean.width == drawable.texture.width,
+              mean.height == drawable.texture.height else { return false }
+        guard let cmd = queue.makeCommandBuffer() else {
+            throw RenderError.noCommandQueue
+        }
+        try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
+        cmd.present(drawable)
+        cmd.commit()
+        return true
+    }
+
     func drawTraced(into drawable: CAMetalDrawable,
                     tracer: RayTracedTierC,
                     camera: Camera,

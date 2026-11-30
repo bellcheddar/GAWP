@@ -440,7 +440,7 @@ public final class RayTracedTierC {
     // atom's bounding box. This is §1's "one geometry, two renderers": no
     // tessellation, so the silhouette is exact at any zoom and the traced
     // image matches the impostor image it was approved from.
-    [[intersection(bounding_box, instancing)]]
+    [[intersection(bounding_box, instancing, triangle_data)]]
     BoundingBoxResult sphereIntersection(
             float3 origin [[origin]],
             float3 direction [[direction]],
@@ -490,7 +490,7 @@ public final class RayTracedTierC {
                       device const uchar *colours [[buffer(1)]],
                       constant Uniforms &u [[buffer(2)]],
                       instance_acceleration_structure accel [[buffer(3)]],
-                      intersection_function_table<instancing> table [[buffer(4)]],
+                      intersection_function_table<instancing, triangle_data> table [[buffer(4)]],
                       constant bool &writeGuides [[buffer(5)]],
                       device const float4 *palette [[buffer(6)]],
                       device const float4 *ribVerts [[buffer(7)]],
@@ -523,7 +523,18 @@ public final class RayTracedTierC {
         // structure. Metal refuses to put both geometry types in a single
         // primitive structure, which it reports by sending a bounding-box
         // selector to the triangle descriptor and crashing the process.
-        intersector<instancing> isect;
+        // **`triangle_data` IS WHAT MAKES A RIBBON SMOOTH.** Without it
+        // there are no barycentric coordinates, so the closest-hit code had
+        // only the triangle's own geometric normal to shade with — flat
+        // shading, which on a cartoon is visible faceting down every helix
+        // and strand. The vertex normals were in the buffer the whole time,
+        // written by the ribbon builder and never read.
+        //
+        // The previous comment here called the plumbing its reason: it has
+        // to be spelled on the intersector, the function table AND the
+        // bounding-box intersection function, and Metal rejects the mix.
+        // That is three words and a correct cartoon.
+        intersector<instancing, triangle_data> isect;
 
         float3 radiance = float3(0.0);
         float3 throughput = float3(1.0);
@@ -558,11 +569,28 @@ public final class RayTracedTierC {
                 float3 p0 = ribVerts[i0 * 2u].xyz;
                 float3 p1 = ribVerts[i1 * 2u].xyz;
                 float3 p2 = ribVerts[i2 * 2u].xyz;
-                // THE GEOMETRIC NORMAL, not an interpolated one. It is exact
-                // for the triangle actually hit, and it needs no barycentric
-                // coordinates — which would mean tagging the intersector and
-                // the function table with `triangle_data` throughout.
-                n = normalize(cross(p1 - p0, p2 - p0));
+                // **THE INTERPOLATED VERTEX NORMAL.** A ribbon is a
+                // smooth surface approximated by triangles; shading it with
+                // each triangle's own normal draws the approximation instead
+                // of the surface, and every facet is visible.
+                //
+                // The vertices carry their normals already — eight floats is
+                // xyz + palette index, then normal + selection flag — so the
+                // second float4 of each is the normal the builder computed
+                // along the spline. Barycentric weights across the three is
+                // ordinary Phong interpolation.
+                float2 bc = hit.triangle_barycentric_coord;
+                float3 n0 = ribVerts[i0 * 2u + 1u].xyz;
+                float3 n1 = ribVerts[i1 * 2u + 1u].xyz;
+                float3 n2 = ribVerts[i2 * 2u + 1u].xyz;
+                float3 interp = n0 * (1.0 - bc.x - bc.y)
+                              + n1 * bc.x + n2 * bc.y;
+                // A degenerate or unset vertex normal would interpolate to
+                // zero and `normalize` it into NaN, which paints black
+                // speckle. The triangle's own normal is the honest fallback
+                // for exactly that triangle.
+                float3 geo = normalize(cross(p1 - p0, p2 - p0));
+                n = length_squared(interp) > 1e-12 ? normalize(interp) : geo;
                 // A ribbon is two-sided: a sheet lit from behind would come
                 // back black without this.
                 if (dot(n, dir) > 0.0) { n = -n; }

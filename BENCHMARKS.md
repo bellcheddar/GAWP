@@ -16581,3 +16581,22 @@ broken, the frame it read was empty.
 **The gate asserted all four counts and could not fail.** Each check matched
 `[0-9]*`, which `0` satisfies, so the check that existed to prove the wash
 softened something passed while it softened nothing. Now `[1-9][0-9]*`.
+
+## The live traced viewport (2026-11-30)
+
+Three defects, one visible symptom: "ray tracing not working, flashes and
+reverts, ribbons stippled". 1ubq, `--frametest`, after each repair.
+
+| | traced frames | rate |
+|---|---|---|
+| before | 20 of 174 | 58.9 fps |
+| the traced frame held | 169 of 169 | 57.5 fps |
+| and refined to 256 samples | 361 of 361 | 59.4 fps |
+
+The rate does not fall because a settled figure is re-presented rather than
+re-traced: 256 samples of refinement after the camera stops, then no tracing
+at all until it moves again.
+
+Faceting and speckle were separate causes and were fixed separately so each
+could be attributed: the ribbon's vertex normals were present in the buffer
+and unread (flat shading), and the sample target was the raster one.
