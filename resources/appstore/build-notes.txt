@@ -1,50 +1,37 @@
 GAWP 1.50 (50) — recent changes
 
-Ray tracing stays on screen now, the ribbons are smooth, and clicking a
-residue works for the right reason.
+The figure ray traces while you turn it.
 
-RAY TRACING APPEARED AND THEN VANISHED
+RAY TRACING, WHILE THE CAMERA MOVES
 
-Every structure opens with traced shadows. It traced, finished, and the very
-next frame was drawn by the rasteriser on top of it, so what you saw was a
-flash of the good figure and then a plainer one. That happened on every load.
+It already did this when a script turned the figure, and never when you did.
+A scripted spin leaves the renderer in its settled state, where tracing is
+allowed; dragging with the mouse switched to the faster rasteriser, on the
+grounds that a traced sample would not fit in an interactive frame. That was
+written when tracing could only draw spheres, and it had not been true for a
+while: ubiquitin turns through 121 degrees tracing every frame at 59 frames
+a second.
 
-The traced figure stays now. It refines while the camera is still and is held
-without being redrawn, so keeping it costs nothing: 59.5 frames a second with
-every frame traced, against twenty frames out of a hundred and seventy before.
+So dragging traces now. The figure you turn is the figure you get.
 
-THE STIPPLING ON THE RIBBONS
+WHY THIS NEEDED A DENOISER
 
-Two separate causes, which looked like one.
+A moving camera cannot average frames together. Averaging across a turn
+blends one view into another, so every frame of a drag is a single
+path-traced sample, and a single sample is speckle rather than a picture.
 
-The ribbon was shaded with each triangle's own flat normal, which draws the
-approximation rather than the surface, so every helix and strand showed its
-facets. The smooth normals were already there and nothing had ever read them.
+The denoiser that already smooths exported figures now runs on moving ones.
+It is guided by the surface normal and colour of whatever each ray hit
+first, both of which are exact rather than sampled, so it can tell a real
+edge from noise. It runs only while the image is still noisy, and stops once
+there is nothing left to remove, where it would cost detail instead.
 
-And the viewport judged a path-traced image by the sample count meant for the
-rastered one. Twenty samples is converged for a rastered figure and nowhere
-near it for a traced one, so the figure was speckled. It now refines over
-about four seconds after the camera stops, and then stops working.
+WHAT IT COSTS
 
-A SURFACE SAID IT WAS TRACED AND WAS NOT
+Ubiquitin holds 59 frames a second turning, against 59 standing still. The
+GPU spends about 12.7 milliseconds a frame, which fits a 60 Hz display and
+is more than the 8.3 milliseconds this renderer sets itself as a target. A
+much larger structure has not been measured while turning.
 
-`show the protein as surface with shadows` drew the atoms underneath the
-surface: overlapping spheres standing in for a solvent-excluded surface,
-which is a different claim about the molecule. The command line has refused
-that by name since it was written. The app now refuses it the same way, says
-which style it will not trace and why, and draws the surface properly, at
-sixty frames a second rather than sixteen.
-
-CLICKING A RESIDUE
-
-Clicking reads a record of what is at each pixel, and only the rasteriser
-writes it. It had been kept up to date by the very bug described above, so
-fixing that broke clicking. It is now refreshed deliberately, once per
-settle and whenever the figure changes.
-
-THE BACKGROUND A SCRIPT STATES
-
-`colour the background in black` exported a white file. The statement was
-heard while the structure was still loading and quietly dropped, and the
-viewport looked right in dark mode either way, so only the exported file
-disagreed. The file says what the script says.
+If rotation feels heavy on a big structure, that is worth reporting, and the
+number above is why.
