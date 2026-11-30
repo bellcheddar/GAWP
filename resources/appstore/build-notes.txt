@@ -1,4 +1,4 @@
-GAWP 1.51 (51) — recent changes
+GAWP 1.52 (52) — recent changes
 
 Turning the figure with the mouse is smooth, and it stays ray traced while
 you turn it.

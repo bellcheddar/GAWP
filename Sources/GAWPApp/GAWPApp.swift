@@ -1296,6 +1296,24 @@ final class FrameCounter {
     func recordGPU(_ seconds: Double) {
         guard seconds > 0 else { return }
         gpuSamples.append(seconds * 1000)
+        recent.append(seconds * 1000)
+        if recent.count > 30 { recent.removeFirst(recent.count - 30) }
+    }
+
+    /// **THE LAST THIRTY FRAMES, for a decision that must be made DURING a
+    /// drag rather than after it.**
+    ///
+    /// `gpuSamples` grows for the life of the process, so its median is the
+    /// whole session and answers "was this run within budget", not "is this
+    /// drag within budget right now". A drag that has begun to miss frames
+    /// has to be noticed while the hand is still moving.
+    private var recent: [Double] = []
+
+    /// The median of those, or 0 before there are any.
+    var recentGPUMedian: Double {
+        guard !recent.isEmpty else { return 0 }
+        let s = recent.sorted()
+        return s[s.count / 2]
     }
 
     /// Median and 95th percentile, which is how §2 states its budget — a mean
@@ -8328,6 +8346,58 @@ struct CanvasWorkspace: View {
         /// flag `samples == 0` would re-trigger it forever and nothing would
         /// ever trace.
         var pickIDsStale = true
+
+        /// **THE RESOLUTION A TRACED DRAG RENDERS AT, chosen by measurement.**
+        ///
+        /// Full resolution is what makes a traced drag look right: at 0.7×
+        /// the one-sample denoised image is upscaled and every silhouette
+        /// stair-steps, which no denoiser can mend because aliasing is
+        /// missing resolution rather than noise.
+        ///
+        /// It is NOT free, and §2's budget is the thing being spent. 1ubq
+        /// costs 5.4 ms a frame at 0.7× and 8.76 ms at full resolution,
+        /// against a budget of 8.3 ms — already over on 660 atoms, and §2
+        /// exists to hold the frame rate on a capsid. So the scale is not a
+        /// constant: it starts full and drops to §2's 0.7× when the last
+        /// thirty frames say the budget is being missed, which is the
+        /// measurement a large structure will make for itself.
+        ///
+        /// Hysteresis both ways, because a scale that changes on a single
+        /// frame reallocates every float target and causes the stutter it is
+        /// trying to avoid.
+        nonisolated(unsafe) static var tracedDragScale: Double = 1.0
+
+        /// Re-reads the budget mid-drag. Called once a frame while dragging.
+        @MainActor
+        static func adaptTracedDragScale(_ host: MetalLayerHost?) {
+            let median = FrameCounter.shared.recentGPUMedian
+            guard median > 0 else { return }
+            // **THE DISPLAY'S OWN FRAME, not §2's 8.3 ms.**
+            //
+            // 8.3 ms is 1/120 s: §2's budget is written for a 120 Hz panel,
+            // which is the hard case. Spending it on a 60 Hz display would
+            // drop a traced drag to 0.7× at 8.76 ms — half of the 16.7 ms
+            // that display actually has — and hand back the stair-stepped
+            // edges for nothing. Measured against a budget it was never
+            // meant to answer, 1ubq "failed" and fell back on a machine
+            // with room to spare.
+            //
+            // So the budget is the panel's: 70% of its frame, leaving the
+            // rest for the raster passes, the chrome and the compositor. On
+            // a 120 Hz screen that is 5.8 ms and stricter than §2; on this
+            // 60 Hz one it is 11.7 ms.
+            let hz = Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
+            let budget = (1000.0 / max(hz, 1)) * 0.7
+            let was = tracedDragScale
+            if median > budget, tracedDragScale > 0.75 {
+                tracedDragScale = RenderTier.interactive.resolutionScale
+            } else if median < budget * 0.6, tracedDragScale < 1.0 {
+                tracedDragScale = 1.0
+            }
+            if tracedDragScale != was, let h = host {
+                h.resolutionScale = CGFloat(tracedDragScale)
+            }
+        }
         /// Task 4.1's raymarcher. Built once; the field is re-uploaded only
         /// when the scene changes, never when contour or carve move.
         var surface: SurfaceRaymarch?
@@ -8438,7 +8508,22 @@ struct CanvasWorkspace: View {
             // Discarded, not paused: averaging across a camera move blends two
             // different views into an image of neither.
             accumulation?.reset()
-            host.resolutionScale = CGFloat(RenderTier.interactive.resolutionScale)
+            // **A TRACED DRAG KEEPS FULL RESOLUTION.**
+            //
+            // §2 drops to 0.7× while dragging, which was written for a
+            // rastered drag: fewer pixels, and the upscale hides under a
+            // rasteriser's own hard edges. A TRACED drag upscales a
+            // one-sample denoised image, and every silhouette stair-steps —
+            // Marc's "not very smooth". The denoiser cannot help: aliasing
+            // is missing resolution, not noise.
+            //
+            // The budget that justified the drop is no longer binding here:
+            // a traced drag costs 5.4 ms of §2's 8.3 ms at 0.7×, measured
+            // after the per-event scene rebuild went. Full resolution is
+            // measured below rather than assumed to fit.
+            host.resolutionScale = tracedRevision == 1
+                ? CGFloat(Self.tracedDragScale)
+                : CGFloat(RenderTier.interactive.resolutionScale)
         }
 
         /// The camera stopped: tier B at full resolution.
@@ -10809,6 +10894,12 @@ struct CanvasWorkspace: View {
                 // rather than a comment.
                 let tracingNow = engine.tier == .settled
                     || engine.tier == .interactive
+                // Re-reads the budget while the hand is still moving: see
+                // `adaptTracedDragScale`.
+                if engine.tier == .interactive, engine.tracedRevision == 1 {
+                    CanvasWorkspace.Engine
+                        .adaptTracedDragScale(engine.host)
+                }
                 FrameCounter.shared.settledSamples =
                     engine.accumulation?.samples ?? 0
                 // **LIVE TIER C.** When the script asks for shadows and the

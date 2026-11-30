@@ -16668,3 +16668,27 @@ display; a real hand rather than posted events. The worst frame while held
 (30 to 33 ms, one dropped frame) is at the press, where the tier drops to
 0.7× and the drawable and five float targets are reallocated; that cause is
 inferred from where the frame falls, not isolated.
+
+## The resolution a traced drag renders at (2026-11-30)
+
+Marc: "when rotating structure looks speckled and noisy and not very smooth".
+The speckle is one sample per moving frame, which the denoiser handles; the
+lack of smoothness is §2's 0.7× interactive scale upscaling a traced image,
+so every silhouette stair-steps.
+
+1ubq, `--dragtest 8`, 60 Hz panel:
+
+| scale while dragging | fps | gpu median | edges |
+|---|---|---|---|
+| 0.7× (§2's, as shipped in 1.51) | 59.6 | 5.53 ms | stair-stepped |
+| full, fixed | 59.6 | 8.76 ms | clean |
+| full, adaptive | 59.7 | 8.94 ms | clean |
+
+**§2's 8.3 ms is 1/120 s.** Judged against it, 1ubq at full resolution
+"fails" at 8.76 ms on a panel that has 16.7 ms. The budget is now 70% of the
+display's own frame: 11.7 ms here, 5.8 ms on a 120 Hz screen.
+
+**A heavy traced figure does not hold 60 fps.** 1atp as `spheres with
+shadows` falls back to 0.7× as designed and still runs at 29.9 fps, 33.3 ms
+median interval, with gpu at 7.82 ms — so the limit there is not the traced
+sample alone. Not investigated further.

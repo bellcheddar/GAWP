@@ -246,6 +246,7 @@ renderer; Canvas and Script cannot be proven without it.
 
 | Date | Decision |
 |------|----------|
+| 2026-11-30 | **A TRACED DRAG RENDERS AT FULL RESOLUTION, and drops only when the panel says it must.** §2's 0.7× while dragging was written for a RASTERED drag, where the upscale hides under hard edges. A traced drag upscales a one-sample denoised image and every silhouette stair-steps — Marc's "not very smooth" — and no denoiser can mend it, because aliasing is missing resolution rather than noise. **And §2's 8.3 ms is 1/120 s**: spending that budget on a 60 Hz panel dropped 1ubq to 0.7× at 8.76 ms, half of the 16.7 ms the display actually had, handing back the jagged edges for nothing. The budget is now 70% of the PANEL's own frame — stricter than §2 at 120 Hz, honest at 60 — read from the last thirty frames mid-drag with hysteresis, since a scale that flips on one frame reallocates every float target and causes the stutter it is avoiding. 1ubq holds full resolution at 59.7 fps; 1atp as spheres falls back to 0.7× as designed, and still only reaches 29.9 fps. |
 | 2026-11-17 | Analytic primitives throughout; no tessellated meshes for display |
 | 2026-11-17 | One scene, three tiers (interactive / settled / publication) — viewport *is* the render |
 | 2026-11-17 | Dynamic resolution scaling during interaction |
