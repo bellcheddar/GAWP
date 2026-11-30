@@ -78,8 +78,24 @@ struct PixelFormatTests {
         let src = try Self.source("Sources/GAWPRender/ImpostorRenderer.swift")
         #expect(src.contains("accumulation.resolve(mean, onto: drawable.texture"),
                 "the accumulated frame no longer goes through a render pass")
-        #expect(!src.contains("blit.copy(from: mean"),
-                "the blit that cannot convert formats is back")
+        // **THE RULE IS THE DESTINATION, not the word `blit`.**
+        //
+        // This forbade `blit.copy(from: mean` outright, as a proxy for the
+        // defect it was written for: the accumulated frame reaching the
+        // DRAWABLE through a blit, which Metal refuses because rgba16Float
+        // and bgra8Unorm differ and a blit converts nothing.
+        //
+        // The live denoiser copies the mean into a scratch texture of the
+        // SAME format before filtering, because the denoiser ping-pongs into
+        // whatever it is handed and the accumulator's own texture is the
+        // running mean — filtering it in place fed each frame its own output
+        // and rendered as saturated blocks on black. That copy is legal and
+        // is not what this guards.
+        //
+        // So the check now names the destination that cannot work. A proxy
+        // that fails on a correct use teaches people to edit the test.
+        #expect(!src.contains("to: drawable.texture, destinationSlice"),
+                "the accumulated frame blits to the drawable again, and a blit cannot convert rgba16Float to bgra8Unorm")
         let acc = try Self.source("Sources/GAWPRender/AccumulationPass.swift")
         #expect(acc.contains("resolve_fragment"),
                 "the resolve shader is gone")

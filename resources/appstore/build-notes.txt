@@ -1,4 +1,4 @@
-GAWP 1.49 (49) — recent changes
+GAWP 1.50 (50) — recent changes
 
 Ray tracing stays on screen now, the ribbons are smooth, and clicking a
 residue works for the right reason.

@@ -10672,7 +10672,27 @@ struct CanvasWorkspace: View {
                 // `.settled` is the whole condition now. Settling traces a
                 // new sample; settled re-presents what is already there, so
                 // holding the picture costs no sample a frame.
+                // **A DRAG TRACES TOO, which it used not to.**
+                //
+                // The refusal here read "§2 budgets 8.3 ms for an
+                // interactive frame and a traced sample does not fit in it",
+                // and that was written when tier C drew only spheres. It is
+                // no longer true: a scripted spin of 1ubq traces every frame
+                // at 59.6 fps, 121° turned, because a spin leaves the tier
+                // `.settled` and so was never subject to this test. A drag
+                // calls `beginInteraction`, dropped to `.interactive`, and
+                // got the rasteriser — which is why Marc could watch a
+                // figure ray-trace while a script turned it and not while he
+                // turned it himself.
+                //
+                // A moving frame cannot accumulate, so it is one sample and
+                // therefore noise; `drawTraced` filters anything under
+                // `denoiseBelow` through the à-trous denoiser the export
+                // already uses. The budget is measured, not assumed: if a
+                // traced drag misses it on a real figure, the number says so
+                // rather than a comment.
                 let tracingNow = engine.tier == .settled
+                    || engine.tier == .interactive
                 FrameCounter.shared.settledSamples =
                     engine.accumulation?.samples ?? 0
                 // **LIVE TIER C.** When the script asks for shadows and the
@@ -10715,7 +10735,18 @@ struct CanvasWorkspace: View {
                                 })
                             return
                         }
-                        if settling {
+                        // **A MOVING CAMERA TRACES A NEW SAMPLE; only a
+                        // SETTLED one re-presents.**
+                        //
+                        // `settling` is `.settled` and not yet converged, so
+                        // on the interactive tier it is false — and the
+                        // branch below would then have presented the HELD
+                        // image while the camera turned, freezing the figure
+                        // for the whole drag. Caught by reading this back
+                        // after enabling the interactive tier, not by a test.
+                        let traceNewSample = settling
+                            || engine.tier == .interactive
+                        if traceNewSample {
                             try? engine.renderer.drawTraced(
                                 into: drawable, tracer: tracer,
                                 camera: engine.camera, accumulation: acc,

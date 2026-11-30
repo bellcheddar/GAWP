@@ -67,6 +67,29 @@ public final class ImpostorRenderer {
     public let device: MTLDevice
     /// Reused across frames; see `tracedTarget`.
     private var liveTracedTarget: MTLTexture?
+    /// The denoiser's guides and scratch, reused like `liveTracedTarget`.
+    ///
+    /// A moving camera cannot accumulate: averaging across views smears one
+    /// figure into another, so every frame of a drag or a spin is a ONE
+    /// sample path trace, which is salt-and-pepper noise. That is what
+    /// "trace while rotating" looks like without this.
+    ///
+    /// `Denoiser` is edge-aware à-trous guided by the first hit's normal and
+    /// albedo, both noise-free by construction. Its own note says MPSSVGF
+    /// would want motion vectors and a history, and that "the spatial half
+    /// is the whole of what applies" — which is as true of a moving frame as
+    /// a still one, because the filter never looks at another frame.
+    private var liveNormal: MTLTexture?
+    private var liveAlbedo: MTLTexture?
+    private var liveScratch: MTLTexture?
+    /// The denoiser ping-pongs between the texture it is GIVEN and its
+    /// scratch, so it needs a copy of the mean to chew on. Filtering the
+    /// accumulator's own texture in place destroys the running mean, and the
+    /// next frame then accumulates onto its own filtered output: a feedback
+    /// loop that renders as saturated red, green and blue blocks on black.
+    /// Measured by looking at the figure, which had vanished.
+    private var liveFiltered: MTLTexture?
+    private var liveDenoiser: Denoiser?
     private let queue: MTLCommandQueue
     private let pipeline: MTLRenderPipelineState
     private let cylinderPipeline: MTLRenderPipelineState
@@ -867,6 +890,13 @@ public final class ImpostorRenderer {
     /// sixty times a second for an image that is the SAME image refining —
     /// and reallocating it would also throw away the accumulator's agreement
     /// with it on size, which is what `ensureTarget` is checking.
+    /// Sample count below which a live traced frame is filtered.
+    ///
+    /// A moving frame is always 1 sample, so it is always filtered; a settle
+    /// stops being filtered once it is clean enough that the filter would
+    /// cost more detail than it removes noise.
+    static let denoiseBelow = 16
+
     func tracedTarget(width: Int, height: Int) throws -> MTLTexture {
         if let t = liveTracedTarget, t.width == width, t.height == height {
             return t
@@ -875,6 +905,24 @@ public final class ImpostorRenderer {
                             usage: [.shaderWrite, .shaderRead])
         liveTracedTarget = t
         return t
+    }
+
+    /// The three textures the live denoiser needs, at the drawable's size.
+    private func liveGuides(width: Int, height: Int) throws
+        -> (normal: MTLTexture, albedo: MTLTexture, scratch: MTLTexture) {
+        if let n = liveNormal, let a = liveAlbedo, let s = liveScratch,
+           liveFiltered?.width == width,
+           n.width == width, n.height == height {
+            return (n, a, s)
+        }
+        let f = RayTracedTierC.outputFormat
+        let n = try texture(f, width, height, usage: [.shaderWrite, .shaderRead])
+        let a = try texture(f, width, height, usage: [.shaderWrite, .shaderRead])
+        let s = try texture(f, width, height, usage: [.shaderWrite, .shaderRead])
+        liveNormal = n; liveAlbedo = a; liveScratch = s
+        liveFiltered = try texture(f, width, height,
+                                   usage: [.shaderWrite, .shaderRead])
+        return (n, a, s)
     }
 
     private func texture(_ format: MTLPixelFormat, _ w: Int, _ h: Int,
@@ -1369,9 +1417,41 @@ public extension ImpostorRenderer {
             throw RenderError.noCommandQueue
         }
         let target = try tracedTarget(width: width, height: height)
+        // **DENOISE WHILE IT IS STILL NOISY, and not after.**
+        //
+        // Noise falls as 1/√N, so the first few samples are where a filter
+        // earns its cost and a converged image is where it only costs
+        // detail. Below the threshold the guides are written and the mean is
+        // filtered; above it the picture is already clean and goes through
+        // untouched.
+        let noisy = sampleIndex < Self.denoiseBelow
+        let guides = noisy ? try? liveGuides(width: width, height: height)
+                           : nil
         tracer.trace(into: target, camera: camera, sampleIndex: sampleIndex,
-                     bounces: bounces, background: background, in: cmd)
-        let mean = try accumulation.accumulate(target, in: cmd)
+                     bounces: bounces, background: background,
+                     guides: guides.map { ($0.normal, $0.albedo) }, in: cmd)
+        var mean = try accumulation.accumulate(target, in: cmd)
+        if let g = guides, let copy = liveFiltered {
+            if liveDenoiser == nil { liveDenoiser = try? Denoiser(device: device) }
+            if let d = liveDenoiser, let blit = cmd.makeBlitCommandEncoder() {
+                // **ON A COPY, NEVER ON THE ACCUMULATOR.** `accumulate`
+                // returns its own persistent target — the running mean — and
+                // the denoiser ping-pongs into whatever it is handed. See
+                // `liveFiltered`.
+                blit.copy(from: mean, sourceSlice: 0, sourceLevel: 0,
+                          sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                          sourceSize: MTLSize(width: mean.width,
+                                              height: mean.height, depth: 1),
+                          to: copy, destinationSlice: 0, destinationLevel: 0,
+                          destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
+                blit.endEncoding()
+                // THE ACCUMULATED MEAN, not the raw sample: the export's own
+                // reason, that filtering each sample and averaging blurs the
+                // detail n times while removing the noise once.
+                mean = d.denoise(copy, scratch: g.scratch,
+                                 normal: g.normal, albedo: g.albedo, in: cmd)
+            }
+        }
         // **THE SAME FORMAT MISMATCH AS THE LIVE PATH HAD.** The ray
         // tracer accumulates into `rgba16Float` and the drawable is
         // `bgra8Unorm`, and a Metal blit does not convert. Found by the

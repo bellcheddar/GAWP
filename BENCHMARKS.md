@@ -16600,3 +16600,24 @@ at all until it moves again.
 Faceting and speckle were separate causes and were fixed separately so each
 could be attributed: the ribbon's vertex normals were present in the buffer
 and unread (flat shading), and the sample target was the raster one.
+
+## Ray tracing while the camera moves (2026-11-30)
+
+Marc: "I want it to ray trace live, while rotating". It already did, for a
+scripted spin, and never for a drag — a spin leaves the tier `.settled` and
+so was never subject to the interactive-tier refusal.
+
+1ubq, `--frametest 5`, traced and denoised:
+
+| | fps | frames traced | gpu median |
+|---|---|---|---|
+| still | 59.2 | 286 of 287 | 11.15 ms |
+| spinning, 121° turned | 59.1 | 285 of 286 | 12.73 ms |
+
+**Over §2's 8.3 ms budget, and stated rather than redefined.** It holds 60 fps
+because that is a 16.7 ms frame. A much larger structure has not been measured
+turning, and the figure here is 660 atoms.
+
+The denoiser costs about 1.8 ms (9.81 ms median traced-but-unfiltered against
+12.73 ms with the camera moving) and is what makes a moving frame usable: a
+camera in motion cannot accumulate, so every moving frame is ONE sample.
