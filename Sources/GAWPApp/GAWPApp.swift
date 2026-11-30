@@ -4082,11 +4082,7 @@ struct ShellView: View {
         // from a `FigureAppearance` built once at startup.
         // One resolver for the phrase, `FigureAppearance.groundColour`,
         // which exists because two of them disagreed about `in light grey`.
-        CanvasWorkspace.Engine.current?.statedGround = scene.scene.ground.map {
-            var a = FigureAppearance()
-            a.background = $0
-            return a.groundColour
-        }
+        CanvasWorkspace.adoptStatedGround(scene.scene.ground)
         // **AND THE CRASH COPY, because a replay is a script change too.**
         //
         // `writeRecovery` was wired into `submit` alone, and `undo`, `redo`
@@ -7427,11 +7423,7 @@ struct ShellView: View {
         // from a `FigureAppearance` built once at startup.
         // One resolver for the phrase, `FigureAppearance.groundColour`,
         // which exists because two of them disagreed about `in light grey`.
-        CanvasWorkspace.Engine.current?.statedGround = scene.scene.ground.map {
-            var a = FigureAppearance()
-            a.background = $0
-            return a.groundColour
-        }
+        CanvasWorkspace.adoptStatedGround(scene.scene.ground)
         // **AND THE CRASH COPY, after every statement.** `V1_3.md` §3: the
         // script was in the window and nowhere else until somebody pressed
         // ⌘S. See `SessionRecovery` — it writes silently and costs a few
@@ -8224,7 +8216,31 @@ struct CanvasWorkspace: View {
         /// updated, so the canvas was white whatever the script said and
         /// whatever the appearance was. Marc saw the second half of that as
         /// "the dark mode has a white canvas background".
-        var statedGround: Colour?
+        /// **THE GROUND THE SCRIPT STATES, and it must not depend on the
+        /// engine existing when the statement runs.**
+        ///
+        /// This was a stored property written as
+        /// `Engine.current?.statedGround = …`. `Engine.current` is set in
+        /// `apply(_:to:)`, which needs a STRUCTURE, and `load` is
+        /// asynchronous — so `colour the background in black` on the line
+        /// after a `load` ran while `current` was still nil and the optional
+        /// chain discarded the write without a word. Nothing re-adopted it
+        /// when the structure arrived.
+        ///
+        /// The viewport hid it: its fallback is `theme.viewportGround`, so
+        /// in dark mode the canvas was dark whether or not the script had
+        /// been heard, and only the exported FILE showed the difference —
+        /// white, for a figure that states black. A write that silently does
+        /// nothing, behind a reader that cannot tell.
+        ///
+        /// Backed by one static, so the value survives the engine's absence
+        /// and every reader sees the same answer. There is one canvas, which
+        /// `Engine.current` already assumes.
+        nonisolated(unsafe) static var stated: Colour?
+        var statedGround: Colour? {
+            get { Engine.stated }
+            set { Engine.stated = newValue }
+        }
         /// The scale a property-coloured figure needs, if the scene has one.
         var legend: Legend?
         var camera: Camera
@@ -9672,6 +9688,36 @@ struct CanvasWorkspace: View {
         onExportRefused("Wrote \(selection.count) atom(s) to "
             + "\(url.lastPathComponent). Serials are renumbered from 1; the "
             + "author's residue numbering is unchanged.")
+    }
+
+    /// **THE GROUND THE SCRIPT STATES, adopted wherever a script arrives.**
+    ///
+    /// §1: the script is the figure, so a background the script states is the
+    /// figure's background — in the viewport and in the file. `performExport`
+    /// reads `engine.statedGround` and falls back to a `FigureAppearance`
+    /// built once at launch, which is why this must be set on EVERY path a
+    /// script can enter by.
+    ///
+    /// It was set on two of the three. `run()` and `rebuildFromScript()`
+    /// adopted it; `open(_:)` did not, so a script opened from a file or by
+    /// double-clicking it — the way anyone actually opens one — exported
+    /// `colour the background in black` as a WHITE file while the viewport
+    /// showed black. Built, and wired to some of the callers: this project's
+    /// own commonest defect, and the reason this is a named function rather
+    /// than a third copy of four lines.
+    ///
+    /// The gate could not catch it either: the check that measures the app's
+    /// own ⌘E needs a drawn window, and it had declined to measure on every
+    /// run since it was written because the screen was locked.
+    @MainActor
+    static func adoptStatedGround(_ ground: String?) {
+        // NOT through `Engine.current`, which is nil until a structure has
+        // been applied: see `Engine.stated`.
+        CanvasWorkspace.Engine.stated = ground.map {
+            var a = FigureAppearance()
+            a.background = $0
+            return a.groundColour
+        }
     }
 
     private func performExport(_ wanted: Bool) {
