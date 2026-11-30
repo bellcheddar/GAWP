@@ -1126,6 +1126,39 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     exit 1
   fi
 
+  # **A REAL ROTATION, HELD FOR SECONDS, WITH THE FRAMES COUNTED.**
+  #
+  # 1.50 shipped "ray tracing while the camera moves" on the strength of
+  # `--frametest` with a scripted `spin`: 59 fps, 285 of 286 frames traced.
+  # A spin moves the camera from inside the draw closure and never touches
+  # the gesture's path. With a hand on the mouse the same build drew 10
+  # frames a second and traced 3 of 82, because every tenth of a degree of
+  # drag rewrote the `turn the view` sentence and the canvas rebuilt the
+  # whole scene and the tracer's acceleration structure for it. Nothing in
+  # this file dragged for longer than twelve events, so nothing saw it.
+  #
+  # `--dragtest` holds the button down for six seconds and fails on a p95
+  # frame over two display intervals, a worst frame over four, a traced
+  # share under 95%, or any scene or tracer rebuild at all.
+  echo "── interaction · a sustained drag ──"
+  dr_log=/tmp/gawp-ci-drag.log
+  set +e
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open 1ubq --dragtest 6 \
+       > "$dr_log" 2>&1
+  dr_status=$?
+  set -e
+  if [ "$dr_status" -eq 0 ]; then
+    grep -E '^(drag|ok  ) ' "$dr_log" | sed 's/^/mouse     /'
+  elif [ "$dr_status" -eq 2 ]; then
+    grep -E '^drag ' "$dr_log" | sed 's/^/mouse     /'
+    echo "mouse     DRAG NOT VERIFIED THIS RUN — re-run with GAWP able to come to the front" >&2
+  else
+    echo "the sustained drag failed. Its output:" >&2
+    grep -E '^(drag|FAIL|ok) ' "$dr_log" >&2
+    exit 1
+  fi
+
   # **THE SPLASH IS A SECOND LAUNCH, BECAUSE IT IS A DIFFERENT SCREEN.**
   #
   # Every check in the run above needs a figure, which is why it launches

@@ -16621,3 +16621,50 @@ turning, and the figure here is 660 atoms.
 The denoiser costs about 1.8 ms (9.81 ms median traced-but-unfiltered against
 12.73 ms with the camera moving) and is what makes a moving frame usable: a
 camera in motion cannot accumulate, so every moving frame is ONE sample.
+
+## A real drag, measured for the first time (2026-11-30)
+
+**The table above did not measure a drag and its gpu column did not measure a
+trace.** Marc, on 1.50: "it raytraces on loading, but not during rotation also
+still jerky". Both true.
+
+- A scripted `spin` turns the camera inside the draw closure. It never runs
+  `DragGesture`, the drag sentence, or the script observers that sentence
+  wakes, so it could not see what a hand on the mouse saw.
+- `gpuTimeSink` was attached to the raster pass only. On a traced figure the
+  "gpu median" was the median of the one or two raster frames in the run:
+  11.15 ms and 12.73 ms were never the cost of a traced frame.
+
+`--dragtest 8` holds the left button down and moves the pointer in a figure of
+eight for eight seconds through the same event queue SwiftUI reads. 1UBQ, 660
+atoms, cartoon with shadows, 1440×900 pt window, 60 Hz display, two runs each:
+
+| | before (1.50) | after |
+|---|---|---|
+| frames per second | 10.2, 10.1 | 59.8, 59.7 |
+| frame interval, median | 100.0 ms | 16.7 ms |
+| frame interval, p95 | 100.2 ms | 16.7 ms |
+| worst frame while held | 115.2, 116.7 ms | 30.0, 33.4 ms |
+| frames tracing a new sample | 3 of 82, 2 of 81 | 479 of 479, 478 of 478 |
+| frames rastered | 79 | 0 |
+| scene rebuilds during the drag | 80 | 0 |
+| tracer (acceleration structure) rebuilds | 79 | 0 |
+| gesture events delivered | 90, 82 | 496, 486 |
+| view turned | 640° | 647° |
+
+Cause: every tenth of a degree of drag rewrites the `turn the view` sentence,
+which bumps `SceneState.revision`, and the canvas rebuilt the scene, the
+tracer, the selection and the labels for every revision, then spent a raster
+frame on the pick buffer. About 100 ms of main-thread work per mouse event.
+
+Traced gpu time, now that it is measured: 5.4 ms median, 6.1 to 6.3 ms p95
+during the drag (one sample plus the denoiser, at the tier's 0.7× resolution,
+2015 px wide), and 3.9 ms median, 7.7 ms p95 for a still figure refining at
+full resolution (`--frametest 5`, 287 of 287 traced, 59.1 fps). Both inside
+§2's 8.3 ms on this figure.
+
+**Not measured, said plainly:** any structure larger than 660 atoms; a 120 Hz
+display; a real hand rather than posted events. The worst frame while held
+(30 to 33 ms, one dropped frame) is at the press, where the tier drops to
+0.7× and the drawable and five float targets are reallocated; that cause is
+inferred from where the frame falls, not isolated.

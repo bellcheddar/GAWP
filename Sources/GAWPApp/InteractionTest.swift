@@ -1973,3 +1973,235 @@ enum HarnessExport {
         return URL(fileURLWithPath: args[i + 1])
     }
 }
+
+// MARK: - `--dragtest`, which measures a REAL rotation
+
+extension InteractionTest {
+    /// `--dragtest <seconds>`: hold the mouse down and turn the figure for
+    /// that long, and say how the frames went.
+    ///
+    /// **WHY THIS EXISTS: "it traces while it turns" was claimed in 1.50 and
+    /// had never been measured.** `--frametest` renders a still camera. The
+    /// scripted `spin` moves the camera from inside the draw closure and
+    /// leaves the tier `.settled`, so it never ran the gesture's path: not
+    /// `beginInteraction`, not the drag sentence, not the script observers
+    /// that sentence wakes. Both instruments were green at 59 fps and "285
+    /// of 286 frames traced" while Marc, with a hand on the mouse, watched
+    /// the figure stop tracing and stutter.
+    ///
+    /// So this one posts real `leftMouseDragged` events through the same
+    /// queue SwiftUI's `DragGesture` reads, for seconds rather than for
+    /// twelve steps, and reports the things a hand feels: the frame
+    /// INTERVAL's median, 95th percentile and worst, not a mean rate; how
+    /// many frames were traced and how many fell back to the rasteriser;
+    /// and how often the scene and the tracer were rebuilt, which should be
+    /// never while only the camera moves.
+    static var dragTestSeconds: Double? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--dragtest"), i + 1 < args.count
+        else { return nil }
+        return Double(args[i + 1])
+    }
+
+    /// One phase of the gesture, summarised.
+    private struct Phase {
+        var intervals: [Double] = []
+        func at(_ q: Double) -> Double {
+            guard !intervals.isEmpty else { return 0 }
+            let s = intervals.sorted()
+            return s[min(Int(Double(s.count) * q), s.count - 1)]
+        }
+        var worst: Double { intervals.max() ?? 0 }
+    }
+
+    private static func intervals(_ stamps: ArraySlice<Double>) -> [Double] {
+        zip(stamps.dropFirst(), stamps).map { ($0 - $1) * 1000 }
+    }
+
+    static func runDragTest(seconds: Double, camera: @escaping () -> Camera) {
+        Task { @MainActor in
+            await dragTest(seconds: seconds, camera: camera)
+        }
+    }
+
+    private static func dragTest(seconds: Double,
+                                 camera: @escaping () -> Camera) async {
+        guard let window = NSApplication.shared.windows.first(
+                where: { $0.isVisible }),
+              let view = window.contentView else {
+            print("drag      COULD NOT MEASURE — no visible window")
+            exit(2)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        await settle(0.5)
+        // The same gate as `runChecks`, for the same reason: an inactive
+        // app's posted events are discarded, and a drag that never arrived
+        // would be reported as a figure that will not turn.
+        guard NSApp.isActive, window.isKeyWindow else {
+            let other = NSWorkspace.shared.frontmostApplication?
+                .localizedName ?? "another application"
+            print("drag      COULD NOT MEASURE — GAWP did not become "
+                  + "active (\(other) is frontmost), so synthetic mouse "
+                  + "events would be discarded.")
+            exit(2)
+        }
+        ImpostorRenderer.gpuTimeSink = { t in
+            Task { @MainActor in FrameCounter.shared.recordGPU(t) }
+        }
+        let counter = FrameCounter.shared
+        // The metal view's middle, in the window's bottom-left coordinates,
+        // so the path stays over the molecule and off the chrome.
+        let mid: CGPoint
+        if let m = metalFrame(in: window) {
+            mid = CGPoint(x: m.midX, y: view.bounds.height - m.midY)
+        } else {
+            mid = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        }
+        // A warm-up drag, so the measured one is not the first after a load.
+        await dragOnce(from: mid, in: window)
+        await settle(1.0)
+
+        let arrivalsBefore = dragArrivals
+        let tracedBefore = counter.tracedFrames
+        let newBefore = counter.tracedNewFrames
+        let rasterBefore = counter.rasterFrames
+        let sceneBefore = FrameCounter.sceneBuilds
+        let tracerBefore = FrameCounter.tracerBuilds
+        let gpuBefore = counter.gpuSamples.count
+        let restingWidth = counter.drawableWidth
+        counter.recordingFrames = true
+        let firstStamp = counter.frameStamps.count
+
+        // **A FIGURE OF EIGHT, so the pointer never stops and never leaves.**
+        // A straight line runs off the window in a second; a back-and-forth
+        // stops dead at each end, and a stopped pointer is a still camera,
+        // which is the one thing this instrument must not measure.
+        let radius: CGFloat = min(140, view.bounds.height / 4)
+        let period = 2.4
+        var turned = 0.0
+        var travelled = 0.0
+        var last = camera().orientation
+        var lastPoint = mid
+        var draggingWidth = restingWidth
+        let start = CACurrentMediaTime()
+        post(.leftMouseDown, at: mid, in: window)
+        await settle(0.02)
+        var now = CACurrentMediaTime()
+        while now - start < seconds {
+            let phase = (now - start) / period * 2 * .pi
+            let p = CGPoint(x: mid.x + radius * CGFloat(sin(phase)),
+                            y: mid.y + radius * 0.5 * CGFloat(sin(2 * phase)))
+            post(.leftMouseDragged, at: p, in: window)
+            travelled += Double(hypot(p.x - lastPoint.x, p.y - lastPoint.y))
+            lastPoint = p
+            // 8 ms: a mouse reports at 125 Hz, faster than the display, so
+            // the gesture is never what limits the frame rate.
+            await settle(0.008)
+            let q = camera().orientation
+            let d = min(1, abs(simd_dot(q.vector, last.vector)))
+            turned += Double(2 * acos(d)) * 180 / .pi
+            last = q
+            draggingWidth = counter.drawableWidth
+            now = CACurrentMediaTime()
+        }
+        let releaseStamp = counter.frameStamps.count
+        let released = CACurrentMediaTime()
+        let dragTraced = counter.tracedFrames - tracedBefore
+        let dragNew = counter.tracedNewFrames - newBefore
+        let dragRaster = counter.rasterFrames - rasterBefore
+        let dragScene = FrameCounter.sceneBuilds - sceneBefore
+        let dragTracer = FrameCounter.tracerBuilds - tracerBefore
+        post(.leftMouseUp, at: lastPoint, in: window)
+        await settle(1.0)
+        counter.recordingFrames = false
+        let arrivals = dragArrivals - arrivalsBefore
+
+        let stamps = counter.frameStamps
+        let held = Phase(intervals: intervals(stamps[firstStamp..<releaseStamp]))
+        let after = Phase(intervals: intervals(
+            stamps[max(releaseStamp - 1, 0)...]))
+        // The press is the first quarter second of the hold, reported apart
+        // because that is where a tier change would reallocate its targets.
+        let pressEnd = stamps[firstStamp..<releaseStamp]
+            .firstIndex(where: { $0 - start > 0.25 }) ?? releaseStamp
+        let press = Phase(intervals: intervals(stamps[firstStamp..<pressEnd]))
+
+        let frames = releaseStamp - firstStamp
+        let duration = released - start
+        let hz = Double(window.screen?.maximumFramesPerSecond ?? 60)
+        let displayMs = 1000 / hz
+
+        if arrivals == 0 {
+            print("drag      COULD NOT MEASURE — the gesture handler was "
+                  + "never called, so the synthetic events are not reaching "
+                  + "SwiftUI. This says nothing about the app.")
+            exit(2)
+        }
+        print(String(format: "drag      %d frames in %.1f s (%.1f fps) while "
+                     + "the pointer travelled %.0f pt and the view turned "
+                     + "%.0f°, %d gesture events",
+                     frames, duration, Double(frames) / duration,
+                     travelled, turned, arrivals))
+        print(String(format: "drag      frame interval %.1f ms median, "
+                     + "%.1f ms p95, %.1f ms worst (the display's is "
+                     + "%.1f ms)",
+                     held.at(0.5), held.at(0.95), held.worst, displayMs))
+        print(String(format: "drag      press %.1f ms worst frame, release "
+                     + "%.1f ms worst frame",
+                     press.worst, after.worst))
+        print("drag      \(dragTraced) of \(frames) frames path traced "
+              + "(\(dragNew) a new sample, \(dragTraced - dragNew) the held "
+              + "image), \(dragRaster) rastered")
+        print("drag      scene rebuilt \(dragScene) times and the tracer "
+              + "\(dragTracer) times while only the camera moved")
+        print("drag      drawable \(restingWidth) px wide at rest, "
+              + "\(draggingWidth) px while dragging")
+        let gpu = Array(counter.gpuSamples[gpuBefore...]).sorted()
+        if !gpu.isEmpty {
+            print(String(format: "drag      gpu %.2f ms median, %.2f ms p95, "
+                         + "%.2f ms worst over %d frames (§2 budget 8.3 ms)",
+                         gpu[gpu.count / 2],
+                         gpu[min(Int(Double(gpu.count) * 0.95), gpu.count - 1)],
+                         gpu[gpu.count - 1], gpu.count))
+        }
+
+        // **THE VERDICT, in the terms the complaint was made in.**
+        var failures: [String] = []
+        if turned < 10 {
+            failures.append("the view turned \(Int(turned))° in "
+                + "\(Int(duration)) s of dragging: the camera is not "
+                + "following the mouse")
+        }
+        if counter.wantsTracing {
+            // A held image is not a traced frame of a MOVING figure.
+            if Double(dragNew) < 0.95 * Double(frames) {
+                failures.append("only \(dragNew) of \(frames) frames traced "
+                    + "a new sample while the figure turned")
+            }
+        } else {
+            print("drag      NOT MEASURED — this figure is not one the "
+                  + "viewport traces, so the traced share says nothing")
+        }
+        if dragScene > 0 || dragTracer > 0 {
+            failures.append("the scene was rebuilt \(dragScene) times and "
+                + "the tracer \(dragTracer) times by a gesture that changed "
+                + "nothing but the camera")
+        }
+        // Two display intervals is one dropped frame. A p95 beyond that is
+        // a figure that stutters; a worst frame beyond four is a hitch.
+        if held.at(0.95) > 2 * displayMs + 1 {
+            failures.append(String(
+                format: "the 95th percentile frame took %.1f ms, more than "
+                    + "two display intervals", held.at(0.95)))
+        }
+        if held.worst > 4 * displayMs + 1 {
+            failures.append(String(
+                format: "the worst frame took %.1f ms, a visible hitch",
+                held.worst))
+        }
+        for f in failures { print("FAIL drag — \(f)") }
+        if failures.isEmpty { print("ok   drag — traced and smooth") }
+        exit(failures.isEmpty ? 0 : 1)
+    }
+}

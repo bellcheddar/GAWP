@@ -1202,7 +1202,39 @@ final class FrameCounter {
     func tick() {
         if started == nil { started = Date() }
         frames += 1
+        if recordingFrames { frameStamps.append(CACurrentMediaTime()) }
     }
+
+    /// **WHEN EACH FRAME WAS DRAWN, for `--dragtest`.**
+    ///
+    /// A frame RATE is a mean and a mean hides a hitch: sixty frames in a
+    /// second can be fifty-nine at 14 ms and one at 170 ms, and that one is
+    /// what a hand on the mouse calls jerky. So the drag harness keeps the
+    /// stamps and reports the interval's median, 95th percentile and worst.
+    /// Off in normal use, so a session does not grow an array for ever.
+    var recordingFrames = false
+    private(set) var frameStamps: [Double] = []
+    /// Frames the RASTERISER drew, counted beside `tracedFrames` so that
+    /// "it traced" and "it fell back" are two numbers that must add up.
+    var rasterFrames = 0
+    /// Of the traced frames, the ones that traced a NEW sample rather than
+    /// re-presenting the held image. A held image under a moving camera is
+    /// a frozen figure, and it would otherwise count as traced.
+    var tracedNewFrames = 0
+    /// How often the scene's GPU state was rebuilt and how often the
+    /// tracer's acceleration structure was. Both should be once per
+    /// STATEMENT; `--dragtest` found them running once per mouse event.
+    ///
+    /// `nonisolated(unsafe)` because `Engine` is not main-actor isolated in
+    /// the type system although every call into it is on the main thread;
+    /// these are counters read by one harness, not state anything acts on.
+    nonisolated(unsafe) static var sceneBuilds = 0
+    nonisolated(unsafe) static var tracerBuilds = 0
+    /// Whether the figure on screen is one the viewport means to trace.
+    var wantsTracing = false
+    /// The drawable's pixel size at the last frame, to see the tier's
+    /// resolution drop from outside.
+    var drawableWidth = 0
 
     /// Accumulated samples at the moment the measurement ended.
     var settledSamples = 0
@@ -6030,6 +6062,7 @@ struct ShellView: View {
     private static let instrumentFlags = [
         "--script", "--frametest", "--screenshot", "--storeshot",
         "--printscript", "--picktest", "--sitetest", "--translate",
+        "--dragtest",
     ]
 
     /// **AND THE HARNESS REDIRECTS IT RATHER THAN LOSING IT.**
@@ -8321,6 +8354,83 @@ struct CanvasWorkspace: View {
             apply(state, to: s)
         }
 
+        /// **WHAT THE FIGURE IS, WITHOUT WHERE IT IS SEEN FROM.**
+        ///
+        /// The script minus its trailing run of `turn`, `pan` and `zoom`
+        /// lines, which is the run a gesture rewrites
+        /// (`SceneState.replaceTrailingCamera`). Two scripts that agree on
+        /// this describe the same geometry, colours and styles and differ
+        /// only in the camera.
+        static func figureLines(_ script: [String]) -> [String] {
+            var lines = script
+            while let last = lines.last, let st = try? Canon.parse(last),
+                  st.verb == .turn || st.verb == .pan || st.verb == .zoom {
+                lines.removeLast()
+            }
+            return lines
+        }
+        private var figureSeenAt: Int?
+        private var figureSeen: [String]?
+        private var figureDiffered = true
+
+        /// **WHETHER THIS REVISION CHANGED THE FIGURE OR ONLY THE CAMERA.**
+        ///
+        /// A drag rewrites one `turn the view …` sentence as it goes, and
+        /// each rewrite is a new `SceneState.revision`. The canvas answered
+        /// every revision by rebuilding the whole scene: `SceneRenderer        /// .build` re-meshing the ribbons, the tracer's acceleration
+        /// structure thrown away and rebuilt, the selection re-resolved,
+        /// the labels recomputed and one raster frame drawn for picking.
+        /// Measured with `--dragtest 8` on 1UBQ, 660 atoms: 80 scene
+        /// rebuilds and 79 tracer rebuilds in 8 seconds, 10 frames a second
+        /// against the display's 60, and 3 frames of 82 traced. That is
+        /// what "it does not trace while I rotate, and it is jerky" was.
+        ///
+        /// None of that work depends on the camera. So a revision whose
+        /// figure lines are the ones already built is the camera talking
+        /// about itself, and the observers skip the rebuild.
+        ///
+        /// Compared as TEXT and not through a second counter on purpose:
+        /// `apply` is the only way into a scene, so the lines are the state,
+        /// and a counter would have to be kept in step with every mutation
+        /// and with a scene rebuilt from its cards after an undo.
+        ///
+        /// Memoised per revision because two observers ask and the second
+        /// must hear the first's answer, not "nothing changed since the
+        /// first asked".
+        func figureChanged(_ state: SceneState) -> Bool {
+            if figureSeenAt == state.revision { return figureDiffered }
+            let lines = Self.figureLines(state.script)
+            figureDiffered = lines != figureSeen
+            figureSeen = lines
+            figureSeenAt = state.revision
+            return figureDiffered
+        }
+
+        /// The camera the last frame was drawn from.
+        private var drawnCamera: Camera?
+
+        /// **A MOVED CAMERA DISCARDS WHAT WAS ACCUMULATED, once per FRAME.**
+        ///
+        /// Averaging across a camera move blends two views into a picture of
+        /// neither. The reset used to ride on whoever moved the camera: the
+        /// spin did it per frame, `beginInteraction` once at the start of a
+        /// gesture, and the rest of a drag was covered only by accident,
+        /// by the scene rebuild each drag sentence set off. With that
+        /// rebuild gone a drag would have smeared every view it passed
+        /// through into one running mean.
+        ///
+        /// So the frame asks the question itself, whatever moved the camera:
+        /// a drag, a pan, a pinch, the wheel, a spin or a typed sentence.
+        /// The id buffer is stale for the same reason and is marked so.
+        /// Returns whether the camera moved since the last frame.
+        func cameraMovedSinceLastFrame() -> Bool {
+            guard drawnCamera != camera else { return false }
+            drawnCamera = camera
+            accumulation?.reset()
+            pickIDsStale = true
+            return true
+        }
+
         /// The user is interacting: tier A at 0.7×.
         func beginInteraction() {
             guard scheduler.tier != .interactive else { return }
@@ -8636,6 +8746,7 @@ struct CanvasWorkspace: View {
             }
             tracer = t
             tracedRevision = 1
+            FrameCounter.tracerBuilds += 1
             return true
         }
 
@@ -8726,6 +8837,7 @@ struct CanvasWorkspace: View {
             lastScene = state
             lastStructure = s
             notices.removeAll()
+            FrameCounter.sceneBuilds += 1
             guard let built = try? SceneRenderer.build(
                 scene: state, structure: s, device: renderer.device,
                 // **THE MESH, NOT THE RAYMARCH.** Marc, 2026-11-29:
@@ -10649,6 +10761,10 @@ struct CanvasWorkspace: View {
                 let wantsTracing = TracedFigure.wanted(sceneState)
                     && TracedFigure.untraceable(sceneState).isEmpty
                     && engine.renderer.device.supportsRaytracing
+                FrameCounter.shared.wantsTracing = wantsTracing
+                // Before `settling` is read, which asks the accumulator.
+                let cameraMoved = engine.cameraMovedSinceLastFrame()
+                FrameCounter.shared.drawableWidth = drawable.texture.width
                 let settleTarget = wantsTracing
                     ? ExportSampling.liveTraced : ExportSampling.settle
                 let settling = engine.tier == .settled
@@ -10705,10 +10821,24 @@ struct CanvasWorkspace: View {
                    let acc = engine.accumulation,
                    engine.prepareTracer(scene: sceneState, state: st) {
                     if let tracer = engine.tracer {
-                        // ONE RASTER FRAME PER SETTLE, so a click still has
-                        // an id buffer to read. It presents the same image
-                        // the drag was already showing, so nothing flashes.
-                        if engine.pickIDsStale {
+                        // **THE ID BUFFER, REFRESHED ON THE FIRST STILL
+                        // FRAME AND NEVER SHOWN.**
+                        //
+                        // Picking reads ids only the rasteriser writes, so
+                        // a traced viewport rasters once per view. That
+                        // frame used to be PRESENTED, on the argument that
+                        // it "presents the same image the drag was already
+                        // showing" — true while a drag rastered, and a
+                        // one-frame flash of the plain figure between
+                        // traced ones now that a drag traces.
+                        //
+                        // So it is drawn unpresented and the traced frame
+                        // below covers the same drawable before it is
+                        // shown. And only once the camera is STILL: ids for
+                        // a view that will be gone next frame answer no
+                        // click, and a raster pass per moving frame is cost
+                        // a drag should not pay.
+                        if engine.pickIDsStale, !cameraMoved {
                             engine.pickIDsStale = false
                             try? engine.renderer.draw(
                                 into: drawable, geometry: engine.geometry,
@@ -10732,20 +10862,20 @@ struct CanvasWorkspace: View {
                                 peers: engine.composed.map {
                                     ($0.state.geometry, $0.state.bonds,
                                      $0.state.ribbon, $0.instances)
-                                })
-                            return
+                                },
+                                present: false)
                         }
-                        // **A MOVING CAMERA TRACES A NEW SAMPLE; only a
-                        // SETTLED one re-presents.**
+                        // **TRACE UNTIL IT HAS CONVERGED, ON EITHER TIER.**
                         //
-                        // `settling` is `.settled` and not yet converged, so
-                        // on the interactive tier it is false — and the
-                        // branch below would then have presented the HELD
-                        // image while the camera turned, freezing the figure
-                        // for the whole drag. Caught by reading this back
-                        // after enabling the interactive tier, not by a test.
-                        let traceNewSample = settling
-                            || engine.tier == .interactive
+                        // A moving camera resets the accumulator every
+                        // frame (`cameraMovedSinceLastFrame`), so a drag is
+                        // never converged and traces a new sample each
+                        // frame; a hand that pauses mid-drag refines the
+                        // view it paused on, and stops at the target like
+                        // any settled figure rather than tracing for as
+                        // long as the button is held.
+                        let traceNewSample =
+                            !acc.hasSettled(target: settleTarget)
                         if traceNewSample {
                             try? engine.renderer.drawTraced(
                                 into: drawable, tracer: tracer,
@@ -10753,6 +10883,7 @@ struct CanvasWorkspace: View {
                                 sampleIndex: acc.samples,
                                 background: SIMD3(g.r, g.g, g.b))
                             FrameCounter.shared.tracedFrames += 1
+                            FrameCounter.shared.tracedNewFrames += 1
                             return
                         }
                         // Settled: show it again, trace nothing. If there is
@@ -10765,6 +10896,7 @@ struct CanvasWorkspace: View {
                         }
                     }
                 }
+                FrameCounter.shared.rasterFrames += 1
                 try? engine.renderer.draw(
                     into: drawable, geometry: engine.geometry,
                     bonds: engine.bonds, ribbon: engine.ribbon,
@@ -11028,6 +11160,22 @@ struct CanvasWorkspace: View {
             // a change that deletes one line and adds another nets to zero,
             // and the canvas never heard about it.
             .onChange(of: sceneState.revision) { _, _ in
+                // **A CAMERA SENTENCE CHANGES NO LABEL AND NO SELECTION.**
+                // See `Engine.figureChanged`: this ran for every tenth of a
+                // degree of every drag.
+                guard engine.figureChanged(sceneState) else {
+                    // **AND WHILE THE HAND IS ON THE FIGURE, THE HAND IS
+                    // THE CAMERA.** `applyCamera` puts the camera where the
+                    // script says, and mid-drag the script's sentence is
+                    // the camera rounded to a tenth of a degree and snapped
+                    // to a near axis: re-applying it pulled the view back
+                    // onto that grid under the pointer, sixty times a
+                    // second. The sentence is applied once, when the
+                    // gesture ends and the tier settles, so the figure at
+                    // rest is still exactly the one its script states.
+                    if engine.tier != .interactive { applyCamera() }
+                    return
+                }
                 labelled = Self.labelledResidues(sceneState, structure)
                 applySelection()
                 applyCamera()
@@ -11341,7 +11489,11 @@ struct CanvasWorkspace: View {
             // a change that deletes one line and adds another nets to zero,
             // and the canvas never heard about it.
             .onChange(of: sceneState.revision) { _, _ in
-                if let structure {
+                // **ONLY IF THE FIGURE CHANGED.** A drag's own sentence is
+                // a revision too, and rebuilding the scene for it is what
+                // made a rotation ten frames a second and untraced. See
+                // `Engine.figureChanged`.
+                if let structure, engine.figureChanged(sceneState) {
                     engine.peers = peers
                     engine.selfName = structureName
                     engine.apply(sceneState, to: structure, map: map)
@@ -11422,6 +11574,12 @@ struct CanvasWorkspace: View {
                             engine.geometry.selectedAtomIndices().count
                         }
 
+                    }
+                }
+                if let seconds = InteractionTest.dragTestSeconds {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                        InteractionTest.runDragTest(
+                            seconds: seconds, camera: { engine.camera })
                     }
                 }
                 if let n = stressAtoms {

@@ -1139,7 +1139,17 @@ public final class ImpostorRenderer {
                      /// structure, so `unalign` stays a deletion.
                      peers: [(geometry: GPUGeometry, bonds: BondGeometry?,
                               ribbon: RibbonMesh?,
-                              instances: InstanceTransforms?)] = [])
+                              instances: InstanceTransforms?)] = [],
+                     /// **FALSE WHEN THE FRAME IS ONLY WANTED FOR ITS IDS.**
+                     ///
+                     /// Picking reads the id buffer this pass writes and a
+                     /// traced frame writes none, so a traced viewport has to
+                     /// raster now and then. Presenting that frame showed one
+                     /// rastered picture in the middle of a run of traced
+                     /// ones, a flash at every settle. Unpresented, the pass
+                     /// leaves its ids behind and the traced frame encoded
+                     /// after it covers the same drawable before it is shown.
+                     present: Bool = true)
         throws {
         let width = drawable.texture.width, height = drawable.texture.height
         let instanceCount = instances?.count ?? 1
@@ -1310,12 +1320,12 @@ public final class ImpostorRenderer {
             }
             Self.colourVisionPass?.apply(kind, to: drawable.texture, in: cmd)
         }
-        if let sink = Self.gpuTimeSink {
+        if let sink = Self.gpuTimeSink, present {
             cmd.addCompletedHandler { buffer in
                 sink(buffer.gpuEndTime - buffer.gpuStartTime)
             }
         }
-        cmd.present(drawable)
+        if present { cmd.present(drawable) }
         cmd.commit()
     }
 
@@ -1457,6 +1467,16 @@ public extension ImpostorRenderer {
         // `bgra8Unorm`, and a Metal blit does not convert. Found by the
         // test written for the live path, which read the whole file.
         try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
+        // **THE TRACED FRAME'S GPU TIME, which nothing was measuring.** The
+        // sink was attached to the raster pass alone, so `--frametest` on a
+        // traced figure reported the median of the one or two RASTER frames
+        // in the run and called it the frame's cost. The 11 to 13 ms quoted
+        // against §2's budget in 1.50 was that, and not a trace at all.
+        if let sink = Self.gpuTimeSink {
+            cmd.addCompletedHandler { buffer in
+                sink(buffer.gpuEndTime - buffer.gpuStartTime)
+            }
+        }
         cmd.present(drawable)
         cmd.commit()
     }
