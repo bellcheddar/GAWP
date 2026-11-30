@@ -1,41 +1,48 @@
-Five figure effects were doing nothing, and saying they had worked.
+Ray tracing stays on screen now, the ribbons are smooth, and clicking a
+residue works for the right reason.
 
-WHAT WAS WRONG
+RAY TRACING APPEARED AND THEN VANISHED
 
-1.47 made every structure open with traced shadows, which is the right
-default and looks far better. It also, silently, switched off five of the
-figure effects in STYLE.md section 3.
+Every structure opens with traced shadows. It traced, finished, and the very
+next frame was drawn by the rasteriser on top of it, so what you saw was a
+flash of the good figure and then a plainer one. That happened on every load.
 
-When a figure is traced, the renderer returns the picture but no record of
-what is at each pixel. Every effect that needs to know where the molecule is
-was reading that empty record, doing nothing, and printing its success line
-anyway: a wash, hatching, halftone, flat colour and outlines. All five.
+The traced figure stays now. It refines while the camera is still and is held
+without being redrawn, so keeping it costs nothing: 59.5 frames a second with
+every frame traced, against twenty frames out of a hundred and seventy before.
 
-Measured on 1ubq at 300 dpi, before and after: a wash 0 to 65,210 pixels,
-hatching 0 to 26,433, halftone 0 to 44,131, flat colour 0 to 66,560,
-outlines 0 to 7,660.
+THE STIPPLING ON THE RIBBONS
 
-If you used any of those in 1.47 and the figure came out looking ordinary,
-that is why. It was not your script.
+Two separate causes, which looked like one.
 
-THE PART THAT WAS NOT OBVIOUS
+The ribbon was shaded with each triangle's own flat normal, which draws the
+approximation rather than the surface, so every helix and strand showed its
+facets. The smooth normals were already there and nothing had ever read them.
 
-A traced figure reframes its own camera. Taking the missing information from
-the main camera instead would have produced a perfectly plausible answer
-describing a DIFFERENT image, and every effect would then have softened and
-inked the wrong pixels. That is worse than doing nothing, because it looks
-like it worked. The figure is measured with its own camera now.
+And the viewport judged a path-traced image by the sample count meant for the
+rastered one. Twenty samples is converged for a rastered figure and nowhere
+near it for a traced one, so the figure was speckled. It now refines over
+about four seconds after the camera stops, and then stops working.
 
-WHY THE CHECKS DID NOT CATCH IT
+A SURFACE SAID IT WAS TRACED AND WAS NOT
 
-Four of them asserted a count and accepted zero, so the check written to
-prove the wash had softened something passed while it softened nothing. A
-check that cannot fail in the case it exists to catch is worse than no check,
-because everything around it is trusted on its word. Those four now demand a
-number above zero, and a test fails if a traced figure ever loses that record
-again.
+`show the protein as surface with shadows` drew the atoms underneath the
+surface: overlapping spheres standing in for a solvent-excluded surface,
+which is a different claim about the molecule. The command line has refused
+that by name since it was written. The app now refuses it the same way, says
+which style it will not trace and why, and draws the surface properly, at
+sixty frames a second rather than sixteen.
 
-Two other things in the same family were found while looking: the release
-script's own guard against vanishing tests had never once run, and the app
-reported traced shadows as "not applied in v1" while applying them to every
-figure.
+CLICKING A RESIDUE
+
+Clicking reads a record of what is at each pixel, and only the rasteriser
+writes it. It had been kept up to date by the very bug described above, so
+fixing that broke clicking. It is now refreshed deliberately, once per
+settle and whenever the figure changes.
+
+THE BACKGROUND A SCRIPT STATES
+
+`colour the background in black` exported a white file. The statement was
+heard while the structure was still loading and quietly dropped, and the
+viewport looked right in dark mode either way, so only the exported file
+disagreed. The file says what the script says.
