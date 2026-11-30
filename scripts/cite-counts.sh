@@ -48,8 +48,19 @@ fi
 # that has DROPPED by more than 5% means tests disappeared, which does not
 # happen without somebody deleting them on purpose — in which case they can
 # run this again with GAWP_CITE_FORCE=1 and say so in the commit.
+# **AND ONLY THE FIRST NUMBER, because the pattern contains two.**
+#
+# `0 failures` is part of the match, so `grep -oE '[0-9,]+'` returned TWO
+# lines — the count and that zero — and `current` was "2324\n0". Every use
+# of it below then broke: `$(( current * 95 / 100 ))` printed
+# `syntax error in expression (error token is "0")` and the 5% drop guard it
+# computes never ran once. A release script that says "tests do not vanish on
+# their own" while being unable to notice that they have.
+#
+# The `head -1` above picks the first LINE of the first grep; this one picks
+# the first NUMBER out of it, which is the one meant all along.
 current=$(grep -oE '\*\*[0-9,]+ tests, 0 failures' RELEASE_REVIEW.md 2>/dev/null \
-          | head -1 | grep -oE '[0-9,]+' | tr -d ',')
+          | head -1 | grep -oE '[0-9,]+' | head -1 | tr -d ',')
 if [ "$total" -lt 1000 ] && [ "${GAWP_CITE_FORCE:-0}" != "1" ]; then
   echo "cite      REFUSED: the suite reported $total tests, which cannot be" >&2
   echo "          this suite. Nothing was written. A partial or concurrent" >&2

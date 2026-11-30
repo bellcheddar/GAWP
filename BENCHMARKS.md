@@ -16559,3 +16559,25 @@ use `Structure.atomName(_:)`, which existed all along.
 Measured on 2RH1 after the repair: **π-stacking 1, π-cation 3**, with the
 criteria stated beside them — planar 5- or 6-rings, centroids ≤ 5.5 Å,
 offset ≤ 2.0 Å, planes ≤ 30° or ≥ 50°.
+
+## Five screen-space passes, measured after the repair (2026-11-29)
+
+`with shadows` became the default on every load, and a traced frame carried
+`ids: []`, `depth: []`. Every pass that asks what is at a pixel read an empty
+buffer, did nothing, and said it had. 1ubq, Nature single column, 300 dpi:
+
+| Pass | Before | After |
+|---|---|---|
+| `with a wash` | 0 pixels softened | **65,210** |
+| `with hatching` | 0 inked pixels | **26,433** |
+| `with halftone` | 0 inked pixels | **44,131** |
+| `with flat colour` | 0 pixels moved | **66,560** |
+| `with outlines` | 0 edge pixels | **7,660** |
+
+The same figure without a `with shadows` line softened 81,472 pixels
+throughout, which is how the regression was isolated: the pass was never
+broken, the frame it read was empty.
+
+**The gate asserted all four counts and could not fail.** Each check matched
+`[0-9]*`, which `0` satisfies, so the check that existed to prove the wash
+softened something passed while it softened nothing. Now `[1-9][0-9]*`.

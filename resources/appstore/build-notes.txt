@@ -1,48 +1,43 @@
-GAWP 1.47 (47) — recent changes
+GAWP 1.48 (48) — recent changes
 
-Four panels in the margin, five annotation sources, and every interaction
-computed.
+Five figure effects were doing nothing, and saying they had worked.
 
-THE PANELS, AND EVERYTHING IN THEM IS CLICKABLE
+WHAT WAS WRONG
 
-The right-hand column is four panels now: the script, the annotations, the
-interactions, and the model folded on load. A click on any chip opens those
-residues on the canvas exactly as a click on the sequence ruler does, because
-it runs the same rule — sticks on, selected, and a second click closes them.
-Undo reaches it and a save keeps it, because it is a line in the script like
-everything else.
+1.47 made every structure open with traced shadows, which is the right
+default and looks far better. It also, silently, switched off five of the
+figure effects in STYLE.md section 3.
 
-WHAT THE ANNOTATIONS PANEL KNOWS
+When a figure is traced, the renderer returns the picture but no record of
+what is at each pixel. Every effect that needs to know where the molecule is
+was reading that empty record, doing nothing, and printing its success line
+anyway: a wash, hatching, halftone, flat colour and outlines. All five.
 
-Grouped by source, with a live count on every row so you can see what each
-found without opening it.
+Measured on 1ubq at 300 dpi, before and after: a wash 0 to 65,210 pixels,
+hatching 0 to 26,433, halftone 0 to 44,131, flat colour 0 to 66,560,
+outlines 0 to 7,660.
 
-Two sources need no network at all. The structure's own annotations come out
-of the coordinates, and the PDB's SITE records were in the file all along --
-what the depositors said the site was, which is a different claim from the
-distance sweep GAWP does itself, so the panel keeps them apart.
+If you used any of those in 1.47 and the figure came out looking ordinary,
+that is why. It was not your script.
 
-Four more are fetched by accession: UniProt features, Pfam domains, the KLIFS
-kinase pocket with its DFG-in or DFG-out label, and GPCRdb's generic numbering
-and transmembrane segments. Each is placed on this model's residues through
-SIFTS, because a UniProt position is not a residue number in a construct that
-starts at 29 and carries a fusion partner.
+THE PART THAT WAS NOT OBVIOUS
 
-Nothing of yours is ever sent. An accession goes out and that is all -- never
-a sequence, never coordinates. The README lists every call.
+A traced figure reframes its own camera. Taking the missing information from
+the main camera instead would have produced a perfectly plausible answer
+describing a DIFFERENT image, and every effect would then have softened and
+inked the wrong pixels. That is worse than doing nothing, because it looks
+like it worked. The figure is measured with its own camera now.
 
-A source that was not asked is never reported as a finding. Offline, no
-mapping, not a kinase, not a GPCR: each says which it is.
+WHY THE CHECKS DID NOT CATCH IT
 
-PI-STACKING AND PI-CATION ARE COMPUTED
+Four of them asserted a count and accepted zero, so the check written to
+prove the wash had softened something passed while it softened nothing. A
+check that cannot fail in the case it exists to catch is worse than no check,
+because everything around it is trusted on its word. Those four now demand a
+number above zero, and a test fails if a traced figure ever loses that record
+again.
 
-Those two rows said "not computed" for an honest reason: both need to know
-where the rings are, and a ring is not in a PDB file. The rings are found from
-the bonds now. Every count still carries the rule that produced it.
-
-SMALL MOLECULES OPEN AS STICKS
-
-Ligands, co-factors, ions and the crystallisation chemistry open as sticks
-rather than as space-filling spheres, so a ligand in a pocket has visible
-geometry instead of being a grey blob. It is a line in the script, so your own
-style replaces it.
+Two other things in the same family were found while looking: the release
+script's own guard against vanishing tests had never once run, and the app
+reported traced shadows as "not applied in v1" while applying them to every
+figure.

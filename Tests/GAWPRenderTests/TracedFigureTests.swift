@@ -58,6 +58,60 @@ struct TracedFigureTests {
         }
     }
 
+    /// Returns the traced FRAME, which `attempt` throws away.
+    static func tracedFrame(_ lines: [String])
+        throws -> ImpostorRenderer.Frame? {
+        guard let device = MTLCreateSystemDefaultDevice() else { return nil }
+        let s = try structure()
+        let sc = scene(lines)
+        let state = try SceneRenderer.build(scene: sc, structure: s,
+                                            device: device, surfaces: .mesh,
+                                            notify: { _ in })
+        let renderer = try ImpostorRenderer(device: device)
+        var camera = Camera(isOrthographic: true)
+        _ = camera.frame(on: Array(0..<s.atomCount), in: s)
+        return try? TracedFigure.render(
+            scene: sc, state: state, renderer: renderer, camera: camera,
+            width: 160, height: 120, samples: 4, bounces: 1,
+            denoise: false).frame
+    }
+
+    /// **A TRACED FRAME MUST SAY WHAT IS AT EACH PIXEL, not only its colour.**
+    ///
+    /// `renderTraced` returns `ids: [], depth: []` — a path tracer
+    /// accumulates radiance and rasterises nothing. Everything downstream
+    /// that asks what is at a pixel then reads an empty buffer, and §3's four
+    /// stylisation passes each guard on the depth count and return 0 having
+    /// touched nothing, while printing their own success. `with a wash`,
+    /// `with hatching`, `with halftone`, `with flat colour` and `with
+    /// outlines`: five passes, silently dead, reported as applied.
+    ///
+    /// Harmless while tracing was opt-in; the default from the day the loader
+    /// began writing `with shadows` into every script, and shipped in 1.47.
+    ///
+    /// The gate could not catch it: its four checks matched `[0-9]*`, which
+    /// "0 pixels softened" satisfies. Both ends are fixed, and this is the
+    /// end that names the cause rather than the symptom.
+    @Test("a traced frame carries a depth buffer and ids, not empty ones")
+    func tracedFrameHasGuides() throws {
+        guard let frame = try Self.tracedFrame([
+            "load 1ubq", "show the protein as spheres with shadows"])
+        else { return }
+        let pixels = frame.width * frame.height
+        #expect(frame.depth.count == pixels,
+                "traced depth buffer is \(frame.depth.count), wanted \(pixels)")
+        #expect(frame.ids.count == pixels,
+                "traced id buffer is \(frame.ids.count), wanted \(pixels)")
+        // AND IT DESCRIBES THIS FIGURE. A buffer of the right length that is
+        // uniformly 1 is the same silence with a count in front of it: every
+        // pass reads "nothing was drawn" and does nothing, as before.
+        let onSubject = frame.depth.filter { $0 < 1 }.count
+        #expect(onSubject > 0,
+                "every traced pixel reads as empty space, so no §3 pass can act")
+        #expect(onSubject < pixels,
+                "every traced pixel reads as subject, so the depth is not real")
+    }
+
     @Test("shadows are detected only when asked for")
     func wantedDetects() {
         #expect(TracedFigure.wanted(Self.scene([

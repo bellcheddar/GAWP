@@ -165,10 +165,42 @@ public enum TracedFigure {
         let traced = try renderer.renderTraced(
             tracer, camera: traceCam, width: width, height: height,
             samples: samples, bounces: bounces, denoise: denoise)
+        // **AND THE TRACED FRAME CARRIES ids AND depth, which it did not.**
+        //
+        // `renderTraced` returns `ids: [], depth: []` — the path tracer
+        // accumulates colour and has no rasteriser to fill either buffer.
+        // Every consumer that asks what is at a pixel therefore got nothing,
+        // and each one fails the same silent way: §3's four stylisation
+        // passes guard on `depth.count >= width * height` and return 0, so
+        // `with a wash`, `with hatching`, `with halftone` and `with flat
+        // colour` ALL reported their own success having touched no pixel.
+        //
+        // It mattered little while tracing was opt-in. On 2026-11-29 the
+        // loader began emitting `with shadows` into every script, which made
+        // the empty buffers the DEFAULT and §3 dead on arrival. Shipped that
+        // way in 1.47 (47); found by asking why a wash softened 0 pixels.
+        //
+        // **THE GUIDES COME FROM `traceCam`, NOT THE EXPORT CAMERA.** The
+        // trace reframes a perspective copy of the camera (above), so depth
+        // rendered from the caller's orthographic `camera` would be a
+        // plausible buffer describing a DIFFERENT image — every pass would
+        // then soften and ink the wrong pixels, which is worse than zero. A
+        // raster pass over the same geometry with the same camera at the same
+        // size is aligned by construction. One sample: nothing here is
+        // looked at, only which atom is nearest and how far away it is.
+        let guides = try renderer.render(
+            geometry: state.geometry, bonds: state.bonds,
+            ribbon: state.ribbon, instances: state.instances,
+            camera: traceCam, width: width, height: height,
+            samples: 1)
+        let withGuides = ImpostorRenderer.Frame(
+            width: traced.width, height: traced.height,
+            colour: traced.colour, ids: guides.ids, depth: guides.depth)
         // THE TRIANGLES ARE REPORTED TOO. A traced cartoon has no visible
         // atoms, so the run said "0 atoms traced" beside a finished figure —
         // true, and an exact description of the pure-white image the same
         // line described an hour earlier.
-        return (traced, spheres.count, (state.ribbon?.indexCount ?? 0) / 3)
+        return (withGuides, spheres.count,
+                (state.ribbon?.indexCount ?? 0) / 3)
     }
 }

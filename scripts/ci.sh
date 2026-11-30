@@ -1412,7 +1412,7 @@ SCRIPT
   --export nature-single-column --out /tmp/gawp-ci-ink.png \
   > /tmp/gawp-ci-ink.log 2>&1 || { echo "the Ink style sheet failed"
                                    tail -3 /tmp/gawp-ci-ink.log; exit 1; }
-grep -q "^hatching  [0-9]* inked pixels" /tmp/gawp-ci-ink.log \
+grep -q "^hatching  [1-9][0-9]* inked pixels" /tmp/gawp-ci-ink.log \
   || { echo "\`with hatching\` inked nothing"; exit 1; }
 grep -q "^cartoon " /tmp/gawp-ci-ink.log || {
   echo "the sheet says cartoon and the figure is not one — a polymer style"
@@ -1450,7 +1450,7 @@ SCRIPT
   --export nature-single-column --out /tmp/gawp-ci-press.png \
   > /tmp/gawp-ci-press.log 2>&1 || { echo "the Press style sheet failed"
                                      tail -3 /tmp/gawp-ci-press.log; exit 1; }
-grep -q "^halftone  [0-9]* inked pixels" /tmp/gawp-ci-press.log \
+grep -q "^halftone  [1-9][0-9]* inked pixels" /tmp/gawp-ci-press.log \
   || { echo "\`with halftone\` inked nothing"; exit 1; }
 # AND THE PEN GOES ROUND THE SHAPE LAST. Both exporters claimed this order in
 # a comment and one of them ran the other way until 2026-11-26, so it is
@@ -1493,7 +1493,7 @@ SCRIPT
   --export nature-single-column --out /tmp/gawp-ci-cut.png \
   > /tmp/gawp-ci-cut.log 2>&1 || { echo "the Cut style sheet failed"
                                    tail -3 /tmp/gawp-ci-cut.log; exit 1; }
-grep -q "^flat      [0-9]* pixels moved" /tmp/gawp-ci-cut.log \
+grep -q "^flat      [1-9][0-9]* pixels moved" /tmp/gawp-ci-cut.log \
   || { echo "\`with flat colour\` flattened nothing"; exit 1; }
 # AND THE FIGURE REALLY IS FLAT. The log line counts pixels it MOVED, which a
 # pass that moved them all by one would satisfy. `png-stats.py` reports the
@@ -1522,6 +1522,18 @@ BANDS
 # wash` arrives at the exporter as `a wash`, so an equality test against
 # `wash` is false: on its first run the statement parsed, round-tripped,
 # printed "decoration with a wash: not applied in v1" and changed nothing.
+# **AND THE COUNT MUST BE NONZERO, which is what `[0-9]*` did not say.**
+#
+# Each of the four checks below reads the pass's own report and asserted the
+# LINE existed, with `[0-9]*` for the count — a pattern "0 pixels softened"
+# satisfies. So the check written to prove the wash softened something passed
+# while it softened nothing, and it did exactly that from the moment the
+# traced frame became the default and carried no depth buffer: four passes
+# reporting success over an empty subject, and a green gate above them.
+#
+# `[1-9][0-9]*` is the whole fix. A guard that cannot fail in the case it
+# exists to catch is not a weaker guard than none, it is a more expensive
+# one — it also costs the confidence of everything around it.
 # That failure mode is invisible to a parser test, which is why it is checked
 # here, on the figure's own report.
 cat > /tmp/gawp-ci-wash.gawp <<'SCRIPT'
@@ -1533,7 +1545,7 @@ SCRIPT
   --export nature-single-column --out /tmp/gawp-ci-wash.png \
   > /tmp/gawp-ci-wash.log 2>&1 || { echo "the Wash style sheet failed"
                                     tail -3 /tmp/gawp-ci-wash.log; exit 1; }
-grep -q "^wash      [0-9]* pixels softened" /tmp/gawp-ci-wash.log \
+grep -q "^wash      [1-9][0-9]* pixels softened" /tmp/gawp-ci-wash.log \
   || { echo "\`with a wash\` softened nothing"; exit 1; }
 grep -q "not applied in v1" /tmp/gawp-ci-wash.log && {
   echo "a decoration the exporter supports was reported as unsupported"
