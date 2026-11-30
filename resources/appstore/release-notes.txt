@@ -1,35 +1,39 @@
-The figure ray traces while you turn it.
+Turning the figure with the mouse is smooth, and it stays ray traced while
+you turn it.
 
-RAY TRACING, WHILE THE CAMERA MOVES
+WHAT WAS WRONG
 
-It already did this when a script turned the figure, and never when you did.
-A scripted spin leaves the renderer in its settled state, where tracing is
-allowed; dragging with the mouse switched to the faster rasteriser, on the
-grounds that a traced sample would not fit in an interactive frame. That was
-written when tracing could only draw spheres, and it had not been true for a
-while: ubiquitin turns through 121 degrees tracing every frame at 59 frames
-a second.
+GAWP writes down what you do. Turning the figure with the mouse writes a
+`turn the view` sentence into the script, and that sentence was rewritten
+every tenth of a degree.
 
-So dragging traces now. The figure you turn is the figure you get.
+Every rewrite was treated as a change to the figure itself, so the whole
+scene was rebuilt from the structure, the ray tracer's geometry was rebuilt
+with it, and a plain frame was drawn to keep clicking accurate. That is
+about a tenth of a second of work for each movement of the mouse.
 
-WHY THIS NEEDED A DENOISER
+The result was a drag that ran at ten frames a second and almost never
+traced, because nearly every frame drawn was the plain one. Rotation looked
+jerky and ray tracing looked switched off, which is exactly what it was.
 
-A moving camera cannot average frames together. Averaging across a turn
-blends one view into another, so every frame of a drag is a single
-path-traced sample, and a single sample is speckle rather than a picture.
+A sentence about where the camera is pointing is not a change to the figure.
+The scene is left alone now while only the camera moves, and the sentence is
+applied when you let go.
 
-The denoiser that already smooths exported figures now runs on moving ones.
-It is guided by the surface normal and colour of whatever each ray hit
-first, both of which are exact rather than sampled, so it can tell a real
-edge from noise. It runs only while the image is still noisy, and stops once
-there is nothing left to remove, where it would cost detail instead.
+Measured on ubiquitin during a held drag: sixty frames a second, every frame
+ray traced, no scene rebuilds at all, where before it was ten frames a second
+and three traced frames out of eighty-two.
 
-WHAT IT COSTS
+THE CAMERA NO LONGER FIGHTS THE POINTER
 
-Ubiquitin holds 59 frames a second turning, against 59 standing still. The
-GPU spends about 12.7 milliseconds a frame, which fits a 60 Hz display and
-is more than the 8.3 milliseconds this renderer sets itself as a target. A
-much larger structure has not been measured while turning.
+The written sentence is rounded and snapped to an axis. Applying it in the
+middle of a drag pulled the view back onto that rounded version under your
+hand. It is applied at the end of the gesture instead.
 
-If rotation feels heavy on a big structure, that is worth reporting, and the
-number above is why.
+A MEASUREMENT THAT COULD NOT BE MADE BEFORE
+
+None of the checks could measure a rotation: they all rendered a still
+camera. There is now one that holds the button down and moves the pointer in
+a figure of eight, and it fails if the scene is rebuilt, if fewer than
+nineteen frames in twenty are traced, or if the frames arrive late. A
+complaint about rotation can be answered with a number from now on.
