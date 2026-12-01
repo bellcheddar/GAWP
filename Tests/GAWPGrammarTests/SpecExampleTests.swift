@@ -59,6 +59,23 @@ struct SpecExampleTests {
         // message. A table of unparsable sentences cannot hold it, which is
         // why the panel's own guard (`LivePanelTests`) resolves what every
         // live chip would submit rather than only parsing it.
+        // **THE BROKEN OUTPUT OF A REWRITE, quoted in the row that says it
+        // was broken.**
+        //
+        // `GRAMMAR.md`, 2026-12-01: the bare-property shorthand's first
+        // version rewrote `colour chain E` into this, stranding the `E`, and
+        // four tests in `FamiliarSpellingsTests` caught it. The row quotes
+        // the wrong output so a reader can see what the guard prevents.
+        //
+        // Backticked on purpose, by the same argument as the two entries
+        // below: unbackticking it would hide the thing the row is about. It
+        // is here rather than reworded because the shorthand now refuses to
+        // produce it, and `exceptionsStillFail` will say so if that ever
+        // stops being true.
+        "colour atoms by chain E":
+            "the stranded-object output the bare-property shorthand no "
+            + "longer produces; quoted in GRAMMAR.md's row of 2026-12-01",
+
         "select the metal sites":
             "not in §5's vocabulary; the annotations panel guessed it and "
             + "the chip is residue phrases now (INTERFACE.md, 2026-11-29)",
