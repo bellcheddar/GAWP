@@ -94,9 +94,17 @@ trap 'kill -9 $app 2>/dev/null || true
       stay_awake_end' EXIT
 
 want_w="${SIZE%x*}"; want_h="${SIZE#*x}"
+# **THE WINDOW THIS SCRIPT LAUNCHED, not the first one named GAWP.**
+#
+# `$app` is the pid of the instance started four lines above. Matching on
+# the name alone took whichever GAWP window was frontmost, so a run made
+# while Marc had the app open captured HIS window: the "before" and "after"
+# shots of a defect came back identical because neither was the build being
+# tested. The helper prints the owning pid as its last field now.
 win=""
 for _ in $(seq 1 40); do
-    line=$("$HELPER" GAWP 2>/dev/null | head -1) || true
+    line=$("$HELPER" GAWP 2>/dev/null | awk -v p="$app" '$NF == p' \
+           | head -1) || true
     case "$line" in
         *" $want_w $want_h "*) win="${line%% *}"; break ;;
     esac

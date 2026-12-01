@@ -457,8 +457,28 @@ public final class RibbonMesh {
         indexCount = idx.count
         guard vertexCount > 0, indexCount > 0 else {
             vertices = nil; indices = nil
+            held = ([], [])
             return false
         }
+        // **`held` IS WHAT IS IN THE BUFFERS, and this path forgot to say
+        // so.**
+        //
+        // `append` merges the incoming mesh with `held` and offsets the new
+        // indices by `vertexCount`. Only `upload` set `held`, and the
+        // cartoon is built HERE — so appending a surface onto a cartoon
+        // merged the surface into an EMPTY array while offsetting its
+        // indices by the cartoon's vertex count. The buffer then held the
+        // surface alone and every index pointed thousands of vertices past
+        // its end, drawing triangles from whatever memory followed: long
+        // spikes radiating out of the figure, which is what Marc saw after
+        // clicking 1atp and asking for a surface.
+        //
+        // Invisible to a surface with no cartoon under it, because
+        // `vertexCount` is then 0 and `append` takes its `upload`
+        // shortcut — which is why a script that only says `show the protein
+        // as surface` looks perfect and the same figure over a cartoon does
+        // not. Two paths, one of which maintained the invariant.
+        held = (verts, idx)
         vertices = device.makeBuffer(bytes: verts,
                                      length: verts.count * 4,
                                      options: .storageModeShared)
@@ -525,6 +545,12 @@ public final class RibbonMesh {
         mergedIdx.append(contentsOf: idx.map { $0 + base })
         return upload(vertices: merged, indices: mergedIdx)
     }
+
+    /// The indices now in the buffer, so a test can assert the one
+    /// invariant that matters: every index addresses a vertex that exists.
+    /// Internal rather than public — it is the mesh's own bookkeeping, and
+    /// the only caller outside this file is `@testable`.
+    var uploadedIndices: [UInt32] { held.idx }
 
     public var residentBytes: Int {
         vertexCount * Self.bytesPerVertex + indexCount * 4

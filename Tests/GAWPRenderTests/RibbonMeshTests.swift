@@ -17,6 +17,56 @@ private func mf(_ name: String) throws -> Structure {
 @Suite("Ribbon mesh")
 struct RibbonMeshTests {
 
+    /// **A SURFACE APPENDED OVER A CARTOON INDEXED PAST THE END OF THE
+    /// BUFFER.**
+    ///
+    /// `append` merges the incoming mesh with `held` and offsets the new
+    /// indices by `vertexCount`. `held` was set only by `upload`, and the
+    /// cartoon is built by `build` — so appending a surface onto a cartoon
+    /// merged into an EMPTY array while still offsetting by the cartoon's
+    /// vertex count. The buffer then held the surface alone and every index
+    /// pointed thousands of vertices beyond its end, drawing triangles from
+    /// whatever memory followed: spikes radiating out of the figure.
+    ///
+    /// Marc found it by clicking 1atp and asking for a surface. It is
+    /// invisible without a cartoon underneath, because `vertexCount` is then
+    /// 0 and `append` takes its `upload` shortcut — which is why a script
+    /// that only says `show the protein as surface` looks perfect.
+    ///
+    /// The invariant: every index must address a vertex that exists.
+    @Test("a mesh appended over a built cartoon indexes inside the buffer")
+    func appendOverBuiltCartoonStaysInRange() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let mesh = try RibbonMesh(device: device)
+        // **THROUGH `build`, WHICH IS THE PATH THE CARTOON ACTUALLY TAKES.**
+        //
+        // Written first with `upload` for the cartoon, which was a test that
+        // could not fail: `upload` is the one path that DID set `held`, so
+        // it passed with the defect deliberately put back. The whole bug is
+        // that `build` and `upload` disagreed, so a test that never calls
+        // `build` cannot see it.
+        let s = try mf("1ubq.cif")
+        #expect(try mesh.build(RibbonBuilder.build(s), style: .cartoon),
+                "the cartoon did not build, so the rest asserts nothing")
+        let before = mesh.vertexCount
+        #expect(before > 0, "the cartoon built \(before) vertices")
+        // Now a surface over it, as `show atoms as surface` does.
+        let surfVerts = (0..<3).flatMap { i -> [Float] in
+            [0, Float(i), 0, 2, 0, 1, 0, 0]
+        }
+        let surfIdx: [UInt32] = [0, 1, 2]
+        #expect(mesh.append(vertices: surfVerts, indices: surfIdx),
+                "the surface did not append")
+        #expect(mesh.vertexCount == before + 3,
+                "the merged mesh has \(mesh.vertexCount) vertices, wanted \(before + 3)")
+        // THE POINT: no index may address a vertex the buffer does not hold.
+        let idx = mesh.uploadedIndices
+        let worst = idx.max() ?? 0
+        #expect(Int(worst) < mesh.vertexCount,
+                "an index addresses vertex \(worst) of \(mesh.vertexCount), which is past the end of the buffer")
+    }
+
+
     @Test("a cartoon mesh is built with consistent vertex and index counts")
     func builds() throws {
         let s = try mf("1ubq.cif")

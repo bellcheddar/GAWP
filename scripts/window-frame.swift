@@ -5,7 +5,15 @@
 // routes each need a permission or a dependency this does not: System Events
 // needs Accessibility, and PyObjC is not installed.
 //
-// Output, one window per line:  <id> <x> <y> <w> <h> <owner>
+// Output, one window per line:  <id> <x> <y> <w> <h> <owner> <pid>
+//
+// **THE PID IS THERE BECAUSE A NAME IS NOT AN IDENTITY.** Filtering on the
+// owner's name alone picks the FIRST GAWP window on screen, which is
+// whichever instance happens to be frontmost — so a capture taken while
+// Marc had the app open photographed HIS window, and a "before" and an
+// "after" shot came back byte-for-byte identical because neither was the
+// build under test. Hours went into reading those pictures. A caller that
+// launched the app knows its pid; let it say so.
 import CoreGraphics
 import Foundation
 
@@ -20,6 +28,7 @@ var printed = 0
 for w in list {
     guard let owner = w[kCGWindowOwnerName as String] as? String,
           let id = w[kCGWindowNumber as String] as? Int,
+          let pid = w[kCGWindowOwnerPID as String] as? Int,
           let b = w[kCGWindowBounds as String] as? [String: Any],
           let x = b["X"] as? Double, let y = b["Y"] as? Double,
           let width = b["Width"] as? Double, let height = b["Height"] as? Double
@@ -27,7 +36,7 @@ for w in list {
     if let wanted, owner != wanted { continue }
     // Skip the shadow-only and menu-bar slivers an app also owns.
     if width < 200 || height < 200 { continue }
-    print("\(id) \(Int(x)) \(Int(y)) \(Int(width)) \(Int(height)) \(owner)")
+    print("\(id) \(Int(x)) \(Int(y)) \(Int(width)) \(Int(height)) \(owner) \(pid)")
     printed += 1
 }
 if printed == 0 {
