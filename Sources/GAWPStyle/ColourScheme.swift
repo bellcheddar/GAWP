@@ -16,6 +16,7 @@
 // place.
 
 import Foundation
+import GAWPGrammar
 import GAWPData
 
 public enum ColourScheme {
@@ -678,11 +679,10 @@ public enum MissingInput {
     /// named in `reason(for:)` with the data each would need. Together they
     /// are what the tool KNOWS, which is what lets an unknown word be told
     /// apart from an unavailable one.
-    public static let known = [
-        "chain", "element", "B-factor", "occupancy", "charge", "rainbow",
-        "hydrophobicity", "secondary structure", "pLDDT", "RMSF",
-        "PAE", "conservation", "electrostatics", "local resolution",
-    ]
+    /// **ONE OWNER, IN `GAWPGrammar`.** The parser needs the same list, to
+    /// tell `colour rainbow` from `colour <a selection called rainbow>`, and
+    /// this module depends on that one rather than the other way about.
+    public static let known = ColourProperty.names
 
     public static func reason(for property: String) -> String {
         switch property.lowercased() {

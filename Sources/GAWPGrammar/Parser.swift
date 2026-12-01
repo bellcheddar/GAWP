@@ -1395,9 +1395,55 @@ extension Parser {
     /// belongs with the refusals where the model can ask about it.
     mutating func rewriteBareColourBy() {
         guard let first = cur, first.lower == "colour" || first.lower == "color",
-              t.count > i + 1, t[i + 1].lower == "by" else { return }
-        t.insert(Token(kind: .word, raw: "atoms", lower: "atoms",
-                       value: nil, unit: nil), at: i + 1)
+              t.count > i + 1 else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        if t[i + 1].lower == "by" {
+            t.insert(word("atoms"), at: i + 1)
+            return
+        }
+        // **AND `colour rainbow` MEANS `colour atoms by rainbow`.**
+        //
+        // `colour white` already became `colour atoms in white`, because the
+        // bare-colour shorthand knows what a colour is. `colour rainbow` did
+        // not become anything: `rainbow` is not a colour, so it was read as
+        // the NAME of a selection and the statement resolved to nothing. The
+        // CLI said so — "nothing in this structure is called 'rainbow'" —
+        // and the app left the figure as it was.
+        //
+        // Marc, 2026-12-01: typed `color white` and then `color rainbow`,
+        // and the figure stayed white. Two shorthands that look alike, one
+        // of which worked, is worse than neither working.
+        //
+        // The names come from `ColourProperty`, which `GAWPStyle` reads for
+        // `MissingInput.known` — one list, so a property the tool knows how
+        // to draw cannot be a property this rewrite has never heard of.
+        // Longest first, so `secondary structure` is not matched as
+        // `secondary`.
+        for name in ColourProperty.byLength {
+            let parts = name.lowercased().split(separator: " ").map(String.init)
+            // **AND IT MUST BE THE WHOLE OF WHAT FOLLOWS.**
+            //
+            // `chain` and `element` are property names AND entities, so
+            // matching the word alone rewrote `colour chain E` into `colour
+            // atoms by chain E` and left the `E` with nothing to attach to:
+            // "Expected end of statement, found E". Four grammar tests and a
+            // backticked spec example caught it, which is what a closed
+            // vocabulary with its own suite is for.
+            //
+            // A shorthand is what someone types INSTEAD of a sentence, so it
+            // is only a shorthand when nothing follows it. `colour chain E`
+            // is already a sentence and is left exactly as it was.
+            guard i + 1 + parts.count == t.count else { continue }
+            let ahead = (0..<parts.count).map { t[i + 1 + $0].lower }
+            guard ahead == parts else { continue }
+            // `by` before the property, `atoms` before that: the same shape
+            // the `colour by …` branch above produces.
+            t.insert(word("by"), at: i + 1)
+            t.insert(word("atoms"), at: i + 1)
+            return
+        }
     }
 
     mutating func rewriteStyleFirst() {

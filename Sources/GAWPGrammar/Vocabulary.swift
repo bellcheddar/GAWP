@@ -1,3 +1,26 @@
+/// **THE PROPERTIES A FIGURE CAN BE COLOURED BY, named once.**
+///
+/// `MissingInput.known` in `GAWPStyle` held this list, and the parser needs
+/// it too: `colour rainbow` has to be told apart from `colour <a selection
+/// called rainbow>`. `GAWPStyle` depends on `GAWPGrammar`, so the list lives
+/// here and `known` reads it from here. A second copy in the parser is the
+/// drift this project has paid for repeatedly.
+///
+/// Public because `GAWPStyle` reads it; the rest of `Vocab` is internal.
+public enum ColourProperty {
+    public static let names = [
+        "chain", "element", "B-factor", "occupancy", "charge", "rainbow",
+        "hydrophobicity", "secondary structure", "pLDDT", "RMSF",
+        "PAE", "conservation", "electrostatics", "local resolution",
+    ]
+
+    /// Longest first, so `secondary structure` is matched before any single
+    /// word of it could be.
+    static let byLength = names.sorted {
+        $0.split(separator: " ").count > $1.split(separator: " ").count
+    }
+}
+
 /// GRAMMAR.md §4, §5 — the closed vocabulary. Every multi-word terminal is listed
 /// here and matched longest-first by the parser.
 enum Vocab {

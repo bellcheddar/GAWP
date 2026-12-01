@@ -47,6 +47,37 @@ struct FamiliarSpellingsTests {
                 == "colour residue 45 of chain E in red")
     }
 
+    /// **`colour rainbow` MEANT NOTHING, WHILE `colour white` MEANT
+    /// SOMETHING.**
+    ///
+    /// Marc, 2026-12-01: loaded 1atp, typed `color white`, then `color
+    /// rainbow`, and the figure stayed white. `white` is a colour, so the
+    /// bare-colour shorthand gave `colour atoms in white`; `rainbow` is a
+    /// PROPERTY, so it was read as the name of a selection and the statement
+    /// resolved to nothing. The CLI said "nothing in this structure is
+    /// called 'rainbow'"; the app showed an unchanged figure. Two shorthands
+    /// that look alike, one of which works, is worse than neither working.
+    ///
+    /// **AND ONLY WHEN THE PROPERTY IS THE WHOLE TAIL.** `chain` and
+    /// `element` name properties AND entities, so the first version rewrote
+    /// `colour chain E` to `colour atoms by chain E` and left the `E`
+    /// stranded: four tests in this suite and a backticked spec example
+    /// caught it. A shorthand is what someone types instead of a sentence.
+    @Test("a bare property colours by it, and only when nothing follows")
+    func bareProperty() throws {
+        #expect(try render("colour rainbow") == "colour atoms by rainbow")
+        #expect(try render("color rainbow") == "colour atoms by rainbow")
+        #expect(try render("colour chain") == "colour atoms by chain")
+        #expect(try render("colour secondary structure")
+                == "colour atoms by secondary structure")
+        // Already a sentence: untouched.
+        #expect(try render("colour chain E") == "colour chain E")
+        #expect(try render("colour chain E residue 45 red")
+                == "colour residue 45 of chain E in red")
+        // Still a colour, not a property.
+        #expect(try render("colour white") == "colour atoms in white")
+    }
+
     @Test("except is a negated scope")
     func except() throws {
         #expect(try render("select everything except water")
