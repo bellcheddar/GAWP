@@ -1433,7 +1433,9 @@ public extension ImpostorRenderer {
     /// can fall back rather than present an empty drawable.
     @discardableResult
     func presentTraced(into drawable: CAMetalDrawable,
-                       accumulation: AccumulationPass) throws -> Bool {
+                       accumulation: AccumulationPass,
+                       outline: Bool = false,
+                       colourVision: ColourVision? = nil) throws -> Bool {
         guard let mean = accumulation.settledImage,
               drawable.texture.width > 0, drawable.texture.height > 0,
               mean.width == drawable.texture.width,
@@ -1442,9 +1444,57 @@ public extension ImpostorRenderer {
             throw RenderError.noCommandQueue
         }
         try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
+        finishTraced(drawable, outline: outline, colourVision: colourVision,
+                     in: cmd)
         cmd.present(drawable)
         cmd.commit()
         return true
+    }
+
+    /// **WHAT THE RASTERISER PUTS ON TOP OF A LIVE FRAME, on a traced one.**
+    ///
+    /// The selection outline and the colour-vision check are applied to the
+    /// drawable at the end of the raster `draw`, and only there. A traced
+    /// frame went to the screen without either: no pink outline round the
+    /// selection (Marc, 2026-12-01: *"the pink selection halo is
+    /// missing"*), and a colour-vision simulation that was switched on and
+    /// showed the figure unchanged. Both were invisible while tracing was
+    /// opt-in and became every frame when it became the default — the same
+    /// way the pick buffer and the bonds were found.
+    ///
+    /// `outline` is the CALLER'S statement that the id buffer describes
+    /// this view. The outline is drawn from ids only the rasteriser writes,
+    /// refreshed on the first still frame of a view, so while the camera is
+    /// moving they are a picture of where the molecule was: the outline is
+    /// left off for those frames rather than drawn in the wrong place, and
+    /// comes back when the figure stops.
+    func finishTraced(_ drawable: CAMetalDrawable, outline: Bool,
+                      colourVision: ColourVision?,
+                      in cmd: MTLCommandBuffer) {
+        if outline, let idTex = liveIDTexture,
+           let selection = markingSelection {
+            if Self.markingPass == nil, !Self.markingPassRefused {
+                do {
+                    Self.markingPass = try MarkingGPUPass(device: device)
+                } catch {
+                    Self.markingPassRefused = true
+                    FileHandle.standardError.write(Data(
+                        "marking  the selection outline did not compile: \(error)\n".utf8))
+                }
+            }
+            Self.markingPass?.apply(
+                to: drawable.texture, ids: idTex, selection: selection,
+                scale: Marking.edgeScale
+                    * max(1, Int(drawable.texture.width
+                                 / max(idTex.width, 1))),
+                in: cmd)
+        }
+        if let kind = colourVision {
+            if Self.colourVisionPass == nil {
+                Self.colourVisionPass = try? ColourVisionPass(device: device)
+            }
+            Self.colourVisionPass?.apply(kind, to: drawable.texture, in: cmd)
+        }
     }
 
     /// **ONE LIVE TRACED FRAME, as a texture**: trace a sample, accumulate
@@ -1562,7 +1612,9 @@ public extension ImpostorRenderer {
                     sampleIndex: Int,
                     background: SIMD3<Float>,
                     bounces: Int = 2,
-                    lighting: Lighting = .threePoint) throws {
+                    lighting: Lighting = .threePoint,
+                    outline: Bool = false,
+                    colourVision: ColourVision? = nil) throws {
         let width = drawable.texture.width
         let height = drawable.texture.height
         guard width > 0, height > 0 else { return }
@@ -1584,6 +1636,8 @@ public extension ImpostorRenderer {
         // traced figure reported the median of the one or two RASTER frames
         // in the run and called it the frame's cost. The 11 to 13 ms quoted
         // against §2's budget in 1.50 was that, and not a trace at all.
+        finishTraced(drawable, outline: outline, colourVision: colourVision,
+                     in: cmd)
         if let sink = Self.gpuTimeSink {
             cmd.addCompletedHandler { buffer in
                 sink(buffer.gpuEndTime - buffer.gpuStartTime)

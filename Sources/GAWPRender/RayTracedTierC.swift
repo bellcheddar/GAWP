@@ -104,6 +104,10 @@ public final class RayTracedTierC {
     private var primitiveStructures: [MTLAccelerationStructure] = []
     private var instanceBuffer: MTLBuffer?
     /// Which instance each geometry became, or -1 when it is absent.
+    private var bondInstance: Int32 = -1
+    private var bondEndpoints: MTLBuffer?
+    private var bondColours: MTLBuffer?
+    public private(set) var bondCount = 0
     private var sphereInstance: Int32 = -1
     private var ribbonInstance: Int32 = -1
     public private(set) var atomCount = 0
@@ -124,14 +128,16 @@ public final class RayTracedTierC {
 
         let library = try device.makeLibrary(source: Self.shader, options: nil)
         guard let kernel = library.makeFunction(name: "trace"),
-              let sphereFn = library.makeFunction(name: "sphereIntersection")
+              let sphereFn = library.makeFunction(name: "sphereIntersection"),
+              let cylinderFn = library.makeFunction(
+                name: "cylinderIntersection")
         else { throw RayTraceError.unsupported }
 
         // The intersection function is linked into the pipeline, not called
         // from it: Metal RT dispatches it from inside the intersector when a
         // ray enters a bounding box.
         let linked = MTLLinkedFunctions()
-        linked.functions = [sphereFn]
+        linked.functions = [sphereFn, cylinderFn]
         let desc = MTLComputePipelineDescriptor()
         desc.computeFunction = kernel
         desc.linkedFunctions = linked
@@ -140,11 +146,14 @@ public final class RayTracedTierC {
             descriptor: desc, options: [], reflection: nil)
 
         let tableDesc = MTLIntersectionFunctionTableDescriptor()
-        tableDesc.functionCount = 1
+        tableDesc.functionCount = 2
         guard let table = pipeline.makeIntersectionFunctionTable(
             descriptor: tableDesc) else { throw RayTraceError.unsupported }
         table.setFunction(pipeline.functionHandle(function: sphereFn),
                           index: 0)
+        // Slot 1: the bonds. See `cylinderIntersection`.
+        table.setFunction(pipeline.functionHandle(function: cylinderFn),
+                          index: 1)
         functionTable = table
     }
 
@@ -171,15 +180,30 @@ public final class RayTracedTierC {
     public func build(positionRadius: [SIMD4<Float>],
                       colourIndices: [UInt8],
                       palette: [SIMD4<Float>] = [],
-                      ribbon: RibbonMesh? = nil) throws {
+                      ribbon: RibbonMesh? = nil,
+                      /// **THE STICKS.** Two float4 per bond, exactly as
+                      /// `BondGeometry.endpoints` holds them: (a, radius)
+                      /// and (b, unused). Until 2026-12-01 this function
+                      /// took spheres and a ribbon and nothing else, so a
+                      /// traced figure drew NO BONDS: `show the small
+                      /// molecules as sticks with shadows` printed "sticks
+                      /// 33 bonds" and drew ATP as 33 unconnected dots, in
+                      /// the viewport and in the export. Marc met it as a
+                      /// clicked residue opening as loose spheres.
+                      bonds: [SIMD4<Float>] = [],
+                      /// Two palette indices per bond, one for each half.
+                      bondColourIndices: [UInt8] = []) throws {
         atomCount = positionRadius.count
+        bondCount = bonds.count / 2
         buildCount += 1
         // The ribbon alone is enough to trace. A cartoon hides its atom
         // impostors, so a cartoon scene reaches here with NO spheres at all,
         // and the old early return made that an empty structure.
         let rib = (ribbon?.indexCount ?? 0) >= 3 ? ribbon : nil
         ribbonTriangles = (rib?.indexCount ?? 0) / 3
-        guard atomCount > 0 || rib != nil else { structure = nil; return }
+        guard atomCount > 0 || rib != nil || bondCount > 0 else {
+            structure = nil; return
+        }
 
         var boxes = [Float](repeating: 0, count: atomCount * 6)
         for (i, s) in positionRadius.enumerated() {
@@ -286,6 +310,57 @@ public final class RayTracedTierC {
                 throw RayTraceError.allocation
             }
             sphereInstance = Int32(primitives.count)
+            primitives.append(a)
+        }
+        bondInstance = -1
+        bondEndpoints = nil
+        bondColours = nil
+        if bondCount > 0 {
+            // A box round each cylinder, and the cylinder itself found
+            // analytically inside it — the same arrangement as the spheres,
+            // and for the same reason: §1's "one geometry, two renderers".
+            // The rasteriser's sticks are analytic cylinders, so a
+            // tessellated copy here would have a different silhouette.
+            var bondBoxes = [Float](repeating: 0, count: bondCount * 6)
+            for i in 0..<bondCount {
+                let a = bonds[i * 2], b = bonds[i * 2 + 1]
+                let r = a.w
+                bondBoxes[i * 6 + 0] = min(a.x, b.x) - r
+                bondBoxes[i * 6 + 1] = min(a.y, b.y) - r
+                bondBoxes[i * 6 + 2] = min(a.z, b.z) - r
+                bondBoxes[i * 6 + 3] = max(a.x, b.x) + r
+                bondBoxes[i * 6 + 4] = max(a.y, b.y) + r
+                bondBoxes[i * 6 + 5] = max(a.z, b.z) + r
+            }
+            var cols = bondColourIndices
+            if cols.count < bondCount * 2 {
+                cols += [UInt8](repeating: 0,
+                                count: bondCount * 2 - cols.count)
+            }
+            guard let bb = device.makeBuffer(
+                    bytes: bondBoxes, length: bondBoxes.count * 4,
+                    options: .storageModeShared),
+                  let eb = device.makeBuffer(
+                    bytes: bonds,
+                    length: bondCount * 2 * MemoryLayout<SIMD4<Float>>.stride,
+                    options: .storageModeShared),
+                  let cb = device.makeBuffer(
+                    bytes: cols, length: cols.count,
+                    options: .storageModeShared)
+            else { throw RayTraceError.allocation }
+            bondEndpoints = eb
+            bondColours = cb
+            // Read by the intersection function, so bound on the TABLE:
+            // see the note on the sphere buffer above.
+            functionTable.setBuffer(eb, offset: 0, index: 1)
+            let geometry = MTLAccelerationStructureBoundingBoxGeometryDescriptor()
+            geometry.boundingBoxBuffer = bb
+            geometry.boundingBoxCount = bondCount
+            geometry.intersectionFunctionTableOffset = 1
+            guard let a = try buildPrimitive([geometry]) else {
+                throw RayTraceError.allocation
+            }
+            bondInstance = Int32(primitives.count)
             primitives.append(a)
         }
         if let rib, let rv = rib.vertices, let ri = rib.indices {
@@ -423,7 +498,7 @@ public final class RayTracedTierC {
         // traced entirely from ribbon triangles, so requiring spheres here
         // made the whole feature a no-op for the default style.
         guard let structure, let spheres, let colours,
-              atomCount > 0 || ribbonTriangles > 0 else {
+              atomCount > 0 || ribbonTriangles > 0 || bondCount > 0 else {
             return
         }
         let aspect = Float(target.width) / Float(max(target.height, 1))
@@ -485,6 +560,13 @@ public final class RayTracedTierC {
         var writeDirect = guides != nil && direct != nil
         enc.setBytes(&writeDirect, length: MemoryLayout<Bool>.stride,
                      index: 10)
+        // The bonds, bound even when there are none for the same reason
+        // the ribbon is; the instance index is -1 then.
+        enc.setBuffer(bondEndpoints ?? spheres, offset: 0, index: 11)
+        enc.setBuffer(bondColours ?? colours, offset: 0, index: 12)
+        var bondGeom = bondInstance
+        enc.setBytes(&bondGeom, length: MemoryLayout<Int32>.stride, index: 13)
+        if let bondEndpoints { enc.useResource(bondEndpoints, usage: .read) }
         var ribGeom = ribbonInstance
         enc.setBytes(&ribGeom, length: MemoryLayout<Int32>.stride, index: 9)
         if let ribbonVertices { enc.useResource(ribbonVertices, usage: .read) }
@@ -492,6 +574,7 @@ public final class RayTracedTierC {
         enc.setAccelerationStructure(structure, bufferIndex: 3)
         enc.setIntersectionFunctionTable(functionTable, bufferIndex: 4)
         // The acceleration structure must be resident for the intersector.
+        if let bondColours { enc.useResource(bondColours, usage: .read) }
         enc.useResource(structure, usage: .read)
         // The instance structure REFERENCES the per-type ones; they have to
         // be resident as well or the intersector reads freed memory.
@@ -562,6 +645,50 @@ public final class RayTracedTierC {
         return result;
     }
 
+    // ANALYTIC RAY-CYLINDER, for a bond: the same open cylinder the
+    // rasteriser's `cylinder_fragment` solves, in world space. No end caps,
+    // because a sphere of the same radius sits at each atom.
+    [[intersection(bounding_box, instancing, triangle_data)]]
+    BoundingBoxResult cylinderIntersection(
+            float3 origin [[origin]],
+            float3 direction [[direction]],
+            float minDistance [[min_distance]],
+            float maxDistance [[max_distance]],
+            uint primitiveIndex [[primitive_id]],
+            device const float4 *bonds [[buffer(1)]]) {
+        BoundingBoxResult result;
+        result.accept = false;
+        result.distance = 0.0;
+        float4 ea = bonds[primitiveIndex * 2u];
+        float3 a = ea.xyz;
+        float3 axis = bonds[primitiveIndex * 2u + 1u].xyz - a;
+        float len = length(axis);
+        if (len < 1e-5 || ea.w <= 0.0) { return result; }
+        axis /= len;
+        float3 m = origin - a;
+        float3 dPerp = direction - axis * dot(direction, axis);
+        float3 mPerp = m - axis * dot(m, axis);
+        float qa = dot(dPerp, dPerp);
+        if (qa < 1e-9) { return result; }
+        float qb = 2.0 * dot(dPerp, mPerp);
+        float qc = dot(mPerp, mPerp) - ea.w * ea.w;
+        float disc = qb * qb - 4.0 * qa * qc;
+        if (disc < 0.0) { return result; }
+        float sq = sqrt(disc);
+        // The near wall, and the far one if the near one is behind the
+        // ray or past the end of the bond: a shadow ray can start inside.
+        for (int k = 0; k < 2; ++k) {
+            float t = (k == 0 ? -qb - sq : -qb + sq) / (2.0 * qa);
+            if (t < minDistance || t > maxDistance) { continue; }
+            float along = dot(origin + direction * t - a, axis);
+            if (along < 0.0 || along > len) { continue; }
+            result.accept = true;
+            result.distance = t;
+            return result;
+        }
+        return result;
+    }
+
     static float3 hemisphere(float3 n, float u1, float u2) {
         float r = sqrt(u1);
         float a = 6.2831853 * u2;
@@ -613,7 +740,10 @@ public final class RayTracedTierC {
                       device const float4 *ribVerts [[buffer(7)]],
                       device const uint *ribIdx [[buffer(8)]],
                       constant int &ribGeometry [[buffer(9)]],
-                      constant bool &writeDirect [[buffer(10)]]) {
+                      constant bool &writeDirect [[buffer(10)]],
+                      device const float4 *bonds [[buffer(11)]],
+                      device const uchar *bondColours [[buffer(12)]],
+                      constant int &bondGeometry [[buffer(13)]]) {
         uint w = out.get_width(), h = out.get_height();
         if (tid.x >= w || tid.y >= h) { return; }
 
@@ -734,6 +864,21 @@ public final class RayTracedTierC {
                 // entry. Colour is constant along a ribbon segment, so the
                 // first vertex of the triangle is the right one.
                 idx = uint(ribVerts[i0 * 2u].w);
+            } else if (bondGeometry >= 0
+                       && int(hit.instance_id) == bondGeometry) {
+                // A BOND. The normal points away from the axis, and each
+                // half takes its own atom's colour, as the rasteriser's
+                // cylinder does.
+                float3 a = bonds[hit.primitive_id * 2u].xyz;
+                float3 axis = bonds[hit.primitive_id * 2u + 1u].xyz - a;
+                float len = max(length(axis), 1e-6);
+                axis /= len;
+                float along = dot(p - a, axis);
+                n = normalize(p - (a + axis * along));
+                // Seen from inside, which a bounce can do.
+                if (dot(n, dir) > 0.0) { n = -n; }
+                idx = uint(bondColours[hit.primitive_id * 2u
+                                       + (along < len * 0.5 ? 0u : 1u)]);
             } else {
                 float4 s = spheres[hit.primitive_id];
                 n = normalize(p - s.xyz);
@@ -809,4 +954,62 @@ public enum RayTraceError: Error {
     /// substitution changes what the figure claims.
     case unsupported
     case allocation
+}
+
+
+public extension RayTracedTierC {
+
+    /// **EVERYTHING THE SCENE DRAWS THAT TIER C CAN TRACE, gathered once.**
+    ///
+    /// The app, the export and the tests each walked a built scene for its
+    /// visible spheres, its palette and its ribbon, and handed them to
+    /// `build`. Three copies of "what is in a figure" is how the bonds came
+    /// to be in none of them: the rasteriser draws `state.bonds` through its
+    /// own pipeline, and nobody gathering for the tracer was looking at it.
+    /// The surface had been missed the same way a week earlier.
+    ///
+    /// So there is one gather, here, and a new kind of geometry is added to
+    /// a traced figure in exactly one place. Returns what went in, so a
+    /// caller can say so and a test can hold it to the scene.
+    @discardableResult
+    func build(from state: SceneGPUState)
+        throws -> (atoms: Int, triangles: Int, bonds: Int) {
+        var spheres: [SIMD4<Float>] = []
+        var indices: [UInt8] = []
+        let n = state.geometry.atomCount
+        let pr = state.geometry.positionRadius.contents()
+            .bindMemory(to: Float.self, capacity: max(n * 4, 1))
+        let col = state.geometry.colourIndex.contents()
+            .bindMemory(to: UInt8.self, capacity: max(n, 1))
+        for i in 0..<n where state.geometry.isVisible(i) {
+            spheres.append(SIMD4(pr[i * 4], pr[i * 4 + 1], pr[i * 4 + 2],
+                                 pr[i * 4 + 3]))
+            indices.append(col[i])
+        }
+        // THE BONDS THE RASTERISER DRAWS: every one with a radius, which is
+        // its own rule (`cylinder_fragment` discards the rest).
+        var bonds: [SIMD4<Float>] = []
+        var bondColours: [UInt8] = []
+        if let b = state.bonds {
+            let c = b.colourIndex.contents()
+                .bindMemory(to: UInt8.self, capacity: max(b.bondCount * 2, 1))
+            for i in 0..<b.bondCount {
+                let (a, e) = b.endpointPair(i)
+                guard a.w > 0 else { continue }
+                bonds.append(a); bonds.append(e)
+                bondColours.append(c[i * 2]); bondColours.append(c[i * 2 + 1])
+            }
+        }
+        // THE SAME PALETTE THE RASTER DRAWS WITH. `PaletteTexture.indices()`
+        // is the layout's one owner; a shorter copy here once traced every
+        // ramp colour as the default grey.
+        let rgb: [SIMD4<Float>] = PaletteTexture.indices().map {
+            SIMD4($0.r, $0.g, $0.b, 1)
+        }
+        try build(positionRadius: spheres, colourIndices: indices,
+                  palette: rgb, ribbon: state.ribbon,
+                  bonds: bonds, bondColourIndices: bondColours)
+        return (spheres.count, (state.ribbon?.indexCount ?? 0) / 3,
+                bonds.count / 2)
+    }
 }

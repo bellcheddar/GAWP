@@ -305,6 +305,59 @@ struct MarginView: View {
     }
 
 
+    /// **THE GPU'S OWN METER, under the model's and built the same way.**
+    ///
+    /// Marc, 2026-12-01: *"Add a GPU meter below and matching the
+    /// 'on-device model' meter"*. So it is the same panel, the same twelve
+    /// stepped cells, the same heatmap and the same `entryWell` shape, and
+    /// it reads the one number §2's budget is written in: milliseconds of
+    /// GPU per frame.
+    ///
+    /// **MEASURED AGAINST THE PANEL IN FRONT OF HIM, not §2's 8.3 ms.**
+    /// That figure is 1/120 s, so on a 60 Hz display a frame costing 9 ms
+    /// would show a bar past full while the display has 16.7 ms and is
+    /// perfectly happy — which is how I misread this renderer's own numbers
+    /// on 30 November. Full bar means the frame is late, whatever the panel
+    /// runs at.
+    ///
+    /// **AND IT SAYS WHEN IT HAS NOTHING TO SAY.** Before a frame has been
+    /// timed there is no reading, and a meter inventing a zero would be the
+    /// plausible wrong answer about the one thing a reader cannot check.
+    @ViewBuilder private var gpuMeter: some View {
+        let reading = Self.gpuReading()
+        if let ms = reading.ms {
+            let load = min(ms / reading.frame, 1.0)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text("GPU")
+                        .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                      weight: .semibold))
+                        .foregroundStyle(swiftUIColour(theme.accent))
+                    Spacer(minLength: 0)
+                    Text(String(format: "%.1f of %.1f ms", ms, reading.frame))
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                        .monospacedDigit()
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                }
+                HStack(spacing: 1) {
+                    ForEach(0..<Self.meterCells, id: \.self) { i in
+                        let lit = Double(i) < load * Double(Self.meterCells)
+                        let heat = Self.heatmap[i * Self.heatmap.count
+                                                / Self.meterCells]
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(lit ? heat : heat.opacity(0.22))
+                    }
+                }
+                .frame(height: 4)
+                .accessibilityLabel("GPU milliseconds per frame")
+                .accessibilityValue(String(format: "%.1f of %.1f", ms,
+                                           reading.frame))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .entryWell(theme)
+        }
+    }
+
     // MARK: - the panels
 
     /// A panel's heading: a word, and what it has to say about itself.
@@ -568,6 +621,16 @@ struct MarginView: View {
         return (activity, meter.calls, meter.lastDuration)
     }
 
+    /// The GPU's recent cost and the panel's frame, or nil before a frame
+    /// has been timed. See `gpuMeter`.
+    static func gpuReading() -> (ms: Double?, frame: Double) {
+        let hz = Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
+        let frame = 1000.0 / max(hz, 1)
+        let median = FrameCounter.shared.recentGPUMedian
+        InteractionTest.gpuMeterDraws += 1
+        return (median > 0 ? median : nil, frame)
+    }
+
     /// Twelve cells: enough that a short call still lights several, few
     /// enough that each is visible at the margin's width.
     static let meterCells = 12
@@ -700,6 +763,7 @@ struct MarginView: View {
             VStack(alignment: .leading,
                    spacing: CGFloat(IconMetrics.gridUnit)) {
                 modelMeter
+                gpuMeter
                 stateSection
             }
             // **CLEAR OF THE APPEARANCE SWITCH**, which floats at the

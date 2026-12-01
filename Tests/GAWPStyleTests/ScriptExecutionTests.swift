@@ -83,9 +83,24 @@ struct TracedFigureTests {
     /// tolerate.
     @Test("the tracer reads the scene, not the file")
     func tracerReadsTheScene() throws {
-        // MOVED with the trace into `TracedFigure`, shared with the app.
+        // MOVED AGAIN, 2026-12-01: the gather is `RayTracedTierC.build(
+        // from:)`, the one place the export, the viewport and the tests
+        // take a traced figure's contents from. `TracedFigure` and the app
+        // each had a copy, and neither copy took the bonds.
         let src = try TracedFigureTests.code(
+            "Sources/GAWPRender/RayTracedTierC.swift")
+        #expect(src.contains("func build(from state: SceneGPUState)"),
+                "the one gather of a traced figure's contents is gone")
+        // AND BOTH FRONT ENDS USE IT rather than walking the scene again.
+        let export = try TracedFigureTests.code(
             "Sources/GAWPRender/TracedFigure.swift")
+        #expect(export.contains("tracer.build(from: state)"),
+                "the export gathers its own traced geometry again")
+        let app = try TracedFigureTests.code("Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("t.build(from: built)"),
+                "the viewport gathers its own traced geometry again")
+        #expect(src.contains("state.bonds"),
+                "the gather does not look at the scene's bonds")
         #expect(src.contains("state.geometry.isVisible(i)"),
                 "the tracer traces atoms the script hid")
         #expect(src.contains("state.geometry.positionRadius"),
@@ -114,9 +129,9 @@ struct TracedFigureTests {
             #expect(!src.contains("state.geometry.visibility.contents()"),
                     "\(file) reads the bit-packed visibility buffer as bytes")
         }
-        // And the accessor IS used where the trace now lives.
+        // And the accessor IS used where the gather now lives.
         let shared = try TracedFigureTests.code(
-            "Sources/GAWPRender/TracedFigure.swift")
+            "Sources/GAWPRender/RayTracedTierC.swift")
         #expect(shared.contains("state.geometry.isVisible(i)"),
                 "the tracer no longer reads visibility through the accessor")
     }
@@ -172,7 +187,7 @@ struct TracedFigureTests {
         //
         // The test encoded the shorter table, so it passed throughout.
         let shared = try TracedFigureTests.code(
-            "Sources/GAWPRender/TracedFigure.swift")
+            "Sources/GAWPRender/RayTracedTierC.swift")
         #expect(shared.contains("PaletteTexture.indices()"),
                 "the tracer is not given the raster's own palette")
         #expect(!shared.contains("Palette.all.prefix(255)"),

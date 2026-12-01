@@ -33,6 +33,8 @@ public enum TracedFigure {
         case deviceCannotTrace
         /// Styles tier C cannot draw, named.
         case untraceableStyles([String])
+        /// Things in the figure tier C does not draw, in words.
+        case cannotTrace([String])
         case nothingVisible
         /// A cartoon was asked for and no ribbon mesh reached the tracer.
         case ribbonNotBuilt
@@ -48,6 +50,11 @@ public enum TracedFigure {
                 + "Tracing the atoms underneath it would hand back a "
                 + "space-filling model under the name of a surface. Export "
                 + "without shadows for those."
+            case .cannotTrace(let what):
+                "this figure has \(what.joined(separator: ", and ")), "
+                + "which tier C does not draw. Traced, the figure would "
+                + "be missing it under a script that asks for it. Export "
+                + "without shadows for this figure."
             case .nothingVisible:
                 "nothing visible to trace — the script hides everything, or "
                 + "asks only for a representation tier C cannot draw"
@@ -105,6 +112,51 @@ public enum TracedFigure {
         return Array(Set(surfaces.values))
     }
 
+    /// **EVERYTHING ELSE THE RASTERISER DRAWS AND TIER C DOES NOT.**
+    ///
+    /// Written on 2026-12-01 by reading what the raster `draw` is handed
+    /// and the tracer is not, after the bonds turned out to be missing from
+    /// every traced figure and the surface had been found the same way a
+    /// week before. Each of these was being traced as a figure WITHOUT the
+    /// thing, with nothing said:
+    ///
+    ///   * TRANSPARENCY. The tracer's geometry is opaque, so `50%
+    ///     transparent` sticks or cartoon traced solid.
+    ///   * INSTANCES. A biological assembly or symmetry mates are instance
+    ///     transforms on the raster path; the tracer's structure holds one
+    ///     copy, so a trimer traced as its asymmetric unit.
+    ///   * A MATERIAL. Tier C shades every surface the same matte way, so
+    ///     `in glossy` or a `toon` style sheet traced as matte.
+    ///   * A MAP: the contour, a slice, or a raymarched field are layers of
+    ///     their own that never reach the tracer.
+    ///
+    /// Refused by name until they are traced, which is what was already
+    /// done for a surface. One owner, asked by the export and the viewport.
+    public static func obstacles(_ scene: SceneState,
+                                 state: SceneGPUState?) -> [String] {
+        var out: [String] = []
+        if scene.transparency.values.contains(where: { $0 > 0 }) {
+            out.append("a transparent selection")
+        }
+        if let n = state?.instances?.count, n > 1 {
+            out.append("\(n) copies of the structure (an assembly or "
+                       + "symmetry mates)")
+        }
+        let materials = Set(scene.materials.values
+            .compactMap { Material(rawValue: $0) }
+            .filter { $0 != .matte }.map(\.rawValue))
+        if !materials.isEmpty {
+            out.append("the \(materials.sorted().joined(separator: " and ")) "
+                       + "material")
+        }
+        if state?.mapMesh != nil || state?.sliceMesh != nil
+            || (state?.surfaceField != nil && state?.surfaceInRibbon != true
+                && untraceable(scene, state: state).isEmpty) {
+            out.append("a density map")
+        }
+        return out
+    }
+
     /// Why, in the words a notice can print.
     public static func untraceableReason(_ scene: SceneState,
                                          state: SceneGPUState?) -> String {
@@ -134,7 +186,8 @@ public enum TracedFigure {
                               bounces: Int = 3,
                               denoise: Bool = true,
                               lighting: Lighting = .threePoint)
-        throws -> (frame: ImpostorRenderer.Frame, atoms: Int, triangles: Int) {
+        throws -> (frame: ImpostorRenderer.Frame, atoms: Int, triangles: Int,
+                   bonds: Int) {
         guard let tracer = try? RayTracedTierC(device: renderer.device) else {
             // Reported, never worked around. Falling back to the raster path
             // would hand back a different image under the same request.
@@ -158,6 +211,8 @@ public enum TracedFigure {
         guard refused.isEmpty else {
             throw Refusal.untraceableStyles(refused)
         }
+        let blocked = Self.obstacles(scene, state: state)
+        guard blocked.isEmpty else { throw Refusal.cannotTrace(blocked) }
         // A polymer style with no ribbon mesh would trace as bare atoms,
         // so it is refused rather than silently substituted.
         let wantsPolymer = scene.styles.contains {
@@ -166,44 +221,19 @@ public enum TracedFigure {
         if wantsPolymer, (state.ribbon?.indexCount ?? 0) < 3 {
             throw Refusal.ribbonNotBuilt
         }
-        var spheres: [SIMD4<Float>] = []
-        var indices: [UInt8] = []
         let n = state.geometry.atomCount
         let pr = state.geometry.positionRadius.contents()
-            .bindMemory(to: Float.self, capacity: n * 4)
-        let col = state.geometry.colourIndex.contents()
-            .bindMemory(to: UInt8.self, capacity: n)
-        for i in 0..<n where state.geometry.isVisible(i) {
-            spheres.append(SIMD4(pr[i * 4], pr[i * 4 + 1], pr[i * 4 + 2],
-                                 pr[i * 4 + 3]))
-            indices.append(col[i])
-        }
+            .bindMemory(to: Float.self, capacity: max(n * 4, 1))
+        // ONE GATHER, shared with the viewport: `RayTracedTierC.build(from:)`
+        // takes the spheres, the palette, the ribbon AND the bonds. This
+        // function used to walk the scene itself, as the app did, and
+        // neither walk looked at `state.bonds`.
+        let traced = try tracer.build(from: state)
         // A CARTOON HAS NO VISIBLE SPHERES, and that is not "nothing
-        // visible" — the ribbon is the figure. Only an empty scene with no
-        // ribbon either is actually empty.
-        guard !spheres.isEmpty || (state.ribbon?.indexCount ?? 0) >= 3 else {
-            throw Refusal.nothingVisible
-        }
-
-        // **THE SAME PALETTE THE RASTER DRAWS WITH, not a second copy.**
-        //
-        // This built `[grey] + Palette.all` and the raster builds
-        // `GPUGeometry.indices()` — `[grey 80%] + Palette.all + the grey
-        // steps + THE RAINBOW BLOCK`. So every ramp colour indexed past the
-        // end of the tracer's shorter table and padded to the default grey:
-        // `show the protein as spheres with shadows` traced a uniformly
-        // GREY figure of a script whose raster is rainbow N→C, losing the
-        // one thing the figure was showing. Marc saw it as "nothing looks
-        // ray-traced".
-        //
-        // `PaletteTexture.indices()` is the layout's one owner, and its own
-        // comment says why: "Two copies of a layout is precisely the drift
-        // this build has spent its time removing."
-        let rgb: [SIMD4<Float>] = PaletteTexture.indices().map {
-            SIMD4($0.r, $0.g, $0.b, 1)
-        }
-        try tracer.build(positionRadius: spheres, colourIndices: indices,
-                         palette: rgb, ribbon: state.ribbon)
+        // visible" — the ribbon is the figure. Only a scene with no
+        // spheres, no triangles and no bonds is actually empty.
+        guard traced.atoms > 0 || traced.triangles > 0 || traced.bonds > 0
+        else { throw Refusal.nothingVisible }
         var traceCam = camera
         traceCam.isOrthographic = false
         // FRAMED ON THE RIBBON WHEN THERE ARE NO VISIBLE ATOMS. A cartoon's
@@ -225,7 +255,7 @@ public enum TracedFigure {
             }
         }
         traceCam.frame(points: framingPoints, aspect: 4.0 / 3.0)
-        let traced = try renderer.renderTraced(
+        let image = try renderer.renderTraced(
             tracer, camera: traceCam, width: width, height: height,
             samples: samples, bounces: bounces, denoise: denoise,
             lighting: lighting)
@@ -258,13 +288,12 @@ public enum TracedFigure {
             camera: traceCam, width: width, height: height,
             samples: 1)
         let withGuides = ImpostorRenderer.Frame(
-            width: traced.width, height: traced.height,
-            colour: traced.colour, ids: guides.ids, depth: guides.depth)
+            width: image.width, height: image.height,
+            colour: image.colour, ids: guides.ids, depth: guides.depth)
         // THE TRIANGLES ARE REPORTED TOO. A traced cartoon has no visible
         // atoms, so the run said "0 atoms traced" beside a finished figure —
         // true, and an exact description of the pure-white image the same
         // line described an hour earlier.
-        return (withGuides, spheres.count,
-                (state.ribbon?.indexCount ?? 0) / 3)
+        return (withGuides, traced.atoms, traced.triangles, traced.bonds)
     }
 }

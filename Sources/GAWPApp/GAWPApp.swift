@@ -3602,6 +3602,22 @@ struct ShellView: View {
                 runScriptFile(path)
             }
         }
+        // **THE GPU CLOCK RUNS IN THE APP, not only under `--frametest`.**
+        //
+        // `gpuTimeSink` was attached inside `runFrameTest` and nowhere
+        // else, so an ordinary session recorded no frame times at all and
+        // the GPU meter in the margin had nothing to draw. The meter said
+        // nothing rather than inventing a zero, which is correct of it and
+        // is also how this was found: the panel simply was not there.
+        //
+        // Harmless while the only reader was a benchmark that attached its
+        // own sink. A reader in the margin needs the clock running whenever
+        // the app is drawing.
+        if ImpostorRenderer.gpuTimeSink == nil {
+            ImpostorRenderer.gpuTimeSink = { t in
+                Task { @MainActor in FrameCounter.shared.recordGPU(t) }
+            }
+        }
         if let seconds = frametestSeconds { runFrameTest(for: seconds) }
         // **AND THE SESSION NOBODY SAVED, SAID ONCE.**
         //
@@ -8766,6 +8782,10 @@ struct CanvasWorkspace: View {
         var shadowsRefused = false
         /// Said once, like `shadowsRefused`: this is read every frame.
         var surfaceRefused = false
+        /// What `prepareTracer` last said it could not trace, so a figure
+        /// that changes what is in the way is told again and one that does
+        /// not is told once.
+        var obstaclesSaid: String?
 
         func prepareTracer(scene state: SceneState,
                            state built: SceneGPUState) -> Bool {
@@ -8815,52 +8835,38 @@ struct CanvasWorkspace: View {
                 }
                 return false
             }
+            // **AND EVERYTHING ELSE ONLY THE RASTERISER DRAWS.** See
+            // `TracedFigure.obstacles`, and add what only the viewport has:
+            // other structures composed into the scene and an alignment
+            // riding on an instance transform, neither of which the
+            // tracer's single untransformed copy can show.
+            var blocked = TracedFigure.obstacles(state, state: built)
+            if !composed.isEmpty { blocked.append("more than one structure") }
+            if selfInstances != nil { blocked.append("an aligned structure") }
+            guard blocked.isEmpty else {
+                let said = blocked.joined(separator: ", and ")
+                if obstaclesSaid != said {
+                    obstaclesSaid = said
+                    notices.append("shadows   NOT TRACED — this figure has "
+                                   + said + ", which tier C does not draw, "
+                                   + "so it is rastered. The script still "
+                                   + "states `with shadows`.")
+                }
+                return false
+            }
+            obstaclesSaid = nil
             if tracedRevision == 1, tracer != nil { return true }
             guard let t = try? RayTracedTierC(device: renderer.device) else {
                 tracedRevision = 0
                 return false
             }
-            // The same visible-atom gather the export uses, so the live
-            // image and the exported one are the same figure.
-            var spheres: [SIMD4<Float>] = []
-            var indices: [UInt8] = []
-            let n = built.geometry.atomCount
-            let pr = built.geometry.positionRadius.contents()
-                .bindMemory(to: Float.self, capacity: max(n * 4, 1))
-            let col = built.geometry.colourIndex.contents()
-                .bindMemory(to: UInt8.self, capacity: max(n, 1))
-            for i in 0..<n where built.geometry.isVisible(i) {
-                spheres.append(SIMD4(pr[i * 4], pr[i * 4 + 1],
-                                     pr[i * 4 + 2], pr[i * 4 + 3]))
-                indices.append(col[i])
-            }
-            guard !spheres.isEmpty
-                    || (built.ribbon?.indexCount ?? 0) >= 3 else {
-                tracedRevision = 0
-                return false
-            }
-    // **THE SAME PALETTE THE RASTER DRAWS WITH, not a second copy.**
-            //
-            // This built `[grey] + Palette.all` and the raster builds
-            // `GPUGeometry.indices()` — `[grey 80%] + Palette.all + the grey
-            // steps + THE RAINBOW BLOCK`. So every ramp colour indexed past the
-            // end of the tracer's shorter table and padded to the default grey:
-            // `show the protein as spheres with shadows` traced a uniformly
-            // GREY figure of a script whose raster is rainbow N→C, losing the
-            // one thing the figure was showing. Marc saw it as "nothing looks
-            // ray-traced".
-            //
-            // `PaletteTexture.indices()` is the layout's one owner, and its own
-            // comment says why: "Two copies of a layout is precisely the drift
-            // this build has spent its time removing."
-            let rgb: [SIMD4<Float>] = PaletteTexture.indices().map {
-                SIMD4($0.r, $0.g, $0.b, 1)
-            }
-
-            guard (try? t.build(positionRadius: spheres,
-                                colourIndices: indices,
-                                palette: rgb,
-                                ribbon: built.ribbon)) != nil else {
+            // THE EXPORT'S OWN GATHER, not a copy of it: spheres, palette,
+            // ribbon and bonds, in `RayTracedTierC.build(from:)`. The copy
+            // that lived here traced no bonds, and neither did the
+            // export's.
+            guard let traced = try? t.build(from: built),
+                  traced.atoms > 0 || traced.triangles >= 1
+                    || traced.bonds > 0 else {
                 tracedRevision = 0
                 return false
             }
@@ -10884,6 +10890,10 @@ struct CanvasWorkspace: View {
                 let wantsTracing = TracedFigure.wanted(sceneState)
                     && TracedFigure.untraceable(
                         sceneState, state: engine.scene).isEmpty
+                    && TracedFigure.obstacles(
+                        sceneState, state: engine.scene).isEmpty
+                    && engine.composed.isEmpty
+                    && engine.selfInstances == nil
                     && engine.renderer.device.supportsRaytracing
                 FrameCounter.shared.wantsTracing = wantsTracing
                 // Before `settling` is read, which asks the accumulator.
@@ -11011,7 +11021,12 @@ struct CanvasWorkspace: View {
                                 into: drawable, tracer: tracer,
                                 camera: engine.camera, accumulation: acc,
                                 sampleIndex: acc.samples,
-                                background: SIMD3(g.r, g.g, g.b))
+                                background: SIMD3(g.r, g.g, g.b),
+                                // The outline is drawn from the raster's
+                                // ids, which describe this view only once
+                                // the pass above has refreshed them.
+                                outline: !engine.pickIDsStale,
+                                colourVision: colourVision)
                             FrameCounter.shared.tracedFrames += 1
                             FrameCounter.shared.tracedNewFrames += 1
                             return
@@ -11020,7 +11035,9 @@ struct CanvasWorkspace: View {
                         // nothing accumulated to show, fall through and
                         // raster rather than present an empty drawable.
                         if (try? engine.renderer.presentTraced(
-                                into: drawable, accumulation: acc)) == true {
+                                into: drawable, accumulation: acc,
+                                outline: !engine.pickIDsStale,
+                                colourVision: colourVision)) == true {
                             FrameCounter.shared.tracedFrames += 1
                             return
                         }

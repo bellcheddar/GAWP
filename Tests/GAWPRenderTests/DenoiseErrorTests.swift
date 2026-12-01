@@ -43,27 +43,16 @@ struct DenoiseErrorTests {
         let state = try SceneRenderer.build(
             scene: scene, structure: s, device: device, surfaces: .mesh,
             notify: { _ in })
-        var spheres: [SIMD4<Float>] = []
-        var indices: [UInt8] = []
         let n = state.geometry.atomCount
         let pr = state.geometry.positionRadius.contents()
             .bindMemory(to: Float.self, capacity: max(n * 4, 1))
-        let col = state.geometry.colourIndex.contents()
-            .bindMemory(to: UInt8.self, capacity: max(n, 1))
         var all: [SIMD4<Float>] = []
         for i in 0..<n {
-            let v = SIMD4(pr[i * 4], pr[i * 4 + 1], pr[i * 4 + 2], pr[i * 4 + 3])
-            all.append(v)
-            if state.geometry.isVisible(i) {
-                spheres.append(v); indices.append(col[i])
-            }
+            all.append(SIMD4(pr[i * 4], pr[i * 4 + 1], pr[i * 4 + 2],
+                             pr[i * 4 + 3]))
         }
         let tracer = try RayTracedTierC(device: device)
-        try tracer.build(
-            positionRadius: spheres, colourIndices: indices,
-            palette: PaletteTexture.indices().map {
-                SIMD4($0.r, $0.g, $0.b, 1) },
-            ribbon: state.ribbon)
+        try tracer.build(from: state)
         var camera = Camera(isOrthographic: false)
         camera.frame(points: all, aspect: Float(width) / Float(height))
         return (tracer, camera)

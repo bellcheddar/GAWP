@@ -1847,6 +1847,13 @@ extension InteractionTest {
 
     /// **WHAT THE ANE METER ACTUALLY DREW**, and how often it was asked to.
     ///
+    /// **HOW MANY TIMES THE GPU METER HAS DRAWN**, so a check can tell a
+    /// meter that is absent from one that is merely idle. The model meter's
+    /// own counter below exists for the same reason: a panel that renders
+    /// nothing and a panel that is not in the column look identical in a
+    /// screenshot.
+    @MainActor static var gpuMeterDraws = 0
+
     /// Written by `MarginView.modelMeter` on every evaluation of its body.
     /// Two values, because "the bar was never lit" has two causes that need
     /// different answers: the margin was not on screen at all (nothing to

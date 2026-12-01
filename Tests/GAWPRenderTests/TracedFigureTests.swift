@@ -252,4 +252,37 @@ struct TracedFigureTests {
                     "refusal: \(refusal)")
         }
     }
+
+    /// **WHAT ONLY THE RASTERISER DRAWS IS REFUSED, NOT LEFT OUT.** Each of
+    /// these traced before 2026-12-01 as the figure without the thing: solid
+    /// where the script says half transparent, matte where it says glossy.
+    @Test("a figure tier C would draw wrongly is refused with the reason",
+          arguments: [
+            (["load 1ubq", "hide water",
+              "show the protein as spheres, 50% transparent with shadows"],
+             "transparent"),
+            (["load 1ubq", "hide water",
+              "show the protein as cartoon in glossy deep blue with shadows"],
+             "glossy"),
+          ])
+    func obstaclesRefused(_ c: ([String], String)) throws {
+        guard let r = try Self.attempt(c.0) else { return }
+        guard case .failure(let refusal) = r else {
+            Issue.record("\(c.0.last ?? "") was traced, without the \(c.1) it asks for")
+            return
+        }
+        if refusal == .deviceCannotTrace { return }
+        #expect(refusal.description.contains(c.1),
+                "the refusal does not name what is in the way: \(refusal.description)")
+    }
+
+    /// And the control: the same figures without the obstacle trace.
+    @Test("a plain figure has nothing in the way")
+    func noObstacles() throws {
+        let sc = Self.scene(["load 1ubq", "hide water",
+                             "show the protein as cartoon with shadows",
+                             "show residue 48 of chain A as sticks"])
+        #expect(TracedFigure.obstacles(sc, state: nil).isEmpty,
+                "a cartoon with sticks is refused: \(TracedFigure.obstacles(sc, state: nil))")
+    }
 }

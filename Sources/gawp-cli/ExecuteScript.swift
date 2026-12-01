@@ -1253,6 +1253,9 @@ func executeScript(_ script: Script, to outPath: String,
                     ? "\(out.atoms) atoms and \(out.triangles) ribbon triangles"
                     : "\(out.triangles) ribbon triangles"
             }
+            // AND THE BONDS, which a traced figure did not have until
+            // 2026-12-01 while the line above it said "sticks 33 bonds".
+            if out.bonds > 0 { what += " and \(out.bonds) bonds" }
             print(String(format: "tier C    %@ traced in %.2fs",
                          what, Date().timeIntervalSince(t0)))
         } catch let refusal as TracedFigure.Refusal {
