@@ -1,40 +1,63 @@
 GAWP 1.53 (53) — recent changes
 
-A surface over a cartoon drew spikes, and turning a figure is smooth now.
+The light no longer swings about as you turn the figure, dragging goes the
+way your hand goes, and a surface is the protein rather than the water.
 
-SPIKES WHEN YOU ADDED A SURFACE
+THE LIGHTING
 
-Open a structure and ask for a surface, and long spikes shot out of the
-figure and flickered.
+Turning a structure changed how it was lit: bright from some angles, dark
+from others, and the whole scene too dark. The traced figure was lit by a
+lamp fixed in the world while the model turned underneath it, where every
+other part of the renderer lights from the camera. The lamp now follows the
+eye, as it does in the rest of the app.
 
-A surface drawn over a cartoon is added to the cartoon's own triangles so
-that one buffer draws both. The code that adds it needed to know what was
-already in that buffer, and only one of the two ways of filling the buffer
-recorded it. The cartoon used the other one.
+The darkness was separate. A ray that escaped the molecule collected the
+background colour, so on the dark theme there was no ambient light at all.
+Measured across four quarter turns, the figure went from a mean brightness
+of 23, 49, 49 and 25 to 118, 113, 116 and 111: brighter, and the same from
+every side.
 
-So the surface was added to an empty record while its triangles were still
-numbered as though the cartoon were in front of them. Every triangle pointed
-past the end of the buffer and the graphics card drew whatever happened to
-be in memory after it.
+DRAGGING
 
-It never happened to a surface on its own, which is why it took a while to
-pin down: with nothing underneath, the code took a different path and that
-path was correct.
+Rotating went the right way from some orientations and backwards from
+others. The drag turned the figure about the world's vertical axis, and the
+view is oriented to the molecule on load, so the world's vertical is rarely
+the one on your screen. It now turns about the screen's own axes, which is
+what a hand expects.
 
-TURNING THE FIGURE IS SMOOTH
+A SURFACE IS THE PROTEIN
 
-Rotating looked speckled and rough. Two causes.
+Asking for a surface gave a figure covered in small white blobs: every water
+molecule had been given its own patch of surface. A surface now covers the
+protein, and water is included only when a selection names it. The notice
+line says what was left out.
 
-While the camera moves the figure cannot build up detail over several
-frames, so each frame is a single pass of ray tracing, which is grainy. The
-smoothing filter that already tidies exported figures now runs on moving
-ones.
+Surfaces are ray traced now as well.
 
-And the viewport dropped to seven tenths of its resolution while you dragged,
-which is a sensible saving for an ordinary drawing but not for a traced one:
-the image was stretched back up and every edge turned into a staircase. A
-traced drag is drawn at full resolution now, and falls back only when the
-display it is on says there is no room, which is measured rather than
-assumed.
+STICKS WERE MISSING FROM EVERY TRACED FIGURE
 
-Measured on ubiquitin: sixty frames a second turning, every frame traced.
+A ligand drawn as sticks lost its bonds entirely and appeared as a scatter
+of unconnected dots, in the viewport and in exported figures alike. The ray
+tracer was never given the bonds. It is now, as true cylinders.
+
+The pink outline round a selection was missing from traced figures for the
+same reason, and a figure opened from a script with a selection in it never
+showed one at all.
+
+A GPU METER
+
+Under the on-device model meter, reading milliseconds a frame against what
+your display actually has.
+
+SMOOTHER AND FASTER
+
+A kinase cartoon turns at 52 frames a second where it managed 30, because
+the interaction profile was being recomputed on every single frame. The
+filter that cleans a moving frame was making it worse than leaving it alone,
+and has been repaired. Turning a figure now reuses what the last frame
+learned.
+
+AND `colour rainbow` WORKS
+
+Typing `color white` and then `color rainbow` left the figure white.
+`rainbow` was read as the name of a selection rather than a colour scheme.
