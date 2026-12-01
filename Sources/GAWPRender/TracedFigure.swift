@@ -26,6 +26,7 @@ import Foundation
 import Metal
 import GAWPData
 import GAWPStyle
+import GAWPGrammar
 
 public enum TracedFigure {
 
@@ -134,13 +135,25 @@ public enum TracedFigure {
     /// done for a surface. One owner, asked by the export and the viewport.
     public static func obstacles(_ scene: SceneState,
                                  state: SceneGPUState?) -> [String] {
-        var out: [String] = []
-        if scene.transparency.values.contains(where: { $0 > 0 }) {
-            out.append("a transparent selection")
-        }
+        var out = statedObstacles(scene)
         if let n = state?.instances?.count, n > 1 {
             out.append("\(n) copies of the structure (an assembly or "
                        + "symmetry mates)")
+        }
+        if state?.mapMesh != nil || state?.sliceMesh != nil
+            || (state?.surfaceField != nil && state?.surfaceInRibbon != true
+                && untraceable(scene, state: state).isEmpty) {
+            out.append("a density map")
+        }
+        return out
+    }
+
+    /// The obstacles a SCRIPT states, with no built scene to ask: the half
+    /// of `obstacles` that can be evaluated for a prefix of a script.
+    static func statedObstacles(_ scene: SceneState) -> [String] {
+        var out: [String] = []
+        if scene.transparency.values.contains(where: { $0 > 0 }) {
+            out.append("a transparent selection")
         }
         let materials = Set(scene.materials.values
             .compactMap { Material(rawValue: $0) }
@@ -149,12 +162,89 @@ public enum TracedFigure {
             out.append("the \(materials.sorted().joined(separator: " and ")) "
                        + "material")
         }
-        if state?.mapMesh != nil || state?.sliceMesh != nil
-            || (state?.surfaceField != nil && state?.surfaceInRibbon != true
-                && untraceable(scene, state: state).isEmpty) {
-            out.append("a density map")
-        }
         return out
+    }
+
+    /// What to do with a figure whose script asks for shadows.
+    public enum Verdict: Equatable, Sendable {
+        /// Nothing is in the way.
+        case trace
+        /// Something tier C cannot draw was asked for AFTER the shadows
+        /// were: the figure is rastered, and the reasons are said.
+        case raster([String])
+        /// Shadows were asked for with the obstacle already there: the two
+        /// cannot both be drawn and the author is told so.
+        case refuse([String])
+    }
+
+    /// **A LATER STATEMENT BEATS AN EARLIER ONE, here as everywhere.**
+    ///
+    /// `obstacles` refused every figure that had one, and the first figure
+    /// it refused was one whose author had never asked to trace anything:
+    ///
+    ///     load 1ubq
+    ///     hide water
+    ///     use the Ink style
+    ///
+    /// The loader's default opens every structure `as cartoon with
+    /// shadows`; the Ink sheet then restyles it `in toon`. The CLI exited 1
+    /// on a toon figure because of a `with shadows` the default had written,
+    /// and the gate's own stylisation stage was the figure. A default exists
+    /// to make an unstyled figure look good, and must never turn an explicit
+    /// style into a failure.
+    ///
+    /// The default cannot be told from a request by WHO wrote it: it is a
+    /// line in the script, deliberately, and a saved script replays it as
+    /// any other line. It can be told by WHERE it is. The script is read top
+    /// to bottom and the default is written at the load, so anything the
+    /// author states comes after it. So:
+    ///
+    ///   * an obstacle stated AFTER the last `with shadows` wins: the figure
+    ///     is rastered, with a notice naming what could not be traced;
+    ///   * a `with shadows` stated with the obstacle already in the script —
+    ///     in the same statement or a later one — is a request for two
+    ///     things that cannot both be drawn, and is refused by name.
+    ///
+    /// This holds for an author's own `with shadows` too, and should: `show
+    /// the protein as cartoon with shadows` followed by `use the Ink style`
+    /// is a change of mind, read the way every other pair of statements is.
+    ///
+    /// An obstacle that only the built scene knows about (an assembly's
+    /// instances, a map's mesh) is not attributed to a line, and yields to
+    /// raster: of the two honest outcomes that is the one that still
+    /// produces the figure.
+    public static func verdict(_ scene: SceneState,
+                               state: SceneGPUState?) -> Verdict {
+        let blocked = untraceable(scene, state: state)
+            + obstacles(scene, state: state)
+        guard !blocked.isEmpty else { return .trace }
+        // Where shadows were last asked for.
+        var prefix = SceneState()
+        var atShadows: SceneState?
+        for line in scene.script {
+            guard let st = try? Canon.parse(line) else { continue }
+            _ = prefix.apply(st)
+            let asks = st.modifiers.contains {
+                $0.kind == .withDecoration
+                    && $0.canonical.contains("shadows")
+            }
+            if asks { atShadows = prefix }
+        }
+        // No statement asks: the request came from outside the script
+        // (`--trace`), which is as explicit as a request gets.
+        guard let then = atShadows else { return .refuse(blocked) }
+        let already = !statedObstacles(then).isEmpty
+            || !untraceableStated(then).isEmpty
+        return already ? .refuse(blocked) : .raster(blocked)
+    }
+
+    /// A transparent surface, from the script alone. The other way a
+    /// surface is untraceable — no mesh — is the built scene's to say.
+    static func untraceableStated(_ scene: SceneState) -> [String] {
+        scene.styles.filter {
+            Style(rawValue: $0.value)?.group == .surface
+                && (scene.transparency[$0.key] ?? 0) > 0
+        }.map(\.value)
     }
 
     /// Why, in the words a notice can print.

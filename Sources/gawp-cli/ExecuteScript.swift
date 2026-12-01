@@ -1212,7 +1212,24 @@ func executeScript(_ script: Script, to outPath: String,
     /// the raster render below produces the figure.
     var tracedFrame: ImpostorRenderer.Frame?
 
-    if rest.contains("--trace") || shadowsAsked {
+    // **A LATER STATEMENT BEATS AN EARLIER `with shadows`.** See
+    // `TracedFigure.verdict`: the loader's default asks for shadows on
+    // every structure, and a style sheet or statement after it that asks
+    // for something tier C cannot draw must get its figure, rastered, and
+    // not an exit code. The Ink sheet's toon cartoon was the first to be
+    // refused for shadows nobody typed.
+    var yieldedToRaster = false
+    if shadowsAsked, !rest.contains("--trace"),
+       case .raster(let why) = TracedFigure.verdict(scene, state: state) {
+        yieldedToRaster = true
+        print("tier C    NOT TRACED — this figure has "
+              + why.joined(separator: ", and ")
+              + ", asked for after `with shadows` was, and tier C does not "
+              + "draw it. The figure is rastered. Say `with shadows` on the "
+              + "statement itself to insist, and be told why it cannot be "
+              + "had.")
+    }
+    if !yieldedToRaster, rest.contains("--trace") || shadowsAsked {
         if shadowsAsked {
             print("tier C    `with shadows` — tracing, because shadows are "
                   + "what tier C is for")

@@ -285,4 +285,39 @@ struct TracedFigureTests {
         #expect(TracedFigure.obstacles(sc, state: nil).isEmpty,
                 "a cartoon with sticks is refused: \(TracedFigure.obstacles(sc, state: nil))")
     }
+
+    /// **A DEFAULT'S `with shadows` YIELDS TO WHAT THE AUTHOR WROTE AFTER
+    /// IT.** The loader opens every structure `as cartoon with shadows`.
+    /// The first refusal `obstacles` ever issued was for `use the Ink
+    /// style`, whose toon cartoon came after that default: the CLI exited 1
+    /// on a figure nobody had asked to trace. Order decides, as it does for
+    /// every other pair of statements.
+    @Test("an obstacle stated after `with shadows` rasters; one stated with it or before it is refused",
+          arguments: [
+            (["show the protein as cartoon with shadows",
+              "show the protein as cartoon in toon deep blue with outlines"],
+             "raster"),
+            (["show the protein as cartoon with shadows",
+              "show the protein as spheres, 50% transparent"],
+             "raster"),
+            (["show the protein as cartoon in toon deep blue with shadows"],
+             "refuse"),
+            (["show the protein as cartoon in toon deep blue",
+              "show residue 48 of chain A as sticks with shadows"],
+             "refuse"),
+            (["show the protein as cartoon with shadows",
+              "show residue 48 of chain A as sticks"],
+             "trace"),
+          ])
+    func orderDecides(_ c: ([String], String)) {
+        let sc = Self.scene(c.0)
+        let got: String
+        switch TracedFigure.verdict(sc, state: nil) {
+        case .trace: got = "trace"
+        case .raster: got = "raster"
+        case .refuse: got = "refuse"
+        }
+        #expect(got == c.1,
+                "\(c.0) is \(got) and should be \(c.1)")
+    }
 }
