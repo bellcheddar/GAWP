@@ -1,63 +1,48 @@
-GAWP 1.53 (53) — recent changes
+GAWP 1.54 (54) — recent changes
 
-The light no longer swings about as you turn the figure, dragging goes the
-way your hand goes, and a surface is the protein rather than the water.
+Ray traced figures have their depth back.
 
-THE LIGHTING
+WHAT WAS WRONG
 
-Turning a structure changed how it was lit: bright from some angles, dark
-from others, and the whole scene too dark. The traced figure was lit by a
-lamp fixed in the world while the model turned underneath it, where every
-other part of the renderer lights from the camera. The lamp now follows the
-eye, as it does in the rest of the app.
+The previous build fixed a lamp that swung about as you turned the figure,
+and in doing so made the figure flat. It was brighter and the same from every
+side, but the shadows that tell you a pocket is a pocket had gone, and a
+traced cartoon looked much like an ordinary drawn one.
 
-The darkness was separate. A ray that escaped the molecule collected the
-background colour, so on the dark theme there was no ambient light at all.
-Measured across four quarter turns, the figure went from a mean brightness
-of 23, 49, 49 and 25 to 118, 113, 116 and 111: brighter, and the same from
-every side.
+Three causes, all in the same lighting rig.
 
-DRAGGING
+The lights added up to more than white on an open surface, so highlights were
+clipped: everything above white became the same white, and the shading that
+carried the form was thrown away.
 
-Rotating went the right way from some orientations and backwards from
-others. The drag turned the figure about the world's vertical axis, and the
-view is oriented to the molecule on load, so the world's vertical is rarely
-the one on your screen. It now turns about the screen's own axes, which is
-what a hand expects.
+A fixed amount of ambient light was added wherever a ray landed, so the
+bottom of a groove received exactly as much as a face pointing at the lamp.
+Ambient light now comes from the sky, which only a ray that escapes the
+molecule can see, so a buried point stays dark because its rays never get
+out. A little is kept as a floor, so a pocket reads dark rather than black.
 
-A SURFACE IS THE PROTEIN
+And the key light sat thirty degrees off your line of sight, which put its
+shadows behind the things casting them. It now rakes across the figure from
+the same side, where a shadow falls somewhere you can see it.
 
-Asking for a surface gave a figure covered in small white blobs: every water
-molecule had been given its own patch of surface. A surface now covers the
-protein, and water is included only when a selection names it. The notice
-line says what was left out.
+HOW IT WAS CHECKED
 
-Surfaces are ray traced now as well.
+Measuring average brightness said the previous build was an improvement,
+which is how it shipped: average brightness cannot see depth. The measurement
+is now the spread of brightness across the figure, which is what depth is.
 
-STICKS WERE MISSING FROM EVERY TRACED FIGURE
+On a kinase surface, the spread went from a quarter of the mean to two
+fifths, and highlights sit at the colour's own brightness instead of past it.
+There is also a direct test: a sphere at the bottom of a well of sixteen
+others reads 28 of 255 where the same sphere in the open reads 202. Under the
+previous build those were 97 and a clipped 255.
 
-A ligand drawn as sticks lost its bonds entirely and appeared as a scatter
-of unconnected dots, in the viewport and in exported figures alike. The ray
-tracer was never given the bonds. It is now, as true cylinders.
+The figure is still lit the same from every side, which was the point of the
+previous change and is kept.
 
-The pink outline round a selection was missing from traced figures for the
-same reason, and a figure opened from a script with a selection in it never
-showed one at all.
+AND A TEST THAT ONLY EVER OPENED ONE PROTEIN
 
-A GPU METER
-
-Under the on-device model meter, reading milliseconds a frame against what
-your display actually has.
-
-SMOOTHER AND FASTER
-
-A kinase cartoon turns at 52 frames a second where it managed 30, because
-the interaction profile was being recomputed on every single frame. The
-filter that cleans a moving frame was making it worse than leaving it alone,
-and has been repaired. Turning a figure now reuses what the last frame
-learned.
-
-AND `colour rainbow` WORKS
-
-Typing `color white` and then `color rainbow` left the figure white.
-`rainbow` was read as the name of a selection rather than a colour scheme.
+The checks that drive the mouse ran on ubiquitin alone: a small protein with
+one chain and no ligand. They now run on a kinase with its ligand, metals and
+waters as well, and say which structure a failure came from. Two checks had
+been quietly wrong about the kinase for as long as they had existed.
