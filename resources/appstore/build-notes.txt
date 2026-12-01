@@ -1,4 +1,4 @@
-GAWP 1.52 (52) — recent changes
+GAWP 1.53 (53) — recent changes
 
 A surface over a cartoon drew spikes, and turning a figure is smooth now.
 

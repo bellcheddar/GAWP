@@ -241,6 +241,58 @@ or a cryoprotectant?"* is a daily question and the file already knows.
 
 ---
 
+## ✨ Ray tracing
+
+**Every structure opens ray traced.** The loader writes `with shadows` into
+the script, so it is a line you can see, change or delete rather than a
+setting hidden in a panel.
+
+It traces while you turn the figure, not only when you let go. A moving
+camera cannot average frames together, so each frame of a drag is one
+path-traced sample cleaned up by an edge-aware filter guided by the surface
+normal and colour of whatever each ray hit first. When the camera stops the
+figure keeps refining, to 256 samples, and is then held without being
+re-traced: holding a finished picture costs nothing.
+
+Measured on ubiquitin while dragging: **60 frames a second, every frame
+traced**. On a kinase drawn as a cartoon, 52.
+
+| | |
+|---|---|
+| What it draws | atoms, cartoon ribbons, sticks, meshed surfaces |
+| While you drag | one sample a frame, filtered, at full resolution |
+| When you stop | refines to 256 samples, then holds |
+| Exported figures | 64 samples |
+| Budget | 70% of your display's frame, measured every thirty frames |
+
+**It drops resolution only when your display says it must.** A traced drag
+renders at full resolution, because stretching a traced image back up turns
+every edge into a staircase. If the frames start arriving late the viewport
+falls back to seven tenths and returns when there is room again. On a 120 Hz
+panel the test is stricter than on a 60 Hz one, because the budget is read
+from the panel rather than written into the code.
+
+### What it will not trace, and says so
+
+Some figures are defined by something the tracer cannot draw. GAWP names
+them and draws the figure with the rasteriser instead, rather than quietly
+tracing a different picture:
+
+- a transparent selection;
+- an assembly or symmetry mates, which are copies of one structure;
+- a material other than matte, such as `in toon` or `use the Ink style`;
+- a density map contour or slice;
+- a raymarched surface, as opposed to a meshed one;
+- in the viewport, a second composed structure or an aligned one.
+
+If you asked for shadows and then for one of those in the same breath, the
+command line stops and tells you. If the shadows came from the default and
+you asked for the other thing afterwards, the later statement wins: the
+figure rasters, and the notice line says what could not be traced.
+
+A Mac without ray-tracing hardware rasters and says that too. The script
+still reads `with shadows`, so the same file traces on a Mac that can.
+
 ## 🔬 What GAWP stands on
 
 GAWP vendors no scientific library: the parsers, the selection engine, the
