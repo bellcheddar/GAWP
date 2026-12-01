@@ -1378,7 +1378,7 @@ if len(seen) < 8:
     sys.exit(1)
 print("shadows   cartoon traced, %d distinct colours in the figure" % len(seen))
 PYEOF
-echo "shadows   traced from the script; a cartoon traces, a surface is refused"
+echo "shadows   traced from the script; a cartoon traces"
 # A CARTOON AND SPHERES IN ONE FIGURE. This crashed both binaries outright
 # -- exit 134, uncaught NSException -- because Metal will not hold triangle
 # and bounding-box geometry in one primitive acceleration structure, and
@@ -1400,20 +1400,38 @@ grep -q "atoms and .* ribbon triangles traced" /tmp/gawp-ci-mixed.log || {
   echo "the mixed figure did not trace BOTH geometries"
   grep -E "^tier C" /tmp/gawp-ci-mixed.log; exit 1; }
 echo "shadows   a cartoon and spheres trace together"
-# A SURFACE IS STILL REFUSED, WITH THE REASON. Tier C has no triangles for
-# one, and tracing the atoms underneath would be exactly the substitution
-# the cartoon refusal used to prevent.
+# A MESHED SURFACE IS TRACED AS ITS OWN TRIANGLES, since 2026-12-01. This
+# stage asserted the opposite -- "a surface with shadows traced anyway — tier
+# C has no mesh for one" -- and that had been false since 1a29705 put the
+# surface's triangles in the ribbon buffer the tracer takes. What must never
+# happen is the thing the refusal was FOR: atoms traced under a surface. A
+# surface over the whole protein hides every one, so the trace must report
+# triangles and no atoms.
 sed 's/as spheres with shadows/as surface with shadows/' \
   /tmp/gawp-ci-shadows.gawp > /tmp/gawp-ci-shadows-surf.gawp
-if ./.build/release/gawp-cli run /tmp/gawp-ci-shadows-surf.gawp \
+./.build/release/gawp-cli run /tmp/gawp-ci-shadows-surf.gawp \
      --export nature-single-column --out /tmp/gawp-ci-shadows3.png \
-     > /tmp/gawp-ci-shadows3.log 2>&1; then
-  echo "a surface with shadows traced anyway — tier C has no mesh for one"
+     > /tmp/gawp-ci-shadows3.log 2>&1 \
+  || { echo "a meshed surface with shadows could not be traced"; \
+       tail -3 /tmp/gawp-ci-shadows3.log; exit 1; }
+grep -qE "^tier C +[0-9]+ ribbon triangles traced" /tmp/gawp-ci-shadows3.log || {
+  echo "a surface with shadows did not trace as triangles alone:"
+  grep -E "^tier C" /tmp/gawp-ci-shadows3.log; exit 1; }
+# AND A TRANSPARENT ONE IS STILL REFUSED, WITH THE REASON. Tier C's triangles
+# are opaque; a solid surface under a script that says 50% is a different
+# figure, and tracing the atoms instead would be the old substitution.
+sed 's/as spheres with shadows/as surface, 50% transparent with shadows/' \
+  /tmp/gawp-ci-shadows.gawp > /tmp/gawp-ci-shadows-clear.gawp
+if ./.build/release/gawp-cli run /tmp/gawp-ci-shadows-clear.gawp \
+     --export nature-single-column --out /tmp/gawp-ci-shadows4.png \
+     > /tmp/gawp-ci-shadows4.log 2>&1; then
+  echo "a transparent surface with shadows traced anyway — tier C is opaque"
   exit 1
 fi
-grep -q "space-filling model under the name of" /tmp/gawp-ci-shadows3.log || {
-  echo "a surface with shadows failed without saying why"
-  tail -3 /tmp/gawp-ci-shadows3.log; exit 1; }
+grep -q "space-filling model under the name of" /tmp/gawp-ci-shadows4.log || {
+  echo "a transparent surface with shadows failed without saying why"
+  tail -3 /tmp/gawp-ci-shadows4.log; exit 1; }
+echo "shadows   a meshed surface traces as triangles; a transparent one is refused"
 # THE FIRST REAL STYLISATION STAGE, and the two defects shipping one found.
 #
 # v1.1 scope item 5 estimated molart's painter styles as presets on existing

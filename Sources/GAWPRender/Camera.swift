@@ -226,10 +226,39 @@ public struct Camera: Sendable, Equatable {
     /// quaternion algebra is what produced the wrong answer twice;
     /// `OrbitDirectionTests` asserts it through the projection instead, in
     /// terms of where a point lands on screen.
+    ///
+    /// **AND IT FOLLOWS THE CURSOR IN EVERY ORIENTATION, which it did not.**
+    ///
+    /// Marc, 2026-12-01: *"in some orientations, it drags the correct way
+    /// and in other directions it rotates the opposite way."* The yaw here
+    /// was about WORLD +Y — `simd_quatf(angle: -dx, axis: SIMD3(0, 1, 0))` —
+    /// while the pitch was about the camera's own right. That is a
+    /// turntable, and a turntable is only right while world +Y is the
+    /// screen's vertical. It is not: `Camera.orient` puts the molecule's
+    /// principal axes on the screen at load, so world +Y points wherever the
+    /// depositor's frame happens to leave it, and nothing stops a pitch
+    /// going over the top. With the camera's up tipped past horizontal a
+    /// drag to the right carried the front face LEFT; with the camera
+    /// looking along world Y the same drag rolled the picture about the
+    /// line of sight and carried the face nowhere.
+    ///
+    /// `OrbitDirectionTests` asserted the convention from the identity
+    /// orientation alone, the one orientation where world Y and the screen's
+    /// vertical agree — so it passed throughout.
+    ///
+    /// Both axes are the CAMERA'S now: yaw about its up, pitch about its
+    /// right, which is a post-multiplication by a rotation in the camera's
+    /// own frame. This is the virtual trackball PyMOL and ChimeraX use.
+    ///
+    /// `turn the view … about y` is unchanged and still means world +Y: it
+    /// is a statement in a script and has to mean the same thing whatever
+    /// the camera was doing. The drag's sentence is derived from the two
+    /// orientations by `rotation(from:to:)`, not from this function's axes,
+    /// so it reproduces the drag either way.
     public mutating func orbit(dx: Float, dy: Float) {
         let yaw = simd_quatf(angle: -dx, axis: SIMD3(0, 1, 0))
-        let pitch = simd_quatf(angle: -dy, axis: simd_normalize(right))
-        orientation = simd_normalize(pitch * yaw * orientation)
+        let pitch = simd_quatf(angle: -dy, axis: SIMD3(1, 0, 0))
+        orientation = simd_normalize(orientation * yaw * pitch)
     }
 
     /// **THE RAY THROUGH A PIXEL, for picking what no ID buffer can name.**
@@ -441,13 +470,13 @@ public struct Camera: Sendable, Equatable {
     /// **`turn the view 90 degrees about y` — ONE ROTATION, IN THE WORLD
     /// FRAME.**
     ///
-    /// Pre-multiplied, because that is what `orbit` does and the two must
-    /// agree: `orbit` builds `pitch * yaw * orientation`, so a drag rotates
-    /// the eye's WORLD-space offset about world Y and about the camera's
-    /// current right. A `turn` that post-multiplied would rotate in the
-    /// molecule's frame instead, and a drag recorded as a sentence would
-    /// replay to a different view than the one it was recorded from — which
-    /// is the whole failure this exists to fix.
+    /// Pre-multiplied, so the axis is the WORLD'S: `about y` has to mean
+    /// the same rotation whatever the camera was doing when the statement
+    /// ran, or a script would not reproduce its figure. `orbit` is the
+    /// opposite on purpose — it post-multiplies, turning about the camera's
+    /// own axes so a drag follows the hand — and the two meet in
+    /// `rotation(from:to:)`, which reduces whatever a drag did to the one
+    /// world-frame rotation this function replays.
     ///
     /// That also makes `about y` mean what a user expects of it: for a
     /// freshly oriented molecule world +Y is the screen vertical, so `turn

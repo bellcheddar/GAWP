@@ -16692,3 +16692,60 @@ display's own frame: 11.7 ms here, 5.8 ms on a 120 Hz screen.
 shadows` falls back to 0.7× as designed and still runs at 29.9 fps, 33.3 ms
 median interval, with gpu at 7.82 ms — so the limit there is not the traced
 sample alone. Not investigated further.
+
+## Lighting, drag direction and traced quality (2026-12-01)
+
+Marc on 1.52: lighting "seems to change on rotation ... but overall the scene
+is too dark", the drag "in other directions it rotates the opposite way", a
+surface that is not ray traced, and white blotches all over it.
+
+**Lighting.** 1ATP as a cartoon with shadows on the dark ground, the same
+script at four quarter turns about y, mean luma (of 255) of the chain's
+pixels in a real screenshot of the window:
+
+| turn about y | 0° | 90° | 180° | 270° |
+|---|---|---|---|---|
+| 1.52: world-fixed key, sky = ground colour | 22.7 | 49.0 | 49.2 | 24.8 |
+| camera-fixed rig, sky = the preset's ambient | 118.4 | 112.8 | 115.6 | 110.8 |
+
+**Drag.** `--dragtest 6`, 60 Hz panel, 2880 px drawable at rest:
+
+| figure | fps | interval median / p95 | gpu median | traced | drawable while dragging |
+|---|---|---|---|---|---|
+| 1ubq, as shipped in 1.52 (the 2026-11-30 table above) | 59.7 | — | 8.94 ms | all | 2880 |
+| 1ubq, now | 59.9 | 16.7 / 16.8 ms | 10.31 ms | 360 of 360 | 2880 |
+| 1atp cartoon, before the interaction cache | 30.5 | 33.3 / 33.6 ms | 10.22 ms | 183 of 183 | 2015 |
+| 1atp cartoon, now | 55.5 | 16.7 / 33.3 ms | 9.94 ms | 333 of 333 | 2015 |
+| 1atp surface over cartoon, before the interaction cache | 30.8 | 33.3 / 33.7 ms | 14.02 ms | 185 of 185 | 2015 |
+| 1atp surface over cartoon, now | 56.0 | 16.7 / 33.3 ms | 13.18 ms | 336 of 336 | 2015 |
+
+The 1ubq row costs 1.4 ms of GPU for the temporal pass and the direct-light
+target and holds the display's rate. The two "before the interaction cache"
+rows were measured on this day's build with every other change in it; there
+is no 1.52 measurement of 1atp as a cartoon, and under 1.52 the surface
+figure was not traced at all.
+
+**Not fixed.** 1atp's p95 interval is 33 ms, about one frame in ten late.
+It also still drops to 0.7× while dragging, as it did.
+
+**Traced quality**, mean absolute error of 255 against a converged trace of
+the same view. The method and every number are in `RENDERER.md` §13 under
+this date; the short form, 1ubq as spheres:
+
+| what the viewport shows | 1.52 | now |
+|---|---|---|
+| one-sample frame, filtered (320×240, against 512) | 3.94 (unfiltered 3.36) | 2.58 |
+| four samples, filtered | 3.66 (unfiltered 1.72) | 1.61 |
+| last frame of a 0.5°/frame turn (640×480, against 256) | 1.65 | 1.39 |
+| last frame of a pan | 1.60 | 1.13 |
+| 16 samples unfiltered, white noise → sequence | 0.84 | 0.64 |
+
+None of the "1.52" column is the 1.52 binary. The first two rows are 1.52's
+filter measured under today's lighting, before the filter was changed; the
+last three are this build with the one change switched off (`temporal:
+false`, `Sampler.white`).
+
+**Not measured, said plainly:** nothing here was judged by eye in motion. The
+screenshots are of settled figures; what a turning figure looks like with
+the reuse was measured as error against a reference and not watched. A 120 Hz
+display. A real hand rather than posted events.

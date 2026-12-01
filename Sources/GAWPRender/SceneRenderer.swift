@@ -90,6 +90,17 @@ public struct SceneGPUState {
     /// was uploaded to the GPU and **the triangles were thrown away** — so a
     /// vector figure had nothing to emit and fell back to raster.
     public var surfaceMesh: InterleavedMesh?
+    /// **Whether the surface's triangles are in `ribbon`.**
+    ///
+    /// True when the surface was MESHED and either became `ribbon` or was
+    /// appended to the polymer style's mesh — which is every surface the app
+    /// draws since 1a29705. It is what makes a surface traceable: tier C
+    /// takes `ribbon`'s vertex and index buffers as its triangles, so a
+    /// surface in that buffer is traced as the surface on screen, and one
+    /// that is not (a raymarched field, or a mesh whose polymer style never
+    /// built) would be traced as the atoms underneath it. Set where the
+    /// triangles actually go in, not inferred from the request.
+    public var surfaceInRibbon = false
     /// A map contour, kept SEPARATE from `ribbon` so a density figure can
     /// show the model and the density together — which is the only kind of
     /// density figure anybody makes.
@@ -777,9 +788,20 @@ public enum SceneRenderer {
         // names them all, which is the case the exemption exists for.
         let waterRadius: Float? = Structure.pymolNonbondedRadius
         var styledWater = Selection(universe: total)
-        for (key, _) in scene.styles {
+        for (key, style) in scene.styles {
             guard let sel = atoms(of: key) else { continue }
-            for i in 0..<total where sel.contains(i) {
+            // **A SURFACE NAMES ONLY THE WATERS IT SURFACES.** `show atoms
+            // as surface` holds every water in its selection and surfaces
+            // none of them (`SurfaceCoverage`), so counting them as "named
+            // by an explicit style" here put every water in 1ATP back to
+            // its full van der Waals radius: big white balls standing on
+            // the surface in place of the white blobs the coverage rule had
+            // just removed. Seen in the first screenshot after that fix.
+            var named = (0..<total).filter(sel.contains)
+            if Style(rawValue: style)?.group == .surface {
+                named = SurfaceCoverage.atoms(named, in: structure).atoms
+            }
+            for i in named {
                 let r = Int(structure.atoms.residueIndex[i])
                 guard r >= 0, r < structure.residues.count else { continue }
                 if ["HOH", "DOD", "WAT"]
@@ -1103,7 +1125,30 @@ public enum SceneRenderer {
                     }
                     continue
                 }
-                surfaced.append(contentsOf: (0..<total).filter(sel.contains))
+                // **THE MACROMOLECULE, NOT ITS SOLVENT.** See
+                // `SurfaceCoverage`: `show atoms as surface` selected every
+                // water in the file and each one became a white blob on the
+                // protein. Said, because atoms a selection held and the
+                // figure does not draw are otherwise a silent difference.
+                let cover = SurfaceCoverage.atoms(
+                    (0..<total).filter(sel.contains), in: structure)
+                if cover.watersLeftOut + cover.othersLeftOut > 0 {
+                    var left: [String] = []
+                    if cover.watersLeftOut > 0 {
+                        left.append("\(cover.watersLeftOut) water atoms")
+                    }
+                    if cover.othersLeftOut > 0 {
+                        left.append("\(cover.othersLeftOut) ion and "
+                                    + "small-molecule atoms")
+                    }
+                    notify("surface   \(key): built over "
+                           + "\(cover.atoms.count) atoms; "
+                           + left.joined(separator: " and ")
+                           + " left out, because a surface covers the "
+                           + "macromolecule. `show water as surface` or "
+                           + "`show the ligand as surface` surfaces those.")
+                }
+                surfaced.append(contentsOf: cover.atoms)
                 surfacedAtoms = surfaced
             }
             // The colour of a SURFACED atom, never of atom zero: a selection
@@ -1264,6 +1309,7 @@ public enum SceneRenderer {
                         // The surface IS the figure, and the single slot is
                         // the cheapest way to draw it.
                         state.ribbon = m
+                        state.surfaceInRibbon = true
                         // THE COLOUR COUNT IS THE GUARD. A mesh that
                         // collapsed to one colour is indistinguishable from
                         // one that was asked for one colour, in the picture
@@ -1477,7 +1523,8 @@ public enum SceneRenderer {
                 // `overlaySurface` is set: one buffer, one draw, per-vertex
                 // colour, and the atoms beneath it already hidden.
                 if let over = overlaySurface, over.vertexCount > 0 {
-                    m.append(vertices: over.vertices, indices: over.indices)
+                    state.surfaceInRibbon = m.append(
+                        vertices: over.vertices, indices: over.indices)
                 }
                 state.ribbonGeometry = geo
                 state.ribbonResidueColours = residueColour

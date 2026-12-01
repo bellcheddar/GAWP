@@ -35,14 +35,15 @@ struct TracedFigureTests {
         return try MMCIFReader().read(contentsOf: url)
     }
 
-    static func attempt(_ lines: [String])
+    static func attempt(_ lines: [String],
+                        surfaces: SceneRenderer.SurfaceMode = .mesh)
         throws -> Result<(atoms: Int, triangles: Int),
                          TracedFigure.Refusal>? {
         guard let device = MTLCreateSystemDefaultDevice() else { return nil }
         let s = try structure()
         let sc = scene(lines)
         let state = try SceneRenderer.build(scene: sc, structure: s,
-                                            device: device, surfaces: .mesh,
+                                            device: device, surfaces: surfaces,
                                             notify: { _ in })
         let renderer = try ImpostorRenderer(device: device)
         var camera = Camera(isOrthographic: true)
@@ -150,16 +151,47 @@ struct TracedFigureTests {
         }
     }
 
-    /// **A SURFACE IS STILL REFUSED, BY NAME.** Tier C has no triangles for
-    /// one, and tracing the atoms underneath it would be exactly the
-    /// substitution the cartoon refusal above existed to prevent.
-    @Test("a surface is refused by name")
-    func surfaceRefused() throws {
+    /// **A MESHED SURFACE IS TRACED AS ITS OWN TRIANGLES.**
+    ///
+    /// This suite used to assert the opposite: "a surface is refused by
+    /// name", on the premise that tier C had no triangles for one. Since
+    /// 1a29705 the app's surface is a mesh in the ribbon buffer, which is
+    /// the buffer the tracer takes, so the refusal rastered every surface
+    /// figure for a reason that was no longer true. Marc, 2026-12-01: the
+    /// surface is not ray traced.
+    ///
+    /// ZERO ATOMS is the half that matters. The defect the refusal existed
+    /// to prevent was tracing the atoms UNDER the surface, and a surface
+    /// over the whole protein hides every one of them — so any atom in the
+    /// traced count is that substitution coming back.
+    @Test("a meshed surface is traced as triangles, with no atoms under it")
+    func surfaceTraced() throws {
         guard let r = try Self.attempt([
             "load 1ubq", "hide water",
             "show the protein as surface with shadows"]) else { return }
+        switch r {
+        case .success(let out):
+            #expect(out.triangles > 1000,
+                    "the traced surface has \(out.triangles) triangles, which is not a surface")
+            #expect(out.atoms == 0,
+                    "\(out.atoms) atoms were traced under a surface that covers the whole protein")
+        case .failure(let refusal):
+            #expect(refusal == .deviceCannotTrace,
+                    "a meshed surface was refused: \(refusal)")
+        }
+    }
+
+    /// **AND ONE WITH NO MESH IS STILL REFUSED, BY NAME.** The raymarched
+    /// path puts no triangles in the ribbon buffer, so tracing it would
+    /// trace the atoms underneath — the substitution, exactly.
+    @Test("a raymarched surface is refused by name")
+    func raymarchedSurfaceRefused() throws {
+        guard let r = try Self.attempt([
+            "load 1ubq", "hide water",
+            "show the protein as surface with shadows"],
+            surfaces: .raymarch) else { return }
         guard case .failure(let refusal) = r else {
-            Issue.record("a surface was traced rather than refused")
+            Issue.record("a raymarched surface was traced rather than refused")
             return
         }
         guard case .untraceableStyles(let names) = refusal else {
@@ -169,6 +201,24 @@ struct TracedFigureTests {
         #expect(names.contains("surface"), "named: \(names)")
         #expect(refusal.description.contains("space-filling"),
                 "the refusal does not say what would have gone wrong")
+    }
+
+    /// A transparent surface is refused too: tier C's triangles are opaque.
+    @Test("a transparent surface is refused rather than traced solid")
+    func transparentSurfaceRefused() throws {
+        guard let r = try Self.attempt([
+            "load 1ubq", "hide water",
+            "show the protein as surface, 50% transparent with shadows"])
+        else { return }
+        guard case .failure(let refusal) = r else {
+            Issue.record("a 50% transparent surface was traced as a solid one")
+            return
+        }
+        if case .untraceableStyles(let names) = refusal {
+            #expect(names.contains("surface"), "named: \(names)")
+        } else {
+            #expect(refusal == .deviceCannotTrace, "refusal: \(refusal)")
+        }
     }
 
     /// Spheres are what tier C draws, so they trace.

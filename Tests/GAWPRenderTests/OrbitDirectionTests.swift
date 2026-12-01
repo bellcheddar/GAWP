@@ -121,4 +121,58 @@ struct OrbitDirectionTests {
         #expect(abs(a.x - b.x) < 0.02,
                 "a drag puts the front face at x=\(a.x) and `turn … about y` at x=\(b.x); the drag's own sentence would then not reproduce it")
     }
+
+    /// **FROM EVERY ORIENTATION, not only the one a camera is born in.**
+    ///
+    /// Marc, 2026-12-01: *"in some orientations, it drags the correct way
+    /// and in other directions it rotates the opposite way."* Every test
+    /// above starts from the identity orientation, where world +Y is the
+    /// screen's vertical, and `orbit` yawed about world +Y — so the suite
+    /// was green while a view tipped over the top turned backwards.
+    ///
+    /// The probe is the point nearest the eye, eight ångströms up the line
+    /// of sight from the target: the point under the hand, in whatever
+    /// orientation the camera is in.
+    static let orientations: [simd_quatf] = [
+        simd_quatf(angle: 0, axis: SIMD3(0, 1, 0)),
+        // Tipped over the top: the camera's up now points along world −Y.
+        simd_quatf(angle: 2.6, axis: SIMD3(1, 0, 0)),
+        // Rolled half over about the line of sight.
+        simd_quatf(angle: 3.0, axis: SIMD3(0, 0, 1)),
+        // Looking straight down world Y, where a world-Y yaw is a roll.
+        simd_quatf(angle: -.pi / 2, axis: SIMD3(1, 0, 0)),
+        // And the kind of orientation `Camera.orient` leaves at load.
+        simd_quatf(angle: 2.1,
+                   axis: simd_normalize(SIMD3<Float>(0.5, -0.3, 0.8))),
+        simd_quatf(angle: 1.3,
+                   axis: simd_normalize(SIMD3<Float>(-0.7, 0.6, 0.2))),
+    ]
+
+    @Test("a drag carries the face under the hand the way it was dragged, from any orientation",
+          arguments: 0..<6)
+    func followsTheHandEverywhere(_ index: Int) throws {
+        var start = Self.camera()
+        start.orientation = Self.orientations[index]
+        let probe = start.target + simd_normalize(start.eye - start.target) * 8
+        let before = try #require(Self.onScreen(start, probe))
+        let step = 200 * Camera.radiansPerPoint
+        for (dx, dy, name) in [(step, Float(0), "right"),
+                               (-step, Float(0), "left"),
+                               (Float(0), step, "down"),
+                               (Float(0), -step, "up")] {
+            var c = start
+            c.orbit(dx: dx, dy: dy)
+            let after = try #require(Self.onScreen(c, probe))
+            let moved = after - before
+            // Along the drag, and not across it: a drag to the right that
+            // also carried the face up would be a roll.
+            let along = dx != 0 ? moved.x * (dx > 0 ? 1 : -1)
+                                : moved.y * (dy > 0 ? 1 : -1)
+            let across = dx != 0 ? abs(moved.y) : abs(moved.x)
+            #expect(along > 0.05,
+                    "orientation \(index): a drag \(name) moved the face under the hand by \(moved); it must follow the drag")
+            #expect(across < 0.01,
+                    "orientation \(index): a drag \(name) also moved the face \(across) across the drag, which is a roll the hand did not ask for")
+        }
+    }
 }

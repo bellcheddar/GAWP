@@ -20,6 +20,7 @@
 import Foundation
 import Metal
 import simd
+import GAWPStyle
 
 public final class RayTracedTierC {
     public static let outputFormat: MTLPixelFormat = .rgba16Float
@@ -28,9 +29,65 @@ public final class RayTracedTierC {
         var inverseViewProjection: simd_float4x4
         var eye: SIMD4<Float>
         var params: SIMD4<Float>   // atomCount, sampleIndex, bounces, aoRays
-        var light: SIMD4<Float>    // xyz direction, w softness
+        var light: SIMD4<Float>    // key: xyz WORLD direction, w softness
+        var fill: SIMD4<Float>     // fill: xyz WORLD direction
+        var rig: SIMD4<Float>      // key, fill, rim, ambient intensities
         var ground: SIMD4<Float>   // background rgb, w exposure
+        var sky: SIMD4<Float>      // what a bounce that escapes collects
     }
+
+    /// **THE RIG IS THE RASTERISER'S, AND IT IS FIXED TO THE CAMERA.**
+    ///
+    /// These are the VIEW-space directions `RibbonMesh` and the impostor
+    /// shader light with: the key over the viewer's right shoulder, the fill
+    /// from the lower left. `trace` carries them into world space through
+    /// the camera's orientation on every call.
+    ///
+    /// Until 2026-12-01 `trace` took `light: SIMD3(0.4, 0.8, 0.45)` and used
+    /// it as a WORLD direction. The raster path lights in view space, so the
+    /// two tiers disagreed about where the light was: turning a traced
+    /// figure turned it under a lamp bolted to the coordinate frame, and any
+    /// face pointing away from that lamp fell to the 12% floor. Marc:
+    /// *"lighting seems to change on rotation, light in some orientations
+    /// and darker looking in others"*. Measured on 1ATP as a cartoon on the
+    /// dark ground, the same script at four quarter turns about y: the mean
+    /// luma of the chain's pixels ran from 22.7 to 49.2 of 255, a factor of
+    /// 2.2 between orientations. With the rig on the camera it is 110.8 to
+    /// 118.4.
+    /// Where a sample's random numbers come from.
+    public enum Sampler: Sendable {
+        /// A hash of the pixel and the sample index: white noise. What the
+        /// tracer did until 2026-12-01, kept because the test of the other
+        /// is the difference between them.
+        case white
+        /// A six-dimensional low-discrepancy sequence, rotated per pixel,
+        /// for the pixel jitter, the shadow ray and the first bounce; white
+        /// noise after that. Successive samples at a pixel then fill the
+        /// lens, the light and the hemisphere evenly instead of clumping,
+        /// so N of them are worth more than N independent ones — whether
+        /// they are the accumulator's or six frames of a drag's history.
+        case stratified
+    }
+
+    /// How much of a surface's colour a bounce carries on. The shader's
+    /// `throughput *= albedo * 0.55` is this number.
+    static let bounceAlbedo: Float = 0.55
+
+    public static let keyDirection =
+        simd_normalize(SIMD3<Float>(0.3, 0.5, 1.0))
+    public static let fillDirection =
+        simd_normalize(SIMD3<Float>(-0.6, -0.2, 0.8))
+
+    /// A view-space direction, in the world the geometry is in.
+    public static func worldDirection(_ viewSpace: SIMD3<Float>,
+                                      camera: Camera) -> SIMD3<Float> {
+        simd_normalize(simd_act(camera.orientation, viewSpace))
+    }
+
+    /// How many times `build` has run. A rebuilt tracer holds a different
+    /// figure, and anything kept from frames of the old one — the temporal
+    /// history — is not a picture of this one.
+    public private(set) var buildCount = 0
 
     private let device: MTLDevice
     private let queue: MTLCommandQueue
@@ -116,6 +173,7 @@ public final class RayTracedTierC {
                       palette: [SIMD4<Float>] = [],
                       ribbon: RibbonMesh? = nil) throws {
         atomCount = positionRadius.count
+        buildCount += 1
         // The ribbon alone is enough to trace. A cartoon hides its atom
         // impostors, so a cartoon scene reaches here with NO spheres at all,
         // and the old early return made that an empty structure.
@@ -347,9 +405,19 @@ public final class RayTracedTierC {
     /// let the filter blur across noise without blurring across geometry.
     public func trace(into target: MTLTexture, camera: Camera,
                       sampleIndex: Int, bounces: Int = 2, aoRays: Int = 1,
-                      light: SIMD3<Float> = SIMD3(0.4, 0.8, 0.45),
+                      /// What the sampler is seeded with, when that is
+                      /// not `sampleIndex`. See `tracedLiveFrame`.
+                      seed: Int? = nil,
+                      sampler: Sampler = .stratified,
+                      lighting: Lighting = .threePoint,
                       background: SIMD3<Float> = SIMD3(1, 1, 1),
                       guides: (normal: MTLTexture, albedo: MTLTexture)? = nil,
+                      /// The first hit's DIRECT light on its own, for
+                      /// `TemporalReuse`: the part of a pixel that depends
+                      /// on where the camera's lamp is, and so the part
+                      /// that must not be carried over from another frame.
+                      /// Written only alongside `guides`.
+                      direct: MTLTexture? = nil,
                       in buffer: MTLCommandBuffer) {
         // NOT `atomCount > 0`. A cartoon hides every atom impostor and is
         // traced entirely from ribbon triangles, so requiring spheres here
@@ -361,13 +429,34 @@ public final class RayTracedTierC {
         let aspect = Float(target.width) / Float(max(target.height, 1))
         let vp = camera.viewProjection(aspect: aspect)
         let e = camera.eye
+        let key = Self.worldDirection(Self.keyDirection, camera: camera)
+        let fill = Self.worldDirection(Self.fillDirection, camera: camera)
+        let i = lighting.intensities
+        // **THE SKY IS NOT THE BACKGROUND.** A bounce that left the molecule
+        // used to collect `background`, so the ambient light WAS the theme:
+        // white on a light ground and nothing at all on the dark one, where
+        // every surface the key did not reach sat at 12%. Marc: *"overall
+        // the scene is too dark"*. The ground is what the eye sees behind
+        // the figure; what lights the figure is the rig, and the rig's
+        // ambient term is what an escaping bounce now brings back.
+        //
+        // Divided by the bounce's own 0.55 so that an OPEN surface receives
+        // exactly `ambient` from the sky, which with the 0.3 floor below
+        // puts it a little above the rasteriser's ambient, and a crevice
+        // falls below it. That difference is the occlusion a tracer is for.
+        let skyLevel = lighting.ambient / Self.bounceAlbedo
         var u = Uniforms(
             inverseViewProjection: vp.inverse,
             eye: SIMD4(e.x, e.y, e.z, 1),
-            params: SIMD4(Float(atomCount), Float(sampleIndex),
+            params: SIMD4(Float(atomCount),
+                          Float((seed ?? sampleIndex) & 0xFFFF),
                           Float(bounces), Float(aoRays)),
-            light: SIMD4(light.x, light.y, light.z, 0.12),
-            ground: SIMD4(background.x, background.y, background.z, 1))
+            light: SIMD4(key.x, key.y, key.z, 0.12),
+            fill: SIMD4(fill.x, fill.y, fill.z,
+                        sampler == .stratified ? 1 : 0),
+            rig: SIMD4(i.key, i.fill, i.rim, lighting.ambient),
+            ground: SIMD4(background.x, background.y, background.z, 1),
+            sky: SIMD4(skyLevel, skyLevel, skyLevel, 1))
 
         guard let enc = buffer.makeComputeCommandEncoder() else { return }
         enc.setComputePipelineState(pipeline)
@@ -383,6 +472,7 @@ public final class RayTracedTierC {
             enc.setTexture(target, index: 1)
             enc.setTexture(target, index: 2)
         }
+        enc.setTexture(direct ?? target, index: 3)
         var writeGuides = guides != nil
         enc.setBytes(&writeGuides, length: MemoryLayout<Bool>.stride, index: 5)
         // The ribbon, and which geometry index it is. Bound even when absent,
@@ -392,6 +482,9 @@ public final class RayTracedTierC {
         enc.setBuffer(ribbonIndices ?? spheres, offset: 0, index: 8)
         // WHICH INSTANCE IS THE RIBBON, so the kernel can tell a triangle
         // hit from a sphere hit. -1 when there is no ribbon at all.
+        var writeDirect = guides != nil && direct != nil
+        enc.setBytes(&writeDirect, length: MemoryLayout<Bool>.stride,
+                     index: 10)
         var ribGeom = ribbonInstance
         enc.setBytes(&ribGeom, length: MemoryLayout<Int32>.stride, index: 9)
         if let ribbonVertices { enc.useResource(ribbonVertices, usage: .read) }
@@ -424,8 +517,11 @@ public final class RayTracedTierC {
         float4x4 inverseViewProjection;
         float4 eye;
         float4 params;   // atomCount, sampleIndex, bounces, aoRays
-        float4 light;    // xyz direction, w softness
+        float4 light;    // key: xyz WORLD direction, w softness
+        float4 fill;     // fill: xyz WORLD direction, w the sampler
+        float4 rig;      // key, fill, rim, ambient intensities
         float4 ground;   // background rgb, w exposure
+        float4 sky;      // what a bounce that escapes collects
     };
 
     // The result a bounding-box intersection function must return: Metal
@@ -482,10 +578,31 @@ public final class RayTracedTierC {
         return float((r >> 22u) ^ r) / 4294967295.0;
     }
 
+    // One coordinate of the six-dimensional R sequence (Roberts' extension
+    // of the golden ratio), rotated per pixel. The step for dimension d is
+    // 1/phi^(d+1), phi being the root of x^7 = x + 1, held as a 32-bit
+    // fixed-point fraction so that `index * step` wraps exactly; in float
+    // the fraction is gone by a few thousand samples.
+    constant uint sequenceSteps[6] = {
+        3859688306u, 3468523226u, 3117001274u,
+        2801104767u, 2517223199u, 2262111973u
+    };
+    static float sequence(uint pixelKey, uint index, uint dim) {
+        // A different rotation for every pixel AND every dimension, or the
+        // six coordinates would be the same sequence six times.
+        uint h = pixelKey + dim * 0x9E3779B9u;
+        h ^= h >> 16; h *= 0x7feb352du;
+        h ^= h >> 15; h *= 0x846ca68bu;
+        h ^= h >> 16;
+        uint v = h + index * sequenceSteps[dim];
+        return float(v >> 8) / 16777216.0;
+    }
+
     kernel void trace(uint2 tid [[thread_position_in_grid]],
                       texture2d<float, access::write> out [[texture(0)]],
                       texture2d<float, access::write> gNormal [[texture(1)]],
                       texture2d<float, access::write> gAlbedo [[texture(2)]],
+                      texture2d<float, access::write> gDirect [[texture(3)]],
                       device const float4 *spheres [[buffer(0)]],
                       device const uchar *colours [[buffer(1)]],
                       constant Uniforms &u [[buffer(2)]],
@@ -495,7 +612,8 @@ public final class RayTracedTierC {
                       device const float4 *palette [[buffer(6)]],
                       device const float4 *ribVerts [[buffer(7)]],
                       device const uint *ribIdx [[buffer(8)]],
-                      constant int &ribGeometry [[buffer(9)]]) {
+                      constant int &ribGeometry [[buffer(9)]],
+                      constant bool &writeDirect [[buffer(10)]]) {
         uint w = out.get_width(), h = out.get_height();
         if (tid.x >= w || tid.y >= h) { return; }
 
@@ -504,7 +622,16 @@ public final class RayTracedTierC {
 
         // Jittered within the pixel, so repeated samples antialias as well as
         // integrate — the same reason tier B jitters its projection.
-        float2 jitter = float2(rand(state), rand(state)) - 0.5;
+        // **THE FIRST SIX DIMENSIONS ARE A LOW-DISCREPANCY SEQUENCE**
+        // when `u.fill.w` says so: the pixel jitter, the shadow ray and the
+        // first bounce, which is where nearly all of a frame's variance is.
+        // See `Sampler` on the Swift side for what it is and what it buys.
+        bool stratified = u.fill.w > 0.5;
+        uint pixelKey = (tid.y * w + tid.x) * 2654435761u + 12345u;
+        uint index = uint(u.params.y);
+        float2 jitter = (stratified
+            ? float2(sequence(pixelKey, index, 0), sequence(pixelKey, index, 1))
+            : float2(rand(state), rand(state))) - 0.5;
         float2 ndc = (float2(tid) + 0.5 + jitter) / float2(w, h);
         ndc = ndc * 2.0 - 1.0;
         ndc.y = -ndc.y;
@@ -548,10 +675,18 @@ public final class RayTracedTierC {
             r.max_distance = 1e4;
             auto hit = isect.intersect(r, accel, table);
             if (hit.type == intersection_type::none) {
-                radiance += throughput * u.ground.xyz;
+                // The eye sees the GROUND; a bounce collects the SKY. They
+                // were one colour, which made the theme the ambient light.
+                radiance += throughput
+                    * (depth == 0 ? u.ground.xyz : u.sky.xyz);
                 if (depth == 0 && writeGuides) {
                     gNormal.write(float4(0.0), tid);
-                    gAlbedo.write(float4(u.ground.xyz, 1.0), tid);
+                    // w is the hit DISTANCE, for the denoiser's depth
+                    // stop. Negative says "no surface here".
+                    gAlbedo.write(float4(u.ground.xyz, -1.0), tid);
+                    if (writeDirect) {
+                        gDirect.write(float4(u.ground.xyz, 1.0), tid);
+                    }
                 }
                 break;
             }
@@ -613,15 +748,20 @@ public final class RayTracedTierC {
             // noise it exists to help remove.
             if (depth == 0 && writeGuides) {
                 gNormal.write(float4(n, 1.0), tid);
-                gAlbedo.write(float4(albedo, 1.0), tid);
+                // FROM THE EYE, not along this ray from the near plane:
+                // `TemporalReuse` compares it with the distance another
+                // camera would have seen the same point at.
+                gAlbedo.write(float4(albedo, length(p - u.eye.xyz)), tid);
             }
 
             // A soft shadow ray towards the key light. Softness widens the
             // cone, which is what turns a hard contact edge into the gradient
             // a reader perceives as depth.
             float3 L = normalize(u.light.xyz);
-            float3 jl = hemisphere(L, rand(state) * u.light.w,
-                                   rand(state));
+            bool first = stratified && depth == 0;
+            float l1 = first ? sequence(pixelKey, index, 2) : rand(state);
+            float l2 = first ? sequence(pixelKey, index, 3) : rand(state);
+            float3 jl = hemisphere(L, l1 * u.light.w, l2);
             ray sr;
             sr.origin = p + n * 1e-3;
             sr.direction = normalize(mix(L, jl, u.light.w));
@@ -631,14 +771,29 @@ public final class RayTracedTierC {
             float lit = shadow.type == intersection_type::none
                 ? max(dot(n, L), 0.0) : 0.0;
 
-            radiance += throughput * albedo * (0.12 + 0.88 * lit);
+            // THE RASTERISER'S RIG: `amb + key·dKey + fill·dFill`, the
+            // expression `RibbonMesh` shades with. The key is shadowed, the
+            // fill is not (a fill exists to open the shadows the key
+            // makes), and most of the ambient arrives through the bounce
+            // below so that it is occluded where the molecule occludes it.
+            // 0.3 of it stays as a floor: a deep pocket should be dark, not
+            // black, or nothing in it can be read.
+            float fillLit = max(dot(n, normalize(u.fill.xyz)), 0.0);
+            float3 directLight = albedo
+                * (0.3 * u.rig.w + u.rig.x * lit + u.rig.y * fillLit);
+            if (depth == 0 && writeDirect) {
+                gDirect.write(float4(directLight, 1.0), tid);
+            }
+            radiance += throughput * directLight;
             throughput *= albedo * 0.55;
 
             // Next bounce: a cosine-weighted direction in the hemisphere.
             // This is what makes it a PATH tracer rather than a ray caster —
             // light arriving from the rest of the molecule is what fills a
             // pocket with the soft gradient a surface figure needs.
-            dir = hemisphere(n, rand(state), rand(state));
+            float b1 = first ? sequence(pixelKey, index, 4) : rand(state);
+            float b2 = first ? sequence(pixelKey, index, 5) : rand(state);
+            dir = hemisphere(n, b1, b2);
             origin = p + n * 1e-3;
         }
 

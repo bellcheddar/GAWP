@@ -42,10 +42,12 @@ public enum TracedFigure {
             case .deviceCannotTrace:
                 "this device cannot ray trace, so `with shadows` cannot be drawn"
             case .untraceableStyles(let names):
-                "\(names.sorted().joined(separator: ", ")) cannot be traced — "
-                + "tier C draws spheres, and tracing the atoms under a ribbon "
-                + "would hand back a space-filling model under the name of "
-                + "one. Export without shadows for those."
+                "\(names.sorted().joined(separator: ", ")) cannot be traced "
+                + "here — tier C traces a surface from its triangle mesh, "
+                + "opaque, and this one is transparent or was not meshed. "
+                + "Tracing the atoms underneath it would hand back a "
+                + "space-filling model under the name of a surface. Export "
+                + "without shadows for those."
             case .nothingVisible:
                 "nothing visible to trace — the script hides everything, or "
                 + "asks only for a representation tier C cannot draw"
@@ -74,10 +76,45 @@ public enum TracedFigure {
     /// Returning the names rather than a Bool so the caller can say which
     /// style it is refusing, and so there is one owner of the rule instead
     /// of two that drift.
-    public static func untraceable(_ scene: SceneState) -> [String] {
-        Array(Set(scene.styles.values.filter {
-            Style(rawValue: $0)?.group == .surface
-        }))
+    ///
+    /// **A MESHED SURFACE IS TRACED, since 2026-12-01.** The refusal was
+    /// written when the viewport's surface was a raymarched field with "no
+    /// triangle buffer here to hand the tracer". Since 1a29705 the app
+    /// meshes it and puts the triangles in `ribbon`, the very buffer tier C
+    /// already builds its triangle structure from — so the refusal was
+    /// rastering a figure for a reason that had stopped being true, and the
+    /// viewport said "raymarched rather than built from triangles" about a
+    /// surface built from triangles.
+    ///
+    /// What is still refused, because each would still be a substitution:
+    ///   * a surface that is NOT in the ribbon buffer (`surfaceInRibbon`
+    ///     false: the raymarched path, or a mesh that never reached it) —
+    ///     tracing would show the atoms underneath;
+    ///   * a TRANSPARENT surface — tier C's triangles are opaque, and a
+    ///     solid surface under a script that says 50% is a different figure.
+    public static func untraceable(_ scene: SceneState,
+                                   state: SceneGPUState?) -> [String] {
+        let surfaces = scene.styles.filter {
+            Style(rawValue: $0.value)?.group == .surface
+        }
+        guard !surfaces.isEmpty else { return [] }
+        let transparent = surfaces.keys.contains {
+            (scene.transparency[$0] ?? 0) > 0
+        }
+        if state?.surfaceInRibbon == true, !transparent { return [] }
+        return Array(Set(surfaces.values))
+    }
+
+    /// Why, in the words a notice can print.
+    public static func untraceableReason(_ scene: SceneState,
+                                         state: SceneGPUState?) -> String {
+        let transparent = scene.styles.contains {
+            Style(rawValue: $0.value)?.group == .surface
+                && (scene.transparency[$0.key] ?? 0) > 0
+        }
+        return transparent
+            ? "which is transparent here, and tier C traces opaque triangles"
+            : "which has no triangle mesh in this figure for it to trace"
     }
 
     /// Path-traces the scene, or refuses with a reason.
@@ -95,7 +132,8 @@ public enum TracedFigure {
                               width: Int, height: Int,
                               samples: Int = 64,
                               bounces: Int = 3,
-                              denoise: Bool = true)
+                              denoise: Bool = true,
+                              lighting: Lighting = .threePoint)
         throws -> (frame: ImpostorRenderer.Frame, atoms: Int, triangles: Int) {
         guard let tracer = try? RayTracedTierC(device: renderer.device) else {
             // Reported, never worked around. Falling back to the raster path
@@ -112,16 +150,13 @@ public enum TracedFigure {
         // space-filling substitute the comment at the top of this file
         // forbids.
         //
-        // A surface is still refused: it is raymarched or meshed by a
-        // different path, and there is no triangle buffer here to hand the
-        // tracer. Refused with its name rather than traced as the atoms
-        // underneath it, which would be that same substitution.
-        let untraceable = scene.styles.filter {
-            guard let st = Style(rawValue: $0.value) else { return false }
-            return st.group == .surface
-        }
-        guard untraceable.isEmpty else {
-            throw Refusal.untraceableStyles(Array(Set(untraceable.values)))
+        // A surface is traced FROM ITS OWN TRIANGLES when they are in the
+        // ribbon buffer, and refused by name when they are not or when it
+        // is transparent. `untraceable` is the one owner of that rule, so
+        // the export and the viewport cannot disagree about it.
+        let refused = Self.untraceable(scene, state: state)
+        guard refused.isEmpty else {
+            throw Refusal.untraceableStyles(refused)
         }
         // A polymer style with no ribbon mesh would trace as bare atoms,
         // so it is refused rather than silently substituted.
@@ -174,15 +209,26 @@ public enum TracedFigure {
         // FRAMED ON THE RIBBON WHEN THERE ARE NO VISIBLE ATOMS. A cartoon's
         // `visiblePoints` is empty, and framing on an empty set points the
         // camera at the origin with nothing in shot.
-        let framingPoints = state.visiblePoints.isEmpty
+        var framingPoints = state.visiblePoints.isEmpty
             ? (state.ribbonGeometry?.samples.map {
                    SIMD4($0.position.x, $0.position.y, $0.position.z, 1)
                } ?? [])
             : state.visiblePoints
+        // AND THE ATOMS A SURFACE COVERS, which are hidden and so are in
+        // neither list: a surface-only figure would otherwise be framed on
+        // nothing at all, and a surface over a cartoon on the cartoon's
+        // spline, which the surface stands a probe radius outside.
+        if state.surfaceInRibbon {
+            for i in state.surfacedAtoms where i >= 0 && i < n {
+                framingPoints.append(SIMD4(pr[i * 4], pr[i * 4 + 1],
+                                           pr[i * 4 + 2], pr[i * 4 + 3]))
+            }
+        }
         traceCam.frame(points: framingPoints, aspect: 4.0 / 3.0)
         let traced = try renderer.renderTraced(
             tracer, camera: traceCam, width: width, height: height,
-            samples: samples, bounces: bounces, denoise: denoise)
+            samples: samples, bounces: bounces, denoise: denoise,
+            lighting: lighting)
         // **AND THE TRACED FRAME CARRIES ids AND depth, which it did not.**
         //
         // `renderTraced` returns `ids: [], depth: []` — the path tracer

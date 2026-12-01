@@ -108,9 +108,11 @@ struct TracedCartoonTests {
                 "the traced spheres are a blank field")
     }
 
-    /// A SURFACE IS STILL REFUSED, and by name. Tier C has no triangles for
-    /// it, and tracing the atoms underneath would hand back a space-filling
-    /// model under the name of a surface.
+    /// A RAYMARCHED SURFACE IS STILL REFUSED, and by name. `build` here
+    /// takes its default surface mode, which is the raymarch: no triangles
+    /// reach the ribbon buffer, so tracing would show the atoms underneath
+    /// and hand back a space-filling model under the name of a surface. A
+    /// MESHED one is traced; `TracedFigureTests` holds that half.
     @Test("a surface is refused rather than substituted")
     func surfaceRefused() throws {
         guard let device = MTLCreateSystemDefaultDevice(),

@@ -1224,6 +1224,16 @@ func executeScript(_ script: Script, to outPath: String,
         // carries was paid for — the scene's own visible geometry rather than
         // the whole file, bit-packed visibility, and a cartoon refused rather
         // than traced — and they are now in one place for both callers.
+        // `--lighting` REACHES THE TRACE. It is resolved for the raster
+        // figure further down, after this branch has already drawn, so a
+        // traced figure asked for `--lighting flat` came out three point.
+        let tracedLightingName = flagValue("--lighting") ?? "three point"
+        guard let tracedLighting = Lighting(rawValue: tracedLightingName) else {
+            let names = Lighting.allCases.map(\.rawValue).joined(separator: ", ")
+            print("unknown lighting '\(tracedLightingName)'; §6 names: \(names)",
+                  to: &stdErr)
+            exit(2)
+        }
         let traced: ImpostorRenderer.Frame
         do {
             let out = try TracedFigure.render(
@@ -1231,7 +1241,8 @@ func executeScript(_ script: Script, to outPath: String,
                 camera: camera, width: plan.pixelWidth, height: height,
                 samples: Int(flagValue("--samples") ?? "") ?? ExportSampling.traced,
                 bounces: Int(flagValue("--bounces") ?? "") ?? 3,
-                denoise: !rest.contains("--no-denoise"))
+                denoise: !rest.contains("--no-denoise"),
+                lighting: tracedLighting)
             traced = out.frame
             // BOTH COUNTS, because a cartoon traces zero atoms and a
             // space-filling figure traces zero triangles, and each of those

@@ -1340,6 +1340,13 @@ final class FrameCounter {
 /// SwiftUI's view of `Shell` — the Canvas shell with the other workspaces drawn
 /// inside it (§2: "the other three workspaces are drawn inside it. Title bar,
 /// tool rail and command layer never move between workspaces").
+/// The ligand's interaction profile, kept against the structure revision
+/// it was computed for. See `ShellView.marginInteractions`.
+final class InteractionCache {
+    var revision = -1
+    var kinds: [Interactions.Kind] = []
+}
+
 struct ShellView: View {
     @State private var workspace: Workspace = .canvas
     @State private var contents = SessionContents()
@@ -1423,6 +1430,9 @@ struct ShellView: View {
     /// viewport keys its upload on this rather than on the structure's id,
     /// which a mutation does not change. See the `onChange` that reads it.
     @State private var structureRevision = 0
+    /// See `marginInteractions`. A reference, so filling it from inside
+    /// `body` is not a state change and cannot ask for another `body`.
+    @State private var interactionCache = InteractionCache()
 
     /// **WHAT A SNAPSHOT SHOWS, when the live state has not been filled in.**
     ///
@@ -5095,10 +5105,34 @@ struct ShellView: View {
     /// `Interactions` for why posting coordinates to a web service is the
     /// one thing this panel must not do.
     ///
-    /// Derived on every draw like the rest of the margin, and cheap enough
-    /// to be — the grids are built over the ligand's own atoms, not the
-    /// structure's.
+    /// **ONCE PER STRUCTURE, NOT ONCE PER DRAW.** This said "derived on
+    /// every draw like the rest of the margin, and cheap enough to be — the
+    /// grids are built over the ligand's own atoms, not the structure's".
+    /// The grids are; `Interactions.profile` also infers bonds and walks
+    /// rings over the ENVIRONMENT, which is the whole protein and its
+    /// water. Sampled during a held drag of 1ATP on 2026-12-01, 580 of the
+    /// main thread's 2020 samples were inside this getter — ring
+    /// perception, bond inference and neighbour grids — because the
+    /// shell's body is re-evaluated while the figure turns. That is the
+    /// 30 fps `BENCHMARKS.md` recorded for a heavy traced figure and left
+    /// as "the limit there is not the traced sample alone. Not
+    /// investigated further": the GPU had finished in ten milliseconds and
+    /// the frame was waiting for an answer that had not changed.
+    ///
+    /// The answer depends on the atoms and nothing else, so it is kept
+    /// against `structureRevision`, which is bumped by a load and by a
+    /// mutation and by nothing a drag does.
     private var marginInteractions: [Interactions.Kind] {
+        if interactionCache.revision == structureRevision {
+            return interactionCache.kinds
+        }
+        let kinds = computeInteractions()
+        interactionCache.revision = structureRevision
+        interactionCache.kinds = kinds
+        return kinds
+    }
+
+    private func computeInteractions() -> [Interactions.Kind] {
         guard let s = structure else { return [] }
         var ligand = Selection(universe: s.atomCount)
         var environment = Selection(universe: s.atomCount)
@@ -8757,26 +8791,27 @@ struct CanvasWorkspace: View {
                 }
                 return false
             }
-            // **A SURFACE IS REFUSED, which this had only ever claimed.**
+            // **A SURFACE IS TRACED FROM ITS MESH, and refused only when
+            // there is none or it is transparent.**
             //
-            // The doc comment above has always said a surface returns false.
-            // Nothing below implemented it, so a `show … as surface with
-            // shadows` figure traced the atoms underneath the surface and
-            // presented overlapping spheres as a solvent-excluded surface —
-            // R2's plausible wrong answer, in the viewport, by default once
-            // shadows became one. The export has refused it by name since it
-            // was written; `TracedFigure.untraceable` is now the one owner
-            // of the rule so the two cannot disagree.
-            let refused = TracedFigure.untraceable(state)
+            // This refused every surface, saying it "is raymarched rather
+            // than built from triangles". That was true when written and
+            // false since 1a29705: the viewport's surface is a triangle
+            // mesh in `built.ribbon`, which is the buffer the tracer takes
+            // below. `TracedFigure.untraceable` owns the rule for the
+            // export and for here, and now asks the built state whether the
+            // triangles are really there rather than assuming from the
+            // style's name.
+            let refused = TracedFigure.untraceable(state, state: built)
             guard refused.isEmpty else {
                 if !surfaceRefused {
                     surfaceRefused = true
                     notices.append("shadows   NOT TRACED — tier C does not "
                                    + "draw \(ResiduePhrase.listed(refused)), "
-                                   + "which is raymarched rather than built "
-                                   + "from triangles. The figure is rastered "
-                                   + "and the script still states "
-                                   + "`with shadows`.")
+                                   + TracedFigure.untraceableReason(
+                                        state, state: built)
+                                   + ". The figure is rastered and the "
+                                   + "script still states `with shadows`.")
                 }
                 return false
             }
@@ -10820,6 +10855,9 @@ struct CanvasWorkspace: View {
                             Double(r) * 180 / .pi
                     }
                 }
+                // Where the centre of the picture is. See
+                // `ChromeInsets.apply(to:)` for why it is asked every frame.
+                ChromeInsets.apply(to: engine)
                 let liveMaterial = Self.figureMaterial(sceneState)
                 // See `FrameCounter.cameraDistance`: the command bar needs
                 // this to resolve `zoom in` into an absolute sentence.
@@ -10844,7 +10882,8 @@ struct CanvasWorkspace: View {
                 // raster samples for an image that stopped improving at 20,
                 // which is twelve times the GPU for nothing.
                 let wantsTracing = TracedFigure.wanted(sceneState)
-                    && TracedFigure.untraceable(sceneState).isEmpty
+                    && TracedFigure.untraceable(
+                        sceneState, state: engine.scene).isEmpty
                     && engine.renderer.device.supportsRaytracing
                 FrameCounter.shared.wantsTracing = wantsTracing
                 // Before `settling` is read, which asks the accumulator.
@@ -11430,9 +11469,19 @@ struct CanvasWorkspace: View {
                         engine.camera.orbit(dx: dx, dy: dy)
                         lastDrag = v.translation
                         // **THE SENTENCE, REPLACED AS THE DRAG CONTINUES.**
-                        // See `writeDragSentence`; it is cheap because it
-                        // returns early until the angle it would say has
-                        // actually changed.
+                        // See `writeDragSentence`; it returns early until
+                        // the angle it would say has actually changed.
+                        //
+                        // WRITING IT LESS OFTEN WAS TRIED AND IS WORSE. Each
+                        // new sentence is a new `SceneState.revision` and
+                        // the shell re-evaluates its body for it, so on
+                        // 2026-12-01 the write was held to ten a second.
+                        // `--dragtest 6` on 1UBQ went from 59.1 fps with a
+                        // 16.9 ms p95 to 54.8 fps with a 32.5 ms p95, three
+                        // runs alike, and 1ATP did not move (53.4 to 53.1):
+                        // a revision arriving every sixth frame costs that
+                        // frame, where one arriving every frame is absorbed.
+                        // Why is not understood; the number is.
                         writeDragSentence()
                     }
                     .onEnded { _ in
@@ -13148,6 +13197,31 @@ enum ChromeInsets {
     /// out of step in the first place.
     static func apply() {
         guard let engine = CanvasWorkspace.Engine.current else { return }
+        apply(to: engine)
+    }
+
+    /// **AND ONCE A FRAME, because the three callers above can all run
+    /// before there is an engine to tell.**
+    ///
+    /// `apply()` reads `Engine.current`, which is set by the engine's first
+    /// `apply(_:to:)`. The insets' observers and the viewport's `onAppear`
+    /// fire during the first layout, before that, find no engine and
+    /// return — and nothing calls again unless the window is resized. So
+    /// the shift stayed at zero and the figure sat in the middle of the
+    /// WINDOW, which is the defect this type exists to fix.
+    ///
+    /// Found on 2026-12-01 when the trackball change turned 1UBQ a
+    /// different way and the gate's centring check failed at 126 pt off.
+    /// It had been passing at 111 pt off against a tolerance of 115: the
+    /// camera's shift read (0, 0) in the harness before any drag. The check
+    /// allowed 8% of the viewport on the ground that an asymmetric
+    /// molecule's centroid is "about 4% off", and the defect it guards is
+    /// 11% here, so one orientation of one molecule fitted under it.
+    ///
+    /// The draw closure calls this. It is four divisions, and `Camera`'s
+    /// equality includes the shift, so a frame that changes it also resets
+    /// what was accumulated for the old one.
+    static func apply(to engine: CanvasWorkspace.Engine) {
         let (pw, ph) = engine.host.drawableSize
         guard pw > 1, ph > 1 else { return }
         let scale = Double(NSScreen.main?.backingScaleFactor ?? 1)

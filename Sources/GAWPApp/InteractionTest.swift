@@ -1417,10 +1417,19 @@ extension InteractionTest {
     /// the middle of the visible rectangle. Measured before the fix: 140 px
     /// right and 118 px down, which is half of each inset.
     ///
-    /// The tolerance is 8% of the viewport, because a molecule is not
-    /// symmetrical and the centroid of its drawn pixels is not its centre —
-    /// 1UBQ with its waters lands about 4% off. The defect being guarded
-    /// against is 15% and the old behaviour fails this comfortably.
+    /// The tolerance is 5% of the viewport, because a molecule is not
+    /// symmetrical and the centroid of its drawn pixels is not its centre:
+    /// 1UBQ with its waters lands 30 pt off at 1440, which is 2%.
+    ///
+    /// **IT WAS 8%, AND AT 8% THIS CHECK PASSED WITH THE DEFECT PRESENT.**
+    /// The comment here said the defect "is 15% and the old behaviour fails
+    /// this comfortably". Measured on 2026-12-01 with the camera's shift at
+    /// zero, which is the defect exactly: 111 pt off against a tolerance of
+    /// 115, a pass. The shift had not been reaching the camera at all (see
+    /// `ChromeInsets.apply(to:)`) and this was green throughout. It failed
+    /// only when a change to the drag turned the molecule a different way
+    /// and the same unshifted figure measured 126. At 5% both of those
+    /// fail and the shifted figure passes with room.
     static func theFigureIsCentredOnTheCanvas(window: NSWindow)
         async -> Result {
         let name = "the figure is centred on the visible canvas"
@@ -1441,7 +1450,7 @@ extension InteractionTest {
                              height: metal.height - ChromeInsets.bottom)
         let want = CGPoint(x: visible.width / 2, y: visible.height / 2)
         let dx = drawn.x - want.x, dy = drawn.y - want.y
-        let tolerance = metal.width * 0.08
+        let tolerance = metal.width * 0.05
         let ok = abs(dx) <= tolerance && abs(dy) <= tolerance
         return Result(
             name: name, passed: ok,

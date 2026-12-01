@@ -239,7 +239,8 @@ struct DenoiserTests {
     /// first perfectly and the second not at all, so measuring only noise
     /// reduction would pass the one implementation that is useless.
     ///
-    /// Traced at four samples, where the speckle is severe: local variance
+    /// Traced at ONE sample, which is what a moving frame is and where the
+    /// filter earns most (`DenoiseErrorTests` has the other counts): local variance
     /// across a sphere's interior must fall, while the contrast between the
     /// molecule and the background must not.
     @Test("noise falls and edges survive")
@@ -264,47 +265,77 @@ struct DenoiserTests {
         camera.frame(centre: .zero, radius: 20)
 
         let side = 200
+        // **A BLUE GROUND, so "on the molecule" is not a brightness.**
+        //
+        // Both measures below need to know which pixels are molecule, and
+        // they asked the red channel: under 235 for one, under 200 for the
+        // other, against a white ground. That is a statement about how
+        // bright the figure is, not about where it is — so when the tracer's
+        // light moved to the camera on 2026-12-01 and the grey atoms rose
+        // past 200, molecule pixels were counted as background and the
+        // "silhouette" was reported blurred by a filter that cannot cross
+        // one (a background pixel has a zero normal and takes no weight).
+        //
+        // The atoms are neutral grey, so blue minus red is zero on the
+        // molecule at ANY brightness and 255 on the ground.
+        let ground = SIMD3<Float>(0, 0, 1)
         let noisy = try renderer.renderTraced(tracer, camera: camera,
                                               width: side, height: side,
-                                              samples: 4, bounces: 3)
+                                              samples: 1, bounces: 3,
+                                              background: ground)
         let clean = try renderer.renderTraced(tracer, camera: camera,
                                               width: side, height: side,
-                                              samples: 4, bounces: 3,
-                                              denoise: true)
+                                              samples: 1, bounces: 3,
+                                              denoise: true,
+                                              background: ground)
+        // `Frame.colour` is BGRA.
+        func onMolecule(_ f: ImpostorRenderer.Frame, _ i: Int) -> Bool {
+            Int(f.colour[i]) - Int(f.colour[i + 2]) < 128
+        }
 
-        // NOISE: mean absolute difference between horizontally adjacent
-        // pixels, counted only where both are on the molecule. Speckle makes
-        // neighbours disagree; smooth shading does not.
+        // NOISE: how far each frame is from the CONVERGED image, over the
+        // molecule. This used to be the mean difference between adjacent
+        // pixels, which counts every real edge between two atoms as noise;
+        // it held only while the shadows were dark enough for speckle to
+        // outweigh the geometry. Error against a reference is the thing a
+        // denoiser is for, and it also charges the filter for any detail it
+        // blurs away, which the neighbour difference rewarded.
+        let reference = try renderer.renderTraced(tracer, camera: camera,
+                                                  width: side, height: side,
+                                                  samples: 256, bounces: 3,
+                                                  background: ground)
         func roughness(_ f: ImpostorRenderer.Frame) -> Double {
             var sum = 0.0, n = 0.0
-            for y in 0..<side {
-                for x in 0..<(side - 1) {
-                    let i = (y * side + x) * 4
-                    let a = Double(f.colour[i]), b = Double(f.colour[i + 4])
-                    // On the molecule: darker than the white background.
-                    guard a < 235, b < 235 else { continue }
-                    sum += abs(a - b); n += 1
-                }
+            for i in stride(from: 0, to: f.colour.count, by: 4)
+            where onMolecule(reference, i) {
+                // Red, which the ground has none of.
+                sum += abs(Double(f.colour[i + 2])
+                           - Double(reference.colour[i + 2]))
+                n += 1
             }
             return n > 0 ? sum / n : 0
         }
         let before = roughness(noisy), after = roughness(clean)
         #expect(before > 0, "nothing was traced to measure")
-        let why = "roughness \(String(format: "%.2f → %.2f", before, after))"
-        #expect(after < before * 0.8, "noise did not fall: \(why)")
+        let why = "error against 256 samples \(String(format: "%.2f → %.2f", before, after))"
+        #expect(after < before * 0.9, "noise did not fall: \(why)")
 
         // EDGES: the molecule must still stand out from the background by as
         // much as it did. A blur that smeared the silhouette would narrow
         // this gap, and that is the failure mode worth catching.
         func contrast(_ f: ImpostorRenderer.Frame) -> Double {
-            var onMolecule = 0.0, mn = 0.0, background = 0.0, bn = 0.0
+            var onMol = 0.0, mn = 0.0, background = 0.0, bn = 0.0
             for i in stride(from: 0, to: f.colour.count, by: 4) {
-                let v = Double(f.colour[i])
-                if v < 200 { onMolecule += v; mn += 1 }
+                // BLUE MINUS RED: the ground's signature, and the thing a
+                // smeared silhouette would dilute on both sides of the edge.
+                // The mask is the NOISY frame's for both, so a filter that
+                // moved the edge is measured against where the edge was.
+                let v = Double(f.colour[i]) - Double(f.colour[i + 2])
+                if onMolecule(noisy, i) { onMol += v; mn += 1 }
                 else { background += v; bn += 1 }
             }
             guard mn > 0, bn > 0 else { return 0 }
-            return background / bn - onMolecule / mn
+            return background / bn - onMol / mn
         }
         let cBefore = contrast(noisy), cAfter = contrast(clean)
         let cWhy = "contrast \(String(format: "%.1f → %.1f", cBefore, cAfter))"
