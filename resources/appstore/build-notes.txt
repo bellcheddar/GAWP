@@ -1,41 +1,40 @@
 GAWP 1.52 (52) — recent changes
 
-Turning the figure with the mouse is smooth, and it stays ray traced while
-you turn it.
+A surface over a cartoon drew spikes, and turning a figure is smooth now.
 
-WHAT WAS WRONG
+SPIKES WHEN YOU ADDED A SURFACE
 
-GAWP writes down what you do. Turning the figure with the mouse writes a
-`turn the view` sentence into the script, and that sentence was rewritten
-every tenth of a degree.
+Open a structure and ask for a surface, and long spikes shot out of the
+figure and flickered.
 
-Every rewrite was treated as a change to the figure itself, so the whole
-scene was rebuilt from the structure, the ray tracer's geometry was rebuilt
-with it, and a plain frame was drawn to keep clicking accurate. That is
-about a tenth of a second of work for each movement of the mouse.
+A surface drawn over a cartoon is added to the cartoon's own triangles so
+that one buffer draws both. The code that adds it needed to know what was
+already in that buffer, and only one of the two ways of filling the buffer
+recorded it. The cartoon used the other one.
 
-The result was a drag that ran at ten frames a second and almost never
-traced, because nearly every frame drawn was the plain one. Rotation looked
-jerky and ray tracing looked switched off, which is exactly what it was.
+So the surface was added to an empty record while its triangles were still
+numbered as though the cartoon were in front of them. Every triangle pointed
+past the end of the buffer and the graphics card drew whatever happened to
+be in memory after it.
 
-A sentence about where the camera is pointing is not a change to the figure.
-The scene is left alone now while only the camera moves, and the sentence is
-applied when you let go.
+It never happened to a surface on its own, which is why it took a while to
+pin down: with nothing underneath, the code took a different path and that
+path was correct.
 
-Measured on ubiquitin during a held drag: sixty frames a second, every frame
-ray traced, no scene rebuilds at all, where before it was ten frames a second
-and three traced frames out of eighty-two.
+TURNING THE FIGURE IS SMOOTH
 
-THE CAMERA NO LONGER FIGHTS THE POINTER
+Rotating looked speckled and rough. Two causes.
 
-The written sentence is rounded and snapped to an axis. Applying it in the
-middle of a drag pulled the view back onto that rounded version under your
-hand. It is applied at the end of the gesture instead.
+While the camera moves the figure cannot build up detail over several
+frames, so each frame is a single pass of ray tracing, which is grainy. The
+smoothing filter that already tidies exported figures now runs on moving
+ones.
 
-A MEASUREMENT THAT COULD NOT BE MADE BEFORE
+And the viewport dropped to seven tenths of its resolution while you dragged,
+which is a sensible saving for an ordinary drawing but not for a traced one:
+the image was stretched back up and every edge turned into a staircase. A
+traced drag is drawn at full resolution now, and falls back only when the
+display it is on says there is no room, which is measured rather than
+assumed.
 
-None of the checks could measure a rotation: they all rendered a still
-camera. There is now one that holds the button down and moves the pointer in
-a figure of eight, and it fails if the scene is rebuilt, if fewer than
-nineteen frames in twenty are traced, or if the frames arrive late. A
-complaint about rotation can be answered with a number from now on.
+Measured on ubiquitin: sixty frames a second turning, every frame traced.
