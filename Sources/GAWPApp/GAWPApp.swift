@@ -3875,6 +3875,23 @@ struct ShellView: View {
     /// in the script any more". It is the same operation the script
     /// workspace's own delete control performs, and `rebuildFromScript`
     /// replays what is left.
+    /// Five consecutive polymer residues a little way into the first
+    /// chain, for the interaction harness. See `InteractionTest
+    /// .someResidues`.
+    static func someResidues(of s: Structure) -> String? {
+        let polymer = (0..<s.residues.count).filter {
+            s.residues[$0].isObserved
+                && s.entities[s.residues[$0].entityID]?.type == .polymer
+        }
+        guard polymer.count >= 30 else { return nil }
+        let chain = s.residues[polymer[20]].chainIndex
+        let run = polymer[20..<25].filter {
+            s.residues[$0].chainIndex == chain
+        }
+        let phrases = ResiduePhrase.ofResidues(Array(run), in: s)
+        return phrases.isEmpty ? nil : ResiduePhrase.listed(phrases)
+    }
+
     private func setOpenResidues(_ wanted: [String]) {
         let shown: [(id: Int, phrase: String)] = script.cards.compactMap {
             let st = $0.statement
@@ -4095,6 +4112,8 @@ struct ShellView: View {
         derivedSites = DerivedAnnotations.all(in: s)
         ribbon = Self.ribbon(for: s)
         InteractionTest.residueOfAtom = s.atoms.residueIndex
+        InteractionTest.someResidues = Self.someResidues(of: s)
+        InteractionTest.polymerSubject = LoadDefaults.polymerSubject(s)
         // The viewport reloads its geometry off this. See the `onChange`.
         structureRevision += 1
     }
@@ -4556,6 +4575,8 @@ struct ShellView: View {
         ribbon = Self.ribbon(for: structure)
         // See `InteractionTest.residueOfAtom`.
         InteractionTest.residueOfAtom = structure.atoms.residueIndex
+        InteractionTest.someResidues = Self.someResidues(of: structure)
+        InteractionTest.polymerSubject = LoadDefaults.polymerSubject(structure)
         ribbonChain = structure.chains.first?.authAsymID ?? "A"
         applyLoadDefaults(for: structure)
         announceAnnotations(for: structure)
@@ -13419,6 +13440,15 @@ struct ViewportSiteOverlay: View {
                 }
                 let placed = ViewportLabels.placeAnnotations(
                     groups, in: structure, camera: camera(), aspect: aspect)
+                // Where they are, for the interaction harness: a marker
+                // is a button over the figure, and a check that means to
+                // click the FIGURE has to be able to miss them. See
+                // `InteractionTest.viewportTakesClick`.
+                let _ = (InteractionTest.siteMarkerPoints = placed.map {
+                    CGPoint(x: geo.size.width * $0.x,
+                            y: geo.size.height * $0.y
+                               - CGFloat(IconMetrics.gridUnit) * 1.5)
+                })
                 ForEach(Array(placed.enumerated()), id: \.offset) { _, p in
                     if let i = Int(p.text), i >= 0, i < sites.count {
                         marker(i, p, in: geo.size)

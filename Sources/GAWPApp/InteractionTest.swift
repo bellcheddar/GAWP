@@ -381,7 +381,7 @@ enum InteractionTest {
             }
             let bad = fresh.filter { !$0.passed }.count + pointerFreeBad
             let total = fresh.count + pointerFree.count
-            print("interaction \(total - bad)/\(total) passed")
+            print("interaction \(total - bad)/\(total) passed on \(structureName)")
             exit(bad == 0 ? 0 : 1)
         }
         var results = [oneViewportRectangle(window: window)]
@@ -410,7 +410,7 @@ enum InteractionTest {
         }
         let failed = results.filter { !$0.passed }.count + pointerFreeBad
         let total = results.count + pointerFree.count
-        print("interaction \(total - failed)/\(total) passed")
+        print("interaction \(total - failed)/\(total) passed on \(structureName)")
         exit(failed == 0 ? 0 : 1)
     }
 
@@ -1046,7 +1046,8 @@ extension InteractionTest {
                 let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
                                 y: centre.y + CGFloat(sin(a)) * radius)
                 if atomAt(Int((p.x - metal.minX) * scale),
-                          Int((p.y - metal.minY) * scale)) {
+                          Int((p.y - metal.minY) * scale)),
+                   viewportTakesClick(at: p, in: metal) {
                     target = p
                     break search
                 }
@@ -1119,6 +1120,36 @@ extension InteractionTest {
                          + "%.1f Å", after.distance, e0, e1))
     }
 
+    /// Where the figure's site markers are, in the viewport's own points
+    /// (origin top left). Published by `ViewportSiteOverlay` as it places
+    /// them. See `viewportTakesClick`.
+    @MainActor static var siteMarkerPoints: [CGPoint] = []
+
+    /// **WHETHER A CLICK HERE REACHES THE MOLECULE, or a marker over it.**
+    ///
+    /// `p` is in the window's top-left coordinates, as the searches below
+    /// use. The figure carries markers over its sites — ligand, metal,
+    /// motif — and each is a button that SELECTS its site. On 1UBQ there are
+    /// none near the middle of the figure, so a search for "a pixel with an
+    /// atom under it" always found one the viewport would receive. On 1ATP
+    /// the first such pixel is under the DFG motif's marker: the click
+    /// selected the motif, wrote `select residues 184 to 186 of chain E`,
+    /// and this check reported that a click on the figure opened nothing —
+    /// which was the app doing what a marker is for.
+    ///
+    /// The id buffer says what is DRAWN at a pixel and not what is CLICKED
+    /// there. A hit test cannot say either: the markers are SwiftUI views
+    /// inside the hosting view that also holds the Metal view, so AppKit
+    /// reports the same view for both. So the overlay says where it put
+    /// them, and a point within a marker's reach is not aimed at.
+    @MainActor
+    static func viewportTakesClick(at p: CGPoint, in metal: CGRect) -> Bool {
+        let local = CGPoint(x: p.x - metal.minX, y: p.y - metal.minY)
+        return !siteMarkerPoints.contains {
+            abs($0.x - local.x) < 24 && abs($0.y - local.y) < 24
+        }
+    }
+
     static func clickOpensAndClosesAResidue(window: NSWindow) async
         -> Result {
         let name = "a click opens a residue and a second click closes it"
@@ -1137,8 +1168,17 @@ extension InteractionTest {
         // Asked for through `statementRequested`, the channel a menu item
         // uses, so the figure comes back the way a user would bring it back
         // and the request lands in the script like any other.
-        FileRequests.shared.statementRequested = "show atoms as spheres"
-        await settle(0.8)
+        //
+        // **AS A CARTOON, NOT AS SPHERES.** It asked for `show atoms as
+        // spheres`, and in a space-filling figure the residue a click opens
+        // is drawn as thin sticks among its neighbours' full-size spheres.
+        // On 1UBQ one of its atoms happened to stay in view; on 1ATP none
+        // did, so the second click had nothing to aim at. A cartoon is also
+        // the figure people are actually looking at when they click a
+        // residue to open it.
+        FileRequests.shared.statementRequested =
+            "show \(polymerSubject ?? "the protein") as cartoon"
+        await settle(1.2)
         func opened() -> [String] {
             statements.filter {
                 $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
@@ -1169,7 +1209,8 @@ extension InteractionTest {
                 let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
                                 y: centre.y + CGFloat(sin(a)) * radius)
                 if atomAt(Int((p.x - metal.minX) * scale),
-                          Int((p.y - metal.minY) * scale)) {
+                          Int((p.y - metal.minY) * scale)),
+                   viewportTakesClick(at: p, in: metal) {
                     target = p
                     break search
                 }
@@ -1191,6 +1232,7 @@ extension InteractionTest {
                               + where_)
         }
         var faults: [String] = []
+        let markersAtSearch = siteMarkerPoints
         let firstResidue = residueAt(Int((first.x - metal.minX) * scale),
                                      Int((first.y - metal.minY) * scale))
 
@@ -1200,9 +1242,19 @@ extension InteractionTest {
                         in: window)
         let afterOne = opened()
         if afterOne.count != before + 1 {
+            // WHAT WAS CLICKED AND WHAT WAS WRITTEN, or this failure
+            // cannot be told from the harness aiming at the wrong thing.
             faults.append("one click on the figure wrote "
                 + "\(afterOne.count - before) `show … as sticks` line(s), "
-                + "so the residue's atoms did not appear")
+                + "so the residue's atoms did not appear (the click was on "
+                + "residue index \(firstResidue.map(String.init) ?? "none"), "
+                + "and the statements since were "
+                + "\(statements.suffix(3)); the click was at "
+                + "(\(Int(first.x - metal.minX)), "
+                + "\(Int(first.y - metal.minY))) in the viewport and the "
+                + "\(siteMarkerPoints.count) site markers are at "
+                + "\(siteMarkerPoints.map { "(\(Int($0.x)), \(Int($0.y)))" }), having been at "
+                + "\(markersAtSearch.map { "(\(Int($0.x)), \(Int($0.y)))" }) when the click was aimed)")
         }
 
         // **THE SAME RESIDUE AGAIN, NOT THE SAME PIXEL.**
@@ -1217,17 +1269,27 @@ extension InteractionTest {
         //
         // A user clicks the sticks they can see, so the check finds the
         // residue it just opened and clicks THAT.
-        var again = CGPoint(x: first.x, y: height - first.y)
+        //
+        // **AND IF IT CANNOT BE FOUND, SAY SO RATHER THAN CLICK THE OLD
+        // PIXEL.** On 1ATP the opened residue's sticks sit among its
+        // neighbours' full-size spheres and may have no pixel of their own,
+        // or only one under a site marker. Falling back to the first pixel
+        // then clicked whatever residue had moved under it, opened THAT,
+        // and this check read the new line as the old residue still open.
+        // So the question asked is about the line the first click wrote.
+        let openedLine = afterOne.last
         if let r = firstResidue, let p = pixel(of: r, in: metal,
                                               scale: scale) {
-            again = CGPoint(x: p.x, y: height - p.y)
-        }
-        await clickOnce(at: again, in: window)
-        if liveScript.contains(where: {
-            $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
-        }) {
-            faults.append("a second click left the residue open: the script "
-                + "still shows it as sticks")
+            await clickOnce(at: CGPoint(x: p.x, y: height - p.y), in: window)
+            if let line = openedLine, liveScript.contains(line) {
+                faults.append("a second click on the same residue left it "
+                    + "open: the script still says `\(line)`")
+            }
+        } else {
+            faults.append("INCONCLUSIVE for the second click: the residue "
+                + "the first click opened (`\(openedLine ?? "none")`) has "
+                + "no pixel clear of its neighbours and the site markers "
+                + "to click on, so closing it was not tried")
         }
 
         // ⌘-click twice on two different places: both open.
@@ -1244,7 +1306,8 @@ extension InteractionTest {
                 let px = Int((p.x - metal.minX) * scale)
                 let py = Int((p.y - metal.minY) * scale)
                 // **A DIFFERENT RESIDUE, not merely a different pixel.**
-                guard let r = residueAt(px, py), r != firstResidue else {
+                guard let r = residueAt(px, py), r != firstResidue,
+                      viewportTakesClick(at: p, in: metal) else {
                     continue
                 }
                 second = p
@@ -1304,6 +1367,7 @@ extension InteractionTest {
     /// Searched rather than projected: the app's own pixel→residue map is
     /// the authority, and projecting the residue's centre with the camera
     /// would be a second answer that can disagree with the picture.
+    @MainActor
     static func pixel(of residue: Int, in metal: CGRect,
                       scale: CGFloat) -> CGPoint? {
         guard let c = figureCentre(), c.count > 0 else { return nil }
@@ -1315,7 +1379,8 @@ extension InteractionTest {
                 let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
                                 y: centre.y + CGFloat(sin(a)) * radius)
                 if residueAt(Int((p.x - metal.minX) * scale),
-                             Int((p.y - metal.minY) * scale)) == residue {
+                             Int((p.y - metal.minY) * scale)) == residue,
+                   viewportTakesClick(at: p, in: metal) {
                     return p
                 }
                 if radius == 0 { break }
@@ -1400,6 +1465,26 @@ extension InteractionTest {
     /// The selection phrase the halo is PREVIEWING, or nil when the halo is
     /// just showing the script's own selection. See `previewHover`.
     @MainActor static var haloPreview: String?
+}
+
+extension InteractionTest {
+    /// Five consecutive polymer residues of the structure on screen, as the
+    /// grammar spells them, for checks that need to select something that
+    /// exists. Set by the app wherever it sets `residueOfAtom`.
+    @MainActor static var someResidues: String?
+
+    /// How the grammar names this structure's polymer: `the protein`, `the
+    /// nucleic acid`. Set beside `someResidues`.
+    @MainActor static var polymerSubject: String?
+
+    /// The structure the harness was launched on, for the last line it
+    /// prints: a failure has to say which figure it was a failure on.
+    static var structureName: String {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--open"), i + 1 < args.count
+        else { return "no structure" }
+        return args[i + 1]
+    }
 }
 
 extension InteractionTest {
@@ -1756,15 +1841,26 @@ extension InteractionTest {
     static func aSelectionReachesTheRenderer(window: NSWindow) async -> Result {
         let name = "a selection reaches the renderer"
         statements.removeAll()
-        FileRequests.shared.statementRequested =
-            "select residues 22 to 26 of chain A"
+        // **RESIDUES THIS STRUCTURE HAS.** The statement was `select
+        // residues 22 to 26 of chain A`, which is ubiquitin's. 1ATP's chains
+        // are E and I, so on it the statement selected nothing, correctly,
+        // and this reported NOTHING IS MARKED as though the renderer had
+        // dropped a selection. The phrase now comes from the structure on
+        // screen.
+        guard let phrase = someResidues else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: the app named no residues of "
+                              + "the loaded structure to select, so nothing "
+                              + "was asked and nothing is known")
+        }
+        FileRequests.shared.statementRequested = "select \(phrase)"
         await settle(0.8)
         let marked = selectedAtoms()
         return Result(
             name: name, passed: marked > 0,
             note: marked > 0
-                ? "the statement marked \(marked) atoms in the geometry "
-                  + "being drawn"
+                ? "`select \(phrase)` marked \(marked) atoms in the "
+                  + "geometry being drawn"
                 : "NOTHING IS MARKED: the statement ran and the renderer's "
                   + "geometry has no selected atoms, so the outline has "
                   + "nothing to draw. The scene rebuild replaces the "

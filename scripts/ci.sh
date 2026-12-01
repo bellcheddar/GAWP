@@ -1088,16 +1088,28 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # window and hangs; `--open 1ubq --interactiontest` works. And the app must
   # be ad-hoc signed to launch at all, which is why `appstore.sh` now reads
   # the signature back rather than reporting what it meant to do.
-  echo "── interaction ──"
-  it_log=/tmp/gawp-ci-interaction.log
+  # **TWICE, ON TWO STRUCTURES, since 2026-12-01.** This stage opened
+  # ubiquitin and nothing else: one chain called A, no ligand, no site
+  # markers over the figure. 1.53 shipped with the suite at 17/17 on 1ubq
+  # and 15/17 on 1atp, and the two failures were both the HARNESS assuming
+  # ubiquitin — a `select … of chain A` on a structure whose chains are E
+  # and I, and a click aimed at a pixel that had an atom under it and the
+  # DFG motif's marker over it. Neither was a defect in the app, and that
+  # is the point: a suite that can only be read on one structure cannot
+  # tell a regression from its own assumptions on any other, and Marc
+  # works on kinases. 1atp has two chains, a ligand, two metals, waters
+  # and markers over the middle of the figure.
+  for it_structure in 1ubq 1atp; do
+  echo "── interaction · $it_structure ──"
+  it_log=/tmp/gawp-ci-interaction-$it_structure.log
   set +e
   timeout 180 ./build/GAWP.app/Contents/MacOS/GAWP \
-       -ApplePersistenceIgnoreState YES --open 1ubq --interactiontest \
+       -ApplePersistenceIgnoreState YES --open $it_structure --interactiontest \
        > "$it_log" 2>&1
   it_status=$?
   set -e
   if [ "$it_status" -eq 0 ]; then
-    grep -E '^(ok|FAIL) ' "$it_log" | sed 's/^/mouse     /'
+    grep -E '^(ok|FAIL) ' "$it_log" | sed "s/^/mouse     $it_structure · /"
   elif [ "$it_status" -eq 2 ]; then
     # **COULD NOT MEASURE IS NOT A DEFECT, AND MUST NOT BE SILENT EITHER.**
     #
@@ -1118,13 +1130,14 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     # on a locked screen, so their lines are shown here too — otherwise a
     # real failure would be printed by the harness and dropped by the gate.
     grep -E '^(COULD NOT MEASURE|          active|interaction|ok  |FAIL )' \
-      "$it_log" | sed 's/^/mouse     /'
-    echo "mouse     NOT VERIFIED THIS RUN — re-run with GAWP able to come to the front" >&2
+      "$it_log" | sed "s/^/mouse     $it_structure · /"
+    echo "mouse     $it_structure · NOT VERIFIED THIS RUN — re-run with GAWP able to come to the front" >&2
   else
-    echo "the interaction harness failed. Its output:" >&2
+    echo "the interaction harness failed on $it_structure. Its output:" >&2
     grep -vE 'ApplePersistenceIgnoreState' "$it_log" >&2
     exit 1
   fi
+  done
 
   # **A REAL ROTATION, HELD FOR SECONDS, WITH THE FRAMES COUNTED.**
   #
