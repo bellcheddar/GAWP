@@ -3216,6 +3216,21 @@ struct ShellView: View {
                 }
             }
         }
+        // `--say <statement>` submits one statement three seconds after
+        // launch, through the path the command bar and every menu item
+        // use. A script handed to `--open` is applied while the scene is
+        // first built; this is the only way for `shots.sh` to photograph
+        // something that happens AFTER the figure is on screen, and the
+        // selection outline is such a thing: it was verified on a traced
+        // frame on 2026-12-01 with this, having been unobservable in every
+        // launch-script screenshot before.
+        if let i = CommandLine.arguments.firstIndex(of: "--say"),
+           i + 1 < CommandLine.arguments.count {
+            let line = CommandLine.arguments[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+                FileRequests.shared.statementRequested = line
+            }
+        }
         // `--find <query>` runs a ⌥⌘F search and prints what it matched
         // and what Return would submit, so the resolver can be exercised
         // against a real structure's real ribbon rather than a fixture.
@@ -11614,6 +11629,17 @@ struct CanvasWorkspace: View {
                     // SwiftUI does not observe, so a figure recoloured by
                     // a statement left the row showing the colours it had.
                     onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
+                    // **AND THE SELECTION, which the rebuild has just
+                    // dropped.** `engine.apply` replaces the geometry, and
+                    // the selection's bits live in the geometry. Only the
+                    // script's own `onChange` re-applied them, so a figure
+                    // that ARRIVES with a `select` line in it — a saved
+                    // script opened, a recovered session — had a selection
+                    // in its script and no outline on screen. Found on
+                    // 2026-12-01: the same script photographed with and
+                    // without its `select` line differed by a ribbon tint
+                    // and not one pink pixel.
+                    applySelection()
                     // **AND THE CAMERA'S BASELINE, NOW THAT THERE IS ONE.**
                     //
                     // `applyCamera` restores `engine.home` and records
@@ -11664,6 +11690,17 @@ struct CanvasWorkspace: View {
                     // SwiftUI does not observe, so a figure recoloured by
                     // a statement left the row showing the colours it had.
                     onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
+                    // **AND THE SELECTION, which the rebuild has just
+                    // dropped.** `engine.apply` replaces the geometry, and
+                    // the selection's bits live in the geometry. Only the
+                    // script's own `onChange` re-applied them, so a figure
+                    // that ARRIVES with a `select` line in it — a saved
+                    // script opened, a recovered session — had a selection
+                    // in its script and no outline on screen. Found on
+                    // 2026-12-01: the same script photographed with and
+                    // without its `select` line differed by a ribbon tint
+                    // and not one pink pixel.
+                    applySelection()
                     engine.accumulation?.reset()
                 }
             }
@@ -11756,6 +11793,17 @@ struct CanvasWorkspace: View {
                     // SwiftUI does not observe, so a figure recoloured by
                     // a statement left the row showing the colours it had.
                     onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
+                    // **AND THE SELECTION, which the rebuild has just
+                    // dropped.** `engine.apply` replaces the geometry, and
+                    // the selection's bits live in the geometry. Only the
+                    // script's own `onChange` re-applied them, so a figure
+                    // that ARRIVES with a `select` line in it — a saved
+                    // script opened, a recovered session — had a selection
+                    // in its script and no outline on screen. Found on
+                    // 2026-12-01: the same script photographed with and
+                    // without its `select` line differed by a ribbon tint
+                    // and not one pink pixel.
+                    applySelection()
                     // See the note at the other `show` call site.
                     applyCamera()
                 }
