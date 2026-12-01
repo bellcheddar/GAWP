@@ -92,3 +92,77 @@ struct TracedLightingTests {
                 "the sphere is \(dark) of 255 on a black ground and \(light) on a white one; the ground is lighting the figure")
     }
 }
+
+/// **A BURIED POINT IS DARKER THAN AN EXPOSED ONE.**
+///
+/// Marc, on 1.53: *"looks like the old rastered version, flat and no
+/// depth"*. The camera-fixed rig that shipped in it had been judged by mean
+/// brightness, which had gone from 23 to 118 and was reported as the fix.
+/// Brightness is not what a traced figure is for. The first rig summed to
+/// 1.7 on an open face and clipped, and gave a cavity the same unshadowed
+/// fill and the same ambient floor as a face, so on 1ATP the spread of luma
+/// relative to its mean had fallen from 0.55 to 0.70 in 1.52 to 0.25 on a
+/// surface.
+///
+/// This asks the question directly, on geometry where the answer is not in
+/// doubt: one sphere seen face on, alone, and the same sphere at the bottom
+/// of a well of sixteen others that stand between it and the sky and the key
+/// without standing between it and the eye.
+@Suite("a traced cavity is darker than a traced face")
+struct TracedDepthTests {
+
+    static let side = 96
+
+    static func centreBrightness(cupped: Bool) throws -> Double {
+        let device = try #require(MTLCreateSystemDefaultDevice(), "no Metal device: this asserted NOTHING")
+        try #require(device.supportsRaytracing, "no ray tracing: this asserted NOTHING")
+        var spheres: [SIMD4<Float>] = [SIMD4(0, 0, 0, 1.6)]
+        if cupped {
+            // Two rings of eight, standing towards the eye: a well about
+            // 2.4 Å across and 5 Å deep with the sphere at the bottom.
+            for z in [Float(2.6), 5.0] {
+                for k in 0..<8 {
+                    let a = Float(k) * .pi / 4
+                    spheres.append(SIMD4(3.4 * cos(a), 3.4 * sin(a), z, 2.2))
+                }
+            }
+        }
+        let tracer = try RayTracedTierC(device: device)
+        try tracer.build(positionRadius: spheres,
+                         colourIndices: [UInt8](repeating: 1,
+                                                count: spheres.count))
+        let renderer = try ImpostorRenderer(device: device)
+        var camera = Camera(isOrthographic: false)
+        // Framed on the middle sphere in both, so the same pixels are it.
+        camera.frame(centre: .zero, radius: 5)
+        let f = try renderer.renderTraced(
+            tracer, camera: camera, width: side, height: side,
+            samples: 128, bounces: 2, background: SIMD3(0, 0, 0))
+        // The few pixels at the very middle: the top of the middle sphere.
+        var sum = 0.0, n = 0.0
+        for y in (side / 2 - 2)..<(side / 2 + 2) {
+            for x in (side / 2 - 2)..<(side / 2 + 2) {
+                let i = (y * side + x) * 4
+                sum += Double(f.colour[i]) + Double(f.colour[i + 1])
+                    + Double(f.colour[i + 2])
+                n += 3
+            }
+        }
+        return sum / n
+    }
+
+    @Test("the bottom of a cup is under a third as bright as the same sphere in the open")
+    func cupIsDark() throws {
+        let open = try Self.centreBrightness(cupped: false)
+        let cup = try Self.centreBrightness(cupped: true)
+        print(String(format: "depth     a sphere in the open %.0f of 255, at the bottom of a cup %.0f", open, cup))
+        #expect(open > 120,
+                "a sphere in the open is \(open) of 255 at its middle, which is too dark to call lit")
+        #expect(open < 250,
+                "a sphere in the open is \(open) of 255 at its middle: the rig is clipping, and a clipped face has no shading left in it")
+        #expect(cup < open * 0.3,
+                "the bottom of a cup is \(cup) of 255 and the same sphere in the open \(open); occlusion is not darkening it enough to read as depth")
+        #expect(cup > 8,
+                "the bottom of a cup is \(cup) of 255: black, where it should be dark")
+    }
+}

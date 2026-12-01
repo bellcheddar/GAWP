@@ -16749,3 +16749,36 @@ false`, `Sampler.white`).
 screenshots are of settled figures; what a turning figure looks like with
 the reuse was measured as error against a reference and not watched. A 120 Hz
 display. A real hand rather than posted events.
+
+
+## Depth, which the lighting table above did not measure (2026-12-01)
+
+The lighting table two sections up reports mean luma, 23 to 118, and that is
+all it reports. It was offered as the fix for "the scene is too dark" and it
+is a measure of brightness. Marc on 1.53: "looks like the old rastered
+version, flat and no depth". He was right and the table could not have said
+so.
+
+Luma of the salmon chain's pixels in real screenshots of 1ATP on the dark
+ground. Depth is the spread relative to the mean; the 95th percentile says
+whether the highlights are clipping (that colour's own luma is about 153).
+
+| figure | build | mean | sd | sd / mean | p5 | p95 |
+|---|---|---|---|---|---|---|
+| cartoon, 0° | 1.52 | 23 | 12.6 | 0.55 | 16 | 52 |
+| cartoon, 90° | 1.52 | 50 | 34.8 | 0.70 | 16 | 117 |
+| cartoon, 0° | 1.53 | 119 | 40.4 | 0.34 | 50 | 174 |
+| cartoon, 180° | 1.53 | 116 | 40.4 | 0.35 | 40 | 168 |
+| cartoon, 0° | now | 89 | 38.0 | 0.43 | 40 | 155 |
+| cartoon, 180° | now | 89 | 36.6 | 0.41 | 40 | 155 |
+| surface | 1.53 | 139 | 34.6 | 0.25 | 69 | 176 |
+| surface | now | 102 | 40.8 | 0.40 | 43 | 157 |
+| cartoon, rastered | 1.53 | 156 | 32.3 | 0.21 | 97 | 200 |
+
+1.52 did not trace a surface, so it has no surface row. The 1.52 and 1.53
+cartoon rows were framed about the window's centre and the "now" rows about
+the visible canvas, so they are not the same pixels; the statistic is over
+the chain wherever it is.
+
+**Not measured:** a light theme; any colouring other than by chain; a
+structure other than 1ATP. The exposure was chosen by eye from three values.

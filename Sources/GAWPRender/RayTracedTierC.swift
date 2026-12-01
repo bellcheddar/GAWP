@@ -30,18 +30,18 @@ public final class RayTracedTierC {
         var eye: SIMD4<Float>
         var params: SIMD4<Float>   // atomCount, sampleIndex, bounces, aoRays
         var light: SIMD4<Float>    // key: xyz WORLD direction, w softness
-        var fill: SIMD4<Float>     // fill: xyz WORLD direction
-        var rig: SIMD4<Float>      // key, fill, rim, ambient intensities
+        var fill: SIMD4<Float>     // xyz unused, w the sampler
+        var rig: SIMD4<Float>      // key share, unused, rim, floor
         var ground: SIMD4<Float>   // background rgb, w exposure
         var sky: SIMD4<Float>      // what a bounce that escapes collects
     }
 
-    /// **THE RIG IS THE RASTERISER'S, AND IT IS FIXED TO THE CAMERA.**
+    /// **THE RIG IS FIXED TO THE CAMERA, as the rasteriser's is.**
     ///
-    /// These are the VIEW-space directions `RibbonMesh` and the impostor
-    /// shader light with: the key over the viewer's right shoulder, the fill
-    /// from the lower left. `trace` carries them into world space through
-    /// the camera's orientation on every call.
+    /// The key is a VIEW-space direction, over the viewer's right shoulder
+    /// like the one `RibbonMesh` and the impostor shader light with, and
+    /// `trace` carries it into world space through the camera's orientation
+    /// on every call.
     ///
     /// Until 2026-12-01 `trace` took `light: SIMD3(0.4, 0.8, 0.45)` and used
     /// it as a WORLD direction. The raster path lights in view space, so the
@@ -73,10 +73,28 @@ public final class RayTracedTierC {
     /// `throughput *= albedo * 0.55` is this number.
     static let bounceAlbedo: Float = 0.55
 
+    ///
+    /// **THE KEY RAKES.** It stood at the rasteriser's (0.3, 0.5, 1.0), 30°
+    /// off the line of sight, and a light that close to the eye hides its
+    /// own shadows behind the things that cast them. A rasteriser has no
+    /// shadows to hide, so the direction costs it nothing; a tracer gave
+    /// away the one thing it is for. This is the same side — over the
+    /// viewer's right shoulder — at 53°. The two tiers therefore differ in
+    /// how steeply the key falls, and agree about where it comes from and
+    /// that it turns with the camera.
     public static let keyDirection =
-        simd_normalize(SIMD3<Float>(0.3, 0.5, 1.0))
-    public static let fillDirection =
-        simd_normalize(SIMD3<Float>(-0.6, -0.2, 0.8))
+        simd_normalize(SIMD3<Float>(0.5, 0.7, 0.65))
+
+    /// How bright an open surface facing the key is, as a multiple of the
+    /// rig's budget of one. Chosen by looking at 1ATP as a cartoon and as a
+    /// surface at 1.0, 1.35 and 1.6: at 1.0 the figure is muddy (mean luma
+    /// 69 to 74 of a possible 153 for that chain's colour), at 1.6 the
+    /// faces start to bleach, and 1.45 puts the 95th percentile at the
+    /// colour's own brightness.
+    static let exposure: Float = 1.45
+
+    /// The part of the sky's share that reaches every hit regardless.
+    static let floorShare: Float = 0.12
 
     /// A view-space direction, in the world the geometry is in.
     public static func worldDirection(_ viewSpace: SIMD3<Float>,
@@ -505,21 +523,47 @@ public final class RayTracedTierC {
         let vp = camera.viewProjection(aspect: aspect)
         let e = camera.eye
         let key = Self.worldDirection(Self.keyDirection, camera: camera)
-        let fill = Self.worldDirection(Self.fillDirection, camera: camera)
         let i = lighting.intensities
         // **THE SKY IS NOT THE BACKGROUND.** A bounce that left the molecule
         // used to collect `background`, so the ambient light WAS the theme:
-        // white on a light ground and nothing at all on the dark one, where
-        // every surface the key did not reach sat at 12%. Marc: *"overall
-        // the scene is too dark"*. The ground is what the eye sees behind
-        // the figure; what lights the figure is the rig, and the rig's
-        // ambient term is what an escaping bounce now brings back.
+        // white on a light ground and nothing at all on the dark one. The
+        // ground is what the eye sees behind the figure; what lights the
+        // figure is the rig.
         //
-        // Divided by the bounce's own 0.55 so that an OPEN surface receives
-        // exactly `ambient` from the sky, which with the 0.3 floor below
-        // puts it a little above the rasteriser's ambient, and a crevice
-        // falls below it. That difference is the occlusion a tracer is for.
-        let skyLevel = lighting.ambient / Self.bounceAlbedo
+        // **AND THE RIG IS SPENT ON DEPTH, since 2026-12-01 (the second
+        // time).** The first camera-fixed rig copied the rasteriser's sum,
+        // `amb + key·dKey + fill·dFill`, with a 30% ambient floor at every
+        // hit and an unshadowed fill. Three things followed, and together
+        // they are what Marc called *"the old rastered version, flat and no
+        // depth"*:
+        //
+        //   * it summed to 1.7 on an open face, so the highlights clipped
+        //     and every value past 1.0 became the same colour;
+        //   * the fill reached a cavity exactly as it reached a face, and
+        //     so did the floor, so occlusion had only the ambient's
+        //     remaining 70% to darken;
+        //   * the key sat 30° off the line of sight, so the shadows it cast
+        //     fell behind the things that cast them.
+        //
+        // I reported that rig as fixed on the strength of MEAN luma, 23 to
+        // 118, which measures brightness. The complaint was depth. The
+        // spread relative to the mean is what sees it, and on 1ATP it had
+        // FALLEN: 0.55 to 0.70 in 1.52, 0.34 as a cartoon and 0.25 as a
+        // surface after.
+        //
+        // So the preset's three intensities are now shares of ONE budget.
+        // The key keeps its share and is shadowed. The fill and the ambient
+        // are pooled into the sky, which only a bounce that ESCAPES collects
+        // — that is the occlusion, and it is why a pocket is dark. A small
+        // floor is left so a deep pocket is dark rather than black.
+        // `exposure` then places an open, key-facing surface at about its
+        // own colour instead of well past it.
+        let total = max(i.key + i.fill + lighting.ambient, 1e-3)
+            / Self.exposure
+        let shareKey = i.key / total
+        let shareSky = (i.fill + lighting.ambient) / total
+        let floorLevel = Self.floorShare * shareSky
+        let skyLevel = (1 - Self.floorShare) * shareSky / Self.bounceAlbedo
         var u = Uniforms(
             inverseViewProjection: vp.inverse,
             eye: SIMD4(e.x, e.y, e.z, 1),
@@ -527,9 +571,8 @@ public final class RayTracedTierC {
                           Float((seed ?? sampleIndex) & 0xFFFF),
                           Float(bounces), Float(aoRays)),
             light: SIMD4(key.x, key.y, key.z, 0.12),
-            fill: SIMD4(fill.x, fill.y, fill.z,
-                        sampler == .stratified ? 1 : 0),
-            rig: SIMD4(i.key, i.fill, i.rim, lighting.ambient),
+            fill: SIMD4(0, 0, 0, sampler == .stratified ? 1 : 0),
+            rig: SIMD4(shareKey, 0, i.rim, floorLevel),
             ground: SIMD4(background.x, background.y, background.z, 1),
             sky: SIMD4(skyLevel, skyLevel, skyLevel, 1))
 
@@ -601,8 +644,8 @@ public final class RayTracedTierC {
         float4 eye;
         float4 params;   // atomCount, sampleIndex, bounces, aoRays
         float4 light;    // key: xyz WORLD direction, w softness
-        float4 fill;     // fill: xyz WORLD direction, w the sampler
-        float4 rig;      // key, fill, rim, ambient intensities
+        float4 fill;     // xyz unused, w the sampler
+        float4 rig;      // key share, unused, rim, floor
         float4 ground;   // background rgb, w exposure
         float4 sky;      // what a bounce that escapes collects
     };
@@ -823,6 +866,7 @@ public final class RayTracedTierC {
             float3 p = origin + dir * hit.distance;
             float3 n;
             uint idx;
+            bool selected = false;
             if (hit.type == intersection_type::triangle
                 && ribGeometry >= 0
                 && int(hit.instance_id) == ribGeometry) {
@@ -864,6 +908,13 @@ public final class RayTracedTierC {
                 // entry. Colour is constant along a ribbon segment, so the
                 // first vertex of the triangle is the right one.
                 idx = uint(ribVerts[i0 * 2u].w);
+                // The selection flag is the LOW BIT of the normal's fourth
+                // float; the rest of it is the residue's pick id, packed as
+                // `id * 2 + selected`. Reading the float whole lit every
+                // residue with a non-zero id, which is all of them: the
+                // first build of this drew the entire cartoon selected.
+                selected = depth == 0
+                    && fmod(ribVerts[i0 * 2u + 1u].w, 2.0) > 0.5;
             } else if (bondGeometry >= 0
                        && int(hit.instance_id) == bondGeometry) {
                 // A BOND. The normal points away from the axis, and each
@@ -887,6 +938,23 @@ public final class RayTracedTierC {
                 idx = uint(colours[hit.primitive_id]);
             }
             float3 albedo = palette[idx].rgb;
+            // **A SELECTED CARTOON RESIDUE, AS THE RASTERISER MARKS ONE.**
+            // `RibbonMesh`'s fragment stage lifts a selected residue away
+            // from its own luminance and adds an unlit cyan glow where the
+            // ribbon turns from the eye. The tracer read the flag for
+            // nothing, so a traced selection was the outline alone. The
+            // same three numbers: 10% lift, 25% more at the rim, and the
+            // glow at 1.35. Chrome, and absent from an export for the same
+            // reason it is there: the exporter builds its mesh unselected.
+            if (selected) {
+                float facing = abs(dot(n, dir));
+                float rim = pow(1.0 - facing, 2.0);
+                float luma = dot(albedo, float3(0.2126, 0.7152, 0.0722));
+                float3 toward = luma > 0.5 ? float3(0.0) : float3(1.0);
+                albedo = mix(albedo, toward, 0.10 + rim * 0.25);
+                radiance += float3(0.25, 0.85, 1.0)
+                    * pow(1.0 - facing, 1.5) * 1.35;
+            }
 
             // Written from the FIRST hit only. Later bounces are where the
             // randomness lives, so a guide taken from them would carry the
@@ -916,16 +984,12 @@ public final class RayTracedTierC {
             float lit = shadow.type == intersection_type::none
                 ? max(dot(n, L), 0.0) : 0.0;
 
-            // THE RASTERISER'S RIG: `amb + key·dKey + fill·dFill`, the
-            // expression `RibbonMesh` shades with. The key is shadowed, the
-            // fill is not (a fill exists to open the shadows the key
-            // makes), and most of the ambient arrives through the bounce
-            // below so that it is occluded where the molecule occludes it.
-            // 0.3 of it stays as a floor: a deep pocket should be dark, not
-            // black, or nothing in it can be read.
-            float fillLit = max(dot(n, normalize(u.fill.xyz)), 0.0);
-            float3 directLight = albedo
-                * (0.3 * u.rig.w + u.rig.x * lit + u.rig.y * fillLit);
+            // A SHADOWED KEY AND A SMALL FLOOR, and nothing else at the
+            // hit. The fill and the ambient arrive through the bounce
+            // below, so that they are occluded where the molecule occludes
+            // them: that is what makes a pocket darker than a face. See
+            // `trace` for the rig this replaced and why it read as flat.
+            float3 directLight = albedo * (u.rig.w + u.rig.x * lit);
             if (depth == 0 && writeDirect) {
                 gDirect.write(float4(directLight, 1.0), tid);
             }
