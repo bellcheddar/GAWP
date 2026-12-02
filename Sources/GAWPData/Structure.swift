@@ -324,6 +324,15 @@ public struct Structure: Sendable {
     /// `P 21 21 21`. Not parsed into operators — see `cell`.
     public var spaceGroupName: String?
 
+    /// **WHAT THE ENTRY SAYS ABOUT ITSELF** — depositors, deposition date,
+    /// resolution, keywords and the primary citation. See `PDBHeader`.
+    ///
+    /// Nil when the file is not an mmCIF or BinaryCIF, which is the honest
+    /// answer for a PDB-format file: its header is a different set of
+    /// records and nothing reads them yet. A panel showing an empty table
+    /// and a panel showing one that was never read are different facts.
+    public var header: PDBHeader?
+
     /// The `_struct_site` records the entry carries, if any.
     ///
     /// A `var` with an empty default for the same reason `method` and `cell`

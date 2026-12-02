@@ -2136,8 +2136,32 @@ extension InteractionTest {
     /// margin's proportional face at `.body` in both fields, which a source
     /// sweep can see and a person can read; the shapes are what moves when
     /// somebody changes a frame.
+    ///
+    /// **IT READ ONE MOMENT, AND UNDER LOAD THAT MOMENT WAS MID-LAYOUT.**
+    ///
+    /// On 2026-12-02 this failed inside `ci.sh` at 28 and 30, and passed
+    /// three times in a row run on its own against the same binary — which
+    /// is the signature `pointingNamesWhatIsUnderIt` already carries: a
+    /// threshold, not a defect. Two points is one frame of SwiftUI settling
+    /// a well's height, and the gate runs this stage immediately after a
+    /// release build with the machine busy.
+    ///
+    /// Every other check here that reads live geometry settles first; this
+    /// one read two statics the instant it was called. It now waits for
+    /// the two to AGREE, for up to a second and a half, and asserts on what
+    /// it finds afterwards — so a layout that is genuinely lopsided still
+    /// fails, and says how long it waited before saying so.
     static func theTwoEntryBoxesAreDistinct(window: NSWindow) async -> Result {
         let name = "the two entry boxes are two boxes"
+        // Nil until they agree, which is what `waitFor` polls on. The
+        // reading taken afterwards is the one asserted, so this cannot
+        // pass by having waited: if they never agree, the last read is
+        // still the lopsided one and the check fails on it.
+        let settled = await waitFor(0.1, 1.5) { () -> Bool? in
+            let f = findField, c = commandField
+            guard f != .zero, c != .zero else { return nil }
+            return abs(f.height - c.height) <= 1 ? true : nil
+        } ?? false
         let find = findField, command = commandField
         guard find != .zero, command != .zero else {
             return Result(
@@ -2152,8 +2176,9 @@ extension InteractionTest {
                 find.minX, find.maxX, command.minX, command.maxX))
         }
         if abs(find.height - command.height) > 1 {
-            faults.append(String(format: "different heights, %.0f and %.0f",
-                                 find.height, command.height))
+            faults.append(String(
+                format: "different heights, %.0f and %.0f, still unequal "
+                    + "after 1.5 s of settling", find.height, command.height))
         }
         let capsule = commandCapsule
         if capsule != .zero,
@@ -2164,8 +2189,9 @@ extension InteractionTest {
             name: name, passed: faults.isEmpty,
             note: faults.isEmpty
                 ? String(format: "find %.0f×%.0f at x %.0f, command %.0f×%.0f "
-                         + "at x %.0f", find.width, find.height, find.minX,
-                         command.width, command.height, command.minX)
+                         + "at x %.0f%@", find.width, find.height, find.minX,
+                         command.width, command.height, command.minX,
+                         settled ? "" : " (they never agreed; the readings above are the last taken)")
                 : faults.joined(separator: "; "))
     }
 }

@@ -101,6 +101,20 @@ public extension ContextBar {
     static func provenance(_ s: Structure,
                            simulating lens: String? = nil) -> String {
         var parts = [s.method.displayLabel]
+        // **THE RESOLUTION, WHICH THIS LINE HAS NEVER CARRIED.**
+        //
+        // Provenance is what this sentence is for, and the one number a
+        // structural biologist checks first was not in it: nothing in GAWP
+        // read `_refine.ls_d_res_high` until `PDBHeader` landed on
+        // 2026-12-02. The line said `X-ray · 2 chains · 370 residues` of a
+        // 2.2 Å structure and of a 3.8 Å one alike.
+        //
+        // Beside the method, because it qualifies the method and nothing
+        // else: an NMR ensemble and a predicted model state none, and the
+        // part is simply absent rather than filled with a placeholder.
+        if let d = s.header?.resolution, d > 0 {
+            parts.append(String(format: "%.2f Å", d))
+        }
         let chains = Set(s.chains.map(\.authAsymID)).count
         parts.append(chains == 1 ? "1 chain" : "\(chains) chains")
         let waters = s.residues.lazy

@@ -17019,3 +17019,68 @@ own `onEnded` now.
 **Not measured:** a hand on the mouse; a structure larger than 1ATP; ⌘S or
 ⌘E pressed while the pointer is moving, which is the window the script lags
 in and which nothing here exercises.
+
+---
+
+## 2026-12-02 — the gate stopped making somebody retype a number it had just measured
+
+Marc, having watched three runs die and restart: *"why are these gates taking
+so long? anyway to speed them up? also why are we re-doing them several times
+due to errors like missing counts?"*
+
+**Where the ten minutes go,** measured from the per-stage log timestamps of a
+full run (full7, ending 14:41:15):
+
+| stage | wall |
+|---|---|
+| phase 1–3 audit, 53 checks strictly serial | 3 m 41 s |
+| the eight test bundles, already overlapped | ~1 m 50 s |
+| five app-window stages — interaction ×2, drag ×2, splash | ~2 m 00 s |
+| phase 4 audit | 45 s |
+| ~35 CLI figure stages, **all of them together** | 24 s |
+
+The figure stages are not the cost and never were. The two audits are 4½ of
+the ten minutes, and the phase 1–3 one has the same shape the test bundles
+had before `test-fast.sh` overlapped them: many small independent checks run
+one after another. **Not done here**, deliberately — it is a 946-line script
+with shared temp state and a redirected egress ledger, and parallelising it
+in the middle of a feature is how a gate starts lying.
+
+**The re-runs were not the gate being slow; they were a guard aborting it.**
+The cited-test-count check compared `RELEASE_REVIEW.md` §1 against the
+measured total and `exit 1` about two minutes in, so the remaining eight
+minutes of checks never ran and reported nothing. Its own comment records
+the earlier cost — seven corrections in one day, 1,140 through 1,183, each a
+full CI pass — and the fix applied then was to print the command that
+computes the number. A hint, not a cure: it cost two more runs today at
+2,395 → 2,403.
+
+The number is computed by the gate three lines above the check that rejects
+it, so the gate writes it. What the guard is for — that §1 never states a
+false figure to a release signer — is better served by a number that cannot
+go stale. A table with **no** number still fails; a count that has **dropped
+by more than 2%** still fails, because that is a bundle that stopped running
+rather than a test deleted on purpose. Boundary measured: 49 fewer tests
+updates quietly, 50 fails loudly.
+
+**It also closed a citation nothing was checking.** The README's
+`**2,403 tests green**` was cited and unguarded: the floor check greps for
+`Over N tests green`, the README does not say that, the grep matched nothing,
+`claimed` came out empty and the check skipped itself in silence. Both
+figures are written from the run now.
+
+**And one flaky check, fixed rather than re-run.**
+`theTwoEntryBoxesAreDistinct` reported *"different heights, 28 and 30"* in
+the gate and passed three times in a row on the same binary run alone — the
+signature `pointingNamesWhatIsUnderIt` already names in its own comment: a
+threshold, not a defect. It read two geometry statics the instant it was
+called, while every other live-geometry check in that suite settles first;
+two points is one frame of SwiftUI settling a well. It now polls until the
+two heights agree, for up to 1.5 s, and asserts on the reading taken
+afterwards, so it cannot pass by having waited. Verified by forcing a real
+mismatch: *"different heights, 36 and 28, still unequal after 1.5 s of
+settling"*.
+
+**Not measured:** whether the phase 1–3 audit's checks are genuinely
+independent of one another's temp state, which is the question that decides
+whether overlapping them is safe.

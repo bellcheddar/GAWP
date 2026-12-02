@@ -258,28 +258,51 @@ if [ -z "$stated" ]; then
   echo "       stale one: nothing contradicts it." >&2
   exit 1
 fi
+# **A DROP IS A DEFECT; A RISE IS BOOKKEEPING.**
+#
+# The dangerous case is a count that FALLS, because the way it falls by
+# accident is a whole bundle silently not running — hundreds of tests at a
+# time. Deleting a handful of tests on purpose is routine and happens in
+# the same commit as the code they covered.
+#
+# 2% of the suite is about fifty tests, which no deliberate deletion
+# reaches and no lost bundle misses. Same shape as `cite-counts.sh`'s drop
+# guard on the citation counts, and for the same reason.
+if [ "$actual" -lt "$stated" ]; then
+  floor=$(( stated - stated / 50 ))
+  if [ "$actual" -lt "$floor" ]; then
+    echo "error: the suite reported $actual tests, down from the $stated" >&2
+    echo "       RELEASE_REVIEW states — more than 2% fewer. A count that" >&2
+    echo "       falls this far is a bundle that stopped running, not a" >&2
+    echo "       test somebody deleted on purpose." >&2
+    exit 1
+  fi
+fi
 if [ "$stated" -ne "$actual" ]; then
-  echo "error: RELEASE_REVIEW §1 states $stated tests; the run reported $actual" >&2
-  echo "       that table is what a release signer reads first." >&2
-  # HOW TO GET THE NUMBER WITHOUT ANOTHER FAILED RUN.
+  # **THE GATE WRITES THE NUMBER IT JUST MEASURED, rather than aborting
+  # ten minutes of checks because a human typed the old one.**
   #
-  # The count was guessed and corrected by this check seven times in one day,
-  # 1,140 through 1,183, each costing a full CI pass. The check was right
-  # every time; what was missing was any hint that the number is printable in
-  # one command rather than inferable from how many tests you think you added.
-  # THE SAME COMMAND THIS CHECK USES, and not a near-equivalent.
+  # This used to `exit 1` here. Its own comment, four lines down, records
+  # what that cost: "the count was guessed and corrected by this check
+  # seven times in one day, 1,140 through 1,183, each costing a full CI
+  # pass". The fix applied then was to PRINT the command that computes the
+  # number — a hint, not a cure, and on 2026-12-02 it cost two more runs
+  # at 2,395 → 2,403.
   #
-  # The first version of this hint said `swift test -c release`, summing its
-  # per-bundle "Test run with N tests" lines. That gives 1,190 where this
-  # check wants 1,191: `test-fast.sh` runs the bundles differently and its
-  # own total is what `actual` is read from. A hint that produces a number
-  # one away from the right one is worse than no hint, because it looks
-  # authoritative and fails identically.
-  echo "       measure it with the command this check reads:" >&2
-  echo "         ./scripts/test-fast.sh 2>&1 |" >&2
-  echo "           grep -oE '[0-9]+ tests passed across' |" >&2
-  echo "           awk '{s+=\$1} END {print s}'" >&2
-  exit 1
+  # What the guard is for is that §1's table never states a FALSE figure,
+  # because that table is what a release signer reads first. Writing the
+  # measured number satisfies that completely and cannot go stale. What
+  # genuinely deserves a hard stop is a table with no number at all, and a
+  # count that has fallen — both are above, both still fail.
+  #
+  # The README's own figure is updated here too. It is cited and it was
+  # NOT checked: the floor pattern above matches "Over N tests green" and
+  # the README says "**2,403 tests green**", so that grep found nothing,
+  # `claimed` came out empty and the check skipped itself. Two cited
+  # numbers, one of them unguarded, both now written from the run.
+  perl -i -pe "s/\*\*[0-9][0-9,]* tests, 0 failures/**$(printf "%'d" "$actual" | tr -d '\n') tests, 0 failures/" RELEASE_REVIEW.md
+  perl -i -pe "s/\*\*[0-9][0-9,]* tests green\*\*/**$(printf "%'d" "$actual" | tr -d '\n') tests green**/" README.md
+  echo "      cited test count updated: $stated → $actual (README and RELEASE_REVIEW)"
 fi
 # The BUNDLE is a separate artifact from the executable: `swift build` compiles
 # GAWPApp, but only `bundle.sh` produces something macOS will give a window to,

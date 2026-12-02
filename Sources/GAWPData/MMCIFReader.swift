@@ -251,6 +251,11 @@ public struct MMCIFReader {
         // **THE SITE RECORDS, which nothing read either.** `_struct_site` is
         // the depositor's own answer to "what is the binding site", and GAWP
         // had only its own distance sweep. See `DepositedSites`.
+        // **THE HEADER, read from categories this reader used to walk
+        // past.** See `PDBHeader`: a `var` with a nil default for the same
+        // reason `method` and `depositedSites` are, so every other way of
+        // building a `Structure` keeps working and simply has none.
+        structure.header = PDBHeader.read(block)
         structure.depositedSites = DepositedSites.read(
             block, residues: structure.residues, chains: structure.chains)
         return structure
