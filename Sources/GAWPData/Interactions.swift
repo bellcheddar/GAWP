@@ -36,13 +36,67 @@ public enum Interactions {
         /// The residues involved, for the sentence a chip writes.
         public let residues: [String]
 
+        /// **THE INTERACTIONS THEMSELVES, not only how many.**
+        ///
+        /// Marc, 2026-12-02, specifying the panel's sixth tab: *"Full PLIP
+        /// table with interaction types, atoms, distances, etc.; this
+        /// should be clickable and interactive with the structure"*. The
+        /// geometry below has always found these; `profile` reduced each
+        /// one to a count and a residue list and threw the pairs away.
+        ///
+        /// `count` is `contacts.count` wherever these exist, so the number
+        /// at the top of the panel and the rows under it cannot disagree.
+        /// Empty for a kind that was not computed, which `count == nil`
+        /// already says.
+        public let contacts: [Contact]
+
         public init(name: String, count: Int?, criteria: String,
-                    note: String? = nil, residues: [String] = []) {
+                    note: String? = nil, residues: [String] = [],
+                    contacts: [Contact] = []) {
             self.name = name
             self.count = count
             self.criteria = criteria
             self.note = note
             self.residues = residues
+            self.contacts = contacts
+        }
+    }
+
+    /// **ONE INTERACTION, with the atoms that make it and how far apart.**
+    ///
+    /// Atom LISTS rather than a pair, because not every interaction is one:
+    /// a π-stack is two rings and its distance is between their centroids.
+    /// A hydrogen bond is one atom each side and the lists have one element.
+    /// The panel selects what a row names, so the list is what it needs.
+    public struct Contact: Sendable, Equatable, Identifiable {
+        /// Stable across a rebuild, because the panel's selection is keyed
+        /// on it: the kind and the atoms, in the order they were found.
+        public var id: String {
+            kind + "|" + subjectAtoms.map(String.init).joined(separator: ",")
+                + "|" + environmentAtoms.map(String.init).joined(separator: ",")
+        }
+        /// Matches the `Kind.name` this belongs to.
+        public let kind: String
+        /// Atom indices on the subject's side — normally the ligand.
+        public let subjectAtoms: [Int]
+        /// Atom indices on the environment's side — normally the protein.
+        public let environmentAtoms: [Int]
+        /// Ångströms. Atom to atom for a pair, centroid to centroid for
+        /// two rings — which `detail` says, so a reader is never left to
+        /// assume which number they are looking at.
+        public let distance: Float
+        /// What else the geometry settled: `parallel`, `T-shaped`, the
+        /// water a bridge goes through. Nil when there is nothing to add.
+        public let detail: String?
+
+        public init(kind: String, subjectAtoms: [Int],
+                    environmentAtoms: [Int], distance: Float,
+                    detail: String? = nil) {
+            self.kind = kind
+            self.subjectAtoms = subjectAtoms
+            self.environmentAtoms = environmentAtoms
+            self.distance = distance
+            self.detail = detail
         }
     }
 
@@ -96,30 +150,45 @@ public enum Interactions {
         // hydrogen where the file has one and the heavy-atom fallback where
         // it does not, and says which.
         let hb = Measure.hydrogenBonds(s, between: subject, and: environment)
-        kinds.append(Kind(name: "hydrogen bonds", count: hb.count,
+        let hbRows = hb.pairs.map {
+            Contact(kind: "hydrogen bonds", subjectAtoms: [$0.a],
+                    environmentAtoms: [$0.b], distance: $0.value,
+                    // Which test produced it: a real hydrogen or the
+                    // heavy-atom fallback. `Measure` has always known; the
+                    // table is the first surface that can show it per bond.
+                    detail: $0.usedHydrogen ? nil : "heavy-atom fallback")
+        }
+        kinds.append(Kind(name: "hydrogen bonds", count: hbRows.count,
                           criteria: hb.criteria,
-                          residues: residueLabels(s, hb.pairs.map(\.b))))
+                          residues: residueLabels(s, hb.pairs.map(\.b)),
+                          contacts: hbRows))
 
         // HYDROPHOBIC — carbon to carbon within 4 Å.
-        let phobic = contacts(s, subject: subject, environment: environment,
+        let phobic = contacts(s, kind: "hydrophobic",
+                              subject: subject, environment: environment,
                               within: hydrophobicMax,
                               subjectAtom: { s.atoms.elementZ[$0] == 6 },
-                              otherAtom: { s.atoms.elementZ[$0] == 6 })
+                              otherAtom: { s.atoms.elementZ[$0] == 6 },
+                              closestPerResiduePair: true)
         kinds.append(Kind(
             name: "hydrophobic", count: phobic.count,
-            criteria: "C···C ≤ \(hydrophobicMax) Å",
-            residues: residueLabels(s, phobic)))
+            criteria: "C···C ≤ \(hydrophobicMax) Å, closest per residue pair",
+            residues: residueLabels(s, phobic.flatMap(\.environmentAtoms)),
+            contacts: phobic))
 
         // SALT BRIDGES — a charged side-chain group against its opposite.
         let salt = charged(s, subject: subject, environment: environment)
         kinds.append(Kind(
             name: "salt bridges", count: salt.count,
-            criteria: "charged N/O ≤ \(saltBridgeMax) Å, side chains only",
-            residues: residueLabels(s, salt)))
+            criteria: "charged N/O ≤ \(saltBridgeMax) Å, side chains only, "
+                + "closest per residue pair",
+            residues: residueLabels(s, salt.flatMap(\.environmentAtoms)),
+            contacts: salt))
 
         // METAL COORDINATION — the metal may be on either side, because a
         // ligand can carry one and so can the protein.
-        let metal = contacts(s, subject: subject, environment: environment,
+        let metal = contacts(s, kind: "metal coordination",
+                             subject: subject, environment: environment,
                              within: metalMax,
                              subjectAtom: { isCoordinating(s, $0) },
                              otherAtom: { isCoordinating(s, $0) },
@@ -127,18 +196,21 @@ public enum Interactions {
         kinds.append(Kind(
             name: "metal coordination", count: metal.count,
             criteria: "metal···N/O/S ≤ \(metalMax) Å",
-            residues: residueLabels(s, metal)))
+            residues: residueLabels(s, metal.flatMap(\.environmentAtoms)),
+            contacts: metal))
 
         // HALOGEN BONDS — Cl, Br or I against an N or O acceptor.
         let halogen = contacts(
-            s, subject: subject, environment: environment,
+            s, kind: "halogen bonds",
+            subject: subject, environment: environment,
             within: halogenMax,
             subjectAtom: { halogens.contains(s.atoms.elementZ[$0]) },
             otherAtom: { s.atoms.elementZ[$0] == 7 || s.atoms.elementZ[$0] == 8 })
         kinds.append(Kind(
             name: "halogen bonds", count: halogen.count,
             criteria: "Cl/Br/I···N/O ≤ \(halogenMax) Å",
-            residues: residueLabels(s, halogen)))
+            residues: residueLabels(s, halogen.flatMap(\.environmentAtoms)),
+            contacts: halogen))
 
         // WATER BRIDGES — a water that hydrogen-bonds to BOTH sides. Exact,
         // because it is the same hydrogen-bond test run twice and then
@@ -185,6 +257,7 @@ public enum Interactions {
                             : "no planar ring in the environment")
         }
         var residues: [Int] = []
+        var rows: [Contact] = []
         var count = 0
         for ringA in a {
             for ringB in b {
@@ -199,6 +272,20 @@ public enum Interactions {
                 let angle = Rings.planeAngle(ringA, ringB)
                 guard angle <= 30 || angle >= 50 else { continue }
                 count += 1
+                // **THE WHOLE RING ON EACH SIDE, and the centroid gap.**
+                // A stack is two rings, not two atoms, so the row carries
+                // every atom of both — which is also what the panel has to
+                // select when the row is clicked. `detail` says which
+                // number the distance is, because centroid-to-centroid and
+                // atom-to-atom are not comparable and a table that mixed
+                // them without saying so would invite exactly that.
+                rows.append(Contact(
+                    kind: "π-stacking",
+                    subjectAtoms: ringA.atoms,
+                    environmentAtoms: ringB.atoms,
+                    distance: gap,
+                    detail: angle <= 30 ? "parallel, centroids"
+                                        : "T-shaped, centroids"))
                 for atom in ringA.atoms + ringB.atoms {
                     let r = Int(s.atoms.residueIndex[atom])
                     if !residues.contains(r) { residues.append(r) }
@@ -206,7 +293,8 @@ public enum Interactions {
             }
         }
         return Kind(name: "π-stacking", count: count, criteria: criteria,
-                    residues: residues.compactMap { ResiduePhrase.of($0, in: s) })
+                    residues: residues.compactMap { ResiduePhrase.of($0, in: s) },
+                    contacts: rows)
     }
 
     /// A cation within 6 Å of a ring's face. The offset test matters more
@@ -266,16 +354,32 @@ public enum Interactions {
             [(subjectRings, environmentCations),
              (environmentRings, subjectCations)]
         var residues: [Int] = []
+        var rows: [Contact] = []
         var count = 0
-        for (rings, these) in pairs {
+        // **WHICH SIDE IS WHICH, kept straight through the cross pairing.**
+        // The first pairing is the subject's ring against the
+        // environment's cation; the second is the other way round, and
+        // writing both as "subject, environment" would put a protein ring
+        // in the ligand column of the table.
+        for (which, (rings, these)) in pairs.enumerated() {
           for ring in rings {
             let ringAtoms = Set(ring.atoms)
             for a in these where !ringAtoms.contains(a) {
                 let p = SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
-                guard simd_length(p - ring.centroid) <= cationMax,
+                let gap = simd_length(p - ring.centroid)
+                guard gap <= cationMax,
                       Rings.offset(ring, to: p) <= cationOffsetMax
                 else { continue }
                 count += 1
+                let ringIsSubject = which == 0
+                rows.append(Contact(
+                    kind: "π-cation",
+                    subjectAtoms: ringIsSubject ? ring.atoms : [a],
+                    environmentAtoms: ringIsSubject ? [a] : ring.atoms,
+                    distance: gap,
+                    detail: ringIsSubject
+                        ? "ring on the subject, centroid to cation"
+                        : "cation on the subject, centroid to cation"))
                 for atom in ring.atoms + [a] {
                     let r = Int(s.atoms.residueIndex[atom])
                     if !residues.contains(r) { residues.append(r) }
@@ -284,7 +388,8 @@ public enum Interactions {
           }
         }
         return Kind(name: "π-cation", count: count, criteria: criteria,
-                    residues: residues.compactMap { ResiduePhrase.of($0, in: s) })
+                    residues: residues.compactMap { ResiduePhrase.of($0, in: s) },
+                    contacts: rows)
     }
 
     // MARK: the tests
@@ -299,18 +404,39 @@ public enum Interactions {
     /// Returns the ENVIRONMENT atom of each pair, because that is what names
     /// the residue a reader wants: "this ligand is against Leu173", not
     /// "atom 4412 of the ligand is involved".
+    /// **EVERY QUALIFYING PAIR, with how far apart it is.**
+    ///
+    /// This returned the distinct ENVIRONMENT atoms and nothing else: no
+    /// subject atom, no distance. So "hydrophobic 13" meant thirteen
+    /// protein-side atoms were touched, which is a different quantity from
+    /// the thirteen interactions a reader assumes, and the panel's sixth
+    /// tab — a table of types, atoms and distances — had nothing to put in
+    /// its rows. The geometry found all of it and dropped it on the floor.
+    ///
+    /// **`closestPerResiduePair` IS PLIP'S OWN COLLAPSING RULE, not a
+    /// convenience.** A leucine lying along a ligand makes a dozen carbon
+    /// contacts under 4 Å, and listing twelve rows for one residue buries
+    /// the other interactions. PLIP reports the shortest contact for each
+    /// residue pair; so does this, where the kind is about residues
+    /// touching rather than about specific atoms. A hydrogen bond, a salt
+    /// bridge, a metal and a halogen bond are atom-specific by nature and
+    /// keep every row.
     static func contacts(_ s: Structure,
+                         kind: String,
                          subject: Selection,
                          environment: Selection,
                          within radius: Float,
                          subjectAtom: (Int) -> Bool,
                          otherAtom: (Int) -> Bool,
-                         requireMetal: Bool = false) -> [Int] {
+                         requireMetal: Bool = false,
+                         closestPerResiduePair: Bool = false) -> [Contact] {
         let grid = NeighbourGrid(x: s.atoms.x, y: s.atoms.y, z: s.atoms.z,
                                  atoms: environment.atomIndices,
                                  cellSize: radius)
-        var found: [Int] = []
-        var seen = Set<Int>()
+        var found: [Contact] = []
+        /// The shortest row so far for a residue pair, by its index in
+        /// `found`. Only consulted when the rule above applies.
+        var best: [Int64: Int] = [:]
         for i in subject.atomIndices where subjectAtom(i) {
             for j in grid.neighbours(ofX: s.atoms.x[i], s.atoms.y[i],
                                      s.atoms.z[i], radius: radius)
@@ -325,14 +451,24 @@ public enum Interactions {
                 }
                 let d = distance(s, i, j)
                 guard d <= radius else { continue }
-                if seen.insert(j).inserted { found.append(j) }
+                let row = Contact(kind: kind, subjectAtoms: [i],
+                                  environmentAtoms: [j], distance: d)
+                guard closestPerResiduePair else { found.append(row); continue }
+                let key = Int64(s.atoms.residueIndex[i]) << 32
+                    | Int64(s.atoms.residueIndex[j])
+                if let at = best[key] {
+                    if d < found[at].distance { found[at] = row }
+                } else {
+                    best[key] = found.count
+                    found.append(row)
+                }
             }
         }
         return found
     }
 
     static func charged(_ s: Structure, subject: Selection,
-                        environment: Selection) -> [Int] {
+                        environment: Selection) -> [Contact] {
         func charge(_ i: Int) -> Int {
             let r = s.residue(ofAtom: i)
             let name = s.atomName(i)
@@ -365,16 +501,38 @@ public enum Interactions {
         let grid = NeighbourGrid(x: s.atoms.x, y: s.atoms.y, z: s.atoms.z,
                                  atoms: environment.atomIndices,
                                  cellSize: saltBridgeMax)
-        var found: [Int] = []
-        var seen = Set<Int>()
+        // **ONE BRIDGE PER PAIR OF CHARGED GROUPS, which is PLIP's own
+        // reading and not a tidy-up.**
+        //
+        // A guanidinium has three nitrogens and a phosphate four oxygens,
+        // so one arginine against one phosphate is up to twelve atom pairs
+        // inside 5.5 Å — and it is ONE salt bridge. Measured on 1ATP's ATP
+        // against its protein: the atom pairs come to 17 and the bridges
+        // to 3. Reporting 17
+        // would not be a stricter count, it would be a different quantity
+        // wearing the name of this one.
+        var found: [Contact] = []
+        var best: [Int64: Int] = [:]
         for i in subject.atomIndices {
             let qi = charge(i)
             guard qi != 0 else { continue }
             for j in grid.neighbours(ofX: s.atoms.x[i], s.atoms.y[i],
                                      s.atoms.z[i], radius: saltBridgeMax) {
                 guard charge(j) == -qi else { continue }
-                guard distance(s, i, j) <= saltBridgeMax else { continue }
-                if seen.insert(j).inserted { found.append(j) }
+                let d = distance(s, i, j)
+                guard d <= saltBridgeMax else { continue }
+                let row = Contact(
+                    kind: "salt bridges", subjectAtoms: [i],
+                    environmentAtoms: [j], distance: d,
+                    detail: qi > 0 ? "ligand cation" : "ligand anion")
+                let key = Int64(s.atoms.residueIndex[i]) << 32
+                    | Int64(s.atoms.residueIndex[j])
+                if let at = best[key] {
+                    if d < found[at].distance { found[at] = row }
+                } else {
+                    best[key] = found.count
+                    found.append(row)
+                }
             }
         }
         return found
@@ -400,9 +558,34 @@ public enum Interactions {
         }
         let both = waterResidues(toSubject)
             .intersection(waterResidues(toEnvironment))
+        // **ONE ROW PER BRIDGING WATER**, carrying the two bonds that make
+        // it a bridge. The distance reported is the LONGER of the two,
+        // because that is the one that limits the bridge — a reader
+        // comparing bridges wants the weak link, and quoting the short
+        // bond would flatter every one of them.
+        var rows: [Contact] = []
+        for water in both.sorted() {
+            let toLigand = toSubject.pairs.filter {
+                Int(s.atoms.residueIndex[$0.a]) == water
+            }
+            let toProtein = toEnvironment.pairs.filter {
+                Int(s.atoms.residueIndex[$0.a]) == water
+            }
+            guard let near = toLigand.min(by: { $0.value < $1.value }),
+                  let far = toProtein.min(by: { $0.value < $1.value })
+            else { continue }
+            rows.append(Contact(
+                kind: "water bridges",
+                subjectAtoms: [near.b],
+                environmentAtoms: [far.b],
+                distance: max(near.value, far.value),
+                detail: label(s, residue: water).map { "via \($0)" }
+                    ?? "via a water"))
+        }
         return Kind(name: "water bridges", count: both.count,
                     criteria: "a water hydrogen-bonded to both sides",
-                    residues: both.sorted().compactMap { label(s, residue: $0) })
+                    residues: both.sorted().compactMap { label(s, residue: $0) },
+                    contacts: rows)
     }
 
     // MARK: helpers
