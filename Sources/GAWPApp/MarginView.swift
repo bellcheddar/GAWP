@@ -320,42 +320,54 @@ struct MarginView: View {
     /// on 30 November. Full bar means the frame is late, whatever the panel
     /// runs at.
     ///
-    /// **AND IT SAYS WHEN IT HAS NOTHING TO SAY.** Before a frame has been
-    /// timed there is no reading, and a meter inventing a zero would be the
-    /// plausible wrong answer about the one thing a reader cannot check.
+    /// **AND IT SAYS WHEN IT HAS NOTHING TO SAY — IN WORDS, STILL ON
+    /// SCREEN.** Before a frame has been timed there is no reading, and a
+    /// meter inventing a zero would be the plausible wrong answer about the
+    /// one thing a reader cannot check.
+    ///
+    /// It used to answer that by VANISHING, which is the other plausible
+    /// wrong answer: an empty bar and no bar at all are the same picture to
+    /// a reader, the column jumped by the height of a panel whenever a
+    /// reading lapsed, and `panelHead` below states this project's own rule
+    /// in as many words — "a panel that appeared when its content did would
+    /// make the column jump on every load and would leave a reader unable
+    /// to tell a source that found nothing from one that was never asked".
+    /// Found on 2026-12-02 in a screenshot of the real window where the row
+    /// was simply absent.
     @ViewBuilder private var gpuMeter: some View {
         let reading = Self.gpuReading()
-        if let ms = reading.ms {
-            let load = min(ms / reading.frame, 1.0)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text("GPU")
-                        .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                                      weight: .semibold))
-                        .foregroundStyle(swiftUIColour(theme.accent))
-                    Spacer(minLength: 0)
-                    Text(String(format: "%.1f of %.1f ms", ms, reading.frame))
-                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                        .monospacedDigit()
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
-                }
-                HStack(spacing: 1) {
-                    ForEach(0..<Self.meterCells, id: \.self) { i in
-                        let lit = Double(i) < load * Double(Self.meterCells)
-                        let heat = Self.heatmap[i * Self.heatmap.count
-                                                / Self.meterCells]
-                        RoundedRectangle(cornerRadius: 1)
-                            .fill(lit ? heat : heat.opacity(0.22))
-                    }
-                }
-                .frame(height: 4)
-                .accessibilityLabel("GPU milliseconds per frame")
-                .accessibilityValue(String(format: "%.1f of %.1f", ms,
-                                           reading.frame))
+        let load = reading.ms.map { min($0 / reading.frame, 1.0) } ?? 0
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text("GPU")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  weight: .semibold))
+                    .foregroundStyle(swiftUIColour(theme.accent))
+                Spacer(minLength: 0)
+                Text(reading.ms.map {
+                        String(format: "%.1f of %.1f ms", $0, reading.frame)
+                     } ?? "not timed yet")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .monospacedDigit()
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .entryWell(theme)
+            HStack(spacing: 1) {
+                ForEach(0..<Self.meterCells, id: \.self) { i in
+                    let lit = Double(i) < load * Double(Self.meterCells)
+                    let heat = Self.heatmap[i * Self.heatmap.count
+                                            / Self.meterCells]
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(lit ? heat : heat.opacity(0.22))
+                }
+            }
+            .frame(height: 4)
+            .accessibilityLabel("GPU milliseconds per frame")
+            .accessibilityValue(reading.ms.map {
+                String(format: "%.1f of %.1f", $0, reading.frame)
+            } ?? "not timed yet")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .entryWell(theme)
     }
 
     // MARK: - the panels
@@ -778,8 +790,16 @@ struct MarginView: View {
             //
             // Not in a snapshot, where the switch is not drawn and the
             // reserved band would be an empty strip in a stored figure.
+            //
+            // **SEVEN UNITS SINCE 2026-12-02, because the panel moved.**
+            // Five was measured when the column began at the bottom of the
+            // title bar's safe area; the panel now reaches the top of the
+            // canvas, so the same reserve put the model row's "ready"
+            // straight under the switch again. Measured in a screenshot of
+            // the real window: the switch's lower edge is about 70 pt from
+            // the top, the panel's first line was at 67.
             .padding(.top, snapshot ? CGFloat(IconMetrics.gridUnit)
-                                    : CGFloat(IconMetrics.gridUnit) * 5)
+                                    : CGFloat(IconMetrics.gridUnit) * 7)
             // **FOUR PANELS, A QUARTER EACH.** Marc, 2026-11-29, after
             // seeing the five concepts: *"make them all 25% height"*, and
             // *"panels will scroll"*.
@@ -1113,13 +1133,30 @@ private struct MarginSurface: ViewModifier {
             // over a moving structure; the scrim sits above the blur and
             // below the words, so the structure still reads as shape and
             // colour while the script is legible over it.
+            //
+            // **AND THE SCRIM IS THE PANEL'S SHAPE, which it was not.**
+            // Marc, 2026-12-02: *"right margin panel has a visible square
+            // edge outside the bevel"*. `.background(_:)` with no shape
+            // fills the view's whole RECTANGLE, so the scrim painted four
+            // square corners under a glass pane with four round ones and
+            // the difference showed as a dark tab at each corner — most
+            // visibly over a light figure, where the scrim is darkest.
+            //
+            // `GlassSurface` beside this has passed `in: .rect(cornerRadius:)`
+            // from the day it was written; this copy of the same two lines
+            // did not, which is why the bottom strip has never shown it.
             content
                 .background(swiftUIColour(theme.chromeGround)
-                                .opacity(Chrome.scrim))
+                                .opacity(Chrome.scrim),
+                            in: .rect(cornerRadius: Chrome.panelRadius))
                 .glassEffect(.regular,
                              in: .rect(cornerRadius: Chrome.panelRadius))
         } else {
-            content.background(swiftUIColour(theme.glass))
+            // The flat fallback takes the same corner, for the same reason:
+            // a stored figure that squares off the panel is not a picture of
+            // the app.
+            content.background(swiftUIColour(theme.glass),
+                               in: .rect(cornerRadius: Chrome.panelRadius))
         }
     }
 }

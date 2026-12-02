@@ -538,11 +538,20 @@ public enum Defaults {
         return lines
     }
 
-    /// A ligand is element-coloured with a distinct carbon — not a fixed
-    /// green. `STYLE.md` §4: carbon takes the object's theme colour, so a
-    /// ligand reads as belonging to its structure.
-    public static func ligandAppearance(themeCarbon: Colour) -> Appearance {
-        Appearance(style: .sticks, colour: nil, ramp: nil,
-                   decorations: [.carbons(themeCarbon.hex)])
-    }
+    // **`ligandAppearance` WAS HERE, AND NOTHING EVER CALLED IT.**
+    //
+    // It returned `.sticks` with `.carbons(themeCarbon.hex)` — §4's rule
+    // that "carbon takes the object's theme colour, so a ligand reads as
+    // belonging to its structure" — and the only caller in the repository
+    // was `StyleTests.ligandDefault`. A test standing at one end of a wire
+    // that ends in nothing, which is the defect this project finds more
+    // often than any other. The visible consequence was Marc's, on
+    // 2026-12-02: *"stick colors should default to showing element colors
+    // (C=current, N=blue, O=red)"* — every stick figure in the app came out
+    // one flat colour.
+    //
+    // The rule lives in `SceneRenderer` now, after the `with <colour>
+    // carbons` loop, where every selection drawn in a bond style reaches it
+    // rather than only a ligand an `Appearance` was built for. See
+    // `STYLE.md` §13, 2026-12-02.
 }

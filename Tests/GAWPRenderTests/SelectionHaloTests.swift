@@ -118,4 +118,64 @@ struct SelectionHaloTests {
         #expect(Self.isHalo(f, edge, y),
                 "the selected atom's own silhouette pixel is not outlined")
     }
+
+    // MARK: - an object narrower than the band
+
+    /// **A WATER IS THREE PIXELS ACROSS AND STILL GETS A HALO.**
+    ///
+    /// Marc, 2026-12-02: *"pink selection halos not consistently showing on
+    /// waters"*. Mol\*'s central difference — `m(x+s) != m(x-s)` — is blind
+    /// to anything narrower than `2s`: both samples land outside the object,
+    /// they agree, and every pixel of it comes out `.none`. Not a faint
+    /// halo: none at all, with whether a water got one depending on how far
+    /// away the camera was.
+    ///
+    /// Put the old rule back and this fails on every width below 5.
+    @Test("a mark narrower than the sample offset is still outlined",
+          arguments: [1, 2, 3, 4, 5, 9])
+    func smallMarksAreOutlined(width: Int) {
+        let w = 40, h = 40
+        let lo = (w - width) / 2, hi = lo + width
+        func marked(_ x: Int, _ y: Int) -> Bool {
+            x >= lo && x < hi && y >= lo && y < hi
+        }
+        var painted = 0
+        for y in 0..<h {
+            for x in 0..<w {
+                let e = Marking.edge(atX: x, y: y, width: w, height: h,
+                                     scale: Marking.edgeScale, marked: marked)
+                if e != .none { painted += 1 }
+                // An unmarked pixel is never painted, at any size: the
+                // silhouette must not grow. See `MarkingPass.swift`.
+                if !marked(x, y) {
+                    #expect(e == .none,
+                            "an unmarked pixel was painted at \(x), \(y)")
+                }
+            }
+        }
+        #expect(painted > 0,
+                "a \(width)-pixel mark drew no outline at all")
+    }
+
+    /// And the band is still INSIDE ONLY and still `edgeScale` wide: the
+    /// middle of a mark much wider than the offset is left alone, which is
+    /// what stops a selection hiding what it marks.
+    @Test("a wide mark keeps its unpainted middle")
+    func wideMarksKeepTheirCentre() {
+        let w = 40, h = 40
+        func marked(_ x: Int, _ y: Int) -> Bool {
+            x >= 10 && x < 30 && y >= 10 && y < 30
+        }
+        func edge(_ x: Int, _ y: Int) -> Marking.Edge {
+            Marking.edge(atX: x, y: y, width: w, height: h,
+                         scale: Marking.edgeScale, marked: marked)
+        }
+        #expect(edge(20, 20) == .none, "the middle of a wide mark was painted")
+        // The band reaches `edgeScale` in from the boundary and no further.
+        #expect(edge(10, 20) == .inner, "the boundary pixel is not painted")
+        #expect(edge(10 + Marking.edgeScale - 1, 20) == .inner,
+                "the band is narrower than edgeScale")
+        #expect(edge(10 + Marking.edgeScale, 20) == .none,
+                "the band is wider than edgeScale")
+    }
 }

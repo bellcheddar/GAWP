@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 26 verbs, **2,385 tests green**, and acceptance checks
+**How it is tested.** 26 verbs, **2,395 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **73 on the language** and the data, **82 on the figures**. Sixteen of
@@ -183,7 +183,7 @@ meter shows.
 | **Say what you want to see** | `show the ligand as sticks`, `colour the protein by B-factor`, `hide water`, `show only the binding site` |
 | **Select by meaning** | `the hydrophobic residues`, `residues in contact with the ATP`, `the cofactor`, `the disulfides`, `waters within 4 Å of chain B` |
 | **Ask questions** | `how many waters are near the ligand`, `measure the distance between the ATP and Lys72` |
-| **Click a residue** | Its atoms appear; click again and they go. ⌘-click for several |
+| **Click a residue** | Its atoms appear, element-coloured, and the view frames it; click again and they go. ⌘-click for several |
 | **Mutate** | `mutate residue 45 of chain A to alanine`, built at measured geometry |
 | **Write coordinates out** | `export the ligand as pdb` (or `cif`), to send to somebody |
 | **Export a figure** | At a journal's preset: 300 dpi, vector where it can be, with the script inside the file |
@@ -199,6 +199,11 @@ scrolling inside its own quarter. **Everything in them is clickable, and a
 click writes a sentence** — the same one the sequence ruler writes, so a
 residue opened from a panel is the same open residue as one opened from the
 ruler. Clicking it again closes it; undo reaches it; ⌘S saves it.
+
+**A click also frames what it opens.** Clicking a residue — on the molecule,
+on the sequence ruler, or on an annotation chip — writes `look at` beside the
+selection, so the view zooms and centres on it. That is a sentence in the
+script like any other, which is why it survives a save and a reload.
 
 **The script**, at the top, which is the figure's definition rather than a log
 of it.
@@ -255,7 +260,7 @@ figure keeps refining, to 256 samples, and is then held without being
 re-traced: holding a finished picture costs nothing.
 
 Measured on ubiquitin while dragging: **60 frames a second, every frame
-traced**. On a kinase drawn as a cartoon, 52.
+traced**, at the full resolution of the window. On a kinase, 60.1.
 
 | | |
 |---|---|
@@ -263,14 +268,16 @@ traced**. On a kinase drawn as a cartoon, 52.
 | While you drag | one sample a frame, filtered, at full resolution |
 | When you stop | refines to 256 samples, then holds |
 | Exported figures | 64 samples |
-| Budget | 70% of your display's frame, measured every thirty frames |
+| Resolution | all of it, from the first frame of a drag to the last |
 
-**It drops resolution only when your display says it must.** A traced drag
-renders at full resolution, because stretching a traced image back up turns
-every edge into a staircase. If the frames start arriving late the viewport
-falls back to seven tenths and returns when there is room again. On a 120 Hz
-panel the test is stricter than on a 60 Hz one, because the budget is read
-from the panel rather than written into the code.
+**It never drops resolution.** A traced drag renders every pixel, because
+stretching a traced image back up turns every edge into a staircase and no
+denoiser can mend that: aliasing is missing resolution rather than noise.
+Earlier builds fell back to seven tenths when a figure missed the display's
+frame, and said so on a line in the corner. Both are gone. What a figure
+costs is measured instead: a kinase of 3,070 atoms drawn as a cartoon with
+sticks spends 15.5 ms of a 60 Hz display's 16.7 while you turn it, which is
+most of the frame and inside it.
 
 ### What it will not trace, and says so
 

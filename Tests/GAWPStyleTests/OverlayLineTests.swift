@@ -35,6 +35,38 @@ struct OverlayLineTests {
         #expect(OverlayLine.resolve(OverlayLine.Input()) == nil)
     }
 
+    /// **THE RESIDUE'S NAME, NOT ONLY THE PHRASE THAT SELECTS IT.**
+    ///
+    /// Marc, 2026-12-02: *"residue name in bottom panel should report the
+    /// residue name for example, 'Residue GLU 170 of chain E 9 atoms' for
+    /// 1atp"*. `phrase` is what the GRAMMAR selects by and says nothing
+    /// about which residue it is.
+    @Test("a selection that resolved to one residue is named")
+    func oneResidueIsNamed() throws {
+        let l = try #require(OverlayLine.resolve(OverlayLine.Input(
+            selection: OverlayLine.Selected(
+                phrase: "residue 170 of chain E",
+                detail: "9 atoms",
+                resolved: "Residue GLU 170 of chain E"),
+            structure: Self.loaded)))
+        #expect(l.subject == "Residue GLU 170 of chain E",
+                "the line said \(l.subject)")
+        #expect(l.detail == "9 atoms")
+    }
+
+    /// And a selection with nothing better to say still shows the script's
+    /// own words: a count is not a name, and putting "6 residues" where the
+    /// phrase goes would lose what was selected.
+    @Test("a selection of several residues keeps the script's phrase")
+    func severalKeepThePhrase() throws {
+        let l = try #require(OverlayLine.resolve(
+            OverlayLine.Input(selection: Self.selected,
+                              structure: Self.loaded)))
+        #expect(l.subject == "residues from 50 to 55 of chain E",
+                "the line said \(l.subject)")
+        #expect(l.detail == "6 residues · 41 atoms")
+    }
+
     @Test("at rest it names the structure, with its sites")
     func atRest() throws {
         let l = try #require(OverlayLine.resolve(

@@ -111,4 +111,31 @@ public enum ResidueOpening {
         open.isEmpty ? "select nothing"
                      : "select " + ResiduePhrase.listed(open)
     }
+
+    /// **THE SENTENCE THAT PUTS WHAT WAS OPENED IN FRONT OF THE READER.**
+    ///
+    /// Marc, 2026-12-02: *"clicking on a residue should zoom and center on
+    /// that residue, same for when i click on the sequence in the ruler,
+    /// use 'look at' specs"*, and the same for a click on an annotation
+    /// chip.
+    ///
+    /// `look at NOUN` is §4's own framing verb — `GRAMMAR.md` §12.1's
+    /// worked example — so this is the sentence a user would have typed,
+    /// and it lands in the script, the margin and the export exactly as if
+    /// they had. Not a camera poke: §1 allows no state change without a
+    /// line, and a click that moved the camera silently would make the
+    /// script a thing that no longer reproduces the figure.
+    ///
+    /// Nil when nothing is open. Closing the last residue leaves the camera
+    /// where it is: `look at nothing` is not a sentence, and jumping back
+    /// to the whole molecule because a reader deselected something would
+    /// undo the framing they had just arrived at.
+    ///
+    /// The same `ResiduePhrase.listed` as the selection, so the two lines a
+    /// click writes name the same residues in the same words — and so a
+    /// span dragged across the ruler frames as one flat list rather than a
+    /// conjunction as long as the drag.
+    public static func lookStatement(_ open: [String]) -> String? {
+        open.isEmpty ? nil : "look at " + ResiduePhrase.listed(open)
+    }
 }

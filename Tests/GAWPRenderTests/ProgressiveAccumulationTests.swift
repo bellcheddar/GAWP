@@ -88,7 +88,9 @@ struct ProgressiveAccumulationTests {
     /// res when settled)… is most of how 120 Hz is held on a capsid."
     @Test("resolution scales down only during interaction")
     func dynamicResolution() {
-        #expect(RenderTier.interactive.resolutionScale == 0.7)
+        // §2's 0.7× was reversed on 2026-12-02: a traced drag at 0.7×
+        // stair-steps every silhouette. See `RenderTier.resolutionScale`.
+        #expect(RenderTier.interactive.resolutionScale == 1.0)
         #expect(RenderTier.settled.resolutionScale == 1.0)
         #expect(RenderTier.publication.resolutionScale == 1.0)
     }

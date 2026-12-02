@@ -73,7 +73,9 @@ struct RenderTierTests {
         #expect(RenderTier.interactive.budgetMilliseconds == 8.3)
         #expect(RenderTier.settled.budgetMilliseconds == 250)
         #expect(RenderTier.publication.budgetMilliseconds == 1000)
-        #expect(RenderTier.interactive.resolutionScale == 0.7)
+        // Full resolution on every tier since 2026-12-02; see
+        // `RenderTier.resolutionScale` for why §2 was reversed.
+        #expect(RenderTier.interactive.resolutionScale == 1.0)
         #expect(RenderTier.settled.resolutionScale == 1.0)
     }
 }

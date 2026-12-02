@@ -264,11 +264,27 @@ public enum SceneRenderer {
         // unreadable — is the failure mode `GPUGeometry` already warns about
         // for the atom halo: "no halo rather than every halo".
         var selectedResidues = Set<Int>()
+        /// **THE SAME SELECTION AS ATOMS, for the screen-space outline.**
+        ///
+        /// `MarkingPass` paints from the geometry's own selection bitmask
+        /// and `ImpostorRenderer.render` applies it to an exported frame
+        /// under a comment that says "the CLI and the app both come through
+        /// here, so they cannot differ". They did: the APP writes the
+        /// bitmask in `applySelection`, and nothing wrote it here, so a
+        /// script run through `gawp-cli` produced a figure with no outline
+        /// at all — measured on 1ATP, 0 pink pixels in 1,687,500, with
+        /// `select residue 170 of chain E` in the script.
+        ///
+        /// Found on 2026-12-02 while measuring Marc's *"pink selection
+        /// halos not consistently showing on waters"*: the measurement
+        /// instrument turned out to be the thing that was broken.
+        var selectedAtoms: [Int] = []
         if let key = scene.selected {
             let text = scene.names[key] ?? key
             if let object = try? Canon.parse("show \(text)").object,
                let sel = resolving(object, text) {
                 for i in 0..<total where sel.contains(i) {
+                    selectedAtoms.append(i)
                     let r = Int(structure.atoms.residueIndex[i])
                     if r >= 0 { selectedResidues.insert(r) }
                 }
@@ -500,6 +516,13 @@ public enum SceneRenderer {
         /// worse than one with no legend at all: the reader has no way to
         /// tell, and the key looks authoritative.
         var legendAtoms: Set<Int> = []
+        /// **ATOMS A `colour … by <property>` STATEMENT HAS PAINTED.**
+        ///
+        /// Read by the element default below, which must not overwrite a
+        /// scheme the author asked for: `colour the pocket by b-factor`
+        /// followed by `show the pocket as sticks` means the B-factors, not
+        /// CPK, whatever order the two lines are in.
+        var schemePainted: Set<Int> = []
         for (key, property) in scene.inOrder(scene.colourSchemes) {
             // LOUD, LIKE THE PLAIN-COLOUR LOOP TWENTY LINES BELOW.
             //
@@ -527,6 +550,7 @@ public enum SceneRenderer {
             var painted = 0
             for i in 0..<total where sel.contains(i) && i < indices.count {
                 colours[i] = indices[i]
+                schemePainted.insert(i)
                 painted += 1
             }
             // The range is REPORTED, because §4 rule ③'s whole purpose is
@@ -700,6 +724,68 @@ public enum SceneRenderer {
             }
             notify("carbons   \(key) \(hue) → \(carbons) carbons, "
                    + "the rest CPK")
+        }
+
+        // **STICKS ARE ELEMENT-COLOURED BY DEFAULT: the carbons keep the
+        // colour they have, and everything else takes CPK.**
+        //
+        // Marc, 2026-12-02: *"stick colors should default to showing
+        // element colors (C=current, N=blue, O=red)"*.
+        //
+        // This is what every viewer in the field does and what `STYLE.md`
+        // §4 already says of a LIGAND — "carbon takes the object's theme
+        // colour, so a ligand reads as belonging to its structure",
+        // `Style.ligandAppearance`. The rule was written once, for the
+        // default script's ligand line, and a residue opened by a click —
+        // the commonest sticks in the app — came out a single flat colour
+        // with its oxygens and nitrogens indistinguishable from its
+        // carbons. A stick figure that cannot be read by element is a stick
+        // figure drawn for nothing: the geometry is there to show chemistry.
+        //
+        // **IT IS A DEFAULT AND EVERY STATEMENT BEATS IT.** Skipped where
+        // the author said what they wanted:
+        //
+        //   · `with <colour> carbons` — the loop above has just done this,
+        //     and more precisely.
+        //   · `colour … by <property>` — B-factor, pLDDT, chain. Those
+        //     atoms are recorded in `schemePainted` and left alone.
+        //
+        // A plain `colour the ligand in yellow` is NOT skipped: it sets the
+        // carbons, which is exactly the `with yellow carbons` idiom said a
+        // shorter way, and `STYLE.md` §4's own reading of it. Saying
+        // `colour … by element` instead paints everything CPK including the
+        // carbons, which is the other thing a reader can ask for and still
+        // reaches.
+        //
+        // Only the BOND styles. Spheres are a space-filling picture whose
+        // point is shape, and recolouring a van der Waals figure nobody
+        // asked to be CPK would be a change to every surface-like figure in
+        // the app.
+        let bondStyles: Set<String> = [Style.sticks.rawValue,
+                                       Style.ballAndStick.rawValue,
+                                       Style.lines.rawValue]
+        for (key, name) in scene.inOrder(scene.styles)
+        where bondStyles.contains(name) {
+            // Said by the author for this very selection: leave it alone.
+            guard scene.carbonColour[key] == nil else { continue }
+            guard let sel = atoms(of: key) else { continue }
+            guard let cpk = ColourScheme.indices(for: "element",
+                                                 in: structure,
+                                                 range: nil) else { continue }
+            var touched = 0
+            for i in sel.atomIndices
+            where structure.atoms.elementZ[i] != 6
+                && !schemePainted.contains(i) && i < cpk.count {
+                colours[i] = cpk[i]
+                touched += 1
+            }
+            // SAID, like every other colour decision in this function. A
+            // figure whose colours GAWP chose, with nothing in the script
+            // to account for them, is the silent default R2 objects to —
+            // and this one changes a picture the author may have coloured
+            // themselves a line earlier.
+            notify("element   \(key) as \(name) → \(touched) non-carbon "
+                   + "atom(s) by element, carbons unchanged")
         }
 
         // THE STYLE'S OWN SPHERE RADIUS.
@@ -1751,6 +1837,10 @@ public enum SceneRenderer {
             }
         }
         geometry.write(colourIndices: colours)
+        // The outline's own input. See `selectedAtoms`: the app wrote this
+        // and the renderer did not, so every figure the CLI exported came
+        // out with no selection outline on it.
+        geometry.write(selectedIndices: selectedAtoms)
 
         // Framed on the atoms' bounding sphere — half a box diagonal over-pads
         // a protein, which is not a cube.

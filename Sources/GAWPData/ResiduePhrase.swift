@@ -32,6 +32,30 @@ public enum ResiduePhrase {
         return "residue \(n) of chain \(chain)"
     }
 
+    /// **THE SAME RESIDUE, WRITTEN FOR A READER RATHER THAN FOR THE
+    /// PARSER.** `Residue GLU 170 of chain E`.
+    ///
+    /// Marc, 2026-12-02: *"residue name in bottom panel should report the
+    /// residue name for example, 'Residue GLU 170 of chain E 9 atoms' for
+    /// 1atp"*. The one line showed the script's own phrase, `residue 170 of
+    /// chain E`, which is what the grammar selects by and says nothing
+    /// about WHICH residue it is — the fact a structural biologist reads
+    /// first.
+    ///
+    /// Not a second spelling of `of(_:in:)`: this is never parsed and never
+    /// written to a script. `GLU` is not in §5's noun for a residue, so a
+    /// sentence carrying it would not round-trip, and the two are kept
+    /// apart here so that cannot be got wrong by accident.
+    ///
+    /// Nil on the same terms as `of(_:in:)` — no author number, no phrase.
+    public static func reading(_ r: Int, in s: Structure) -> String? {
+        guard r >= 0, r < s.residues.count else { return nil }
+        let res = s.residues[r]
+        guard let n = res.authSeqID else { return nil }
+        let chain = s.chains[Int(res.chainIndex)].authAsymID
+        return "Residue \(res.compID) \(n) of chain \(chain)"
+    }
+
     /// The distinct residues a set of ATOM indices belongs to, named, in the
     /// order the atoms arrived.
     public static func ofAtoms(_ atoms: [Int], in s: Structure) -> [String] {

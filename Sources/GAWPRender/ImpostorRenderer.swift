@@ -64,18 +64,6 @@ public final class ImpostorRenderer {
     /// no completion handler is attached and no cost is paid.
     nonisolated(unsafe) public static var gpuTimeSink: (@Sendable (Double) -> Void)?
 
-    /// **WHAT A MOVING TRACED FRAME COST, and how many pixels it traced.**
-    /// Seconds of GPU time and the frame's pixel count, for every traced
-    /// frame that ran the whole moving pipeline: the trace, the reuse, the
-    /// filter and the edges.
-    ///
-    /// Apart from `gpuTimeSink` because that one answers "what is the GPU
-    /// doing now", and is told about a held frame that costs nothing; the
-    /// resolution of a drag has to be decided from frames like the ones the
-    /// drag will draw. See `DragResolution`.
-    nonisolated(unsafe) public static var movingFrameSink:
-        (@Sendable (_ seconds: Double, _ pixels: Int) -> Void)?
-
     public let device: MTLDevice
     /// Reused across frames; see `tracedTarget`.
     private var liveTracedTarget: MTLTexture?
@@ -990,6 +978,35 @@ public final class ImpostorRenderer {
         return (sx / Double(n) / Double(w), sy / Double(n) / Double(h), n)
     }
 
+    /// **WHAT COLOUR THE GROUND IS IN THE FRAME JUST TRACED.**
+    ///
+    /// The trace kernel writes `gAlbedo = (ground, -1)` for a first ray
+    /// that met nothing, so a corner of the albedo guide is the ground the
+    /// picture on screen was made against — not the ground the app would
+    /// use if it traced again, which is the distinction the check needs.
+    ///
+    /// For `--interactiontest`. The accumulator's own target is
+    /// `.private` and cannot be read back at all; this guide is the same
+    /// shared texture `liveTracedCentroid` reads.
+    public func liveGroundCorner() -> (r: Double, g: Double, b: Double)? {
+        guard let tex = liveAlbedo, tex.width >= 16, tex.height >= 16
+        else { return nil }
+        let n = 16
+        var raw = [UInt16](repeating: 0, count: n * n * 4)
+        raw.withUnsafeMutableBytes {
+            tex.getBytes($0.baseAddress!, bytesPerRow: n * 8,
+                         from: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0)
+        }
+        var r = 0.0, g = 0.0, b = 0.0
+        for i in 0..<(n * n) {
+            r += Double(Float16(bitPattern: raw[i * 4]))
+            g += Double(Float16(bitPattern: raw[i * 4 + 1]))
+            b += Double(Float16(bitPattern: raw[i * 4 + 2]))
+        }
+        let c = Double(n * n)
+        return (r / c, g / c, b / c)
+    }
+
     /// The three textures the live denoiser needs, at the drawable's size.
     private func liveGuides(width: Int, height: Int) throws
         -> (normal: MTLTexture, albedo: MTLTexture, scratch: MTLTexture) {
@@ -1744,13 +1761,6 @@ public extension ImpostorRenderer {
         if let sink = Self.gpuTimeSink {
             cmd.addCompletedHandler { buffer in
                 sink(buffer.gpuEndTime - buffer.gpuStartTime)
-            }
-        }
-        if let sink = Self.movingFrameSink,
-           sampleIndex + 1 < TemporalReuse.maxHistory {
-            let pixels = width * height
-            cmd.addCompletedHandler { buffer in
-                sink(buffer.gpuEndTime - buffer.gpuStartTime, pixels)
             }
         }
         cmd.present(drawable)

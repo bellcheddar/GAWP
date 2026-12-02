@@ -39,7 +39,10 @@ struct AcceptanceCoverageTests {
         "2.6":  .benchmark("2.6 — \"no judder at variable refresh.\""),
         "2.7":  .test("picking stays exact at two million atoms"),
         "2.8":  .test("changing colours reuses the same GPU buffers"),
-        "2.12": .test("RenderTier.interactive.resolutionScale == 0.7"),
+        // §2's 0.7× was reversed on 2026-12-02 and the number this
+        // names changed with it. The STRING has to appear verbatim in a
+        // test source, so it is the expectation and nothing else.
+        "2.12": .test("RenderTier.interactive.resolutionScale == 1.0"),
         "2.14": .test("workspace tabs appear only when there is data for them"),
         "2.15": .test("the depth ramp inverts between the two themes"),
         "2.16": .benchmark("task 2.16: the §9 raster line, measured"),

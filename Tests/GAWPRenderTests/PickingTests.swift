@@ -410,10 +410,21 @@ struct MarkingTests {
     /// `edgeScale` is Mol*'s thickness control, multiplied by the backing
     /// scale at the call site so the line is the same width in POINTS on a
     /// Retina display as on this one. It THICKENS the band rather than
-    /// moving it — every pixel within `scale` of the boundary straddles it —
-    /// and a central difference is blind to any feature narrower than twice
-    /// the scale, because then both samples land on the same side.
-    @Test("a wider scale thickens the band and steps over small features")
+    /// moving it: every marked pixel within `scale` of the boundary is in
+    /// the band, and the band still never reaches outside the mark.
+    ///
+    /// **THIS TEST ASSERTED THE DEFECT UNTIL 2026-12-02.** Its old name
+    /// ended "and steps over small features", and its last expectation held
+    /// that the centre of a 3-wide block is unpainted at scale 2 "because
+    /// both its samples land outside the block, which is what a kernel
+    /// wider than the feature does". That is a true statement about a
+    /// CENTRAL DIFFERENCE and it is the whole of Marc's report: *"pink
+    /// selection halos not consistently showing on waters"*. A water three
+    /// pixels across is exactly this block, and stepping over it means no
+    /// halo at all — not a thinner one. `Marking.edge` compares each
+    /// neighbour with the centre now, so a feature narrower than the band
+    /// is painted solid, which is the only honest way to mark three pixels.
+    @Test("a wider scale thickens the band and fills a feature narrower than it")
     func scaleWidens() {
         let e = edges(scale: 2)
         // Inside-only: a wider scale reaches FURTHER IN, never out.
@@ -421,8 +432,8 @@ struct MarkingTests {
                 "at scale 2 the pixels outside the block are \(e[3][0]) and \(e[3][1]); neither may be painted")
         #expect(e[3][2] == .inner,
                 "at scale 2 the block's own left column is \(e[3][2])")
-        #expect(e[3][3] == .none,
-                "at scale 2 the centre of a 3-wide block is \(e[3][3]); both its samples land outside the block, which is what a kernel wider than the feature does")
+        #expect(e[3][3] == .inner,
+                "at scale 2 the centre of a 3-wide block is \(e[3][3]); the band is 2 deep and the block is 3 across, so all of it is band — the old rule left it unpainted and a selected water had no halo")
     }
 
     @Test("nothing selected draws nothing")
@@ -441,13 +452,17 @@ struct MarkingTests {
         var colour = [UInt8](repeating: 10, count: w * h * 4)
         let painted = Marking.apply(to: &colour, ids: ids,
                                     width: w, height: h) { $0 == 0 }
-        // **8, AND THE NUMBER IS THE POINT.** The block's own ring, every
-        // pixel but its centre, and nothing outside — it was 20 while the
-        // band straddled, the twelve extra being the pixels that made a
-        // selected water look bigger. A central difference gives a mitred
-        // corner, not a rounded one.
-        #expect(painted == 8,
-                "\(painted) pixels outlined; a 3×3 block's own ring is 8 and nothing outside it may be painted")
+        // **9, AND THE NUMBER IS STILL THE POINT: the block and nothing
+        // else.** It was 20 while the band straddled, the twelve extra
+        // being the pixels that made a selected water look bigger, and 8
+        // between 2026-11-28 and 2026-12-02 — the ring, with the centre
+        // left out because `apply` defaults to `edgeScale` 2 and a central
+        // difference at scale 2 reads a 3-wide block as having no edge
+        // there. That hole is what Marc saw as a water with no halo. The
+        // extent is unchanged either way: 9 marked pixels, 9 painted, none
+        // outside.
+        #expect(painted == 9,
+                "\(painted) pixels outlined; a 3×3 block at edgeScale 2 is band all the way through — 9 — and nothing outside it may be painted")
         // The pixel OUTSIDE the block is untouched: still the 10 it was.
         let o = (3 * w + 1) * 4
         #expect(colour[o] == 10 && colour[o + 1] == 10 && colour[o + 2] == 10,

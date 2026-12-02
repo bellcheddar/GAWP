@@ -213,9 +213,24 @@ public enum OverlayLine {
         public let phrase: String
         /// `GLU · 9 atoms`, or `6 residues · 41 atoms`.
         public let detail: String
-        public init(phrase: String, detail: String) {
+        /// **WHAT THE PHRASE RESOLVED TO, in a reader's words.**
+        ///
+        /// Marc, 2026-12-02: *"residue name in bottom panel should report
+        /// the residue name for example, 'Residue GLU 170 of chain E 9
+        /// atoms' for 1atp"*. `phrase` is the script's own `residue 170 of
+        /// chain E` — what the grammar selects BY, and silent about which
+        /// residue that is.
+        ///
+        /// Nil when there is nothing better to say than the phrase: a named
+        /// selection, a whole chain, anything resolving to more than one
+        /// residue. The line falls back to the phrase, which is what it has
+        /// always shown.
+        public let resolved: String?
+        public init(phrase: String, detail: String,
+                    resolved: String? = nil) {
             self.phrase = phrase
             self.detail = detail
+            self.resolved = resolved
         }
     }
 
@@ -336,7 +351,9 @@ public enum OverlayLine {
                         controls: r.isFrozen ? .provenance : .none)
         }
         if let s = i.selection {
-            return Line(level: .selection, subject: s.phrase,
+            // The reader's name for it when there is one, and the script's
+            // own phrase when there is not. See `Selected.resolved`.
+            return Line(level: .selection, subject: s.resolved ?? s.phrase,
                         detail: s.detail, controls: .verbs)
         }
         if let s = i.structure {

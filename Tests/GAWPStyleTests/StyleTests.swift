@@ -183,14 +183,13 @@ struct DefaultsTests {
         #expect(many.colour == nil)
     }
 
-    /// Carbon takes the object's theme colour, not a fixed green, so a ligand
-    /// reads as belonging to its structure.
-    @Test("a ligand is element-coloured with a themed carbon")
-    func ligandDefault() {
-        let theme = Palette.colour(hue: "teal")!
-        let a = Defaults.ligandAppearance(themeCarbon: theme)
-        #expect(a.style == .sticks)
-        #expect(a.decorations.contains(.carbons(theme.hex)))
-        #expect(a.ramp == nil)
-    }
+    // **`ligandDefault` WAS HERE AND IT WAS THE ONLY CALLER.**
+    //
+    // It asserted that `Defaults.ligandAppearance` returns sticks with
+    // themed carbons, which it did — and nothing in `Sources/` ever asked
+    // it. The rule it was holding reached no figure, so every stick figure
+    // in the app was one flat colour until 2026-12-02. The function is
+    // gone and the rule is in `SceneRenderer`, where `ElementDefaultTests`
+    // asks the question of a BUILT SCENE rather than of a value nobody
+    // reads.
 }

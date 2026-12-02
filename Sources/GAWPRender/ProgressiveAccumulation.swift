@@ -44,13 +44,27 @@ public enum RenderTier: String, Sendable, Equatable {
         }
     }
 
-    /// §2: "Dynamic resolution during interaction (0.7× while dragging, full
-    /// res when settled) is standard in games, absent from every molecular
-    /// viewer, nearly free, and is most of how 120 Hz is held on a capsid."
+    /// **EVERY TIER RENDERS EVERY PIXEL, which reverses §2.**
+    ///
+    /// §2 asks for "dynamic resolution during interaction (0.7× while
+    /// dragging, full res when settled)… standard in games, absent from
+    /// every molecular viewer, nearly free, and… most of how 120 Hz is held
+    /// on a capsid". That was written for a RASTERED drag, where the
+    /// upscale hides under the rasteriser's own hard edges.
+    ///
+    /// Since 1.53 a drag PATH TRACES, and 0.7× upscales a one-sample
+    /// denoised image: every silhouette stair-steps, and no denoiser mends
+    /// it, because aliasing is missing resolution rather than noise. Marc
+    /// saw both and ruled on 2026-12-02: *"Use full sharpened resolution
+    /// while turning"*.
+    ///
+    /// The case stays, and so does the property, because the tier still
+    /// means "the camera is moving" and the next thing to be traded away
+    /// under the hand will be traded here. What it no longer does is trade
+    /// pixels. See `RENDERER.md` §2 and its decision log.
     public var resolutionScale: Double {
         switch self {
-        case .interactive: 0.7
-        case .settled, .publication: 1.0
+        case .interactive, .settled, .publication: 1.0
         }
     }
 }

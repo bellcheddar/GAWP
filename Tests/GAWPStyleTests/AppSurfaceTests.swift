@@ -3563,4 +3563,53 @@ struct LoadOrderTests {
         #expect(app.contains("loadedInThisRun.removeAll()"),
                 "the tracker is never cleared, so later loads are swallowed")
     }
+
+    /// **A NEW GROUND THROWS THE ACCUMULATED PICTURE AWAY.**
+    ///
+    /// Marc, 2026-12-02: *"canvas not switch dark or light mode until i
+    /// click on the screen"*. A settled traced figure is RE-PRESENTED
+    /// rather than re-traced, and the ground is baked into the samples, so
+    /// flipping the appearance repainted every panel and left the canvas
+    /// alone until something reset the accumulator — which a click does.
+    ///
+    /// Asserted on the source because the draw closure is inside a SwiftUI
+    /// body in an executable target, which no test bundle can import. It is
+    /// the shape of the check, not the ideal one: see `Engine.tracedGround`.
+    @Test("changing the ground resets the accumulator")
+    func groundResetsAccumulation() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(app.contains("var tracedGround: Colour?"),
+                "nothing remembers what ground the samples were traced against")
+        #expect(app.contains("if engine.tracedGround != g {"),
+                "the draw never compares this frame's ground with the samples'")
+        guard let r = app.range(of: "if engine.tracedGround != g {") else {
+            return
+        }
+        let block = String(app[r.upperBound...].prefix(160))
+        #expect(block.contains("engine.accumulation?.reset()"),
+                "the ground changes and the accumulated picture is kept")
+    }
+
+    /// **A DRAG RENDERS EVERY PIXEL AND SAYS NOTHING ABOUT IT.**
+    ///
+    /// Marc, 2026-12-02: *"remove text 'Turning at 17% resolution...'"* and
+    /// *"Use full sharpened resolution while turning"*. The notice was
+    /// right while the drop existed — R2 says a figure softer than the one
+    /// it settles into must say why — and with the drop gone it would be
+    /// furniture. Both halves are asserted, because leaving the sentence in
+    /// with nothing to report is the failure this pair guards.
+    @Test("no drag drops resolution, and nothing says it did")
+    func dragKeepsEveryPixel() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(!app.contains("Turning at"),
+                "the resolution notice is still in the app")
+        #expect(!app.contains("dragResolutionNotice"),
+                "the notice's builder is still here")
+        #expect(app.contains("host.resolutionScale =\n                CGFloat(RenderTier.interactive.resolutionScale)"),
+                "a drag no longer takes its resolution from the tier")
+        // `RenderTier` lives in GAWPRender, which this bundle does not
+        // import; `RenderTierTests` holds the number itself.
+        #expect(!app.contains("CGFloat(Self.tracedDragScale)"),
+                "the drag's own scale variable is back")
+    }
 }

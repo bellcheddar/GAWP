@@ -21,6 +21,13 @@
 //     difference, so the band straddles the silhouette — half outside the
 //     marked region, half inside it.
 //
+// **GAWP COMPARES EACH NEIGHBOUR WITH THE CENTRE INSTEAD, which is the
+// second departure.** A central difference is blind to any object narrower
+// than its own sample offset: both samples land outside it and agree. On a
+// water three pixels across that meant no outline whatever — Marc,
+// 2026-12-02: "pink selection halos not consistently showing on waters". On
+// anything wider than 2s the two rules give the same band.
+//
 // **GAWP DRAWS THE BAND INSIDE ONLY, and that is a deliberate departure
 // from Mol\*.** Marc, 2026-11-28: *"clicking on a water changes the size of
 // the water; this should not happen. Nothing should ever change size on
@@ -71,11 +78,20 @@ public enum Marking {
 
     /// Mol*'s `edgeScale` default, in pixels. Multiplied by the backing
     /// scale at the call site, as Mol* multiplies by the device pixel ratio.
-    /// **TWO, not Mol\*'s one.** Marc asked for a thicker halo on
-    /// 2026-11-28, and inside-only drawing is what makes a thicker one safe:
-    /// the band grows inwards, so the silhouette is the same width at any
-    /// scale.
-    public static let edgeScale = 2
+    /// **THREE, not Mol\*'s one.** Marc asked for a thicker halo on
+    /// 2026-11-28 and got two; on 2026-12-02, *"pink selection halos not
+    /// consistently showing on waters"*. Looked at in the real window: the
+    /// halo IS on every selected water, as a hairline two drawable pixels
+    /// deep on a ball eighty across, and against the bright side of a white
+    /// sphere two pixels of pink do not read. Inside-only drawing is what
+    /// makes a thicker one safe: the band grows inwards, so the silhouette
+    /// is the same width at any scale and nothing changes size.
+    ///
+    /// It also changes what "small" means for the rule in `edge(atX:…)`:
+    /// a mark narrower than the band is painted solid, so a water far
+    /// enough away to be a few pixels is a pink dot rather than a ring
+    /// nobody can see.
+    public static let edgeScale = 3
 
     /// Mol*'s `innerEdgeFactor` default. The half of the band that lies
     /// INSIDE the marked region is multiplied by this, which is what makes
@@ -112,8 +128,28 @@ public enum Marking {
         // from this function; the case stays because an exported figure's
         // older frames and the tests still describe both halves.
         guard at(x, y) else { return .none }
-        let horizontal = at(x + s, y) != at(x - s, y)
-        let vertical = at(x, y + s) != at(x, y - s)
+        // **A NEIGHBOUR THAT DIFFERS FROM THIS PIXEL, not a pair that
+        // differ from each other.**
+        //
+        // Marc, 2026-12-02: *"pink selection halos not consistently showing
+        // on waters"*. Mol\*'s rule is a central difference — `at(x+s) !=
+        // at(x-s)` — which is right for an object wider than the sample
+        // offset and says NOTHING about one narrower than it. A water drawn
+        // three pixels across at `edgeScale` 2 has both horizontal samples
+        // OUTSIDE it: they agree, they agree vertically too, and the whole
+        // object comes out `.none`. Not a halo that is faint on small
+        // things; no halo at all, and whether a water got one depended on
+        // how far the camera happened to be from it.
+        //
+        // Comparing each neighbour with the CENTRE answers the question the
+        // band is actually asking: is this marked pixel within `s` of the
+        // boundary? On anything larger than 2s it gives exactly what the
+        // central difference gave — an interior pixel has four marked
+        // neighbours and is still `.none`, so the band is the same width
+        // and still inside-only — and on anything smaller it paints the
+        // object solid, which is the only honest way to mark three pixels.
+        let horizontal = !at(x + s, y) || !at(x - s, y)
+        let vertical = !at(x, y + s) || !at(x, y - s)
         guard horizontal || vertical else { return .none }
         return .inner
     }
@@ -262,7 +298,11 @@ final class MarkingGPUPass {
         bool r = markedAt(ids, selection, x + s, y, u.sentinel);
         bool d = markedAt(ids, selection, x, y - s, u.sentinel);
         bool t = markedAt(ids, selection, x, y + s, u.sentinel);
-        if (l == r && d == t) { return; }
+        // Each neighbour against THIS pixel, not against its opposite: an
+        // object narrower than 2s has both opposites outside it, they
+        // agree, and the old `l == r && d == t` left a selected water with
+        // no halo at all. See `Marking.edge`.
+        if (l && r && d && t) { return; }
         float3 c = min(u.colour * u.innerEdgeFactor, 1.0);
         tex.write(float4(c, 1.0), gid);
     }

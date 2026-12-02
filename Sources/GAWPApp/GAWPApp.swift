@@ -2295,6 +2295,27 @@ struct ShellView: View {
                     // only have stopped drawing.
                     if workspace == .canvas, scriptVisible {
                         marginColumn
+                            // **UP TO THE TOP OF THE CANVAS, which it did
+                            // not reach.** Marc, 2026-12-02: *"increase
+                            // height of right margin panel to fill to the
+                            // top of the canvas (with consistent padding
+                            // same as bottom)"*.
+                            //
+                            // The window is `.hiddenTitleBar`, so the
+                            // FIGURE runs under the traffic lights — the
+                            // canvas takes `.ignoresSafeArea(edges: .all)`
+                            // a few hundred lines below. The column did
+                            // not, so it began at the bottom of the title
+                            // bar's safe area: measured on 1UBQ at 84
+                            // drawable pixels, 42 pt, against the 8 pt it
+                            // keeps at the bottom. The panel's own
+                            // `.padding(.top, Chrome.tight)` was being
+                            // added to an inset nobody had asked for.
+                            //
+                            // Only the TOP edge. The trailing edge is what
+                            // `safeAreaInset` is insetting the viewport by,
+                            // and the bottom is already where it should be.
+                            .ignoresSafeArea(.container, edges: .top)
                             .background(GeometryReader { geo in
                                 Color.clear
                                     .onAppear {
@@ -2623,6 +2644,11 @@ struct ShellView: View {
                                    open: openResiduePhrases, adding: false)
         setOpenResidues(open)
         submit(ResidueOpening.selectStatement(open))
+        // **AND THE VIEW GOES THERE.** Marc, 2026-12-02: *"clicking on a
+        // residue should zoom and center on that residue, same for when i
+        // click on the sequence in the ruler, use 'look at' specs"*.
+        // See `ResidueOpening.lookStatement`.
+        if let look = ResidueOpening.lookStatement(open) { submit(look) }
     }
 
     /// **A PANEL CHIP REACHES THE CANVAS THROUGH THE RULER'S OWN PATH.**
@@ -2643,6 +2669,13 @@ struct ShellView: View {
                                         open: openResiduePhrases)
         setOpenResidues(open)
         submit(ResidueOpening.selectStatement(open))
+        // **AND THE VIEW GOES TO THE MOTIF.** Marc, 2026-12-02: *"clicking
+        // on an annotation in the annotation panel should zoom and center
+        // on that motif or site"*. The chip names a SET, so the framing is
+        // the set's — `look at` over all of it, which is what makes a
+        // two-residue disulphide and a twenty-residue domain both land
+        // filling the viewport. See `ResidueOpening.lookStatement`.
+        if let look = ResidueOpening.lookStatement(open) { submit(look) }
     }
 
     /// **PFAM.** Keyed by the UniProt accession, in UniProt numbering.
@@ -2766,6 +2799,10 @@ struct ShellView: View {
     /// What the context bar says, kept here because the bar sits beside the
     /// workspace rather than inside it.
     @State private var selectionDetail: String?
+    /// What the selection RESOLVED to, in a reader's words — `Residue GLU
+    /// 170 of chain E`. Nil when there is nothing better to say than the
+    /// script's own phrase. See `OverlayLine.Selected.resolved`.
+    @State private var selectionName: String?
 
     /// **CHROME.** Which question the sequence row answers — see
     /// `SequenceColouring`. It changes how the panel is READ and not what
@@ -2865,11 +2902,32 @@ struct ShellView: View {
     /// bottom of the viewport. Lifted out for the same reason as
     /// `canvasFurniture`.
     @ViewBuilder private var bottomStripContent: some View {
-                // `Chrome.tight` between the two panels, the same 8 pt the
-                // margin keeps from the window's edge and the panels keep
-                // from each other everywhere else. It was `gridUnit`, which
-                // is the same number by accident rather than by rule.
-                VStack(spacing: Chrome.tight) {
+                // **24 PT BETWEEN THE TWO BOTTOM PANELS, AND THE NUMBER
+                // IS NOT A TASTE — IT IS WHERE THE GLASS STOPS MERGING.**
+                //
+                // Marc, 2026-12-02: *"add padding between sequence panel
+                // and bottom command panel"*. At `Chrome.tight` they read
+                // as one sheet of glass with a line across it.
+                //
+                // The first fix was `Chrome.inner`, 12 pt, the next step on
+                // the 4/8/12/16 scale — and it changed NOTHING on screen.
+                // Measured in real screenshots, a column of pixels through
+                // the gap: the panels moved apart in the layout (the
+                // strip's top edge rose by exactly 4 pt) and the gap stayed
+                // the same luma as the panels. Liquid Glass BLENDS nearby
+                // glass shapes into one surface, so the system filled the
+                // space with the thing the space was meant to break up.
+                //
+                // Measured at four widths, luma through the gap at three
+                // columns: 8 pt and 12 pt and 16 pt all merge; 24 pt leaves
+                // 14 drawable pixels of canvas; 32 pt leaves 30. 24 is the
+                // smallest that actually separates them, and 32 spends a
+                // third of a sequence track on a gap.
+                //
+                // So it is written as `Chrome.panel + Chrome.tight` rather
+                // than as 24: two numbers from the scale, with this comment
+                // saying why their sum and not the next single step.
+                VStack(spacing: Chrome.panel + Chrome.tight) {
                     if let ribbon = shownRibbon, workspace == .canvas,
                        sequenceVisible {
                         RibbonView(ribbon: ribbon, theme: theme,
@@ -4666,7 +4724,8 @@ struct ShellView: View {
             // selected. The live scene always wins; this is invisible in
             // the running app, like `shownStructure` and `shownRibbon`.
             selection: shownScene.selected.map {
-                .init(phrase: $0, detail: selectionDetail ?? "")
+                .init(phrase: $0, detail: selectionDetail ?? "",
+                      resolved: selectionName)
             },
             // **THE SAME SNAPSHOT FALLBACK THE CANVAS USES.** `structureName`
             // is set by the load path, which an `ImageRenderer` pass never
@@ -4953,14 +5012,18 @@ struct ShellView: View {
                             }
                         },
                         onCameraReset: { scene.dropTrailingTurn() },
-                        onSelection: { _, detail in
-                            // **ONLY THE DETAIL.** The SUBJECT
-                            // comes from the script: a click
-                            // writes a `select` statement (§1
-                            // allows no state change without
-                            // one), so `scene.scene.selected`
-                            // is already the phrase and this
-                            // would be a second copy of it.
+                        onSelection: { name, detail in
+                            // **THE PHRASE COMES FROM THE SCRIPT,
+                            // THE NAME FROM THE STRUCTURE.** A
+                            // click writes a `select` statement
+                            // (§1 allows no state change without
+                            // one), so `scene.scene.selected` is
+                            // already the phrase — and the phrase
+                            // is `residue 170 of chain E`, which
+                            // never says GLU. This carries the
+                            // reading beside it. See
+                            // `OverlayLine.Selected.resolved`.
+                            selectionName = name
                             selectionDetail = detail
                         },
                         tool: toolMode,
@@ -8436,6 +8499,23 @@ struct CanvasWorkspace: View {
             get { Engine.stated }
             set { Engine.stated = newValue }
         }
+        /// **THE GROUND THE ACCUMULATED PICTURE WAS TRACED AGAINST.**
+        ///
+        /// Marc, 2026-12-02: *"canvas not switch dark or light mode until I
+        /// click on the screen"*.
+        ///
+        /// A settled traced figure is RE-PRESENTED, not re-traced:
+        /// `presentTraced` resolves what is already in the accumulator and
+        /// costs no sample. The ground is baked into those samples, so
+        /// flipping the appearance repainted every panel in the window and
+        /// left the canvas exactly as it was — until something reset the
+        /// accumulator, and a click on the molecule does, which is why it
+        /// looked like the canvas was waiting to be poked.
+        ///
+        /// The raster path never showed it: it clears with the ground every
+        /// frame, so the old code was right for the renderer it was written
+        /// for and silently wrong once tracing became the default.
+        var tracedGround: Colour?
         /// The scale a property-coloured figure needs, if the scene has one.
         var legend: Legend?
         var camera: Camera
@@ -8491,97 +8571,6 @@ struct CanvasWorkspace: View {
         /// ever trace.
         var pickIDsStale = true
 
-        /// **THE RESOLUTION A TRACED DRAG RENDERS AT, chosen by measurement.**
-        ///
-        /// Full resolution is what makes a traced drag look right: at 0.7×
-        /// the one-sample denoised image is upscaled and every silhouette
-        /// stair-steps, which no denoiser can mend because aliasing is
-        /// missing resolution rather than noise.
-        ///
-        /// It is NOT free, and §2's budget is the thing being spent. 1ubq
-        /// costs 5.4 ms a frame at 0.7× and 8.76 ms at full resolution,
-        /// against a budget of 8.3 ms — already over on 660 atoms, and §2
-        /// exists to hold the frame rate on a capsid. So the scale is not a
-        /// constant: it starts full and drops to §2's 0.7× when the last
-        /// thirty frames say the budget is being missed, which is the
-        /// measurement a large structure will make for itself.
-        ///
-        /// Hysteresis both ways, because a scale that changes on a single
-        /// frame reallocates every float target and causes the stutter it is
-        /// trying to avoid.
-        nonisolated(unsafe) static var tracedDragScale: Double = 1.0
-        /// Set by `--dragtest` while it forces the resolution down, so that
-        /// the budget does not put it back before the reading is taken.
-        nonisolated(unsafe) static var tracedDragScaleHeld = false
-
-        /// Re-reads the budget mid-drag. Called once a frame while dragging.
-        @MainActor
-        static func adaptTracedDragScale(_ host: MetalLayerHost?) {
-            // `--dragtest` holds the scale where it put it. See
-            // `InteractionTest.centreWhileTurning`.
-            guard !tracedDragScaleHeld, let host else { return }
-            // **THE DISPLAY'S OWN FRAME, not §2's 8.3 ms.**
-            //
-            // 8.3 ms is 1/120 s: §2's budget is written for a 120 Hz panel,
-            // which is the hard case. Spending it on a 60 Hz display would
-            // drop a traced drag to 0.7× at 8.76 ms — half of the 16.7 ms
-            // that display actually has — and hand back the stair-stepped
-            // edges for nothing. Measured against a budget it was never
-            // meant to answer, 1ubq "failed" and fell back on a machine
-            // with room to spare.
-            //
-            // So the budget is the panel's: 70% of its frame, leaving the
-            // rest for the raster passes, the chrome and the compositor. On
-            // a 120 Hz screen that is 5.8 ms and stricter than §2; on this
-            // 60 Hz one it is 11.7 ms.
-            let hz = Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
-            let budget = (1000.0 / max(hz, 1)) * 0.7
-            //
-            // **AND THE QUESTION IS WHAT FULL SIZE WOULD COST, whatever
-            // size is being drawn.** This compared the recent GPU time with
-            // the budget at the resolution in force, down above it and back
-            // up below 60% of it, and 0.7× is 49% of the pixels: a figure
-            // a fifth over the budget satisfies both, and changes
-            // resolution twice a second. See `DragResolution`.
-            let (w, h) = host.drawableSize
-            let live = max(Double(host.resolutionScale), 0.01)
-            let full = Int(Double(w * h) / (live * live))
-            let was = tracedDragScale
-            tracedDragScale = dragResolution.scale(
-                current: was, fullPixels: full, budget: budget)
-            dragBudget = budget
-            dragFullCost = dragResolution.cost(pixels: full)
-            if tracedDragScale != was {
-                host.resolutionScale = CGFloat(tracedDragScale)
-            }
-        }
-
-        /// What moving frames have cost. Fed by `ImpostorRenderer
-        /// .movingFrameSink`, which the engine attaches when it is built.
-        nonisolated(unsafe) static var dragResolution = DragResolution()
-        /// The last answers `adaptTracedDragScale` worked from, for the
-        /// notice that says why a drag is at 0.7×.
-        nonisolated(unsafe) static var dragBudget = 0.0
-        nonisolated(unsafe) static var dragFullCost: Double?
-
-        /// **SAID, NOT DONE QUIETLY.** `BUILD.md` R2: a figure that cannot
-        /// be traced at full size inside a frame is drawn at 0.7× while it
-        /// turns, and a picture that is softer than the one it settles
-        /// into, with nothing to say why, is a plausible wrong answer. Nil
-        /// when the drag is at full resolution.
-        static func dragResolutionNotice(scale: Double, fullCost: Double?,
-                                         budget: Double) -> String? {
-            guard scale < 0.99 else { return nil }
-            let percent = Int((scale * 100).rounded())
-            guard let fullCost, budget > 0 else {
-                return "Turning at \(percent)% resolution."
-            }
-            return String(
-                format: "Turning at %d%% resolution: at full size this "
-                    + "figure takes %.1f ms a frame and the display "
-                    + "allows %.1f. It sharpens when you let go.",
-                percent, fullCost, budget)
-        }
         /// Task 4.1's raymarcher. Built once; the field is re-uploaded only
         /// when the scene changes, never when contour or carve move.
         var surface: SurfaceRaymarch?
@@ -8685,14 +8674,14 @@ struct CanvasWorkspace: View {
             return true
         }
 
-        /// The user is interacting: tier A at 0.7×.
+        /// The user is interacting: tier A, at full resolution.
         func beginInteraction() {
             guard scheduler.tier != .interactive else { return }
             scheduler.beginInteraction()
             // Discarded, not paused: averaging across a camera move blends two
             // different views into an image of neither.
             accumulation?.reset()
-            // **A TRACED DRAG KEEPS FULL RESOLUTION.**
+            // **A DRAG KEEPS FULL RESOLUTION, TRACED OR NOT.**
             //
             // §2 drops to 0.7× while dragging, which was written for a
             // rastered drag: fewer pixels, and the upscale hides under a
@@ -8701,13 +8690,20 @@ struct CanvasWorkspace: View {
             // Marc's "not very smooth". The denoiser cannot help: aliasing
             // is missing resolution, not noise.
             //
-            // The budget that justified the drop is no longer binding here:
-            // a traced drag costs 5.4 ms of §2's 8.3 ms at 0.7×, measured
-            // after the per-event scene rebuild went. Full resolution is
-            // measured below rather than assumed to fit.
-            host.resolutionScale = tracedRevision == 1
-                ? CGFloat(Self.tracedDragScale)
-                : CGFloat(RenderTier.interactive.resolutionScale)
+            // Traced drags were exempted on 2026-11-30 and a budget decided
+            // the rest. Marc, 2026-12-02: *"Use full sharpened resolution
+            // while turning"* — so the exemption becomes the rule and the
+            // budget goes with the notice that reported it. A rastered drag
+            // is the cheap case in any event: the drop was there to protect
+            // the traced one, which is now the figure's default.
+            //
+            // **AND IT IS ONE SCALE FROM BEGINNING TO END.** Every change
+            // reallocates the tracer's float targets and throws away the
+            // history a moving frame is smoothed with, which is visible as
+            // the figure changing sharpness under the hand. `--dragtest`
+            // fails on any change at all now, rather than on the second.
+            host.resolutionScale =
+                CGFloat(RenderTier.interactive.resolutionScale)
         }
 
         /// The camera stopped: tier B at full resolution.
@@ -8753,14 +8749,6 @@ struct CanvasWorkspace: View {
             self.geometry = g
             self.camera = cam
             self.accumulation = try? AccumulationPass(device: r.device)
-            if ImpostorRenderer.movingFrameSink == nil {
-                ImpostorRenderer.movingFrameSink = { seconds, pixels in
-                    Task { @MainActor in
-                        Self.dragResolution.record(
-                            milliseconds: seconds * 1000, pixels: pixels)
-                    }
-                }
-            }
             self.surface = try? SurfaceRaymarch(device: r.device)
             // SETTLED AT REST. `TierScheduler` starts `.interactive`, which is
             // right for a scheduler that expects `settle()` to follow a drag
@@ -9492,6 +9480,13 @@ struct CanvasWorkspace: View {
         // The selection follows what is open, so the halo and the sticks
         // cannot disagree about which residues are being looked at.
         onStatement(ResidueOpening.selectStatement(open))
+        // **AND THE VIEW GOES THERE**, by the same rule and through the
+        // same funnel as the ruler and the panel chips: Marc, 2026-12-02,
+        // *"clicking on a residue should zoom and center on that residue"*.
+        // See `ResidueOpening.lookStatement`.
+        if let look = ResidueOpening.lookStatement(open) {
+            onStatement(look)
+        }
     }
 
     /// The residues a click has opened, read out of the script: every
@@ -10518,7 +10513,14 @@ struct CanvasWorkspace: View {
         // corner — and the atom count beside it, because that is the number
         // a user is about to put in a `measure` or a `colour`.
         if residues.count == 1, let r = residues.first {
-            onSelection(ViewportLabels.label(of: r, in: s),
+            // **THE RESIDUE'S OWN NAME, not only its number.** Marc,
+            // 2026-12-02: *"residue name in bottom panel should report the
+            // residue name for example, 'Residue GLU 170 of chain E 9
+            // atoms' for 1atp"*. `ResiduePhrase.reading` writes it; the
+            // phrase the script selects BY is unchanged, and the line shows
+            // this instead. See `OverlayLine.Selected.resolved`.
+            onSelection(ResiduePhrase.reading(r, in: s)
+                        ?? ViewportLabels.label(of: r, in: s),
                         "\(atoms.count) atoms")
         } else if residues.isEmpty {
             onSelection(nil, "")
@@ -10536,7 +10538,13 @@ struct CanvasWorkspace: View {
             // chain A` reads `2 residues · 12 atoms` beside its phrase,
             // which is the same two facts 1,900 pixels closer together and
             // one overlay fewer.
-            onSelection("\(residues.count) residues",
+            // **NO NAME FOR A SET.** The first argument becomes the line's
+            // SUBJECT when it is there, and `4 residues` is a count, not a
+            // name: it would replace the script's own phrase with a number
+            // and the reader would lose what was selected. The count is in
+            // the detail below, where it belongs. See
+            // `OverlayLine.Selected.resolved`.
+            onSelection(nil,
                         "\(residues.count) residues · \(atoms.count) atoms")
         }
     }
@@ -10992,6 +11000,14 @@ struct CanvasWorkspace: View {
                     ?? (structure == nil || theme.appearance == .dark
                         ? theme.viewportGround
                         : Self.figureGround(figureAppearance))
+                // **A NEW GROUND IS A NEW PICTURE.** See
+                // `Engine.tracedGround`: the samples carry the ground they
+                // were traced against, so changing it has to throw them
+                // away or the canvas keeps showing the old one.
+                if engine.tracedGround != g {
+                    engine.tracedGround = g
+                    engine.accumulation?.reset()
+                }
                 // FRAME COUNTING, so "the viewport draws" is a measurement
                 // rather than a claim. `--frametest <seconds>` reports how
                 // many frames the display link actually produced and what the
@@ -11116,12 +11132,6 @@ struct CanvasWorkspace: View {
                 // rather than a comment.
                 let tracingNow = engine.tier == .settled
                     || engine.tier == .interactive
-                // Re-reads the budget while the hand is still moving: see
-                // `adaptTracedDragScale`.
-                if engine.tier == .interactive, engine.tracedRevision == 1 {
-                    CanvasWorkspace.Engine
-                        .adaptTracedDragScale(engine.host)
-                }
                 FrameCounter.shared.settledSamples =
                     engine.accumulation?.samples ?? 0
                 // **LIVE TIER C.** When the script asks for shadows and the
@@ -11600,31 +11610,15 @@ struct CanvasWorkspace: View {
                 .padding(.trailing,
                          GAWPApp.isRenderingSnapshot ? 0 : trailingInset)
             }
-            // **A DRAG AT 0.7× SAYS SO.** See `Engine.dragResolutionNotice`.
-            // In a `TimelineView` for the scale bar's reason: the engine
-            // publishes nothing. At the TOP: the first placement was the
-            // bottom corner, and a capture of the real window showed it
-            // lying across the legend.
-            .overlay(alignment: .topLeading) {
-                TimelineView(.animation) { _ in
-                    if engine.tier == .interactive,
-                       engine.tracedRevision == 1,
-                       let notice = Engine.dragResolutionNotice(
-                        scale: Double(engine.host.resolutionScale),
-                        fullCost: Engine.dragFullCost,
-                        budget: Engine.dragBudget) {
-                        Text(notice)
-                            .font(.system(
-                                size: CGFloat(TypeScale.size(.caption))))
-                            .foregroundStyle(
-                                swiftUIColour(theme.secondaryText))
-                            .frame(maxWidth: 420, alignment: .leading)
-                            .padding(.leading, 16)
-                            .padding(.top, 36)
-                            .allowsHitTesting(false)
-                    }
-                }
-            }
+            // **THERE IS NO "TURNING AT 70% RESOLUTION" NOTICE, because a
+            // drag no longer drops resolution.** Marc, 2026-12-02: *"remove
+            // text 'Turning at 17% resolution...'"* and *"use full
+            // sharpened resolution while turning"*.
+            //
+            // The notice was right while the drop existed: R2 says a figure
+            // that is softer than the one it settles into must say why. The
+            // drop is gone, so the sentence has nothing to report and
+            // keeping it would be furniture. See `Engine.beginInteraction`.
             // WHAT IS LOADED, AND WHAT IS WRONG WITH IT.
             // Its own view, because inlining it defeated the type checker.
             // THE PROVENANCE OVERLAY IS GONE; the context bar carries it.
@@ -11970,13 +11964,32 @@ struct CanvasWorkspace: View {
                             engine.renderer.liveIDBufferSize
                                 .map { ($0.width, $0.height) }
                         }
+                        // **THROUGH THE APP'S OWN ZOOM, which writes the
+                        // sentence.** This moved the camera directly, so
+                        // `aZoomSurvivesTheNextStatement` was measuring
+                        // whether an UNSENTENCED gesture survives a
+                        // rebuild — the opposite of §1, and it passed only
+                        // while no script in the run had a camera line in
+                        // it. The wheel, the two buttons and the pinch all
+                        // go through `zoomBy(_:_:)`; so does the harness
+                        // now, and the check is about the thing the app
+                        // actually does.
                         InteractionTest.zoomBy = { f in
-                            engine.camera.zoom(factor: f)
+                            zoomBy(f, engine)
                         }
                         InteractionTest.selectedAtoms = {
                             engine.geometry.selectedAtomIndices().count
                         }
-
+                        // **THE GROUND, READ OFF THE PICTURE.** See
+                        // `InteractionTest.theCanvasFollowsTheAppearance`:
+                        // the defect it guards is a flag changing while
+                        // the image does not, so nothing short of the
+                        // image answers it. `liveGroundCorner` reads the
+                        // tracer's own albedo guide, which carries the
+                        // ground of the frame that was actually traced.
+                        InteractionTest.canvasCorner = {
+                            engine.renderer.liveGroundCorner()
+                        }
                     }
                 }
                 if let seconds = InteractionTest.dragTestSeconds {
@@ -12006,12 +12019,17 @@ struct CanvasWorkspace: View {
                                     y: c.y * size.height), c.count)
                             },
                             viewport: { engine.host.pointSize },
+                            // **THE ONLY THING THAT CHANGES A DRAG'S
+                            // RESOLUTION IS THIS.** Nothing in the app
+                            // does any more (see `beginInteraction`), and
+                            // the check it feeds is about what happens to
+                            // the PICTURE when the drawable is re-sized
+                            // under it — a defect worth a standing test
+                            // whether or not the app ever does it.
                             holdScale: { scale in
-                                CanvasWorkspace.Engine.tracedDragScaleHeld
-                                    = scale != nil
-                                guard let scale else { return }
-                                CanvasWorkspace.Engine.tracedDragScale = scale
-                                engine.host.resolutionScale = CGFloat(scale)
+                                engine.host.resolutionScale = CGFloat(
+                                    scale ?? RenderTier.interactive
+                                        .resolutionScale)
                             },
                             scale: { Double(engine.host.resolutionScale) })
                         InteractionTest.runDragTest(
@@ -13537,8 +13555,9 @@ enum ChromeInsets {
     /// down the width came out 30% short and the shift 43% too large. With
     /// the margin and the strip open that carried the whole figure about
     /// 60 pt left and 50 pt up when a drag began and back when it ended,
-    /// and again each time `adaptTracedDragScale` changed its mind
-    /// mid-drag. The camera's target never moved, which is why every check
+    /// and again each time the drag's resolution changed under it (which
+    /// it no longer does: see `Engine.beginInteraction`). The camera's
+    /// target never moved, which is why every check
     /// of the camera agreed that nothing was wrong.
     ///
     /// The gate's centring check measured the figure AT REST, where the

@@ -405,6 +405,7 @@ enum InteractionTest {
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         results.append(await clickOpensAndClosesAResidue(window: window))
+        results.append(await theCanvasFollowsTheAppearance())
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
         }
@@ -713,6 +714,13 @@ extension InteractionTest {
     /// own `pointed` is view state two levels down; this is the same value
     /// where a harness can read it.
     @MainActor static var pointedLabel: String?
+
+    /// **WHAT COLOUR THE CANVAS IS WHERE THERE IS NO FIGURE**, read from
+    /// the settled image the viewport is presenting. Nil until something
+    /// has been accumulated. Supplied by the canvas; see
+    /// `theCanvasFollowsTheAppearance`.
+    @MainActor static var canvasCorner: () -> (r: Double, g: Double,
+                                               b: Double)? = { nil }
     /// How many atoms the halo was last asked to light.
     @MainActor static var haloAtoms: Int = 0
 }
@@ -1045,7 +1053,6 @@ extension InteractionTest {
         // centroid moves while the camera sits exactly still. A measurement
         // that cannot tell "the view was refitted" from "the picture gained
         // atoms" answers a different question from the one asked.
-        let before = camera()
         let scale = window.backingScaleFactor
         let centre = CGPoint(x: metal.minX + CGFloat(pixels.x) / scale,
                              y: metal.minY + CGFloat(pixels.y) / scale)
@@ -1073,6 +1080,22 @@ extension InteractionTest {
         let height = window.contentView?.bounds.height ?? 0
         await clickOnce(at: CGPoint(x: hit.x, y: height - hit.y), in: window)
         await settle(0.6)
+        // **THE CAMERA IS READ AFTER THE CLICK, NOT BEFORE IT.**
+        //
+        // Since 2026-12-02 a click on a residue writes `look at <residue>`
+        // as well as a selection: Marc asked for a click to zoom and centre
+        // on what it opens, so the click MOVES the camera on purpose and
+        // the script says why. Reading `before` first counted that
+        // deliberate framing as the refit this check exists to catch — it
+        // reported 139.77 Å to 29.86 Å, which is a click doing exactly what
+        // it is now for.
+        //
+        // What the check is about is unchanged and is the two statements
+        // below: a sentence that changes what is VISIBLE must not refit the
+        // view. The script carries the click's `look at` by then, so
+        // replaying it lands the camera in the same place every time, and a
+        // refit would still show up as a change.
+        let before = camera()
         // **AND A STATEMENT THAT CHANGES THE EXTENT**, which is the one the
         // old code actually moved.
         //
@@ -1152,11 +1175,23 @@ extension InteractionTest {
     /// inside the hosting view that also holds the Metal view, so AppKit
     /// reports the same view for both. So the overlay says where it put
     /// them, and a point within a marker's reach is not aimed at.
+    ///
+    /// **48 PT, NOT 24, AND THE REPORTED POINT IS NOT THE EXTENT.** On
+    /// 2026-12-02 a click 50 pt from the nearest marker's reported centre
+    /// still reached that marker on 1ATP: it wrote `select residues 184 to
+    /// 186 of chain E` and opened nothing, and the check read that as the
+    /// app failing to open a residue. A marker is a `VStack` positioned on
+    /// the point below, and it GROWS when the pointer is over it — the
+    /// site's name appears above the glyph in a capsule as wide as the
+    /// name — so the circle's 14 pt is the smallest it ever is. Clearance
+    /// is cheap here: this search has a 240 pt radius of candidates to
+    /// choose from and only has to find one pixel that is honestly the
+    /// molecule's.
     @MainActor
     static func viewportTakesClick(at p: CGPoint, in metal: CGRect) -> Bool {
         let local = CGPoint(x: p.x - metal.minX, y: p.y - metal.minY)
         return !siteMarkerPoints.contains {
-            abs($0.x - local.x) < 24 && abs($0.y - local.y) < 24
+            abs($0.x - local.x) < 48 && abs($0.y - local.y) < 48
         }
     }
 
@@ -1302,65 +1337,61 @@ extension InteractionTest {
                 + "to click on, so closing it was not tried")
         }
 
-        // ⌘-click twice on two different places: both open.
-        var second: CGPoint?
-        // **FROM 6 POINTS, NOT 36.** The figure is small by the time this
-        // check runs — the zoom checks leave 1UBQ about 75 pt across — so a
-        // search starting 36 pt out begins at its edge and 240 pt is off the
-        // molecule entirely. A neighbouring residue is a few points away.
-        search2: for radius in stride(from: 6.0, through: 200.0, by: 6.0) {
-            for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
-                let a = degrees * Double.pi / 180
-                let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
-                                y: centre.y + CGFloat(sin(a)) * radius)
-                let px = Int((p.x - metal.minX) * scale)
-                let py = Int((p.y - metal.minY) * scale)
-                // **A DIFFERENT RESIDUE, not merely a different pixel.**
-                guard let r = residueAt(px, py), r != firstResidue,
-                      viewportTakesClick(at: p, in: metal) else {
-                    continue
-                }
-                second = p
-                break search2
-            }
-        }
-        if let second {
-            await clickOnce(at: CGPoint(x: first.x, y: height - first.y),
-                            in: window)
-            await clickOnce(at: CGPoint(x: second.x, y: height - second.y),
-                            in: window, flags: [.command])
-            let open = liveScript.filter {
-                $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
-            }
-            if open.count < 2 {
-                faults.append("⌘-click left \(open.count) residue(s) open, "
-                    + "so it replaced the first instead of adding to it")
-            }
-        } else {
-            // Say what it found, or this is a fact about the harness
-            // reported as one about the app.
-            var sampled = 0, resolved = 0
-            var others = Set<Int>()
-            for radius in stride(from: 6.0, through: 200.0, by: 6.0) {
+        // ⌘-click: open one, then add a second.
+        //
+        // **EVERY POINT IS FOUND AFTER THE CLICK BEFORE IT.** Since
+        // 2026-12-02 a click writes `look at <residue>` as well as a
+        // selection — Marc asked for a click to zoom and centre on what it
+        // opens — so the figure is somewhere else by the time the next
+        // click lands. This searched once and clicked twice, and after the
+        // reframing landed the second click was aimed at the picture that
+        // used to be there: it hit the background, which deselects, and
+        // the check reported that ⌘ had replaced the first residue.
+        func atomPixel(other than: Int?) -> (point: CGPoint, residue: Int)? {
+            guard let c = figureCentre(), c.count > 0 else { return nil }
+            let from = CGPoint(x: metal.minX + CGFloat(c.x) / scale,
+                               y: metal.minY + CGFloat(c.y) / scale)
+            for radius in stride(from: 0.0, through: 240.0, by: 6.0) {
                 for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
                     let a = degrees * Double.pi / 180
-                    let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
-                                    y: centre.y + CGFloat(sin(a)) * radius)
-                    sampled += 1
-                    if let r = residueAt(Int((p.x - metal.minX) * scale),
-                                         Int((p.y - metal.minY) * scale)) {
-                        resolved += 1
-                        others.insert(r)
-                    }
+                    let p = CGPoint(x: from.x + CGFloat(cos(a)) * radius,
+                                    y: from.y + CGFloat(sin(a)) * radius)
+                    guard let r = residueAt(Int((p.x - metal.minX) * scale),
+                                            Int((p.y - metal.minY) * scale)),
+                          r != than,
+                          viewportTakesClick(at: p, in: metal)
+                    else { continue }
+                    return (p, r)
                 }
             }
-            let live = liveScript.joined(separator: " | ")
-            faults.append("INCONCLUSIVE for ⌘-click: of \(sampled) points "
-                + "around (\(Int(centre.x)), \(Int(centre.y))), \(resolved) "
-                + "resolved to a residue and they were "
-                + "\(others.count) distinct one(s); the first click was on "
-                + "\(firstResidue.map(String.init) ?? "nothing"). "
-                + "The script says: \(live)")
+            return nil
+        }
+        if let one = atomPixel(other: nil) {
+            await clickOnce(at: CGPoint(x: one.point.x,
+                                        y: height - one.point.y), in: window)
+            await settle(0.5)
+            if let two = atomPixel(other: one.residue) {
+                await clickOnce(at: CGPoint(x: two.point.x,
+                                            y: height - two.point.y),
+                                in: window, flags: [.command])
+                await settle(0.5)
+                let open = liveScript.filter {
+                    $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
+                }
+                if open.count < 2 {
+                    faults.append("⌘-click left \(open.count) residue(s) "
+                        + "open, so it replaced the first instead of adding "
+                        + "to it")
+                }
+            } else {
+                faults.append("INCONCLUSIVE for ⌘-click: residue "
+                    + "\(one.residue) opened and the view framed on it, and "
+                    + "no second residue then had a pixel clear of the site "
+                    + "markers to click on")
+            }
+        } else {
+            faults.append("INCONCLUSIVE for ⌘-click: nothing on screen "
+                + "resolves to a residue")
         }
 
         let live = liveScript.filter { $0.hasPrefix("show residue ") }
@@ -1531,6 +1562,9 @@ extension InteractionTest {
         guard let metal = metalFrame(in: window) else {
             return Result(name: name, passed: false, note: "no viewport")
         }
+        // See `frameEverything`: the checks before this one click a
+        // residue, and a click now frames what it opens.
+        await frameEverything()
         guard let c = figureCentre() else {
             return Result(
                 name: name, passed: false,
@@ -1563,6 +1597,71 @@ extension InteractionTest {
 }
 
 extension InteractionTest {
+
+    /// **THE CAMERA THESE CHECKS MEASURE, PUT WHERE THEY EXPECT IT.**
+    ///
+    /// The seventeen checks share one running app and run in order, so each
+    /// inherits whatever the last one left behind. That was harmless while
+    /// a click moved nothing but the selection. Since 2026-12-02 a click on
+    /// a residue — on the molecule, on the ruler or on a panel chip —
+    /// writes `look at <residue>`, which is what Marc asked for and is a
+    /// deliberate reframing: the checks that follow `sequenceClickSelects…`
+    /// were then measuring a figure zoomed to one residue and reporting it
+    /// as a framing defect.
+    ///
+    /// So a check about FRAMING says what framing it is about, in the
+    /// language, through the app's own statement channel. `look at atoms`
+    /// is `MenuCatalogue`'s own "Look at Everything" and frames what a load
+    /// frames.
+    static func frameEverything() async {
+        FileRequests.shared.statementRequested = "look at atoms"
+        await settle(0.9)
+    }
+
+    /// **THE CANVAS FOLLOWS THE APPEARANCE SWITCH, WITHOUT BEING POKED.**
+    ///
+    /// Marc, 2026-12-02: *"canvas not switch dark or light mode until i
+    /// click on the screen"*. A settled traced figure is RE-PRESENTED
+    /// rather than re-traced, and the ground is baked into the samples, so
+    /// flipping the appearance repainted every panel in the window and left
+    /// the canvas showing the ground it had been traced against — until
+    /// something reset the accumulator, which a click does.
+    ///
+    /// Measured on the PRESENTED IMAGE and not on a flag: the whole defect
+    /// was that the flag changed and the picture did not. A corner of the
+    /// settled image is the ground, because the figure is framed in the
+    /// middle of the visible canvas.
+    static func theCanvasFollowsTheAppearance() async -> Result {
+        let name = "the canvas follows the appearance switch"
+        let was = FileRequests.shared.appearance
+        defer { FileRequests.shared.appearance = was }
+        guard let before = canvasCorner() else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: nothing is accumulated, so "
+                              + "there is no settled image to read")
+        }
+        FileRequests.shared.appearance = was == .light ? .dark : .light
+        await settle(1.5)
+        guard let after = canvasCorner() else {
+            return Result(name: name, passed: false,
+                          note: "the settled image went away when the "
+                              + "appearance changed")
+        }
+        func luma(_ c: (r: Double, g: Double, b: Double)) -> Double {
+            0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+        }
+        let moved = abs(luma(after) - luma(before))
+        return Result(
+            name: name, passed: moved > 0.2,
+            note: String(
+                format: moved > 0.2
+                    ? "the ground went from %.2f to %.2f in luma with no "
+                      + "click to prompt it"
+                    : "THE CANVAS DID NOT REPAINT: the ground was %.2f in "
+                      + "luma and is %.2f, so the appearance changed and "
+                      + "the picture did not",
+                luma(before), luma(after)))
+    }
 
     /// **THE FIRST DRAG AFTER A LOAD TURNS AS FAR AS THE SECOND.**
     ///
@@ -1641,6 +1740,9 @@ extension InteractionTest {
               let metal = metalFrame(in: window) else {
             return Result(name: name, passed: false, note: "no viewport")
         }
+        // A pan is measured in points across the picture, so it has to
+        // start from a known scale. See `frameEverything`.
+        await frameEverything()
         guard let before = figureCentre() else {
             return Result(name: name, passed: false,
                           note: "INCONCLUSIVE: nothing is drawn to pan")
@@ -2361,12 +2463,20 @@ extension InteractionTest {
             print("drag      NOT MEASURED — this figure is not one the "
                   + "viewport traces, so the traced share says nothing")
         }
-        // **ONE CHANGE OF RESOLUTION IS A DECISION; TWO IS DITHERING.** Each
+        // **A DRAG CHANGES RESOLUTION NOT AT ALL, since 2026-12-02.**
+        //
+        // It used to be allowed one change: the scale dropped to §2's 0.7×
+        // when a figure missed the display's frame budget, and each change
         // reallocates the tracer's targets and drops the history a moving
-        // frame is smoothed with. See `DragResolution`.
-        if widthChanges > 1 {
+        // frame is smoothed with, so one was a decision and two were
+        // dithering. Marc asked for full resolution throughout, so zero is
+        // the only answer that is still correct — and this check is what
+        // would catch anything putting the drop back by accident. See
+        // `CanvasWorkspace.Engine.beginInteraction`.
+        if widthChanges > 0 {
             failures.append("the drag changed resolution \(widthChanges) "
-                + "times while the button was held")
+                + "times while the button was held, and a drag now renders "
+                + "every pixel from beginning to end")
         }
         if dragScene > 0 || dragTracer > 0 {
             failures.append("the scene was rebuilt \(dragScene) times and "

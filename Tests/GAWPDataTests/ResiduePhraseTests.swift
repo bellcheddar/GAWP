@@ -65,4 +65,36 @@ struct ResiduePhraseListTests {
     func empty() {
         #expect(ResiduePhrase.listed([]) == "")
     }
+
+    /// **THE READER'S FORM, which is not the parser's.**
+    ///
+    /// `Residue GLU 170 of chain E`. Marc, 2026-12-02, of the one line:
+    /// *"residue name in bottom panel should report the residue name"*.
+    /// Deliberately not interchangeable with `of(_:in:)` — `GLU` is not in
+    /// §5's noun for a residue and a sentence carrying it would not
+    /// round-trip, so a test holds the two apart.
+    @Test("a residue reads with its name and selects without it")
+    func readingCarriesTheName() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/1atp.cif")
+        let s = try MMCIFReader().read(contentsOf: url)
+        let r = try #require((0..<s.residues.count).first {
+            s.residues[$0].authSeqID != nil
+                && s.residues[$0].compID.count == 3
+        })
+        let res = s.residues[r]
+        let n = try #require(res.authSeqID)
+        let chain = s.chains[Int(res.chainIndex)].authAsymID
+        #expect(ResiduePhrase.reading(r, in: s)
+                == "Residue \(res.compID) \(n) of chain \(chain)",
+                "the reading is \(ResiduePhrase.reading(r, in: s) ?? "nil")")
+        // And the phrase the SCRIPT uses is unchanged: §5 has no noun that
+        // carries a compound name, so a sentence with GLU in it would not
+        // round-trip.
+        #expect(ResiduePhrase.of(r, in: s)
+                == "residue \(n) of chain \(chain)",
+                "the phrase is \(ResiduePhrase.of(r, in: s) ?? "nil")")
+    }
 }
