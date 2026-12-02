@@ -1,52 +1,49 @@
-GAWP understands a great deal more of what you type, and no longer writes a
-line it cannot read back.
+Turning a structure is smooth, still, and stays where you put it.
 
-THE SHAPE OF THE PROBLEM
+THE FIGURE NO LONGER JUMPS WHILE YOU TURN IT
 
-Typing `color white` worked. Typing `color rainbow` did nothing at all: white
-is a colour, so it was understood, while rainbow is a property and was read
-as the name of something in your structure. Two instructions that look alike,
-one of which worked.
+Grab a structure and it shifted, then shifted back when you let go. While a
+drag is in progress the picture is drawn at seven tenths of its size to keep
+up, and the measurement that centres the figure in the window was taken in
+pixels rather than in points. So the moment the size dropped, the viewport
+appeared narrower than it is and the figure was pushed off centre by nearly
+half a window margin.
 
-That asymmetry, rather than any one missing word, was the thing to hunt. So
-every verb, every way of naming a thing, every style, colour, property,
-decoration and measurement was crossed with the shapes a person types: some
-thirty four thousand sentences, each one parsed, written down, and parsed
-again to see whether it still said the same thing.
+The camera never moved, which is why every check of the camera agreed that
+nothing was wrong. It is measured in points now, which a drag does not
+change.
 
-WHAT CAME BACK
+IT NO LONGER SPARKLES
 
-Sentences that work rose from about thirteen thousand to about sixteen
-thousand.
+While the camera moves, each frame is a single pass of ray tracing. Both the
+ray through each pixel and the ray towards the lamp were being nudged at
+random, so every pixel along an outline or a shadow edge flipped between the
+figure and the background, or between lit and unlit, on every frame. That is
+what the sparkle was.
 
-A hundred and twenty four of them were written into a script in a form GAWP
-could not read back as itself, so a saved figure quietly meant something
-different the next time it was opened. That number is now nil.
+The first ray of a view now goes straight through the middle of the pixel and
+the middle of the lamp, so an outline stays where it is. Only bounced light
+is averaged between frames.
 
-And one answered confidently and wrongly: `select residues with B-factor
-greater than 40` selected every atom in the structure rather than the 995
-that qualify. A wrong answer is worse than a refusal, and the check that
-covered it had only ever looked at the words, never at what was selected.
+Counted as pixels that change between two frames of the same view: sticks
+went from 22 in every thousand to under one in two thousand. The picture is
+also closer to a fully converged one than it was, so this is sharpness, not
+blur.
 
-SOME OF WHAT NOW WORKS
+A KINASE TURNS AT SIXTY FRAMES A SECOND
 
-Colouring by a property however you say it: `colour the protein rainbow`, `in
-rainbow`, `by spectrum`, `by bfactors`. The documented short forms `col` and
-`c`. Fifty two more colour names, including purple, navy, gold and brown.
-Hiding by any spelling that showing already accepted, which was thirty three
-of fifty four. `all the residues`. Amino acids by full name, `lys 72`,
-`Lys-72`, `magnesium ions`, `water molecules`. Residue ranges written `72
-through 80`. Distances from a secondary structure: `within 5 of the strands`.
+It managed about fifty. Ray tracing was not the reason: the graphics card was
+half idle. GAWP writes a sentence into your script as you turn the figure,
+and it was rewriting it many times a second, which made the whole panel
+rebuild itself each time.
 
-And four verbs that take a name used to drop silently whatever you typed
-after it. They now say so.
+The sentence is written when you let go, and also whenever your hand rests
+for a quarter of a second. So the script is right whenever you could actually
+read it, and the worst frame during a drag went from 64 milliseconds to 19.
 
-ASKING IN PLAIN ENGLISH
+A HONEST GPU METER
 
-The on-device model gets about eight percent more requests right. The larger
-repair is that with a structure open, the app had been discarding any
-suggestion whose subject was not a set of atoms, which quietly ruled out
-every measurement, every camera move, and loading or aligning anything: six
-of nineteen verbs could be reached by asking in English. All of them can now.
-
-Nothing about what GAWP WRITES has changed. The same figures, the same files.
+The meter beside the on-device model could not fall: a figure that had
+finished drawing reported nothing, so the bar stayed at the cost of work that
+had already stopped. It now shows what the card is doing, including that a
+large structure costs more than one frame's worth while its image converges.
