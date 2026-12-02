@@ -1,49 +1,50 @@
-Turning a structure is smooth, still, and stays where you put it.
+Sharper while you turn it, and a click now takes you to what you clicked.
 
-THE FIGURE NO LONGER JUMPS WHILE YOU TURN IT
+FULL RESOLUTION WHILE YOU TURN THE FIGURE
 
-Grab a structure and it shifted, then shifted back when you let go. While a
-drag is in progress the picture is drawn at seven tenths of its size to keep
-up, and the measurement that centres the figure in the window was taken in
-pixels rather than in points. So the moment the size dropped, the viewport
-appeared narrower than it is and the figure was pushed off centre by nearly
-half a window margin.
+Dragging used to draw the picture at seven tenths of its size and stretch it
+back up, with a line in the corner explaining why. Stretching a ray-traced
+image turns every outline into a staircase, and no amount of filtering mends
+that, because what is missing is resolution rather than smoothness.
 
-The camera never moved, which is why every check of the camera agreed that
-nothing was wrong. It is measured in points now, which a drag does not
-change.
+So a drag now renders every pixel, and the line that apologised for it is
+gone. What it costs is measured instead of traded away: a kinase of three
+thousand atoms drawn as a cartoon with sticks turns at sixty frames a second
+and spends 15.5 ms of a 60 Hz display's 16.7.
 
-IT NO LONGER SPARKLES
+CLICKING A RESIDUE TAKES YOU TO IT
 
-While the camera moves, each frame is a single pass of ray tracing. Both the
-ray through each pixel and the ray towards the lamp were being nudged at
-random, so every pixel along an outline or a shadow edge flipped between the
-figure and the background, or between lit and unlit, on every frame. That is
-what the sparkle was.
+Click a residue on the structure, on the sequence ruler, or on an annotation
+in the right-hand column, and the view now zooms and centres on it as well as
+opening its atoms. It is written into the script as "look at", so it saves,
+reloads and undoes like anything else you type.
 
-The first ray of a view now goes straight through the middle of the pixel and
-the middle of the lamp, so an outline stays where it is. Only bounced light
-is averaged between frames.
+STICKS ARE COLOURED BY ELEMENT
 
-Counted as pixels that change between two frames of the same view: sticks
-went from 22 in every thousand to under one in two thousand. The picture is
-also closer to a fully converged one than it was, so this is sharpness, not
-blur.
+A residue or a ligand shown as sticks now reads the way every structural
+biologist expects: carbons keep the colour the figure gave them, nitrogen is
+blue, oxygen red, sulfur yellow. Anything you say yourself still wins.
 
-A KINASE TURNS AT SIXTY FRAMES A SECOND
+THE READOUT NAMES THE RESIDUE
 
-It managed about fifty. Ray tracing was not the reason: the graphics card was
-half idle. GAWP writes a sentence into your script as you turn the figure,
-and it was rewriting it many times a second, which made the whole panel
-rebuild itself each time.
+The line above the command bar showed "residue 170 of chain E", which is what
+the grammar selects by and says nothing about which residue it is. It now
+reads "Residue GLU 170 of chain E".
 
-The sentence is written when you let go, and also whenever your hand rests
-for a quarter of a second. So the script is right whenever you could actually
-read it, and the worst frame during a drag went from 64 milliseconds to 19.
+DARK AND LIGHT SWITCH STRAIGHT AWAY
 
-A HONEST GPU METER
+A finished ray-traced picture is held rather than redrawn, and the background
+was part of what had been drawn, so changing the appearance repainted every
+panel and left the structure on the old background until you clicked
+something. Changing it now starts the picture again.
 
-The meter beside the on-device model could not fall: a figure that had
-finished drawing reported nothing, so the bar stayed at the cost of work that
-had already stopped. It now shows what the card is doing, including that a
-large structure costs more than one frame's worth while its image converges.
+SELECTION HALOES AND THE PANELS
+
+The pink outline around a selection is thicker, is drawn solid on anything
+too small to carry a band — a water seen from across the structure — and now
+appears in figures exported from the command line, where it had never been
+drawn at all.
+
+The right-hand column reaches the top of the window, its corners are round
+instead of square, and the sequence panel and the command bar are far enough
+apart to read as two panels.
