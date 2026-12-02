@@ -1,46 +1,52 @@
-Ray traced figures have their depth back.
+GAWP understands a great deal more of what you type, and no longer writes a
+line it cannot read back.
 
-WHAT WAS WRONG
+THE SHAPE OF THE PROBLEM
 
-The previous build fixed a lamp that swung about as you turned the figure,
-and in doing so made the figure flat. It was brighter and the same from every
-side, but the shadows that tell you a pocket is a pocket had gone, and a
-traced cartoon looked much like an ordinary drawn one.
+Typing `color white` worked. Typing `color rainbow` did nothing at all: white
+is a colour, so it was understood, while rainbow is a property and was read
+as the name of something in your structure. Two instructions that look alike,
+one of which worked.
 
-Three causes, all in the same lighting rig.
+That asymmetry, rather than any one missing word, was the thing to hunt. So
+every verb, every way of naming a thing, every style, colour, property,
+decoration and measurement was crossed with the shapes a person types: some
+thirty four thousand sentences, each one parsed, written down, and parsed
+again to see whether it still said the same thing.
 
-The lights added up to more than white on an open surface, so highlights were
-clipped: everything above white became the same white, and the shading that
-carried the form was thrown away.
+WHAT CAME BACK
 
-A fixed amount of ambient light was added wherever a ray landed, so the
-bottom of a groove received exactly as much as a face pointing at the lamp.
-Ambient light now comes from the sky, which only a ray that escapes the
-molecule can see, so a buried point stays dark because its rays never get
-out. A little is kept as a floor, so a pocket reads dark rather than black.
+Sentences that work rose from about thirteen thousand to about sixteen
+thousand.
 
-And the key light sat thirty degrees off your line of sight, which put its
-shadows behind the things casting them. It now rakes across the figure from
-the same side, where a shadow falls somewhere you can see it.
+A hundred and twenty four of them were written into a script in a form GAWP
+could not read back as itself, so a saved figure quietly meant something
+different the next time it was opened. That number is now nil.
 
-HOW IT WAS CHECKED
+And one answered confidently and wrongly: `select residues with B-factor
+greater than 40` selected every atom in the structure rather than the 995
+that qualify. A wrong answer is worse than a refusal, and the check that
+covered it had only ever looked at the words, never at what was selected.
 
-Measuring average brightness said the previous build was an improvement,
-which is how it shipped: average brightness cannot see depth. The measurement
-is now the spread of brightness across the figure, which is what depth is.
+SOME OF WHAT NOW WORKS
 
-On a kinase surface, the spread went from a quarter of the mean to two
-fifths, and highlights sit at the colour's own brightness instead of past it.
-There is also a direct test: a sphere at the bottom of a well of sixteen
-others reads 28 of 255 where the same sphere in the open reads 202. Under the
-previous build those were 97 and a clipped 255.
+Colouring by a property however you say it: `colour the protein rainbow`, `in
+rainbow`, `by spectrum`, `by bfactors`. The documented short forms `col` and
+`c`. Fifty two more colour names, including purple, navy, gold and brown.
+Hiding by any spelling that showing already accepted, which was thirty three
+of fifty four. `all the residues`. Amino acids by full name, `lys 72`,
+`Lys-72`, `magnesium ions`, `water molecules`. Residue ranges written `72
+through 80`. Distances from a secondary structure: `within 5 of the strands`.
 
-The figure is still lit the same from every side, which was the point of the
-previous change and is kept.
+And four verbs that take a name used to drop silently whatever you typed
+after it. They now say so.
 
-AND A TEST THAT ONLY EVER OPENED ONE PROTEIN
+ASKING IN PLAIN ENGLISH
 
-The checks that drive the mouse ran on ubiquitin alone: a small protein with
-one chain and no ligand. They now run on a kinase with its ligand, metals and
-waters as well, and say which structure a failure came from. Two checks had
-been quietly wrong about the kinase for as long as they had existed.
+The on-device model gets about eight percent more requests right. The larger
+repair is that with a structure open, the app had been discarding any
+suggestion whose subject was not a set of atoms, which quietly ruled out
+every measurement, every camera move, and loading or aligning anything: six
+of nineteen verbs could be reached by asking in English. All of them can now.
+
+Nothing about what GAWP WRITES has changed. The same figures, the same files.
