@@ -657,7 +657,18 @@ public struct Camera: Sendable, Equatable {
         for (name, unit) in [("x", SIMD3<Float>(1, 0, 0)),
                              ("y", SIMD3<Float>(0, 1, 0)),
                              ("z", SIMD3<Float>(0, 0, 1))] {
-            if simd_dot(axis, unit) > 0.9999 { return "about \(name)" }
+            // **ONLY WHEN THE NUMBERS WOULD SAY THE SAME.** This asked for
+            // a dot product over 0.9999, which is anything within 0.81° of
+            // the axis, and a turn of nearly 180° about an axis 0.8° out
+            // lands 1.6° away. `rotation(from:to:)` had already declined
+            // to snap exactly those, and this snapped them on the way to
+            // the page. Found by reading on 2026-12-02 and reproduced by
+            // `CameraSentenceTests.nearlyNamed`; not seen in a real drag.
+            // Three decimals is what the general form writes, so an
+            // axis that rounds to the unit vector at three decimals is one
+            // the name states exactly as well as the numbers would.
+            let d = simd_abs(axis - unit)
+            if simd_reduce_max(d) < 0.0005 { return "about \(name)" }
         }
         return "about the axis "
             + [axis.x, axis.y, axis.z]

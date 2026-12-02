@@ -1161,24 +1161,36 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # one, so the run forces the
   # drop half-way through a held turn and fails on a pivot that moves, a
   # picture that jumps, or more than one change of resolution in a drag.
-  echo "── interaction · a sustained drag ──"
-  dr_log=/tmp/gawp-ci-drag.log
+  #
+  # **ON BOTH STRUCTURES, AND AT THE DISPLAY'S RATE**, since 2026-12-02. This
+  # ran on 1UBQ alone and passed anything with a p95 under two display
+  # intervals, and 1ATP dragged at 52 frames a second for as long as that was
+  # so: each frame's rewrite of the drag sentence re-evaluated the shell, and
+  # the shell is bigger for a bigger structure. The sentence is written when
+  # the hand stops now (Marc's ruling of 2026-12-02), and the run fails on
+  # anything written while the pointer moves, on other than one sentence a
+  # gesture, on a view that moves more than 0.2 degrees when the button comes
+  # up, and on less than 95% of the display's rate.
+  for dr_structure in 1ubq 1atp; do
+  echo "── interaction · a sustained drag · $dr_structure ──"
+  dr_log=/tmp/gawp-ci-drag-$dr_structure.log
   set +e
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
-       -ApplePersistenceIgnoreState YES --open 1ubq --dragtest 6 \
+       -ApplePersistenceIgnoreState YES --open $dr_structure --dragtest 6 \
        > "$dr_log" 2>&1
   dr_status=$?
   set -e
   if [ "$dr_status" -eq 0 ]; then
-    grep -E '^(drag|ok  ) ' "$dr_log" | sed 's/^/mouse     /'
+    grep -E '^(drag|ok  ) ' "$dr_log" | sed "s/^/mouse     $dr_structure · /"
   elif [ "$dr_status" -eq 2 ]; then
-    grep -E '^drag ' "$dr_log" | sed 's/^/mouse     /'
-    echo "mouse     DRAG NOT VERIFIED THIS RUN — re-run with GAWP able to come to the front" >&2
+    grep -E '^drag ' "$dr_log" | sed "s/^/mouse     $dr_structure · /"
+    echo "mouse     DRAG NOT VERIFIED THIS RUN on $dr_structure — re-run with GAWP able to come to the front" >&2
   else
-    echo "the sustained drag failed. Its output:" >&2
+    echo "the sustained drag failed on $dr_structure. Its output:" >&2
     grep -E '^(drag|FAIL|ok) ' "$dr_log" >&2
     exit 1
   fi
+  done
 
   # **THE SPLASH IS A SECOND LAUNCH, BECAUSE IT IS A DIFFERENT SCREEN.**
   #

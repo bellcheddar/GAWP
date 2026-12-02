@@ -88,6 +88,45 @@ struct CameraSentenceTests {
                 "\(line) replays \(off)° away from the drag it describes")
     }
 
+    /// **A TURN ABOUT AN AXIS THAT IS NEARLY x IS NOT WRITTEN AS `about x`.**
+    ///
+    /// `rotation(from:to:)` snaps to a named axis only when the snapped
+    /// rotation is within a tenth of a degree of the real one. `axisPhrase`
+    /// then named the axis again by itself, for anything within 0.81° of
+    /// one (a dot product over 0.9999), with no such check: a large turn
+    /// about an axis half a degree out was written `about x` and replayed
+    /// the better part of a degree away. The drags in `reproduces` are all
+    /// far from an axis or exactly on one, so none of them met it.
+    ///
+    /// It matters more since 2026-12-02, when the sentence began to be
+    /// written once at the end of a drag: what it says is where the figure
+    /// comes to rest.
+    @Test("a turn about an axis just off a named one replays where it was made",
+          arguments: [
+            (170.0, 0.5), (120.0, 0.7), (90.0, 0.6), (179.0, 0.3),
+          ])
+    func nearlyNamed(_ turn: (Double, Double)) throws {
+        let base = Camera(target: .zero, distance: 40).orientation
+        let tilt = Float(turn.1) * .pi / 180
+        for unit in 0..<3 {
+            var axis = SIMD3<Float>(repeating: 0)
+            axis[unit] = cos(tilt)
+            axis[(unit + 1) % 3] = sin(tilt)
+            var turned = Camera(target: .zero, distance: 40)
+            turned.turn(byDegrees: Float(turn.0), about: axis)
+            let line = try #require(Self.sentence(from: base, to: turned.orientation))
+            let st = try Canon.parse(line)
+            let angle = try #require(st.modifiers.first(where: { $0.kind == .byAngle })?.operands.first.flatMap(Float.init))
+            let operands = try #require(st.modifiers.first(where: { $0.kind == .aboutAxis })?.operands)
+            let read = try #require(Camera.axis(operands))
+            var replayed = Camera(target: .zero, distance: 40)
+            replayed.turn(byDegrees: angle, about: read)
+            let off = Self.disagreement(replayed.orientation, turned.orientation)
+            #expect(off < 0.15,
+                    "\(line) replays \(off)° away from a turn of \(turn.0)° about an axis \(turn.1)° off a named one")
+        }
+    }
+
     /// **AND IT ROUND-TRIPS THROUGH THE SCRIPT, not only through the AST.**
     ///
     /// The rendered form is what lands in the file, so it is what has to

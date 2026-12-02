@@ -456,6 +456,16 @@ extension InteractionTest {
     /// is a fact about the harness; arrivals with no camera movement means
     /// the app swallowed them, which is a fact about the app.
     @MainActor static var dragArrivals = 0
+    /// How many times a drag has written (or removed) its `turn` sentence.
+    /// One per gesture, since 2026-12-02: see `scheduleDragSentence`.
+    @MainActor static var dragSentences = 0
+    /// The camera's orientation at the moment the last drag was released,
+    /// before its sentence was written or applied. Read here and not by the
+    /// harness after its last event: a posted event is delivered a frame
+    /// later, and a harness that reads first measures the hand still
+    /// moving. The first version did, and reported a 1.9° "jump" that was
+    /// 8 pt of its own drag.
+    @MainActor static var releasedOrientation: simd_quatf?
 }
 
 extension InteractionTest {
@@ -2175,6 +2185,7 @@ extension InteractionTest {
         await settle(1.0)
 
         let arrivalsBefore = dragArrivals
+        let sentencesBefore = dragSentences
         let tracedBefore = counter.tracedFrames
         let newBefore = counter.tracedNewFrames
         let rasterBefore = counter.rasterFrames
@@ -2221,6 +2232,8 @@ extension InteractionTest {
         }
         let releaseStamp = counter.frameStamps.count
         let released = CACurrentMediaTime()
+        let sentencesHeld = dragSentences - sentencesBefore
+        releasedOrientation = nil
         let dragTraced = counter.tracedFrames - tracedBefore
         let dragNew = counter.tracedNewFrames - newBefore
         let dragRaster = counter.rasterFrames - rasterBefore
@@ -2230,6 +2243,17 @@ extension InteractionTest {
         await settle(1.0)
         counter.recordingFrames = false
         let arrivals = dragArrivals - arrivalsBefore
+        let sentences = dragSentences - sentencesBefore
+        // How far the view moved when the button came up: the sentence is
+        // applied to a camera the hand has already turned, and that must be
+        // the rounding of the sentence and not a second rotation.
+        guard let heldOrientation = releasedOrientation else {
+            print("drag      COULD NOT MEASURE — the gesture never ended, "
+                  + "so there is no release to read")
+            exit(2)
+        }
+        let releaseJump = Double(Camera.deviation(heldOrientation,
+                                                  camera().orientation))
 
         let stamps = counter.frameStamps
         let held = Phase(intervals: intervals(stamps[firstStamp..<releaseStamp]))
@@ -2281,8 +2305,47 @@ extension InteractionTest {
                          gpu[gpu.count - 1], gpu.count))
         }
 
+        print(String(format: "drag      %d sentence(s) written while the "
+                     + "pointer moved and %d by the time it was released; "
+                     + "the view moved %.2f° when the button came up",
+                     sentencesHeld, sentences, releaseJump))
+
         // **THE VERDICT, in the terms the complaint was made in.**
         var failures: [String] = []
+        // **ONE SENTENCE A GESTURE, WRITTEN WHEN THE HAND STOPS.** Marc's
+        // ruling of 2026-12-02. The pointer in this test never rests, so
+        // nothing may be written until the button comes up, and then
+        // exactly one line. Each write is a re-evaluation of the shell,
+        // which is what held 1ATP to 52 frames a second.
+        if sentencesHeld != 0 {
+            failures.append("the drag wrote its sentence \(sentencesHeld) "
+                + "times while the pointer was still moving")
+        }
+        if sentences != 1 {
+            failures.append("the gesture left \(sentences) writes of its "
+                + "sentence behind, not one")
+        }
+        // A tenth of a degree is what the sentence is written to; the axis
+        // is three decimals, which is worth a little more at a large angle.
+        if releaseJump > 0.2 {
+            failures.append(String(
+                format: "the view jumped %.2f° when the button came up: "
+                    + "the sentence was applied as a rotation and not as "
+                    + "where the camera already was", releaseJump))
+        }
+        // **AND THE RATE.** A p95 under two display intervals let a drag
+        // that dropped one frame in eight through: 1ATP at 51 to 52 frames
+        // a second with a 33.4 ms p95 printed "traced and smooth".
+        let rate = Double(frames) / duration
+        if rate < 0.95 * hz {
+            failures.append(String(
+                format: "%.1f frames a second on a %.0f Hz display", rate, hz))
+        }
+        if held.at(0.95) > 1.5 * displayMs {
+            failures.append(String(
+                format: "the 95th percentile frame took %.1f ms, more than "
+                    + "one and a half display intervals", held.at(0.95)))
+        }
         if turned < 10 {
             failures.append("the view turned \(Int(turned))° in "
                 + "\(Int(duration)) s of dragging: the camera is not "
@@ -2310,13 +2373,7 @@ extension InteractionTest {
                 + "the tracer \(dragTracer) times by a gesture that changed "
                 + "nothing but the camera")
         }
-        // Two display intervals is one dropped frame. A p95 beyond that is
-        // a figure that stutters; a worst frame beyond four is a hitch.
-        if held.at(0.95) > 2 * displayMs + 1 {
-            failures.append(String(
-                format: "the 95th percentile frame took %.1f ms, more than "
-                    + "two display intervals", held.at(0.95)))
-        }
+        // A worst frame beyond four display intervals is a hitch.
         if held.worst > 4 * displayMs + 1 {
             failures.append(String(
                 format: "the worst frame took %.1f ms, a visible hitch",
@@ -2397,6 +2454,20 @@ extension InteractionTest {
         }
         var readings: [Reading] = []
         var dropped: (before: Reading, after: Reading)?
+        var pauseWrites = 0
+        var pauseMoved = 0.0, statementMoved = 0.0
+        // **WHETHER THE ORIENTATION CHANGED AT ALL**, as the largest
+        // difference in any component of the quaternion. Not an angle:
+        // `Camera.deviation` goes through `acos` of a number next to one,
+        // and in single precision the smallest angle that can come back is
+        // 0.028°. The first version of these two checks asked for less
+        // than 0.01° and failed one run in three on a camera nobody had
+        // touched.
+        func changed(_ a: simd_quatf, _ b: simd_quatf) -> Double {
+            let same = simd_reduce_max(simd_abs(a.vector - b.vector))
+            let flipped = simd_reduce_max(simd_abs(a.vector + b.vector))
+            return Double(min(same, flipped))
+        }
         var point = mid
         let turnedFrom = camera().orientation
         // FULL RESOLUTION FIRST, and held there. 1ATP on this machine has
@@ -2418,6 +2489,30 @@ extension InteractionTest {
             // The button is still down. A few frames of a still camera, so
             // the frame being read is of this view.
             await settle(0.15)
+            // **THE HAND RESTS WITH THE BUTTON DOWN**: the sentence is
+            // written now, because now it could be read, and writing it
+            // must not move the view under the pointer.
+            if step == 3 {
+                // The last event posted has to arrive before "where the
+                // view was" means anything; well inside the rest the
+                // sentence waits for.
+                await settle(0.05)
+                let said = dragSentences, was = camera().orientation
+                await settle(0.45)
+                pauseWrites = dragSentences - said
+                pauseMoved = changed(was, camera().orientation)
+            }
+            // **A STATEMENT ARRIVES WHILE THE BUTTON IS DOWN**, as a
+            // model's answer can. The script's camera lines are the ones
+            // from before this drag, and rebuilding the camera from them
+            // would throw the figure back to where the drag began.
+            if step == 9 {
+                await settle(0.05)
+                let was = camera().orientation
+                FileRequests.shared.statementRequested = "hide water"
+                await settle(0.45)
+                statementMoved = changed(was, camera().orientation)
+            }
             if step == 6, let before = read() {
                 probe.holdScale(0.7)
                 await settle(0.25)
@@ -2447,6 +2542,28 @@ extension InteractionTest {
             return ["the resolution drop could not be forced"]
         }
         var failures: [String] = []
+        print(String(format: "drag      a 0.45 s rest with the button down "
+                     + "wrote %d sentence(s) and changed the orientation "
+                     + "by %.6f; a statement arriving mid-drag changed it "
+                     + "by %.6f (largest quaternion component)",
+                     pauseWrites, pauseMoved, statementMoved))
+        if pauseWrites != 1 {
+            failures.append("a hand resting mid-drag wrote \(pauseWrites) "
+                + "sentences, not one: the script is not right at a moment "
+                + "it could be read")
+        }
+        if pauseMoved > 1e-6 {
+            failures.append(String(
+                format: "writing the sentence at a rest changed the "
+                    + "orientation by %.5f under the pointer", pauseMoved))
+        }
+        if statementMoved > 1e-6 {
+            failures.append(String(
+                format: "a statement that arrived mid-drag changed the "
+                    + "orientation by %.4f: the camera was rebuilt from a "
+                    + "script that does not have this drag in it yet",
+                statementMoved))
+        }
         func spread(_ points: [CGPoint]) -> CGFloat {
             guard let first = points.first else { return 0 }
             return points.map { hypot($0.x - first.x, $0.y - first.y) }

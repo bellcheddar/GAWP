@@ -8228,7 +8228,8 @@ struct CanvasWorkspace: View {
     /// Why a baseline at all: the alternative is a sentence per drag
     /// increment, and a minute of orbiting would leave a script of two
     /// hundred `turn` lines that no reader could follow and no diff could
-    /// show. One sentence, replaced, is Marc's ruling of 2026-11-25.
+    /// show. One sentence is Marc's ruling of 2026-11-25; when it is
+    /// written is his ruling of 2026-12-02, see `scheduleDragSentence`.
     @State private var cameraBaseline: simd_quatf?
 
     /// The angle the trailing drag sentence currently says, so it is
@@ -8241,6 +8242,19 @@ struct CanvasWorkspace: View {
     /// asked for; a tenth of a degree is also the resolution the sentence
     /// is written at, so below that there is nothing to say.
     @State private var dragSentenceAngle: Float?
+    /// The trailing `turn` line as last written or last read back from the
+    /// script, whole. The angle alone is not the sentence: two drags can end
+    /// the same number of degrees from the baseline about different axes,
+    /// and comparing angles left the second one unwritten.
+    @State private var dragSentenceLine: String?
+    /// The pending write for a pointer that has stopped with the button
+    /// still down. See `scheduleDragSentence`.
+    @State private var dragPauseWork: DispatchWorkItem?
+    /// How long the pointer must rest before a held drag writes its
+    /// sentence. A quarter of a second is longer than any gap between two
+    /// events of a moving hand and shorter than the time it takes to look
+    /// across at the margin.
+    static let dragPause: TimeInterval = 0.25
 
     /// Holds the Metal objects that must outlive a redraw. `MetalLayerHost`
     /// owns the device, the three command queues and the ProMotion scheduler
@@ -9567,15 +9581,23 @@ struct CanvasWorkspace: View {
                 .first(where: { $0.verb == .turn })?.modifiers
                 .first(where: { $0.kind == .byAngle })?
                 .operands.first.flatMap(Float.init)
+            dragSentenceLine = trailing.first {
+                (try? Canon.parse($0))?.verb == .turn
+            }
         } else {
             dragSentenceAngle = nil
+            dragSentenceLine = nil
         }
     }
 
-    /// **A DRAG WRITES ONE SENTENCE, AND REPLACES IT AS IT CONTINUES.**
+    /// **A DRAG WRITES ONE SENTENCE, WHEN THE HAND STOPS.**
     ///
-    /// Marc's ruling of 2026-11-25, chosen over a sentence per gesture and
-    /// over leaving the camera unrecorded. The sentence says the NET
+    /// One sentence per drag is Marc's ruling of 2026-11-25, chosen over a
+    /// sentence per gesture increment and over leaving the camera
+    /// unrecorded. That ruling also had it "replaced as the drag
+    /// continues"; on 2026-12-02 he reversed that half, and it is written
+    /// when the pointer rests or the button comes up. See
+    /// `scheduleDragSentence` for the measurement. The sentence says the NET
     /// rotation from `cameraBaseline` — the orientation the rest of the
     /// script puts the camera at — so a minute of orbiting leaves one line
     /// and a readable diff instead of two hundred.
@@ -9596,19 +9618,42 @@ struct CanvasWorkspace: View {
                                       to: engine.camera.orientation) else {
             if dragSentenceAngle != nil {
                 onCameraReset()
+                InteractionTest.dragSentences += 1
                 dragSentenceAngle = nil
+                dragSentenceLine = nil
             }
             return
         }
-        // A tenth of a degree is the resolution the sentence is written at,
-        // so anything smaller has nothing new to say. See
-        // `dragSentenceAngle` for why that matters at 120 Hz.
-        if let said = dragSentenceAngle, abs(said - r.degrees) < 0.1 { return }
         let line = "turn the view \(Self.degrees(r.degrees)) degrees "
             + Camera.axisPhrase(r.axis)
+        // THE WHOLE SENTENCE, not its angle. A tenth of a degree and three
+        // decimals of axis are the resolution it is written at, so the same
+        // text is the same rotation and there is nothing new to say.
+        if line == dragSentenceLine { return }
         guard (try? Canon.parse(line)) != nil else { return }
         onCameraSentence(line)
+        InteractionTest.dragSentences += 1
         dragSentenceAngle = r.degrees
+        dragSentenceLine = line
+    }
+
+    /// **A HELD DRAG WRITES ITS SENTENCE WHEN THE POINTER RESTS.**
+    ///
+    /// Called for every change of the drag. It writes nothing; it puts off
+    /// the one write that will happen `dragPause` after the last change, so
+    /// a moving hand costs the script nothing and a hand that stops with
+    /// the button down finds the margin right by the time the eye gets
+    /// there. Release writes for itself and cancels this.
+    ///
+    /// The write lands while the tier is still `.interactive`, so the
+    /// revision observer does not re-apply it to the camera: the hand is
+    /// still the camera until it lets go.
+    private func scheduleDragSentence() {
+        dragPauseWork?.cancel()
+        let work = DispatchWorkItem { writeDragSentence() }
+        dragPauseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.dragPause,
+                                      execute: work)
     }
 
     /// The angle, spelled the way the grammar spells it: whole degrees with
@@ -11453,7 +11498,25 @@ struct CanvasWorkspace: View {
                 }
                 labelled = Self.labelledResidues(sceneState, structure)
                 applySelection()
+                // **A STATEMENT THAT LANDS MID-GESTURE DOES NOT TAKE THE
+                // FIGURE OUT OF THE HAND.** `applyCamera` rebuilds the
+                // camera from the script, and while a drag, a pan or a
+                // pinch is in progress the script's camera lines are the
+                // ones from BEFORE it: they are written when the hand
+                // stops. A model's answer or a computed result arriving
+                // then would have thrown the view back to where the
+                // gesture began. The baseline is still taken from the
+                // script; where the eye is stays with the hand, and the
+                // gesture's own sentence is written from there on release.
+                let held = engine.tier == .interactive ? engine.camera : nil
                 applyCamera()
+                if let held {
+                    engine.camera.orientation = held.orientation
+                    engine.camera.target = held.target
+                    engine.camera.distance = held.distance
+                    engine.camera.nearPlane = held.nearPlane
+                    engine.camera.farPlane = held.farPlane
+                }
                 // THE OTHER HALF OF THE INTERACTION. A click on the plot
                 // writes a `select` line; a `select` line — however it was
                 // written — fills the matching points. Both directions go
@@ -11638,21 +11701,24 @@ struct CanvasWorkspace: View {
                         let dy = Float(v.translation.height - lastDrag.height) * k
                         engine.camera.orbit(dx: dx, dy: dy)
                         lastDrag = v.translation
-                        // **THE SENTENCE, REPLACED AS THE DRAG CONTINUES.**
-                        // See `writeDragSentence`; it returns early until
-                        // the angle it would say has actually changed.
+                        // **THE SENTENCE IS WRITTEN WHEN THE HAND STOPS, not
+                        // while it moves.** Marc's ruling of 2026-12-02,
+                        // which reverses the one of 2026-11-25 ("replaced as
+                        // the drag continues"). Each rewrite is a new
+                        // `SceneState.revision` and SwiftUI re-evaluates the
+                        // shell for it: on 1ATP that was 865 of 1230
+                        // main-thread samples and a drag at 52 frames a
+                        // second, against 59.9 with the write held back. A
+                        // number that changes sixty times a second cannot
+                        // be read, so the script is made right whenever it
+                        // COULD be read: when the pointer rests for
+                        // `dragPause`, and when the button comes up.
                         //
-                        // WRITING IT LESS OFTEN WAS TRIED AND IS WORSE. Each
-                        // new sentence is a new `SceneState.revision` and
-                        // the shell re-evaluates its body for it, so on
-                        // 2026-12-01 the write was held to ten a second.
-                        // `--dragtest 6` on 1UBQ went from 59.1 fps with a
-                        // 16.9 ms p95 to 54.8 fps with a 32.5 ms p95, three
-                        // runs alike, and 1ATP did not move (53.4 to 53.1):
-                        // a revision arriving every sixth frame costs that
-                        // frame, where one arriving every frame is absorbed.
-                        // Why is not understood; the number is.
-                        writeDragSentence()
+                        // Writing it less often WHILE MOVING was tried on
+                        // 2026-12-01 and is worse than either: ten a second
+                        // took 1UBQ from a 16.9 ms p95 to 32.5, because
+                        // each write costs the frame it lands on.
+                        scheduleDragSentence()
                     }
                     .onEnded { _ in
                         if tool == .lasso {
@@ -11660,9 +11726,14 @@ struct CanvasWorkspace: View {
                             return
                         }
                         lastDrag = .zero
-                        // AND ONCE MORE AT THE END, so the sentence states
-                        // where the drag finished rather than where its last
-                        // delivered frame did.
+                        // THE SENTENCE, now that the hand has let go. See
+                        // `scheduleDragSentence`.
+                        dragPauseWork?.cancel()
+                        dragPauseWork = nil
+                        // Where the hand left it, for `--dragtest`: what
+                        // the sentence is about to be applied to.
+                        InteractionTest.releasedOrientation =
+                            engine.camera.orientation
                         writeDragSentence()
                         engine.settle()
                     }

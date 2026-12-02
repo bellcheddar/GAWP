@@ -16968,7 +16968,8 @@ a hand on the mouse.
 | 1UBQ at 1.0×, now | 10.7 ms | 12.6 ms | 59.5 | 16.8 ms |
 | 1ATP at 0.7×, now | 9.7 ms | 11.6 ms | 51 to 52 | 33.4 ms |
 
-**1ATP IS NOT SMOOTH AND THIS DID NOT MEND IT.** It drops about one frame in
+**(Superseded the next day: see "The drag sentence is written when the hand
+stops" below.)** **1ATP IS NOT SMOOTH AND THIS DID NOT MEND IT.** It drops about one frame in
 eight while it is dragged, as it did before (53 fps on 2026-12-01). The
 tracer is not the cause: the GPU takes 9.7 ms of 16.7. A three-second sample
 of the main thread during the drag has 865 of 1230 samples inside SwiftUI's
@@ -16984,3 +16985,37 @@ here.
 budget is 5.8 ms and both fixtures would turn at 0.7×; a perspective camera,
 which the app never uses and for which `Camera.projectionMatrix` applies the
 viewport shift with the opposite sign to the orthographic branch.
+
+## The drag sentence is written when the hand stops (2026-12-02)
+
+Marc's ruling of 2026-12-02, reversing "replaced as the drag continues" from
+2026-11-25; `INTERFACE.md` has the row. `--dragtest 6`, M2 Ultra, 60 Hz,
+1440×900 pt.
+
+| | frames a second | frame interval p95 | sentences while moving | on release | view moved at release |
+|---|---|---|---|---|---|
+| 1ATP, written every frame (2026-12-01) | 51.3 to 52.0 | 33.4 ms | every event | | |
+| 1ATP, live write put back in this build | 55.8 | 33.3 ms | 358 | 358 | |
+| 1ATP, written when the hand stops | 59.5 to 60.0 | 18.1 to 18.3 ms (three runs read) | 0 | 1 | 0.04 to 0.05° |
+| 1UBQ, written when the hand stops | 59.8 to 60.1 | 18.1 to 18.2 ms (two runs read) | 0 | 1 | 0.03 to 0.05° |
+
+Eight runs of 1ATP and seven of 1UBQ across the final build and the ones
+leading to it, all inside those frame rates. The release column is from the five runs made
+after that reading was moved into the app (two of 1ATP, three of 1UBQ). A 0.45 s rest with the button down wrote one
+sentence and left the orientation bit for bit where it was. A `hide water`
+submitted mid-drag left it bit for bit where it was; with the guard taken
+out the same statement moved the view 41.8°.
+
+**Two readings the instrument got wrong before it got them right**, recorded
+because both were reported as defects for a few minutes. The first version
+compared orientations as an angle and asked for under 0.01°: `acos` of a
+number next to one cannot return less than 0.028° in single precision, and it
+failed one run in three on a camera nobody had touched. And it read "where
+the hand left it" from the harness after its last posted event, a frame
+before that event arrived, and reported a 1.4° to 1.9° jump at release that
+was 8 pt of its own drag. The app records the orientation in the gesture's
+own `onEnded` now.
+
+**Not measured:** a hand on the mouse; a structure larger than 1ATP; ⌘S or
+⌘E pressed while the pointer is moving, which is the window the script lags
+in and which nothing here exercises.
