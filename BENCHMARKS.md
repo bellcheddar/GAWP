@@ -16652,7 +16652,7 @@ atoms, cartoon with shadows, 1440×900 pt window, 60 Hz display, two runs each:
 | gesture events delivered | 90, 82 | 496, 486 |
 | view turned | 640° | 647° |
 
-Cause: every tenth of a degree of drag rewrites the `turn the view` sentence,
+Cause: every tenth of a degree of drag rewrites the turn-the-view sentence,
 which bumps `SceneState.revision`, and the canvas rebuilt the scene, the
 tracer, the selection and the labels for every revision, then spent a raster
 frame on the pick buffer. About 100 ms of main-thread work per mouse event.
