@@ -1446,6 +1446,24 @@ public extension ImpostorRenderer {
         try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
         finishTraced(drawable, outline: outline, colourVision: colourVision,
                      in: cmd)
+        // **A HELD FRAME REPORTS ITS COST TOO, which is almost none.**
+        //
+        // Only `draw` and `drawTraced` reported, so once a figure had
+        // settled and was being re-presented — minutes at a time, the
+        // commonest state the app is in — no new sample reached
+        // `FrameCounter`. Its rolling median therefore kept the last
+        // thirty TRACED frames for ever, and the GPU meter in the margin
+        // sat at the cost of work that had stopped happening. Marc: "GPU
+        // meter stays filled all the time, only labels change."
+        //
+        // A meter that cannot fall is not a meter. Re-presenting costs a
+        // resolve and nothing else, so reporting it is what makes the
+        // bar drop when the figure is done.
+        if let sink = Self.gpuTimeSink {
+            cmd.addCompletedHandler { buffer in
+                sink(buffer.gpuEndTime - buffer.gpuStartTime)
+            }
+        }
         cmd.present(drawable)
         cmd.commit()
         return true
