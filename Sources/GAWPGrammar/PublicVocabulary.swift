@@ -69,6 +69,35 @@ public enum GrammarVocabulary {
     /// Filter keywords, for the planner's context.
     public static var filterKeywords: [String] { Vocab.filterHeads }
 
+    /// **THE ENTITY A PHRASE NAMES, read from the parser's own table.**
+    ///
+    /// `SelectionEngine` keeps a table of the nouns that may be a filter's
+    /// TARGET, and it has been topped up by hand twice — once for `the
+    /// cofactor`, once for `the metal` — each time with a comment saying a
+    /// word that resolves as a noun must resolve as a target. It still did
+    /// not hold: of 162 entity spellings the parser accepts as an object, 65
+    /// answered *nothing in this structure is called …* after `within 5 Å
+    /// of`. `select the strands` worked and `select residues within 5 Å of
+    /// the strands` did not.
+    ///
+    /// A second list cannot be kept level with the first by remembering to.
+    /// This is the first list, asked directly: with its article or without,
+    /// through `entitySynonyms` as the parser goes.
+    public static func entity(named phrase: String) -> Entity? {
+        let key = phrase.lowercased().trimmingCharacters(in: .whitespaces)
+        let bare = key.hasPrefix("the ") ? String(key.dropFirst(4)) : key
+        for k in [key, bare, "the " + bare] where k != "ball and stick" {
+            if let e = Vocab.entityPhrases.first(where: { $0.0 == k })?.1 {
+                return e
+            }
+            if let syn = Vocab.entitySynonyms[k],
+               let e = Vocab.entityPhrases.first(where: { $0.0 == syn })?.1 {
+                return e
+            }
+        }
+        return nil
+    }
+
     /// What `measure` accepts — a CLOSED set.
     ///
     /// Exposed because the planner invented `measure distances from the ligand

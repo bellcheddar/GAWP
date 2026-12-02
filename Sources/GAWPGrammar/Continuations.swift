@@ -116,6 +116,8 @@ public enum Continuations {
             // chain it cannot finish.
             case .tooManyConjuncts:
                 return .dead
+            case .nothingMayFollow:
+                return .dead
             case .expected(_, let got):
                 // "end" is the sentinel the parser uses when it ran out of
                 // input — and it is spelled more than one way, which is itself

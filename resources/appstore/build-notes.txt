@@ -1,4 +1,4 @@
-GAWP 1.54 (54) — recent changes
+GAWP 1.55 (55) — recent changes
 
 Ray traced figures have their depth back.
 

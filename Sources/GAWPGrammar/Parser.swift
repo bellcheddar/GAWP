@@ -152,6 +152,9 @@ struct Parser {
     }
 
     mutating func parseStatement(raw: String) throws -> Statement {
+        // Before anything asks what the first word is. `ParserSymmetry`.
+        dropSetBeforeColour()
+        normaliseShorthandVerb()
         guard let first = cur else { throw GrammarError.unexpectedEnd("a verb") }
 
         // **`zoom the view` IS NOT `look at the view`.**
@@ -184,6 +187,7 @@ struct Parser {
             t.remove(at: i + 1)
         }
         rewriteMakeIntoItsMeaning()
+        dropColouredParticiple()
         rewriteStyleFirst()
         // **BEFORE `rewriteBareColourBy`, NOT AFTER.** `color bychain` is
         // one token until this runs, so a later position left it as `colour
@@ -192,6 +196,13 @@ struct Parser {
         // rewrite ORDER has been the defect, and each time the rule itself
         // looked right.
         rewriteJoinedModifiers()
+        // The asymmetric shorthands the vocabulary matrix found, each one
+        // rewritten into a sentence the grammar already had. `ParserSymmetry`.
+        rewriteColourClause()
+        rewriteThroughRange()
+        dropAllBeforeTheArticle()
+        rewriteResidueAndIonNames()
+        dropRelativeClauseBeforeAFlag()
         rewriteBareColourBy()
         rewriteResidueCodeAndNumber()
         rewriteSaveAnImage()
@@ -234,6 +245,14 @@ struct Parser {
         }
         rewriteHowMany()
         rewriteOnOffSwitches()
+        // **`turn on sticks` BECOMES `show sticks` ONE LINE ABOVE, which is
+        // after the style-first shorthand has already run.** So it was
+        // written `show sticks` — a line that renders differently the second
+        // time it is parsed — while `show sticks` typed outright was written
+        // `show atoms as sticks`. Run again, they agree; both rewrites do
+        // nothing to a sentence already in their canonical shape.
+        rewriteStyleFirst()
+        rewriteHideStyle()
         rewriteStopSpinning()
         rewriteAddHydrogens()
         rewriteChiNumber()
@@ -336,6 +355,18 @@ struct Parser {
             || verb == .reResolve || verb == .unalign
             || verb == .use {
             st.object = .literal(try consumeName())
+            // **A NAME, AND THEN NOTHING.** This returned without asking
+            // whether anything was left, so four verbs threw away the rest
+            // of the sentence and reported success: `unalign the mutant
+            // with outlines` was `unalign the mutant`, and `call that the
+            // rim in red` named the selection and dropped the colour. Found
+            // through the on-device model, whose answer `use the elora
+            // style as sticks` was offered to the user as `use the elora
+            // style` — validated by a parse that had discarded half of it.
+            guard done else {
+                throw GrammarError.nothingMayFollow("end of statement",
+                                                    got: cur!.raw)
+            }
             return st
         }
 
@@ -517,6 +548,7 @@ struct Parser {
         if !done {
             throw GrammarError.expected("end of statement", got: cur!.raw)
         }
+        try refuseAScopedHideStyle(st)
         return st
     }
 
@@ -845,8 +877,15 @@ struct Parser {
         // Single-word entities already reach this through `entitySynonyms`,
         // which reads one token. The gap was only ever phrases longer than
         // that lookup can see.
+        // **OR A HYPHEN.** By the time this list is matched the article has
+        // already been read, so an articled name is only reachable through
+        // the bare form added here — and that was added for names with a
+        // SPACE in them. `the active-site` has none: it sat in the entity
+        // table and resolved to nothing on every structure, while `the
+        // active site` beside it worked.
         for name in entityNames
-        where name.hasPrefix("the ") && name.dropFirst(4).contains(" ") {
+        where name.hasPrefix("the ")
+            && (name.dropFirst(4).contains(" ") || name.dropFirst(4).contains("-")) {
             entityNames.append(String(name.dropFirst(4)))
         }
         // **`alpha carbons` IS `atoms named CA`, and `the carbons` is every
@@ -903,6 +942,13 @@ struct Parser {
            Vocab.entitySynonyms[c.lower] == nil,
            Vocab.residueNameWords[c.lower] == nil,
            !Vocab.entityPhrases.contains(where: { $0.0 == c.lower }),
+           // **NOT WHEN THE TWO WORDS TOGETHER ARE A NOUN.** `het atoms` is
+           // in the entity table as the heteroatoms and could never be
+           // reached: this rule took `het` for an atom NAME first, so the
+           // entry answered *nothing in this structure is called 'HET'* on
+           // every structure. A vocabulary entry no sentence can reach.
+           !Vocab.entityPhrases.contains(where: {
+               $0.0 == "\(c.lower) \(n.lower)" }),
            c.raw.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "'" }) {
             let name = c.raw.uppercased()
             i += 2
@@ -1069,7 +1115,19 @@ struct Parser {
         // So a target is a head: adjectives and a noun, `hydrophobic
         // residues`, `cysteines`. Anything further belongs to the phrase
         // the filter is attached to.
-        np.postFilters = stopAtFilters
+        // **AND NEITHER DOES A DERIVED ENTITY, under any of its names.**
+        //
+        // `the pocket` and `the interface` take no scope — the row of
+        // 2026-11-18 records it, and `select the pocket in chain E` is
+        // refused. Their SYNONYMS were not: `select the active site in
+        // chain E` parsed, ran, and wrote `select the pocket in chain E`
+        // into the script, a line the parser then refuses to read back. A
+        // session that cannot reload what it saved, from nine spellings of
+        // one noun. The synonym is now refused where the canonical word is,
+        // with the same message, until §6 says what a frozen pocket means
+        // under a filter.
+        let derived = entity == .pocket || entity == .interface
+        np.postFilters = stopAtFilters || derived
             ? (bareNumber.map { [$0] } ?? [])
             : (bareNumber.map { [$0] } ?? []) + (try parseFilters())
         if !np.postFilters.isEmpty || !np.adjectives.isEmpty {
@@ -1540,7 +1598,11 @@ extension Parser {
         // `show the protein in as cartoon`. The suite said so immediately,
         // which is the third time today a rewrite has had to learn that a
         // sentence already in shape must be left alone.
-        if ["in", "as", "like", "with", "to", "of", "for"]
+        // `by` too: `show the protein by secondary structure` ends in two
+        // words that are ALSO a style synonym (for cartoon), and this rule
+        // made it `show the protein by as secondary structure`, which does
+        // not parse. After `by` the words are a property.
+        if ["in", "as", "like", "with", "to", "of", "for", "by"]
             .contains(t[back - 1].lower) { return }
         // **AND A DECORATION BEFORE THE STYLE IS NOT A NOUN EITHER.** `show
         // a transparent surface` became `show a transparent as surface` —
@@ -1870,9 +1932,37 @@ extension Parser {
             if ["greater", "less", "larger", "smaller", "higher", "lower",
                 "bigger"].contains(w), k + 1 < t.count,
                t[k + 1].lower == "than" {
+                // **`above` AND `below`, WHICH ARE THE COMPARATORS.** This
+                // wrote `over` and `under`, and neither is one: `over` is
+                // the frame scope of `over the trajectory`. So `residues
+                // with B-factor greater than 40` became `with B-factor` — a
+                // clause GAWP neither draws nor computes — and `over 40`,
+                // a span of frames. `gawp-cli select` answered with all
+                // 3,070 atoms of 1ATP where `above 40` selects 995; a
+                // script refused the line. The test beside this rule
+                // asserted the `over` and passed for as long as it existed.
                 let replacement = ["greater", "larger", "higher", "bigger"]
-                    .contains(w) ? "over" : "under"
+                    .contains(w) ? "above" : "below"
                 t.replaceSubrange(k...(k + 1), with: [word(replacement)])
+                k += 1
+                continue
+            }
+            // And typed outright, after a `with`: `with B-factor over 40`.
+            // Before a bare number neither word can be a span of frames.
+            if ["over", "under"].contains(w), k + 1 < t.count, k > i,
+               t[k + 1].kind == .number || t[k + 1].kind == .percent,
+               t[i..<k].contains(where: { $0.lower == "with" }) {
+                t[k] = word(w == "over" ? "above" : "below")
+                k += 1
+                continue
+            }
+            // `B factor` is `B-factor`: with the space it is two words and
+            // matched no property, so the whole clause read as a decoration.
+            if w == "b", k + 1 < t.count,
+               ["factor", "factors"].contains(t[k + 1].lower) {
+                t.replaceSubrange(k...(k + 1), with: [
+                    Token(kind: .word, raw: "B-factor", lower: "b-factor",
+                          value: nil, unit: nil)])
                 k += 1
                 continue
             }

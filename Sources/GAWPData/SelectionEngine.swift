@@ -887,6 +887,16 @@ public struct SelectionEngine {
         return ComponentRef.nucleotides.contains(r.compID)
     }
 
+    /// The entities that are a set of atoms in the structure, and so can be
+    /// what a filter measures from. See `reference`, where the grammar's own
+    /// table is asked.
+    static let atomBearingTargets: Set<Entity> = [
+        .protein, .ligand, .cofactor, .water, .metals, .sheets, .helices,
+        .loops, .smallMolecules, .heteroatoms, .disulfides, .nTerminus,
+        .cTerminus, .nucleicAcid, .sidechains, .backbone, .hydrogens,
+        .pocket, .interface,
+    ]
+
     /// Entity phrases that may appear as the target of a distance filter.
     static let targetPhrases: [String: Entity] = [
         "the ligand": .ligand, "ligand": .ligand,
@@ -1020,7 +1030,10 @@ public struct SelectionEngine {
             // and at ATOM granularity even when the enclosing noun is
             // residue-granular: excluding hydrogens from a sidechain selection
             // must drop the hydrogen atoms, not every residue that has one.
-            guard let e = Self.targetPhrases[f.operands[0]] else {
+            guard let e = Self.targetPhrases[f.operands[0]]
+                    ?? GrammarVocabulary.entity(named: f.operands[0])
+                        .flatMap({ Self.atomBearingTargets.contains($0)
+                                   ? $0 : nil }) else {
                 throw SelectionError.unresolvedReference(f.operands[0])
             }
             return base.subtracting(try baseSet(e))
@@ -1816,6 +1829,17 @@ public struct SelectionEngine {
         // from inter-chain contacts, which is a real answer rather than a
         // guess. The rest reached the generic "nothing in this structure is
         // called …", which is FALSE about every kinase ever deposited.
+        // **THE POCKET UNDER ITS OTHER NAMES IS NOT A TERM WITHOUT A
+        // RESOLVER.** `select the active site` resolves — the grammar reads
+        // it as `the pocket`, which this engine computes. As a filter's
+        // target the same words arrived here as a NAME, met the list just
+        // below, and were answered *"'the active site' is a vague term and
+        // GAWP has no resolver for it yet"*. A refusal that is false of the
+        // sentence one position to the left.
+        if GrammarVocabulary.entity(named: lower) == .pocket {
+            return try baseSet(.pocket)
+        }
+
         if Self.vagueTerms.contains(lower) {
             throw SelectionError.needsResolver(text)
         }
@@ -2028,6 +2052,40 @@ public struct SelectionEngine {
         // are listed from `Style`'s own cases by the scene, which this
         // module cannot import — so the words are checked here against the
         // same spellings, and `styleWordsAgree` fails if the two drift.
+        // **A FLAG WITH ITS NOUN LEFT OFF.** `select hydrophobic` reads as
+        // a name, because `call that hydrophobic` is a legal sentence and
+        // the parser cannot know whether anyone said it. Nothing is bound
+        // to the word here, so say what it is and what the sentence was
+        // probably for — 32 of the 36 flags answered only *nothing in this
+        // structure is called 'charged'*.
+        do {
+            let bare = lower.hasPrefix("the ") ? String(lower.dropFirst(4)) : lower
+            if GrammarVocabulary.flags.contains(bare) {
+                throw SelectionError.couldNotResolveHere(
+                    "`\(bare)` describes residues rather than naming "
+                    + "anything, and no selection has been called that. "
+                    + "Say which: `\(bare) residues`.")
+            }
+        }
+
+        // **ANY NOUN THE PARSER ACCEPTS AS AN OBJECT IS A TARGET TOO.**
+        //
+        // `targetPhrases` above is this module's own list of the nouns a
+        // filter may point at, and it had fallen behind the grammar's by 65
+        // spellings: the strands, the helices, the loops, the small
+        // molecules, every hyphenated terminus. Asked of the grammar's
+        // table instead, after everything more specific has had its turn —
+        // a component id or a chain called `SC` still wins over the
+        // abbreviation for sidechains.
+        //
+        // Only nouns that are made of atoms. `residues`, `atoms` and
+        // `chains` have the message just above, which is the right one;
+        // the map, the view and the session are not selections at all.
+        if let e = GrammarVocabulary.entity(named: lower),
+           Self.atomBearingTargets.contains(e) {
+            return try baseSet(e)
+        }
+
         if Self.styleWords.contains(lower)
             || (lower.hasPrefix("the ")
                 && Self.styleWords.contains(String(lower.dropFirst(4)))) {

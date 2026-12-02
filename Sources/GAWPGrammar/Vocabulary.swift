@@ -19,6 +19,82 @@ public enum ColourProperty {
     static let byLength = names.sorted {
         $0.split(separator: " ").count > $1.split(separator: " ").count
     }
+
+    /// **THE OTHER WORDS PEOPLE USE FOR THOSE FOURTEEN, INPUT ONLY.**
+    ///
+    /// 2026-12-01, from the vocabulary matrix. `colour by <property>` took
+    /// ANY single word as the property and wrote it down: `colour atoms by
+    /// spectrum`, `by bfactors`, `by confidence`, `by Rainbow` all parsed,
+    /// all became script lines, and all then answered *"NOT DRAWN in v1 — is
+    /// not a colouring GAWP knows"*. Each is one of the fourteen under
+    /// another name, so the honest reading is the canonical one and the
+    /// script should say it.
+    ///
+    /// Every value is a member of `names`; `ColourPropertyTests` holds that.
+    /// Nothing here is ever WRITTEN — these widen what may be typed, and
+    /// `canonical(_:)` is the only reader.
+    ///
+    /// Left out on purpose: `sequence`, `position` and `index` (a reader
+    /// could mean residue TYPE by the first and nobody can say which the
+    /// other two count), `conserved` (it is a filter word), `beta` (a strand
+    /// as often as a B-factor) and `heteroatom` (ChimeraX's `byhetero`
+    /// leaves the carbons alone, which `by element` does not).
+    static let synonyms: [String: String] = [
+        "bfactor": "B-factor", "bfactors": "B-factor", "b-factors": "B-factor",
+        "b factor": "B-factor", "b factors": "B-factor", "b": "B-factor",
+        "bfac": "B-factor", "b value": "B-factor", "b values": "B-factor",
+        "b-value": "B-factor", "b-values": "B-factor",
+        "temperature factor": "B-factor", "temperature factors": "B-factor",
+        "temperature": "B-factor", "tempfactor": "B-factor",
+        "temp factor": "B-factor", "thermal factor": "B-factor",
+        "ss": "secondary structure", "sse": "secondary structure",
+        "dssp": "secondary structure", "secondary": "secondary structure",
+        "secondary structures": "secondary structure",
+        "chains": "chain", "chain id": "chain", "chainid": "chain",
+        "chain identifier": "chain",
+        "elements": "element", "atom type": "element",
+        "atom types": "element", "atom": "element", "cpk": "element",
+        "element type": "element",
+        "occupancies": "occupancy", "occ": "occupancy", "q": "occupancy",
+        "charges": "charge", "formal charge": "charge",
+        "formal charges": "charge",
+        "spectrum": "rainbow", "rainbows": "rainbow", "n to c": "rainbow",
+        "n-to-c": "rainbow", "residue number": "rainbow",
+        "residue index": "rainbow", "sequence position": "rainbow",
+        "hydrophobic": "hydrophobicity", "hydropathy": "hydrophobicity",
+        "hydrophobicities": "hydrophobicity",
+        "kyte-doolittle": "hydrophobicity",
+        "plddts": "pLDDT", "confidence": "pLDDT",
+        "model confidence": "pLDDT",
+        "fluctuation": "RMSF", "fluctuations": "RMSF",
+        "predicted aligned error": "PAE",
+        "sequence conservation": "conservation",
+        "electrostatic": "electrostatics",
+        "electrostatic potential": "electrostatics",
+        "potential": "electrostatics", "coulombic": "electrostatics",
+        "esp": "electrostatics",
+        "resolution": "local resolution", "locres": "local resolution",
+    ]
+
+    /// The one of the fourteen a word means, or nil when it means none.
+    ///
+    /// Case-blind, because the list is closed: `Rainbow` and `PLDDT` are the
+    /// same two properties, and before this the script recorded whichever
+    /// capitals had been typed.
+    public static func canonical(_ said: String) -> String? {
+        let key = said.lowercased()
+        if let exact = names.first(where: { $0.lowercased() == key }) {
+            return exact
+        }
+        return synonyms[key]
+    }
+
+    /// Every spelling `canonical` accepts, longest first, as lowercase word
+    /// lists — what a rewrite needs to find one at the end of a sentence.
+    static let spellingsByLength: [[String]] = (names.map { $0.lowercased() }
+        + Array(synonyms.keys))
+        .map { $0.split(separator: " ").map(String.init) }
+        .sorted { $0.count > $1.count }
 }
 
 /// GRAMMAR.md §4, §5 — the closed vocabulary. Every multi-word terminal is listed
@@ -623,6 +699,13 @@ enum Vocab {
         "cyan", "blue", "indigo", "violet", "magenta", "pink",
     ]
     static let steps: [String] = ["pale", "light", "deep", "dark"]
+
+    /// **A HUE UNDER ITS EVERYDAY NAME, INPUT ONLY.** `purple` is what most
+    /// people call the hue STYLE.md §1 names `violet`. It is a synonym for
+    /// the HUE rather than an entry in `legacyColours` so that it composes
+    /// with a step — `dark purple` is `dark violet` — which a table entry
+    /// for one fixed colour cannot do.
+    static let hueSynonyms: [String: String] = ["purple": "violet"]
     static let neutrals: [String] = ["white", "black", "grey"]
 
     /// Named materials (STYLE.md §6). They may prefix a colour, as in
@@ -691,6 +774,48 @@ enum Vocab {
         "tv_blue": "blue", "tv_red": "red", "tv_green": "green",
         "tv_yellow": "yellow", "tv_orange": "orange",
         "marine": "deep blue", "olive": "dark lime",
+        // **THE REST OF PYMOL'S NAMED COLOURS, AND THE EVERYDAY ONES,
+        // 2026-12-01.** STYLE.md §1 promises that legacy names are accepted
+        // on input, and this table held twenty-six of them: `purple`,
+        // `brown`, `forest`, `skyblue`, `gold` and `navy` were all refused,
+        // and `colour the protein in purple` was worse than refused — `in
+        // purple` read as a scope and answered *nothing in this structure
+        // is called 'purple'*.
+        //
+        // **EACH VALUE IS THE NEAREST PALETTE ENTRY, COMPUTED.** The name's
+        // sRGB (PyMOL's table, or CSS's for the everyday words) against all
+        // sixty stepped hues, by distance in OKLab — the space the palette
+        // is defined in. Chosen by eye, a table like this is somebody's
+        // taste; chosen by distance it is a measurement anyone can redo.
+        //
+        // Three kinds of name are NOT here. A joined step-and-hue
+        // (`darkred`, `lightgreen`) is read by `matchColour` as the two
+        // words it is. `purple` is a hue synonym, below, so that `dark
+        // purple` composes. And PyMOL's `carbon`, `nitrogen`, `oxygen`,
+        // `hydrogen`, `sulfur` and `density` stay out for the reason the
+        // paragraph below this one records: each is already a noun.
+        "brown": "deep orange", "forest": "deep green", "hotpink": "pink",
+        "ruby": "dark red", "chocolate": "dark red", "raspberry": "deep pink",
+        "skyblue": "deep blue", "aquamarine": "pale teal",
+        "greencyan": "light teal", "limegreen": "light green",
+        "limon": "light lime", "chartreuse": "light green",
+        "splitpea": "lime", "sand": "yellow", "dirtyviolet": "red",
+        "violetpurple": "deep magenta", "purpleblue": "deep violet",
+        "warmpink": "deep pink", "darksalmon": "red",
+        "yelloworange": "light yellow", "bluewhite": "pale violet",
+        "gold": "light yellow", "navy": "dark blue", "tan": "light orange",
+        "turquoise": "light teal", "maroon": "dark red",
+        "beige": "pale yellow", "crimson": "deep red", "coral": "red",
+        "lavender": "pale indigo", "khaki": "pale yellow",
+        "plum": "light magenta", "fuchsia": "magenta", "aqua": "light teal",
+        "scarlet": "red", "amber": "light yellow", "lilac": "light magenta",
+        "mauve": "light violet", "burgundy": "dark red",
+        "mint": "light green", "peach": "pale yellow", "rose": "pink",
+        "cornflowerblue": "blue", "dodgerblue": "blue",
+        "steelblue": "deep cyan", "royalblue": "deep blue",
+        "seagreen": "deep green", "orangered": "red", "goldenrod": "yellow",
+        "indianred": "deep red", "tomato": "red", "orchid": "magenta",
+        "sienna": "deep orange",
         // **`density` IS NOT A COLOUR HERE, 2026-11-27.** PyMOL ships a hue
         // called `density` — a dark navy — and it was in this table because
         // the table's job is to accept PyMOL's names. The cost was found by

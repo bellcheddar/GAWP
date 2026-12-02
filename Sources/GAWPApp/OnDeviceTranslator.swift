@@ -37,6 +37,7 @@
 // than one that says nothing. So this returns a suggestion; the user presses
 // Return. Nothing here writes a script line.
 import Foundation
+import GAWPGrammar
 
 #if canImport(FoundationModels)
 import FoundationModels
@@ -124,8 +125,16 @@ enum OnDeviceTranslator {
 
         After `as`, the styles are: \(styles.joined(separator: ", ")).
 
-        Colour goes after `in`, as in `in deep blue`. A property ramp goes \
-        after `by`, as in `by chain` or `by B-factor`.
+        Colour goes after `in`, as in `in deep blue`. The hues are: \
+        \(GrammarVocabulary.hues.joined(separator: ", ")); each alone, or \
+        after one of \(GrammarVocabulary.steps.joined(separator: ", ")). \
+        Also \(GrammarVocabulary.neutrals.joined(separator: ", ")).
+
+        A property ramp goes after `by`, as in `by chain`. The properties \
+        are: \(ColourProperty.names.joined(separator: ", ")).
+
+        To measure, write `measure KIND between A and B`. The kinds are: \
+        \(GrammarVocabulary.measureKinds.joined(separator: ", ")).
 
         A finish goes after `with`: \(decorations.joined(separator: ", ")).
 
@@ -200,6 +209,39 @@ enum OnDeviceTranslator {
         ("select residues 40-50", "select residues from 40 to 50"),
         ("select everything except the water", "select atoms not in water"),
         ("invert the selection", "select atoms not in it"),
+        // **THE HALF OF THE LANGUAGE THE PROMPT NEVER SHOWED, 2026-12-01.**
+        //
+        // Measured, one request per member of the vocabulary — 174 with a
+        // definite answer. Every style and every colour came back right.
+        // `measure` came back right for NONE of its seventeen kinds: the
+        // prompt named the verb and never its shape, so the model wrote
+        // `compute the difference map by chain E and chain I` for a
+        // dihedral. `compare`, `call that`, `save the view` and `more than
+        // … from` were each answered with a different verb that parses.
+        // One pair per shape that failed, and nothing for a shape that
+        // already worked.
+        ("how far is residue 72 from the ligand",
+         "measure the distance between residue 72 and the ligand"),
+        ("what hydrogen bonds join chain A and chain B",
+         "measure hydrogen bonds between chain A and chain B"),
+        ("superimpose the mutant onto wild type",
+         "align the mutant to wild type"),
+        ("how different is the mutant from wild type",
+         "compare the mutant to wild type"),
+        ("name that selection the rim", "call that the rim"),
+        ("remember this viewpoint as front", "save the view as front"),
+        ("keep it rotating", "spin"),
+        ("residues further than 10 angstroms from the ligand",
+         "select residues more than 10 Å from the ligand"),
+        ("residues whose B-factor is higher than 40",
+         "select residues with B-factor above 40"),
+        ("the residues that belong to chain E", "select residues in chain E"),
+        ("shade the helices by how conserved they are",
+         "colour helices by conservation"),
+        ("a see-through surface at 60 percent",
+         "show atoms as surface, 60% transparent"),
+        ("look at the ligand from above", "look at the ligand from the top"),
+        ("write out a picture 1200 by 900", "export at 1200x900"),
     ]
 
     /// One suggestion, or nil.

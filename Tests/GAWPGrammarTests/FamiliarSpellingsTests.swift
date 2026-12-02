@@ -24,14 +24,31 @@ struct FamiliarSpellingsTests {
                 == "select residues from 40 to 50")
     }
 
-    @Test("greater than and less than are over and under")
+    /// **THIS TEST ASSERTED THE DEFECT, 2026-11-27 TO 2026-12-01.** It
+    /// read "greater than and less than are over and under" and expected
+    /// `with B factor over 50`. That line parses as a `with` clause GAWP
+    /// does not know and a span of frames: `gawp-cli select` returned every
+    /// atom of the structure for it, and a script refused it. The rewrite
+    /// did what the test said and the test never asked the engine. The
+    /// comparators are `above` and `below` (GRAMMAR.md §5.1), and
+    /// `TargetSymmetryTests.comparisonsResolve` now resolves these sentences.
+    @Test("greater than and less than are above and below")
     func comparators() throws {
         #expect(try render("select residues with B factor greater than 50")
-                == "select residues with B factor over 50")
+                == "select residues with B-factor above 50")
         #expect(try render("select residues with B factor less than 20")
-                == "select residues with B factor under 20")
+                == "select residues with B-factor below 20")
         #expect(try render("select residues with B factor higher than 50")
-                == "select residues with B factor over 50")
+                == "select residues with B-factor above 50")
+        #expect(try render("select residues with B-factor over 50")
+                == "select residues with B-factor above 50")
+        #expect(try render("select residues with pLDDT under 70")
+                == "select residues with pLDDT below 70")
+        // `over` is still the frame scope it always was.
+        #expect(try render("colour residues by RMSF over the trajectory")
+                == "colour residues by RMSF over the trajectory")
+        #expect(try render("compute the average structure over frames 1 to 500")
+                == "compute the average structure over frames 1 to 500")
     }
 
     /// **PyMOL AND CHIMERAX WRITE THE BROAD SCOPE FIRST; GAWP WRITES THE

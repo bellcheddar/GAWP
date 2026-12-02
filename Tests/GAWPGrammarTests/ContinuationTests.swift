@@ -54,6 +54,13 @@ struct ContinuationTests {
         // legal continuation in context. Raising the word limit to 24 was tried
         // and changed nothing, which ruled out the length explanation.
         //
+        // **26% IS NO LONGER THE FIGURE.** Measured 2026-12-01 at 365b34d,
+        // and again after that day's grammar changes: 66 produced and 54
+        // abandoned of 120, which is 45%, and six walks above the bound
+        // below. The language grew by ten verbs between the two numbers.
+        // Nothing here was changed; this is so the next reader does not take
+        // a failure of this bound for a sudden one.
+        //
         // The threshold is loose on purpose: validity is the gate, and a tight
         // bound here would be a bound on how adventurous the mask is allowed to
         // be — which is backwards, since a false `dead` costs language while a

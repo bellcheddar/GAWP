@@ -21,24 +21,39 @@ struct PromptPairsTests {
 
     /// Copied from `OnDeviceTranslator.pairs`. The count check below is what
     /// stops this copy going stale silently.
-    static let canonicalSides: [String] = [
-        "show the protein as cartoon",
-        "show atoms as surface",
-        "colour chain E in blue",
-        "hide the water",
-        "load 1ubq",
-        "look at the ligand",
-        "turn the view 90 degrees about y",
-        "export the figure",
-        "select residues within 5 Å of the ligand",
-        "select residues touching ATP",
-        "select acidic residues",
-        "show atoms named CB",
-        "colour atoms named CA in red",
-        "select residues from 40 to 50",
-        "select atoms not in water",
-        "select atoms not in it",
-    ]
+    /// **READ FROM THE SOURCE, NOT COPIED FROM IT.**
+    ///
+    /// This was a hand-typed copy of the right-hand sides, with an
+    /// assertion that it had sixteen entries and a message asking whoever
+    /// changed the table to update the copy. A pair added to the prompt and
+    /// not to the copy was therefore checked by nothing — the count failed,
+    /// and the fix for a failing count is to change the number. The test
+    /// bundle cannot import the app, so the table is read out of the file
+    /// the app is built from: every `("said", "canonical")` between `static
+    /// let pairs` and the bracket that closes it.
+    static let canonicalSides: [String] = {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        guard let text = try? String(
+                contentsOf: root.appendingPathComponent(
+                    "Sources/GAWPApp/OnDeviceTranslator.swift"),
+                encoding: .utf8),
+              let start = text.range(of: "static let pairs:"),
+              let end = text.range(of: "\n    ]\n", range: start.upperBound..<text.endIndex)
+        else { return [] }
+        // Comments are prose and may hold quoted sentences of their own.
+        let table = text[start.upperBound..<end.lowerBound]
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+        let pair = try! NSRegularExpression(
+            pattern: #"\(\s*"([^"]*)"\s*,\s*"([^"]*)"\s*\)"#)
+        let ns = table as NSString
+        return pair.matches(in: table, range: NSRange(location: 0, length: ns.length))
+            .map { ns.substring(with: $0.range(at: 2)) }
+    }()
+
 
     @Test("every sentence the model is shown parses and renders as itself")
     func everyPairRoundTrips() throws {
@@ -73,7 +88,15 @@ struct PromptPairsTests {
         #expect(joined.contains("atoms named CA"))
         // A negation.
         #expect(joined.contains("not in"))
-        #expect(Self.canonicalSides.count == 16,
-                "the pairs table changed size; update this copy and the count")
+        // The reader found the table. Sixteen was the size on the day the
+        // copy was replaced by a read; a table that has shrunk below it, or
+        // a reader that finds nothing, is a guard checking an empty list.
+        #expect(Self.canonicalSides.count >= 16,
+                "only \(Self.canonicalSides.count) pairs were read from OnDeviceTranslator.swift")
+        // The shapes the 2026-12-01 coverage run found the model could not
+        // reach at all.
+        #expect(joined.contains("measure the distance between"))
+        #expect(joined.contains("more than 10 Å from"))
+        #expect(joined.contains("call that"))
     }
 }

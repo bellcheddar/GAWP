@@ -865,7 +865,16 @@ extension Parser {
                                         canonical: "by \(value)\(unit)",
                                         operands: [value + unit]))
                 } else {
-                    let prop = try consumeProperty()
+                    // **A COLOURING VERB'S PROPERTY IS ONE OF FOURTEEN.**
+                    // `colour by spectrum`, `by bfactors` and `by Rainbow`
+                    // were each written down as typed and then not drawn.
+                    // For `colour` and `show` the property is the closed
+                    // list in `ColourProperty`, so its other names are
+                    // read as the name GAWP writes. Every other verb keeps
+                    // the open slot: `compare … by RMSD` and `the top 5 by
+                    // ipTM` name data that list does not own.
+                    let prop = try (verb == .colour || verb == .show
+                        ? consumeColourProperty() : nil) ?? consumeProperty()
                     // An explicit, frozen ramp range (STYLE.md §4 rule ③):
                     // `colour the predictions by PAE from 0 to 30`. Two
                     // structures each auto-scaled to their own range are not
@@ -973,6 +982,22 @@ extension Parser {
                 }
                 let a = try Parser.objectPhrase(Array(t[i..<andAt]))
                 let b = try Parser.objectPhrase(Array(t[(andAt + 1)..<t.count]))
+                // **THE FIRST OPERAND MAY NOT WRITE AN `and` OF ITS OWN.**
+                //
+                // `between residues 72, 80 and 91` splits at the first
+                // `and`, so the operands are `residues 72, 80` and `91`, and
+                // the first renders as `residues 72 and 80`. The line
+                // written was `between residues 72 and 80 and 91` — which
+                // splits somewhere else when it is read back, and fails. A
+                // script line GAWP wrote and cannot read is worse than a
+                // refusal, so this is the refusal.
+                if a.text.contains(" and ") {
+                    throw GrammarError.nothingMayFollow(
+                        "one thing on each side of the \"and\" in "
+                        + "\"between … and …\" — to measure from a list, "
+                        + "select it and `call that` a name first",
+                        got: a.text)
+                }
                 i = t.count
                 out.append(Modifier(kind: .betweenAnd,
                                     canonical: "between \(a.text) and \(b.text)",
@@ -1111,6 +1136,23 @@ extension Parser {
         throw GrammarError.expected("a distance", got: c.raw)
     }
 
+    /// One of `ColourProperty`'s fourteen under any spelling it accepts,
+    /// longest first, or nil with nothing consumed.
+    mutating func consumeColourProperty() -> String? {
+        for words in ColourProperty.spellingsByLength {
+            guard i + words.count <= t.count else { continue }
+            // Joined by what was typed, so `b-factor` (one token) and
+            // `b factor` (two) both reach the table.
+            let ahead = (0..<words.count).map { t[i + $0].lower }
+            guard ahead == words,
+                  let canonical = ColourProperty.canonical(
+                      words.joined(separator: " ")) else { continue }
+            i += words.count
+            return canonical
+        }
+        return nil
+    }
+
     mutating func consumeProperty() throws -> String {
         guard let c = cur else { throw GrammarError.unexpectedEnd("a property") }
         // Multi-word properties FIRST, longest match. This consumed a single
@@ -1122,7 +1164,9 @@ extension Parser {
         }
         let key = c.lower
         if let display = Vocab.propertyDisplay[key] { i += 1; return display }
-        if Vocab.properties.contains(key) { i += 1; return c.raw }
+        // The VOCABULARY'S spelling, not the typist's: `by Chain` was
+        // written into the script with its capital.
+        if Vocab.properties.contains(key) { i += 1; return key }
         // Multi-word properties and acronyms keep their author capitalisation.
         if c.kind == .word { i += 1; return c.raw }
         throw GrammarError.expected("a property", got: c.raw)
@@ -1250,11 +1294,27 @@ extension Parser {
         }
 
         if Vocab.steps.contains(c.lower), let n = peek(1),
-           Vocab.hues.contains(n.lower) || Vocab.neutrals.contains(n.lower) {
-            let step = try advance().lower, hue = try advance().lower
+           let hue = Vocab.hueSynonyms[n.lower]
+               ?? (Vocab.hues.contains(n.lower)
+                   || Vocab.neutrals.contains(n.lower) ? n.lower : nil) {
+            let step = try advance().lower
+            i += 1
             return "\(step) \(hue)"
         }
         if Vocab.hues.contains(c.lower) { i += 1; return c.lower }
+        if let hue = Vocab.hueSynonyms[c.lower] { i += 1; return hue }
+        // **A STEP AND A HUE RUN TOGETHER**, the way PyMOL and CSS write
+        // them: `darkred`, `lightgreen`, `palegrey`. The table above holds
+        // the handful somebody remembered; this reads the rest as the two
+        // words they are.
+        for step in Vocab.steps where c.lower.hasPrefix(step) {
+            let rest = String(c.lower.dropFirst(step.count))
+            let hue = Vocab.hueSynonyms[rest] ?? (rest == "gray" ? "grey" : rest)
+            if Vocab.hues.contains(hue) || hue == "grey" {
+                i += 1
+                return "\(step) \(hue)"
+            }
+        }
         if Vocab.neutrals.contains(c.lower) {
             let n = try advance().lower
             if let p = cur, p.kind == .percent { i += 1; return "\(n) \(p.raw)" }

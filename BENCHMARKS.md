@@ -16782,3 +16782,110 @@ the chain wherever it is.
 
 **Not measured:** a light theme; any colouring other than by chain; a
 structure other than 1ATP. The exposure was chosen by eye from three values.
+
+## The vocabulary crossed with itself (2026-12-01)
+
+Marc, after `colour rainbow` did nothing where `colour white` worked: *"do an
+end to end audit … find any remaining gaps and inconsistencies, especially in
+grammar … I want the foundation model to be more adaptable with a bigger
+vocabulary."* The defect that morning was an asymmetry, so the vocabulary was
+enumerated rather than spot-checked.
+
+**Method.** Every verb and verb synonym, entity phrase, style, colour,
+property, decoration, flag, residue and element name, measurement kind,
+direction, format and material in `Vocab`, each put into every frame a person
+plausibly types — 16 families, 34,098 sentences. Members deliberately include
+words GAWP does not have (`brown`, `spectrum`, `glycans`), because what a
+refusal looks like is part of the question. Each sentence went through
+`gawp-cli parse --as-typed`; every line that wrote was parsed a second time;
+every line that survived was resolved by `gawp-cli run` against eight
+committed fixtures (1atp, 1crn, 1bna, 1hho, 2rh1, 1ubq and the two synthetic
+ones). A line is DEAD only if it resolves to nothing, or is refused, on all
+eight.
+
+| outcome | 1.54 | now |
+|---|---|---|
+| works: parses, reads back as itself, resolves on some fixture | 13,074 | 16,092 |
+| dead: parses and does nothing on every fixture | 6,767 | 6,477 |
+| unstable: the written line re-reads as a different line | 124 | 0 |
+| unreadable: the written line does not parse | 95 | 3 |
+| refused by the parser | 14,038 | 11,526 |
+
+Two corrections to read that table by. The 1.54 "works" column is 421 too
+high: those sentences carry a `with …` clause that the script executor
+refuses, and a plain `gawp-cli run` did not say so until today, so the harness
+counted them as applied. They are in "dead" in the second column, where they
+always belonged. And the three still unreadable are one sentence in three
+spellings (`show the protein coloured by dssp`), fixed after this run; see the
+decision log.
+
+Most of the 6,477 still dead are the invented words doing what they should:
+`colour the protein in chartreuse` is refused by name. The dead lines that are
+real gaps are listed in the audit report rather than here.
+
+**The on-device model, measured against the same vocabulary.** One freeform
+request per member — every style (14), colour (19), colour property (14),
+decoration (17), entity (23), flag (30), measurement kind (17), verb (26) and
+keyword-led filter (14): 174 requests with a definite answer, each worded so
+that the parser alone refuses it, plus 6 that should be answered with a
+question and 8 GAWP cannot do. Run through `OnDeviceTranslator` itself, compiled
+into a standalone binary against the built grammar, because the app's
+`--translate` instrument printed nothing in 90 s (not diagnosed; the screen
+may have been locked). Scored as RIGHT (the canonical line, or the same line
+with an article or a flag in the other legal position), WRONG AND OFFERED (a
+different statement that parses and resolves — the dangerous band), or NOTHING.
+
+| | right | wrong and offered | nothing |
+|---|---|---|---|
+| 1.54 prompt, 1.54 validation (one run) | 99 · 56.9% | 17 · 9.8% | 58 · 33.3% |
+| now (run 1) | 116 · 66.7% | 13 · 7.5% | 45 · 25.9% |
+| now (run 2) | 111 · 63.8% | 14 · 8.0% | 49 · 28.2% |
+
+The model is not deterministic; the two "now" rows are the same binary and the
+same requests, and they differ by five answers. Read the change as about eight
+points, not as 9.8.
+
+| family | n | right, 1.54 | right, now (run 1 · run 2) |
+|---|---|---|---|
+| style | 14 | 14 | 14 · 14 |
+| colour | 19 | 19 | 19 · 19 |
+| colour property | 14 | 7 | 14 · 14 |
+| decoration | 17 | 13 | 15 · 14 |
+| entity | 23 | 13 | 12 · 10 |
+| flag | 30 | 15 | 13 · 13 |
+| measurement kind | 17 | 0 | 6 · 5 |
+| verb | 26 | 12 | 15 · 14 |
+| filter | 14 | 6 | 8 · 8 |
+
+**In the app the 1.54 figure was lower than 56.9%, for a reason the prompt had
+nothing to do with.** With a structure loaded the app dropped any offer whose
+object did not resolve to atoms, and the object of a measurement, a camera
+move, a `load`, an alignment or a `call that` never does. Of the 99 right
+answers in the 1.54 run, 94 would have been shown (54.0%); the five dropped
+were a `load`, a `pan`, a `turn`, an `unalign` and a `use`. The count
+understates the defect, because this request set is two-thirds selection
+verbs by design: categorically, every verb outside `show`, `hide`, `colour`,
+`select`, `label` and `count` was unreachable from English whatever the model
+answered.
+
+**What the model still cannot do.** Flags are half right in both versions:
+it writes `with positive charge` for `positive residues`, which parses and is
+refused. Eleven of 23 entities come back as nothing at all — the framework
+returned no text for "please make the pocket disappear from the picture", and
+whether that is a guardrail or this wording was not established. `measure` is
+5 or 6 of 17 where it was 0; the torsions are still answered with `compute`.
+Of six requests that have no definite action it asked a question for two or
+three and guessed a statement for one. And its commonest wrong answer is
+`compute <anything>`, which parses because that verb's kind is an open slot.
+
+**Not measured:** the model against a structure other than 1atp; more than two
+runs; the CLI's constrained translator (`gawp-cli translate`), which is a
+different model on a different path; the full gate `scripts/ci.sh`, which
+needs an unlocked screen this session did not verify it had.
+
+**The constrained-decoding walk is closer to its floor than its comment
+says.** `ContinuationTests` requires more than 60 of 120 seeded walks to
+complete and explains that abandonment "rose from 3% to 26%". Measured at
+365b34d in a separate worktree and again after today's changes: 66 produced,
+54 abandoned — 45%, six walks above the threshold, in both. Today's work did
+not move it; the comment is stale.

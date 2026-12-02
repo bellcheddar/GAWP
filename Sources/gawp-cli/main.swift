@@ -432,6 +432,28 @@ do {
             print(line, to: &stdErr)
         }
 
+        // **AND WHAT EXECUTION WILL REFUSE.** `UnknownClause` is the rule
+        // both the app and `executeScript` apply before a statement runs: a
+        // `with <something>` GAWP neither draws nor computes is refused,
+        // because applied as written it styles everything. A plain `run`
+        // never asked it, so
+        //
+        //     $ gawp-cli run banana.gawp
+        //     ok — 2 statements, locale en-GB, 0 frozen
+        //
+        // for a script whose second line the same binary refuses the moment
+        // `--export` is added. The check that needs no figure is the one
+        // people run to find out whether a script is sound.
+        for st in script.statements {
+            if let why = UnknownClause.refusal(for: st) {
+                let tag = st.verb.rawValue.padding(
+                    toLength: max(9, st.verb.rawValue.count),
+                    withPad: " ", startingAt: 0)
+                print("\(tag) not applied — `\(st.render())` — \(why)",
+                      to: &stdErr)
+            }
+        }
+
         // **AND WHAT RESOLVED TO NOTHING**, which was the other silence.
         // Marc's ruling of 2026-11-26.
         //

@@ -65,8 +65,22 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
     /// phrase and has no limit worth stating.
     case tooManyConjuncts(limit: Int)
 
+    /// **A SENTENCE THAT IS FINISHED AND HAS MORE WORDS AFTER IT.**
+    ///
+    /// Reads exactly like `expected` and differs in one thing: no further
+    /// word can repair it. `call that the rim in` is not the start of
+    /// anything; `select residues more` is the start of `more than`. The
+    /// constrained-decoding mask (`Continuations.viability`) has to tell
+    /// the two apart, and it guesses from the word the parser stopped at —
+    /// a preposition reads as "a clause is opening". For these refusals
+    /// that guess is wrong every time, and a mask that calls a dead prefix
+    /// viable lets a decoder walk into it and never get out.
+    case nothingMayFollow(String, got: String)
+
     public var description: String {
         switch self {
+        case .nothingMayFollow(let want, let got):
+            return "Expected \(want), found \"\(got)\"."
         case .tooManyConjuncts(let limit):
             return "More than \(limit) things joined by \"and\" in one "
                      + "statement. Residues of the same chain go in one "

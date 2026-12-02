@@ -7092,10 +7092,54 @@ struct ShellView: View {
                 flags: GrammarVocabulary.flags,
                 validate: { text in
                     guard let st = try? Canon.parse(text) else { return nil }
-                    if let s = subject, let object = st.object {
+                    // **AND AN OFFER GAWP WOULD REFUSE ON RETURN IS NOT AN
+                    // OFFER EITHER.** Measured 2026-12-01, one request per
+                    // member of the vocabulary: the model answered `select
+                    // residues with positive charge`, `show the protein as
+                    // surface with see-through by 60` and `show the ligand
+                    // as sticks with fill bases`. All three parse — `with`
+                    // takes any words — and all three are refused by
+                    // `UnknownClause` the moment they are submitted. So the
+                    // bar said "Did you mean" and then said no.
+                    if UnknownClause.refusal(for: st) != nil { return nil }
+                    // **RESOLVED BY THE RULE THE REST OF THE APP USES, not by a
+                    // copy of half of it.**
+                    //
+                    // This read `engine.resolve(object)` for EVERY statement
+                    // with an object and dropped the offer when it threw or
+                    // came back empty. But the object of `measure hydrogen
+                    // bonds between …` is the words "hydrogen bonds"; of
+                    // `turn the view …`, the view; of `call that the rim`,
+                    // a name nobody has bound yet; of `load 1ubq`, an
+                    // accession. None is an atom selection and every one
+                    // throws. So with a structure loaded — the only time
+                    // anyone types a request — the model could offer `show`,
+                    // `hide`, `colour`, `select`, `label` and `count`, and
+                    // NOTHING ELSE: no measurement, no camera, no alignment,
+                    // no load, whatever it answered. Half the verbs were
+                    // unreachable from English and no message said so.
+                    //
+                    // `UnappliedStatements.forEmptyResolution` is the one
+                    // place that knows which verbs name atoms
+                    // (`Verb.objectIsNotAnAtomSelection`, the labels, a
+                    // style after `hide`, the figure's ground). It is what
+                    // `gawp-cli run` reports with, and now what decides
+                    // this.
+                    if let s = subject {
                         let engine = SelectionEngine(structure: s)
-                        guard let sel = try? engine.resolve(object),
-                              sel.count > 0 else { return nil }
+                        let dead = UnappliedStatements.forEmptyResolution(
+                            statements: [st],
+                            resolve: { object, record in
+                                do {
+                                    return .count(try engine.resolve(
+                                        object, honouringRecord: record).count)
+                                } catch let e as SelectionError {
+                                    return .refused(e.description)
+                                } catch {
+                                    return .count(1)
+                                }
+                            })
+                        if !dead.isEmpty { return nil }
                     }
                     return st.render()
                 })
