@@ -14,8 +14,9 @@
 // threshold. Any figure between 1.0 and 1.22 budgets goes down, comes back
 // thirty frames later, finds itself over budget and goes down again, for as
 // long as the button is held. That is arithmetic and `DragResolutionTests`
-// reproduces it; neither fixture is in the band on this machine (1UBQ is
-// 0.92 budgets and 1ATP between 1.6 and 1.9), so it was not seen on one.
+// reproduces it; neither fixture sits in the band on this machine (1UBQ is
+// 0.92 budgets, over the line only when the machine is busy, and 1ATP
+// between 1.6 and 1.9), so it was not seen on one.
 //
 // The same window was also fed every frame the GPU drew, and a settled
 // figure being re-presented costs almost nothing, so the first frames of a

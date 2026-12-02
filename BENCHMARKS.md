@@ -16909,8 +16909,10 @@ half-way with the camera still. Positions in the viewport's points.
 | 1ATP, fixed | 0.00 pt | 0.03 to 0.08 pt | 55 pt | 38 pt |
 
 The defect needs the resolution to drop. 1ATP drops by itself on this machine
-(2880 px at rest, 2015 px while dragging); 1UBQ never does, which is why it
-is forced.
+(2880 px at rest, 2015 px while dragging). 1UBQ costs 0.92 of the budget:
+it stayed at full size in every run made by hand and dropped in the gate's
+run, with the rest of the gate's work on the machine. So the drop is forced
+rather than waited for.
 
 **The sparkle.** `MotionFlickerTests`, 1UBQ, 640×480, the per-frame path the
 viewport runs. "Same view": the camera rocks between two orientations 0.25°
