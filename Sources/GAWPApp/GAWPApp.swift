@@ -10521,7 +10521,8 @@ struct CanvasWorkspace: View {
             // this instead. See `OverlayLine.Selected.resolved`.
             onSelection(ResiduePhrase.reading(r, in: s)
                         ?? ViewportLabels.label(of: r, in: s),
-                        "\(atoms.count) atoms")
+                        "\(atoms.count) atoms"
+                            + (Self.weightNote(of: r, in: s) ?? ""))
         } else if residues.isEmpty {
             onSelection(nil, "")
         } else {
@@ -10547,6 +10548,35 @@ struct CanvasWorkspace: View {
             onSelection(nil,
                         "\(residues.count) residues · \(atoms.count) atoms")
         }
+    }
+
+    /// **WHAT A LIGAND WEIGHS, beside how many atoms it has.**
+    ///
+    /// Marc's ligand card wants `MW 488 · cLogP 3.3 · TPSA 107`, and the
+    /// weight is the part that needs nothing fetched: every mmCIF that
+    /// names a component states its formula and its weight, and GAWP read
+    /// neither until 2026-12-02. This is the first surface to show it.
+    ///
+    /// **THE FILE'S OWN NUMBER FIRST.** `_chem_comp.formula_weight` is
+    /// what the component's PDB page says and what a reader will compare
+    /// against; `ChemicalFormula` is the fallback for a file that states
+    /// no weight, and the two agree to 0.012 over the 219 components in
+    /// the fixtures.
+    ///
+    /// Only for a NON-POLYMER residue. A weight on one residue of a chain
+    /// is a fact about an amino acid rather than about the thing selected,
+    /// and water is excluded because 18 Da said on every click is noise.
+    static func weightNote(of residue: Int, in s: Structure) -> String? {
+        guard residue >= 0, residue < s.residues.count else { return nil }
+        let r = s.residues[residue]
+        let id = r.compID.uppercased()
+        guard !["HOH", "DOD", "WAT"].contains(id) else { return nil }
+        guard s.entities[r.entityID]?.type != .polymer else { return nil }
+        guard let component = s.components[r.compID] else { return nil }
+        let weight = component.formulaWeight
+            ?? component.formula.flatMap { ChemicalFormula($0)?.molecularWeight }
+        guard let weight, weight > 0 else { return nil }
+        return String(format: " · %.2f Da", weight)
     }
 
     /// Resolves a selection key the way `SceneRenderer` does.

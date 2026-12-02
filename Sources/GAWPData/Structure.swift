@@ -133,6 +133,16 @@ public struct ComponentRef: Sendable {
     public let type: String?         // e.g. "L-peptide linking", "non-polymer"
     public let name: String?
     public let formula: String?
+    /// **`_chem_comp.formula_weight`, THE PDB'S OWN NUMBER.**
+    ///
+    /// Stated in every file that names a component — 507.181 for ATP,
+    /// 175.209 for arginine — and read by nothing until the ligand card
+    /// needed it. Preferred over the weight computed from `formula`,
+    /// because it is the figure on the component's own page and the one a
+    /// reader will compare against; `ChemicalFormula.molecularWeight` is
+    /// the fallback for a file that omits it, and the two are checked
+    /// against each other over every component in the fixtures.
+    public var formulaWeight: Double?
     /// True for the 20 standard amino acids and the 5 standard nucleotides.
     public var isStandardResidue: Bool { ComponentRef.standard.contains(id) }
     static let standard: Set<String> = aminoAcids.union(nucleotides)

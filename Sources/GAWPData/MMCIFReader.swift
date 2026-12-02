@@ -296,9 +296,14 @@ public struct MMCIFReader {
         guard let c = b["chem_comp"] else { return out }
         for r in 0..<c.rowCount {
             guard let id = c.string("id", r) else { continue }
-            out[id] = ComponentRef(id: id, type: c.string("type", r),
-                                   name: c.string("name", r),
-                                   formula: c.string("formula", r))
+            out[id] = ComponentRef(
+                id: id, type: c.string("type", r),
+                name: c.string("name", r),
+                formula: c.string("formula", r),
+                // The entry's own weight. See `ComponentRef.formulaWeight`:
+                // stated in every file that names a component and read by
+                // nothing until the ligand card.
+                formulaWeight: c.value("formula_weight", r)?.double)
         }
         return out
     }
