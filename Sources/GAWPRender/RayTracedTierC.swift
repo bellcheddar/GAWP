@@ -30,7 +30,7 @@ public final class RayTracedTierC {
         var eye: SIMD4<Float>
         var params: SIMD4<Float>   // atomCount, sampleIndex, bounces, aoRays
         var light: SIMD4<Float>    // key: xyz WORLD direction, w softness
-        var fill: SIMD4<Float>     // xyz unused, w the sampler
+        var fill: SIMD4<Float>     // x centred, yz unused, w the sampler
         var rig: SIMD4<Float>      // key share, unused, rim, floor
         var ground: SIMD4<Float>   // background rgb, w exposure
         var sky: SIMD4<Float>      // what a bounce that escapes collects
@@ -502,6 +502,28 @@ public final class RayTracedTierC {
                       /// not `sampleIndex`. See `tracedLiveFrame`.
                       seed: Int? = nil,
                       sampler: Sampler = .stratified,
+                      /// **NO RANDOM CHOICE BEFORE THE BOUNCE**: the ray
+                      /// goes through the pixel's centre and the shadow ray
+                      /// at the middle of the lamp. For the FIRST sample of
+                      /// a view, which is every frame of a moving one.
+                      ///
+                      /// A moving frame is one sample, and with the lens and
+                      /// the lamp jittered a pixel on a silhouette or on a
+                      /// shadow's edge was the figure or the ground, lit or
+                      /// dark, by the toss of a coin thrown again each
+                      /// frame. That is what Marc saw as sparkle on
+                      /// 2026-12-01: `MotionFlickerTests` put nearly all of
+                      /// the frame-to-frame change that was not motion on
+                      /// those two kinds of edge. Averaging is what turns
+                      /// jitter into antialiasing and a soft shadow, and one
+                      /// sample has nothing to be averaged with.
+                      ///
+                      /// Centred, the first hit and its direct light are
+                      /// exact and the same every time the same view is
+                      /// drawn, so an edge moves only when the molecule
+                      /// does. The bounce stays random: that is the
+                      /// integral, and `TemporalReuse` carries it.
+                      centred: Bool = false,
                       lighting: Lighting = .threePoint,
                       background: SIMD3<Float> = SIMD3(1, 1, 1),
                       guides: (normal: MTLTexture, albedo: MTLTexture)? = nil,
@@ -571,7 +593,8 @@ public final class RayTracedTierC {
                           Float((seed ?? sampleIndex) & 0xFFFF),
                           Float(bounces), Float(aoRays)),
             light: SIMD4(key.x, key.y, key.z, 0.12),
-            fill: SIMD4(0, 0, 0, sampler == .stratified ? 1 : 0),
+            fill: SIMD4(centred ? 1 : 0, 0, 0,
+                        sampler == .stratified ? 1 : 0),
             rig: SIMD4(shareKey, 0, i.rim, floorLevel),
             ground: SIMD4(background.x, background.y, background.z, 1),
             sky: SIMD4(skyLevel, skyLevel, skyLevel, 1))
@@ -644,7 +667,7 @@ public final class RayTracedTierC {
         float4 eye;
         float4 params;   // atomCount, sampleIndex, bounces, aoRays
         float4 light;    // key: xyz WORLD direction, w softness
-        float4 fill;     // xyz unused, w the sampler
+        float4 fill;     // x centred, yz unused, w the sampler
         float4 rig;      // key share, unused, rim, floor
         float4 ground;   // background rgb, w exposure
         float4 sky;      // what a bounce that escapes collects
@@ -805,6 +828,10 @@ public final class RayTracedTierC {
         float2 jitter = (stratified
             ? float2(sequence(pixelKey, index, 0), sequence(pixelKey, index, 1))
             : float2(rand(state), rand(state))) - 0.5;
+        // The first sample of a view goes through the pixel's centre and
+        // at the middle of the lamp. See `trace(centred:)`.
+        bool centred = u.fill.x > 0.5;
+        if (centred) { jitter = float2(0.0); }
         float2 ndc = (float2(tid) + 0.5 + jitter) / float2(w, h);
         ndc = ndc * 2.0 - 1.0;
         ndc.y = -ndc.y;
@@ -977,7 +1004,8 @@ public final class RayTracedTierC {
             float3 jl = hemisphere(L, l1 * u.light.w, l2);
             ray sr;
             sr.origin = p + n * 1e-3;
-            sr.direction = normalize(mix(L, jl, u.light.w));
+            sr.direction = centred && depth == 0
+                ? L : normalize(mix(L, jl, u.light.w));
             sr.min_distance = 1e-3;
             sr.max_distance = 1e4;
             auto shadow = isect.intersect(sr, accel, table);

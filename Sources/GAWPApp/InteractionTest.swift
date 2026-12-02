@@ -434,7 +434,7 @@ enum InteractionTest {
     /// The run loop has to turn between events: posting six in a row and
     /// then spinning once gives the recogniser one coalesced jump, which it
     /// reads as a click.
-    private static func post(_ type: NSEvent.EventType, at p: CGPoint,
+    static func post(_ type: NSEvent.EventType, at p: CGPoint,
                              in window: NSWindow,
                              flags: NSEvent.ModifierFlags = []) {
         guard let e = NSEvent.mouseEvent(
@@ -2196,6 +2196,7 @@ extension InteractionTest {
         var last = camera().orientation
         var lastPoint = mid
         var draggingWidth = restingWidth
+        var widthChanges = 0
         let start = CACurrentMediaTime()
         post(.leftMouseDown, at: mid, in: window)
         await settle(0.02)
@@ -2214,6 +2215,7 @@ extension InteractionTest {
             let d = min(1, abs(simd_dot(q.vector, last.vector)))
             turned += Double(2 * acos(d)) * 180 / .pi
             last = q
+            if counter.drawableWidth != draggingWidth { widthChanges += 1 }
             draggingWidth = counter.drawableWidth
             now = CACurrentMediaTime()
         }
@@ -2268,7 +2270,8 @@ extension InteractionTest {
         print("drag      scene rebuilt \(dragScene) times and the tracer "
               + "\(dragTracer) times while only the camera moved")
         print("drag      drawable \(restingWidth) px wide at rest, "
-              + "\(draggingWidth) px while dragging")
+              + "\(draggingWidth) px while dragging, changed "
+              + "\(widthChanges) times while the button was held")
         let gpu = Array(counter.gpuSamples[gpuBefore...]).sorted()
         if !gpu.isEmpty {
             print(String(format: "drag      gpu %.2f ms median, %.2f ms p95, "
@@ -2295,6 +2298,13 @@ extension InteractionTest {
             print("drag      NOT MEASURED — this figure is not one the "
                   + "viewport traces, so the traced share says nothing")
         }
+        // **ONE CHANGE OF RESOLUTION IS A DECISION; TWO IS DITHERING.** Each
+        // reallocates the tracer's targets and drops the history a moving
+        // frame is smoothed with. See `DragResolution`.
+        if widthChanges > 1 {
+            failures.append("the drag changed resolution \(widthChanges) "
+                + "times while the button was held")
+        }
         if dragScene > 0 || dragTracer > 0 {
             failures.append("the scene was rebuilt \(dragScene) times and "
                 + "the tracer \(dragTracer) times by a gesture that changed "
@@ -2312,8 +2322,191 @@ extension InteractionTest {
                 format: "the worst frame took %.1f ms, a visible hitch",
                 held.worst))
         }
+        // **AND WHERE THE FIGURE WAS WHILE IT TURNED**, after the timing so
+        // that its readbacks are not counted as frames.
+        failures += await centreWhileTurning(window: window, mid: mid,
+                                             camera: camera)
         for f in failures { print("FAIL drag — \(f)") }
         if failures.isEmpty { print("ok   drag — traced and smooth") }
         exit(failures.isEmpty ? 0 : 1)
+    }
+}
+
+// MARK: - where the figure is WHILE it is being turned
+
+extension InteractionTest {
+
+    /// What `centreWhileTurning` reads, supplied by the canvas.
+    struct CentreProbe {
+        /// Where the camera's target lands, in the viewport's points with
+        /// y down. The point the figure turns about.
+        var pivot: () -> CGPoint?
+        /// The centroid of the traced frame's figure pixels, in the same
+        /// points, with the pixel count. Nil when the frame is not traced.
+        var figure: () -> (at: CGPoint, count: Int)?
+        var viewport: () -> CGSize
+        /// Forces the drag's resolution and holds it there; nil lets go.
+        var holdScale: (Double?) -> Void
+        var scale: () -> Double
+    }
+    @MainActor static var centreProbe: CentreProbe?
+
+    /// **THE CENTRE DOES NOT MOVE WHEN THE FIGURE IS TURNED.**
+    ///
+    /// Marc, 2026-12-01, of 1.55: *"center point still changing on
+    /// rotation, and structure moving"*. Still, because he reported the
+    /// centre on 2026-11-26 and it was fixed and checked twice — AT REST.
+    /// `theFigureIsCentredOnTheCanvas` reads the figure before any drag and
+    /// nothing read it during one, and the defect existed only during one:
+    /// the shift that centres the picture was worked out from the
+    /// drawable's size, and §2 shrinks the drawable while the mouse is
+    /// down. See `ChromeInsets.apply(to:)`.
+    ///
+    /// So this holds the button down and turns the figure half-way round in
+    /// twelve steps, and at each one reads two things in the viewport's
+    /// points:
+    ///
+    ///   * the PIVOT, where the camera's target lands — it must not move
+    ///     at all, because a turn is about it;
+    ///   * the PICTURE, the centroid of the pixels the traced frame put the
+    ///     figure on — it wanders with the molecule's shape, and must stay
+    ///     about the middle of what can be seen.
+    ///
+    /// Half-way through it drops the resolution to §2's 0.7× with the
+    /// camera still, which is what a slow frame does to a drag on a large
+    /// structure and what 1UBQ on this machine never does by itself. That
+    /// is the step the defect shows on, and it is forced so that the check
+    /// does not depend on the machine being slow enough.
+    static func centreWhileTurning(window: NSWindow, mid: CGPoint,
+                                   camera: @escaping () -> Camera)
+        async -> [String] {
+        guard let probe = centreProbe else {
+            print("drag      centre NOT MEASURED — no probe was attached")
+            return []
+        }
+        defer { probe.holdScale(nil) }
+        struct Reading {
+            var pivot: CGPoint
+            var figure: CGPoint?
+            var scale: Double
+        }
+        func read() -> Reading? {
+            guard let p = probe.pivot() else { return nil }
+            return Reading(pivot: p, figure: probe.figure()?.at,
+                           scale: probe.scale())
+        }
+        var readings: [Reading] = []
+        var dropped: (before: Reading, after: Reading)?
+        var point = mid
+        let turnedFrom = camera().orientation
+        // FULL RESOLUTION FIRST, and held there. 1ATP on this machine has
+        // already fallen to 0.7× by the time the timed drag ends, and a
+        // drop from 0.7× to 0.7× moves nothing whatever the code does.
+        probe.holdScale(1.0)
+        post(.leftMouseDown, at: point, in: window)
+        await settle(0.05)
+        for step in 0..<12 {
+            // 60 pt a step is 15°; the direction swings so the turn is
+            // about more than one axis.
+            let angle = Double(step) * 0.35
+            for _ in 0..<10 {
+                point.x += CGFloat(6 * cos(angle))
+                point.y += CGFloat(6 * sin(angle)) * 0.5
+                post(.leftMouseDragged, at: point, in: window)
+                await settle(0.012)
+            }
+            // The button is still down. A few frames of a still camera, so
+            // the frame being read is of this view.
+            await settle(0.15)
+            if step == 6, let before = read() {
+                probe.holdScale(0.7)
+                await settle(0.25)
+                if let after = read() { dropped = (before, after) }
+            }
+            if let r = read() { readings.append(r) }
+        }
+        post(.leftMouseUp, at: point, in: window)
+        probe.holdScale(nil)
+        await settle(0.6)
+        if let r = read() { readings.append(r) }
+
+        let turned = Double(Camera.deviation(turnedFrom, camera().orientation))
+        guard readings.count >= 12, let dropped, turned > 20 else {
+            print("drag      centre COULD NOT MEASURE — \(readings.count) "
+                  + "readings and \(Int(turned))° turned; the gesture did "
+                  + "not arrive or the camera has no target on screen")
+            return ["the centre could not be measured while turning"]
+        }
+        guard abs(dropped.after.scale - 0.7) < 0.01,
+              abs(dropped.before.scale - 1.0) < 0.01 else {
+            print(String(format: "drag      centre COULD NOT MEASURE — the "
+                         + "resolution was %.2f before the forced drop and "
+                         + "%.2f after, so the step the defect shows on "
+                         + "was not taken",
+                         dropped.before.scale, dropped.after.scale))
+            return ["the resolution drop could not be forced"]
+        }
+        var failures: [String] = []
+        func spread(_ points: [CGPoint]) -> CGFloat {
+            guard let first = points.first else { return 0 }
+            return points.map { hypot($0.x - first.x, $0.y - first.y) }
+                .max() ?? 0
+        }
+        // THE PIVOT. One point is the tolerance: the arithmetic is exact
+        // and anything larger is a different frame of reference.
+        let pivots = readings.map(\.pivot)
+        let pivotSpread = spread(pivots)
+        print(String(format: "drag      the pivot stayed within %.2f pt of "
+                     + "(%.0f, %.0f) through %.0f° and a drop to %.1f× "
+                     + "(%d readings)",
+                     pivotSpread, pivots[0].x, pivots[0].y, turned,
+                     dropped.after.scale, readings.count))
+        if pivotSpread > 1 {
+            failures.append(String(
+                format: "the point the figure turns about moved %.0f pt on "
+                    + "the glass while it was being turned", pivotSpread))
+        }
+        // THE PICTURE, at the step where nothing moved but the resolution.
+        if let a = dropped.before.figure, let b = dropped.after.figure {
+            let jump = hypot(b.x - a.x, b.y - a.y)
+            print(String(format: "drag      the picture moved %.2f pt when "
+                         + "the resolution dropped with the camera still, "
+                         + "(%.0f, %.0f) to (%.0f, %.0f)",
+                         jump, a.x, a.y, b.x, b.y))
+            if jump > 2 {
+                failures.append(String(
+                    format: "the figure jumped %.0f pt when the drag's "
+                        + "resolution changed and the camera did not", jump))
+            }
+        }
+        // THE PICTURE, through the turn: about the middle of what is seen.
+        let figures = readings.compactMap(\.figure)
+        if figures.count == readings.count {
+            let size = probe.viewport()
+            let want = CGPoint(
+                x: (size.width - ChromeInsets.trailing) / 2,
+                y: (size.height - ChromeInsets.bottom) / 2)
+            let off = figures.map { hypot($0.x - want.x, $0.y - want.y) }
+            let xs = figures.map(\.x), ys = figures.map(\.y)
+            let drift = hypot((xs.max() ?? 0) - (xs.min() ?? 0),
+                              (ys.max() ?? 0) - (ys.min() ?? 0))
+            print(String(format: "drag      the picture's centroid was at "
+                         + "most %.0f pt from the middle of the visible "
+                         + "canvas (%.0f, %.0f) and wandered %.0f pt "
+                         + "over the turn",
+                         off.max() ?? 0, want.x, want.y, drift))
+            // The at-rest check's tolerance, held at every orientation.
+            let tolerance = size.width * 0.05
+            if let worst = off.max(), worst > tolerance {
+                failures.append(String(
+                    format: "the figure was %.0f pt from the middle of the "
+                        + "visible canvas at one point of the turn, more "
+                        + "than %.0f", worst, tolerance))
+            }
+        } else {
+            print("drag      the picture's centroid NOT MEASURED — this "
+                  + "figure is not traced, so only the pivot was read")
+        }
+        return failures
     }
 }

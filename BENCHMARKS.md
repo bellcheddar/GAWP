@@ -16889,3 +16889,96 @@ complete and explains that abandonment "rose from 3% to 26%". Measured at
 365b34d in a separate worktree and again after today's changes: 66 produced,
 54 abandoned — 45%, six walks above the threshold, in both. Today's work did
 not move it; the comment is stale.
+
+## A figure in motion: where it is and whether it sparkles (2026-12-01)
+
+Marc on 1.55: *"center point still changing on rotation, and structure
+moving"* and *"ray traced image noisy and 'sparkled' on rotation, i want it
+to look smooth and ray traced at all time"*. Both had been reported before
+and both earlier fixes were measured at rest or one frame at a time. M2
+Ultra, 60 Hz, window 1440×900 pt (2880×1800 px), margin and strip open.
+
+**The centre.** `--dragtest 6`, whose last phase now holds the button, turns
+the figure in twelve steps and forces the drag's resolution from 1.0× to 0.7×
+half-way with the camera still. Positions in the viewport's points.
+
+| | pivot moved | picture moved at the drop | centroid from the visible middle, worst | centroid wander |
+|---|---|---|---|---|
+| 1UBQ, defect restored | 80.56 pt | 80.60 pt, (537, 350) to (470, 305) | 105 pt | 94 pt |
+| 1UBQ, fixed | 0.00 pt | 0.02 to 0.10 pt | 33 to 37 pt | 16 to 33 pt |
+| 1ATP, fixed | 0.00 pt | 0.03 to 0.08 pt | 55 pt | 38 pt |
+
+The defect needs the resolution to drop. 1ATP drops by itself on this machine
+(2880 px at rest, 2015 px while dragging); 1UBQ never does, which is why it
+is forced.
+
+**The sparkle.** `MotionFlickerTests`, 1UBQ, 640×480, the per-frame path the
+viewport runs. "Same view": the camera rocks between two orientations 0.25°
+apart, every frame a moving frame, and frames of the same view are compared.
+Luma of 255; "per thousand" is pixels differing by more than 16.
+
+| figure | same view, mean, 1.55 | now | per thousand, 1.55 | now |
+|---|---|---|---|---|
+| spheres | 0.96 | 0.12 | 7.1 | 0.1 |
+| sticks | 2.24 | 0.10 | 21.7 | 0.4 |
+| cartoon | 0.57 | 0.03 | 5.8 | 0.0 |
+| surface | 0.68 | 0.08 | 5.3 | 0.0 |
+
+Rocking 1.5° instead: sticks 2.98 → 0.15 and 37.4 → 1.5 per thousand, the
+others under 0.15 and 0.1.
+
+A continuous turn, against what a 64-sample picture does between the same two
+cameras, and the frames' own error against that picture:
+
+| figure, turn per frame | change not in the converged picture, 1.55 | now | error, 1.55 | now |
+|---|---|---|---|---|
+| spheres, 0.25° | 1.04 | 0.61 | 1.44 | 1.16 |
+| sticks, 0.25° | 2.06 | 1.00 | 1.99 | 1.40 |
+| cartoon, 0.25° | 0.55 | 0.25 | 0.61 | 0.44 |
+| surface, 0.25° | 0.76 | 0.50 | 1.23 | 1.08 |
+| spheres, 1.5° | 2.03 | 1.37 | 1.70 | 1.27 |
+| sticks, 1.5° | 3.65 | 2.04 | 2.39 | 1.51 |
+| cartoon, 1.5° | 0.91 | 0.51 | 0.67 | 0.45 |
+| surface, 1.5° | 1.65 | 1.18 | 1.51 | 1.19 |
+
+What is left in the second table is mostly not sparkle: a moving frame's
+shadows are hard and the converged picture's are soft, and one ray per pixel
+moves an edge a pixel at a time where 64 move it smoothly. The same-view
+table is the one that isolates the renderer changing its mind.
+
+With each defect put back the same-view test fails: jitter restored, 10.9 to
+40.0 per thousand; the direct light sent through the filter again, 4.1 to
+17.9.
+
+**What was looked at, as well as measured.** Consecutive frames of the turn
+written out by the test, 1.55's and this build's side by side, at three times
+size; the amplified difference between frames, which is how the edges and the
+shadow boundaries were identified as where the flicker was; and five
+captures of the real window taken 0.3 s apart during a held drag of 1UBQ,
+one of them at native pixels. Nobody watched it at sixty frames a second with
+a hand on the mouse.
+
+**The cost.** `--dragtest 6`, GPU time of a moving frame:
+
+| | median | p95 | frames a second | frame interval p95 |
+|---|---|---|---|---|
+| 1UBQ at 1.0×, 1.55 | about 10.5 ms | | 59 | 16.9 ms |
+| 1UBQ at 1.0×, now | 10.7 ms | 12.6 ms | 59.5 | 16.8 ms |
+| 1ATP at 0.7×, now | 9.7 ms | 11.6 ms | 51 to 52 | 33.4 ms |
+
+**1ATP IS NOT SMOOTH AND THIS DID NOT MEND IT.** It drops about one frame in
+eight while it is dragged, as it did before (53 fps on 2026-12-01). The
+tracer is not the cause: the GPU takes 9.7 ms of 16.7. A three-second sample
+of the main thread during the drag has 865 of 1230 samples inside SwiftUI's
+graph update, set off by the drag's own sentence being rewritten every
+frame. With that write suppressed for the length of the drag, as an
+experiment and not shipped, the same drag is **59.9 fps with a p95 of
+18.3 ms**. Writing the sentence when the drag ends, or when the pointer
+pauses, would mend it and changes what the ruling of 2026-11-25 says ("a drag
+writes one sentence, replaced as the drag continues"), so it is not done
+here.
+
+**Not measured:** a structure larger than 1ATP; a 120 Hz display, where the
+budget is 5.8 ms and both fixtures would turn at 0.7×; a perspective camera,
+which the app never uses and for which `Camera.projectionMatrix` applies the
+viewport shift with the opposite sign to the orthographic branch.

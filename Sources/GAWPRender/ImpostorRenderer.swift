@@ -64,6 +64,18 @@ public final class ImpostorRenderer {
     /// no completion handler is attached and no cost is paid.
     nonisolated(unsafe) public static var gpuTimeSink: (@Sendable (Double) -> Void)?
 
+    /// **WHAT A MOVING TRACED FRAME COST, and how many pixels it traced.**
+    /// Seconds of GPU time and the frame's pixel count, for every traced
+    /// frame that ran the whole moving pipeline: the trace, the reuse, the
+    /// filter and the edges.
+    ///
+    /// Apart from `gpuTimeSink` because that one answers "what is the GPU
+    /// doing now", and is told about a held frame that costs nothing; the
+    /// resolution of a drag has to be decided from frames like the ones the
+    /// drag will draw. See `DragResolution`.
+    nonisolated(unsafe) public static var movingFrameSink:
+        (@Sendable (_ seconds: Double, _ pixels: Int) -> Void)?
+
     public let device: MTLDevice
     /// Reused across frames; see `tracedTarget`.
     private var liveTracedTarget: MTLTexture?
@@ -80,6 +92,7 @@ public final class ImpostorRenderer {
     /// is the whole of what applies" — which is as true of a moving frame as
     /// a still one, because the filter never looks at another frame.
     private var liveTemporal: TemporalReuse?
+    private var liveMoving: MovingFrame?
     private var liveSeed = 0
     private var liveDirect: MTLTexture?
     private var liveNormal: MTLTexture?
@@ -941,6 +954,42 @@ public final class ImpostorRenderer {
         return t
     }
 
+    /// **WHERE THE TRACED FRAME SAYS THE FIGURE IS**, as a fraction of the
+    /// frame: the average position of every pixel whose first ray met a
+    /// surface, with the count behind it.
+    ///
+    /// For `--dragtest`. `liveAtomCentroid` reads ids only the rasteriser
+    /// writes, and a traced drag rasters nothing, so while the figure is
+    /// being turned that buffer is a picture of where it was. This is the
+    /// tracer's own first-hit guide for the frame just drawn. A fraction and
+    /// not pixels, because the frame's resolution changes under a drag and
+    /// the question is where the figure is on the glass.
+    ///
+    /// One readback of a float texture the size of the window: an
+    /// instrument, and never called by the app.
+    public func liveTracedCentroid() -> (x: Double, y: Double, count: Int)? {
+        guard let tex = liveAlbedo, tex.width > 0, tex.height > 0
+        else { return nil }
+        let w = tex.width, h = tex.height
+        var raw = [UInt16](repeating: 0, count: w * h * 4)
+        raw.withUnsafeMutableBytes {
+            tex.getBytes($0.baseAddress!, bytesPerRow: w * 8,
+                         from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        }
+        var sx = 0.0, sy = 0.0, n = 0
+        for y in 0..<h {
+            for x in 0..<w {
+                // The guide's w is the first hit's distance, negative where
+                // the ray met nothing.
+                guard Float16(bitPattern: raw[(y * w + x) * 4 + 3]) >= 0
+                else { continue }
+                sx += Double(x) + 0.5; sy += Double(y) + 0.5; n += 1
+            }
+        }
+        guard n > 0 else { return nil }
+        return (sx / Double(n) / Double(w), sy / Double(n) / Double(h), n)
+    }
+
     /// The three textures the live denoiser needs, at the drawable's size.
     private func liveGuides(width: Int, height: Int) throws
         -> (normal: MTLTexture, albedo: MTLTexture, scratch: MTLTexture) {
@@ -1536,6 +1585,12 @@ public extension ImpostorRenderer {
                          bounces: Int = 2,
                          lighting: Lighting = .threePoint,
                          temporal: Bool = true,
+                         /// **THE DIRECT LIGHT EXACT AND UNFILTERED, the
+                         /// bounced light carried and filtered.** `false` is
+                         /// the frame 1.55 showed, kept for the same reason
+                         /// as `temporal`: `MotionFlickerTests` is the
+                         /// difference between the two.
+                         split: Bool = true,
                          width: Int, height: Int,
                          in cmd: MTLCommandBuffer) throws -> MTLTexture {
         let target = try tracedTarget(width: width, height: height)
@@ -1546,7 +1601,12 @@ public extension ImpostorRenderer {
         // detail. Below the threshold the guides are written and the mean is
         // filtered; above it the picture is already clean and goes through
         // untouched.
-        let noisy = sampleIndex < Self.denoiseBelow
+        // The history is shown until the accumulator's own mean has as many
+        // samples behind it as the history can hold; the guides are written
+        // for as long as either the history or the filter wants them.
+        let carried = split && temporal
+            && sampleIndex + 1 < TemporalReuse.maxHistory
+        let noisy = sampleIndex < Self.denoiseBelow || carried
         let guides = noisy ? try? liveGuides(width: width, height: height)
                            : nil
         // **A NEW SEED EVERY FRAME, not the accumulator's index.** The
@@ -1567,60 +1627,85 @@ public extension ImpostorRenderer {
         let direct = guides != nil && temporal
             ? try? liveDirectTarget(width: width, height: height) : nil
         tracer.trace(into: target, camera: camera, sampleIndex: sampleIndex,
-                     bounces: bounces, seed: liveSeed, lighting: lighting,
+                     bounces: bounces, seed: liveSeed,
+                     // The first sample of a view, which is every frame of
+                     // a moving one. See `trace(centred:)`.
+                     centred: split && sampleIndex == 0,
+                     lighting: lighting,
                      background: background,
                      guides: guides.map { ($0.normal, $0.albedo) },
                      direct: direct, in: cmd)
         var mean = try accumulation.accumulate(target, in: cmd)
-        if let g = guides, let copy = liveFiltered {
-            // **THE LAST FRAME'S PICTURE, WHERE IT IS STILL A PICTURE OF
-            // THIS.** See `TemporalReuse`. It runs on every noisy frame so
-            // its history never has a gap in it, and its result is SHOWN
-            // until the accumulator's own mean has as many samples behind
-            // it as the history can hold — which is every moving frame,
-            // since a moving frame's mean is one sample, and the first few
-            // after the camera stops. The hand-over is then between two
-            // images of about the same quality rather than a drop back to
-            // one sample at the moment the mouse is released.
-            var source = mean
-            var perPixel = false
-            if temporal, let direct {
-                if liveTemporal == nil {
-                    liveTemporal = try? TemporalReuse(device: device)
-                }
-                if let blended = liveTemporal?.blend(
-                    sample: target, direct: direct, guide: g.albedo,
-                    camera: camera, tracer: tracer, in: cmd),
-                   sampleIndex + 1 < TemporalReuse.maxHistory {
-                    source = blended
-                    perPixel = true
-                }
-            }
-            if liveDenoiser == nil { liveDenoiser = try? Denoiser(device: device) }
-            if let d = liveDenoiser, let blit = cmd.makeBlitCommandEncoder() {
-                // **ON A COPY, NEVER ON THE ACCUMULATOR.** `accumulate`
-                // returns its own persistent target — the running mean — and
-                // the denoiser ping-pongs into whatever it is handed. See
-                // `liveFiltered`. The same holds for the temporal history.
-                blit.copy(from: source, sourceSlice: 0, sourceLevel: 0,
-                          sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                          sourceSize: MTLSize(width: source.width,
-                                              height: source.height, depth: 1),
-                          to: copy, destinationSlice: 0, destinationLevel: 0,
-                          destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-                blit.endEncoding()
-                // THE ACCUMULATED MEAN, not the raw sample: the export's own
-                // reason, that filtering each sample and averaging blurs the
-                // detail n times while removing the noise once.
-                mean = d.denoise(copy, scratch: g.scratch,
-                                 normal: g.normal, albedo: g.albedo,
-                                 samples: sampleIndex + 1,
-                                 perPixelSamples: perPixel, in: cmd)
-            } else {
-                mean = source
-            }
+        guard let g = guides, let copy = liveFiltered else { return mean }
+        if liveDenoiser == nil { liveDenoiser = try? Denoiser(device: device) }
+        // **ON A COPY, NEVER ON THE ACCUMULATOR.** `accumulate` returns its
+        // own persistent target — the running mean — and the denoiser
+        // ping-pongs into whatever it is handed. See `liveFiltered`. The
+        // same holds for the temporal history.
+        func filtered(_ source: MTLTexture, perPixel: Bool) -> MTLTexture {
+            guard let d = liveDenoiser,
+                  let blit = cmd.makeBlitCommandEncoder() else { return source }
+            blit.copy(from: source, sourceSlice: 0, sourceLevel: 0,
+                      sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                      sourceSize: MTLSize(width: source.width,
+                                          height: source.height, depth: 1),
+                      to: copy, destinationSlice: 0, destinationLevel: 0,
+                      destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
+            blit.endEncoding()
+            // THE ACCUMULATED MEAN, not the raw sample: the export's own
+            // reason, that filtering each sample and averaging blurs the
+            // detail n times while removing the noise once.
+            return d.denoise(copy, scratch: g.scratch,
+                             normal: g.normal, albedo: g.albedo,
+                             samples: sampleIndex + 1,
+                             perPixelSamples: perPixel, in: cmd)
         }
-        return mean
+        // **THE LAST FRAME'S PICTURE, WHERE IT IS STILL A PICTURE OF
+        // THIS.** See `TemporalReuse`. It runs on every noisy frame so its
+        // history never has a gap in it, and its result is SHOWN until the
+        // accumulator's own mean has as many samples behind it as the
+        // history can hold — which is every moving frame, since a moving
+        // frame's mean is one sample, and the first few after the camera
+        // stops. The hand-over is then between two images of about the same
+        // quality rather than a drop back to one sample at the moment the
+        // mouse is released.
+        var blended: (picture: MTLTexture, indirect: MTLTexture,
+                      direct: MTLTexture)?
+        if temporal, let direct {
+            if liveTemporal == nil {
+                liveTemporal = try? TemporalReuse(device: device)
+            }
+            blended = liveTemporal?.blend(
+                sample: target, direct: direct, guide: g.albedo,
+                camera: camera, tracer: tracer, split: split, in: cmd)
+        }
+        if split {
+            // **ONLY THE BOUNCED LIGHT IS FILTERED.** See `MovingFrame`:
+            // the direct light is exact, and filtering it with the noise
+            // is what made a moving figure flat.
+            if carried, let blended {
+                if liveMoving == nil {
+                    liveMoving = try? MovingFrame(device: device)
+                }
+                let smooth = filtered(blended.indirect, perPixel: true)
+                if let whole = liveMoving?.compose(
+                    direct: blended.direct, indirect: smooth, in: cmd) {
+                    return whole
+                }
+            }
+            // The history is full, or could not be had: the mean, filtered
+            // while it is still noisy enough for a filter to help.
+            if sampleIndex < Self.denoiseBelow {
+                mean = filtered(mean, perPixel: false)
+            }
+            return mean
+        }
+        // THE FRAME AS 1.55 SHOWED IT: the whole picture through the filter.
+        if let blended, sampleIndex + 1 < TemporalReuse.legacyHistory {
+            return filtered(blended.picture, perPixel: true)
+        }
+        return sampleIndex < Self.denoiseBelow
+            ? filtered(mean, perPixel: false) : mean
     }
 
     func drawTraced(into drawable: CAMetalDrawable,
@@ -1659,6 +1744,13 @@ public extension ImpostorRenderer {
         if let sink = Self.gpuTimeSink {
             cmd.addCompletedHandler { buffer in
                 sink(buffer.gpuEndTime - buffer.gpuStartTime)
+            }
+        }
+        if let sink = Self.movingFrameSink,
+           sampleIndex + 1 < TemporalReuse.maxHistory {
+            let pixels = width * height
+            cmd.addCompletedHandler { buffer in
+                sink(buffer.gpuEndTime - buffer.gpuStartTime, pixels)
             }
         }
         cmd.present(drawable)

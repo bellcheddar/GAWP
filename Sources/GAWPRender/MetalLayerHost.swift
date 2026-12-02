@@ -98,6 +98,16 @@ public final class MetalLayerHost {
         (Int(layer.drawableSize.width), Int(layer.drawableSize.height))
     }
 
+    /// **THE VIEW'S SIZE IN POINTS, which a drag does not change.**
+    ///
+    /// `drawableSize` is pixels, and pixels are the backing scale times
+    /// `resolutionScale` — which falls to 0.7 while a figure is being
+    /// dragged. Anything laid out in points has to ask here: dividing the
+    /// drawable by the backing scale is right at rest and 30% short for as
+    /// long as the mouse is down, and that is how the figure's centre came
+    /// to move every time it was turned. See `ChromeInsets.apply(to:)`.
+    public var pointSize: CGSize { lastSize }
+
     /// Begins a frame, or returns nil when every buffer is in flight.
     ///
     /// The two failure modes are kept distinct on purpose. No free buffer means

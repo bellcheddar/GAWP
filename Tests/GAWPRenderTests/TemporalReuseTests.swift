@@ -148,10 +148,21 @@ struct TemporalReuseTests {
                 "after twelve frames of a pan the frame shown is \(with) from the converged image with reuse and \(without) without")
     }
 
-    @Test("direct light keeps less history as the turn per frame grows")
+    /// The direct light of a moving frame is exact, so it keeps no history
+    /// across a move; at rest its jittered samples are averaged like the
+    /// rest. See `TemporalReuse.directHistoryLimit(moved:)`.
+    @Test("direct light keeps no history across a move and all of it at rest")
     func limit() {
-        #expect(TemporalReuse.directHistoryLimit(turnDegrees: 0) == TemporalReuse.maxHistory)
-        #expect(TemporalReuse.directHistoryLimit(turnDegrees: 0.25) == TemporalReuse.maxHistory)
+        #expect(TemporalReuse.directHistoryLimit(moved: true) == 1)
+        #expect(TemporalReuse.directHistoryLimit(moved: false) == TemporalReuse.maxHistory)
+    }
+
+    /// What 1.55 did, which `tracedLiveFrame(split: false)` still does so
+    /// that `MotionFlickerTests` has something to be better than.
+    @Test("the 1.55 frame's direct light keeps less history as the turn grows")
+    func legacyLimit() {
+        #expect(TemporalReuse.directHistoryLimit(turnDegrees: 0) == TemporalReuse.legacyHistory)
+        #expect(TemporalReuse.directHistoryLimit(turnDegrees: 0.25) == TemporalReuse.legacyHistory)
         #expect(TemporalReuse.directHistoryLimit(turnDegrees: 0.5) == 3)
         #expect(TemporalReuse.directHistoryLimit(turnDegrees: 1) == 2)
         #expect(TemporalReuse.directHistoryLimit(turnDegrees: 6) == 1)

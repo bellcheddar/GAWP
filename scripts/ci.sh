@@ -1153,6 +1153,13 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # `--dragtest` holds the button down for six seconds and fails on a p95
   # frame over two display intervals, a worst frame over four, a traced
   # share under 95%, or any scene or tracer rebuild at all.
+  #
+  # **AND WHERE THE FIGURE IS WHILE IT TURNS**, since 2026-12-01. The centring
+  # check above reads the figure at rest, and the centre moved only during a
+  # drag: 81 pt, each time the drag's resolution fell, on a figure too large
+  # to trace at full size in a frame. 1UBQ is not one, so the run forces the
+  # drop half-way through a held turn and fails on a pivot that moves, a
+  # picture that jumps, or more than one change of resolution in a drag.
   echo "── interaction · a sustained drag ──"
   dr_log=/tmp/gawp-ci-drag.log
   set +e

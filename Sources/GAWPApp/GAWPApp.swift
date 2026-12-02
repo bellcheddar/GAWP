@@ -8496,12 +8496,16 @@ struct CanvasWorkspace: View {
         /// frame reallocates every float target and causes the stutter it is
         /// trying to avoid.
         nonisolated(unsafe) static var tracedDragScale: Double = 1.0
+        /// Set by `--dragtest` while it forces the resolution down, so that
+        /// the budget does not put it back before the reading is taken.
+        nonisolated(unsafe) static var tracedDragScaleHeld = false
 
         /// Re-reads the budget mid-drag. Called once a frame while dragging.
         @MainActor
         static func adaptTracedDragScale(_ host: MetalLayerHost?) {
-            let median = FrameCounter.shared.recentGPUMedian
-            guard median > 0 else { return }
+            // `--dragtest` holds the scale where it put it. See
+            // `InteractionTest.centreWhileTurning`.
+            guard !tracedDragScaleHeld, let host else { return }
             // **THE DISPLAY'S OWN FRAME, not §2's 8.3 ms.**
             //
             // 8.3 ms is 1/120 s: §2's budget is written for a 120 Hz panel,
@@ -8518,15 +8522,51 @@ struct CanvasWorkspace: View {
             // 60 Hz one it is 11.7 ms.
             let hz = Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
             let budget = (1000.0 / max(hz, 1)) * 0.7
+            //
+            // **AND THE QUESTION IS WHAT FULL SIZE WOULD COST, whatever
+            // size is being drawn.** This compared the recent GPU time with
+            // the budget at the resolution in force, down above it and back
+            // up below 60% of it, and 0.7× is 49% of the pixels: a figure
+            // a fifth over the budget satisfies both, and changes
+            // resolution twice a second. See `DragResolution`.
+            let (w, h) = host.drawableSize
+            let live = max(Double(host.resolutionScale), 0.01)
+            let full = Int(Double(w * h) / (live * live))
             let was = tracedDragScale
-            if median > budget, tracedDragScale > 0.75 {
-                tracedDragScale = RenderTier.interactive.resolutionScale
-            } else if median < budget * 0.6, tracedDragScale < 1.0 {
-                tracedDragScale = 1.0
+            tracedDragScale = dragResolution.scale(
+                current: was, fullPixels: full, budget: budget)
+            dragBudget = budget
+            dragFullCost = dragResolution.cost(pixels: full)
+            if tracedDragScale != was {
+                host.resolutionScale = CGFloat(tracedDragScale)
             }
-            if tracedDragScale != was, let h = host {
-                h.resolutionScale = CGFloat(tracedDragScale)
+        }
+
+        /// What moving frames have cost. Fed by `ImpostorRenderer
+        /// .movingFrameSink`, which the engine attaches when it is built.
+        nonisolated(unsafe) static var dragResolution = DragResolution()
+        /// The last answers `adaptTracedDragScale` worked from, for the
+        /// notice that says why a drag is at 0.7×.
+        nonisolated(unsafe) static var dragBudget = 0.0
+        nonisolated(unsafe) static var dragFullCost: Double?
+
+        /// **SAID, NOT DONE QUIETLY.** `BUILD.md` R2: a figure that cannot
+        /// be traced at full size inside a frame is drawn at 0.7× while it
+        /// turns, and a picture that is softer than the one it settles
+        /// into, with nothing to say why, is a plausible wrong answer. Nil
+        /// when the drag is at full resolution.
+        static func dragResolutionNotice(scale: Double, fullCost: Double?,
+                                         budget: Double) -> String? {
+            guard scale < 0.99 else { return nil }
+            let percent = Int((scale * 100).rounded())
+            guard let fullCost, budget > 0 else {
+                return "Turning at \(percent)% resolution."
             }
+            return String(
+                format: "Turning at %d%% resolution: at full size this "
+                    + "figure takes %.1f ms a frame and the display "
+                    + "allows %.1f. It sharpens when you let go.",
+                percent, fullCost, budget)
         }
         /// Task 4.1's raymarcher. Built once; the field is re-uploaded only
         /// when the scene changes, never when contour or carve move.
@@ -8699,6 +8739,14 @@ struct CanvasWorkspace: View {
             self.geometry = g
             self.camera = cam
             self.accumulation = try? AccumulationPass(device: r.device)
+            if ImpostorRenderer.movingFrameSink == nil {
+                ImpostorRenderer.movingFrameSink = { seconds, pixels in
+                    Task { @MainActor in
+                        Self.dragResolution.record(
+                            milliseconds: seconds * 1000, pixels: pixels)
+                    }
+                }
+            }
             self.surface = try? SurfaceRaymarch(device: r.device)
             // SETTLED AT REST. `TierScheduler` starts `.interactive`, which is
             // right for a scheduler that expects `settle()` to follow a drag
@@ -11489,6 +11537,31 @@ struct CanvasWorkspace: View {
                 .padding(.trailing,
                          GAWPApp.isRenderingSnapshot ? 0 : trailingInset)
             }
+            // **A DRAG AT 0.7× SAYS SO.** See `Engine.dragResolutionNotice`.
+            // In a `TimelineView` for the scale bar's reason: the engine
+            // publishes nothing. At the TOP: the first placement was the
+            // bottom corner, and a capture of the real window showed it
+            // lying across the legend.
+            .overlay(alignment: .topLeading) {
+                TimelineView(.animation) { _ in
+                    if engine.tier == .interactive,
+                       engine.tracedRevision == 1,
+                       let notice = Engine.dragResolutionNotice(
+                        scale: Double(engine.host.resolutionScale),
+                        fullCost: Engine.dragFullCost,
+                        budget: Engine.dragBudget) {
+                        Text(notice)
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption))))
+                            .foregroundStyle(
+                                swiftUIColour(theme.secondaryText))
+                            .frame(maxWidth: 420, alignment: .leading)
+                            .padding(.leading, 16)
+                            .padding(.top, 36)
+                            .allowsHitTesting(false)
+                    }
+                }
+            }
             // WHAT IS LOADED, AND WHAT IS WRONG WITH IT.
             // Its own view, because inlining it defeated the type checker.
             // THE PROVENANCE OVERLAY IS GONE; the context bar carries it.
@@ -11837,6 +11910,39 @@ struct CanvasWorkspace: View {
                 }
                 if let seconds = InteractionTest.dragTestSeconds {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                        // **WHERE THE PIVOT AND THE PICTURE ARE**, for
+                        // `centreWhileTurning`. The pivot is the camera's
+                        // answer and the centroid the frame's own.
+                        InteractionTest.centreProbe = .init(
+                            pivot: {
+                                let size = engine.host.pointSize
+                                guard size.width > 1, size.height > 1,
+                                      let f = engine.camera.screenFraction(
+                                        of: engine.camera.target,
+                                        aspect: Float(size.width
+                                                      / size.height))
+                                else { return nil }
+                                return CGPoint(
+                                    x: CGFloat(f.x) * size.width,
+                                    y: CGFloat(f.y) * size.height)
+                            },
+                            figure: {
+                                let size = engine.host.pointSize
+                                guard let c = engine.renderer
+                                        .liveTracedCentroid() else { return nil }
+                                return (CGPoint(
+                                    x: c.x * size.width,
+                                    y: c.y * size.height), c.count)
+                            },
+                            viewport: { engine.host.pointSize },
+                            holdScale: { scale in
+                                CanvasWorkspace.Engine.tracedDragScaleHeld
+                                    = scale != nil
+                                guard let scale else { return }
+                                CanvasWorkspace.Engine.tracedDragScale = scale
+                                engine.host.resolutionScale = CGFloat(scale)
+                            },
+                            scale: { Double(engine.host.resolutionScale) })
                         InteractionTest.runDragTest(
                             seconds: seconds, camera: { engine.camera })
                     }
@@ -13351,14 +13457,36 @@ enum ChromeInsets {
     /// The draw closure calls this. It is four divisions, and `Camera`'s
     /// equality includes the shift, so a frame that changes it also resets
     /// what was accumulated for the old one.
+    ///
+    /// **IN POINTS, FROM THE VIEW, and not from the drawable.** Marc,
+    /// 2026-12-01, of 1.55: *"center point still changing on rotation, and
+    /// structure moving"*. This divided the DRAWABLE by the backing scale
+    /// to get the viewport's width in points, and the drawable is not the
+    /// viewport: §2 renders a drag at 0.7×, so for as long as the mouse was
+    /// down the width came out 30% short and the shift 43% too large. With
+    /// the margin and the strip open that carried the whole figure about
+    /// 60 pt left and 50 pt up when a drag began and back when it ended,
+    /// and again each time `adaptTracedDragScale` changed its mind
+    /// mid-drag. The camera's target never moved, which is why every check
+    /// of the camera agreed that nothing was wrong.
+    ///
+    /// The gate's centring check measured the figure AT REST, where the
+    /// two widths agree. `--dragtest` now reads where the pivot and the
+    /// picture are while the button is held and the resolution falls.
     static func apply(to engine: CanvasWorkspace.Engine) {
-        let (pw, ph) = engine.host.drawableSize
-        guard pw > 1, ph > 1 else { return }
-        let scale = Double(NSScreen.main?.backingScaleFactor ?? 1)
-        let w = Double(pw) / max(scale, 0.001)
-        let h = Double(ph) / max(scale, 0.001)
-        engine.camera.viewportShift = SIMD2(Float(-trailing / w),
-                                            Float(bottom / h))
+        let size = engine.host.pointSize
+        engine.camera.viewportShift = shift(
+            trailing: trailing, bottom: bottom, viewport: size)
+            ?? engine.camera.viewportShift
+    }
+
+    /// The shift for a viewport of `viewport` POINTS with `trailing` and
+    /// `bottom` points of it covered. Nil while the view has no size.
+    static func shift(trailing: CGFloat, bottom: CGFloat,
+                      viewport: CGSize) -> SIMD2<Float>? {
+        guard viewport.width > 1, viewport.height > 1 else { return nil }
+        return SIMD2(Float(-trailing / viewport.width),
+                     Float(bottom / viewport.height))
     }
 }
 

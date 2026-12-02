@@ -33,15 +33,15 @@
 //
 //   * the INDIRECT light — the sky an escaping bounce collects, and what
 //     arrives off the rest of the molecule — belongs to the surface and not
-//     to the view, and keeps all six frames however the camera turns;
-//   * the DIRECT light keeps six frames through a pan, a zoom or a still
-//     camera, where the lamp has not moved, and fewer as the turn per frame
-//     grows (`directHistoryLimit`), down to none.
+//     to the view, and keeps its whole history however the camera turns;
+//   * the DIRECT light keeps none across a move and all of it at rest. It
+//     kept six frames through a slow turn until the first sample of a view
+//     was traced without jitter (`RayTracedTierC.trace(centred:)`): a
+//     moving frame's direct light is exact now, with nothing for a history
+//     to average away and everything for it to smear.
 //
-// Reusing the indirect alone was tried and is safe at any speed, but buys
-// only 3 to 6%: in a molecule every atom shadows its neighbours, so most of
-// a one-sample frame's noise is in the shadowed key and at the silhouettes,
-// which is the direct term.
+// THE TWO HALVES LEAVE HERE APART, because only one of them is noise. See
+// `MovingFrame`.
 
 import Foundation
 import Metal
@@ -49,22 +49,46 @@ import simd
 
 final class TemporalReuse {
 
-    /// The longest history a pixel may carry, in frames. Six one-sample
-    /// frames is where the settled accumulator's own mean catches up and
-    /// `drawTraced` hands over to it.
-    static let maxHistory = 6
-
-    /// How many frames of DIRECT light may be reused, given how far the view
-    /// turned since the last one.
+    /// The longest history a pixel may carry, in frames, and so the number
+    /// of samples the accumulator's own mean must have behind it before
+    /// `tracedLiveFrame` hands over to it.
     ///
-    /// Reused across a turn of `d` degrees a frame, direct light is lit from
-    /// about `n·d/2` degrees away. Measured on 1UBQ as spheres, six frames
-    /// win at a quarter of a degree (1.37 against 1.63), break even at half
-    /// a degree and lose at one, so the product is held near three-quarters
-    /// of a degree.
+    /// **SIXTEEN, NOT SIX**, since 2026-12-01 (the third time). What is
+    /// kept this long is the INDIRECT light, which belongs to the surface:
+    /// the molecule does not deform under a drag, so a point's view of the
+    /// sky is the same from every camera and its history never goes stale.
+    /// Six frames left that term at 1/√6 of a one-sample frame's noise and
+    /// it boiled; sixteen is 1/4.
+    static let maxHistory = 16
+
+    /// How many frames of DIRECT light may be reused.
+    ///
+    /// **NONE ACROSS A MOVE, ALL OF THEM AT REST.** The first sample of a
+    /// view is traced with no random choice before the bounce
+    /// (`RayTracedTierC.trace(centred:)`), so the direct light of a moving
+    /// frame has no noise in it for a history to average away, and the lamp
+    /// is fixed to the camera, so history carried across a turn is lit from
+    /// where the camera was. It used to keep between one and six frames
+    /// according to the turn, which traded one of those for the other.
+    ///
+    /// At rest the samples after the first are jittered — the lens and the
+    /// lamp's width — and those do converge by being averaged.
+    static func directHistoryLimit(moved: Bool) -> Int {
+        moved ? 1 : maxHistory
+    }
+
+    /// The history 1.55 kept, for `blend(split: false)`: six frames of
+    /// everything, the direct light fewer as the turn per frame grew.
+    static let legacyHistory = 6
+
+    /// How many frames of direct light 1.55 reused, given how far the view
+    /// turned since the last one. Its direct light was jittered and so had
+    /// noise worth averaging; measured then on 1UBQ as spheres, six frames
+    /// won at a quarter of a degree (1.37 against 1.63), broke even at half
+    /// a degree and lost at one.
     static func directHistoryLimit(turnDegrees d: Float) -> Int {
         guard d.isFinite else { return 1 }
-        return max(1, min(maxHistory, Int((1.5 / max(d, 0.01)).rounded())))
+        return max(1, min(legacyHistory, Int((1.5 / max(d, 0.01)).rounded())))
     }
 
     private struct Uniforms {
@@ -120,10 +144,11 @@ final class TemporalReuse {
     }
 
     /// Blends this frame's light with what the last frame held at the same
-    /// world point: the indirect over six frames, the direct over as many
-    /// as the turn since then allows. Returns the blended image, whose ALPHA is the number of
-    /// frames behind each pixel — the denoiser reads it to know how much
-    /// noise is left there.
+    /// world point: the indirect over `maxHistory` frames, the direct over
+    /// as many only while the camera is still. Returns the blended picture
+    /// and its two halves apart, each with the number of frames behind a
+    /// pixel in its ALPHA — the denoiser reads the indirect's to know how
+    /// much noise is left there.
     ///
     /// `sample` is the tracer's raw output for this frame, `direct` the
     /// first hit's direct light out of it, and `guide` its
@@ -134,7 +159,10 @@ final class TemporalReuse {
     func blend(sample: MTLTexture, direct: MTLTexture,
                       guide: MTLTexture,
                       camera: Camera, tracer: RayTracedTierC,
-                      in buffer: MTLCommandBuffer) -> MTLTexture? {
+                      /// `false` keeps 1.55's limits. See `legacyHistory`.
+                      split: Bool = true,
+                      in buffer: MTLCommandBuffer)
+        -> (picture: MTLTexture, indirect: MTLTexture, direct: MTLTexture)? {
         guard ensure(width: sample.width, height: sample.height),
               let history, let next, let output, let previousGuide,
               let directHistory, let directNext
@@ -145,8 +173,10 @@ final class TemporalReuse {
         let before = sameScene ? previousCamera : nil
         var directLimit = 1
         if let before {
-            directLimit = Self.directHistoryLimit(turnDegrees: Camera.deviation(
-                before.orientation, camera.orientation))
+            directLimit = split
+                ? Self.directHistoryLimit(moved: before != camera)
+                : Self.directHistoryLimit(turnDegrees: Camera.deviation(
+                    before.orientation, camera.orientation))
         }
         let prior = before ?? camera
         let e = camera.eye, pe = prior.eye
@@ -155,7 +185,8 @@ final class TemporalReuse {
             previousViewProjection: prior.viewProjection(aspect: aspect),
             eye: SIMD4(e.x, e.y, e.z, 1),
             previousEye: SIMD4(pe.x, pe.y, pe.z, 1),
-            params: SIMD4(Float(Self.maxHistory), before == nil ? 0 : 1,
+            params: SIMD4(Float(split ? Self.maxHistory : Self.legacyHistory),
+                          before == nil ? 0 : 1,
                           Float(directLimit), 0))
         guard let enc = buffer.makeComputeCommandEncoder() else { return nil }
         enc.setComputePipelineState(pipeline)
@@ -193,7 +224,12 @@ final class TemporalReuse {
         previousCamera = camera
         previousSource = ObjectIdentifier(tracer)
         previousBuild = tracer.buildCount
-        return output
+        // After the swap `history` and `directHistory` are what this frame
+        // wrote: the two halves of `output`, apart, each with its own count
+        // in alpha.
+        guard let kept = self.history, let keptDirect = self.directHistory
+        else { return nil }
+        return (output, kept, keptDirect)
     }
 
     static let shader = """
