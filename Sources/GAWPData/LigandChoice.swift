@@ -157,7 +157,18 @@ public enum LigandChoice {
         }
         guard !grouped.isEmpty else { return [] }
 
-        // Polymer atoms, once, for the contact count below.
+        // **A GRID, NOT EVERY PAIR.**
+        //
+        // The first version compared each candidate's atoms against every
+        // polymer atom in turn. On 6VXX — the spike trimer, 23,694 atoms
+        // and 63 bound components — that is tens of millions of distance
+        // tests, and it took 13.8 seconds. The ranking is computed from
+        // `body`, on the main actor, so that was 13.8 seconds of frozen
+        // window before the margin drew at all.
+        //
+        // `NeighbourGrid` has been in `Selection` since Phase 1 and does
+        // exactly this: bucket the atoms once, then ask each ligand atom
+        // only for what is near it.
         var polymerAtoms: [Int] = []
         for i in 0..<s.atomCount {
             let r = Int(s.atoms.residueIndex[i])
@@ -166,6 +177,11 @@ public enum LigandChoice {
                 polymerAtoms.append(i)
             }
         }
+        // One cell per cutoff, which is what makes a lookup a constant
+        // number of buckets rather than a sweep.
+        let grid = NeighbourGrid(x: s.atoms.x, y: s.atoms.y, z: s.atoms.z,
+                                 atoms: polymerAtoms,
+                                 cellSize: contactDistance)
 
         var out: [Candidate] = []
         for (residueIndex, atoms) in grouped {
@@ -174,7 +190,7 @@ public enum LigandChoice {
             let heavy = atoms.filter { i in
                 i < s.atoms.elementZ.count && s.atoms.elementZ[i] > 1
             }.count
-            let touching = contacts(of: atoms, against: polymerAtoms, in: s)
+            let touching = contacts(of: atoms, near: grid, in: s)
 
             // **THE SCORE, and what each part of it is for.**
             //
@@ -241,18 +257,22 @@ public enum LigandChoice {
         }
     }
 
-    /// Distinct polymer residues within `contactDistance` of these atoms.
-    static func contacts(of atoms: [Int], against polymer: [Int],
+    /// Distinct polymer residues within `contactDistance` of these atoms,
+    /// asked of a grid rather than of every atom in the structure.
+    static func contacts(of atoms: [Int], near grid: NeighbourGrid,
                          in s: Structure) -> Int {
         let cutoff = contactDistance * contactDistance
         var residues = Set<Int>()
         for i in atoms {
             guard i < s.atoms.x.count else { continue }
-            let p = SIMD3<Float>(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
-            for j in polymer where j < s.atoms.x.count {
-                let q = SIMD3<Float>(s.atoms.x[j], s.atoms.y[j], s.atoms.z[j])
-                let d = p - q
-                if d.x * d.x + d.y * d.y + d.z * d.z <= cutoff {
+            let px = s.atoms.x[i], py = s.atoms.y[i], pz = s.atoms.z[i]
+            for j in grid.neighbours(ofX: px, py, pz,
+                                     radius: contactDistance) {
+                guard j < s.atoms.x.count else { continue }
+                let dx = px - s.atoms.x[j]
+                let dy = py - s.atoms.y[j]
+                let dz = pz - s.atoms.z[j]
+                if dx * dx + dy * dy + dz * dz <= cutoff {
                     residues.insert(Int(s.atoms.residueIndex[j]))
                 }
             }

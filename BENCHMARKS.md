@@ -17226,3 +17226,37 @@ inputs are `Data`, so that is the whole change.
 **The interaction harness earned its keep.** Every unit test passed
 throughout; the stall was invisible to all of them, because none of them
 draws anything.
+
+---
+
+## 2026-12-03 — the panel's main-thread cost, measured
+
+After the main-actor parsing stall, the same question asked of the panel's
+own computations: each is cached on the structure revision, but the FIRST
+call comes from `body`, on the main actor, while the window waits.
+
+Debug build, 6VXX — the SARS-CoV-2 spike trimer, 23,694 atoms, 51 chains, 63
+bound components — which is the largest structure in the corpus. Each figure
+includes parsing the file, so the computation itself is less.
+
+| computation | time |
+|---|---|
+| `LigandChoice.rank` **before** | **13.82 s** |
+| `LigandChoice.rank` after | **0.77 s** |
+| `Interactions.profile` + `ContactTable.rows` | 1.24 s |
+| `RamachandranPlot.place` | 0.42 s |
+| `StructureFacts.build` | 0.41 s |
+
+**One pathological case, and it was mine.** `LigandChoice.contacts` compared
+each candidate's atoms against every polymer atom in turn: tens of millions
+of distance tests, all on the main actor, all before the margin drew
+anything. `NeighbourGrid` has been in `Selection` since Phase 1 and does
+exactly this job. **Eighteen times faster, every count unchanged** — 1ATP's
+ATP still 27 protein contacts at score 116, 2RH1 still carazolol 20 against
+cholesterol's 13.
+
+**A correctness test could not have caught it.** The answers were right the
+whole time; only the time was wrong. `ranksLargeStructuresQuickly` now bounds
+it at 5 s against the 0.77 s measured — generous, because a test that fails
+on a busy machine teaches people to re-run it, and the all-pairs version
+would still fail it by a factor of three.

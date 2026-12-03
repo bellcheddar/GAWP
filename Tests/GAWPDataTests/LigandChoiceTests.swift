@@ -121,6 +121,39 @@ struct LigandChoiceTests {
                 "the statement does not name the residue: \(best.statement)")
     }
 
+    /// **THE RANKING IS COMPUTED ON THE MAIN ACTOR, so it has to be
+    /// fast, and it was not.**
+    ///
+    /// The first version compared each candidate's atoms against every
+    /// polymer atom in turn. On 6VXX — the SARS-CoV-2 spike trimer,
+    /// 23,694 atoms and 63 bound components — that is tens of millions of
+    /// distance tests: **13.8 seconds** in a debug build, all of it in
+    /// `body`, all of it with the window frozen. `NeighbourGrid` has been
+    /// in `Selection` since Phase 1 and does exactly this job; using it
+    /// took the same structure to **0.77 s**, eighteen times faster, with
+    /// every count unchanged.
+    ///
+    /// A correctness test would not have caught this: the answers were
+    /// right the whole time. This one asserts the SHAPE of the work, by
+    /// timing the largest structure in the corpus — a bound on an
+    /// operation the user waits for, not a benchmark.
+    @Test("ranking a 23,000-atom structure does not freeze the window")
+    func ranksLargeStructuresQuickly() throws {
+        let s = try Self.structure("6vxx.cif")
+        #expect(s.atomCount > 20_000,
+                "6VXX has \(s.atomCount) atoms, so this measures the wrong thing")
+        let started = Date()
+        let ranked = LigandChoice.rank(in: s)
+        let took = Date().timeIntervalSince(started)
+        #expect(!ranked.isEmpty, "the spike trimer ranked nothing")
+        // Generous against the 0.77 s measured in a DEBUG build on the
+        // build host, because a test that fails on a busy machine teaches
+        // people to re-run it. The all-pairs version took 13.8 s and
+        // would fail this by a factor of three.
+        #expect(took < 5,
+                "ranking 6VXX took \(took) s, and it runs on the main actor")
+    }
+
     /// **A STABLE ORDER.** Two equal candidates must not swap places
     /// between runs — the defect that drew dasatinib three different ways
     /// in one afternoon.
