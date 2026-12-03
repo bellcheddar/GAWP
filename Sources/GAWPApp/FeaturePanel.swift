@@ -162,7 +162,8 @@ public struct FeaturePanel: View {
                 Image(systemName: expanded
                       ? "arrow.down.right.and.arrow.up.left"
                       : "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  weight: .semibold))
                     .foregroundStyle(swiftUIColour(theme.secondaryText))
             }
             .buttonStyle(.plain)
@@ -180,7 +181,8 @@ public struct FeaturePanel: View {
                     tab = item
                 } label: {
                     Image(systemName: item.symbol)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                      weight: .medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 4)
                         .background(

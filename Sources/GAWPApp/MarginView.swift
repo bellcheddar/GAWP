@@ -195,6 +195,17 @@ struct MarginView: View {
     /// Why neither did, if neither did. Never nil-and-silent.
     var matrixFailure: String? = nil
 
+    // **THE CHAT TAB'S OWN BOX.** Marc's first tab answers questions AND
+    // drives the structure; without an input it could do neither from the
+    // app, and `StructureFacts` sat built, tested and reachable only from
+    // `gawp-cli ask` — the defect this project finds more than any other,
+    // on the headline feature of the panel.
+    /// What has been asked and answered, oldest first.
+    var chat: [ChatExchange] = []
+    /// A typed line. The router decides whether it is a command or a
+    /// question; see `ChatRouting`.
+    var onAsk: (String) -> Void = { _ in }
+
     /// Which annotation sources are expanded. The structure's own on load;
     /// see `annotationsPanel`. A `@State` for the same reason `modelOpen`
     /// is one: folding changes what the reader can see and nothing about
@@ -234,6 +245,9 @@ struct MarginView: View {
     /// `--expand` opens it, which is the same `@State` the panel's own
     /// expand button toggles. See `featureTab` above for why a screenshot
     /// is allowed to reach it.
+    /// What is being typed into the chat box.
+    @State private var asking = ""
+
     @State private var featureOpen =
         CommandLine.arguments.contains("--expand")
 
@@ -1011,9 +1025,24 @@ struct MarginView: View {
         switch tab {
         case .chat:
             // The transcript, which is what this panel replaced and now
-            // carries. It keeps its own scrolling and its own
-            // scroll-to-newest.
-            column
+            // carries, with the chat above it and the box at the bottom.
+            VStack(alignment: .leading, spacing: 4) {
+                column
+                if !chat.isEmpty { chatLog }
+                // **NO INPUT BOX IN A SNAPSHOT.**
+                //
+                // `ImageRenderer` cannot draw a `TextField` and paints an
+                // amber placeholder where one should be — which is the
+                // exact colour `ci.sh`'s store-screenshot check counts,
+                // so the gate failed with "0.2% render placeholder; the
+                // figure or the command line did not draw" about a figure
+                // that had drawn perfectly.
+                //
+                // It is the right behaviour regardless: a stored figure
+                // has no keyboard, and a box nobody can type into is a
+                // strip of chrome in a picture meant to show a molecule.
+                if !snapshot { askBox }
+            }
         case .header:
             if let header { headerTab(header) } else {
                 FeatureEmpty(theme: theme, tab: tab)
@@ -1097,6 +1126,74 @@ struct MarginView: View {
         }
     }
 
+    /// **WHAT HAS BEEN ASKED, AND WHO ANSWERED.**
+    ///
+    /// Every answer shows its source, because an answer without one is
+    /// what `StructureFacts` exists to prevent. A refusal shows too: a
+    /// question that vanished would read as the panel having ignored it.
+    @ViewBuilder private var chatLog: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(chat) { exchange in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(exchange.asked)
+                        .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                      weight: .semibold))
+                        .foregroundStyle(swiftUIColour(theme.accent))
+                    Text(exchange.answer)
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                        .foregroundStyle(swiftUIColour(theme.text))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let source = exchange.source {
+                        Text(source)
+                            .font(.system(size: CGFloat(TypeScale.size(.caption)) - 1))
+                            .foregroundStyle(
+                                swiftUIColour(theme.secondaryText).opacity(0.8))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    /// **ONE BOX FOR BOTH JOBS.** A statement runs; anything else is a
+    /// question. The routing is `ChatRouting`, which reads the grammar's
+    /// own closed verb list rather than a copy of it.
+    @ViewBuilder private var askBox: some View {
+        HStack(spacing: 4) {
+            TextField("ask, or type a statement", text: $asking)
+                .textFieldStyle(.plain)
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.text))
+                .onSubmit {
+                    let line = asking
+                    asking = ""
+                    onAsk(line)
+                }
+            Button {
+                let line = asking
+                asking = ""
+                onAsk(line)
+            } label: {
+                // **THE GRID DECIDES, NOT A NUMBER.** `AppSurfaceTests`
+                // refuses a bare `font(.system(size: 11` in the app
+                // target, and it is right to: a hardcoded size is the
+                // type scale quietly acquiring an exception, and the one
+                // that gets corrected is whichever the next bug report
+                // names.
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                    .foregroundStyle(swiftUIColour(theme.accent))
+            }
+            .buttonStyle(.plain)
+            .disabled(asking.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(swiftUIColour(theme.secondaryText).opacity(0.10)))
+    }
+
     /// **THE LIGAND CARD.** A depiction, the numbers under it, and the
     /// navigation when there is more than one thing bound.
     @ViewBuilder private var ligandTab: some View {
@@ -1112,7 +1209,9 @@ struct MarginView: View {
                                       % ligands.count)
                     } label: {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption)),
+                                weight: .semibold))
                     }
                     .buttonStyle(.plain)
                     Text("\(ligandIndex + 1) of \(ligands.count)")
@@ -1123,7 +1222,9 @@ struct MarginView: View {
                         onLigandIndex((ligandIndex + 1) % ligands.count)
                     } label: {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption)),
+                                weight: .semibold))
                     }
                     .buttonStyle(.plain)
                     Spacer(minLength: 0)

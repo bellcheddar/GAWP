@@ -82,7 +82,8 @@ struct LigandCard: View {
             for p in drawn.atoms {
                 guard let label = p.label else { continue }
                 let text = Text(label)
-                    .font(.system(size: 9, weight: .medium))
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  weight: .medium))
                     .foregroundStyle(colour(forElement: p.elementZ))
                 context.draw(text, at: point(p.x, p.y))
             }

@@ -1470,6 +1470,12 @@ struct ShellView: View {
     /// Why neither arrived, if neither did. **Never nil-and-silent.**
     @State private var matrixFailure: String?
 
+    /// **THE CHAT TAB'S EXCHANGES.** Marc's first tab. Kept here rather
+    /// than in the view because an answer is a fact about the session,
+    /// not about how the margin happens to be drawn.
+    @State private var chatLog: [ChatExchange] = []
+    @State private var chatCounter = 0
+
     /// **WHAT A SNAPSHOT SHOWS, when the live state has not been filled in.**
     ///
     /// A `--screenshot` render goes through `ImageRenderer`, so `onAppear`
@@ -4658,6 +4664,7 @@ struct ShellView: View {
         // defect §1 exists to prevent.
         uniprotState = .pending
         uniprotResult = nil
+        uniprotEntry = nil
         // The ligand card resets with everything else: a second load must
         // never show the previous structure's ligand while the new one
         // is still being ranked.
@@ -4666,6 +4673,10 @@ struct ShellView: View {
         paeMatrix = nil
         validation = nil
         matrixFailure = nil
+        // The chat clears with the structure: an answer about the last
+        // one, left on screen beside a new molecule, is a worse lie than
+        // no answer at all.
+        chatLog = []
         // **`structureRevision` AS IT IS, not one past it.** It was
         // incremented a few lines above, so `+ 1` made a stamp no load would
         // ever carry: the guard in `fetchUniProtAnnotations` could not pass,
@@ -4692,6 +4703,22 @@ struct ShellView: View {
             Task { await fetchLigandComponent(code) }
         }
         Task { await fetchMatrix(for: structure, revision: revision) }
+        // **A SCREENSHOT CAN ASK A QUESTION.** `--ask "<question>"` runs
+        // one through `ask`, the same function the chat box's return key
+        // calls, so what it photographs is what a typed question reaches.
+        // The alternative — a flag with its own path — photographs
+        // something nobody can get to, which is what `--storeshot
+        // --script` did for a week.
+        // Read from the environment rather than argv: a question is a
+        // sentence, and a shell splits a sentence into words before the
+        // app ever sees it.
+        if let question = ProcessInfo.processInfo.environment["GAWP_ASK"],
+           !question.isEmpty {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                ask(question)
+            }
+        }
         ribbon = Self.ribbon(for: structure)
         // See `InteractionTest.residueOfAtom`.
         InteractionTest.residueOfAtom = structure.atoms.residueIndex
@@ -5160,7 +5187,9 @@ struct ShellView: View {
             onLigandIndex: { ligandIndex = $0 },
             pae: paeMatrix,
             validation: validation,
-            matrixFailure: matrixFailure)
+            matrixFailure: matrixFailure,
+            chat: chatLog,
+            onAsk: { ask($0) })
     }
 
     /// **THE ANNOTATION CHIPS.** The structure's own sources are computed
@@ -5172,6 +5201,15 @@ struct ShellView: View {
     @State private var uniprotState: MarginPanels.SourceState = .pending
     /// The chips it produced, or nil while there are none to show.
     @State private var uniprotResult: [MarginPanels.Chip]?
+    /// **THE ENTRY ITSELF, which was being thrown away.**
+    ///
+    /// `fetchUniProtAnnotations` parsed a `UniProtEntry`, built chips from
+    /// its features and dropped the rest — so the function text, the
+    /// organism and the gene arrived in every fetch and reached nothing.
+    /// The chat tab needs them: *"What is the function of this protein?"*
+    /// is one of the four questions Marc listed, and it is the only one
+    /// no local computation can answer.
+    @State private var uniprotEntry: UniProtEntry?
 
     private var marginAnnotationChips: [MarginPanels.Chip] {
         guard let s = structure else { return [] }
@@ -5442,6 +5480,8 @@ struct ShellView: View {
                 accession: accession,
                 reason: "annotations for \(accession)")
             let entry = try UniProtFeatures.parse(data)
+            // Kept, not just mined for chips: see `uniprotEntry`.
+            if structureRevision == revision { uniprotEntry = entry }
             var chips = MarginPanels.uniprotChips(entry, mapping: mapping,
                                                   in: s, authorChain: chain)
             note("UniProt \(entry.accession) · \(entry.name) · "
@@ -6243,6 +6283,67 @@ struct ShellView: View {
         // `gawp-two-script-sources` for why one of these is always the one
         // that was forgotten.
         script.replaceTrailingCamera(st)
+    }
+
+    /// **A LINE TYPED INTO THE CHAT BOX: COMMAND OR QUESTION.**
+    ///
+    /// Marc, 2026-12-02: the chat answers questions *"and it will also
+    /// function like the current command panel for driving the main
+    /// structure on the canvas"*. One box, two jobs.
+    ///
+    /// `ChatRouting` decides, on the grammar's own closed verb list: a
+    /// line beginning with one of the 26 verbs is a statement and goes to
+    /// `submit`, which is the command bar's own funnel — §1 allows no
+    /// state change without a script line, and a line typed into a chat
+    /// box is not an exception to that. Everything else is a question for
+    /// the fact index.
+    ///
+    /// **THE INDEX WAS BUILT, TESTED AND REACHABLE FROM NOTHING.** Until
+    /// this function existed, `StructureFacts` could be driven only from
+    /// `gawp-cli ask`: forty-six facts, twenty tests, and no way for
+    /// anyone using the app to ask a single one of them. That is this
+    /// project's commonest defect, on the headline feature of the panel.
+    private func ask(_ line: String) {
+        let verbs = Set(Verb.allCases.map {
+            $0.rawValue.lowercased()
+                .split(whereSeparator: { !$0.isLetter })
+                .first.map(String.init) ?? $0.rawValue.lowercased()
+        })
+        switch ChatRouting.route(line, verbs: verbs) {
+        case .nothing:
+            return
+        case .command(let statement):
+            // Straight to the funnel the command bar uses. The script
+            // line it writes IS the record; nothing is added to the chat,
+            // because the transcript above already shows it.
+            submit(statement)
+        case .question(let question):
+            chatCounter += 1
+            guard let s = structure else {
+                chatLog.append(ChatExchange(
+                    id: chatCounter, asked: question,
+                    answer: "nothing is loaded, so there is nothing to "
+                          + "answer about.",
+                    source: nil))
+                return
+            }
+            let facts = StructureFacts.build(
+                structure: s, header: s.header, uniprot: uniprotEntry)
+            if let answer = facts.answer(question) {
+                chatLog.append(ChatExchange(
+                    id: chatCounter, asked: question,
+                    answer: answer.fact.value,
+                    source: answer.fact.source.label))
+            } else {
+                // R2: the refusal in full, naming what the panel does and
+                // does not hold. A question that vanished would read as
+                // the panel having ignored it.
+                chatLog.append(ChatExchange(
+                    id: chatCounter, asked: question,
+                    answer: facts.missing(for: question),
+                    source: nil))
+            }
+        }
     }
 
     private func submit(_ statement: String) {

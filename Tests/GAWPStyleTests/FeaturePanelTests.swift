@@ -174,6 +174,69 @@ struct FeaturePanelTests {
                 "the plot does not say which way its scale runs")
     }
 
+    /// **THE FACT INDEX HAS TO BE REACHABLE FROM THE APP.**
+    ///
+    /// `StructureFacts` was built, gated and reachable only from
+    /// `gawp-cli ask`: forty-six facts, twenty tests, and no way for
+    /// anyone using the application to ask one of them, because the chat
+    /// tab had no input box. That is this project's commonest defect
+    /// sitting on the headline feature of the panel, and it was visible
+    /// only when all six tabs were looked at together — each one on its
+    /// own looked finished.
+    @Test("the chat tab can be typed into, and what is typed reaches the facts")
+    func chatIsReachable() throws {
+        let margin = try Self.source("MarginView.swift")
+        #expect(margin.contains("TextField"),
+                "the chat tab has no input, so nothing can be asked")
+        #expect(margin.contains("onAsk"),
+                "the input is not wired to anything")
+        let app = try Self.source("GAWPApp.swift")
+        #expect(app.contains("StructureFacts.build"),
+                "the app never builds the fact index")
+        // One interpolated literal: a `+` chain is not a Comment.
+        #expect(app.contains("ChatRouting.route"),
+                "a typed line is not routed, so a statement and a question cannot be told apart")
+        #expect(app.contains("onAsk: { ask($0) }"),
+                "the margin's input is not connected to the app's router")
+    }
+
+    /// **AN ANSWER CARRIES ITS SOURCE ALL THE WAY TO THE READER.** A
+    /// panel that cannot say where an answer came from will one day
+    /// answer from nowhere, fluently, and be believed; carrying `Source`
+    /// into `StructureFacts` and dropping it at the view would defeat the
+    /// whole arrangement.
+    @Test("a chat answer shows who said it")
+    func answersAreCited() throws {
+        let app = try Self.source("GAWPApp.swift")
+        #expect(app.contains("source: answer.fact.source.label"),
+                "the answer's source is dropped on its way to the panel")
+        let margin = try Self.source("MarginView.swift")
+        #expect(margin.contains("exchange.source"),
+                "the panel never draws an answer's source")
+        // A refusal reaches the reader in full, rather than vanishing.
+        #expect(app.contains("facts.missing(for: question)"),
+                "an unanswerable question disappears instead of being refused")
+    }
+
+    /// **AN IMAGE RENDERER CANNOT DRAW A TEXT FIELD.**
+    ///
+    /// `--storeshot` goes through `ImageRenderer`, which paints an amber
+    /// placeholder where a `TextField` should be — and that amber is the
+    /// exact colour `ci.sh` counts to decide whether a store screenshot
+    /// drew. The gate failed with "0.2% render placeholder; the figure or
+    /// the command line did not draw" about a figure that had drawn
+    /// perfectly, and the 0.2% was the chat box.
+    ///
+    /// It is the right behaviour anyway: a stored figure has no keyboard,
+    /// and a box nobody can type into is chrome in a picture meant to
+    /// show a molecule.
+    @Test("the chat box is not drawn into a snapshot")
+    func noInputInSnapshot() throws {
+        let margin = try Self.source("MarginView.swift")
+        #expect(margin.contains("if !snapshot { askBox }"),
+                "the chat box is drawn in snapshots, where ImageRenderer paints it as a placeholder")
+    }
+
     /// **THE HOUSE RULES APPLY HERE TOO.** `AppSurfaceTests` greps the
     /// whole app target for literals and behaviour, so this file is
     /// already inside that sweep; this names the two that matter for a
