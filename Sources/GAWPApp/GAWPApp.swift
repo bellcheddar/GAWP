@@ -4009,10 +4009,34 @@ struct ShellView: View {
                   text.hasPrefix("residue ") else { return nil }
             return ($0.id, text)
         }
+        // **AND THE COLOUR CARDS THAT GO WITH THEM.**
+        //
+        // Marc: *"selected residues should display O=red, N=blue,
+        // S=yellow etc as we do for ligands"*. Opening a residue wrote
+        // the sticks and nothing else, so the atoms came up in whatever
+        // the protein was wearing — one flat chain colour, with the
+        // oxygens and nitrogens indistinguishable. A ligand is element
+        // coloured on load; a residue you open to look at is the same
+        // kind of close-up and deserves the same treatment.
+        //
+        // It is a second sentence rather than a special case in the
+        // renderer, because §1 says the script is the state: the colour
+        // survives a save, undo reaches it, and the line says what
+        // happened.
+        let coloured: [(id: Int, phrase: String)] = script.cards.compactMap {
+            let st = $0.statement
+            guard st.verb == .colour,
+                  st.modifiers.contains(where: {
+                      $0.kind == .byProperty && $0.canonical == "by element"
+                  }),
+                  let text = st.object?.text,
+                  text.hasPrefix("residue ") else { return nil }
+            return ($0.id, text)
+        }
         // Closing first, so a plain click that replaces one residue with
         // another never has both drawn for a frame.
         var removed = false
-        for card in shown where !wanted.contains(card.phrase) {
+        for card in shown + coloured where !wanted.contains(card.phrase) {
             if (try? script.delete(card.id)) != nil { removed = true }
         }
         if removed { rebuildFromScript() }
@@ -4020,6 +4044,11 @@ struct ShellView: View {
             $0.phrase == phrase
         }) {
             submit("show \(phrase) as sticks")
+        }
+        for phrase in wanted where !coloured.contains(where: {
+            $0.phrase == phrase
+        }) {
+            submit("colour \(phrase) by element")
         }
     }
 

@@ -135,6 +135,34 @@ public struct SceneGPUState {
 }
 
 public enum SceneRenderer {
+    /// **WHETHER A STYLE'S SELECTION IS A STATEMENT ABOUT WATER.**
+    ///
+    /// Waters draw at the non-bonded radius unless a style names them,
+    /// because `show water as spheres` is a thing people mean and the
+    /// bigger radius is the whole point of saying it.
+    ///
+    /// Clicking a water writes `show residue 305 of chain A as sticks`,
+    /// which is also a style, and also touches a water — so the exemption
+    /// fired and the clicked water jumped to its full van der Waals
+    /// radius: six times the area, from a click that was asking about it
+    /// rather than restyling it. Marc reported it three times; the first
+    /// repair stopped one click resizing EVERY water and left the clicked
+    /// one resizing, which is what he kept seeing.
+    ///
+    /// A residue phrase names one molecule and says nothing about how
+    /// water should be drawn. A class noun does. That is the whole rule,
+    /// and it is here rather than inline so it can be exercised without a
+    /// GPU.
+    public static func styleExemptsWater(key: String) -> Bool {
+        let text = key.trimmingCharacters(in: .whitespaces).lowercased()
+        // `residue 305 of chain A`, `residues 10 to 20`, and the plural
+        // and possessive forms the grammar writes.
+        if text.hasPrefix("residue ") || text.hasPrefix("residues ") {
+            return false
+        }
+        return true
+    }
+
 
     /// Builds GPU state for `scene` over `structure`.
     ///
@@ -887,11 +915,33 @@ public enum SceneRenderer {
             if Style(rawValue: style)?.group == .surface {
                 named = SurfaceCoverage.atoms(named, in: structure).atoms
             }
+            // **A CLICK IS NOT A STATEMENT ABOUT WATER.**
+            //
+            // Marc, three times: *"waters still change size on
+            // selection"*. Clicking a water writes `show residue 305 of
+            // chain A as sticks`, which is a style whose selection
+            // touches a water — so the exemption fired and that water
+            // jumped from the non-bonded radius to its full van der
+            // Waals, six times the area, from a click that was asking
+            // about it rather than restyling it.
+            //
+            // The earlier repair stopped ONE click resizing EVERY water.
+            // It did not stop the clicked one resizing, which is what he
+            // kept seeing.
+            //
+            // The exemption exists for `show water as spheres` — a
+            // sentence naming water as a class, where the whole point is
+            // the bigger radius. A per-residue phrase is the opposite: it
+            // names one molecule and says nothing about how water should
+            // be drawn. So a style keyed on a residue phrase does not
+            // exempt anything.
+            let namesOneResidue = !Self.styleExemptsWater(key: key)
             for i in named {
                 let r = Int(structure.atoms.residueIndex[i])
                 guard r >= 0, r < structure.residues.count else { continue }
                 if ["HOH", "DOD", "WAT"]
-                    .contains(structure.residues[r].compID) {
+                    .contains(structure.residues[r].compID),
+                   !namesOneResidue {
                     styledWater.insert(i)
                 }
             }
