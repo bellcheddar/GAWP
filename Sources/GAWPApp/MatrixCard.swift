@@ -20,8 +20,10 @@ struct MatrixCard: View {
     let pae: PredictedAlignedError?
     /// The deposited model's validation report, when this is one.
     let validation: ValidationReport?
-    /// §1: a click writes a line.
-    let onStatement: (String) -> Void
+    /// **A CLICK TAKES THE RULER'S PATH.** `openFromPanel` runs sticks,
+    /// selection and `look at`, so a click on the worst RSRZ residue goes
+    /// there rather than lighting it somewhere off screen.
+    let onOpen: ([String]) -> Void
 
     var body: some View {
         if let pae {
@@ -169,7 +171,7 @@ struct MatrixCard: View {
             // something is wrong; it does not say which residue, and that
             // is the question a reader has next.
             ForEach(worst(trace), id: \.id) { row in
-                Button { onStatement(row.statement) } label: {
+                Button { onOpen([row.phrase]) } label: {
                     HStack(spacing: 4) {
                         Text("\(row.name) \(row.number) \(row.chain)")
                             .foregroundStyle(swiftUIColour(theme.text))
@@ -182,7 +184,7 @@ struct MatrixCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(row.statement)
+                .help("look at \(row.phrase)")
             }
         }
     }
@@ -193,7 +195,7 @@ struct MatrixCard: View {
         let number: Int
         let chain: String
         let value: Float
-        let statement: String
+        let phrase: String
     }
 
     private func worst(_ trace: [ValidationReport.Residue]) -> [WorstRow] {
@@ -204,9 +206,9 @@ struct MatrixCard: View {
                     id: "\(r.chain)|\(r.number)",
                     name: r.name, number: r.number, chain: r.chain,
                     value: r.rsrz ?? 0,
-                    statement: r.chain.isEmpty
-                        ? "select residue \(r.number)"
-                        : "select residue \(r.number) of chain \(r.chain)")
+                    phrase: r.chain.isEmpty
+                        ? "residue \(r.number)"
+                        : "residue \(r.number) of chain \(r.chain)")
             }
     }
 }

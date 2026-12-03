@@ -103,6 +103,41 @@ struct ContactTableTests {
         }
     }
 
+    /// **A CLICK GOES THERE, NOT JUST LIGHTS UP.**
+    ///
+    /// Marc ruled on 2026-12-02 that *"clicking on a residue should zoom
+    /// and center on that residue … use 'look at' specs"*, and asked for
+    /// these rows to be *"clickable and interactive with the structure"*.
+    /// A bare `select` satisfies §1 and leaves the reader looking at a
+    /// residue that may be off screen, so each row also carries the
+    /// phrases `openFromPanel` needs — the same three lines a
+    /// sequence-ruler click runs: sticks, selection, and `look at`.
+    @Test("every row carries the phrases the ruler's own path takes")
+    func rowsOpenLikeTheRuler() throws {
+        let (_, rows) = try Self.table()
+        for row in rows {
+            #expect(!row.phrases.isEmpty,
+                    "\(row.kind) \(row.subject) carries no phrase, so a click cannot zoom")
+            for phrase in row.phrases {
+                #expect(phrase.hasPrefix("residue "),
+                        "'\(phrase)' is not a residue phrase")
+                // No verb: `openFromPanel` adds the verbs itself, and a
+                // phrase carrying one would produce `select select …`.
+                #expect(!phrase.hasPrefix("select "),
+                        "'\(phrase)' carries a verb the ruler's path adds")
+                #expect(!phrase.hasPrefix("look at "),
+                        "'\(phrase)' carries a verb the ruler's path adds")
+            }
+            // Both sides are reachable: a contact is about two residues
+            // and framing only one of them halves the answer.
+            #expect(row.phrases.count >= 1)
+        }
+        // A hydrogen bond names two residues, so it opens two.
+        let hbond = try #require(rows.first { $0.kind.contains("hydrogen") })
+        #expect(hbond.phrases.count == 2,
+                "a hydrogen bond opens \(hbond.phrases.count) residues")
+    }
+
     /// **EVERY ROW WRITES A SENTENCE.** §1 allows no state change without
     /// a script line, and a table row is not an exception: a row that
     /// selected residues without writing one would be this project's

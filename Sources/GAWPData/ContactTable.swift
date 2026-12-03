@@ -46,10 +46,22 @@ public enum ContactTable {
         /// without a script line, and that holds for a table row exactly
         /// as it holds for a chip.
         public let statement: String
+        /// **THE RESIDUE PHRASES, for the ruler's own path.**
+        ///
+        /// Marc, 2026-12-02: *"clicking on a residue should zoom and
+        /// center on that residue … use 'look at' specs"*, and the panel
+        /// rows *"clickable and interactive with the structure"*. A bare
+        /// `select` highlights without going there, so a click on a
+        /// contact row lit a residue somewhere off screen — true to the
+        /// letter of §1 and useless. These go to `openFromPanel`, which
+        /// runs the same three lines a sequence-ruler click runs: sticks,
+        /// selection, and `look at`.
+        public let phrases: [String]
 
         public init(id: String, kind: String, subject: String,
                     environment: String, distance: Float, detail: String?,
-                    atoms: [Int], statement: String) {
+                    atoms: [Int], statement: String,
+                    phrases: [String] = []) {
             self.id = id
             self.kind = kind
             self.subject = subject
@@ -58,6 +70,7 @@ public enum ContactTable {
             self.detail = detail
             self.atoms = atoms
             self.statement = statement
+            self.phrases = phrases
         }
     }
 
@@ -112,7 +125,8 @@ public enum ContactTable {
                     distance: c.distance,
                     detail: c.detail,
                     atoms: ligandAtoms + proteinAtoms,
-                    statement: statement(for: c, in: s)))
+                    statement: statement(for: c, in: s),
+                    phrases: phrases(for: c, in: s)))
             }
         }
         return out
@@ -173,6 +187,24 @@ public enum ContactTable {
     /// a script line, and a table row is not an exception to that. It
     /// names the two residues rather than the atoms, because the grammar
     /// has a noun for a residue and none for an atom.
+    /// The residue phrases a click opens, for `openFromPanel`.
+    static func phrases(for c: Interactions.Contact,
+                        in s: Structure) -> [String] {
+        var out: [String] = []
+        for i in c.subjectAtoms + c.environmentAtoms {
+            guard i >= 0, i < s.atomCount else { continue }
+            let r = s.residue(ofAtom: i)
+            guard let number = r.authSeqID else { continue }
+            let chain = r.chainIndex < s.chains.count
+                ? s.chains[r.chainIndex].authAsymID : ""
+            let phrase = chain.isEmpty
+                ? "residue \(number)"
+                : "residue \(number) of chain \(chain)"
+            if !out.contains(phrase) { out.append(phrase) }
+        }
+        return out
+    }
+
     static func statement(for c: Interactions.Contact,
                           in s: Structure) -> String {
         var phrases: [String] = []

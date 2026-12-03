@@ -1058,7 +1058,7 @@ struct MarginView: View {
                 ScrollView {
                     MatrixCard(theme: theme, pae: pae,
                                validation: validation,
-                               onStatement: onStatement)
+                               onOpen: onOpen)
                 }
             } else if let matrixFailure {
                 // R2: say what happened, with the reason.
@@ -1107,7 +1107,23 @@ struct MarginView: View {
                     RamachandranOverlay(
                         structure: s, placed: ramaPoints,
                         selected: ramaSelected, theme: theme,
-                        onStatement: onStatement,
+                        onStatement: { line in
+                            // **A PLOT POINT IS A RESIDUE CLICK.** Marc:
+                            // *"data points will be clickable to
+                            // highlight and zoom in on the structure"*.
+                            // `RamachandranPlot.statement` writes
+                            // `select residue N of chain X`; stripping
+                            // the verb gives the phrase the ruler's path
+                            // takes, which selects AND looks at.
+                            let phrase = line.hasPrefix("select ")
+                                ? String(line.dropFirst("select ".count))
+                                : ""
+                            if phrase.hasPrefix("residue ") {
+                                onOpen([phrase])
+                            } else {
+                                onStatement(line)
+                            }
+                        },
                         // The panel supplies the heading and the glass.
                         chrome: false,
                         sideOverride: side)
@@ -1231,7 +1247,7 @@ struct MarginView: View {
                 }
             }
             // The name, and the sentence a click on it writes.
-            Button { onStatement(shown.statement) } label: {
+            Button { onOpen([shown.phrase]) } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(shown.label)
                         .font(.system(size: CGFloat(TypeScale.size(.caption)),
@@ -1369,8 +1385,17 @@ struct MarginView: View {
                         .padding(.top, 4)
                     ForEach(rows) { row in
                         Button {
-                            guard !row.statement.isEmpty else { return }
-                            onStatement(row.statement)
+                            // **THE RULER'S PATH, so the view goes
+                            // there.** `onOpen` runs sticks, selection
+                            // AND `look at`; a bare `select` lit a
+                            // residue that might be off screen, which is
+                            // true to §1 and useless to a reader. See
+                            // `openFromPanel`.
+                            if !row.phrases.isEmpty {
+                                onOpen(row.phrases)
+                            } else if !row.statement.isEmpty {
+                                onStatement(row.statement)
+                            }
                         } label: {
                             contactRow(row)
                         }

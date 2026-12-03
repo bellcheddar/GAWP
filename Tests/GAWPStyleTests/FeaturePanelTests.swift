@@ -237,6 +237,36 @@ struct FeaturePanelTests {
                 "the chat box is drawn in snapshots, where ImageRenderer paints it as a placeholder")
     }
 
+    /// **EVERY CLICKABLE THING IN THE PANEL TAKES THE RULER'S PATH.**
+    ///
+    /// Marc ruled on 2026-12-02 that a residue click should *"zoom and
+    /// center on that residue … use 'look at' specs"*, and asked for the
+    /// Ramachandran points, the contact rows and the ligand card to be
+    /// interactive with the structure. The first version wrote a bare
+    /// `select` from each: true to §1, and it lit a residue that might be
+    /// anywhere on screen or off it.
+    ///
+    /// `openFromPanel` runs the SAME three lines a sequence-ruler click
+    /// runs — sticks, selection, `look at` — so a residue opened from a
+    /// contact row is the same open residue as one opened from the ruler:
+    /// clicking it on the ruler closes it, undo reaches it, ⌘S saves it.
+    @Test("a click in any tab opens a residue the way the ruler does")
+    func clicksTakeTheRulersPath() throws {
+        let margin = try Self.source("MarginView.swift")
+        // The contact table, the ligand card and the Ramachandran points.
+        #expect(margin.contains("onOpen(row.phrases)"),
+                "a contact row selects without going there")
+        #expect(margin.contains("onOpen([shown.phrase])"),
+                "the ligand card selects without going there")
+        #expect(margin.contains("onOpen([phrase])"),
+                "a Ramachandran point selects without going there")
+        let matrix = try Self.source("MatrixCard.swift")
+        #expect(matrix.contains("onOpen([row.phrase])"),
+                "the worst-RSRZ rows select without going there")
+        #expect(!matrix.contains("let onStatement"),
+                "the matrix card still writes bare statements")
+    }
+
     /// **THE HOUSE RULES APPLY HERE TOO.** `AppSurfaceTests` greps the
     /// whole app target for literals and behaviour, so this file is
     /// already inside that sweep; this names the two that matter for a

@@ -124,6 +124,15 @@ public enum LigandChoice {
                 ? "select residue \(number)"
                 : "select residue \(number) of chain \(chain)"
         }
+
+        /// **THE PHRASE THE RULER'S PATH TAKES.** A card click goes
+        /// through `openFromPanel`, so the view lands on the ligand
+        /// rather than selecting it somewhere off screen.
+        public var phrase: String {
+            chain.isEmpty
+                ? "residue \(number)"
+                : "residue \(number) of chain \(chain)"
+        }
     }
 
     /// **HOW CLOSE COUNTS AS TOUCHING.** 4.5 Å is the cutoff the
