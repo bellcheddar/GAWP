@@ -1,0 +1,48 @@
+data_NEP
+_chem_comp.id NEP
+_chem_comp.name 'N-ethylpyrrole'
+_chem_comp.formula 'C6H9N'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+NEP C1 C 0 N
+NEP C2 C 0 N
+NEP N1 N 0 Y
+NEP C3 C 0 Y
+NEP C4 C 0 Y
+NEP C5 C 0 Y
+NEP C6 C 0 Y
+NEP H1 H 0 N
+NEP H2 H 0 N
+NEP H3 H 0 N
+NEP H4 H 0 N
+NEP H5 H 0 N
+NEP H6 H 0 N
+NEP H7 H 0 N
+NEP H8 H 0 N
+NEP H9 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+NEP C1 C2 SING N
+NEP C2 N1 SING N
+NEP N1 C3 SING Y
+NEP C3 C4 DOUB Y
+NEP C4 C5 SING Y
+NEP C5 C6 DOUB Y
+NEP C6 N1 SING Y
+NEP C1 H1 SING N
+NEP C1 H2 SING N
+NEP C1 H3 SING N
+NEP C2 H4 SING N
+NEP C2 H5 SING N
+NEP C3 H6 SING N
+NEP C4 H7 SING N
+NEP C5 H8 SING N
+NEP C6 H9 SING N

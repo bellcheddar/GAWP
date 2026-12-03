@@ -1,0 +1,58 @@
+data_CUM
+_chem_comp.id CUM
+_chem_comp.name 'cumene'
+_chem_comp.formula 'C9H12'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+CUM C1 C 0 N
+CUM C2 C 0 N
+CUM C3 C 0 N
+CUM C4 C 0 Y
+CUM C5 C 0 Y
+CUM C6 C 0 Y
+CUM C7 C 0 Y
+CUM C8 C 0 Y
+CUM C9 C 0 Y
+CUM H1 H 0 N
+CUM H2 H 0 N
+CUM H3 H 0 N
+CUM H4 H 0 N
+CUM H5 H 0 N
+CUM H6 H 0 N
+CUM H7 H 0 N
+CUM H8 H 0 N
+CUM H9 H 0 N
+CUM H10 H 0 N
+CUM H11 H 0 N
+CUM H12 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+CUM C1 C2 SING N
+CUM C2 C3 SING N
+CUM C2 C4 SING N
+CUM C4 C5 DOUB Y
+CUM C5 C6 SING Y
+CUM C6 C7 DOUB Y
+CUM C7 C8 SING Y
+CUM C8 C9 DOUB Y
+CUM C9 C4 SING Y
+CUM C1 H1 SING N
+CUM C1 H2 SING N
+CUM C1 H3 SING N
+CUM C2 H4 SING N
+CUM C3 H5 SING N
+CUM C3 H6 SING N
+CUM C3 H7 SING N
+CUM C5 H8 SING N
+CUM C6 H9 SING N
+CUM C7 H10 SING N
+CUM C8 H11 SING N
+CUM C9 H12 SING N

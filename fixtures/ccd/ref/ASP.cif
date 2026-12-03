@@ -1,0 +1,58 @@
+data_ASP
+_chem_comp.id ASP
+_chem_comp.name 'aspirin'
+_chem_comp.formula 'C9H8O4'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+ASP C1 C 0 N
+ASP C2 C 0 N
+ASP O1 O 0 N
+ASP O2 O 0 N
+ASP C3 C 0 Y
+ASP C4 C 0 Y
+ASP C5 C 0 Y
+ASP C6 C 0 Y
+ASP C7 C 0 Y
+ASP C8 C 0 Y
+ASP C9 C 0 N
+ASP O3 O 0 N
+ASP O4 O 0 N
+ASP H1 H 0 N
+ASP H2 H 0 N
+ASP H3 H 0 N
+ASP H4 H 0 N
+ASP H5 H 0 N
+ASP H6 H 0 N
+ASP H7 H 0 N
+ASP H8 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+ASP C1 C2 SING N
+ASP C2 O1 DOUB N
+ASP C2 O2 SING N
+ASP O2 C3 SING N
+ASP C3 C4 DOUB Y
+ASP C4 C5 SING Y
+ASP C5 C6 DOUB Y
+ASP C6 C7 SING Y
+ASP C7 C8 DOUB Y
+ASP C8 C9 SING N
+ASP C9 O3 DOUB N
+ASP C9 O4 SING N
+ASP C8 C3 SING Y
+ASP C1 H1 SING N
+ASP C1 H2 SING N
+ASP C1 H3 SING N
+ASP C4 H4 SING N
+ASP C5 H5 SING N
+ASP C6 H6 SING N
+ASP C7 H7 SING N
+ASP O4 H8 SING N

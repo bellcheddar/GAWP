@@ -1,0 +1,36 @@
+data_PRL
+_chem_comp.id PRL
+_chem_comp.name 'pyrrole'
+_chem_comp.formula 'C4H5N'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+PRL C1 C 0 Y
+PRL C2 C 0 Y
+PRL C3 C 0 Y
+PRL N1 N 0 Y
+PRL C4 C 0 Y
+PRL H1 H 0 N
+PRL H2 H 0 N
+PRL H3 H 0 N
+PRL H4 H 0 N
+PRL H5 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+PRL C1 C2 SING Y
+PRL C2 C3 DOUB Y
+PRL C3 N1 SING Y
+PRL N1 C4 SING Y
+PRL C4 C1 DOUB Y
+PRL C1 H1 SING N
+PRL C2 H2 SING N
+PRL C3 H3 SING N
+PRL N1 H4 SING N
+PRL C4 H5 SING N

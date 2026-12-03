@@ -1,0 +1,34 @@
+data_FUR
+_chem_comp.id FUR
+_chem_comp.name 'furan'
+_chem_comp.formula 'C4H4O'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+FUR C1 C 0 Y
+FUR C2 C 0 Y
+FUR C3 C 0 Y
+FUR O1 O 0 Y
+FUR C4 C 0 Y
+FUR H1 H 0 N
+FUR H2 H 0 N
+FUR H3 H 0 N
+FUR H4 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+FUR C1 C2 SING Y
+FUR C2 C3 DOUB Y
+FUR C3 O1 SING Y
+FUR O1 C4 SING Y
+FUR C4 C1 DOUB Y
+FUR C1 H1 SING N
+FUR C2 H2 SING N
+FUR C3 H3 SING N
+FUR C4 H4 SING N

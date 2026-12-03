@@ -272,6 +272,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       ramps                    print every ramp with its legend (STYLE.md §4)
       bench [atoms]            measure the RENDERER.md §9 raster line
       bonds <file>             infer connectivity and report valences
+      component <file.cif>     a dictionary entry: MW, TPSA, cLogP, atoms, bonds
 
       -- figures (Phase 4) --
       render <cif> <out.png> <statement…>   one-shot raster figure
@@ -1656,6 +1657,58 @@ do {
                 label: "capsid shell ", shell: true)
             print("  " + shell.line)
         }
+
+    case "component":
+        // **THE LIGAND CARD, HEADLESS.** Marc's fifth margin tab wants a
+        // depiction with `MW · cLogP · TPSA` under it. This is the half a
+        // terminal can check: the same numbers, from the same dictionary
+        // entry, with each method named beside its figure.
+        //
+        // It takes a path to a Chemical Component Dictionary file rather
+        // than a three-letter code: a code would fetch, and a command that
+        // reaches the network to print a number is one nobody can run on a
+        // committed fixture. `gawp-cli fetch ccd ATP --out x.cif` is the
+        // step before this one, and it writes the egress ledger.
+        guard let path = rest.first else { usage() }
+        let cu = URL(fileURLWithPath: path)
+        guard let comp = try ChemComponent.read(
+            text: try String(contentsOf: cu, encoding: .utf8)) else {
+            FileHandle.standardError.write(Data(
+                "component  \(path) carries no _chem_comp_atom loop, so it is not a dictionary entry\n".utf8))
+            exit(1)
+        }
+        print("component \(comp.id)  \(comp.name ?? "(unnamed)")")
+        if let f = comp.formula { print("formula   \(f)") }
+        // The entry's own weight first, the computed one as the check —
+        // see `ComponentRef.formulaWeight`.
+        if let w = comp.formulaWeight {
+            print(String(format: "MW        %.2f Da  (the entry's own figure)", w))
+        } else if let w = comp.formula.flatMap({
+            ChemicalFormula($0)?.molecularWeight }) {
+            print(String(format: "MW        %.2f Da  (computed; the entry states none)", w))
+        } else {
+            print("MW        not computed — the entry states no formula")
+        }
+        let tpsa = PolarSurfaceArea.of(comp)
+        if tpsa.unmatched.isEmpty {
+            print(String(format: "TPSA      %.2f A^2  (%@)", tpsa.value,
+                         tpsa.method))
+            print(String(format: "          %.2f A^2 with S and P, which is what PubChem publishes",
+                         tpsa.includingSulfurAndPhosphorus))
+        } else {
+            print("TPSA      not computed — Ertl's table does not cover "
+                  + tpsa.unmatched.prefix(6).joined(separator: ", "))
+        }
+        let logp = CrippenLogP.of(comp)
+        if let v = logp.value {
+            print(String(format: "cLogP     %.2f  (%@)", v, logp.method))
+        } else {
+            print("cLogP     not computed — \(logp.absence ?? "no reason given")")
+        }
+        print("atoms     \(comp.atoms.count) (\(comp.heavyAtoms.count) heavy), "
+              + "\(comp.bonds.count) bonds")
+        let aromatic = comp.atoms.filter(\.isAromatic).count
+        if aromatic > 0 { print("aromatic  \(aromatic) atoms") }
 
     case "bonds":
         guard let path = rest.first else { usage() }

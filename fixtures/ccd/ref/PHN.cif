@@ -1,0 +1,42 @@
+data_PHN
+_chem_comp.id PHN
+_chem_comp.name 'phenol'
+_chem_comp.formula 'C6H6O'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+PHN O1 O 0 N
+PHN C1 C 0 Y
+PHN C2 C 0 Y
+PHN C3 C 0 Y
+PHN C4 C 0 Y
+PHN C5 C 0 Y
+PHN C6 C 0 Y
+PHN H1 H 0 N
+PHN H2 H 0 N
+PHN H3 H 0 N
+PHN H4 H 0 N
+PHN H5 H 0 N
+PHN H6 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+PHN O1 C1 SING N
+PHN C1 C2 DOUB Y
+PHN C2 C3 SING Y
+PHN C3 C4 DOUB Y
+PHN C4 C5 SING Y
+PHN C5 C6 DOUB Y
+PHN C6 C1 SING Y
+PHN O1 H1 SING N
+PHN C2 H2 SING N
+PHN C3 H3 SING N
+PHN C4 H4 SING N
+PHN C5 H5 SING N
+PHN C6 H6 SING N

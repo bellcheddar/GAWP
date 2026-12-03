@@ -1,0 +1,55 @@
+data_HEX
+_chem_comp.id HEX
+_chem_comp.name 'hexane'
+_chem_comp.formula 'C6H14'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+HEX C1 C 0 N
+HEX C2 C 0 N
+HEX C3 C 0 N
+HEX C4 C 0 N
+HEX C5 C 0 N
+HEX C6 C 0 N
+HEX H1 H 0 N
+HEX H2 H 0 N
+HEX H3 H 0 N
+HEX H4 H 0 N
+HEX H5 H 0 N
+HEX H6 H 0 N
+HEX H7 H 0 N
+HEX H8 H 0 N
+HEX H9 H 0 N
+HEX H10 H 0 N
+HEX H11 H 0 N
+HEX H12 H 0 N
+HEX H13 H 0 N
+HEX H14 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+HEX C1 C2 SING N
+HEX C2 C3 SING N
+HEX C3 C4 SING N
+HEX C4 C5 SING N
+HEX C5 C6 SING N
+HEX C1 H1 SING N
+HEX C1 H2 SING N
+HEX C1 H3 SING N
+HEX C2 H4 SING N
+HEX C2 H5 SING N
+HEX C3 H6 SING N
+HEX C3 H7 SING N
+HEX C4 H8 SING N
+HEX C4 H9 SING N
+HEX C5 H10 SING N
+HEX C5 H11 SING N
+HEX C6 H12 SING N
+HEX C6 H13 SING N
+HEX C6 H14 SING N

@@ -1,0 +1,65 @@
+data_CFF
+_chem_comp.id CFF
+_chem_comp.name 'caffeine'
+_chem_comp.formula 'C8H10N4O2'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+CFF C1 C 0 N
+CFF N1 N 0 Y
+CFF C2 C 0 Y
+CFF N2 N 0 Y
+CFF C3 C 0 Y
+CFF C4 C 0 Y
+CFF C5 C 0 Y
+CFF O1 O 0 N
+CFF N3 N 0 Y
+CFF C6 C 0 N
+CFF C7 C 0 Y
+CFF O2 O 0 N
+CFF N4 N 0 Y
+CFF C8 C 0 N
+CFF H1 H 0 N
+CFF H2 H 0 N
+CFF H3 H 0 N
+CFF H4 H 0 N
+CFF H5 H 0 N
+CFF H6 H 0 N
+CFF H7 H 0 N
+CFF H8 H 0 N
+CFF H9 H 0 N
+CFF H10 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+CFF C1 N1 SING N
+CFF N1 C2 SING Y
+CFF C2 N2 DOUB Y
+CFF N2 C3 SING Y
+CFF C3 C4 DOUB Y
+CFF C4 C5 SING Y
+CFF C5 O1 DOUB N
+CFF C5 N3 SING Y
+CFF N3 C6 SING N
+CFF N3 C7 SING Y
+CFF C7 O2 DOUB N
+CFF C7 N4 SING Y
+CFF N4 C8 SING N
+CFF C4 N1 SING Y
+CFF N4 C3 SING Y
+CFF C1 H1 SING N
+CFF C1 H2 SING N
+CFF C1 H3 SING N
+CFF C2 H4 SING N
+CFF C6 H5 SING N
+CFF C6 H6 SING N
+CFF C6 H7 SING N
+CFF C8 H8 SING N
+CFF C8 H9 SING N
+CFF C8 H10 SING N

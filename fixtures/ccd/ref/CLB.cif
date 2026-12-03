@@ -1,0 +1,40 @@
+data_CLB
+_chem_comp.id CLB
+_chem_comp.name 'chlorobenzene'
+_chem_comp.formula 'C6H5Cl'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+CLB Cl1 CL 0 N
+CLB C1 C 0 Y
+CLB C2 C 0 Y
+CLB C3 C 0 Y
+CLB C4 C 0 Y
+CLB C5 C 0 Y
+CLB C6 C 0 Y
+CLB H1 H 0 N
+CLB H2 H 0 N
+CLB H3 H 0 N
+CLB H4 H 0 N
+CLB H5 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+CLB Cl1 C1 SING N
+CLB C1 C2 DOUB Y
+CLB C2 C3 SING Y
+CLB C3 C4 DOUB Y
+CLB C4 C5 SING Y
+CLB C5 C6 DOUB Y
+CLB C6 C1 SING Y
+CLB C2 H1 SING N
+CLB C3 H2 SING N
+CLB C4 H3 SING N
+CLB C5 H4 SING N
+CLB C6 H5 SING N

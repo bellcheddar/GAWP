@@ -1,0 +1,38 @@
+data_PYR
+_chem_comp.id PYR
+_chem_comp.name 'pyridine'
+_chem_comp.formula 'C5H5N'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+PYR C1 C 0 Y
+PYR C2 C 0 Y
+PYR C3 C 0 Y
+PYR N1 N 0 Y
+PYR C4 C 0 Y
+PYR C5 C 0 Y
+PYR H1 H 0 N
+PYR H2 H 0 N
+PYR H3 H 0 N
+PYR H4 H 0 N
+PYR H5 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+PYR C1 C2 DOUB Y
+PYR C2 C3 SING Y
+PYR C3 N1 DOUB Y
+PYR N1 C4 SING Y
+PYR C4 C5 DOUB Y
+PYR C5 C1 SING Y
+PYR C1 H1 SING N
+PYR C2 H2 SING N
+PYR C3 H3 SING N
+PYR C4 H4 SING N
+PYR C5 H5 SING N

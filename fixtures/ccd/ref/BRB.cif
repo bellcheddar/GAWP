@@ -1,0 +1,40 @@
+data_BRB
+_chem_comp.id BRB
+_chem_comp.name 'bromobenzene'
+_chem_comp.formula 'C6H5Br'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+BRB Br1 BR 0 N
+BRB C1 C 0 Y
+BRB C2 C 0 Y
+BRB C3 C 0 Y
+BRB C4 C 0 Y
+BRB C5 C 0 Y
+BRB C6 C 0 Y
+BRB H1 H 0 N
+BRB H2 H 0 N
+BRB H3 H 0 N
+BRB H4 H 0 N
+BRB H5 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+BRB Br1 C1 SING N
+BRB C1 C2 DOUB Y
+BRB C2 C3 SING Y
+BRB C3 C4 DOUB Y
+BRB C4 C5 SING Y
+BRB C5 C6 DOUB Y
+BRB C6 C1 SING Y
+BRB C2 H1 SING N
+BRB C3 H2 SING N
+BRB C4 H3 SING N
+BRB C5 H4 SING N
+BRB C6 H5 SING N

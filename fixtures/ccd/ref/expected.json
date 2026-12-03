@@ -1,0 +1,224 @@
+{
+  "AAC": {
+    "clogp": 0.0909,
+    "name": "acetic acid",
+    "smiles": "CC(=O)O",
+    "tpsa": 37.3
+  },
+  "AAM": {
+    "clogp": -0.5084,
+    "name": "acetamide",
+    "smiles": "CC(N)=O",
+    "tpsa": 43.09
+  },
+  "ACN": {
+    "clogp": 0.5299,
+    "name": "acetonitrile",
+    "smiles": "CC#N",
+    "tpsa": 23.79
+  },
+  "ACT": {
+    "clogp": 0.5953,
+    "name": "acetone",
+    "smiles": "CC(C)=O",
+    "tpsa": 17.07
+  },
+  "ANI": {
+    "clogp": 1.2688,
+    "name": "aniline",
+    "smiles": "Nc1ccccc1",
+    "tpsa": 26.02
+  },
+  "ASP": {
+    "clogp": 1.3101,
+    "name": "aspirin",
+    "smiles": "CC(=O)Oc1ccccc1C(=O)O",
+    "tpsa": 63.6
+  },
+  "BNZ": {
+    "clogp": 1.6866,
+    "name": "benzene",
+    "smiles": "c1ccccc1",
+    "tpsa": 0.0
+  },
+  "BRB": {
+    "clogp": 2.4491,
+    "name": "bromobenzene",
+    "smiles": "Brc1ccccc1",
+    "tpsa": 0.0
+  },
+  "BUT": {
+    "clogp": 1.8064,
+    "name": "butane",
+    "smiles": "CCCC",
+    "tpsa": 0.0
+  },
+  "BZA": {
+    "clogp": 1.3848,
+    "name": "benzoic acid",
+    "smiles": "OC(=O)c1ccccc1",
+    "tpsa": 37.3
+  },
+  "CFF": {
+    "clogp": -1.0293,
+    "name": "caffeine",
+    "smiles": "Cn1cnc2c1c(=O)n(C)c(=O)n2C",
+    "tpsa": 61.82
+  },
+  "CLB": {
+    "clogp": 2.34,
+    "name": "chlorobenzene",
+    "smiles": "Clc1ccccc1",
+    "tpsa": 0.0
+  },
+  "CUM": {
+    "clogp": 2.81,
+    "name": "cumene",
+    "smiles": "CC(C)c1ccccc1",
+    "tpsa": 0.0
+  },
+  "DEE": {
+    "clogp": 1.0428,
+    "name": "diethyl ether",
+    "smiles": "CCOCC",
+    "tpsa": 9.23
+  },
+  "DME": {
+    "clogp": 0.2626,
+    "name": "dimethyl ether",
+    "smiles": "COC",
+    "tpsa": 9.23
+  },
+  "EBZ": {
+    "clogp": 2.249,
+    "name": "ethylbenzene",
+    "smiles": "CCc1ccccc1",
+    "tpsa": 0.0
+  },
+  "ETA": {
+    "clogp": 1.0262,
+    "name": "ethane",
+    "smiles": "CC",
+    "tpsa": 0.0
+  },
+  "ETE": {
+    "clogp": 0.8022,
+    "name": "ethene",
+    "smiles": "C=C",
+    "tpsa": 0.0
+  },
+  "ETL": {
+    "clogp": -0.0014,
+    "name": "ethanol",
+    "smiles": "CCO",
+    "tpsa": 20.23
+  },
+  "FLB": {
+    "clogp": 1.8257,
+    "name": "fluorobenzene",
+    "smiles": "Fc1ccccc1",
+    "tpsa": 0.0
+  },
+  "FUR": {
+    "clogp": 1.2796,
+    "name": "furan",
+    "smiles": "c1ccoc1",
+    "tpsa": 13.14
+  },
+  "HEX": {
+    "clogp": 2.5866,
+    "name": "hexane",
+    "smiles": "CCCCCC",
+    "tpsa": 0.0
+  },
+  "IMI": {
+    "clogp": 0.4097,
+    "name": "imidazole",
+    "smiles": "c1cnc[nH]1",
+    "tpsa": 28.68
+  },
+  "MET": {
+    "clogp": 0.6361,
+    "name": "methane",
+    "smiles": "C",
+    "tpsa": 0.0
+  },
+  "MPH": {
+    "clogp": -0.2745,
+    "name": "methyl phosphate",
+    "smiles": "COP(=O)(O)O",
+    "tpsa": 66.76
+  },
+  "MSU": {
+    "clogp": 0.9792,
+    "name": "methyl sulfide",
+    "smiles": "CSC",
+    "tpsa": 0.0
+  },
+  "NEP": {
+    "clogp": 1.508,
+    "name": "N-ethylpyrrole",
+    "smiles": "CCn1cccc1",
+    "tpsa": 4.93
+  },
+  "NIB": {
+    "clogp": 1.5948,
+    "name": "nitrobenzene",
+    "smiles": "[O-][N+](=O)c1ccccc1",
+    "tpsa": 43.14
+  },
+  "NMA": {
+    "clogp": -0.2477,
+    "name": "N-methylacetamide",
+    "smiles": "CNC(C)=O",
+    "tpsa": 29.1
+  },
+  "PHN": {
+    "clogp": 1.3922,
+    "name": "phenol",
+    "smiles": "Oc1ccccc1",
+    "tpsa": 20.23
+  },
+  "PPI": {
+    "clogp": -0.8116,
+    "name": "pyrophosphate",
+    "smiles": "OP(=O)(O)OP(=O)(O)O",
+    "tpsa": 124.29
+  },
+  "PRL": {
+    "clogp": 1.0147,
+    "name": "pyrrole",
+    "smiles": "c1cc[nH]c1",
+    "tpsa": 15.79
+  },
+  "PYR": {
+    "clogp": 1.0816,
+    "name": "pyridine",
+    "smiles": "c1ccncc1",
+    "tpsa": 12.89
+  },
+  "TBB": {
+    "clogp": 2.9841,
+    "name": "tert-butylbenzene",
+    "smiles": "CC(C)(C)c1ccccc1",
+    "tpsa": 0.0
+  },
+  "THF": {
+    "clogp": 0.7968,
+    "name": "tetrahydrofuran",
+    "smiles": "C1CCOC1",
+    "tpsa": 9.23
+  },
+  "THP": {
+    "clogp": 1.7481,
+    "name": "thiophene",
+    "smiles": "c1ccsc1",
+    "tpsa": 0.0
+  },
+  "TOL": {
+    "clogp": 1.995,
+    "name": "toluene",
+    "smiles": "Cc1ccccc1",
+    "tpsa": 0.0
+  }
+}

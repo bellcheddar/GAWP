@@ -1,0 +1,46 @@
+data_TOL
+_chem_comp.id TOL
+_chem_comp.name 'toluene'
+_chem_comp.formula 'C7H8'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+TOL C1 C 0 N
+TOL C2 C 0 Y
+TOL C3 C 0 Y
+TOL C4 C 0 Y
+TOL C5 C 0 Y
+TOL C6 C 0 Y
+TOL C7 C 0 Y
+TOL H1 H 0 N
+TOL H2 H 0 N
+TOL H3 H 0 N
+TOL H4 H 0 N
+TOL H5 H 0 N
+TOL H6 H 0 N
+TOL H7 H 0 N
+TOL H8 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+TOL C1 C2 SING N
+TOL C2 C3 DOUB Y
+TOL C3 C4 SING Y
+TOL C4 C5 DOUB Y
+TOL C5 C6 SING Y
+TOL C6 C7 DOUB Y
+TOL C7 C2 SING Y
+TOL C1 H1 SING N
+TOL C1 H2 SING N
+TOL C1 H3 SING N
+TOL C3 H4 SING N
+TOL C4 H5 SING N
+TOL C5 H6 SING N
+TOL C6 H7 SING N
+TOL C7 H8 SING N

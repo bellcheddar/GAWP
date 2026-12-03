@@ -1,0 +1,40 @@
+data_FLB
+_chem_comp.id FLB
+_chem_comp.name 'fluorobenzene'
+_chem_comp.formula 'C6H5F'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+FLB F1 F 0 N
+FLB C1 C 0 Y
+FLB C2 C 0 Y
+FLB C3 C 0 Y
+FLB C4 C 0 Y
+FLB C5 C 0 Y
+FLB C6 C 0 Y
+FLB H1 H 0 N
+FLB H2 H 0 N
+FLB H3 H 0 N
+FLB H4 H 0 N
+FLB H5 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+FLB F1 C1 SING N
+FLB C1 C2 DOUB Y
+FLB C2 C3 SING Y
+FLB C3 C4 DOUB Y
+FLB C4 C5 SING Y
+FLB C5 C6 DOUB Y
+FLB C6 C1 SING Y
+FLB C2 H1 SING N
+FLB C3 H2 SING N
+FLB C4 H3 SING N
+FLB C5 H4 SING N
+FLB C6 H5 SING N

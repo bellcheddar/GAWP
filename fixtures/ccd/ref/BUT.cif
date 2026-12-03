@@ -1,0 +1,43 @@
+data_BUT
+_chem_comp.id BUT
+_chem_comp.name 'butane'
+_chem_comp.formula 'C4H10'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+BUT C1 C 0 N
+BUT C2 C 0 N
+BUT C3 C 0 N
+BUT C4 C 0 N
+BUT H1 H 0 N
+BUT H2 H 0 N
+BUT H3 H 0 N
+BUT H4 H 0 N
+BUT H5 H 0 N
+BUT H6 H 0 N
+BUT H7 H 0 N
+BUT H8 H 0 N
+BUT H9 H 0 N
+BUT H10 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+BUT C1 C2 SING N
+BUT C2 C3 SING N
+BUT C3 C4 SING N
+BUT C1 H1 SING N
+BUT C1 H2 SING N
+BUT C1 H3 SING N
+BUT C2 H4 SING N
+BUT C2 H5 SING N
+BUT C3 H6 SING N
+BUT C3 H7 SING N
+BUT C4 H8 SING N
+BUT C4 H9 SING N
+BUT C4 H10 SING N

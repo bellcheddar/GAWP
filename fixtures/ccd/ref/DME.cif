@@ -1,0 +1,33 @@
+data_DME
+_chem_comp.id DME
+_chem_comp.name 'dimethyl ether'
+_chem_comp.formula 'C2H6O'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+DME C1 C 0 N
+DME O1 O 0 N
+DME C2 C 0 N
+DME H1 H 0 N
+DME H2 H 0 N
+DME H3 H 0 N
+DME H4 H 0 N
+DME H5 H 0 N
+DME H6 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+DME C1 O1 SING N
+DME O1 C2 SING N
+DME C1 H1 SING N
+DME C1 H2 SING N
+DME C1 H3 SING N
+DME C2 H4 SING N
+DME C2 H5 SING N
+DME C2 H6 SING N

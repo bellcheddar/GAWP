@@ -1,0 +1,64 @@
+data_TBB
+_chem_comp.id TBB
+_chem_comp.name 'tert-butylbenzene'
+_chem_comp.formula 'C10H14'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+TBB C1 C 0 N
+TBB C2 C 0 N
+TBB C3 C 0 N
+TBB C4 C 0 N
+TBB C5 C 0 Y
+TBB C6 C 0 Y
+TBB C7 C 0 Y
+TBB C8 C 0 Y
+TBB C9 C 0 Y
+TBB C10 C 0 Y
+TBB H1 H 0 N
+TBB H2 H 0 N
+TBB H3 H 0 N
+TBB H4 H 0 N
+TBB H5 H 0 N
+TBB H6 H 0 N
+TBB H7 H 0 N
+TBB H8 H 0 N
+TBB H9 H 0 N
+TBB H10 H 0 N
+TBB H11 H 0 N
+TBB H12 H 0 N
+TBB H13 H 0 N
+TBB H14 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+TBB C1 C2 SING N
+TBB C2 C3 SING N
+TBB C2 C4 SING N
+TBB C2 C5 SING N
+TBB C5 C6 DOUB Y
+TBB C6 C7 SING Y
+TBB C7 C8 DOUB Y
+TBB C8 C9 SING Y
+TBB C9 C10 DOUB Y
+TBB C10 C5 SING Y
+TBB C1 H1 SING N
+TBB C1 H2 SING N
+TBB C1 H3 SING N
+TBB C3 H4 SING N
+TBB C3 H5 SING N
+TBB C3 H6 SING N
+TBB C4 H7 SING N
+TBB C4 H8 SING N
+TBB C4 H9 SING N
+TBB C6 H10 SING N
+TBB C7 H11 SING N
+TBB C8 H12 SING N
+TBB C9 H13 SING N
+TBB C10 H14 SING N

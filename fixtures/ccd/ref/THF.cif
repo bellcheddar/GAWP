@@ -1,0 +1,42 @@
+data_THF
+_chem_comp.id THF
+_chem_comp.name 'tetrahydrofuran'
+_chem_comp.formula 'C4H8O'
+loop_
+_chem_comp_atom.comp_id
+_chem_comp_atom.atom_id
+_chem_comp_atom.type_symbol
+_chem_comp_atom.charge
+_chem_comp_atom.pdbx_aromatic_flag
+THF C1 C 0 N
+THF C2 C 0 N
+THF C3 C 0 N
+THF O1 O 0 N
+THF C4 C 0 N
+THF H1 H 0 N
+THF H2 H 0 N
+THF H3 H 0 N
+THF H4 H 0 N
+THF H5 H 0 N
+THF H6 H 0 N
+THF H7 H 0 N
+THF H8 H 0 N
+loop_
+_chem_comp_bond.comp_id
+_chem_comp_bond.atom_id_1
+_chem_comp_bond.atom_id_2
+_chem_comp_bond.value_order
+_chem_comp_bond.pdbx_aromatic_flag
+THF C1 C2 SING N
+THF C2 C3 SING N
+THF C3 O1 SING N
+THF O1 C4 SING N
+THF C4 C1 SING N
+THF C1 H1 SING N
+THF C1 H2 SING N
+THF C2 H3 SING N
+THF C2 H4 SING N
+THF C3 H5 SING N
+THF C3 H6 SING N
+THF C4 H7 SING N
+THF C4 H8 SING N
