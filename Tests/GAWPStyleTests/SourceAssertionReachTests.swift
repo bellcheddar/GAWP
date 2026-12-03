@@ -108,6 +108,19 @@ struct SourceAssertionReachTests {
         // compares it with what is shown, which caught two chips that would
         // have written a different line from the one on them.
         "SplashDoors.swift",
+        // Added 2026-12-03 with Marc's six-feature margin panel, which
+        // replaced the script list. It is NOT invisible to the
+        // assertions: `FeaturePanelTests` reads it by name for the six
+        // tabs he asked for (a seventh would change a control measured at
+        // 42 points a tab), for the rule that every tab states what it
+        // needs rather than drawing a blank box, and for the house copy
+        // rules, since the file is almost entirely user-visible text. The
+        // same suite reads `MarginView.swift` to check the panel is
+        // PLACED and not merely constructed, and that the script
+        // transcript moved into the chat tab rather than being deleted —
+        // which is this project's commonest defect and the reason this
+        // list exists.
+        "FeaturePanel.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

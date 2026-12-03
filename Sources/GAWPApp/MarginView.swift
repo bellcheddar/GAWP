@@ -143,6 +143,20 @@ struct MarginView: View {
     /// requirement is dropped and the absence is flagged.
     var offline: Bool = false
 
+    // **WHAT THE SIX-FEATURE PANEL DRAWS.** Marc, 2026-12-02. Each of
+    // these is data built and gated in `GAWPData` — the panel renders it
+    // and computes nothing, which is why none of the numbers below needed
+    // a new test to be trusted.
+
+    /// The deposited header, for the header tab. Nil for a file opened
+    /// from disk without one, and the tab says so rather than going blank.
+    var header: PDBHeader? = nil
+
+    /// The ligand contact table, for the contacts tab. **The rows were
+    /// already arriving** inside `interactions` and were dropped at the
+    /// point of drawing; `ContactTable` turns them into lines.
+    var contacts: [ContactTable.Row] = []
+
     /// Which annotation sources are expanded. The structure's own on load;
     /// see `annotationsPanel`. A `@State` for the same reason `modelOpen`
     /// is one: folding changes what the reader can see and nothing about
@@ -155,6 +169,35 @@ struct MarginView: View {
     /// reader can see and nothing about the figure, so §1 has no claim on
     /// it — the same reason the filter chips write no sentence.
     @State private var modelOpen = false
+
+    // **THE SIX-FEATURE PANEL'S STATE.** Marc, 2026-12-02: a panel with
+    // *"navigation at the top to switch between them"*, replacing the
+    // script list. `featureTab` is which one is showing; `featureOpen`
+    // gives it the column, because a Ramachandran plot and a contact
+    // table do not read in the quarter the other panels take.
+    // **THE TAB A SCREENSHOT OPENS ON IS THE TAB A CLICK OPENS.**
+    //
+    // `--tab <name>` sets this initial value and nothing else: the button
+    // in `FeaturePanel` writes the same `@State`, through the same
+    // binding, into the same view. A flag that took a different path
+    // would photograph something nobody can reach — which is the shape of
+    // `--storeshot --script`, a harness combination that never called
+    // submit and so measured nothing for a week.
+    //
+    // It exists because the tabs cannot otherwise be LOOKED AT, and the
+    // defects in this panel so far have all been ones only looking found.
+    @State private var featureTab: FeatureTab =
+        FeatureTab(rawValue: CommandLine.arguments
+            .firstIndex(of: "--tab")
+            .flatMap { i -> String? in
+                i + 1 < CommandLine.arguments.count
+                    ? CommandLine.arguments[i + 1] : nil
+            } ?? "chat") ?? .chat
+    /// `--expand` opens it, which is the same `@State` the panel's own
+    /// expand button toggles. See `featureTab` above for why a screenshot
+    /// is allowed to reach it.
+    @State private var featureOpen =
+        CommandLine.arguments.contains("--expand")
 
     @ViewBuilder private var lines: some View {
         // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN.**
@@ -814,13 +857,32 @@ struct MarginView: View {
             // panel loads folded, and a quarter of the column spent on one
             // summary line would be the opposite of what folding is for;
             // the space goes to the script until it is opened.
-            column
+            // **THE SCRIPT LIST BECAME THE CHAT TAB'S CONTENT.**
+            //
+            // Marc, 2026-12-02: the new panel replaces *"the current
+            // command lists panel"*, and its chat tab *"will also function
+            // like the current command panel for driving the main
+            // structure on the canvas"*. So the transcript did not go: it
+            // moved inside, under a tab, and the five other tabs sit
+            // beside it. §1 is unchanged — every one of them writes a
+            // script line through `submit` and nothing changes the figure
+            // without one.
+            featurePanel
                 .frame(maxHeight: .infinity)
             if !snapshot {
-                annotationsPanel.frame(maxHeight: .infinity)
-                interactionsPanel.frame(maxHeight: .infinity)
+                annotationsPanel
+                    .frame(maxHeight: featureOpen ? 0 : .infinity)
+                    .opacity(featureOpen ? 0 : 1)
+                    .clipped()
+                interactionsPanel
+                    .frame(maxHeight: featureOpen ? 0 : .infinity)
+                    .opacity(featureOpen ? 0 : 1)
+                    .clipped()
                 modelPanel
-                    .frame(maxHeight: modelOpen ? .infinity : nil)
+                    .frame(maxHeight: featureOpen ? 0
+                                    : (modelOpen ? .infinity : nil))
+                    .opacity(featureOpen ? 0 : 1)
+                    .clipped()
             }
         }
         // **ONE LEFT EDGE FOR EVERYTHING IN THE MARGIN.**
@@ -893,6 +955,203 @@ struct MarginView: View {
         .padding(.top, Chrome.tight)
         .padding(.trailing, Chrome.tight)
         .padding(.bottom, Chrome.tight)
+    }
+
+    /// **THE SIX-FEATURE PANEL.** The shell owns the choosing; each tab's
+    /// content is a view over data built and gated elsewhere. Nothing is
+    /// computed here, which is why none of it needed a new number to be
+    /// trustworthy.
+    @ViewBuilder private var featurePanel: some View {
+        FeaturePanel(theme: theme, tab: $featureTab,
+                     expanded: $featureOpen) { tab in
+            AnyView(featureContent(tab))
+        }
+    }
+
+    @ViewBuilder
+    private func featureContent(_ tab: FeatureTab) -> some View {
+        switch tab {
+        case .chat:
+            // The transcript, which is what this panel replaced and now
+            // carries. It keeps its own scrolling and its own
+            // scroll-to-newest.
+            column
+        case .header:
+            if let header { headerTab(header) } else {
+                FeatureEmpty(theme: theme, tab: tab)
+            }
+        case .plip:
+            if contacts.isEmpty {
+                FeatureEmpty(theme: theme, tab: tab)
+            } else {
+                contactsTab
+            }
+        default:
+            // **EVERY TAB SAYS WHAT IT NEEDS UNTIL IT HAS IT.** R2 as a
+            // view: a blank pane cannot be told from a structure with
+            // nothing in it. These are wired one at a time, and until a
+            // tab is, it states its own requirement rather than drawing
+            // an empty box that looks finished.
+            FeatureEmpty(theme: theme, tab: tab)
+        }
+    }
+
+    /// **THE HEADER, FORMATTED.** Marc: *"PDB header text formatted
+    /// nicely"*. Label and value, one pair a line, with the long ones —
+    /// the title, the citation — allowed to wrap rather than truncate,
+    /// because a title cut at the column's edge is the one line a reader
+    /// most wants whole.
+    @ViewBuilder
+    private func headerTab(_ h: PDBHeader) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                if let t = h.title { headerBlock("title", t) }
+                headerPair("entry", h.entryID)
+                headerPair("method", h.method)
+                headerPair("resolution",
+                           h.resolution.map { String(format: "%.2f A", $0) })
+                // **R-WORK ALONE IS REPORTED, and the absence named.** A
+                // pre-1995 entry has no R-free, and a panel that went
+                // silent on both would hide a fact a crystallographer
+                // wants: the model was never tested against held-out
+                // reflections.
+                headerPair("R-work",
+                           h.rWork.map { String(format: "%.3f", $0) })
+                headerPair("R-free", h.rFree.map { String(format: "%.3f", $0) }
+                           ?? (h.rWork == nil ? nil : "not reported"))
+                headerPair("deposited", h.depositionDate)
+                headerPair("revised", h.revisionDate)
+                headerPair("classification", h.classification)
+                if let k = h.keywords { headerBlock("keywords", k) }
+                if !h.depositors.isEmpty {
+                    headerBlock("authors",
+                                h.depositors.joined(separator: ", "))
+                }
+                if let c = h.citation {
+                    headerBlock("citation", citationLine(c))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func citationLine(_ c: PDBHeader.Citation) -> String {
+        var parts: [String] = []
+        if let t = c.title { parts.append(t) }
+        if let j = c.journal { parts.append(j) }
+        if let y = c.year { parts.append("(\(y))") }
+        if let d = c.doi { parts.append("doi:" + d) }
+        return parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private func headerPair(_ label: String, _ value: String?) -> some View {
+        if let value, !value.isEmpty {
+            HStack(alignment: .top, spacing: 6) {
+                Text(label)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .frame(width: 74, alignment: .leading)
+                Text(value)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.text))
+                    .textSelection(.enabled)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func headerBlock(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            Text(value)
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.text))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
+        .padding(.top, 2)
+    }
+
+    /// **THE CONTACT TABLE.** Marc: *"Full PLIP table with interaction
+    /// types, atoms, distances, etc.; this should be clickable and
+    /// interactive with the structure"*. A row writes its own sentence
+    /// through `onStatement` — §1 allows no state change without a script
+    /// line, and a table row is not an exception to that.
+    @ViewBuilder private var contactsTab: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(groupedContacts, id: \.0) { kind, rows in
+                    Text("\(kind)  \(rows.count)")
+                        .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                      weight: .semibold))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        .padding(.top, 4)
+                    ForEach(rows) { row in
+                        Button {
+                            guard !row.statement.isEmpty else { return }
+                            onStatement(row.statement)
+                        } label: {
+                            contactRow(row)
+                        }
+                        .buttonStyle(.plain)
+                        .help(row.statement)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// Kinds in the order they were found, which is the order the
+    /// interactions panel counts them in.
+    private var groupedContacts: [(String, [ContactTable.Row])] {
+        var order: [String] = []
+        var byKind: [String: [ContactTable.Row]] = [:]
+        for row in contacts {
+            if byKind[row.kind] == nil { order.append(row.kind) }
+            byKind[row.kind, default: []].append(row)
+        }
+        return order.map { ($0, byKind[$0] ?? []) }
+    }
+
+    @ViewBuilder
+    private func contactRow(_ row: ContactTable.Row) -> some View {
+        HStack(alignment: .top, spacing: 4) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(row.subject)
+                    .foregroundStyle(swiftUIColour(theme.text))
+                // **THE DETAIL GOES ON THE RESIDUE'S LINE, not its own.**
+                // "heavy-atom fallback" is true of most rows here — it
+                // says the file had no hydrogen and the test used the
+                // donor-acceptor distance — and on its own line it
+                // tripled the height of a fifty-three row table for a
+                // qualifier, leaving four rows visible where there had
+                // been twelve. It stays, because which test was run is
+                // exactly the kind of thing a figure should not hide.
+                HStack(spacing: 4) {
+                    Text(row.environment)
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    if let d = row.detail {
+                        Text(d)
+                            .font(.system(size: CGFloat(
+                                TypeScale.size(.caption)) - 1))
+                            .foregroundStyle(
+                                swiftUIColour(theme.secondaryText).opacity(0.7))
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            Text(String(format: "%.2f A", row.distance))
+                .monospacedDigit()
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+        }
+        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+        .padding(.vertical, 1)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder private var column: some View {

@@ -85,8 +85,17 @@ log="${TMPDIR:-/tmp}/gawp-shots-$NAME.log"
 # crash or a locked screen and is neither. Every interaction stage in
 # `ci.sh` already passes it; this one did not, and so the last real
 # screenshot of the application was taken on 2026-11-21.
+# **EXTRA ARGUMENTS, so a screenshot can open a tab.** `GAWP_SHOTS_ARGS`
+# is appended verbatim. It exists because the six-feature panel's other
+# five tabs cannot otherwise be LOOKED AT, and every defect found in that
+# panel so far has been one only looking found. The flag sets the same
+# `@State` the tab button writes, through the same binding, so what it
+# photographs is what a click reaches -- unlike `--storeshot --script`,
+# which took a path that never called submit and measured nothing.
+# shellcheck disable=SC2086
 "$APP/Contents/MacOS/GAWP" -ApplePersistenceIgnoreState YES \
-    --window "$SIZE" --open "$DATA/shots-current.gawp" > "$log" 2>&1 &
+    --window "$SIZE" --open "$DATA/shots-current.gawp" \
+    ${GAWP_SHOTS_ARGS-} > "$log" 2>&1 &
 app=$!
 # Keeps whatever the recovery trap above installed, and adds the app to it.
 trap 'kill -9 $app 2>/dev/null || true

@@ -5068,7 +5068,14 @@ struct ShellView: View {
             interactions: marginInteractions,
             modelRows: structure.map { ModelDetails.all(of: $0) } ?? [],
             modelSummary: structure.map { ModelDetails.summary(of: $0) } ?? "",
-            offline: !FileRequests.shared.networkReachable)
+            offline: !FileRequests.shared.networkReachable,
+            // **THE SIX-FEATURE PANEL'S DATA.** Marc, 2026-12-02. The
+            // header comes with the structure — `MMCIFReader` has set it
+            // since Phase 1 — and the contact rows come from the same
+            // `marginInteractions` the panel above already draws the
+            // counts of, so neither costs a second computation.
+            header: structure?.header,
+            contacts: marginContacts)
     }
 
     /// **THE ANNOTATION CHIPS.** The structure's own sources are computed
@@ -5237,6 +5244,18 @@ struct ShellView: View {
     /// The answer depends on the atoms and nothing else, so it is kept
     /// against `structureRevision`, which is bumped by a load and by a
     /// mutation and by nothing a drag does.
+    /// **THE ROWS THAT WERE ALREADY HERE.**
+    ///
+    /// `Interactions.Kind` has carried `contacts` since the interactions
+    /// panel was built, and that panel draws `kind.count` alone — so every
+    /// hydrogen bond's atoms and distance were computed, handed to the
+    /// view, and dropped at the point of drawing. This is the same cached
+    /// profile, formatted; it costs nothing beyond the formatting.
+    private var marginContacts: [ContactTable.Row] {
+        guard let s = structure else { return [] }
+        return ContactTable.rows(of: marginInteractions, in: s)
+    }
+
     private var marginInteractions: [Interactions.Kind] {
         if interactionCache.revision == structureRevision {
             return interactionCache.kinds

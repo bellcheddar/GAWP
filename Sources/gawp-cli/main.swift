@@ -275,6 +275,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       component <file.cif>     a dictionary entry: MW, TPSA, cLogP, atoms, bonds
       matrix <file>            a PAE matrix (.json) or RSRZ per residue (.xml)
       ask <file> [question]    facts about a structure, each with its source
+      contacts <file>          the ligand contact table: kinds, atoms, distances
                                --depict <out.json> writes its 2-D layout
 
       -- figures (Phase 4) --
@@ -1659,6 +1660,46 @@ do {
                 atoms: n, width: 1920, height: 1080, frames: 30,
                 label: "capsid shell ", shell: true)
             print("  " + shell.line)
+        }
+
+    case "contacts":
+        // **THE SIXTH MARGIN TAB, HEADLESS.** Marc: *"Full PLIP table with
+        // interaction types, atoms, distances, etc."*. The counts have
+        // been in the margin panel since it was built and the rows behind
+        // them were computed, passed in and dropped at the point of
+        // drawing. This prints them.
+        guard let path = rest.first else { usage() }
+        let url = URL(fileURLWithPath: path)
+        let s = ["bcif", "bin"].contains(url.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: url)
+            : try StructureFile.read(contentsOf: url)
+        var ligand = Selection(universe: s.atomCount)
+        var environment = Selection(universe: s.atomCount)
+        for i in 0..<s.atomCount {
+            let r = s.residue(ofAtom: i)
+            let polymer = s.entities[r.entityID]?.type == .polymer
+            let water = ["HOH", "DOD", "WAT"].contains(r.compID.uppercased())
+            if polymer || water { environment.insert(i) } else { ligand.insert(i) }
+        }
+        guard ligand.count > 0 else {
+            print("no ligand, so there are no ligand contacts to table")
+            break
+        }
+        let kinds = Interactions.profile(s, subject: ligand,
+                                         environment: environment)
+        let rows = ContactTable.rows(of: kinds, in: s)
+        print("\(rows.count) contacts in \(kinds.count) kinds")
+        var lastKind = ""
+        for row in rows {
+            if row.kind != lastKind {
+                print("\n\(row.kind):")
+                lastKind = row.kind
+            }
+            let detail = row.detail.map { "  [\($0)]" } ?? ""
+            print(String(format: "  %-26s %-26s %5.2f A",
+                         (row.subject as NSString).utf8String!,
+                         (row.environment as NSString).utf8String!,
+                         row.distance) + detail)
         }
 
     case "ask":
