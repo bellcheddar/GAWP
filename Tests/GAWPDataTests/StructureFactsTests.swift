@@ -364,6 +364,38 @@ struct StructureFactsTests {
                 "a Pfam accession is labelled as a UniProt one")
     }
 
+    /// **"IS THE DFG IN OR OUT" IS THE FIRST THING A KINASE PERSON
+    /// ASKS**, and the answer was being fetched and thrown away.
+    ///
+    /// `klifsChips` parses a `KlifsStructure`, makes chips from it and
+    /// discards the record — the third source in one function doing
+    /// exactly that, after the UniProt entry and the Pfam domains. 1ATP
+    /// is PKA with ATP and the inhibitor peptide bound, the textbook
+    /// active conformation.
+    @Test("a kinase answers which kinase it is and where its DFG sits")
+    func klifsFacts() throws {
+        let s = try Self.structure("1atp.cif")
+        let entry = KlifsStructure(structureID: 5902, kinase: "PKACa",
+                                   chain: "E", dfg: "in",
+                                   alphaCHelix: "in", ligand: "ATP")
+        let facts = StructureFacts.build(structure: s, header: s.header,
+                                         klifs: entry)
+        let dfg = try #require(facts.answer("is the DFG in or out"))
+        #expect(dfg.fact.value == "DFG-in",
+                "the DFG reads \(dfg.fact.value)")
+        #expect(dfg.fact.source == StructureFacts.Source.klifs(5902))
+        #expect(dfg.fact.source.label == "KLIFS structure 5902",
+                "cited as '\(dfg.fact.source.label)'")
+        let kinase = try #require(facts.answer("which kinase is this"))
+        #expect(kinase.fact.value == "PKACa",
+                "the kinase reads \(kinase.fact.value)")
+        // A structure with no KLIFS record answers neither, rather than
+        // guessing from the fold.
+        let without = StructureFacts.build(structure: s, header: s.header)
+        #expect(without.answer("is the DFG in or out") == nil,
+                "a DFG state was invented with no KLIFS record")
+    }
+
     /// **STILL ARRIVING IS NOT MISSING.**
     ///
     /// Asked three seconds after a load, the panel answered "not loaded

@@ -2758,6 +2758,8 @@ struct ShellView: View {
             // Anything else — a block, a timeout, a parse failure — is a
             // reason we do not know, and saying "not a kinase" about a
             // structure nobody asked about is a finding GAWP has not made.
+            // Kept, not just mined for chips: see `klifsEntry`.
+            defer { klifsEntry = try? Klifs.parseStructures(list).first }
             guard let entry = try Klifs.parseStructures(list).first else {
                 return [MarginPanels.Chip(id: "KLIFS", label: "KLIFS",
                                           state: .absent("(not a kinase)"))]
@@ -4668,6 +4670,7 @@ struct ShellView: View {
         uniprotResult = nil
         uniprotEntry = nil
         pfamDomains = []
+        klifsEntry = nil
         // The ligand card resets with everything else: a second load must
         // never show the previous structure's ligand while the new one
         // is still being ranked.
@@ -5221,6 +5224,10 @@ struct ShellView: View {
     /// Pfam as one of the chat tab's sources; the app has fetched it
     /// since Phase 2, made chips from the domains and dropped them.
     @State private var pfamDomains: [PfamDomain] = []
+    /// **THE KLIFS RECORD, the third going the same way.** Which kinase,
+    /// and whether the DFG motif is in or out: the sentence a kinase
+    /// person reads before anything else, parsed and thrown away.
+    @State private var klifsEntry: KlifsStructure?
 
     private var marginAnnotationChips: [MarginPanels.Chip] {
         guard let s = structure else { return [] }
@@ -6349,7 +6356,7 @@ struct ShellView: View {
             }
             let facts = StructureFacts.build(
                 structure: s, header: s.header, uniprot: uniprotEntry,
-                pfam: pfamDomains, pending: pending)
+                pfam: pfamDomains, klifs: klifsEntry, pending: pending)
             if let answer = facts.answer(question) {
                 chatLog.append(ChatExchange(
                     id: chatCounter, asked: question,

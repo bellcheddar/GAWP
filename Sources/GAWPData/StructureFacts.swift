@@ -35,6 +35,11 @@ public struct StructureFacts: Sendable, Equatable {
         case header
         /// UniProt, under this accession.
         case uniprot(String)
+        /// **KLIFS, which knows about kinases and nothing else.**
+        /// Keyed by its own structure id, so the citation leads back to
+        /// the record the answer came from.
+        case klifs(Int)
+
         /// **PFAM, UNDER ITS OWN FAMILY ACCESSION.**
         ///
         /// `PfamDomain.accession` is the FAMILY — `PF00001` is the
@@ -54,6 +59,7 @@ public struct StructureFacts: Sendable, Equatable {
             case .header: "the deposited header"
             case .uniprot(let a): "UniProt \(a)"
             case .pfam(let a): a.isEmpty ? "Pfam" : "Pfam \(a)"
+            case .klifs(let id): "KLIFS structure \(id)"
             case .dictionary(let c): "the chemical component dictionary, \(c)"
             }
         }
@@ -116,6 +122,8 @@ public struct StructureFacts: Sendable, Equatable {
                              header: PDBHeader? = nil,
                              uniprot: UniProtEntry? = nil,
                              pfam: [PfamDomain] = [],
+                             /// The KLIFS record, for a kinase.
+                             klifs: KlifsStructure? = nil,
                              /// Sources whose fetch is in flight. Named
                              /// so a refusal can say "still arriving"
                              /// rather than "not loaded".
@@ -681,6 +689,34 @@ public struct StructureFacts: Sendable, Equatable {
                 source: .pfam(accession),
                 terms: ["domain", "domains", "pfam", "family", "fold",
                         "architecture"]))
+        }
+
+        // ---- from KLIFS ------------------------------------------------
+
+        // **THE THIRD THING FETCHED AND DROPPED.** `klifsChips` parses a
+        // `KlifsStructure`, makes chips from it and discards the record —
+        // exactly what the UniProt entry and the Pfam domains were doing,
+        // three sources deep in one function. What it carries is the
+        // sentence a kinase person reads before anything else: which
+        // kinase, and whether the DFG motif is in or out.
+        if let klifs {
+            facts.append(Fact(
+                key: "kinase", value: klifs.kinase,
+                source: .klifs(klifs.structureID),
+                terms: ["kinase", "which kinase", "what kinase"]))
+            if let dfg = klifs.dfg, !dfg.isEmpty {
+                facts.append(Fact(
+                    key: "dfg", value: "DFG-\(dfg)",
+                    source: .klifs(klifs.structureID),
+                    terms: ["dfg", "dfg motif", "activation loop",
+                            "conformation", "active", "inactive"]))
+            }
+            if let helix = klifs.alphaCHelix, !helix.isEmpty {
+                facts.append(Fact(
+                    key: "alphaC", value: "\u{03B1}C-\(helix)",
+                    source: .klifs(klifs.structureID),
+                    terms: ["alphac", "helix c", "ac helix", "c-helix"]))
+            }
         }
 
         // ---- the sequence ---------------------------------------------
