@@ -74,11 +74,24 @@ struct LigandChoiceTests {
     func nothingIsHidden() throws {
         let s = try Self.structure("1atp.cif")
         let ranked = LigandChoice.rank(in: s)
-        // 1ATP has ATP and two manganese ions.
-        #expect(ranked.count == 3,
-                "1ATP offers \(ranked.map(\.code)), not three components")
-        #expect(ranked.contains { $0.code == "MN" },
-                "the manganese ions were hidden rather than ranked below")
+        // **ONE ENTRY PER COMPONENT, not per copy.** 1ATP has ATP and
+        // TWO manganese ions, and the card offers two things to look at
+        // rather than three. See `copies`: 6VXX carries sixty-three NAG,
+        // one sugar repeated at every glycosylation site, and stepping
+        // through all of them to discover they are the same sugar is not
+        // switching between anything.
+        #expect(ranked.count == 2,
+                "1ATP offers \(ranked.map(\.code)), not two components")
+        let mn = try #require(ranked.first { $0.code == "MN" },
+                              "the manganese was hidden rather than ranked below")
+        #expect(mn.copies == 2, "the manganese reports \(mn.copies) copies")
+        #expect(mn.reason.contains("2 copies bound"),
+                "the card does not say how many: \(mn.reason)")
+        // ATP is a single copy, so it says nothing about copies at all.
+        let atp = try #require(ranked.first { $0.code == "ATP" })
+        #expect(atp.copies == 1)
+        #expect(!atp.reason.contains("copies"),
+                "a lone ligand mentions copies: \(atp.reason)")
         // And no water or polymer residue reached the list.
         for c in ranked {
             #expect(!["HOH", "DOD", "WAT"].contains(c.code),
@@ -119,6 +132,29 @@ struct LigandChoiceTests {
         let best = try #require(ranked.first)
         #expect(best.statement.contains("\(best.number)"),
                 "the statement does not name the residue: \(best.statement)")
+    }
+
+    /// **SIXTY-THREE COPIES OF ONE SUGAR IS ONE LIGAND.**
+    ///
+    /// 6VXX is the SARS-CoV-2 spike trimer, and its card read "1 of 63":
+    /// NAG, repeated at every glycosylation site. Marc asked for
+    /// navigation *"to switch if there are multiple"*, and he meant
+    /// multiple LIGANDS. The best-placed copy represents the rest,
+    /// because its contacts are what earned the position.
+    @Test("navigation steps between distinct components, not copies")
+    func copiesAreGrouped() throws {
+        let ranked = LigandChoice.rank(in: try Self.structure("6vxx.cif"))
+        #expect(ranked.count == 1,
+                "the spike trimer offers \(ranked.count) things to look at")
+        let nag = try #require(ranked.first)
+        #expect(nag.code == "NAG", "it opens on \(nag.code)")
+        #expect(nag.copies == 63, "it reports \(nag.copies) copies")
+        #expect(nag.reason.contains("63 copies bound"),
+                "the card does not say how many: \(nag.reason)")
+        // The one shown is a real copy with a real position, so a click
+        // still reaches the figure.
+        #expect(!nag.atoms.isEmpty)
+        #expect(nag.phrase.hasPrefix("residue "))
     }
 
     /// **THE RANKING IS COMPUTED ON THE MAIN ACTOR, so it has to be

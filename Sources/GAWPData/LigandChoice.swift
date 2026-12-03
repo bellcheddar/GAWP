@@ -94,13 +94,26 @@ public enum LigandChoice {
         /// Why it sits where it does, in words, for the panel and for a
         /// failing test to print.
         public let reason: String
+        /// **HOW MANY COPIES OF THIS COMPONENT ARE BOUND.**
+        ///
+        /// 6VXX — the spike trimer — carries sixty-three NAG, one
+        /// molecule repeated at every glycosylation site, and the card
+        /// read "1 of 63". Marc asked for navigation *"to switch if there
+        /// are multiple"*, and he meant multiple LIGANDS: stepping
+        /// through sixty-three copies of one sugar to discover they are
+        /// all the same sugar is not switching between anything.
+        ///
+        /// The ranking still sees every copy — the best-placed one is the
+        /// one shown, and its own contacts are what ranked it — but the
+        /// navigation steps between distinct components.
+        public let copies: Int
         /// The score the order came from. Higher is more likely the
         /// subject of the structure.
         public let score: Double
 
         public init(code: String, name: String?, chain: String, number: Int,
                     atoms: [Int], heavyAtoms: Int, contacts: Int,
-                    reason: String, score: Double) {
+                    reason: String, score: Double, copies: Int = 1) {
             self.code = code
             self.name = name
             self.chain = chain
@@ -110,6 +123,7 @@ public enum LigandChoice {
             self.contacts = contacts
             self.reason = reason
             self.score = score
+            self.copies = copies
         }
 
         /// `ATP 355 E`, the way every other surface names a residue.
@@ -250,10 +264,31 @@ public enum LigandChoice {
         // **A STABLE ORDER.** Score first, then the code and the number,
         // so two equal candidates do not swap places between runs — the
         // defect that drew dasatinib three different ways.
-        return out.sorted { a, b in
+        let ranked = out.sorted { a, b in
             if a.score != b.score { return a.score > b.score }
             if a.code != b.code { return a.code < b.code }
             return a.number < b.number
+        }
+        // **ONE ENTRY PER COMPONENT, carrying how many there are.**
+        //
+        // The best-placed copy represents the rest, because it is the one
+        // whose contacts earned the position. A reader who wants a
+        // particular copy clicks it on the figure; a reader looking at
+        // the card wants to know what is bound, not how many times.
+        var seen = Set<String>()
+        return ranked.compactMap { candidate -> Candidate? in
+            guard seen.insert(candidate.code).inserted else { return nil }
+            let copies = ranked.filter { $0.code == candidate.code }.count
+            guard copies > 1 else { return candidate }
+            return Candidate(
+                code: candidate.code, name: candidate.name,
+                chain: candidate.chain, number: candidate.number,
+                atoms: candidate.atoms, heavyAtoms: candidate.heavyAtoms,
+                contacts: candidate.contacts,
+                reason: "\(copies) copies bound, "
+                      + "best placed at \(candidate.label), "
+                      + candidate.reason,
+                score: candidate.score, copies: copies)
         }
     }
 
