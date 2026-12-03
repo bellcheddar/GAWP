@@ -1,0 +1,585 @@
+import Foundation
+import simd
+
+/// **A LIGAND DRAWN FLAT, from its connection table.**
+///
+/// Marc, 2026-12-02, with a card from his BoltzMaker: a skeletal depiction
+/// with `MW · cLogP · TPSA` under it. And, mid-turn: *"not on white,
+/// transparent background to match glass"* — which is also why this draws
+/// the molecule rather than fetching a picture of it. RCSB publishes ready
+/// made ligand SVGs and they are black strokes on a white rectangle, so
+/// they cannot sit on the margin's glass; and a fetched image has no atoms
+/// to click, which the PLIP table needs.
+///
+/// **THE DICTIONARY'S COORDINATES ARE NO USE HERE.**
+/// `pdbx_model_Cartn_*_ideal` is a 3-D conformer: projected to a plane it
+/// folds rings onto themselves and lands atoms on top of each other. A 2-D
+/// depiction is a drawing, not a projection, and it is built the way a
+/// chemist draws one — rings first, as regular polygons, then everything
+/// else hung off them.
+///
+/// Shaped like `RamachandranPlot`: a `Placed` in unit coordinates, a
+/// `place`, and a `hit` for clicks, so the panel can make an atom
+/// interactive the same way it makes a φ/ψ point interactive.
+public enum LigandDepiction {
+
+    /// One atom, in unit coordinates with y DOWN, ready to draw.
+    public struct Placed: Sendable, Equatable {
+        public let atom: Int
+        public let x: Double
+        public let y: Double
+        public let element: String
+        public let elementZ: UInt8
+        public let charge: Int
+        public let hydrogens: Int
+        /// **WHAT IS WRITTEN AT THE VERTEX, or nil for a bare carbon.**
+        ///
+        /// Skeletal convention: carbons are the corners and are not
+        /// labelled, every heteroatom is, and the hydrogens ride on the
+        /// label — `NH`, `OH`, `NH2`. A depiction that labelled every
+        /// carbon would be a different drawing from the one Marc sent.
+        public let label: String?
+
+        public init(atom: Int, x: Double, y: Double, element: String,
+                    elementZ: UInt8, charge: Int, hydrogens: Int,
+                    label: String?) {
+            self.atom = atom
+            self.x = x
+            self.y = y
+            self.element = element
+            self.elementZ = elementZ
+            self.charge = charge
+            self.hydrogens = hydrogens
+            self.label = label
+        }
+    }
+
+    /// One bond, by index into `Layout.atoms`.
+    public struct Line: Sendable, Equatable {
+        public let a: Int
+        public let b: Int
+        public let order: ChemComponent.BondOrder
+        public let isAromatic: Bool
+
+        public init(a: Int, b: Int, order: ChemComponent.BondOrder,
+                    isAromatic: Bool) {
+            self.a = a
+            self.b = b
+            self.order = order
+            self.isAromatic = isAromatic
+        }
+    }
+
+    public struct Layout: Sendable, Equatable {
+        public let atoms: [Placed]
+        public let bonds: [Line]
+        /// **WHY THERE IS NO DRAWING**, when there is none. R2: a blank
+        /// card and a card for a molecule with nothing in it look the
+        /// same, and the reader cannot tell which they are looking at.
+        public let refusal: String?
+
+        public var isEmpty: Bool { atoms.isEmpty }
+    }
+
+    /// **THE SAME MOLECULE IS DRAWN THE SAME WAY EVERY TIME.**
+    ///
+    /// Everything below walks atoms in index order and never in the order
+    /// a Dictionary happens to yield them. Swift randomises that order per
+    /// process, so the first version drew dasatinib differently on every
+    /// run — three runs, three different pictures, which is worse than a
+    /// bad layout because nothing about it is reproducible and a figure
+    /// cannot be compared with the one beside it.
+    ///
+    /// Found by running the same component three times and diffing, after
+    /// a change that touched nothing to do with the molecule appeared to
+    /// alter it.
+
+    /// **HOW CLOSE TWO ATOMS MAY BE, as a fraction of a bond.** Below this
+    /// the relaxation pushes them apart; a drawing with two atoms on top of
+    /// each other is unreadable whatever else is right about it.
+    public static let minimumSeparation = 0.72
+    /// Passes of relaxation. Enough to open up a fused system without
+    /// turning the rings into eggs.
+    public static let relaxationPasses = 220
+
+    // MARK: - placing
+
+    public static func place(_ c: ChemComponent) -> Layout {
+        let heavy = c.heavyAtoms
+        guard !heavy.isEmpty else {
+            return Layout(atoms: [], bonds: [],
+                          refusal: "this component has no heavy atoms")
+        }
+        guard heavy.count > 1 || !c.bonds.isEmpty else {
+            // A lone ion: one atom, no bonds. Drawn, not refused.
+            return finish(c, heavy: heavy,
+                          points: [heavy[0]: SIMD2<Double>(0, 0)])
+        }
+        let neighbours = adjacency(c, heavy: Set(heavy))
+        guard heavy.allSatisfy({ !neighbours[$0, default: []].isEmpty })
+                || heavy.count == 1 else {
+            // A salt written as one entry: two disconnected fragments. The
+            // layout below walks one component, so the other would land on
+            // top of it at the origin.
+            if components(heavy: heavy, neighbours: neighbours).count > 1 {
+                return Layout(atoms: [], bonds: [], refusal:
+                    "this entry is more than one molecule, which this draws one of")
+            }
+            return Layout(atoms: [], bonds: [], refusal:
+                "this entry has an atom bonded to nothing")
+        }
+        if components(heavy: heavy, neighbours: neighbours).count > 1 {
+            return Layout(atoms: [], bonds: [], refusal:
+                "this entry is more than one molecule, which this draws one of")
+        }
+
+        var points: [Int: SIMD2<Double>] = [:]
+        let rings = MolecularRings.smallest(in: c)
+        layOut(heavy: heavy, neighbours: neighbours, rings: rings,
+               into: &points)
+        guard points.count == heavy.count else {
+            return Layout(atoms: [], bonds: [], refusal:
+                "\(heavy.count - points.count) atom(s) could not be placed")
+        }
+        relax(heavy: heavy, neighbours: neighbours, rings: rings,
+              points: &points)
+        return finish(c, heavy: heavy, points: points)
+    }
+
+    /// **RINGS FIRST, AND THEN OUTWARD FROM THEM, ALTERNATELY.**
+    ///
+    /// A ring drawn any other way than as a regular polygon reads as a
+    /// mistake, so the rings fix the drawing and everything else hangs off
+    /// what they fix. But only the FIRST ring system can be placed from
+    /// nothing: the rest have to wait until a chain reaches them, or they
+    /// all land on the origin on top of one another.
+    ///
+    /// That is exactly what the first version did. Dasatinib has four ring
+    /// systems sharing no bonds; each was placed at the origin in turn and
+    /// the drawing came out as four rings in the same place with the
+    /// substituents fanning off the pile. Looking at it is the only thing
+    /// that showed it — every atom was present, every bond was right, and
+    /// no assertion about counts or connectivity would have failed.
+    ///
+    /// So placing and growing alternate: place what can be placed, walk
+    /// outward from it, and when the walk arrives at an atom belonging to
+    /// a system that is still unplaced, anchor that whole system on the
+    /// atom the walk came from.
+    static func layOut(heavy: [Int], neighbours: [Int: [Int]],
+                       rings: [[Int]],
+                       into points: inout [Int: SIMD2<Double>]) {
+        let systems = MolecularRings.systems(rings)
+        /// Which system each ring atom belongs to.
+        var systemOf: [Int: Int] = [:]
+        for (i, system) in systems.enumerated() {
+            for atom in MolecularRings.atoms(of: system, in: rings).sorted() {
+                systemOf[atom] = i
+            }
+        }
+        var placedSystems = Set<Int>()
+
+        /// Lays out one system, given that `anchor` is already placed (or
+        /// nil for the first, which goes at the origin).
+        func place(system i: Int, anchoredAt anchor: Int?,
+                   from: SIMD2<Double>?) {
+            guard placedSystems.insert(i).inserted else { return }
+            let ordered = systems[i].sorted { rings[$0].count > rings[$1].count }
+            // The ring to start from: the one holding the anchor, so the
+            // anchor keeps the position the walk gave it.
+            let firstIndex = anchor.flatMap { a in
+                ordered.first { rings[$0].contains(a) }
+            } ?? ordered.first
+            guard let firstIndex else { return }
+            let first = rings[firstIndex]
+            if let anchor, let from, let p = points[anchor] {
+                anchorRing(first, at: anchor, position: p, awayFrom: from,
+                           into: &points)
+            } else if !first.contains(where: { points[$0] != nil }) {
+                placeRegular(first, centre: SIMD2(0, 0), startAngle: .pi / 2,
+                             into: &points)
+            }
+            // The rest of the system, each on a bond it shares with a ring
+            // already placed. Repeated because the sharing order is not the
+            // size order.
+            var pending = ordered.filter { $0 != firstIndex }
+            var progress = true
+            while progress, !pending.isEmpty {
+                progress = false
+                for (k, index) in pending.enumerated() {
+                    guard let shared = sharedEdge(rings[index], placed: points)
+                    else { continue }
+                    fuse(rings[index], on: shared, into: &points)
+                    pending.remove(at: k)
+                    progress = true
+                    break
+                }
+            }
+        }
+
+        // The first anchor: the largest ring system, or an atom when there
+        // are no rings at all.
+        if !systems.isEmpty {
+            place(system: 0, anchoredAt: nil, from: nil)
+        } else if let seed = heavy.first {
+            points[seed] = SIMD2(0, 0)
+        }
+
+        // Then outward, placing a system the moment the walk reaches it.
+        var queue = points.keys.sorted()
+        var guarded = 0
+        while !queue.isEmpty, guarded < heavy.count * 12 {
+            guarded += 1
+            let atom = queue.removeFirst()
+            guard let from = points[atom] else { continue }
+            for next in neighbours[atom, default: []] where points[next] == nil {
+                if let system = systemOf[next], !placedSystems.contains(system) {
+                    // Give the ring atom a position first, so the ring can
+                    // be anchored on it, then lay the whole system out.
+                    points[next] = freeDirection(from: from, around: atom,
+                                                 neighbours: neighbours,
+                                                 points: points)
+                    place(system: system, anchoredAt: next, from: from)
+                    // Sorted: `atoms(of:in:)` is a Set and has no order.
+                    queue.append(contentsOf: MolecularRings
+                        .atoms(of: systems[system], in: rings).sorted())
+                } else {
+                    points[next] = freeDirection(from: from, around: atom,
+                                                 neighbours: neighbours,
+                                                 points: points)
+                    queue.append(next)
+                }
+            }
+        }
+        // Anything still unplaced: a system reached only through an atom
+        // the walk never got to. Seeded so the drawing is complete rather
+        // than missing a fragment.
+        for atom in heavy where points[atom] == nil {
+            guard let anchor = neighbours[atom, default: []]
+                .first(where: { points[$0] != nil }), let from = points[anchor]
+            else { continue }
+            points[atom] = freeDirection(from: from, around: anchor,
+                                         neighbours: neighbours, points: points)
+            if let system = systemOf[atom], !placedSystems.contains(system) {
+                place(system: system, anchoredAt: atom, from: from)
+            }
+        }
+    }
+
+    /// **A RING HUNG OFF A BOND**, with one atom already fixed.
+    ///
+    /// The centre goes a circumradius from the anchor, along the direction
+    /// the bond arrived in, so the ring opens away from what it is attached
+    /// to instead of folding back over it.
+    static func anchorRing(_ ring: [Int], at anchor: Int,
+                           position: SIMD2<Double>, awayFrom: SIMD2<Double>,
+                           into points: inout [Int: SIMD2<Double>]) {
+        let n = ring.count
+        let radius = 0.5 / sin(.pi / Double(n))
+        let incoming = position - awayFrom
+        let base = simd_length(incoming) > 1e-6
+            ? simd_normalize(incoming) : SIMD2<Double>(0, 1)
+        guard let start = ring.firstIndex(of: anchor) else { return }
+        // **THE LEAST CROWDED SIDE, NOT SIMPLY STRAIGHT AHEAD.**
+        //
+        // Hanging the ring along the incoming bond is right when there is
+        // nothing there and wrong when there is: dasatinib's piperazine
+        // and its pyrimidine are separate systems joined by one bond, and
+        // placing both straight ahead drew them on top of each other.
+        // Looking at the picture is what showed it; every atom and bond
+        // was correct and no count could have failed.
+        //
+        // So the direction is chosen by trying a fan of them and keeping
+        // whichever leaves the new ring furthest from everything already
+        // drawn.
+        var bestCentre = position + base * radius
+        var bestClearance = -Double.infinity
+        for turn in stride(from: -1.05, through: 1.05, by: 0.15) {
+            let dir = SIMD2(base.x * cos(turn) - base.y * sin(turn),
+                            base.x * sin(turn) + base.y * cos(turn))
+            let candidate = position + dir * radius
+            let angle0 = atan2(position.y - candidate.y,
+                               position.x - candidate.x)
+            var clearance = Double.infinity
+            for k in 1..<n {
+                let a = angle0 + 2 * Double.pi / Double(n) * Double(k)
+                let point = candidate
+                    + SIMD2(radius * cos(a), radius * sin(a))
+                for atom in points.keys.sorted() where atom != anchor {
+                    clearance = min(clearance, simd_length(points[atom]! - point))
+                }
+            }
+            // A small bias towards going straight on, so a ring with room
+            // on every side still points away from its substituent.
+            let score = clearance - abs(turn) * 0.05
+            if score > bestClearance { bestClearance = score; bestCentre = candidate }
+        }
+        let centre = bestCentre
+        let angleA = atan2(position.y - centre.y, position.x - centre.x)
+        let step = 2 * Double.pi / Double(n)
+        for k in 0..<n {
+            let atom = ring[(start + k) % n]
+            if points[atom] != nil { continue }
+            let a = angleA + step * Double(k)
+            points[atom] = centre + SIMD2(radius * cos(a), radius * sin(a))
+        }
+    }
+
+    /// A ring as a regular polygon about `centre`.
+    static func placeRegular(_ ring: [Int], centre: SIMD2<Double>,
+                             startAngle: Double,
+                             into points: inout [Int: SIMD2<Double>]) {
+        let n = ring.count
+        let radius = 0.5 / sin(.pi / Double(n))
+        for (i, atom) in ring.enumerated() {
+            let a = startAngle + 2 * .pi * Double(i) / Double(n)
+            points[atom] = centre + SIMD2(radius * cos(a), radius * sin(a))
+        }
+    }
+
+    /// The mean of everything placed so far, in atom order.
+    static func centroid(of points: [Int: SIMD2<Double>]) -> SIMD2<Double> {
+        guard !points.isEmpty else { return .zero }
+        var sum = SIMD2<Double>.zero
+        for key in points.keys.sorted() { sum += points[key]! }
+        return sum / Double(points.count)
+    }
+
+    /// A bond of this ring whose two atoms are both already placed.
+    static func sharedEdge(_ ring: [Int],
+                           placed: [Int: SIMD2<Double>]) -> (Int, Int)? {
+        for i in ring.indices {
+            let a = ring[i], b = ring[(i + 1) % ring.count]
+            if placed[a] != nil && placed[b] != nil { return (a, b) }
+        }
+        return nil
+    }
+
+    /// **A FUSED RING IS A POLYGON ON THE FAR SIDE OF THE SHARED BOND.**
+    ///
+    /// The two shared atoms are already where the first ring put them, so
+    /// the new ring's centre is on the perpendicular bisector of that bond,
+    /// at the distance a regular polygon of this size requires, on whichever
+    /// side has fewer atoms already — which is what stops the second ring of
+    /// a fused pair being drawn on top of the first.
+    static func fuse(_ ring: [Int], on edge: (Int, Int),
+                     into points: inout [Int: SIMD2<Double>]) {
+        guard let pa = points[edge.0], let pb = points[edge.1] else { return }
+        let n = ring.count
+        let radius = 0.5 / sin(.pi / Double(n))
+        let mid = (pa + pb) * 0.5
+        let along = simd_normalize(pb - pa)
+        let normal = SIMD2(-along.y, along.x)
+        let half = simd_length(pb - pa) * 0.5
+        let drop = max(radius * radius - half * half, 0).squareRoot()
+        // The side with fewer placed atoms near it.
+        // **ACROSS THE SHARED BOND, NOT ON TOP OF IT.**
+        //
+        // The side was chosen by counting how many atoms were already near
+        // each candidate centre, and on caffeine that picked the near
+        // side: the pentagon's centre landed at (0.481, 0.376) and the
+        // hexagon's at (0.500, 0.409) — the same point — so the fused pair
+        // was drawn one ring over the other with its bonds crossing. Every
+        // bond length was uniform and both rings were perfectly regular,
+        // which is why nothing but the picture showed it.
+        //
+        // The rule is geometric and has no heuristic in it: the new ring's
+        // centre goes on the far side of the shared bond from everything
+        // already drawn. Their centroid decides which side that is.
+        let placedCentroid = centroid(of: points)
+        let up = mid + normal * drop, down = mid - normal * drop
+        let centre = simd_length(up - placedCentroid)
+            >= simd_length(down - placedCentroid) ? up : down
+        // Walk the ring from the shared bond so the placed atoms keep
+        // their positions and the rest fall into the arc.
+        guard let start = ring.firstIndex(of: edge.0) else { return }
+        // **WHICH WAY ROUND THE CIRCLE, FROM THE GEOMETRY.**
+        //
+        // The list order says which atom follows which; it does not say
+        // whether that is clockwise or anticlockwise about this centre,
+        // and the answer flips with which side of the shared bond the
+        // centre landed on. Taking the sign from list order drew caffeine's
+        // fused pair with its bonds crossing through the middle — a
+        // picture that is wrong in a way no count or connectivity check
+        // can see, and that looking at it shows instantly.
+        //
+        // The step is read off the two atoms that are already placed: one
+        // step must carry the first to the second.
+        let forward = ring[(start + 1) % n] == edge.1
+        let angleA = atan2(pa.y - centre.y, pa.x - centre.x)
+        let angleB = atan2(pb.y - centre.y, pb.x - centre.x)
+        var delta = angleB - angleA
+        while delta > .pi { delta -= 2 * .pi }
+        while delta < -.pi { delta += 2 * .pi }
+        let step = (delta < 0 ? -1.0 : 1.0) * 2 * Double.pi / Double(n)
+        for k in 0..<n {
+            let atom = ring[(start + (forward ? k : n - k)) % n]
+            if points[atom] != nil { continue }
+            let a = angleA + step * Double(k)
+            points[atom] = centre + SIMD2(radius * cos(a), radius * sin(a))
+        }
+    }
+
+    /// A point one bond from `from`, in the direction least crowded.
+    static func freeDirection(from: SIMD2<Double>, around atom: Int,
+                              neighbours: [Int: [Int]],
+                              points: [Int: SIMD2<Double>]) -> SIMD2<Double> {
+        var best = from + SIMD2(1, 0)
+        var bestScore = -Double.infinity
+        // Twelve directions: a 30° grid, which contains the 120° a chain
+        // wants and the 60° a ring substituent wants.
+        for k in 0..<12 {
+            let a = Double(k) * .pi / 6
+            let candidate = from + SIMD2(cos(a), sin(a))
+            var score = Double.infinity
+            // Sorted, not `points.values`: see `place`.
+            for key in points.keys.sorted() {
+                score = min(score, simd_length(points[key]! - candidate))
+            }
+            if score > bestScore { bestScore = score; best = candidate }
+        }
+        return best
+    }
+
+    /// **RELAXATION, WITH THE RINGS HELD RIGID.**
+    ///
+    /// Bonds pull towards unit length and atoms that are too close push
+    /// apart. Ring atoms are pinned: a ring that breathed under the
+    /// repulsion would stop being a regular polygon, which is the one
+    /// thing a chemist's eye checks first.
+    static func relax(heavy: [Int], neighbours: [Int: [Int]],
+                      rings: [[Int]], points: inout [Int: SIMD2<Double>]) {
+        var pinned = Set<Int>()
+        for ring in rings { pinned.formUnion(ring) }
+        for _ in 0..<relaxationPasses {
+            var force: [Int: SIMD2<Double>] = [:]
+            for a in heavy {
+                guard let pa = points[a] else { continue }
+                for b in heavy where b != a {
+                    guard let pb = points[b] else { continue }
+                    let d = pa - pb
+                    let r = simd_length(d)
+                    guard r < minimumSeparation, r > 1e-6 else { continue }
+                    let push = (minimumSeparation - r) * 0.5
+                    force[a, default: .zero] += simd_normalize(d) * push
+                }
+                for b in neighbours[a, default: []] {
+                    guard let pb = points[b] else { continue }
+                    let d = pb - pa
+                    let r = simd_length(d)
+                    guard r > 1e-6 else { continue }
+                    force[a, default: .zero] +=
+                        simd_normalize(d) * (r - 1) * 0.35
+                }
+            }
+            for atom in force.keys.sorted() where !pinned.contains(atom) {
+                points[atom, default: .zero] += force[atom]!
+            }
+        }
+    }
+
+    // MARK: - finishing
+
+    /// Normalises to the unit square with the aspect kept, and builds the
+    /// labels.
+    static func finish(_ c: ChemComponent, heavy: [Int],
+                       points: [Int: SIMD2<Double>]) -> Layout {
+        let hydrogens = c.hydrogenCounts()
+        let ordered = points.keys.sorted().map { points[$0]! }
+        let xs = ordered.map(\.x), ys = ordered.map(\.y)
+        let minX = xs.min() ?? 0, maxX = xs.max() ?? 0
+        let minY = ys.min() ?? 0, maxY = ys.max() ?? 0
+        // A margin of half a bond, so a label at the edge is not clipped.
+        let span = max(maxX - minX, maxY - minY) + 1.0
+        let scale = span > 0 ? 1 / span : 1
+        let offsetX = (1 - (maxX - minX) * scale) / 2 - minX * scale
+        let offsetY = (1 - (maxY - minY) * scale) / 2 - minY * scale
+
+        var placed: [Placed] = []
+        var index: [Int: Int] = [:]
+        for atom in heavy {
+            guard let p = points[atom] else { continue }
+            index[atom] = placed.count
+            let a = c.atoms[atom]
+            placed.append(Placed(
+                atom: atom,
+                x: p.x * scale + offsetX,
+                // **Y DOWN**, which is what every drawing surface in this
+                // app uses. Flipping it here keeps the flip out of the view.
+                y: 1 - (p.y * scale + offsetY),
+                element: a.element.capitalized,
+                elementZ: a.elementZ,
+                charge: a.charge,
+                hydrogens: hydrogens[atom],
+                label: label(for: a, hydrogens: hydrogens[atom])))
+        }
+        var lines: [Line] = []
+        for b in c.bonds {
+            guard let a = index[b.a], let z = index[b.b] else { continue }
+            lines.append(Line(a: a, b: z, order: b.order,
+                              isAromatic: b.isAromatic))
+        }
+        return Layout(atoms: placed, bonds: lines, refusal: nil)
+    }
+
+    /// **SKELETAL: a carbon is a corner, everything else is written.**
+    static func label(for atom: ChemComponent.Atom,
+                      hydrogens: Int) -> String? {
+        if atom.elementZ == 6 && atom.charge == 0 { return nil }
+        var out = atom.element.capitalized
+        if hydrogens == 1 { out += "H" }
+        if hydrogens > 1 { out += "H\(hydrogens)" }
+        if atom.charge > 0 { out += atom.charge == 1 ? "+" : "\(atom.charge)+" }
+        if atom.charge < 0 {
+            out += atom.charge == -1 ? "−" : "\(-atom.charge)−"
+        }
+        return out
+    }
+
+    // MARK: - clicking
+
+    /// The atom at a point in unit coordinates, or nil. Shaped like
+    /// `RamachandranPlot.hit`, so the panel treats an atom and a φ/ψ point
+    /// the same way.
+    public static func hit(x: Double, y: Double, in layout: Layout,
+                           within tolerance: Double = 0.04) -> Placed? {
+        var best: Placed?
+        var bestDistance = tolerance
+        for p in layout.atoms {
+            let d = ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)).squareRoot()
+            if d <= bestDistance { bestDistance = d; best = p }
+        }
+        return best
+    }
+
+    // MARK: - graph helpers
+
+    static func adjacency(_ c: ChemComponent, heavy: Set<Int>) -> [Int: [Int]] {
+        var out: [Int: [Int]] = [:]
+        for atom in heavy { out[atom] = [] }
+        for b in c.bonds where heavy.contains(b.a) && heavy.contains(b.b) {
+            out[b.a, default: []].append(b.b)
+            out[b.b, default: []].append(b.a)
+        }
+        return out
+    }
+
+    /// The connected fragments of the heavy-atom graph.
+    static func components(heavy: [Int],
+                           neighbours: [Int: [Int]]) -> [[Int]] {
+        var seen = Set<Int>()
+        var out: [[Int]] = []
+        for start in heavy where !seen.contains(start) {
+            var stack = [start], group: [Int] = []
+            seen.insert(start)
+            while let atom = stack.popLast() {
+                group.append(atom)
+                for next in neighbours[atom, default: []]
+                where seen.insert(next).inserted {
+                    stack.append(next)
+                }
+            }
+            out.append(group)
+        }
+        return out
+    }
+}

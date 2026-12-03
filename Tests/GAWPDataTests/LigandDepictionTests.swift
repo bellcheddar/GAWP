@@ -1,0 +1,233 @@
+import Testing
+import Foundation
+@testable import GAWPData
+
+/// **A LIGAND DRAWN FLAT, AND THE THINGS A COUNT CANNOT SEE.**
+///
+/// Marc, 2026-12-02, with a card from his BoltzMaker, and then: *"not on
+/// white, transparent background to match glass"*. GAWP draws the molecule
+/// rather than fetching a picture of one — RCSB's ready-made ligand SVGs
+/// are black on a white rectangle, and a fetched image has no atoms to
+/// click, which the PLIP table needs.
+///
+/// **FOUR DEFECTS IN THIS FILE WERE FOUND BY LOOKING AT THE PICTURE**, and
+/// not one of them would have failed an assertion about counts or
+/// connectivity: every atom was present, every bond correct, every ring
+/// regular and every bond the same length, in all four.
+///
+///   1. all four of dasatinib's ring systems drawn on the origin;
+///   2. a ring hung straight along its bond, over the ring it hangs from;
+///   3. a fused ring placed on the NEAR side of the shared bond, so
+///      caffeine's bicycle sat one ring on top of the other;
+///   4. the layout non-deterministic — three runs, three pictures —
+///      because it walked a Swift Dictionary, whose order is randomised
+///      per process.
+///
+/// So this suite asserts the things that CAN be measured, and the honest
+/// note is that passing it is necessary and not sufficient: the drawing
+/// still has to be looked at. `gawp-cli component <file> --depict out.json`
+/// is how.
+@Suite("a ligand drawn flat")
+struct LigandDepictionTests {
+
+    static func component(_ path: String) throws -> ChemComponent {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent(path)
+        return try #require(try ChemComponent.read(
+            text: try String(contentsOf: url, encoding: .utf8)))
+    }
+
+    /// Every committed component, so this is about the molecules GAWP
+    /// opens rather than about one that was drawn well.
+    static func all() throws -> [(String, ChemComponent)] {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("fixtures/ccd")
+        var out: [(String, ChemComponent)] = []
+        for directory in [root, root.appendingPathComponent("ref")] {
+            let files = (try? FileManager.default
+                .contentsOfDirectory(atPath: directory.path)) ?? []
+            for file in files.sorted() where file.hasSuffix(".cif") {
+                let text = try String(
+                    contentsOf: directory.appendingPathComponent(file),
+                    encoding: .utf8)
+                if let c = try ChemComponent.read(text: text) {
+                    out.append((file, c))
+                }
+            }
+        }
+        return out
+    }
+
+    /// **THE SAME MOLECULE IS DRAWN THE SAME WAY EVERY TIME.**
+    ///
+    /// It was not: the layout walked a Dictionary, Swift randomises that
+    /// order per process, and three runs of dasatinib gave three different
+    /// pictures. Worse than a bad layout, because nothing about it is
+    /// reproducible and no two figures can be compared.
+    @Test("a layout is deterministic")
+    func deterministic() throws {
+        for (name, c) in try Self.all() {
+            let a = LigandDepiction.place(c)
+            let b = LigandDepiction.place(c)
+            #expect(a.atoms == b.atoms,
+                    "\(name) was drawn differently on two runs")
+            #expect(a.bonds == b.bonds,
+                    "\(name)'s bonds differed on two runs")
+        }
+    }
+
+    /// **EVERY BOND IS THE SAME LENGTH.** A drawing with long and short
+    /// bonds reads as a mistake before it reads as anything else.
+    /// Measured over all 39 committed components: the spread is 1.0000.
+    @Test("every bond in a drawing is the same length")
+    func uniformBonds() throws {
+        for (name, c) in try Self.all() {
+            let layout = LigandDepiction.place(c)
+            guard layout.refusal == nil, layout.bonds.count > 1 else { continue }
+            var lengths: [Double] = []
+            for b in layout.bonds {
+                let p = layout.atoms[b.a], q = layout.atoms[b.b]
+                lengths.append(((p.x - q.x) * (p.x - q.x)
+                                + (p.y - q.y) * (p.y - q.y)).squareRoot())
+            }
+            let low = lengths.min() ?? 0, high = lengths.max() ?? 0
+            #expect(low > 0, "\(name) has a bond of no length")
+            #expect(high / max(low, 1e-9) < 1.02,
+                    "\(name)'s bonds run \(low) to \(high)")
+        }
+    }
+
+    /// **NO TWO ATOMS ON TOP OF EACH OTHER.** Measured over every
+    /// component: the closest pair anywhere is 0.720 bond lengths, which
+    /// is the relaxation's own floor hit exactly.
+    @Test("no two atoms are closer than the relaxation allows")
+    func noOverlaps() throws {
+        for (name, c) in try Self.all() {
+            let layout = LigandDepiction.place(c)
+            guard layout.refusal == nil, layout.atoms.count > 1,
+                  let first = layout.bonds.first else { continue }
+            let p = layout.atoms[first.a], q = layout.atoms[first.b]
+            let unit = ((p.x - q.x) * (p.x - q.x)
+                        + (p.y - q.y) * (p.y - q.y)).squareRoot()
+            for i in layout.atoms.indices {
+                for j in (i + 1)..<layout.atoms.count {
+                    let a = layout.atoms[i], b = layout.atoms[j]
+                    let d = ((a.x - b.x) * (a.x - b.x)
+                             + (a.y - b.y) * (a.y - b.y)).squareRoot()
+                    #expect(d / unit > 0.7,
+                            "\(name): \(a.element)\(a.atom) and \(b.element)\(b.atom) are \(d / unit) bonds apart")
+                }
+            }
+        }
+    }
+
+    /// **A RING IS A REGULAR POLYGON**, which is the first thing a
+    /// chemist's eye checks. Every atom of a ring equidistant from the
+    /// ring's own centroid.
+    @Test("every ring is drawn as a regular polygon")
+    func ringsAreRegular() throws {
+        for (name, c) in try Self.all() {
+            let layout = LigandDepiction.place(c)
+            guard layout.refusal == nil else { continue }
+            var at: [Int: LigandDepiction.Placed] = [:]
+            for p in layout.atoms { at[p.atom] = p }
+            for ring in MolecularRings.smallest(in: c) {
+                let points = ring.compactMap { at[$0] }
+                guard points.count == ring.count else { continue }
+                let cx = points.map(\.x).reduce(0, +) / Double(points.count)
+                let cy = points.map(\.y).reduce(0, +) / Double(points.count)
+                let radii = points.map {
+                    (($0.x - cx) * ($0.x - cx)
+                     + ($0.y - cy) * ($0.y - cy)).squareRoot()
+                }
+                let low = radii.min() ?? 0, high = radii.max() ?? 0
+                #expect(high / max(low, 1e-9) < 1.02,
+                        "\(name) has a ring whose radii run \(low) to \(high)")
+            }
+        }
+    }
+
+    /// Everything lands inside the unit square, so a view can draw it
+    /// without measuring it first.
+    @Test("every atom is inside the unit square")
+    func inUnitSquare() throws {
+        for (name, c) in try Self.all() {
+            let layout = LigandDepiction.place(c)
+            guard layout.refusal == nil else { continue }
+            #expect(layout.atoms.count == c.heavyAtoms.count,
+                    "\(name) drew \(layout.atoms.count) of \(c.heavyAtoms.count) heavy atoms")
+            for p in layout.atoms {
+                #expect(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1,
+                        "\(name) put \(p.element)\(p.atom) at (\(p.x), \(p.y))")
+            }
+        }
+    }
+
+    /// **SKELETAL: a carbon is a corner and everything else is written.**
+    /// A depiction that labelled every carbon would be a different drawing
+    /// from the one Marc sent.
+    @Test("carbons are corners and heteroatoms carry their hydrogens")
+    func labels() throws {
+        let c = try Self.component("fixtures/ccd/1N1.cif")
+        let layout = LigandDepiction.place(c)
+        for p in layout.atoms where p.elementZ == 6 && p.charge == 0 {
+            #expect(p.label == nil,
+                    "a neutral carbon is labelled `\(p.label ?? "")`")
+        }
+        let labels = Set(layout.atoms.compactMap(\.label))
+        #expect(labels.contains("S"), "dasatinib's thiazole sulfur is unlabelled")
+        #expect(labels.contains("Cl"), "its chlorine is unlabelled")
+        #expect(labels.contains("OH"), "its hydroxyl reads as \(labels.sorted())")
+        #expect(labels.contains("NH"), "its amide N-H reads as \(labels.sorted())")
+        #expect(labels.contains("N"), "its aromatic nitrogens are unlabelled")
+    }
+
+    /// **A CLICK FINDS THE ATOM UNDER IT**, which is what makes the card
+    /// interactive with the PLIP table beside it.
+    @Test("an atom can be hit by a click at its own position")
+    func hitTesting() throws {
+        let layout = LigandDepiction.place(
+            try Self.component("fixtures/ccd/ATP.cif"))
+        let target = try #require(layout.atoms.first { $0.label == "OH" })
+        let hit = try #require(LigandDepiction.hit(x: target.x, y: target.y,
+                                                   in: layout))
+        #expect(hit.atom == target.atom,
+                "a click on \(target.atom) found \(hit.atom)")
+        #expect(LigandDepiction.hit(x: -1, y: -1, in: layout) == nil,
+                "a click off the card found an atom")
+    }
+
+    /// **R2: A DRAWING THAT CANNOT BE MADE SAYS SO.** A blank card and a
+    /// card for a molecule with nothing in it look identical.
+    @Test("a two-fragment entry refuses and says why")
+    func refusesSalt() throws {
+        let text = """
+        data_SLT
+        _chem_comp.id SLT
+        loop_
+        _chem_comp_atom.comp_id
+        _chem_comp_atom.atom_id
+        _chem_comp_atom.type_symbol
+        _chem_comp_atom.charge
+        _chem_comp_atom.pdbx_aromatic_flag
+        SLT C1 C 0 N
+        SLT C2 C 0 N
+        SLT NA NA 1 N
+        loop_
+        _chem_comp_bond.comp_id
+        _chem_comp_bond.atom_id_1
+        _chem_comp_bond.atom_id_2
+        _chem_comp_bond.value_order
+        _chem_comp_bond.pdbx_aromatic_flag
+        SLT C1 C2 SING N
+        """
+        let c = try #require(try ChemComponent.read(text: text))
+        let layout = LigandDepiction.place(c)
+        #expect(layout.atoms.isEmpty, "it drew one fragment of a salt")
+        #expect(layout.refusal?.contains("more than one molecule") == true,
+                "it said: \(layout.refusal ?? "nothing")")
+    }
+}

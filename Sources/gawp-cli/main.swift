@@ -73,7 +73,7 @@ func describe(_ action: CommandLayer.TypedAction) -> String {
 
 let knownFlags: Set<String> = [
     "--air-gap", "--all", "--ao", "--as-typed", "--backbone", "--bounces",
-    "--check", "--cli", "--denoise", "--dpi", "--dry-run",
+    "--check", "--cli", "--denoise", "--depict", "--dpi", "--dry-run",
     "--no-denoise", "--endpoint", "--export", "--grid", "--ground", "--help", "--lighting", "--simulate",
     "--material", "--model", "--offline", "--out", "--outliers", "--preset", "--print", "--report", "--resolution", "--sample", "--samples", "--sigma",
     "--trace", "--version", ]
@@ -273,6 +273,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       bench [atoms]            measure the RENDERER.md §9 raster line
       bonds <file>             infer connectivity and report valences
       component <file.cif>     a dictionary entry: MW, TPSA, cLogP, atoms, bonds
+                               --depict <out.json> writes its 2-D layout
 
       -- figures (Phase 4) --
       render <cif> <out.png> <statement…>   one-shot raster figure
@@ -1709,6 +1710,37 @@ do {
               + "\(comp.bonds.count) bonds")
         let aromatic = comp.atoms.filter(\.isAromatic).count
         if aromatic > 0 { print("aromatic  \(aromatic) atoms") }
+        // **THE DRAWING, AS DATA.** `--depict <out.json>` writes the 2-D
+        // layout the margin's ligand card draws: unit coordinates with y
+        // down, the label at each vertex, and the bonds between them. The
+        // panel draws the same `LigandDepiction.Layout` natively; this is
+        // how it can be checked without a window, and how a drawing can be
+        // LOOKED at rather than asserted about.
+        if let out = flagValue("--depict") {
+            let layout = LigandDepiction.place(comp)
+            if let why = layout.refusal {
+                print("depict    not drawn — \(why)")
+            } else {
+                let rings = MolecularRings.smallest(in: comp)
+                print("depict    \(layout.atoms.count) atoms, "
+                      + "\(layout.bonds.count) bonds, \(rings.count) ring(s) "
+                      + "in \(MolecularRings.systems(rings).count) system(s)")
+                var json = "{\n  \"id\": \"\(comp.id)\",\n  \"atoms\": [\n"
+                json += layout.atoms.map { a in
+                    "    {\"x\": \(a.x), \"y\": \(a.y), \"element\": "
+                        + "\"\(a.element)\", \"label\": "
+                        + (a.label.map { "\"\($0)\"" } ?? "null") + "}"
+                }.joined(separator: ",\n")
+                json += "\n  ],\n  \"bonds\": [\n"
+                json += layout.bonds.map { b in
+                    "    {\"a\": \(b.a), \"b\": \(b.b), \"order\": "
+                        + "\"\(b.order.rawValue)\", \"aromatic\": \(b.isAromatic)}"
+                }.joined(separator: ",\n")
+                json += "\n  ]\n}\n"
+                try json.write(toFile: out, atomically: true, encoding: .utf8)
+                print("wrote     \(out)")
+            }
+        }
 
     case "bonds":
         guard let path = rest.first else { usage() }
