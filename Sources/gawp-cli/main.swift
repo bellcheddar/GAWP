@@ -276,6 +276,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       matrix <file>            a PAE matrix (.json) or RSRZ per residue (.xml)
       ask <file> [question]    facts about a structure, each with its source
       contacts <file>          the ligand contact table: kinds, atoms, distances
+      ligands <file>           which ligand the card opens on, and why
                                --depict <out.json> writes its 2-D layout
 
       -- figures (Phase 4) --
@@ -1524,7 +1525,7 @@ do {
         let m: MeasureResult
         switch kindWord {
         case "hbonds", "hydrogen": m = Measure.hydrogenBonds(mz, between: selA, and: selB)
-        case "contacts": m = Measure.contacts(mz, between: selA, and: selB)
+    case "contacts": m = Measure.contacts(mz, between: selA, and: selB)
         case "clashes": m = Measure.clashes(mz, between: selA, and: selB)
         case "buried": m = Measure.buriedArea(mz, between: selA, and: selB)
         case "distance": m = Measure.distance(mz, from: selA, to: selB)
@@ -1661,6 +1662,29 @@ do {
                 label: "capsid shell ", shell: true)
             print("  " + shell.line)
         }
+
+    case "ligands":
+    // **WHICH LIGAND THE CARD OPENS ON, headless.** Marc: *"the main
+    // ligand or cofactor (not crystallisation artifacts, use
+    // navigation to switch if there are multiple)"*. The ranking is
+    // in `GAWPData` so it can be checked without a window; this
+    // prints it with the evidence each place rests on.
+    guard let path = rest.first else { usage() }
+    let url = URL(fileURLWithPath: path)
+    let s = ["bcif", "bin"].contains(url.pathExtension.lowercased())
+        ? try BinaryCIFReader().read(contentsOf: url)
+        : try StructureFile.read(contentsOf: url)
+    let ranked = LigandChoice.rank(in: s)
+    guard !ranked.isEmpty else {
+        print("nothing bound: no non-polymer component outside the solvent")
+        break
+    }
+    print("\(ranked.count) candidate\(ranked.count == 1 ? "" : "s"), best first:")
+    for (i, c) in ranked.enumerated() {
+        let mark = i == 0 ? "->" : "  "
+        print("\(mark) \(c.label)  \(c.name ?? "")")
+        print("     \(c.reason)  (score \(Int(c.score)))")
+    }
 
     case "contacts":
         // **THE SIXTH MARGIN TAB, HEADLESS.** Marc: *"Full PLIP table with

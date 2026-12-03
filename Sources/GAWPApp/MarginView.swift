@@ -157,6 +157,36 @@ struct MarginView: View {
     /// point of drawing; `ContactTable` turns them into lines.
     var contacts: [ContactTable.Row] = []
 
+    /// **THE RAMACHANDRAN TAB'S POINTS AND THE STRUCTURE THEY NAME.**
+    /// Marc: *"data points will be clickable to highlight and zoom in on
+    /// the structure"*. `RamachandranOverlay` already draws and already
+    /// writes the statement a click means; the tab reuses it rather than
+    /// implementing a second plot whose region boundaries would drift
+    /// from the first.
+    var ramaStructure: Structure? = nil
+    var ramaPoints: [RamachandranPlot.Placed] = []
+    /// Residue indices selected in the figure, drawn filled, so the plot
+    /// and the molecule agree about what is chosen.
+    var ramaSelected: Set<Int> = []
+
+    // **THE LIGAND CARD.** Marc: *"an annotated RDKit panel showing the
+    // main ligand or cofactor (not crystallisation artifacts, use
+    // navigation to switch if there are multiple)"*, and, interrupting
+    // the first attempt, *"not on white, transparent background to match
+    // glass"*. The depiction is drawn from the connection table rather
+    // than fetched as a picture: RCSB's own ligand SVGs are black on a
+    // white rectangle, and a fetched image has no atoms to click.
+    /// Every bound component, best first. See `LigandChoice`.
+    var ligands: [LigandChoice.Candidate] = []
+    /// Which one the card is showing.
+    var ligandIndex: Int = 0
+    /// The dictionary entry for the shown one, once it has arrived.
+    var ligandComponent: ChemComponent? = nil
+    /// Why it has not, if it has not. **Never nil-and-silent.**
+    var ligandFailure: String? = nil
+    /// Moves the card to another candidate.
+    var onLigandIndex: (Int) -> Void = { _ in }
+
     /// Which annotation sources are expanded. The structure's own on load;
     /// see `annotationsPanel`. A `@State` for the same reason `modelOpen`
     /// is one: folding changes what the reader can see and nothing about
@@ -986,6 +1016,53 @@ struct MarginView: View {
             } else {
                 contactsTab
             }
+        case .ligand:
+            if ligands.isEmpty {
+                FeatureEmpty(theme: theme, tab: tab)
+            } else {
+                ligandTab
+            }
+        case .rama:
+            if let s = ramaStructure, !ramaPoints.isEmpty {
+                // **THE SQUARE FITS THE SPACE, OR IT IS NOT A PLOT.**
+                //
+                // Sized to the margin's width alone, the plot was 264 pt
+                // in a quarter-height panel about 180 pt tall: the bottom
+                // of φ/ψ space was cut off and the caption — the line
+                // saying these are published broad regions and NOT
+                // MolProbity contours — was outside the view entirely. A
+                // scrollbar appeared, which is worse than clipping,
+                // because a plot that has to be scrolled to be seen whole
+                // cannot be read at a glance and that is the only thing a
+                // Ramachandran plot is for.
+                //
+                // φ and ψ both run −180 to 180, so the plot is square by
+                // construction and cannot be stretched to fill a tall
+                // column. It takes the smaller of the two dimensions and
+                // grows when the panel is given the column.
+                GeometryReader { space in
+                    // **THE CAPTION IS LONGER THAN IT LOOKS.** It names
+                    // the counts AND says these are published broad
+                    // regions rather than MolProbity contours — about a
+                    // hundred characters, which is four or five lines in
+                    // a quarter-width column and was reserved three. The
+                    // plot takes a little under two thirds and the
+                    // caption keeps the rest; §9 model honesty is the
+                    // line that would otherwise be the one cut.
+                    let side = max(80, min(space.size.width,
+                                           space.size.height * 0.62))
+                    RamachandranOverlay(
+                        structure: s, placed: ramaPoints,
+                        selected: ramaSelected, theme: theme,
+                        onStatement: onStatement,
+                        // The panel supplies the heading and the glass.
+                        chrome: false,
+                        sideOverride: side)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                FeatureEmpty(theme: theme, tab: tab)
+            }
         default:
             // **EVERY TAB SAYS WHAT IT NEEDS UNTIL IT HAS IT.** R2 as a
             // view: a blank pane cannot be told from a structure with
@@ -993,6 +1070,81 @@ struct MarginView: View {
             // tab is, it states its own requirement rather than drawing
             // an empty box that looks finished.
             FeatureEmpty(theme: theme, tab: tab)
+        }
+    }
+
+    /// **THE LIGAND CARD.** A depiction, the numbers under it, and the
+    /// navigation when there is more than one thing bound.
+    @ViewBuilder private var ligandTab: some View {
+        let shown = ligands[min(ligandIndex, ligands.count - 1)]
+        VStack(alignment: .leading, spacing: 4) {
+            // Navigation first, because it is what tells a reader there
+            // IS more than one. Marc: "use navigation to switch if there
+            // are multiple".
+            if ligands.count > 1 {
+                HStack(spacing: 4) {
+                    Button {
+                        onLigandIndex((ligandIndex - 1 + ligands.count)
+                                      % ligands.count)
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                    Text("\(ligandIndex + 1) of \(ligands.count)")
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                        .monospacedDigit()
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    Button {
+                        onLigandIndex((ligandIndex + 1) % ligands.count)
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .buttonStyle(.plain)
+                    Spacer(minLength: 0)
+                }
+            }
+            // The name, and the sentence a click on it writes.
+            Button { onStatement(shown.statement) } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(shown.label)
+                        .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                      weight: .semibold))
+                        .foregroundStyle(swiftUIColour(theme.text))
+                    if let n = shown.name {
+                        Text(n)
+                            .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                            .foregroundStyle(swiftUIColour(theme.secondaryText))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(shown.statement)
+
+            if let component = ligandComponent {
+                LigandCard(component: component, theme: theme)
+            } else if let failure = ligandFailure {
+                // **R2: SAY WHAT HAPPENED.** A blank card and a card for
+                // a component with nothing in it look identical.
+                Text("no depiction for \(shown.code): \(failure)")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("reading the dictionary entry for \(shown.code)…")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+            // Why this one is first, which is the part of the ranking a
+            // reader is entitled to disagree with.
+            Text(shown.reason)
+                .font(.system(size: CGFloat(TypeScale.size(.caption)) - 1))
+                .foregroundStyle(swiftUIColour(theme.secondaryText).opacity(0.75))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

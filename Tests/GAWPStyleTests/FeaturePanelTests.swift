@@ -97,6 +97,44 @@ struct FeaturePanelTests {
                 "the script transcript was deleted rather than moved")
     }
 
+    /// **THE LIGAND CARD DRAWS ON GLASS, NOT ON WHITE.**
+    ///
+    /// Marc, 2026-12-02, interrupting the first attempt: *"not on white,
+    /// transparent background to match glass"*. That one line decided
+    /// build-versus-fetch for the whole card: RCSB publishes a ready
+    /// drawing of every dictionary entry and every one is black strokes
+    /// on an opaque white rectangle, which would punch a white card
+    /// through the margin's glass, and a fetched image has no atoms in
+    /// it, so nothing on it could be clicked.
+    @Test("the ligand card paints no background of its own")
+    func cardIsTransparent() throws {
+        let text = try Self.source("LigandCard.swift")
+        #expect(!text.contains(".background(Color.white)"),
+                "the card paints a white ground")
+        #expect(!text.contains("context.fill(Path(CGRect"),
+                "the card fills its own rectangle")
+        #expect(text.contains("LigandDepiction.place"),
+                "the card does not draw the molecule itself")
+        #expect(!text.lowercased().contains("ligands/images"),
+                "the card fetches a rendered image")
+    }
+
+    /// **THE NUMBERS SAY WHICH METHOD THEY ARE.** TPSA has two published
+    /// variants that differ by 28.24 on dasatinib alone: Ertl's classic
+    /// counts nitrogen and oxygen, and PubChem publishes the one that
+    /// includes sulfur and phosphorus. A figure a reader cannot check
+    /// against the right source is one they have to trust.
+    @Test("the card names the method behind every number")
+    func methodsAreNamed() throws {
+        let text = try Self.source("LigandCard.swift")
+        #expect(text.contains("Ertl 2000"),
+                "the TPSA figure does not name its method")
+        #expect(text.contains("Wildman-Crippen 1999"),
+                "the cLogP figure does not name its method")
+        #expect(text.contains("includingSulfurAndPhosphorus"),
+                "the card never offers the S and P variant, so a reader comparing it with PubChem sees a different number and no explanation")
+    }
+
     /// **THE HOUSE RULES APPLY HERE TOO.** `AppSurfaceTests` greps the
     /// whole app target for literals and behaviour, so this file is
     /// already inside that sweep; this names the two that matter for a

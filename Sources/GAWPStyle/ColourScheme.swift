@@ -505,6 +505,25 @@ public enum ColourScheme {
         return out
     }
 
+    /// **THE SAME ELEMENT COLOUR THE FIGURE USES, for anything that is
+    /// not the figure.**
+    ///
+    /// The ligand card draws a nitrogen label and it has to be the blue
+    /// the molecule's nitrogens are. Two element palettes in one window
+    /// is a rule written twice, and the one that gets corrected is
+    /// whichever the next bug report happens to name.
+    ///
+    /// Nil for carbon and hydrogen, which CPK deliberately leaves as the
+    /// unremarkable colour so the heteroatoms carry the signal: a caller
+    /// uses its own ink for those.
+    public static func elementColour(_ z: Int) -> Colour? {
+        guard z >= 0, z <= Int(UInt8.max) else { return nil }
+        guard let slot = cpk[UInt8(z)], slot != 0 else { return nil }
+        // The same hue wheel the figure resolves through, at the same
+        // step, so the two cannot drift.
+        return Palette.all[Int(PaletteSlots.hue(Int(slot) - 1, step: .base))].colour
+    }
+
     /// Palette indices matching CPK as closely as twelve hues allow.
     ///
     /// Index `p` is `Palette.all[p - 1]`, and the first twelve are the hue

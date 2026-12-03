@@ -133,8 +133,17 @@ public struct FeaturePanel: View {
         VStack(alignment: .leading, spacing: 5) {
             head
             tabs
+            // **A TAB CANNOT BLEED INTO THE PANEL BELOW IT.**
+            //
+            // The Ramachandran caption wrapped to four lines in a
+            // quarter-height panel and drew straight over the annotations
+            // panel underneath, one panel's text on top of another's. A
+            // `GeometryReader` does not clip its overflow, and neither
+            // does a `VStack`; nothing in the column did, because until
+            // this panel every row in it was a single line of text.
             content(tab)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .clipped()
         }
     }
 

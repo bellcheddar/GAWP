@@ -1345,6 +1345,16 @@ final class FrameCounter {
 final class InteractionCache {
     var revision = -1
     var kinds: [Interactions.Kind] = []
+    /// **THE RAMACHANDRAN TAB'S POINTS, cached on the same revision.**
+    /// `RamachandranPlot.place` walks every residue and computes two
+    /// dihedrals each, and `body` runs on every draw; the ⌘R overlay
+    /// keeps its own copy in its own view and the margin cannot reach it.
+    var rama: [RamachandranPlot.Placed] = []
+    var ramaRevision = -1
+    /// The ligand ranking, which walks every non-polymer atom against
+    /// every polymer atom and is far too slow to repeat on every draw.
+    var ligands: [LigandChoice.Candidate] = []
+    var ligandRevision = -1
 }
 
 struct ShellView: View {
@@ -1433,6 +1443,21 @@ struct ShellView: View {
     /// See `marginInteractions`. A reference, so filling it from inside
     /// `body` is not a state change and cannot ask for another `body`.
     @State private var interactionCache = InteractionCache()
+
+    // **THE LIGAND CARD'S STATE.** Marc's fifth margin tab. The ranking
+    // is local and instant; the dictionary entry it draws from is a
+    // fetch, because bond orders and aromatic flags are not in a
+    // coordinate file and both TPSA and cLogP need them.
+    /// Which candidate the card is showing, as an index into the ranking.
+    @State private var ligandIndex = 0
+    /// The dictionary entries fetched so far, by component code.
+    @State private var ligandEntries: [String: ChemComponent] = [:]
+    /// Codes whose fetch failed, with the reason, so the card says what
+    /// happened instead of sitting blank. **A PENDING THAT NEVER SETTLES
+    /// IS THE SAME BUG AS A BLANK PANE** — see `fetchUniProtAnnotations`.
+    @State private var ligandFailures: [String: String] = [:]
+    /// Codes currently being fetched, so a redraw does not ask twice.
+    @State private var ligandAsking: Set<String> = []
 
     /// **WHAT A SNAPSHOT SHOWS, when the live state has not been filled in.**
     ///
@@ -4622,6 +4647,11 @@ struct ShellView: View {
         // defect §1 exists to prevent.
         uniprotState = .pending
         uniprotResult = nil
+        // The ligand card resets with everything else: a second load must
+        // never show the previous structure's ligand while the new one
+        // is still being ranked.
+        ligandIndex = 0
+        ligandFailures = [:]
         // **`structureRevision` AS IT IS, not one past it.** It was
         // incremented a few lines above, so `+ 1` made a stamp no load would
         // ever carry: the guard in `fetchUniProtAnnotations` could not pass,
@@ -4630,6 +4660,23 @@ struct ShellView: View {
         // cannot fire does — silently, and looking exactly like waiting.
         let revision = structureRevision
         Task { await fetchUniProtAnnotations(for: structure, revision: revision) }
+        // **THE LIGAND CARD ASKS FROM HERE, not from a view modifier.**
+        //
+        // The first version hung a `.task(id:)` off the margin, and every
+        // fetch came back `cancelled`: a `.task` lives and dies with the
+        // identity of the view it is attached to, and this one is rebuilt
+        // whenever anything in the shell changes. The card showed
+        // "network error: files.rcsb.org: cancelled" for a request that
+        // had been made correctly and then killed by SwiftUI.
+        //
+        // Every other fetch in this file starts here, from the load, for
+        // the same reason. All the ranked candidates are asked for at
+        // once — a structure has a handful, not hundreds — so stepping
+        // through the card's navigation never waits.
+        for candidate in LigandChoice.rank(in: structure).prefix(8) {
+            let code = candidate.code
+            Task { await fetchLigandComponent(code) }
+        }
         ribbon = Self.ribbon(for: structure)
         // See `InteractionTest.residueOfAtom`.
         InteractionTest.residueOfAtom = structure.atoms.residueIndex
@@ -5075,7 +5122,27 @@ struct ShellView: View {
             // `marginInteractions` the panel above already draws the
             // counts of, so neither costs a second computation.
             header: structure?.header,
-            contacts: marginContacts)
+            contacts: marginContacts,
+            // The same points the ⌘R overlay draws, already computed and
+            // already kept in step with the structure.
+            ramaStructure: structure,
+            ramaPoints: marginRamaPoints,
+            // **THE SAME SELECTION THE SEQUENCE RULER DRAWS.**
+            // `selectedSpan` already resolves the scene's selection key to
+            // residue indices and already distinguishes a real `select`
+            // from a styling statement that merely set the key — a
+            // distinction that cost half of "selections still not
+            // working". Resolving it a second time here is how the plot
+            // and the ruler would come to disagree about what is chosen.
+            ramaSelected: selectedSpan,
+            // **THE LIGAND CARD.** The ranking is local; the dictionary
+            // entry behind the depiction is a fetch, kicked off by the
+            // `.task` below rather than from inside `body`.
+            ligands: marginLigands,
+            ligandIndex: min(ligandIndex, max(0, marginLigands.count - 1)),
+            ligandComponent: shownLigandCode.flatMap { ligandEntries[$0] },
+            ligandFailure: shownLigandCode.flatMap { ligandFailures[$0] },
+            onLigandIndex: { ligandIndex = $0 })
     }
 
     /// **THE ANNOTATION CHIPS.** The structure's own sources are computed
@@ -5125,6 +5192,73 @@ struct ShellView: View {
     /// it lands. A load that supersedes it is caught by `structureRevision`:
     /// the answer is dropped rather than painted over a different structure,
     /// which is the race a panel like this always has.
+    /// **THE DICTIONARY ENTRY THE LIGAND CARD DRAWS FROM.**
+    ///
+    /// Marc's fifth margin tab wants a 2-D depiction with MW, TPSA and
+    /// cLogP under it. None of that can come from the coordinates: a
+    /// structure file carries positions and elements and no bond orders
+    /// at all, and both published methods are defined over a connection
+    /// table with aromaticity on it. `files.rcsb.org/ligands/view/ATP.cif`
+    /// is where that lives.
+    ///
+    /// The egress class is `accession` — a three-character component code
+    /// carries nothing of the user's — and `DATASOURCES.md` §1.2 gives
+    /// that class standing consent. The `ccd` connector has existed since
+    /// Phase 2 and nothing in the app had ever called it.
+    ///
+    /// **IT SETTLES, ALWAYS.** A request that never returns leaves a card
+    /// that reads as "still working" and is indistinguishable from one
+    /// that is broken; §7.1 bans the spinner for that reason. Twenty
+    /// seconds, then it says so.
+    private func fetchLigandComponent(_ code: String) async {
+        guard ligandEntries[code] == nil, ligandFailures[code] == nil,
+              !ligandAsking.contains(code) else { return }
+        ligandAsking.insert(code)
+        defer { ligandAsking.remove(code) }
+
+        guard FileRequests.shared.networkReachable else {
+            ligandFailures[code] =
+                "offline, and the dictionary entry is not cached"
+            return
+        }
+        let deadline = Task {
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled, ligandEntries[code] == nil else { return }
+            ligandFailures[code] = "no answer in 20 s"
+        }
+        defer { deadline.cancel() }
+
+        guard let cache = Self.structureCache() else {
+            ligandFailures[code] = "no cache directory"
+            return
+        }
+        // **ONE HOST, DECLARED.** The UniProt fetch beside this listed two
+        // hosts and called four, and the two blocks came back as "(not a
+        // kinase)" about a kinase — a refusal dressed as a finding. This
+        // one asks `files.rcsb.org` and says so.
+        let policy = NetworkPolicy(
+            airGapped: false, standingConsent: [.accession],
+            allowedHosts: [Connectors.ccd.host])
+        let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
+                              transport: URLSessionTransport())
+        do {
+            let data = try await fetcher.fetch(
+                Connectors.ccd, endpointID: "component", accession: code,
+                reason: "ligand card for \(code)")
+            guard let text = String(data: data, encoding: .utf8),
+                  let component = try ChemComponent.read(text: text) else {
+                ligandFailures[code] =
+                    "the dictionary entry could not be read"
+                return
+            }
+            ligandEntries[code] = component
+        } catch {
+            // The reason, not a shrug: a card that says "failed" sends
+            // nobody anywhere.
+            ligandFailures[code] = "\(error)"
+        }
+    }
+
     private func fetchUniProtAnnotations(for s: Structure, revision: Int) async {
         func settle(_ state: MarginPanels.SourceState) {
             guard structureRevision == revision else { return }
@@ -5251,6 +5385,41 @@ struct ShellView: View {
     /// hydrogen bond's atoms and distance were computed, handed to the
     /// view, and dropped at the point of drawing. This is the same cached
     /// profile, formatted; it costs nothing beyond the formatting.
+    /// The Ramachandran points for the margin tab, cached on the
+    /// structure's revision like the interaction profile beside it.
+    private var marginRamaPoints: [RamachandranPlot.Placed] {
+        guard let s = structure else { return [] }
+        if interactionCache.ramaRevision == structureRevision {
+            return interactionCache.rama
+        }
+        let placed = RamachandranPlot.place(s)
+        interactionCache.rama = placed
+        interactionCache.ramaRevision = structureRevision
+        return placed
+    }
+
+    /// Everything bound, ranked. See `LigandChoice`: the ranking demotes
+    /// the crystallisation additives rather than hiding them, because any
+    /// of them can be the subject of a structure.
+    private var marginLigands: [LigandChoice.Candidate] {
+        guard let s = structure else { return [] }
+        if interactionCache.ligandRevision == structureRevision {
+            return interactionCache.ligands
+        }
+        let ranked = LigandChoice.rank(in: s)
+        interactionCache.ligands = ranked
+        interactionCache.ligandRevision = structureRevision
+        return ranked
+    }
+
+    /// The component code the card is showing, which is what the fetch is
+    /// keyed on.
+    private var shownLigandCode: String? {
+        let ranked = marginLigands
+        guard !ranked.isEmpty else { return nil }
+        return ranked[min(ligandIndex, ranked.count - 1)].code
+    }
+
     private var marginContacts: [ContactTable.Row] {
         guard let s = structure else { return [] }
         return ContactTable.rows(of: marginInteractions, in: s)
@@ -13406,18 +13575,58 @@ struct RamachandranOverlay: View {
     /// §1: a click WRITES A LINE. It does not reach into the scene.
     let onStatement: (String) -> Void
 
+    // **THE SAME PLOT IN TWO PLACES, NOT TWO PLOTS.**
+    //
+    // Marc's second margin tab is a Ramachandran plot, and this view
+    // already is one. A second implementation for the panel would be a
+    // rule written twice: the region boundaries, the outlier colouring,
+    // the hit radius and the statement a click writes would all exist in
+    // two files, and the next correction would reach one of them.
+    //
+    // So the CHROME is what differs. An overlay needs a heading and an
+    // opaque ground because it floats over the figure; inside the margin
+    // panel, the heading is the panel's and the ground is its glass, and
+    // drawing a second heading under the first is how a column starts
+    // looking like a list of boxes.
+
+    /// Drawn with its own heading and ground, as an overlay. False inside
+    /// the margin panel, which supplies both.
+    var chrome: Bool = true
+    /// Overrides the square's side. The margin panel is 304 pt wide and
+    /// the plot has to fit what is left after its padding.
+    var sideOverride: CGFloat? = nil
+
     /// The plot is square and sized so it reads at a glance without taking
     /// the figure's space. §2's grid unit keeps it on the same rhythm as
     /// every other panel.
-    private var side: CGFloat { CGFloat(IconMetrics.gridUnit) * 26 }
+    private var side: CGFloat {
+        sideOverride ?? CGFloat(IconMetrics.gridUnit) * 26
+    }
     private var hitRadius: Double { 0.035 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit) / 2) {
-            Text("Ramachandran")
-                .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                              weight: .semibold))
-                .foregroundStyle(swiftUIColour(theme.text))
+        if chrome {
+            VStack(alignment: .leading,
+                   spacing: CGFloat(IconMetrics.gridUnit) / 2) {
+                Text("Ramachandran")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  weight: .semibold))
+                    .foregroundStyle(swiftUIColour(theme.text))
+                inner
+            }
+            .padding(CGFloat(IconMetrics.gridUnit))
+            .background(swiftUIColour(theme.chromeGround).opacity(0.92))
+            .clipShape(RoundedRectangle(
+                cornerRadius: CGFloat(IconMetrics.gridUnit) / 2))
+        } else {
+            inner
+        }
+    }
+
+    /// The plot and its caption, which both callers want.
+    private var inner: some View {
+        VStack(alignment: .leading,
+               spacing: CGFloat(IconMetrics.gridUnit) / 2) {
             plot
             // §9 MODEL HONESTY: the plot says what its regions are from.
             // `Ramachandran.isMolProbityEquivalent` is false, and a reader
@@ -13427,12 +13636,21 @@ struct RamachandranOverlay: View {
                 .font(.system(size: CGFloat(TypeScale.size(.caption))))
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: side)
+                // **THE CAPTION GETS THE CONTAINER'S WIDTH, NOT THE
+                // SQUARE'S.**
+                //
+                // `maxWidth: side` was right while this view was only an
+                // overlay, where the square IS the width. In the margin
+                // panel the square shrinks to fit a quarter-height column
+                // and the panel does not: the caption was being wrapped
+                // to 130 pt inside a 264 pt column, which made it five
+                // lines instead of three and pushed the §9 model-honesty
+                // sentence — "published broad regions, not MolProbity
+                // smoothed contours" — off the bottom. That line is the
+                // one a reader most needs and the one a clip takes first.
+                .frame(maxWidth: chrome ? side : .infinity,
+                       alignment: .leading)
         }
-        .padding(CGFloat(IconMetrics.gridUnit))
-        .background(swiftUIColour(theme.chromeGround).opacity(0.92))
-        .clipShape(RoundedRectangle(
-            cornerRadius: CGFloat(IconMetrics.gridUnit) / 2))
     }
 
     private var plot: some View {

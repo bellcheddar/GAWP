@@ -121,6 +121,16 @@ struct SourceAssertionReachTests {
         // which is this project's commonest defect and the reason this
         // list exists.
         "FeaturePanel.swift",
+        // Added 2026-12-03 with the ligand tab. `FeaturePanelTests` reads
+        // it by name for the two rules Marc's own words set: that it
+        // paints no ground of its own ("not on white, transparent
+        // background to match glass") and that it DRAWS the molecule
+        // rather than fetching a picture of one, which that instruction
+        // settled, since a fetched image is white and has no atoms to
+        // click. It also checks that every number names its published
+        // method, because TPSA has two variants that differ by 28.24 on
+        // dasatinib and a figure nobody can check is one they must trust.
+        "LigandCard.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")
