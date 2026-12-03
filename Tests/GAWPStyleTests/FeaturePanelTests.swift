@@ -135,6 +135,45 @@ struct FeaturePanelTests {
                 "the card never offers the S and P variant, so a reader comparing it with PubChem sees a different number and no explanation")
     }
 
+    /// **A PREDICTION AND A CRYSTAL ARE NOT JUDGED THE SAME WAY.**
+    ///
+    /// Marc: *"Aligned residue vs Scored residue matrix plot from
+    /// alphafold.com for modeled structures, for experimental structures,
+    /// this will display RSRZ vs residue"*. A predicted model's
+    /// uncertainty is PAIRWISE and a crystal structure's is PER RESIDUE,
+    /// so one is a matrix and the other a trace; drawing either as the
+    /// other would be a category error dressed as a figure.
+    @Test("the matrix tab draws two different plots for two different questions")
+    func twoPlots() throws {
+        let text = try Self.source("MatrixCard.swift")
+        #expect(text.contains("PredictedAlignedError"),
+                "the predicted half is missing")
+        #expect(text.contains("ValidationReport"),
+                "the experimental half is missing")
+        // **A RESIDUE WITH NO RSRZ IS NOT PLOTTED AT ZERO.** 108 of
+        // 1ATP's 462 have none, and putting them on the ideal line is the
+        // most flattering possible lie about a model's fit to density.
+        #expect(text.contains("rsrzTrace"),
+                "the trace plots every residue rather than those with a value")
+        #expect(text.contains("are not plotted"),
+                "the caption does not say that residues without an RSRZ are absent")
+        // The wwPDB's own threshold is drawn, not left to the eye.
+        #expect(text.contains("ValidationReport.rsrzOutlier"),
+                "the outlier threshold is hardcoded or absent")
+    }
+
+    /// **THE SCALE IS THE FILE'S, NOT THE DATA'S.** A heatmap normalised
+    /// to its own worst value makes every model look equally certain, so
+    /// two predictions of the same protein cannot be compared.
+    @Test("the PAE scale runs to the file's stated maximum")
+    func paeScale() throws {
+        let text = try Self.source("MatrixCard.swift")
+        #expect(text.contains("m.maximum"),
+                "the heatmap scales to something other than the stated maximum")
+        #expect(text.contains("dark is confident"),
+                "the plot does not say which way its scale runs")
+    }
+
     /// **THE HOUSE RULES APPLY HERE TOO.** `AppSurfaceTests` greps the
     /// whole app target for literals and behaviour, so this file is
     /// already inside that sweep; this names the two that matter for a

@@ -131,6 +131,14 @@ struct SourceAssertionReachTests {
         // method, because TPSA has two variants that differ by 28.24 on
         // dasatinib and a figure nobody can check is one they must trust.
         "LigandCard.swift",
+        // Added 2026-12-03 with the matrix tab, the sixth and last of
+        // Marc's functions. `FeaturePanelTests` reads it by name for the
+        // rule that a prediction and a crystal get different plots, for
+        // the one that keeps residues with no RSRZ off the ideal line
+        // (108 of 1ATP's 462 have none), and for the heatmap scaling to
+        // the file's own stated maximum rather than to its worst value,
+        // which would make every model look equally certain.
+        "MatrixCard.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

@@ -236,6 +236,45 @@ struct MatrixTabTests {
                 "read model \(report.residues.first?.rsrz ?? -1)'s value")
     }
 
+    /// **PDBe'S ENTRY-FILES PATH IS CASE-SENSITIVE, AND GAWP NORMALISES
+    /// THE OTHER WAY.**
+    ///
+    /// `/pdbe/entry-files/download/1atp_validation.xml` is 162 kB;
+    /// `/…/1ATP_validation.xml` is a 404. GAWP normalises a PDB accession
+    /// to UPPER case everywhere, because that is how everyone writes one
+    /// and how RCSB serves it — so the matrix tab asked for the
+    /// upper-case name and the panel said "no matrix: HTTP 404" about an
+    /// entry whose report exists.
+    ///
+    /// **THAT IS R2'S PLAUSIBLE WRONG ANSWER.** A 404 reads as "this
+    /// entry has no validation report", so a reader concludes something
+    /// about the structure when the only fact is that the question was
+    /// spelled wrong. The requirement is declared on the endpoint rather
+    /// than applied at the call site, so the next caller does not
+    /// rediscover it.
+    @Test("the validation report is asked for in the case its host wants")
+    func validationIsLowercase() throws {
+        let pdbe = try #require(
+            Connectors.all.first { $0.id == "pdbe-validation" })
+        let report = try #require(pdbe.endpoints.first { $0.id == "report" })
+        #expect(report.lowercaseAccession,
+                "the report endpoint does not ask for lower case")
+        let url = try #require(pdbe.url(report, accession: "1ATP"))
+        #expect(url.absoluteString.contains("1atp_validation.xml"),
+                "an upper-case accession built \(url.absoluteString)")
+        #expect(!url.absoluteString.contains("1ATP"),
+                "the upper-case name survived into \(url.absoluteString)")
+        // And the endpoints that do NOT declare it are untouched: RCSB
+        // serves the upper-case name and lowercasing everything would
+        // break them.
+        let rcsb = try #require(Connectors.all.first { $0.id == "rcsb" })
+        for endpoint in rcsb.endpoints where endpoint.path.contains("{accession}") {
+            let built = try #require(rcsb.url(endpoint, accession: "1ATP"))
+            #expect(built.absoluteString.contains("1ATP"),
+                    "\(endpoint.id) lowercased an accession it should not: \(built.absoluteString)")
+        }
+    }
+
     /// **BOTH ENDPOINTS DECLARE THE ACCESSION EGRESS CLASS.** A four-letter
     /// entry id and a UniProt accession carry none of the user's data; a
     /// coordinate upload would be a different class entirely, and the

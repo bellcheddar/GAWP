@@ -1,0 +1,212 @@
+import SwiftUI
+import GAWPData
+import GAWPStyle
+
+/// **TWO PLOTS, BECAUSE A PREDICTION AND A CRYSTAL ARE NOT JUDGED THE SAME
+/// WAY.**
+///
+/// Marc, 2026-12-02, on the third margin tab: *"Aligned residue vs Scored
+/// residue matrix plot from alphafold.com for modeled structures, for
+/// experimental structures, this will display RSRZ vs residue"*.
+///
+/// A predicted model's uncertainty is PAIRWISE — how far one residue would
+/// sit from its true position if the structure were aligned on another —
+/// so it is a matrix. A crystal structure's is PER RESIDUE: how well each
+/// one fits the density it was built into. Drawing either as the other
+/// would be a category error dressed as a figure.
+struct MatrixCard: View {
+    let theme: Theme
+    /// The predicted model's matrix, when this is one.
+    let pae: PredictedAlignedError?
+    /// The deposited model's validation report, when this is one.
+    let validation: ValidationReport?
+    /// §1: a click writes a line.
+    let onStatement: (String) -> Void
+
+    var body: some View {
+        if let pae {
+            paeView(pae)
+        } else if let validation {
+            rsrzView(validation)
+        }
+    }
+
+    // MARK: - PAE
+
+    /// **THE MATRIX, drawn the way AlphaFold draws it.**
+    ///
+    /// Dark is confident. The scale runs to the file's own stated maximum
+    /// rather than to the worst value present, so two models of the same
+    /// protein can be compared — a plot normalised to its own contents
+    /// makes every structure look equally certain.
+    private func paeView(_ m: PredictedAlignedError) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Canvas { context, size in
+                let side = min(size.width, size.height)
+                guard m.count > 0, side > 2 else { return }
+                // One rectangle per residue pair would be a quarter of a
+                // million draws for a 500-residue model. The matrix is
+                // sampled at the resolution the view actually has.
+                let cells = min(m.count, Int(side))
+                let step = max(1, m.count / max(1, cells))
+                // **CELLS THAT TILE EXACTLY.**
+                //
+                // The first version placed each cell at `index / step *
+                // cell` and drew it half a point oversize to close the
+                // gaps. At 142 residues across 250 points that is a cell
+                // of 1.76 drawn 2.26 wide at fractional offsets, so
+                // adjacent cells overlapped by varying amounts and the
+                // matrix came out banded — a moiré pattern that reads as
+                // structure in the data and is an artifact of the
+                // drawing. Each cell's edges are now rounded to the same
+                // positions its neighbours use, so they meet exactly.
+                func edge(_ index: Int) -> CGFloat {
+                    (CGFloat(min(index, m.count)) / CGFloat(m.count) * side)
+                        .rounded()
+                }
+                var row = 0
+                while row < m.count {
+                    let y0 = edge(row), y1 = edge(row + step)
+                    var column = 0
+                    while column < m.count {
+                        let x0 = edge(column), x1 = edge(column + step)
+                        let value = m.value(aligned: row, scored: column) ?? 0
+                        let t = Double(value / max(m.maximum, 0.001))
+                        let rect = CGRect(x: x0, y: y0,
+                                          width: max(1, x1 - x0),
+                                          height: max(1, y1 - y0))
+                        context.fill(Path(rect), with: .color(shade(t)))
+                        column += step
+                    }
+                    row += step
+                }
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text("\(m.count) residues · aligned on the vertical, scored on "
+                 + "the horizontal · dark is confident · 0 to "
+                 + String(format: "%.0f A", m.maximum))
+                .font(.system(size: CGFloat(TypeScale.size(.caption)) - 1))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Confident is dark, uncertain is pale: the convention AlphaFold's
+    /// own viewer uses, so a reader arriving from there is not misled by
+    /// an inverted scale.
+    private func shade(_ t: Double) -> Color {
+        let clamped = max(0, min(1, t))
+        return swiftUIColour(theme.text).opacity(0.08 + clamped * 0.72)
+    }
+
+    // MARK: - RSRZ
+
+    /// **RSRZ AGAINST RESIDUE, with the wwPDB's own threshold drawn.**
+    ///
+    /// A residue above 2 is an outlier by the wwPDB's own count — the
+    /// number on the entry's PDB page — so the line is drawn rather than
+    /// left for a reader to judge by eye. **A RESIDUE WITH NO RSRZ IS NOT
+    /// PLOTTED AT ZERO:** 108 of 1ATP's 462 have none, and putting them
+    /// on the ideal line would be the most flattering possible lie about
+    /// a structure's fit to its density.
+    private func rsrzView(_ report: ValidationReport) -> some View {
+        let trace = report.rsrzTrace
+        return VStack(alignment: .leading, spacing: 3) {
+            Canvas { context, size in
+                guard !trace.isEmpty, size.width > 2, size.height > 2 else {
+                    return
+                }
+                let values = trace.compactMap(\.rsrz)
+                let low = min(-1, values.min() ?? -1)
+                let high = max(ValidationReport.rsrzOutlier + 0.5,
+                               values.max() ?? 3)
+                func y(_ v: Float) -> CGFloat {
+                    let t = (v - low) / max(0.001, high - low)
+                    return size.height * (1 - CGFloat(t))
+                }
+                // The outlier threshold, first, so the points sit over it.
+                var line = Path()
+                line.move(to: CGPoint(x: 0, y: y(ValidationReport.rsrzOutlier)))
+                line.addLine(to: CGPoint(x: size.width,
+                                         y: y(ValidationReport.rsrzOutlier)))
+                context.stroke(
+                    line,
+                    with: .color(swiftUIColour(theme.secondaryText).opacity(0.5)),
+                    style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+
+                let step = size.width / CGFloat(max(1, trace.count))
+                for (i, residue) in trace.enumerated() {
+                    guard let value = residue.rsrz else { continue }
+                    let x = CGFloat(i) * step
+                    let outlier = value > ValidationReport.rsrzOutlier
+                    let bar = CGRect(x: x,
+                                     y: min(y(value), y(0)),
+                                     width: max(0.8, step),
+                                     height: abs(y(value) - y(0)))
+                    context.fill(
+                        Path(bar),
+                        with: .color(outlier
+                                     ? swiftUIColour(Palette.colour(
+                                        hue: "red", step: .base) ?? theme.text)
+                                     : swiftUIColour(theme.secondaryText)
+                                        .opacity(0.65)))
+                }
+            }
+            .frame(height: 110)
+            .frame(maxWidth: .infinity)
+
+            Text("\(trace.count) residues with an RSRZ · "
+                 + "\(report.outlierCount) above 2, the wwPDB's own "
+                 + "threshold · \(report.residues.count - trace.count) "
+                 + "modelled residues have none and are not plotted")
+                .font(.system(size: CGFloat(TypeScale.size(.caption)) - 1))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+                .fixedSize(horizontal: false, vertical: true)
+
+            // **THE WORST FEW, NAMED AND CLICKABLE.** A trace shows that
+            // something is wrong; it does not say which residue, and that
+            // is the question a reader has next.
+            ForEach(worst(trace), id: \.id) { row in
+                Button { onStatement(row.statement) } label: {
+                    HStack(spacing: 4) {
+                        Text("\(row.name) \(row.number) \(row.chain)")
+                            .foregroundStyle(swiftUIColour(theme.text))
+                        Spacer(minLength: 0)
+                        Text(String(format: "%.2f", row.value))
+                            .monospacedDigit()
+                            .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    }
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(row.statement)
+            }
+        }
+    }
+
+    private struct WorstRow: Identifiable {
+        let id: String
+        let name: String
+        let number: Int
+        let chain: String
+        let value: Float
+        let statement: String
+    }
+
+    private func worst(_ trace: [ValidationReport.Residue]) -> [WorstRow] {
+        trace.sorted { ($0.rsrz ?? 0) > ($1.rsrz ?? 0) }
+            .prefix(5)
+            .map { r in
+                WorstRow(
+                    id: "\(r.chain)|\(r.number)",
+                    name: r.name, number: r.number, chain: r.chain,
+                    value: r.rsrz ?? 0,
+                    statement: r.chain.isEmpty
+                        ? "select residue \(r.number)"
+                        : "select residue \(r.number) of chain \(r.chain)")
+            }
+    }
+}

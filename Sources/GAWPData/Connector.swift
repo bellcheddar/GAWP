@@ -22,9 +22,21 @@ public struct Endpoint: Sendable, Codable, Equatable {
     public let kind: String
     /// What this endpoint sends. Declared, not inferred.
     public let egress: EgressClass
+    /// **WHETHER THIS HOST WANTS THE ACCESSION IN LOWER CASE.**
+    ///
+    /// GAWP normalises a PDB accession to upper case, because that is how
+    /// everyone writes one and how RCSB serves it. PDBe's `entry-files`
+    /// path does not: `1atp_validation.xml` is the file and
+    /// `1ATP_validation.xml` is a 404. Declared here so the knowledge
+    /// lives with the endpoint rather than at whichever call site found
+    /// out the hard way.
+    public let lowercaseAccession: Bool
 
-    public init(id: String, path: String, kind: String, egress: EgressClass) {
-        self.id = id; self.path = path; self.kind = kind; self.egress = egress
+    public init(id: String, path: String, kind: String,
+                egress: EgressClass, lowercaseAccession: Bool = false) {
+        self.id = id; self.path = path; self.kind = kind
+        self.egress = egress
+        self.lowercaseAccession = lowercaseAccession
     }
 }
 
@@ -67,10 +79,15 @@ public struct ConnectorManifest: Sendable, Codable, Equatable {
     /// runs would make the ledger's record of what was sent unreproducible.
     public func url(_ endpoint: Endpoint, accession: String,
                     query: [String: String] = [:]) -> URL? {
+        // The endpoint says whether its host wants lower case; see
+        // `Endpoint.lowercaseAccession`, which exists because PDBe's
+        // entry-files path 404s on the upper-case name GAWP normalises to.
+        let asked = endpoint.lowercaseAccession
+            ? accession.lowercased() : accession
         let path = endpoint.path.replacingOccurrences(
             of: "{accession}",
-            with: accession.addingPercentEncoding(
-                withAllowedCharacters: .urlPathAllowed) ?? accession)
+            with: asked.addingPercentEncoding(
+                withAllowedCharacters: .urlPathAllowed) ?? asked)
         guard var parts = URLComponents(
             string: "\(scheme)://\(host)\(path)") else { return nil }
         if !query.isEmpty {
@@ -319,9 +336,25 @@ public enum Connectors {
             // plot built from it is a sparse set of ticks rather than the
             // curve Marc asked for. The wwPDB validation report carries
             // the number on every modelled residue.
+            // **LOWERCASE, AND THE HOST MEANS IT.**
+            //
+            // `/pdbe/entry-files/download/1atp_validation.xml` is 162 kB
+            // and `/…/1ATP_validation.xml` is a 404 — and GAWP normalises
+            // a PDB accession to UPPERCASE everywhere else, so the first
+            // version of the matrix tab asked for the uppercase name and
+            // showed "no matrix: HTTP 404" for an entry whose report
+            // exists. A 404 reads as "this entry has no validation
+            // report", which is R2's plausible wrong answer: the reader
+            // concludes something about the structure when the only fact
+            // is that the question was spelled wrong.
+            //
+            // `lowercaseAccession` is declared on the endpoint rather
+            // than applied at the one call site, so the next caller does
+            // not rediscover this.
             Endpoint(id: "report",
                      path: "/pdbe/entry-files/download/{accession}_validation.xml",
-                     kind: "xml", egress: .accession),
+                     kind: "xml", egress: .accession,
+                     lowercaseAccession: true),
         ],
         licence: "CC0 1.0", version: "2026-11")
 

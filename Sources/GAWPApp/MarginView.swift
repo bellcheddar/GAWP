@@ -187,6 +187,14 @@ struct MarginView: View {
     /// Moves the card to another candidate.
     var onLigandIndex: (Int) -> Void = { _ in }
 
+    // **THE MATRIX TAB.** Marc: a PAE matrix for a predicted model, RSRZ
+    // against residue for a deposited one. Which arrives is decided by
+    // the structure's own method; see `fetchMatrix`.
+    var pae: PredictedAlignedError? = nil
+    var validation: ValidationReport? = nil
+    /// Why neither did, if neither did. Never nil-and-silent.
+    var matrixFailure: String? = nil
+
     /// Which annotation sources are expanded. The structure's own on load;
     /// see `annotationsPanel`. A `@State` for the same reason `modelOpen`
     /// is one: folding changes what the reader can see and nothing about
@@ -1015,6 +1023,22 @@ struct MarginView: View {
                 FeatureEmpty(theme: theme, tab: tab)
             } else {
                 contactsTab
+            }
+        case .matrix:
+            if pae != nil || validation != nil {
+                ScrollView {
+                    MatrixCard(theme: theme, pae: pae,
+                               validation: validation,
+                               onStatement: onStatement)
+                }
+            } else if let matrixFailure {
+                // R2: say what happened, with the reason.
+                Text("no matrix: \(matrixFailure)")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                FeatureEmpty(theme: theme, tab: tab)
             }
         case .ligand:
             if ligands.isEmpty {

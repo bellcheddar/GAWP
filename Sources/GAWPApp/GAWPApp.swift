@@ -1459,6 +1459,17 @@ struct ShellView: View {
     /// Codes currently being fetched, so a redraw does not ask twice.
     @State private var ligandAsking: Set<String> = []
 
+    // **THE MATRIX TAB'S TWO SOURCES.** Marc, 2026-12-02: *"Aligned
+    // residue vs Scored residue matrix plot from alphafold.com for
+    // modeled structures, for experimental structures, this will display
+    // RSRZ vs residue"*. Two different files from two different hosts,
+    // and which one is asked for is decided by the structure's own
+    // method rather than guessed.
+    @State private var paeMatrix: PredictedAlignedError?
+    @State private var validation: ValidationReport?
+    /// Why neither arrived, if neither did. **Never nil-and-silent.**
+    @State private var matrixFailure: String?
+
     /// **WHAT A SNAPSHOT SHOWS, when the live state has not been filled in.**
     ///
     /// A `--screenshot` render goes through `ImageRenderer`, so `onAppear`
@@ -4652,6 +4663,9 @@ struct ShellView: View {
         // is still being ranked.
         ligandIndex = 0
         ligandFailures = [:]
+        paeMatrix = nil
+        validation = nil
+        matrixFailure = nil
         // **`structureRevision` AS IT IS, not one past it.** It was
         // incremented a few lines above, so `+ 1` made a stamp no load would
         // ever carry: the guard in `fetchUniProtAnnotations` could not pass,
@@ -4677,6 +4691,7 @@ struct ShellView: View {
             let code = candidate.code
             Task { await fetchLigandComponent(code) }
         }
+        Task { await fetchMatrix(for: structure, revision: revision) }
         ribbon = Self.ribbon(for: structure)
         // See `InteractionTest.residueOfAtom`.
         InteractionTest.residueOfAtom = structure.atoms.residueIndex
@@ -5142,7 +5157,10 @@ struct ShellView: View {
             ligandIndex: min(ligandIndex, max(0, marginLigands.count - 1)),
             ligandComponent: shownLigandCode.flatMap { ligandEntries[$0] },
             ligandFailure: shownLigandCode.flatMap { ligandFailures[$0] },
-            onLigandIndex: { ligandIndex = $0 })
+            onLigandIndex: { ligandIndex = $0 },
+            pae: paeMatrix,
+            validation: validation,
+            matrixFailure: matrixFailure)
     }
 
     /// **THE ANNOTATION CHIPS.** The structure's own sources are computed
@@ -5257,6 +5275,101 @@ struct ShellView: View {
             // nobody anywhere.
             ligandFailures[code] = "\(error)"
         }
+    }
+
+    /// **THE MATRIX TAB'S DATA, from whichever source this structure has.**
+    ///
+    /// A predicted model has a PAE matrix beside it at AlphaFold; a
+    /// deposited one has a wwPDB validation report with an RSRZ on every
+    /// modelled residue. **THE CHOICE IS THE FILE'S, not a guess:**
+    /// `ExperimentalMethod.isPredicted` has been read from the coordinates
+    /// since Phase 1, and asking the wrong host would produce a 404 that
+    /// reads like an absence of data rather than a wrong question.
+    private func fetchMatrix(for s: Structure, revision: Int) async {
+        func settle(_ reason: String) {
+            guard structureRevision == revision else { return }
+            matrixFailure = reason
+        }
+        guard FileRequests.shared.networkReachable else {
+            settle("offline"); return
+        }
+        guard let cache = Self.structureCache() else {
+            settle("no cache directory"); return
+        }
+        let deadline = Task { [revision] in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled, structureRevision == revision,
+                  paeMatrix == nil, validation == nil else { return }
+            matrixFailure = "no answer in 20 s"
+        }
+        defer { deadline.cancel() }
+
+        let id = s.id.trimmingCharacters(in: .whitespaces)
+        if s.method.isPredicted {
+            // **THE ACCESSION IS THE UNIPROT ONE, not the file's name.**
+            // An AlphaFold model is `AF-P69905-F1-model_v6`, and the PAE
+            // file is keyed on P69905. Asking for the whole id gives a
+            // 404 that would read as "this model has no PAE".
+            guard let accession = Self.uniProtAccession(ofPredicted: id)
+            else {
+                settle("this model's name does not carry a UniProt "
+                       + "accession, so there is nothing to ask for")
+                return
+            }
+            let policy = NetworkPolicy(
+                airGapped: false, standingConsent: [.accession],
+                allowedHosts: [Connectors.alphafold.host])
+            let fetcher = Fetcher(cache: cache, ledger: ledger,
+                                  policy: policy,
+                                  transport: URLSessionTransport())
+            do {
+                let data = try await fetcher.fetch(
+                    Connectors.alphafold, endpointID: "pae",
+                    accession: accession,
+                    reason: "PAE matrix for \(accession)")
+                let matrix = try PredictedAlignedError.read(data)
+                guard structureRevision == revision else { return }
+                paeMatrix = matrix
+            } catch {
+                settle("\(error)")
+            }
+        } else {
+            guard case .success(let accession) = Accession.classify(id),
+                  case .pdb = accession else {
+                settle("this file has no PDB id, so there is no "
+                       + "validation report to ask for")
+                return
+            }
+            let policy = NetworkPolicy(
+                airGapped: false, standingConsent: [.accession],
+                allowedHosts: [Connectors.pdbeValidation.host])
+            let fetcher = Fetcher(cache: cache, ledger: ledger,
+                                  policy: policy,
+                                  transport: URLSessionTransport())
+            do {
+                let data = try await fetcher.fetch(
+                    Connectors.pdbeValidation, endpointID: "report",
+                    accession: accession.normalised,
+                    reason: "validation report for \(accession.normalised)")
+                let report = try ValidationReport.read(data)
+                guard structureRevision == revision else { return }
+                validation = report
+            } catch {
+                settle("\(error)")
+            }
+        }
+    }
+
+    /// `AF-P69905-F1-model_v6` -> `P69905`. Nil for anything that is not
+    /// an AlphaFold model name, which is the honest answer for a
+    /// prediction that came from somewhere else.
+    static func uniProtAccession(ofPredicted id: String) -> String? {
+        let parts = id.uppercased().split(separator: "-")
+        guard parts.count >= 2, parts[0] == "AF" else { return nil }
+        let candidate = String(parts[1])
+        guard case .success(let accession) = Accession.classify(candidate),
+              case .uniProt = accession else { return nil }
+        return candidate
     }
 
     private func fetchUniProtAnnotations(for s: Structure, revision: Int) async {
