@@ -8589,6 +8589,23 @@ struct ChipView: View {
 /// so there is exactly one copy of the draw sequence, and the on-screen one
 /// cannot drift from the one the 156 render tests exercise.
 struct CanvasWorkspace: View {
+    /// **SAMPLES PER IDLE FRAME, which was one.**
+    ///
+    /// `ExportSampling.liveTraced` is 256 and its comment described the
+    /// result as "about four seconds of refinement after the camera
+    /// stops, visibly improving throughout". Measured on 1ATP it was
+    /// **3.70 s**, and since the denoiser gives up at eight samples,
+    /// nearly all of it is raw Monte Carlo speckle in full view — which
+    /// is what Marc reported twice as the structure shimmering after he
+    /// stopped moving it.
+    ///
+    /// Eight samples a frame converges in about a second instead. The
+    /// cost is a longer frame while idle, which nothing is waiting on; a
+    /// drag goes back to one sample, because that frame has to land
+    /// inside a display interval and a moving camera resets the
+    /// accumulator regardless.
+    static let idleTraceBatch = 8
+
     /// `--stress <atoms>`: synthetic geometry for a scale measurement.
     var stressAtoms: Int? {
         let args = CommandLine.arguments
@@ -9178,16 +9195,78 @@ struct CanvasWorkspace: View {
         /// a drag, a pan, a pinch, the wheel, a spin or a typed sentence.
         /// The id buffer is stale for the same reason and is marked so.
         /// Returns whether the camera moved since the last frame.
+        /// When the camera last changed. **"Has it been still a while"
+        /// is a different question from "did it move this frame",** and
+        /// only the first one distinguishes an idle viewport from a drag:
+        /// at 60 Hz with 176 gesture events over 110 frames, plenty of
+        /// dragged frames carry no new camera at all. Batching on the
+        /// per-frame answer put an 83 ms frame in the middle of a
+        /// gesture, twice.
+        var lastCameraMove: CFTimeInterval = 0
+
         func cameraMovedSinceLastFrame() -> Bool {
             guard drawnCamera != camera else { return false }
             drawnCamera = camera
+            lastCameraMove = CACurrentMediaTime()
             accumulation?.reset()
             pickIDsStale = true
             return true
         }
 
+        /// Long enough that no pause between two gesture events counts as
+        /// idle. A quarter second is about fifteen display intervals.
+        static let stillBeforeBatching: CFTimeInterval = 0.25
+
+        /// Whether the viewport has been untouched long enough to spend a
+        /// long frame refining.
+        var hasBeenStill: Bool {
+            CACurrentMediaTime() - lastCameraMove > Self.stillBeforeBatching
+        }
+
+        /// **THE BATCH GROWS WITH HOW LONG THE HAND HAS BEEN OFF.**
+        ///
+        /// A batch is committed before the next gesture event can arrive,
+        /// so whatever size it is, that is the hitch a resumed drag
+        /// inherits. Jumping straight to eight put a 67 ms frame at the
+        /// START of every drag — the viewport had been still, so the
+        /// expensive frame was already in flight when the hand moved.
+        ///
+        /// Ramping bounds it by the thing it should be bounded by: how
+        /// likely the user is to move again. A quarter second after
+        /// stopping, two samples; a second after, the full batch. Someone
+        /// who resumes quickly loses 17 ms, not 67.
+        func traceBatch(limit: Int) -> Int {
+            let still = CACurrentMediaTime() - lastCameraMove
+            // **THE BATCH IS THE HITCH.** A command buffer is committed
+            // before the hand can arrive, so `beginInteraction` cannot
+            // recall it: whatever size is in flight is what a resumed
+            // drag waits for. Eight samples measured 66 ms, which took a
+            // drag from 60.0 fps to 55.4.
+            //
+            // Two samples is about 20 ms — one display interval, below
+            // noticing — and it holds for the whole window in which
+            // somebody might plausibly grab the figure again. After two
+            // seconds of stillness they have stopped, and the rest of the
+            // convergence can go at full width.
+            switch still {
+            case ..<Self.stillBeforeBatching: return 1
+            case ..<2.0: return min(2, limit)
+            default: return limit
+            }
+        }
+
         /// The user is interacting: tier A, at full resolution.
         func beginInteraction() {
+            // **THE GESTURE COUNTS AS A CAMERA MOVE, before the camera
+            // has moved.**
+            //
+            // A drag's FIRST frame arrives before any new camera, so a
+            // stillness gate still reads "idle" and commits a full batch
+            // — one 83 ms frame at the start of every drag, which cost
+            // five frames and took 60.0 fps to 55.0. Measured both ways.
+            // Marking the move here means the hand touching the mouse is
+            // what ends the idle, which is what idle meant all along.
+            lastCameraMove = CACurrentMediaTime()
             guard scheduler.tier != .interactive else { return }
             scheduler.beginInteraction()
             // Discarded, not paused: averaging across a camera move blends two
@@ -11742,6 +11821,42 @@ struct CanvasWorkspace: View {
                         let traceNewSample =
                             !acc.hasSettled(target: settleTarget)
                         if traceNewSample {
+                            // **A STILL CAMERA TAKES SEVERAL SAMPLES A
+                            // FRAME; A MOVING ONE TAKES ONE.**
+                            //
+                            // Measured on 1ATP: release to convergence
+                            // was 3.70 s at one sample a frame, and the
+                            // denoiser stops at eight — so about three
+                            // and a half seconds of raw Monte Carlo
+                            // refining in full view after the hand comes
+                            // off. That is Marc's "shimmers/speckles
+                            // after movement is stopped", and the
+                            // constant's own comment called it "visibly
+                            // improving throughout" as though that were
+                            // the point.
+                            //
+                            // A dragged frame must still land inside a
+                            // display interval, so it keeps one sample;
+                            // a moving camera resets the accumulator
+                            // every frame anyway, making a batch pure
+                            // waste. Idle, nothing is waiting on the
+                            // frame rate.
+                            // **"DID THE CAMERA MOVE THIS FRAME", not
+                            // "which tier".**
+                            //
+                            // The tier was the first test and it cost 83
+                            // ms on a dragged frame: a drag does not hold
+                            // `.interactive` between gesture events, so
+                            // batched frames landed in the middle of one
+                            // and the worst interval went from 17.7 ms to
+                            // 83.3 ms. `cameraMoved` is read a few lines
+                            // above from `cameraMovedSinceLastFrame`,
+                            // which is the exact question — and it is the
+                            // same call that resets the accumulator, so a
+                            // frame that moved has nothing to batch into
+                            // anyway.
+                            let batch = engine.traceBatch(
+                                limit: Self.idleTraceBatch)
                             try? engine.renderer.drawTraced(
                                 into: drawable, tracer: tracer,
                                 camera: engine.camera, accumulation: acc,
@@ -11751,7 +11866,8 @@ struct CanvasWorkspace: View {
                                 // ids, which describe this view only once
                                 // the pass above has refreshed them.
                                 outline: !engine.pickIDsStale,
-                                colourVision: colourVision)
+                                colourVision: colourVision,
+                                samplesThisFrame: batch)
                             FrameCounter.shared.tracedFrames += 1
                             FrameCounter.shared.tracedNewFrames += 1
                             return

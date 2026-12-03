@@ -1,0 +1,6 @@
+load 1atp
+show the protein as cartoon
+colour the protein by chain
+show the small molecules as sticks
+colour the small molecules by element
+hide water

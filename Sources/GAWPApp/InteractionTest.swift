@@ -2521,6 +2521,76 @@ extension InteractionTest {
                                              camera: camera)
         for f in failures { print("FAIL drag — \(f)") }
         if failures.isEmpty { print("ok   drag — traced and smooth") }
+        // **`GAWP_DRAG_HOLD` KEEPS THE WINDOW ALIVE AFTER THE RELEASE.**
+        //
+        // Marc: *"the structure still shimmers/speckles after movement is
+        // stopped"*. A still scene that was never touched is pixel-stable
+        // — measured, two captures six seconds apart, 616,770 canvas
+        // pixels identical — so whatever he is seeing needs the GESTURE
+        // path, and a scripted `spin` does not take it: it moves the
+        // camera from inside the draw closure and leaves the tier
+        // `.settled`, never calling `beginInteraction`.
+        //
+        // This is the only instrument that drags for real. Holding
+        // afterwards lets the same running process be photographed twice
+        // with the hand off the mouse, which is the condition being
+        // described.
+        // **HOW LONG THE FIGURE KEEPS CHANGING ONCE THE HAND IS OFF**,
+        // measured on every run rather than when somebody remembers to
+        // ask. Marc reported the structure shimmering after he stopped
+        // moving it, twice, and nothing here could have contradicted or
+        // confirmed him: `--frametest` renders a still camera and this
+        // instrument stopped at the release.
+        var convergedAfter: Double?
+        do {
+            let start = CACurrentMediaTime()
+            while CACurrentMediaTime() - start < 8 {
+                if FrameCounter.shared.settledSamples >= 256 {
+                    convergedAfter = CACurrentMediaTime() - start
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+        if let took = convergedAfter {
+            print(String(format:
+                "drag      the image converged %.2f s after the release "
+                + "(256 traced samples)", took))
+            // **A BOUND, NOT A BENCHMARK.** One sample a frame took
+            // 3.70 s, and the denoiser gives up at eight samples, so
+            // almost all of that was raw Monte Carlo speckle in full
+            // view. Batching idle frames brought it to 1.81 s. Two and a
+            // half seconds leaves room for a slower machine and still
+            // fails the behaviour Marc reported.
+            if took > 2.5 {
+                failures.append(String(format:
+                    "the figure kept refining for %.2f s after the hand "
+                    + "came off, which reads as shimmer", took))
+            }
+        } else {
+            print("drag      NOT MEASURED — the image had not converged "
+                  + "eight seconds after the release")
+        }
+        if ProcessInfo.processInfo.environment["GAWP_DRAG_HOLD"] != nil {
+            print("drag      holding after release, for a screenshot")
+            // **HOW LONG THE FIGURE KEEPS CHANGING ONCE THE HAND IS OFF.**
+            //
+            // `ExportSampling.liveTraced` is 256 (literal here: GAWPStyle
+            // is not imported by this file) and its own comment says
+            // "about four seconds of refinement after the camera stops,
+            // visibly improving throughout". Denoising stops at eight
+            // samples, so from there to convergence the image is raw
+            // Monte Carlo — which is Marc's "shimmers/speckles after
+            // movement is stopped", stated in the source as a feature.
+            // This measures it rather than trusting the estimate.
+            // Long enough for a screenshot of the settled figure, then
+            // out — held open, the process is killed by the caller's
+            // timeout and Swift's buffered stdout dies with it, which
+            // threw away this measurement twice before it was written
+            // down.
+            try? await Task.sleep(for: .seconds(8))
+            exit(0)
+        }
         exit(failures.isEmpty ? 0 : 1)
     }
 }

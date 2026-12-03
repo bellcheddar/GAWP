@@ -17297,3 +17297,50 @@ comes next.
 **Not swept:** neutron diffraction, electron crystallography, fibre
 diffraction, and a structure with multiple distinct ligands rather than
 copies of one. No fixture for any of them in the corpus.
+
+---
+
+## 2026-12-03 — "it still shimmers after movement is stopped"
+
+Marc, twice. Nothing in the project could confirm or contradict him:
+`--frametest` renders a still camera, and `--dragtest` stopped measuring at
+the release.
+
+**A settled figure is pixel-stable.** Two screen captures of the same running
+window, six seconds apart, untouched: **616,770 canvas pixels, zero changed**.
+So whatever he was seeing was not a steady state, and the first instinct —
+that something kept redrawing — was wrong.
+
+**It is the convergence, and the source said so.** `ExportSampling.liveTraced`
+is 256 samples, with a comment describing "about four seconds of refinement
+after the camera stops, **visibly improving throughout**". Measured on 1ATP,
+release to convergence at one sample a frame:
+
+| | |
+|---|---|
+| samples | 256 |
+| **time to converge** | **3.70 s** |
+| denoising stops at | 8 samples |
+
+So roughly three and a half seconds of raw Monte Carlo speckle in full view,
+every time the hand comes off. Written down as a feature.
+
+**The fix is to spend the idle frames.** A still viewport traces one sample a
+frame and waits 16 ms for a display interval it has no reason to meet.
+
+| | drag fps | worst frame | converged after |
+|---|---|---|---|
+| one sample a frame | 60.0 | 17.7 ms | **3.72 s** |
+| eight, gated on tier | 55.4 | 83.4 ms | 1.44 s |
+| eight, gated on "still 0.25 s" | 55.4 | 66.9 ms | 1.44 s |
+| **two, then eight after 2 s** | **59.3** | **32.0 ms** | **1.81 s** |
+
+**The batch IS the hitch, and that is why the first three attempts cost
+frames.** A command buffer is committed before a hand can arrive, so
+`beginInteraction` cannot recall it: whatever is in flight is what a resumed
+drag waits for. Two samples is about 20 ms — one display interval — and it
+holds through the whole window in which somebody might grab the figure again.
+After two seconds they have stopped, and the rest goes at full width.
+
+`--dragtest` now measures this on every run and fails over 2.5 s, so the
+behaviour cannot return unnoticed.

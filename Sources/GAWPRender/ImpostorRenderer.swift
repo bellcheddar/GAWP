@@ -1734,18 +1734,48 @@ public extension ImpostorRenderer {
                     bounces: Int = 2,
                     lighting: Lighting = .threePoint,
                     outline: Bool = false,
-                    colourVision: ColourVision? = nil) throws {
+                    colourVision: ColourVision? = nil,
+                    /// **HOW MANY SAMPLES THIS FRAME CARRIES.**
+                    ///
+                    /// One is right while the camera is moving: the frame
+                    /// has to land inside a display interval and a moving
+                    /// camera resets the accumulator anyway. It is wrong
+                    /// once the hand comes off. Measured on 1ATP, release
+                    /// to convergence at one sample a frame took **3.70 s**
+                    /// for 256 samples, and the denoiser stops at eight —
+                    /// so about three and a half seconds of raw Monte
+                    /// Carlo refining in full view, which is Marc's
+                    /// "shimmers/speckles after movement is stopped".
+                    ///
+                    /// Several samples in one command buffer cost one
+                    /// resolve and one present between them instead of
+                    /// one each, and the viewport is idle while it
+                    /// happens.
+                    samplesThisFrame: Int = 1) throws {
         let width = drawable.texture.width
         let height = drawable.texture.height
         guard width > 0, height > 0 else { return }
         guard let cmd = queue.makeCommandBuffer() else {
             throw RenderError.noCommandQueue
         }
-        let mean = try tracedLiveFrame(
+        var mean = try tracedLiveFrame(
             tracer: tracer, camera: camera, accumulation: accumulation,
             sampleIndex: sampleIndex, background: background,
             bounces: bounces, lighting: lighting,
             width: width, height: height, in: cmd)
+        // The rest of this frame's batch, each one a further sample into
+        // the same accumulator. Only the last mean is resolved, because
+        // the earlier ones are intermediate states nobody sees.
+        if samplesThisFrame > 1 {
+            for extra in 1..<samplesThisFrame {
+                mean = try tracedLiveFrame(
+                    tracer: tracer, camera: camera,
+                    accumulation: accumulation,
+                    sampleIndex: sampleIndex + extra, background: background,
+                    bounces: bounces, lighting: lighting,
+                    width: width, height: height, in: cmd)
+            }
+        }
         // **THE SAME FORMAT MISMATCH AS THE LIVE PATH HAD.** The ray
         // tracer accumulates into `rgba16Float` and the drawable is
         // `bgra8Unorm`, and a Metal blit does not convert. Found by the

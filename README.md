@@ -79,6 +79,10 @@ predicted model by UniProt accession, or a file on this Mac — and four
 sentences you can click to see what one does. Thirteen structures ship inside
 the app, so it works with the network off.</sup>
 
+<img src="docs/images/gawp-1atp.png" alt="GAWP showing 1ATP — the catalytic subunit of cAMP-dependent protein kinase with ATP, two manganese ions and the inhibitor peptide. The protein is a cartoon coloured by chain, the small molecules are element-coloured sticks and the waters are hidden. The multifunction panel is on the chat tab, showing the six sentences that made the figure; the annotations and interactions panels sit below it, and the sequence ruler runs along the bottom." width="100%">
+</p>
+
+<p align="center">
 <img src="docs/images/gawp-haemoglobin.png" alt="GAWP showing haemoglobin as a cartoon coloured by chain, with the haem groups as spheres coloured by element and the waters hidden. The script margin on the right lists the seven sentences that made the figure; the sequence panel along the bottom shows the ruler, sites, sequence, secondary structure and B-factor tracks." width="100%">
 
 <sup>Haemoglobin (1HHO), waters hidden, after seven sentences. Top right is the
@@ -206,6 +210,10 @@ saves it.
 
 ### 💬 Chat — ask about the structure, in its own words
 
+<p align="center">
+<img src="docs/images/panels/chat.png" alt="The chat tab on 1ATP: the six sentences that built the figure, and the box that takes a question or a statement." width="300">
+</p>
+
 Ask `how many chains are there`, `who deposited this`, `what is the molecular
 weight`, `is the DFG in or out`. **Every answer names the source it came
 from**, and a question nothing can answer says so rather than guessing. The
@@ -224,6 +232,10 @@ four to four in four.
 
 ### 📐 Ramachandran — φ/ψ for every residue, clickable
 
+<p align="center">
+<img src="docs/images/panels/rama.png" alt="The Ramachandran tab on 1ATP: 352 residues, 294 favoured, four outliers in red, with the caption naming the regions as published broad boundaries rather than MolProbity contours." width="300">
+</p>
+
 Clicking a point selects that residue and takes the view to it. Outliers are
 marked by shape and luminance as well as hue, because about 8% of men have
 red–green colour vision deficiency and an outlier nobody can see is the one
@@ -237,6 +249,10 @@ residue *per model*, and the caption counts points rather than calling them
 residues.
 
 ### 🔲 Matrix — predicted aligned error, or fit to density
+
+<p align="center">
+<img src="docs/images/panels/matrix.png" alt="The matrix tab on AlphaFold's P69905, haemoglobin alpha: a 142 by 142 predicted aligned error heatmap, dark along the diagonal where the model is most confident." width="300">
+</p>
 
 For a predicted model, AlphaFold's **PAE matrix**: for every ordered pair of
 residues, how far one would sit from its true position if the structure were
@@ -253,6 +269,10 @@ and the tab says exactly that instead of drawing an empty plot.
 
 ### 📄 PDB header — what the depositors said
 
+<p align="center">
+<img src="docs/images/panels/header.png" alt="The header tab on 1ATP: title, entry, method, resolution, R-work with the missing R-free named, dates, classification, keywords, depositors and the primary citation." width="300">
+</p>
+
 Title, entry, method, resolution, R-factors, dates, classification, keywords,
 depositors and the primary citation, laid out and selectable.
 
@@ -263,6 +283,10 @@ tested against held-out reflections, which is worth knowing rather than
 hiding.
 
 ### ⚛️ Ligands — the bound molecule, drawn
+
+<p align="center">
+<img src="docs/images/panels/ligand.png" alt="The ligands tab on 1ATP: ATP drawn from its connection table with element-coloured heteroatoms on the panel's glass, and MW 507.2, cLogP -1.63 and TPSA 279.1 beneath it, each naming its published method." width="300">
+</p>
 
 The main ligand or cofactor, drawn flat from its connection table, with
 molecular weight, cLogP and TPSA under it. Crystallisation additives are
@@ -279,6 +303,10 @@ figure names its method, and a molecule the layout cannot draw cleanly is
 refused with the reason rather than drawn tangled.
 
 ### 🔗 Contacts — every interaction with the ligand
+
+<p align="center">
+<img src="docs/images/panels/plip.png" alt="The contacts tab on 1ATP: 29 hydrogen bonds between ATP and the kinase, each row naming both atoms, the distance, and whether the heavy-atom fallback was used." width="300">
+</p>
 
 Type, both atoms, the distance, and whether a real hydrogen was available or
 the heavy-atom fallback was used. Clicking a row opens both residues.

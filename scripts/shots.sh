@@ -133,3 +133,20 @@ sleep "$SETTLE"
 png="$OUT/$NAME.png"
 screencapture -o -x -l"$win" "$png"
 ./scripts/shot-check.sh "$png" "$PIXELS"
+
+# **A SECOND FRAME, SECONDS LATER, OF A SCENE NOBODY TOUCHED.**
+#
+# `GAWP_SHOTS_TWICE=<seconds>` captures again after that long and leaves
+# the result beside the first. Two photographs of a still figure from ONE
+# running app: if they differ, the image is still changing with the camera
+# stationary, which is Marc's "shimmers/speckles after movement is
+# stopped" expressed as a number rather than an impression.
+#
+# Relaunching the app twice cannot measure this -- a new process reseeds
+# whatever is random, so two runs differ whether or not a single run is
+# stable.
+if [ -n "${GAWP_SHOTS_TWICE-}" ]; then
+  sleep "$GAWP_SHOTS_TWICE"
+  screencapture -o -x -l"$win" "$OUT/$NAME-again.png"
+  echo "shot      $NAME-again.png taken ${GAWP_SHOTS_TWICE}s later, same window, untouched"
+fi
