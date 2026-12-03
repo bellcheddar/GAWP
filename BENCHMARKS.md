@@ -17084,3 +17084,62 @@ settling"*.
 **Not measured:** whether the phase 1–3 audit's checks are genuinely
 independent of one another's temp state, which is the question that decides
 whether overlapping them is safe.
+
+---
+
+## 2026-12-03 — the six-feature margin panel, measured
+
+Marc, 2026-12-02: *"a new multi-feature glass panel to the right margin,
+replacing the current command lists panel … 6 main functions with navigation
+at the top"*. All six work. Everything below was measured on the build host,
+against the committed fixtures, with no network in any test (R7).
+
+**The data each tab draws.**
+
+| tab | measured |
+|---|---|
+| chat | 46 facts on 1ATP, from the coordinates and the deposited header |
+| ramachandran | 352 residues · 294 favoured · 4 outliers (1ATP) |
+| matrix | 142 × 142 PAE (P69905); 354 RSRZ values, 1 above 2 (1ATP) |
+| header | title, entry, method, 2.20 Å, R-work 0.177, 7 depositors |
+| ligands | 3 candidates on 1ATP; ATP at MW 507.2, cLogP −1.63, TPSA 279.1 |
+| contacts | 53 contacts in 8 kinds (1ATP) |
+
+**Numbers that moved because they were wrong.**
+
+| what | was | is | why |
+|---|---|---|---|
+| 1ATP chains | 7 | 2 (E, I) | the mmCIF LABEL count included 5 water and ligand chains |
+| 1ATP polymer weight | 42 973.8 Da | 42 883.7 Da | 90.1 Da = 5 peptide-bond waters, missed via the chain count above |
+| 1BNA polymer weight | 7 452.8 Da | 7 292.8 Da | 160.0 Da = 2 × HPO₃; the dictionary entries are nucleoside MONOphosphates and its 5′ ends are free hydroxyls. 7 292.8 is the published mass of (CGCGAATTCGCG)₂ |
+| 1BNA chains | "no polymer chains" | 2 (A, B) | a hand-written peptide-linkage list; `EntityType.polymer` is the file's own answer |
+| 1EHZ net charge | −1 | −76 | `atomNames` is a NAME TABLE and was indexed with atom indices |
+| 2RH1 ligand card | CLR (cholesterol) | CAU (carazolol) | 28 heavy atoms against 22, and size was all the ranking trusted; carazolol has 20 protein contacts against cholesterol's 13 |
+
+**Checks that prove a reading rather than suggesting one.**
+
+* The PAE diagonal is exactly **0** at all 142 positions. A residue aligned
+  on itself is zero by construction, so a transposed read, a ragged row or an
+  off-by-one in the row-major indexing all break it — and a count of values
+  does not.
+* The same PAE pair reads **17.0 Å** one way and **10.0 Å** the other, so the
+  matrix is genuinely asymmetric and nothing silently symmetrised it.
+* Every bond in all 39 committed dictionary components is the **same length**
+  (spread 1.0000); the closest non-bonded pair anywhere is **0.720** bond
+  lengths, which is the relaxation's own floor hit exactly.
+* 1ATP's contact table reproduces the PKA literature: Lys72 and Asp184 on the
+  phosphates, Glu121 and Val123 at the hinge, the glycine-rich loop amides,
+  Glu127 on the ribose, and the inhibitor peptide reaching the nucleotide.
+* `gawp-cli count` agrees with the fact index on cysteines (2), tryptophans
+  (6) and waters (103) by a completely separate path.
+
+**Not measured, and worth saying so.** Whether the depiction's layout is
+*good* rather than merely correct: every assertion it passes was also passed
+by four versions that drew dasatinib wrongly. The suite says this in writing.
+`gawp-cli component <f> --depict out.json` is how the drawing gets looked at.
+
+**Found only by looking at all six tabs at once.** `StructureFacts` had 46
+facts, 20 tests, and no input box — reachable only from `gawp-cli ask`. Each
+tab looked finished on its own.
+
+Gate at the end of this work: exit 0, 0 unmeasured, **2,514 tests**.

@@ -267,6 +267,28 @@ struct FeaturePanelTests {
                 "the matrix card still writes bare statements")
     }
 
+    /// **A PANEL MUST NOT DESCRIBE ITSELF INACCURATELY.**
+    ///
+    /// The ligand tab's empty message said crystallisation additives
+    /// "are not shown". `LigandChoice` demotes them and never hides them,
+    /// deliberately — some structures are about cholesterol — so a
+    /// structure whose only het group is glycerol DOES show glycerol.
+    /// A panel wrong about its own behaviour is the same defect as one
+    /// wrong about a number, in the place a reader is least able to
+    /// check it.
+    @Test("the empty messages describe what the panel actually does")
+    func emptyMessagesAreTrue() throws {
+        let text = try Self.source("FeaturePanel.swift")
+        #expect(!text.contains("additives are not shown"),
+                "the ligand tab claims additives are hidden; they are ranked last")
+        #expect(text.contains("ranked last rather than hidden"),
+                "the ligand tab does not say what happens to additives")
+        // The matrix tab names both sources, because which one applies
+        // depends on the structure and a reader cannot tell from a blank.
+        #expect(text.contains("AlphaFold") && text.contains("validation report"),
+                "the matrix tab does not name the source it needs")
+    }
+
     /// **THE HOUSE RULES APPLY HERE TOO.** `AppSurfaceTests` greps the
     /// whole app target for literals and behaviour, so this file is
     /// already inside that sweep; this names the two that matter for a

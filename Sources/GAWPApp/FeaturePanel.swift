@@ -88,8 +88,17 @@ public enum FeatureTab: String, CaseIterable, Sendable, Identifiable {
             "a deposited header. A file opened from disk without one has "
                 + "nothing here to show."
         case .ligand:
-            "a ligand or cofactor. Waters and crystallisation additives "
-                + "are not shown."
+            // **THIS USED TO SAY ADDITIVES "ARE NOT SHOWN", AND THEY
+            // ARE.** `LigandChoice` demotes glycerol and the lipids
+            // rather than hiding them, deliberately: some structures are
+            // about cholesterol, and a card that refused to draw one
+            // would be wrong in a way its reader cannot fix. So a
+            // structure whose only het group is glycerol DOES show
+            // glycerol — and a panel describing its own behaviour
+            // inaccurately is the same defect as one reporting a number
+            // inaccurately, in the place a reader is least able to check.
+            "a ligand or cofactor. Waters are left out; crystallisation "
+                + "additives are ranked last rather than hidden."
         case .plip:
             "a ligand, because these are the contacts between it and the "
                 + "protein around it."
