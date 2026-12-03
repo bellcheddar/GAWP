@@ -1376,7 +1376,31 @@ struct MarginView: View {
     /// line, and a table row is not an exception to that.
     @ViewBuilder private var contactsTab: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN**, the
+            // rule `lines` above already states and this table ignored.
+            //
+            // 6VXX tables 285 contacts, each a Button wrapping two
+            // stacks, and a plain `VStack` builds every one of them
+            // before the first is seen. A `LazyVStack` materialises them
+            // as the viewport reveals them.
+            //
+            // But the snapshot branch is not optional: `ImageRenderer`
+            // gives a LazyVStack no viewport, and in the `--storeshot`
+            // pass the script transcript rendered NOTHING at all — its
+            // background drew and not one line of text. Swapping the
+            // container without that branch would have reproduced that
+            // exactly, and it is the second time today a view that is
+            // fine on screen would have broken a stored figure.
+            if snapshot {
+                VStack(alignment: .leading, spacing: 0) { contactRows }
+            } else {
+                LazyVStack(alignment: .leading, spacing: 0) { contactRows }
+            }
+        }
+    }
+
+    @ViewBuilder private var contactRows: some View {
+        Group {
                 ForEach(groupedContacts, id: \.0) { kind, rows in
                     Text("\(kind)  \(rows.count)")
                         .font(.system(size: CGFloat(TypeScale.size(.caption)),
@@ -1403,9 +1427,8 @@ struct MarginView: View {
                         .help(row.statement)
                     }
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Kinds in the order they were found, which is the order the

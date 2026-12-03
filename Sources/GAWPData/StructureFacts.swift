@@ -745,7 +745,7 @@ public struct StructureFacts: Sendable, Equatable {
                 !text.isEmpty else { continue }
             facts.append(Fact(
                 key: "sequence.\(chain)",
-                value: text,
+                value: readable(text, chain: chain),
                 source: .coordinates,
                 terms: ["sequence", "sequence of chain \(chain.lowercased())",
                         "residues of chain \(chain.lowercased())"]))
@@ -759,6 +759,29 @@ public struct StructureFacts: Sendable, Equatable {
         }
         return StructureFacts(facts: facts, absent: reallyAbsent,
                               pending: pending)
+    }
+
+    /// **A SEQUENCE A READER CAN READ.**
+    ///
+    /// 6VXX's chain A is 1,273 residues, and answering "what is the
+    /// sequence" with all of them puts 1,316 characters in a chat bubble
+    /// 256 points wide — a wall of letters that pushes every other answer
+    /// off the panel and that nobody reads in that form anyway.
+    ///
+    /// GAWP already has the surface for this: the sequence panel, with
+    /// its ruler, its secondary structure and its B-factor row. So a long
+    /// chain gets its length, its ends, and a pointer to where the whole
+    /// thing is shown properly. A short one — a peptide, an inhibitor —
+    /// is given in full, because for twenty residues the full answer IS
+    /// the readable one.
+    static let fullyShown = 80
+
+    static func readable(_ text: String, chain: String) -> String {
+        guard text.count > fullyShown else { return text }
+        let head = text.prefix(30), tail = text.suffix(10)
+        return "\(text.count) residues in chain \(chain), "
+             + "\(head)…\(tail) — the sequence panel shows it in full, "
+             + "with the ruler"
     }
 
     // MARK: - answering

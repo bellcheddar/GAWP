@@ -338,6 +338,41 @@ struct StructureFactsTests {
         }
     }
 
+    /// **A SEQUENCE A READER CAN READ.**
+    ///
+    /// 6VXX's chain A is 1,281 residues, and answering "what is the
+    /// sequence" with all of them put 1,316 characters into a chat bubble
+    /// 256 points wide — a wall of letters that pushes every other answer
+    /// off the panel and that nobody reads in that form anyway. GAWP
+    /// already has the surface for it: the sequence panel, with the
+    /// ruler, the secondary structure and the B-factor row.
+    ///
+    /// A short chain is still given in full, because for twenty residues
+    /// the complete answer IS the readable one.
+    @Test("a long sequence is summarised and a short one is not")
+    func sequenceIsReadable() throws {
+        let big = try Self.index("6vxx.cif")
+        let answer = try #require(big.answer("what is the sequence"))
+        #expect(answer.fact.value.count < 160,
+                "the answer is \(answer.fact.value.count) characters")
+        #expect(answer.fact.value.contains("1281 residues"),
+                "it does not say how long: \(answer.fact.value)")
+        #expect(answer.fact.value.contains("sequence panel"),
+                "it does not say where the whole thing is: \(answer.fact.value)")
+        // The ends are real, so a reader can recognise the chain.
+        #expect(answer.fact.value.contains("MGILPSPGM"),
+                "the start is missing: \(answer.fact.value)")
+
+        // 1ATP's inhibitor peptide is twenty residues and comes whole.
+        let small = try Self.index("1atp.cif")
+        let peptide = try #require(
+            small.answer("what is the sequence of chain I"))
+        #expect(peptide.fact.value == "TTYADFIASGRTGRRNAIHD",
+                "a 20-residue peptide reads \(peptide.fact.value)")
+        #expect(!peptide.fact.value.contains("…"),
+                "a short sequence was truncated")
+    }
+
     /// **A CITATION MUST NAME THE RIGHT DATABASE.**
     ///
     /// `PfamDomain.accession` is the FAMILY accession — `PF00001` is the

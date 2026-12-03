@@ -322,6 +322,29 @@ struct FeaturePanelTests {
                 "the model is asked before the index")
     }
 
+    /// **LAZY ONLY WHERE THERE IS A VIEWPORT TO BE LAZY IN.**
+    ///
+    /// 6VXX tables 285 contacts, each a Button wrapping two stacks, and a
+    /// plain `VStack` builds every one before the first is seen. But a
+    /// `LazyVStack` under `ImageRenderer` has no viewport and renders
+    /// NOTHING: the script transcript proved that once, drawing its own
+    /// background and not one line of text. `MarginView.lines` carries
+    /// the rule; the contact table ignored it, and swapping the container
+    /// without the snapshot branch would have reproduced the blank.
+    @Test("a long list is lazy on screen and eager in a snapshot")
+    func lazyOnlyWithAViewport() throws {
+        let margin = try Self.source("MarginView.swift")
+        #expect(margin.contains("LazyVStack(alignment: .leading, spacing: 0) { contactRows }"),
+                "the contact table builds all 285 rows eagerly")
+        #expect(margin.contains("VStack(alignment: .leading, spacing: 0) { contactRows }"),
+                "the contact table has no snapshot branch, so a stored figure draws nothing")
+        // Both branches, which is the whole point: one of them alone is
+        // either slow on screen or blank in a figure.
+        let lazyCount = margin.components(separatedBy: "LazyVStack").count - 1
+        #expect(lazyCount >= 2,
+                "only \(lazyCount) lazy container(s): the transcript and the table should both have one")
+    }
+
     /// **THE HOUSE RULES APPLY HERE TOO.** `AppSurfaceTests` greps the
     /// whole app target for literals and behaviour, so this file is
     /// already inside that sweep; this names the two that matter for a
