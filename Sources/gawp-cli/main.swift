@@ -274,6 +274,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       bonds <file>             infer connectivity and report valences
       component <file.cif>     a dictionary entry: MW, TPSA, cLogP, atoms, bonds
       matrix <file>            a PAE matrix (.json) or RSRZ per residue (.xml)
+      ask <file> [question]    facts about a structure, each with its source
                                --depict <out.json> writes its 2-D layout
 
       -- figures (Phase 4) --
@@ -1658,6 +1659,54 @@ do {
                 atoms: n, width: 1920, height: 1080, frames: 30,
                 label: "capsid shell ", shell: true)
             print("  " + shell.line)
+        }
+
+    case "ask":
+        // **THE CHAT TAB'S FACT HALF, HEADLESS.** Marc's first margin tab
+        // answers two different kinds of question: ones that drive the
+        // structure, which `translate` already compiles into grammar, and
+        // ones that ask ABOUT it, which this answers. The split matters
+        // because only the second kind needs a citation.
+        //
+        // With no question it prints the whole index, which is the honest
+        // way to show what the panel can and cannot answer.
+        guard let file = rest.first else { usage() }
+        let asked = Array(rest.dropFirst()).joined(separator: " ")
+        let fileURL = URL(fileURLWithPath: file)
+        let structure = ["bcif", "bin"].contains(
+            fileURL.pathExtension.lowercased())
+            ? try BinaryCIFReader().read(contentsOf: fileURL)
+            : try StructureFile.read(contentsOf: fileURL)
+        // **THE STRUCTURE ALREADY CARRIES ITS HEADER.** `MMCIFReader`
+        // sets `structure.header` as it reads the file, so re-parsing it
+        // here would be a second reader of the same bytes — and the first
+        // version of this command did exactly that before checking.
+        // A .pdb file has no header read behind it and leaves this nil,
+        // which is the honest outcome: `absent` then names the header as
+        // the thing to fetch.
+        let index = StructureFacts.build(structure: structure,
+                                         header: structure.header)
+
+        if asked.isEmpty {
+            print("\(index.facts.count) facts about \(structure.id):")
+            for f in index.facts {
+                let shown = f.value.count > 72
+                    ? String(f.value.prefix(69)) + "..." : f.value
+                print("  \(f.key.padding(toLength: 18, withPad: " ", startingAt: 0))  \(shown)")
+                print("  \(String(repeating: " ", count: 18))  via \(f.source.label)")
+            }
+            if !index.absent.isEmpty {
+                print("\nnot loaded:")
+                for a in index.absent { print("  \(a)") }
+            }
+        } else if let answer = index.answer(asked) {
+            print(answer.sentence)
+        } else {
+            // **R2: LOUD.** A question this index cannot answer gets a
+            // refusal naming the source that would have carried it, not a
+            // nearest-fact guess dressed up as an answer.
+            print(index.missing(for: asked))
+            exit(3)
         }
 
     case "matrix":

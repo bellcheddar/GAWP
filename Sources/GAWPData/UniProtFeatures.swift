@@ -69,13 +69,47 @@ public struct UniProtEntry: Sendable, Equatable {
     public let length: Int?
     public let features: [UniProtFeature]
 
+    // **WHAT THE RESPONSE ALREADY CARRIED AND THIS READER THREW AWAY.**
+    //
+    // Marc, 2026-12-02, listing the questions the chat tab must answer:
+    // *"What is the function of this protein?"*, *"Who is the author of
+    // this protein?"*. The first of those has been arriving in every
+    // UniProt fetch GAWP has ever made, in `comments`, and been discarded
+    // at the door along with the organism, the gene and the keywords. The
+    // reader kept only what the sequence ruler needed.
+    //
+    // The fixture had been trimmed to match: 20 features where the real
+    // response has 100, and no `comments` block at all — so a test
+    // against it could not have noticed any of this. It now holds the
+    // response as the service sends it.
+
+    /// UniProt's own FUNCTION comment, as written, with its evidence tags
+    /// stripped. **Nil where UniProt states none**, which is most of
+    /// TrEMBL — and a chat tab must say "UniProt records no function for
+    /// this accession" rather than compose one.
+    public let function: String?
+    /// `Homo sapiens`.
+    public let organism: String?
+    /// `ADRB2`. The first listed gene name; UniProt lists synonyms too and
+    /// a chat answer that offered all of them would be answering a
+    /// question nobody asked.
+    public let gene: String?
+    /// UniProt's controlled keywords, in its order.
+    public let keywords: [String]
+
     public init(accession: String, name: String, proteinName: String?,
-                length: Int?, features: [UniProtFeature]) {
+                length: Int?, features: [UniProtFeature],
+                function: String? = nil, organism: String? = nil,
+                gene: String? = nil, keywords: [String] = []) {
         self.accession = accession
         self.name = name
         self.proteinName = proteinName
         self.length = length
         self.features = features
+        self.function = function
+        self.organism = organism
+        self.gene = gene
+        self.keywords = keywords
     }
 }
 
@@ -152,12 +186,83 @@ public enum UniProtFeatures {
                 description: raw["description"] as? String ?? "",
                 ligand: ligand))
         }
+        // **THE FUNCTION COMMENT, with UniProt's evidence tags removed.**
+        //
+        // UniProt writes its evidence inline — "…couples to both G(s) and
+        // G(i) proteins (PubMed:2831218, PubMed:7915137)." — which is
+        // correct for a database and wrong read aloud in a chat panel.
+        // The citations are stripped from the sentence and nothing is
+        // added in their place: the answer's source is the accession, and
+        // that is what the panel shows beside it.
+        var function: String?
+        for raw in root["comments"] as? [[String: Any]] ?? [] {
+            guard raw["commentType"] as? String == "FUNCTION" else { continue }
+            let texts = raw["texts"] as? [[String: Any]] ?? []
+            let joined = texts.compactMap { $0["value"] as? String }
+                .joined(separator: " ")
+            if !joined.isEmpty { function = stripEvidence(joined) }
+            break
+        }
+
+        let organism = (root["organism"] as? [String: Any])?[
+            "scientificName"] as? String
+        // The first listed gene only. UniProt lists synonyms beside it,
+        // and an answer offering all of them answers a question nobody
+        // asked.
+        let gene = (root["genes"] as? [[String: Any]])?.first
+            .flatMap { ($0["geneName"] as? [String: Any])?["value"] as? String }
+        let keywords = (root["keywords"] as? [[String: Any]] ?? [])
+            .compactMap { $0["name"] as? String }
+
         return UniProtEntry(
             accession: accession,
             name: root["uniProtkbId"] as? String ?? accession,
             proteinName: fullName as? String,
             length: (root["sequence"] as? [String: Any])?["length"] as? Int,
-            features: features)
+            features: features,
+            function: function,
+            organism: organism,
+            gene: gene,
+            keywords: keywords)
+    }
+
+    /// **UNIPROT'S INLINE CITATIONS, REMOVED FROM A SENTENCE.**
+    ///
+    /// `(PubMed:2831218, PubMed:7915137)` and `(By similarity)` are
+    /// evidence, not prose. Removing them is the only edit made to
+    /// UniProt's wording: the sentence that reaches the panel is
+    /// otherwise theirs, because a paraphrase of a curated description is
+    /// a new claim with nobody's name on it.
+    static func stripEvidence(_ text: String) -> String {
+        var out = ""
+        var depth = 0
+        var bracketed = ""
+        for character in text {
+            if character == "(" {
+                depth += 1
+                if depth == 1 { bracketed = ""; continue }
+            }
+            if character == ")" , depth > 0 {
+                depth -= 1
+                if depth == 0 {
+                    // A parenthesis that is NOT evidence stays: "(Epi)",
+                    // "(R)-adrenaline" and "(By similarity)" are three
+                    // different things and only the citations go.
+                    let isEvidence = bracketed.contains("PubMed:")
+                        || bracketed.contains("ECO:")
+                        || bracketed.lowercased() == "by similarity"
+                        || bracketed.lowercased() == "probable"
+                    if !isEvidence { out += "(" + bracketed + ")" }
+                    continue
+                }
+            }
+            if depth > 0 { bracketed.append(character) } else { out.append(character) }
+        }
+        // Tidy the spaces and stray punctuation the removal leaves behind.
+        while out.contains("  ") { out = out.replacingOccurrences(of: "  ", with: " ") }
+        out = out.replacingOccurrences(of: " .", with: ".")
+        out = out.replacingOccurrences(of: " ,", with: ",")
+        return out.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// **THE HOP: a UniProt range onto this model's residues.**

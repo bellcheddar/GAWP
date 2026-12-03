@@ -46,8 +46,62 @@ struct UniProtFeaturesTests {
         #expect(e.name == "ADRB2_HUMAN", "name came back '\(e.name)'")
         #expect(e.proteinName == "Beta-2 adrenergic receptor", "protein name came back '\(e.proteinName ?? "nil")'")
         #expect(e.length == 413, "canonical length came back \(e.length.map(String.init) ?? "nil")")
-        #expect(e.features.count == 20, "parsed \(e.features.count) features, not 20")
+        // **100, BECAUSE THE FIXTURE IS NOW THE RESPONSE.** It used to be
+        // 20: the committed file had been trimmed, so five features in six
+        // never reached the reader and the filter below was being judged
+        // on a hand-picked set. The response is kept whole now.
+        #expect(e.features.count == 100, "parsed \(e.features.count) features, not 100")
         #expect(e.features.contains { $0.ligand == "(R)-adrenaline" }, "the binding site's ligand name was lost")
+    }
+
+    /// **WHAT THE READER USED TO THROW AWAY AT THE DOOR.**
+    ///
+    /// Marc, 2026-12-02, listing the chat tab's questions: *"What is the
+    /// function of this protein?"*. The answer has been arriving in every
+    /// UniProt fetch GAWP has ever made, in `comments`, and been dropped
+    /// — along with the organism, the gene and the keywords — because the
+    /// reader kept only what the sequence ruler needed. The trimmed
+    /// fixture had no `comments` block at all, so no test could have seen
+    /// it go.
+    @Test("the entry carries the function, organism, gene and keywords")
+    func factsForTheChatTab() throws {
+        let e = try Self.entry()
+        #expect(e.organism == "Homo sapiens",
+                "the organism reads '\(e.organism ?? "nothing")'")
+        #expect(e.gene == "ADRB2", "the gene reads '\(e.gene ?? "nothing")'")
+        let function = try #require(e.function,
+                                    "UniProt's FUNCTION comment was dropped")
+        #expect(function.hasPrefix("G protein-coupled receptor for catecholamines"),
+                "the function begins '\(function.prefix(60))'")
+        #expect(!e.keywords.isEmpty, "the keywords were dropped")
+        #expect(e.keywords.contains("G protein-coupled receptor"),
+                "the keywords read \(e.keywords.prefix(4))")
+    }
+
+    /// **UNIPROT'S CITATIONS ARE EVIDENCE, NOT PROSE**, and a chat panel
+    /// reading "(PubMed:2831218, PubMed:7915137)" aloud is reading the
+    /// database's bookkeeping. They are the ONLY edit made to UniProt's
+    /// wording: a paraphrase of a curated description would be a new
+    /// claim with nobody's name on it.
+    @Test("evidence tags are stripped and real parentheses are kept")
+    func evidenceStripping() throws {
+        let e = try Self.entry()
+        let function = try #require(e.function)
+        #expect(!function.contains("PubMed:"),
+                "a citation survived: \(function.prefix(160))")
+        #expect(!function.contains("ECO:"), "an ECO code survived")
+        // **"(Epi)" IS NOT A CITATION.** A blunt "delete everything in
+        // brackets" would take the abbreviations the sentence then uses,
+        // leaving prose that refers to a definition it has removed.
+        #expect(function.contains("(Epi)"),
+                "the abbreviation UniProt defines and then uses was deleted")
+        #expect(UniProtFeatures.stripEvidence(
+            "binds adrenaline (By similarity).") == "binds adrenaline.",
+                "a bare evidence note survived")
+        #expect(UniProtFeatures.stripEvidence(
+            "the (R)-enantiomer binds (PubMed:123).")
+            == "the (R)-enantiomer binds.",
+                "stripping took a stereodescriptor with it")
     }
 
     /// **A SECOND SECONDARY-STRUCTURE OPINION IS NOT DRAWN.** UniProt's
