@@ -368,8 +368,17 @@ public struct StructureFacts: Sendable, Equatable {
             facts.append(Fact(
                 key: "kind", value: named.joined(separator: " and "),
                 source: .coordinates,
-                terms: ["dna", "rna", "nucleic", "kind", "type of molecule",
-                        "what kind", "is this protein", "is this dna"]))
+                // **"KIND" ALONE IS NOT A QUESTION ABOUT THE MOLECULE.**
+                // "What kind of experiment was this" answered "protein":
+                // the term matched, the answer was confident, and the
+                // question was about the METHOD. Worse now that a model
+                // routes the misses, because a wrong keyword match
+                // answers before the model is ever asked — so a term
+                // generic in English costs more than one merely shared
+                // between two facts.
+                terms: ["dna", "rna", "nucleic", "type of molecule",
+                        "kind of molecule", "what kind of molecule",
+                        "is this protein", "is this dna", "is this rna"]))
         }
 
         // The longest chain, which is what "how big is it" usually means.
@@ -639,8 +648,12 @@ public struct StructureFacts: Sendable, Equatable {
             if let o = u.organism {
                 facts.append(Fact(key: "organism", value: o,
                                   source: .uniprot(u.accession),
-                                  terms: ["organism", "species", "from",
-                                          "human", "where from"]))
+                                  // Not a bare "from": it appears in
+                                  // "which chain is the ligand from"
+                                  // and most other questions besides.
+                                  terms: ["organism", "species",
+                                          "what organism", "where from",
+                                          "which species"]))
             }
             if let g = u.gene {
                 facts.append(Fact(key: "gene", value: g,

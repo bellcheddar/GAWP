@@ -2728,7 +2728,9 @@ struct ShellView: View {
             let data = try await fetcher.fetch(
                 Connectors.pfam, endpointID: "entries", accession: accession,
                 reason: "Pfam domains for \(accession)")
-            let domains = try Pfam.parse(data)
+            let domains = try await Task.detached {
+                try Pfam.parse(data)
+            }.value
             // Kept, not just mined for chips: see `pfamDomains`.
             pfamDomains = domains
             return MarginPanels.pfamChips(domains, accession: accession,
@@ -5319,8 +5321,13 @@ struct ShellView: View {
             let data = try await fetcher.fetch(
                 Connectors.ccd, endpointID: "component", accession: code,
                 reason: "ligand card for \(code)")
-            guard let text = String(data: data, encoding: .utf8),
-                  let component = try ChemComponent.read(text: text) else {
+            let parsed = try await Task.detached { () -> ChemComponent? in
+                guard let text = String(data: data, encoding: .utf8) else {
+                    return nil
+                }
+                return try ChemComponent.read(text: text)
+            }.value
+            guard let component = parsed else {
                 ligandFailures[code] =
                     "the dictionary entry could not be read"
                 return
@@ -5341,6 +5348,25 @@ struct ShellView: View {
     /// `ExperimentalMethod.isPredicted` has been read from the coordinates
     /// since Phase 1, and asking the wrong host would produce a 404 that
     /// reads like an absence of data rather than a wrong question.
+    // **PARSING RUNS OFF THE MAIN ACTOR, and it did not.**
+    //
+    // `View` is `@MainActor`, so every method on this struct is too —
+    // including the `async` ones. `await fetcher.fetch(...)` suspends and
+    // comes back on the main actor, and the `read` that follows it then
+    // runs ON THE MAIN THREAD: an XMLParser pass over 162 kB of
+    // validation report, a JSON parse of an N x N matrix, a CIF parse per
+    // ligand. The UI cannot draw while any of that is happening.
+    //
+    // **THE INTERACTION HARNESS CAUGHT IT**, which is what it is for:
+    // `pointing at a residue names it` failed with "a sequence cell under
+    // the pointer named nothing, after two seconds of asking". That check
+    // already carries a comment about having been flaky once, and the
+    // tempting fix was to raise its timeout again — which would have
+    // hidden a real stall behind a guard that cannot fail.
+    //
+    // Each parse now runs detached. The types are `Sendable` and the
+    // inputs are `Data`, so this is the whole change.
+
     private func fetchMatrix(for s: Structure, revision: Int) async {
         func settle(_ reason: String) {
             guard structureRevision == revision else { return }
@@ -5383,7 +5409,9 @@ struct ShellView: View {
                     Connectors.alphafold, endpointID: "pae",
                     accession: accession,
                     reason: "PAE matrix for \(accession)")
-                let matrix = try PredictedAlignedError.read(data)
+                let matrix = try await Task.detached {
+                    try PredictedAlignedError.read(data)
+                }.value
                 guard structureRevision == revision else { return }
                 paeMatrix = matrix
             } catch {
@@ -5407,7 +5435,9 @@ struct ShellView: View {
                     Connectors.pdbeValidation, endpointID: "report",
                     accession: accession.normalised,
                     reason: "validation report for \(accession.normalised)")
-                let report = try ValidationReport.read(data)
+                let report = try await Task.detached {
+                    try ValidationReport.read(data)
+                }.value
                 guard structureRevision == revision else { return }
                 validation = report
             } catch {
@@ -5497,7 +5527,12 @@ struct ShellView: View {
                 Connectors.uniprot, endpointID: "entry",
                 accession: accession,
                 reason: "annotations for \(accession)")
-            let entry = try UniProtFeatures.parse(data)
+            // 161 kB of JSON with a hundred features: the trimmed
+            // fixture this used to be parsed in no time, and the real
+            // response does not.
+            let entry = try await Task.detached {
+                try UniProtFeatures.parse(data)
+            }.value
             // Kept, not just mined for chips: see `uniprotEntry`.
             if structureRevision == revision { uniprotEntry = entry }
             var chips = MarginPanels.uniprotChips(entry, mapping: mapping,
@@ -6362,6 +6397,50 @@ struct ShellView: View {
                     id: chatCounter, asked: question,
                     answer: answer.fact.value,
                     source: answer.fact.source.label))
+            } else if FactRouter.isAvailable {
+                // **THE MODEL IS ASKED ONLY AFTER THE INDEX HAS FAILED**,
+                // and it is asked WHICH FACT, never what the answer is.
+                // See `FactRouter`: whatever it replies is looked up, so
+                // the value and the source that reach the reader are the
+                // stored ones. A wrong routing answers a different
+                // question correctly, with that answer's own source
+                // printed under it — visible. An invented number would
+                // not be.
+                let id = chatCounter
+                // Key and hint: the hint is the fact's own terms, so
+                // the model is told what each key means without a second
+                // list that could drift from the first.
+                let entries = facts.facts.map {
+                    (key: $0.key,
+                     hint: $0.terms.prefix(4).joined(separator: ", "))
+                }
+                chatLog.append(ChatExchange(
+                    id: id, asked: question,
+                    answer: "looking\u{2026}", source: nil))
+                Task { @MainActor in
+                    let chosen = await FactRouter.key(for: question,
+                                                      entries: entries)
+                    guard let index = chatLog.firstIndex(where: {
+                        $0.id == id
+                    }) else { return }
+                    if let chosen, let fact = facts.fact(chosen) {
+                        chatLog[index] = ChatExchange(
+                            id: id, asked: question, answer: fact.value,
+                            // **THE READER IS TOLD A MODEL CHOSE.** The
+                            // value and its source are the index's, and
+                            // which fact was shown was not — so both are
+                            // named. A routing that picked the wrong
+                            // fact is then something a reader can see
+                            // rather than something they must suspect.
+                            source: "\(fact.source.label) · chosen by the "
+                                  + "on-device model")
+                    } else {
+                        chatLog[index] = ChatExchange(
+                            id: id, asked: question,
+                            answer: facts.missing(for: question),
+                            source: nil)
+                    }
+                }
             } else {
                 // R2: the refusal in full, naming what the panel does and
                 // does not hold. A question that vanished would read as

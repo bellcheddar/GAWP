@@ -139,6 +139,15 @@ struct SourceAssertionReachTests {
         // the file's own stated maximum rather than to its worst value,
         // which would make every model look equally certain.
         "MatrixCard.swift",
+        // Added 2026-12-03 with the chat tab's model routing. The one
+        // safety-critical rule in it does NOT live here: `FactRouting`
+        // in GAWPData holds it, so it can be exercised without a model,
+        // a Neural Engine or a Mac with the feature enabled, and
+        // `FactRoutingTests` does. `FeaturePanelTests` reads this file
+        // for the two properties that keep R2 intact: the model is given
+        // only keys, never values, and whatever it replies is looked up
+        // rather than printed.
+        "FactRouter.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

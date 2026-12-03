@@ -289,6 +289,39 @@ struct FeaturePanelTests {
                 "the matrix tab does not name the source it needs")
     }
 
+    /// **THE MODEL CHOOSES WHICH FACT, NEVER WHAT IT SAYS.**
+    ///
+    /// Marc called the first tab a chatbot, and a term list is a guess
+    /// about vocabulary: it answered his four questions and missed "how
+    /// sharp is the data". The on-device model routes the misses — and
+    /// the only thing standing between that and an invented molecular
+    /// weight is that it is shown KEYS, never values, and that whatever
+    /// it replies is looked up rather than printed.
+    @Test("the router is given keys and its reply is looked up")
+    func modelRoutesButDoesNotAnswer() throws {
+        let router = try Self.source("FactRouter.swift")
+        // It must never be handed a fact's value.
+        #expect(!router.contains(".value"),
+                "the router is shown fact values, so the model can read the answers")
+        #expect(router.contains("never answer the"),
+                "the instructions do not forbid answering")
+        // And its reply goes through the checked acceptance rule.
+        #expect(router.contains("FactRouting.accept"),
+                "the model's reply is used without being checked against the keys")
+        let app = try Self.source("GAWPApp.swift")
+        #expect(app.contains("facts.fact(chosen)"),
+                "the chosen key is not looked up, so the model's words could be shown")
+        // **THE READER IS TOLD A MODEL CHOSE.** The value and its source
+        // are the index's; which fact was shown was not.
+        #expect(app.contains("chosen by the "),
+                "a model-routed answer does not say a model routed it")
+        // Keywords first, so the common questions never wait on it.
+        #expect(app.range(of: "if let answer = facts.answer(question)")!
+                    .lowerBound
+                < app.range(of: "FactRouter.isAvailable")!.lowerBound,
+                "the model is asked before the index")
+    }
+
     /// **THE HOUSE RULES APPLY HERE TOO.** `AppSurfaceTests` greps the
     /// whole app target for literals and behaviour, so this file is
     /// already inside that sweep; this names the two that matter for a

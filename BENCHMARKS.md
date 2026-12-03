@@ -17151,3 +17151,78 @@ facts, 20 tests, and no input box — reachable only from `gawp-cli ask`. Each
 tab looked finished on its own.
 
 Gate at the end of this work: exit 0, 0 unmeasured, **2,514 tests**.
+
+---
+
+## 2026-12-03 — the chat tab's model routing, measured
+
+Marc called the first tab a chatbot. `StructureFacts.answer` matches a
+question's words against each fact's terms: deterministic, offline, and a
+guess about vocabulary. It answers the four questions he wrote down and
+misses "how sharp is the data".
+
+The on-device model is asked **only after the index has failed**, and it is
+asked WHICH FACT, never what the answer is. Whatever it replies is looked up;
+if the key exists the stored value and stored source reach the reader
+unchanged, and if it does not, the answer is a refusal.
+
+**Naming what each key means is what made it work.** Measured on 1ATP, five
+paraphrases the keyword index does not have terms for:
+
+| question | bare keys | keys with hints |
+|---|---|---|
+| what kind of experiment was this | NONE | `method` |
+| how sharp is the data | NONE | `resolution` |
+| is this any good | NONE | `resolution` |
+| who made this structure | `authors` | `authors` |
+| what is it made of | index answered | index answered |
+
+**1 of 4 routed to 4 of 4.** The hint is the fact's own `terms`, so it costs
+nothing to maintain and cannot drift from what the key does.
+
+**What the routing cannot do.** The model never sees a fact's value, so it
+cannot report one. The worst a wrong routing achieves is answering a
+DIFFERENT question correctly, with that answer's own source printed beneath
+it and a note that a model chose it — visible to a reader. An invented
+molecular weight would not be. `FactRouting.accept` enforces this and lives
+in `GAWPData` rather than beside the model call, so the one safety-critical
+rule in the feature is exercised by tests rather than by reading a log.
+
+**Found while measuring:** "what kind of experiment was this" was answered
+`protein` by the keyword index, because `kind` was a term on the molecule-type
+fact. A wrong keyword match answers before the model is ever asked, so a term
+generic in English now costs more than one merely shared between two facts.
+
+---
+
+## 2026-12-03 — parsing was running on the main thread
+
+The gate failed at the interaction stage: **17/18 on 1ubq**, with
+*"pointing at a residue names it — a sequence cell under the pointer named
+nothing, after two seconds of asking"*.
+
+**The cause was mine, and recent.** `View` is `@MainActor`, so every method
+on `ShellView` is too, including the `async` ones: `await fetcher.fetch(...)`
+suspends and resumes on the main actor, and the `read` that follows it runs
+on the main thread. Over the preceding hours I had added, to the load path,
+an XMLParser pass over a 162 kB validation report, a JSON parse of an N x N
+PAE matrix, a CIF parse per ligand — and replaced the trimmed 6 kB UniProt
+fixture with the real 161 kB response, so the pre-existing parse got
+twenty-five times heavier at the same time. The UI could not draw through any
+of it.
+
+**The tempting fix was the wrong one.** That check's own comment records
+having been flaky once before and being extended from 450 ms to 2 s. Raising
+it again would have hidden a real stall behind a guard that cannot fail.
+
+Each parse now runs in a detached task. The types are `Sendable` and the
+inputs are `Data`, so that is the whole change.
+
+| | before | after |
+|---|---|---|
+| 1ubq | 17/18 | **18/18**, four runs |
+| 1atp | — | **18/18** |
+
+**The interaction harness earned its keep.** Every unit test passed
+throughout; the stall was invisible to all of them, because none of them
+draws anything.
