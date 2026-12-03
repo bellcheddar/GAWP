@@ -1058,6 +1058,7 @@ struct MarginView: View {
                 ScrollView {
                     MatrixCard(theme: theme, pae: pae,
                                validation: validation,
+                               method: header?.method,
                                onOpen: onOpen)
                 }
             } else if let matrixFailure {

@@ -20,6 +20,15 @@ struct MatrixCard: View {
     let pae: PredictedAlignedError?
     /// The deposited model's validation report, when this is one.
     let validation: ValidationReport?
+    /// **HOW THE STRUCTURE WAS DETERMINED, because it decides whether
+    /// an empty trace is a defect or a fact.**
+    ///
+    /// RSRZ is a real-space R-factor Z-score: it measures how a residue
+    /// fits the density a DIFFRACTION experiment produced. A cryo-EM
+    /// entry's validation report carries none, so 6VXX — the spike
+    /// trimer — drew an empty plot under "0 residues with an RSRZ", which
+    /// is true and reads exactly like a tab that has failed.
+    let method: String?
     /// **A CLICK TAKES THE RULER'S PATH.** `openFromPanel` runs sticks,
     /// selection and `look at`, so a click on the worst RSRZ residue goes
     /// there rather than lighting it somewhere off screen.
@@ -115,7 +124,38 @@ struct MatrixCard: View {
     /// a structure's fit to its density.
     private func rsrzView(_ report: ValidationReport) -> some View {
         let trace = report.rsrzTrace
-        return VStack(alignment: .leading, spacing: 3) {
+        if trace.isEmpty {
+            return AnyView(noRSRZ(report))
+        }
+        return AnyView(rsrzPlot(report, trace: trace))
+    }
+
+    /// **R2: AN EMPTY PLOT AND A BROKEN ONE LOOK THE SAME.** So when
+    /// there is nothing to plot, the tab says what it is and why, rather
+    /// than drawing an axis over no data.
+    private func noRSRZ(_ report: ValidationReport) -> some View {
+        let em = (method ?? "").uppercased().contains("MICROSCOPY")
+            || (method ?? "").uppercased().contains("EM")
+        return Text(
+            em
+            ? "\(report.residues.count) modelled residues, and no RSRZ for "
+              + "any of them: this structure was determined by \(method ?? "electron microscopy"), "
+              + "and a real-space R-factor Z-score measures fit to a "
+              + "density from diffraction. The wwPDB report for a cryo-EM "
+              + "entry carries none."
+            : "\(report.residues.count) modelled residues, and the wwPDB "
+              + "report carries an RSRZ for none of them. That is the "
+              + "report's own content, not a failure to read it."
+        )
+        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+        .foregroundStyle(swiftUIColour(theme.secondaryText))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func rsrzPlot(_ report: ValidationReport,
+                          trace: [ValidationReport.Residue]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
             Canvas { context, size in
                 guard !trace.isEmpty, size.width > 2, size.height > 2 else {
                     return

@@ -345,6 +345,31 @@ struct FeaturePanelTests {
                 "only \(lazyCount) lazy container(s): the transcript and the table should both have one")
     }
 
+    /// **A CRYO-EM ENTRY HAS NO RSRZ, AND THE TAB HAS TO SAY WHY.**
+    ///
+    /// 6VXX is the spike trimer, determined by electron microscopy. Its
+    /// wwPDB report parses perfectly and carries 2,979 modelled residues
+    /// with an RSRZ for none of them — because a real-space R-factor
+    /// Z-score measures fit to a density from DIFFRACTION. The tab drew
+    /// an empty plot under "0 residues with an RSRZ", which is true and
+    /// reads exactly like a tab that has failed.
+    @Test("an empty RSRZ trace says why it is empty")
+    func emptyTraceExplainsItself() throws {
+        let card = try Self.source("MatrixCard.swift")
+        #expect(card.contains("let method: String?"),
+                "the card cannot tell a cryo-EM entry from a crystal one")
+        #expect(card.contains("MICROSCOPY"),
+                "the card does not recognise an electron microscopy entry")
+        #expect(card.contains("from diffraction"),
+                "the card does not say why a cryo-EM entry has no RSRZ")
+        // And it does not draw an axis over no data.
+        #expect(card.contains("if trace.isEmpty"),
+                "an empty trace is plotted rather than explained")
+        let margin = try Self.source("MarginView.swift")
+        #expect(margin.contains("method: header?.method"),
+                "the method is never passed, so the card cannot explain itself")
+    }
+
     /// **THE HOUSE RULES APPLY HERE TOO.** `AppSurfaceTests` greps the
     /// whole app target for literals and behaviour, so this file is
     /// already inside that sweep; this names the two that matter for a
