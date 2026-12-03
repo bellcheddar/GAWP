@@ -134,19 +134,36 @@ struct MatrixCard: View {
     /// there is nothing to plot, the tab says what it is and why, rather
     /// than drawing an axis over no data.
     private func noRSRZ(_ report: ValidationReport) -> some View {
-        let em = (method ?? "").uppercased().contains("MICROSCOPY")
-            || (method ?? "").uppercased().contains("EM")
-        return Text(
-            em
-            ? "\(report.residues.count) modelled residues, and no RSRZ for "
-              + "any of them: this structure was determined by \(method ?? "electron microscopy"), "
-              + "and a real-space R-factor Z-score measures fit to a "
-              + "density from diffraction. The wwPDB report for a cryo-EM "
-              + "entry carries none."
-            : "\(report.residues.count) modelled residues, and the wwPDB "
-              + "report carries an RSRZ for none of them. That is the "
-              + "report's own content, not a failure to read it."
-        )
+        // **THE RULE IS DIFFRACTION, NOT A LIST OF METHODS.**
+        //
+        // The first version named electron microscopy, and an NMR entry
+        // then fell through to a generic "the report carries none" that
+        // did not say why — the same half-answer, one method along. RSRZ
+        // is a real-space R-factor Z-score: it measures a residue's fit
+        // to a density a DIFFRACTION experiment produced. X-ray and
+        // neutron have one; cryo-EM and NMR do not, and neither will
+        // whatever is next.
+        let named = method ?? ""
+        let diffraction = named.uppercased().contains("DIFFRACTION")
+        let reason: String
+        if named.isEmpty {
+            reason = "\(report.residues.count) modelled residues, and the "
+                   + "wwPDB report carries an RSRZ for none of them. That "
+                   + "is the report's own content, not a failure to read it."
+        } else if diffraction {
+            // A diffraction entry with no RSRZ is unusual and worth
+            // saying plainly rather than explaining away.
+            reason = "\(report.residues.count) modelled residues, and no "
+                   + "RSRZ for any of them, although this is a \(named) "
+                   + "structure. That is the report's own content."
+        } else {
+            reason = "\(report.residues.count) modelled residues, and no "
+                   + "RSRZ for any of them: this is a \(named) structure, "
+                   + "and a real-space R-factor Z-score measures fit to a "
+                   + "density from diffraction. The wwPDB report carries "
+                   + "none for a method that produces no such density."
+        }
+        return Text(reason)
         .font(.system(size: CGFloat(TypeScale.size(.caption))))
         .foregroundStyle(swiftUIColour(theme.secondaryText))
         .fixedSize(horizontal: false, vertical: true)

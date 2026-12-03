@@ -358,10 +358,24 @@ struct FeaturePanelTests {
         let card = try Self.source("MatrixCard.swift")
         #expect(card.contains("let method: String?"),
                 "the card cannot tell a cryo-EM entry from a crystal one")
-        #expect(card.contains("MICROSCOPY"),
-                "the card does not recognise an electron microscopy entry")
+        // **THE RULE IS DIFFRACTION, NOT A LIST OF METHODS.**
+        //
+        // This asserted the string "MICROSCOPY", which was the first
+        // implementation rather than the behaviour — so generalising the
+        // rule to cover NMR as well broke a test that was pinned to the
+        // narrower version. The rule is that an RSRZ measures fit to a
+        // density a DIFFRACTION experiment produced; cryo-EM and NMR
+        // produce none, and neither will whatever comes next.
+        #expect(card.contains("DIFFRACTION"),
+                "the card cannot tell a diffraction method from any other")
         #expect(card.contains("from diffraction"),
-                "the card does not say why a cryo-EM entry has no RSRZ")
+                "the card does not say why a method with no density has no RSRZ")
+        // The method itself is named in the sentence, so the reader is
+        // told which method rather than a category. (Searched as a
+        // literal fragment: writing the interpolation here would make
+        // Swift interpolate it, which it did once already today.)
+        #expect(card.contains("structure, ") && card.contains("let named"),
+                "the method is not named in the explanation")
         // And it does not draw an axis over no data.
         #expect(card.contains("if trace.isEmpty"),
                 "an empty trace is plotted rather than explained")

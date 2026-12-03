@@ -1,30 +1,33 @@
-A new panel in the right margin, with six functions behind one row of tabs.
-It replaces the command list, which has moved into the first tab.
+Fixes to the margin panel that shipped in 1.58, and more the chat can answer.
 
-Chat — ask about the structure in plain English. "How many chains are
-there", "what is the resolution", "who deposited this", "what is the
-molecular weight". Every answer names the source it came from, and a
-question nothing can answer says so rather than guessing. The same box
-still takes statements, so you can drive the figure from it as before.
+Two things made the window stall and no longer do. Opening a large structure
+with many bound components — a viral spike, a glycosylated receptor — froze
+the window while the ligand card worked out what was bound. And reading a
+structure's databases parsed them on the main thread, so the window could not
+draw during a load. Both are off the main thread now, and the ranking is
+eighteen times faster.
 
-Ramachandran — the plot, with every point clickable. A click selects the
-residue and takes the view there.
+The chat answers more, and still only what it can cite. It now knows the
+protein's domains from Pfam, its sequence chain by chain, and — for a kinase
+— which kinase it is and whether the DFG motif is in or out. A question
+phrased in words the panel does not have a term for is routed by the
+on-device model, which chooses which stored fact answers it and never writes
+an answer itself: every reply still carries the source it came from.
 
-Matrix — the predicted aligned error for an AlphaFold model, or real-space
-R-factor Z-scores per residue for a deposited structure, with the wwPDB's
-own outlier threshold drawn and the worst residues listed.
+Several panels said nothing useful where there was nothing to say, and now
+explain themselves. A cryo-EM or NMR structure has no real-space R-factor
+Z-score, because that measures fit to a density from diffraction; the matrix
+tab says so instead of drawing an empty plot. A DNA or RNA structure has no
+backbone phi and psi, so the Ramachandran tab says that rather than showing
+an empty square. An NMR ensemble's plot now counts points across its models
+instead of calling them residues.
 
-PDB header — the deposited header, laid out. Title, method, resolution,
-R-factors, depositors and the primary citation.
+The ligand card groups copies: a spike with the same sugar at sixty-three
+glycosylation sites is one thing to look at with a count, not sixty-three
+steps through identical molecules. A long sequence gives its length and ends
+and points at the sequence panel, rather than filling the chat with thirteen
+hundred letters.
 
-Ligands — the main ligand or cofactor drawn from its connection table, with
-molecular weight, cLogP and TPSA under it and the published method named
-beside each. Crystallisation additives are ranked last rather than hidden.
-Navigation if more than one thing is bound.
-
-Contacts — every interaction between the ligand and the protein around it:
-type, both atoms, the distance, and whether a real hydrogen was available
-or the heavy-atom fallback was used. Clicking a row opens both residues.
-
-Also: chain counts now mean the author's chains, as they should, and the
-molecular weight that was derived from them is correspondingly corrected.
+Also: chain counts mean the author's chains for nucleic acids as well as
+proteins, and a DNA or RNA structure's net charge is counted from its
+backbone phosphates.

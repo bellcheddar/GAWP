@@ -17260,3 +17260,40 @@ whole time; only the time was wrong. `ranksLargeStructuresQuickly` now bounds
 it at 5 s against the 0.77 s measured — generous, because a test that fails
 on a busy machine teaches people to re-run it, and the all-pairs version
 would still fail it by a factor of three.
+
+---
+
+## 2026-12-03 — the panel across every structure class
+
+The six-tab panel was built and checked against 1ATP: an X-ray crystal
+structure, 370 residues, one nucleotide and two ions. **Three of the day's
+defects came from that single habit**, so the remaining classes were swept
+deliberately rather than waited for.
+
+| class | fixture | what it found |
+|---|---|---|
+| X-ray crystal | 1ATP | the tabs were built on it; nothing new |
+| predicted | AF-P69905 | PAE half works; diagonal exactly 0 |
+| **cryo-EM** | 6VXX | **matrix tab drew a blank plot**: no RSRZ exists for a method with no diffraction density |
+| **NMR ensemble** | 1D3Z | **caption read "740 residues"** for a 76-residue protein in 10 models |
+| **DNA** | 1BNA | **Ramachandran drew an empty square**: a nucleotide has no phi or psi |
+| **RNA** | 1EHZ | same, and the net charge was **−1 instead of −76** |
+| no ligand | 1UBQ | both ligand tabs state what they need; correct already |
+| **very large** | 6VXX | **ligand ranking 13.8 s**, 285 rows built eagerly, **1,316-character sequence** in one bubble |
+
+**Every one of these was a true statement presented as an answer.** "0
+residues with an RSRZ", "0 favoured · 0 outliers", "740 residues" — each
+accurate, and each indistinguishable from a tab that had failed. That is R2's
+plausible wrong answer wearing a different coat: not a wrong number, but a
+right number that a reader cannot tell from a broken surface.
+
+**The rule generalised once, on the second instance.** The matrix tab first
+named electron microscopy specifically, and an NMR entry then fell through to
+a generic refusal that did not say why. The rule is not a list of methods: an
+RSRZ measures fit to a density a DIFFRACTION experiment produced, so X-ray
+and neutron have one and cryo-EM and NMR do not — and neither will whatever
+comes next.
+
+**Not swept:** neutron diffraction, electron crystallography, fibre
+diffraction, and a structure with multiple distinct ligands rather than
+copies of one. No fixture for any of them in the corpus.
