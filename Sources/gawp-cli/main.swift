@@ -273,6 +273,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       bench [atoms]            measure the RENDERER.md §9 raster line
       bonds <file>             infer connectivity and report valences
       component <file.cif>     a dictionary entry: MW, TPSA, cLogP, atoms, bonds
+      matrix <file>            a PAE matrix (.json) or RSRZ per residue (.xml)
                                --depict <out.json> writes its 2-D layout
 
       -- figures (Phase 4) --
@@ -1657,6 +1658,64 @@ do {
                 atoms: n, width: 1920, height: 1080, frames: 30,
                 label: "capsid shell ", shell: true)
             print("  " + shell.line)
+        }
+
+    case "matrix":
+        // **THE THIRD MARGIN TAB, HEADLESS.** Marc: *"Aligned residue vs
+        // Scored residue matrix plot from alphafold.com for modeled
+        // structures, for experimental structures, this will display RSRZ
+        // vs residue"*. Two different files, so two different readings,
+        // and the command tells them apart by what it is handed.
+        guard let path = rest.first else { usage() }
+        let data = try Data(contentsOf: URL(fileURLWithPath: path))
+        if path.lowercased().hasSuffix(".xml") {
+            let report = try ValidationReport.read(data)
+            let trace = report.rsrzTrace
+            print("entry           : \(report.entryID ?? "unnamed")")
+            print("residues        : \(report.residues.count) modelled")
+            print("carrying RSRZ   : \(trace.count)")
+            guard !trace.isEmpty else {
+                print("RSRZ            : none, so there is nothing to plot")
+                break
+            }
+            let values = trace.compactMap(\.rsrz)
+            let low = values.min() ?? 0, high = values.max() ?? 0
+            let mean = values.reduce(0, +) / Float(values.count)
+            print("RSRZ range      : \(low) to \(high), mean \(mean)")
+            print("outliers (> 2)  : \(report.outlierCount)")
+            let rscc = report.residues.compactMap(\.rscc)
+            if !rscc.isEmpty {
+                let m = rscc.reduce(0, +) / Float(rscc.count)
+                print("RSCC            : \(rscc.count) residues, mean \(m)")
+            }
+            print("worst five:")
+            let worst = trace.sorted { ($0.rsrz ?? 0) > ($1.rsrz ?? 0) }
+            for r in worst.prefix(5) {
+                // One interpolated literal: a `+` chain of these, or a
+                // bare `String.init` on an optional Float, is what the
+                // type checker gave up on rather than diagnosed.
+                let rsrz = r.rsrz ?? 0
+                let rscc = r.rscc.map { String(describing: $0) } ?? "none"
+                print("  \(r.name) \(r.number) of chain \(r.chain)  RSRZ \(rsrz)  RSCC \(rscc)")
+            }
+        } else {
+            let pae = try PredictedAlignedError.read(data)
+            print("residues        : \(pae.count)")
+            print("matrix          : \(pae.count) x \(pae.count)")
+            print("stated maximum  : \(pae.maximum) A")
+            print("worst value     : \(pae.worst) A")
+            // **THE DIAGONAL IS THE CHECK.** Aligning on a residue and
+            // scoring that same residue is zero by construction, so a
+            // non-zero diagonal means the matrix was read transposed,
+            // ragged, or into the wrong indices.
+            var diagonal: Float = 0
+            for i in 0..<pae.count {
+                diagonal = max(diagonal, pae.value(aligned: i, scored: i) ?? 99)
+            }
+            print("worst diagonal  : \(diagonal) A (0 if read correctly)")
+            let corner = pae.value(aligned: 0, scored: pae.count - 1) ?? 0
+            let mirror = pae.value(aligned: pae.count - 1, scored: 0) ?? 0
+            print("first vs last   : \(corner) A aligned on the first, \(mirror) A aligned on the last")
         }
 
     case "component":

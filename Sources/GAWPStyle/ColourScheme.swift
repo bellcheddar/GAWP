@@ -687,9 +687,19 @@ public enum MissingInput {
     public static func reason(for property: String) -> String {
         switch property.lowercased() {
         case "pae":
-            return "needs the pairwise PAE matrix, which AlphaFold ships "
-                 + "beside the model as *_predicted_aligned_error.json — "
-                 + "not in the coordinate file, and v1 cannot read it yet"
+            // **THIS USED TO SAY "v1 cannot read it yet", AND THAT STOPPED
+            // BEING TRUE.** `PredictedAlignedError` reads the matrix and
+            // the `afdb` connector fetches it. What is still missing is
+            // not the data but a way to ASK: PAE is pairwise, so a colour
+            // needs a reference residue — "colour by PAE relative to
+            // residue 50" — and the grammar has no phrase for that. A
+            // refusal that names the wrong obstacle sends someone to fix
+            // something that already works.
+            return "PAE is pairwise: every value is about a PAIR of "
+                 + "residues, so colouring one residue needs a reference "
+                 + "to measure it against, and the grammar has no way to "
+                 + "name one yet. The matrix itself is read — the margin "
+                 + "panel's matrix tab draws it"
         case "conservation":
             return "needs a multiple sequence alignment; a single structure "
                  + "cannot say what is conserved across a family"

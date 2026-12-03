@@ -1,0 +1,1013 @@
+<?xml version="1.0" ?>
+<wwPDB-validation-information xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://wwpdb.org/validation/schema/wwpdb_validation_v6.06.xsd">
+	<Entry percentilebins="all,2.2,xray" attemptedValidationSteps="molprobity,validation-pack,xtriage,eds,mogul,buster-report,percentiles,writexml" PDB-deposition-date="1993-01-08" PDB-revision-date="2024-11-06" PDB-revision-number="6" protein-DNA-RNA-entities="1,2" PDB-resolution="2.20" PDB-resolution-low="10.00" PDB-R="0.1770" PDB-Rfree="NotAvailable" pdbid="1ATP" extended_pdbid="1ATP" num-H-reduce="2920" clashscore="25.14" RestypesNotcheckedForBondAngleGeometry="ATP,MN,SEP,TPO" percent-rama-outliers="0.86" percent-rota-outliers="23.23" bonds_rmsz="1.16" num_bonds_rmsz="2984" angles_rmsz="1.63" num_angles_rmsz="4016" WilsonBaniso="[21.774,24.080,22.477,0.000,0.000,0.000]" TwinL2="0.306" TwinFraction="k,h,-l:0.015" numMillerIndices="24564" xtriage_input_columns="F_meas_au,F_meas_sigma_au" WilsonBestimate="22.783" centric_outliers="0" TwinL="0.475" DataAnisotropy="0.101" TransNCS="The largest off-origin peak in the Patterson function is 7.39% of the height of the origin peak. No significant pseudotranslation is detected." IoverSigma="1.21(2.15A)" acentric_outliers="0" Fo_Fc_correlation="0.934" bulk_solvent_b="126.782" DCC_R="0.1919" DCC_refinement_program="REFMAC" EDS_resolution="2.20" EDS_resolution_low="10.00" B_factor_type="FULL" ligands-for-buster-report="yes" bulk_solvent_k="0.343" num-free-reflections="0" EDS_R="0.2012" DCC_Rfree="NotAvailable" DataCompleteness="76.50" CCP4version="9.0.010 (Gargrove)" percent-RSRZ-outliers="0.28" density-fitnessVersion="1.0.12" percent-free-reflections="0.00" absolute-percentile-clashscore="4.8" numPDBids-absolute-percentile-clashscore="190562" relative-percentile-clashscore="3.5" numPDBids-relative-percentile-clashscore="6851" low-resol-relative-percentile-clashscore="2.2" high-resol-relative-percentile-clashscore="2.2" absolute-percentile-percent-rama-outliers="14.0" numPDBids-absolute-percentile-percent-rama-outliers="187476" relative-percentile-percent-rama-outliers="13.5" numPDBids-relative-percentile-percent-rama-outliers="6768" low-resol-relative-percentile-percent-rama-outliers="2.2" high-resol-relative-percentile-percent-rama-outliers="2.2" absolute-percentile-percent-rota-outliers="0.7" numPDBids-absolute-percentile-percent-rota-outliers="187428" relative-percentile-percent-rota-outliers="0.5" numPDBids-relative-percentile-percent-rota-outliers="6769" low-resol-relative-percentile-percent-rota-outliers="2.2" high-resol-relative-percentile-percent-rota-outliers="2.2" absolute-percentile-percent-RSRZ-outliers="89.8" numPDBids-absolute-percentile-percent-RSRZ-outliers="180081" relative-percentile-percent-RSRZ-outliers="88.3" numPDBids-relative-percentile-percent-RSRZ-outliers="6166" low-resol-relative-percentile-percent-RSRZ-outliers="2.2" high-resol-relative-percentile-percent-RSRZ-outliers="2.2" XMLcreationDate="Mar 10, 2026 -- 10:53 AM UTC"/>
+	<ModelledSubgroup num-H-reduce="8" rota="t" rsr="0.150" owab="61.930" NatomsEDS="7" rscc="0.770" OPIA="28.570" rsrz="1.861" EDIAm="0.142" avgoccu="1.000" model="1" chain="E" resnum="15" said="A" ent="1" seq="15" icode=" " resname="VAL" altcode=" ">
+		<clash atom="N" dist="2.30" clashmag="0.65" cid="67"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-50.7" psi="-38.2" rama="Favored" rota="OUTLIER" rsr="0.113" owab="68.530" NatomsEDS="9" rscc="0.879" OPIA="22.220" rsrz="0.073" EDIAm="0.167" avgoccu="1.000" model="1" chain="E" resnum="16" said="A" ent="1" seq="16" icode=" " resname="LYS" altcode=" ">
+		<angle-outlier atom0="CA" atom1="C" atom2="O" obs="126.138" z="5.10" mean="120.630" stdev="1.080"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-53.5" psi="-62.0" rama="Allowed" rota="mp0" rsr="0.131" owab="64.520" NatomsEDS="9" rscc="0.870" OPIA="11.110" rsrz="0.674" EDIAm="0.139" avgoccu="1.000" model="1" chain="E" resnum="17" said="A" ent="1" seq="17" icode=" " resname="GLU" altcode=" ">
+		<clash atom="OE1" dist="2.30" clashmag="0.65" cid="67"/>
+		<clash atom="O" dist="2.14" clashmag="0.47" cid="68"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-50.4" psi="-60.7" rama="Favored" rota="t80" rsr="0.098" owab="53.640" NatomsEDS="11" rscc="0.917" OPIA="27.270" rsrz="0.485" EDIAm="0.269" avgoccu="1.000" model="1" chain="E" resnum="18" said="A" ent="1" seq="18" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-47.3" psi="-39.1" rama="Favored" rota="OUTLIER" rsr="0.095" owab="39.220" NatomsEDS="8" rscc="0.923" OPIA="50.000" rsrz="0.212" EDIAm="0.797" avgoccu="1.000" model="1" chain="E" resnum="19" said="A" ent="1" seq="19" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HD12" dist="1.89" clashmag="0.42" cid="136"/>
+		<clash atom="HA" dist="1.89" clashmag="0.42" cid="136"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-50.7" psi="-57.9" rama="Favored" rsr="0.133" owab="55.320" NatomsEDS="5" rscc="0.885" OPIA="40.000" rsrz="1.492" EDIAm="0.398" avgoccu="1.000" model="1" chain="E" resnum="20" said="A" ent="1" seq="20" icode=" " resname="ALA" altcode=" ">
+		<clash atom="HB3" dist="2.14" clashmag="0.47" cid="68"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-60.8" psi="-36.4" rama="Favored" rota="mmtm" rsr="0.082" owab="61.500" NatomsEDS="9" rscc="0.941" OPIA="44.440" rsrz="-0.638" EDIAm="0.155" avgoccu="1.000" model="1" chain="E" resnum="21" said="A" ent="1" seq="21" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-62.3" psi="-43.5" rama="Favored" rsr="0.075" owab="34.460" NatomsEDS="5" rscc="0.890" rsrz="-0.102" EDIAm="0.867" OPIA="60.000" avgoccu="1.000" model="1" chain="E" resnum="22" said="A" ent="1" seq="22" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-52.2" psi="-41.4" rama="Favored" rota="tttm" rsr="0.082" owab="31.210" NatomsEDS="9" rscc="0.914" OPIA="77.780" rsrz="-0.638" EDIAm="0.658" avgoccu="1.000" model="1" chain="E" resnum="23" said="A" ent="1" seq="23" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-62.1" psi="-46.1" rama="Favored" rota="OUTLIER" rsr="0.105" owab="63.850" NatomsEDS="9" rscc="0.908" OPIA="22.220" rsrz="0.050" EDIAm="0.092" avgoccu="1.000" model="1" chain="E" resnum="24" said="A" ent="1" seq="24" icode=" " resname="GLU" altcode=" ">
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="116.582" z="5.15" mean="111.070" stdev="1.070"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="4" phi="-50.2" psi="-65.0" rama="Allowed" rota="t70" rsr="0.149" owab="54.350" NatomsEDS="8" rscc="0.876" OPIA="12.500" rsrz="1.587" EDIAm="0.174" avgoccu="1.000" model="1" chain="E" resnum="25" said="A" ent="1" seq="25" icode=" " resname="ASP" altcode=" ">
+		<bond-outlier atom0="CG" atom1="OD2" obs="1.369" z="6.32" mean="1.249" stdev="0.019"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-41.1" psi="-56.1" rama="Favored" rota="t80" rsr="0.068" owab="22.460" NatomsEDS="11" rscc="0.956" OPIA="45.450" rsrz="-0.356" EDIAm="0.710" avgoccu="1.000" model="1" chain="E" resnum="26" said="A" ent="1" seq="26" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-51.3" psi="-52.5" rama="Favored" rota="OUTLIER" rsr="0.071" owab="34.660" NatomsEDS="8" rscc="0.916" OPIA="62.500" rsrz="-0.432" EDIAm="0.772" avgoccu="1.000" model="1" chain="E" resnum="27" said="A" ent="1" seq="27" icode=" " resname="LEU" altcode=" ">
+		<clash atom="O" dist="2.21" clashmag="0.40" cid="147"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-54.3" psi="-45.5" rama="Favored" rota="OUTLIER" rsr="0.113" owab="59.010" NatomsEDS="9" rscc="0.902" OPIA="44.440" rsrz="0.073" EDIAm="0.085" avgoccu="1.000" model="1" chain="E" resnum="28" said="A" ent="1" seq="28" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-70.3" psi="-36.8" rama="Favored" rota="mttt" rsr="0.089" owab="43.470" NatomsEDS="9" rscc="0.934" OPIA="33.330" rsrz="-0.477" EDIAm="0.227" avgoccu="1.000" model="1" chain="E" resnum="29" said="A" ent="1" seq="29" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HD3" dist="1.88" clashmag="0.54" cid="101"/>
+		<clash atom="HB2" dist="2.46" clashmag="0.46" cid="102"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="10" phi="-54.3" psi="-49.1" rama="Favored" rota="t-100" rsr="0.050" owab="25.620" NatomsEDS="14" rscc="0.966" OPIA="85.710" rsrz="-0.772" EDIAm="0.901" avgoccu="1.000" model="1" chain="E" resnum="30" said="A" ent="1" seq="30" icode=" " resname="TRP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-65.7" psi="-39.4" rama="Favored" rota="OUTLIER" rsr="0.139" owab="66.660" NatomsEDS="9" rscc="0.885" OPIA="11.110" rsrz="0.866" EDIAm="0.102" avgoccu="1.000" model="1" chain="E" resnum="31" said="A" ent="1" seq="31" icode=" " resname="GLU" altcode=" ">
+		<clash atom="HG2" dist="2.21" clashmag="0.40" cid="147"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-127.2" psi="76.5" rama="Favored" rota="OUTLIER" rsr="0.089" owab="41.080" NatomsEDS="7" rscc="0.913" OPIA="71.430" rsrz="0.178" EDIAm="0.819" avgoccu="1.000" model="1" chain="E" resnum="32" said="A" ent="1" seq="32" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-69.6" psi="147.5" rama="Favored" rota="Cg_endo" rsr="0.083" owab="47.860" NatomsEDS="7" rscc="0.947" OPIA="57.140" rsrz="0.010" EDIAm="0.633" avgoccu="1.000" model="1" chain="E" resnum="33" said="A" ent="1" seq="33" icode=" " resname="PRO" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-87.1" psi="149.6" rama="Favored" rota="p" rsr="0.076" owab="48.530" NatomsEDS="6" rscc="0.922" OPIA="66.670" rsrz="-0.215" EDIAm="0.756" avgoccu="1.000" model="1" chain="E" resnum="34" said="A" ent="1" seq="34" icode=" " resname="SER" altcode=" ">
+		<clash atom="O" dist="2.43" clashmag="0.49" cid="118"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="8" phi="-132.2" psi="149.8" rama="Favored" rota="mt0" rsr="0.140" owab="56.950" NatomsEDS="9" rscc="0.896" OPIA="22.220" rsrz="1.061" EDIAm="0.213" avgoccu="1.000" model="1" chain="E" resnum="35" said="A" ent="1" seq="35" icode=" " resname="GLN" altcode=" ">
+		<clash atom="HE21" dist="2.14" clashmag="0.54" cid="103"/>
+		<clash atom="HG2" dist="2.13" clashmag="0.48" cid="104"/>
+		<clash atom="NE2" dist="2.46" clashmag="0.42" cid="105"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="6" phi="29.5" psi="75.1" rama="OUTLIER" rota="m110" rsr="0.110" owab="59.580" NatomsEDS="8" rscc="0.931" OPIA="25.000" rsrz="0.613" EDIAm="0.115" avgoccu="1.000" model="1" chain="E" resnum="36" said="A" ent="1" seq="36" icode=" " resname="ASN" altcode=" ">
+		<clash atom="ND2" dist="2.10" clashmag="0.67" cid="51"/>
+		<clash atom="ND2" dist="2.81" clashmag="0.41" cid="54"/>
+		<clash atom="HD21" dist="1.75" clashmag="0.51" cid="52"/>
+		<clash atom="HA" dist="2.20" clashmag="0.41" cid="53"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-97.3" psi="12.7" rama="Favored" rota="OUTLIER" rsr="0.070" owab="38.970" NatomsEDS="7" rscc="0.909" OPIA="42.860" rsrz="-0.335" EDIAm="0.813" avgoccu="1.000" model="1" chain="E" resnum="37" said="A" ent="1" seq="37" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-176.3" psi="178.8" rama="Allowed" rsr="0.059" owab="35.150" NatomsEDS="5" rscc="0.910" rsrz="-0.541" EDIAm="0.818" OPIA="60.000" avgoccu="1.000" model="1" chain="E" resnum="38" said="A" ent="1" seq="38" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="8" phi="-131.3" psi="154.9" rama="Favored" rota="mt0" rsr="0.097" owab="39.390" NatomsEDS="9" rscc="0.908" OPIA="55.560" rsrz="0.012" EDIAm="0.636" avgoccu="1.000" model="1" chain="E" resnum="39" said="A" ent="1" seq="39" icode=" " resname="GLN" altcode=" ">
+		<clash atom="O" dist="2.00" clashmag="0.61" cid="74"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-50.1" psi="-53.9" rama="Favored" rota="OUTLIER" rsr="0.074" owab="31.860" NatomsEDS="8" rscc="0.928" OPIA="37.500" rsrz="-0.351" EDIAm="0.691" avgoccu="1.000" model="1" chain="E" resnum="40" said="A" ent="1" seq="40" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HD23" dist="1.80" clashmag="0.42" cid="138"/>
+		<clash atom="HA" dist="1.80" clashmag="0.42" cid="138"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="4" phi="-44.7" psi="-35.0" rama="Favored" rota="p0" rsr="0.073" owab="56.540" NatomsEDS="8" rscc="0.932" OPIA="50.000" rsrz="-0.413" EDIAm="0.757" avgoccu="1.000" model="1" chain="E" resnum="41" said="A" ent="1" seq="41" icode=" " resname="ASP" altcode=" ">
+		<clash atom="OD1" dist="2.11" clashmag="0.50" cid="75"/>
+		<clash atom="OD1" dist="2.54" clashmag="0.41" cid="76"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="8" phi="-75.5" psi="13.8" rama="Allowed" rota="OUTLIER" rsr="0.072" owab="27.350" NatomsEDS="9" rscc="0.946" OPIA="44.440" rsrz="-0.598" EDIAm="0.174" avgoccu="1.000" model="1" chain="E" resnum="42" said="A" ent="1" seq="42" icode=" " resname="GLN" altcode=" ">
+		<clash atom="HG3" dist="2.00" clashmag="0.61" cid="74"/>
+		<clash atom="HG2" dist="2.11" clashmag="0.50" cid="75"/>
+		<clash atom="N" dist="2.54" clashmag="0.41" cid="76"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-138.1" psi="154.0" rama="Favored" rota="m-80" rsr="0.085" owab="32.200" NatomsEDS="11" rscc="0.941" OPIA="36.360" rsrz="0.120" EDIAm="0.624" avgoccu="1.000" model="1" chain="E" resnum="43" said="A" ent="1" seq="43" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-111.6" psi="123.0" rama="Favored" rota="m-30" rsr="0.069" owab="40.090" NatomsEDS="8" rscc="0.939" OPIA="75.000" rsrz="-0.518" EDIAm="0.750" avgoccu="1.000" model="1" chain="E" resnum="44" said="A" ent="1" seq="44" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-74.1" psi="127.3" rama="Favored" rota="OUTLIER" rsr="0.116" owab="56.700" NatomsEDS="11" rscc="0.922" OPIA="18.180" rsrz="0.369" EDIAm="0.373" avgoccu="1.000" model="1" chain="E" resnum="45" said="A" ent="1" seq="45" icode=" " resname="ARG" altcode=" ">
+		<clash atom="NH2" dist="2.31" clashmag="0.63" cid="58"/>
+		<clash atom="O" dist="1.98" clashmag="0.45" cid="62"/>
+		<clash atom="HG2" dist="1.98" clashmag="0.45" cid="62"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-107.7" psi="-86.4" rama="Allowed" rota="mt" rsr="0.066" owab="36.230" NatomsEDS="8" rscc="0.956" OPIA="62.500" rsrz="-0.542" EDIAm="0.377" avgoccu="1.000" model="1" chain="E" resnum="46" said="A" ent="1" seq="46" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-132.7" psi="159.2" rama="Favored" rota="tttm" rsr="0.113" owab="48.720" NatomsEDS="9" rscc="0.879" OPIA="44.440" rsrz="0.073" EDIAm="0.184" avgoccu="1.000" model="1" chain="E" resnum="47" said="A" ent="1" seq="47" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-92.4" psi="119.1" rama="Favored" rota="m" rsr="0.074" owab="34.910" NatomsEDS="7" rscc="0.949" OPIA="85.710" rsrz="-0.227" EDIAm="0.886" avgoccu="1.000" model="1" chain="E" resnum="48" said="A" ent="1" seq="48" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-80.5" psi="-32.2" rama="Favored" rota="mt" rsr="0.053" owab="18.530" NatomsEDS="8" rscc="0.968" OPIA="87.500" rsrz="-0.914" EDIAm="0.721" avgoccu="1.000" model="1" chain="E" resnum="49" said="A" ent="1" seq="49" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="-175.1" psi="174.5" rama="Favored" rsr="0.027" owab="18.140" NatomsEDS="4" rscc="0.979" OPIA="100.000" rsrz="-1.369" EDIAm="0.898" avgoccu="1.000" model="1" chain="E" resnum="50" said="A" ent="1" seq="50" icode=" " resname="GLY" altcode=" ">
+		<clash atom="HA2" dist="2.52" clashmag="0.44" cid="131"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-142.7" psi="161.7" rama="Favored" rota="OUTLIER" rsr="0.082" owab="33.960" NatomsEDS="7" rscc="0.954" OPIA="57.140" rsrz="-0.011" EDIAm="0.302" avgoccu="1.000" model="1" chain="E" resnum="51" said="A" ent="1" seq="51" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="-145.4" psi="-171.7" rama="Favored" rsr="0.072" owab="18.650" NatomsEDS="4" rscc="0.950" rsrz="-0.175" EDIAm="0.810" OPIA="50.000" avgoccu="1.000" model="1" chain="E" resnum="52" said="A" ent="1" seq="52" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-69.9" psi="-20.0" rama="Favored" rota="m" rsr="0.063" owab="23.950" NatomsEDS="6" rscc="0.981" OPIA="33.330" rsrz="-0.565" EDIAm="0.220" avgoccu="1.000" model="1" chain="E" resnum="53" said="A" ent="1" seq="53" icode=" " resname="SER" altcode=" ">
+		<clash atom="OG" dist="1.98" clashmag="0.64" cid="70"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-110.4" psi="-54.7" rama="Favored" rota="m-80" rsr="0.057" owab="24.420" NatomsEDS="11" rscc="0.958" OPIA="72.730" rsrz="-0.664" EDIAm="0.801" avgoccu="1.000" model="1" chain="E" resnum="54" said="A" ent="1" seq="54" icode=" " resname="PHE" altcode=" ">
+		<angle-outlier atom0="CA" atom1="CB" atom2="CG" obs="107.084" z="-6.72" mean="113.800" stdev="1.000"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="-137.4" psi="-160.6" rama="Favored" rsr="0.066" owab="24.660" NatomsEDS="4" rscc="0.951" rsrz="-0.334" EDIAm="0.889" OPIA="50.000" avgoccu="1.000" model="1" chain="E" resnum="55" said="A" ent="1" seq="55" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-136.6" psi="152.0" rama="Favored" rota="ptm160" rsr="0.120" owab="67.190" NatomsEDS="11" rscc="0.926" OPIA="36.360" rsrz="0.463" EDIAm="0.291" avgoccu="1.000" model="1" chain="E" resnum="56" said="A" ent="1" seq="56" icode=" " resname="ARG" altcode=" ">
+		<clash atom="HH12" dist="2.03" clashmag="0.66" cid="56"/>
+		<clash atom="HH12" dist="1.76" clashmag="0.51" cid="61"/>
+		<clash atom="NH2" dist="2.25" clashmag="0.59" cid="59"/>
+		<clash atom="NH1" dist="2.23" clashmag="0.52" cid="60"/>
+		<clash atom="HH11" dist="1.41" clashmag="0.41" cid="64"/>
+		<clash atom="HD2" dist="1.41" clashmag="0.41" cid="64"/>
+		<bond-outlier atom0="CZ" atom1="NH2" obs="1.265" z="-5.03" mean="1.330" stdev="0.013"/>
+		<bond-outlier atom0="NE" atom1="CZ" obs="1.259" z="-6.05" mean="1.326" stdev="0.011"/>
+		<angle-outlier atom0="NE" atom1="CZ" atom2="NH1" obs="116.046" z="-5.45" mean="121.500" stdev="1.000"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-118.7" psi="119.4" rama="Favored" rota="t" rsr="0.069" owab="31.170" NatomsEDS="7" rscc="0.954" OPIA="85.710" rsrz="-0.389" EDIAm="0.881" avgoccu="1.000" model="1" chain="E" resnum="57" said="A" ent="1" seq="57" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-117.2" psi="147.9" rama="Favored" rota="mtt" rsr="0.058" owab="32.340" NatomsEDS="8" rscc="0.965" OPIA="75.000" rsrz="-0.717" EDIAm="0.762" avgoccu="1.000" model="1" chain="E" resnum="58" said="A" ent="1" seq="58" icode=" " resname="MET" altcode=" ">
+		<clash atom="CE" dist="2.27" clashmag="0.64" cid="33"/>
+		<clash atom="HE3" dist="2.35" clashmag="0.57" cid="35"/>
+		<clash atom="HE1" dist="1.93" clashmag="0.51" cid="37"/>
+		<clash atom="HE1" dist="2.49" clashmag="0.43" cid="40"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-78.5" psi="125.4" rama="Favored" rota="OUTLIER" rsr="0.083" owab="26.850" NatomsEDS="8" rscc="0.901" OPIA="50.000" rsrz="-0.110" EDIAm="0.622" avgoccu="1.000" model="1" chain="E" resnum="59" said="A" ent="1" seq="59" icode=" " resname="LEU" altcode=" ">
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="101.199" z="-5.38" mean="109.760" stdev="1.590"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-129.7" psi="168.5" rama="Favored" rota="OUTLIER" rsr="0.057" owab="22.530" NatomsEDS="7" rscc="0.978" OPIA="57.140" rsrz="-0.722" EDIAm="0.399" avgoccu="1.000" model="1" chain="E" resnum="60" said="A" ent="1" seq="60" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-138.0" psi="127.2" rama="Favored" rota="OUTLIER" rsr="0.104" owab="45.280" NatomsEDS="9" rscc="0.950" OPIA="55.560" rsrz="-0.133" EDIAm="0.164" avgoccu="1.000" model="1" chain="E" resnum="61" said="A" ent="1" seq="61" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="7" phi="-78.3" psi="107.2" rama="Favored" rota="t70" rsr="0.086" owab="44.880" NatomsEDS="10" rscc="0.946" OPIA="40.000" rsrz="0.027" EDIAm="0.405" avgoccu="1.000" model="1" chain="E" resnum="62" said="A" ent="1" seq="62" icode=" " resname="HIS" altcode=" ">
+		<clash atom="HD2" dist="1.54" clashmag="0.71" cid="43"/>
+		<clash atom="CD2" dist="2.37" clashmag="0.59" cid="44"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-62.1" psi="-44.5" rama="Favored" rota="OUTLIER" rsr="0.137" owab="52.740" NatomsEDS="9" rscc="0.908" OPIA="22.220" rsrz="0.624" EDIAm="0.178" avgoccu="1.000" model="1" chain="E" resnum="63" said="A" ent="1" seq="63" icode=" " resname="LYS" altcode=" ">
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="118.474" z="6.60" mean="111.280" stdev="1.090"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-61.9" psi="-41.2" rama="Favored" rota="OUTLIER" rsr="0.172" owab="77.320" NatomsEDS="9" rscc="0.871" OPIA="33.330" rsrz="1.657" EDIAm="0.064" avgoccu="1.000" model="1" chain="E" resnum="64" said="A" ent="1" seq="64" icode=" " resname="GLU" altcode=" ">
+		<clash atom="H" dist="1.98" clashmag="0.71" cid="42"/>
+		<clash atom="CD" dist="1.98" clashmag="0.71" cid="42"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-88.2" psi="-47.6" rama="Favored" rota="OUTLIER" rsr="0.068" owab="38.330" NatomsEDS="6" rscc="0.940" OPIA="50.000" rsrz="-0.430" EDIAm="0.660" avgoccu="1.000" model="1" chain="E" resnum="65" said="A" ent="1" seq="65" icode=" " resname="SER" altcode=" ">
+		<clash atom="HB3" dist="1.54" clashmag="0.71" cid="43"/>
+		<clash atom="HB3" dist="2.37" clashmag="0.59" cid="44"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="94.6" psi="14.3" rama="Favored" rsr="0.053" owab="28.140" NatomsEDS="4" rscc="0.952" rsrz="-0.679" EDIAm="0.884" OPIA="100.000" avgoccu="1.000" model="1" chain="E" resnum="66" said="A" ent="1" seq="66" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-95.8" psi="150.0" rama="Favored" rota="m-40" rsr="0.086" owab="39.080" NatomsEDS="8" rscc="0.893" OPIA="75.000" rsrz="-0.018" EDIAm="0.818" avgoccu="1.000" model="1" chain="E" resnum="67" said="A" ent="1" seq="67" icode=" " resname="ASN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-100.0" psi="155.3" rama="Favored" rota="m-70" rsr="0.064" owab="28.720" NatomsEDS="10" rscc="0.965" OPIA="60.000" rsrz="-0.512" EDIAm="0.651" avgoccu="1.000" model="1" chain="E" resnum="68" said="A" ent="1" seq="68" icode=" " resname="HIS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-149.6" psi="176.3" rama="Favored" rota="m-80" rsr="0.081" owab="36.640" NatomsEDS="12" rscc="0.962" OPIA="58.330" rsrz="0.047" EDIAm="0.402" avgoccu="1.000" model="1" chain="E" resnum="69" said="A" ent="1" seq="69" icode=" " resname="TYR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-112.4" psi="112.5" rama="Favored" rsr="0.076" owab="32.390" NatomsEDS="5" rscc="0.942" rsrz="-0.074" EDIAm="0.665" OPIA="40.000" avgoccu="1.000" model="1" chain="E" resnum="70" said="A" ent="1" seq="70" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-96.5" psi="120.5" rama="Favored" rota="ttm" rsr="0.061" owab="28.810" NatomsEDS="8" rscc="0.963" OPIA="50.000" rsrz="-0.643" EDIAm="0.692" avgoccu="1.000" model="1" chain="E" resnum="71" said="A" ent="1" seq="71" icode=" " resname="MET" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-96.8" psi="115.9" rama="Favored" rota="tttt" rsr="0.057" owab="20.590" NatomsEDS="9" rscc="0.971" OPIA="66.670" rsrz="-1.211" EDIAm="0.803" avgoccu="1.000" model="1" chain="E" resnum="72" said="A" ent="1" seq="72" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-102.5" psi="130.8" rama="Favored" rota="mt" rsr="0.080" owab="23.110" NatomsEDS="8" rscc="0.938" OPIA="62.500" rsrz="-0.159" EDIAm="0.694" avgoccu="1.000" model="1" chain="E" resnum="73" said="A" ent="1" seq="73" icode=" " resname="ILE" altcode=" ">
+		<clash atom="CD1" dist="2.35" clashmag="0.57" cid="35"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-123.3" psi="125.9" rama="Favored" rota="OUTLIER" rsr="0.055" owab="19.380" NatomsEDS="8" rscc="0.948" OPIA="87.500" rsrz="-0.861" EDIAm="0.913" avgoccu="1.000" model="1" chain="E" resnum="74" said="A" ent="1" seq="74" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-79.2" psi="116.7" rama="Favored" rota="t70" rsr="0.075" owab="36.030" NatomsEDS="8" rscc="0.913" OPIA="62.500" rsrz="-0.361" EDIAm="0.840" avgoccu="1.000" model="1" chain="E" resnum="75" said="A" ent="1" seq="75" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-47.9" psi="-44.4" rama="Favored" rota="mtmt" rsr="0.078" owab="36.250" NatomsEDS="9" rscc="0.963" OPIA="55.560" rsrz="-0.729" EDIAm="0.414" avgoccu="1.000" model="1" chain="E" resnum="76" said="A" ent="1" seq="76" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HG3" dist="2.10" clashmag="0.51" cid="112"/>
+		<clash atom="HG3" dist="2.02" clashmag="0.41" cid="114"/>
+		<clash atom="HE2" dist="2.13" clashmag="0.47" cid="113"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="8" phi="-67.1" psi="-42.5" rama="Favored" rota="mt0" rsr="0.068" owab="32.030" NatomsEDS="9" rscc="0.940" OPIA="44.440" rsrz="-0.695" EDIAm="0.700" avgoccu="1.000" model="1" chain="E" resnum="77" said="A" ent="1" seq="77" icode=" " resname="GLN" altcode=" ">
+		<clash atom="NE2" dist="2.13" clashmag="0.63" cid="72"/>
+		<clash atom="CD" dist="2.40" clashmag="0.46" cid="73"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-59.3" psi="-41.1" rama="Favored" rota="OUTLIER" rsr="0.073" owab="36.990" NatomsEDS="9" rscc="0.937" OPIA="33.330" rsrz="-0.844" EDIAm="0.674" avgoccu="1.000" model="1" chain="E" resnum="78" said="A" ent="1" seq="78" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-61.3" psi="-42.5" rama="Favored" rota="t" rsr="0.073" owab="32.640" NatomsEDS="7" rscc="0.959" OPIA="71.430" rsrz="-0.278" EDIAm="0.704" avgoccu="1.000" model="1" chain="E" resnum="79" said="A" ent="1" seq="79" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-66.1" psi="-40.7" rama="Favored" rota="t" rsr="0.053" owab="22.470" NatomsEDS="7" rscc="0.964" OPIA="85.710" rsrz="-0.833" EDIAm="0.838" avgoccu="1.000" model="1" chain="E" resnum="80" said="A" ent="1" seq="80" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-67.4" psi="-32.8" rama="Favored" rota="OUTLIER" rsr="0.111" owab="52.300" NatomsEDS="9" rscc="0.948" OPIA="44.440" rsrz="0.028" EDIAm="0.126" avgoccu="1.000" model="1" chain="E" resnum="81" said="A" ent="1" seq="81" icode=" " resname="LYS" altcode=" ">
+		<clash atom="NZ" dist="2.36" clashmag="0.40" cid="146"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-95.2" psi="9.7" rama="Favored" rota="mt" rsr="0.058" owab="20.810" NatomsEDS="8" rscc="0.956" OPIA="62.500" rsrz="-0.780" EDIAm="0.837" avgoccu="1.000" model="1" chain="E" resnum="82" said="A" ent="1" seq="82" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="57.8" psi="49.2" rama="Favored" rota="mtmm" rsr="0.090" owab="39.680" NatomsEDS="9" rscc="0.926" OPIA="44.440" rsrz="-0.454" EDIAm="0.112" avgoccu="1.000" model="1" chain="E" resnum="83" said="A" ent="1" seq="83" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="8" phi="-116.8" psi="21.0" rama="Favored" rota="mm-40" rsr="0.061" owab="21.330" NatomsEDS="9" rscc="0.950" OPIA="88.890" rsrz="-0.866" EDIAm="0.860" avgoccu="1.000" model="1" chain="E" resnum="84" said="A" ent="1" seq="84" icode=" " resname="GLN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-53.2" psi="-58.9" rama="Favored" rota="mt" rsr="0.059" owab="31.040" NatomsEDS="8" rscc="0.948" OPIA="75.000" rsrz="-0.734" EDIAm="0.753" avgoccu="1.000" model="1" chain="E" resnum="85" said="A" ent="1" seq="85" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-61.0" psi="-41.0" rama="Favored" rota="tp30" rsr="0.076" owab="37.590" NatomsEDS="9" rscc="0.919" OPIA="66.670" rsrz="-0.645" EDIAm="0.808" avgoccu="1.000" model="1" chain="E" resnum="86" said="A" ent="1" seq="86" icode=" " resname="GLU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-65.1" psi="-31.6" rama="Favored" rota="m170" rsr="0.057" owab="23.890" NatomsEDS="10" rscc="0.961" OPIA="100.000" rsrz="-0.684" EDIAm="0.930" avgoccu="1.000" model="1" chain="E" resnum="87" said="A" ent="1" seq="87" icode=" " resname="HIS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-69.8" psi="-47.4" rama="Favored" rota="m" rsr="0.058" owab="30.680" NatomsEDS="7" rscc="0.962" OPIA="57.140" rsrz="-0.659" EDIAm="0.713" avgoccu="1.000" model="1" chain="E" resnum="88" said="A" ent="1" seq="88" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-55.5" psi="-46.0" rama="Favored" rota="mt" rsr="0.064" owab="19.560" NatomsEDS="8" rscc="0.938" OPIA="75.000" rsrz="-0.619" EDIAm="0.847" avgoccu="1.000" model="1" chain="E" resnum="89" said="A" ent="1" seq="89" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-57.0" psi="-49.2" rama="Favored" rota="m-40" rsr="0.044" owab="22.080" NatomsEDS="8" rscc="0.972" OPIA="75.000" rsrz="-1.124" EDIAm="0.894" avgoccu="1.000" model="1" chain="E" resnum="90" said="A" ent="1" seq="90" icode=" " resname="ASN" altcode=" ">
+		<clash atom="O" dist="1.99" clashmag="0.63" cid="71"/>
+		<angle-outlier atom0="CB" atom1="CA" atom2="C" obs="99.687" z="-7.13" mean="110.880" stdev="1.570"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-57.2" psi="-48.7" rama="Favored" rota="OUTLIER" rsr="0.079" owab="25.140" NatomsEDS="9" rscc="0.969" OPIA="55.560" rsrz="-0.573" EDIAm="0.691" avgoccu="1.000" model="1" chain="E" resnum="91" said="A" ent="1" seq="91" icode=" " resname="GLU" altcode=" ">
+		<clash atom="CD" dist="2.30" clashmag="0.56" cid="99"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-66.0" psi="-44.9" rama="Favored" rota="OUTLIER" rsr="0.063" owab="30.150" NatomsEDS="9" rscc="0.950" OPIA="66.670" rsrz="-1.073" EDIAm="0.903" avgoccu="1.000" model="1" chain="E" resnum="92" said="A" ent="1" seq="92" icode=" " resname="LYS" altcode=" ">
+		<clash atom="NZ" dist="2.43" clashmag="0.49" cid="118"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-56.9" psi="-44.2" rama="Favored" rota="ttt180" rsr="0.073" owab="35.230" NatomsEDS="11" rscc="0.951" OPIA="81.820" rsrz="-0.636" EDIAm="0.758" avgoccu="1.000" model="1" chain="E" resnum="93" said="A" ent="1" seq="93" icode=" " resname="ARG" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-72.5" psi="-47.9" rama="Favored" rota="mt" rsr="0.065" owab="28.370" NatomsEDS="8" rscc="0.945" OPIA="62.500" rsrz="-0.570" EDIAm="0.803" avgoccu="1.000" model="1" chain="E" resnum="94" said="A" ent="1" seq="94" icode=" " resname="ILE" altcode=" ">
+		<clash atom="HG13" dist="1.99" clashmag="0.63" cid="71"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-60.1" psi="-43.6" rama="Favored" rota="OUTLIER" rsr="0.068" owab="32.510" NatomsEDS="8" rscc="0.957" OPIA="62.500" rsrz="-0.512" EDIAm="0.263" avgoccu="1.000" model="1" chain="E" resnum="95" said="A" ent="1" seq="95" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="8" phi="-59.4" psi="-29.9" rama="Favored" rota="pp30" rsr="0.070" owab="36.660" NatomsEDS="9" rscc="0.933" OPIA="77.780" rsrz="-0.646" EDIAm="0.863" avgoccu="1.000" model="1" chain="E" resnum="96" said="A" ent="1" seq="96" icode=" " resname="GLN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-90.9" psi="-20.3" rama="Favored" rsr="0.043" owab="21.100" NatomsEDS="5" rscc="0.965" OPIA="60.000" rsrz="-0.981" EDIAm="0.876" avgoccu="1.000" model="1" chain="E" resnum="97" said="A" ent="1" seq="97" icode=" " resname="ALA" altcode=" ">
+		<clash atom="HA" dist="1.88" clashmag="0.54" cid="101"/>
+		<clash atom="CB" dist="2.46" clashmag="0.46" cid="102"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-78.3" psi="163.9" rama="Favored" rota="m" rsr="0.056" owab="27.440" NatomsEDS="7" rscc="0.958" OPIA="57.140" rsrz="-0.750" EDIAm="0.779" avgoccu="1.000" model="1" chain="E" resnum="98" said="A" ent="1" seq="98" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="6" phi="-158.3" psi="96.7" rama="Allowed" rota="t0" rsr="0.100" owab="44.930" NatomsEDS="8" rscc="0.961" OPIA="50.000" rsrz="0.350" EDIAm="0.504" avgoccu="1.000" model="1" chain="E" resnum="99" said="A" ent="1" seq="99" icode=" " resname="ASN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-145.0" psi="154.8" rama="Favored" rota="t80" rsr="0.076" owab="25.260" NatomsEDS="11" rscc="0.954" OPIA="63.640" rsrz="-0.132" EDIAm="0.595" avgoccu="1.000" model="1" chain="E" resnum="100" said="A" ent="1" seq="100" icode=" " resname="PHE" altcode=" ">
+		<clash atom="CG" dist="2.35" clashmag="0.60" cid="80"/>
+		<clash atom="HB2" dist="2.48" clashmag="0.48" cid="81"/>
+		<clash atom="CD2" dist="2.52" clashmag="0.44" cid="82"/>
+		<clash atom="HB3" dist="2.02" clashmag="0.41" cid="83"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-69.1" psi="-5.7" rama="Favored" rota="Cg_endo" rsr="0.077" owab="31.030" NatomsEDS="7" rscc="0.929" OPIA="57.140" rsrz="-0.147" EDIAm="0.621" avgoccu="1.000" model="1" chain="E" resnum="101" said="A" ent="1" seq="101" icode=" " resname="PRO" altcode=" ">
+		<clash atom="HD2" dist="2.35" clashmag="0.60" cid="80"/>
+		<clash atom="HD2" dist="2.52" clashmag="0.44" cid="82"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-125.0" psi="21.9" rama="Favored" rota="m-80" rsr="0.057" owab="29.070" NatomsEDS="11" rscc="0.946" OPIA="81.820" rsrz="-0.664" EDIAm="0.894" avgoccu="1.000" model="1" chain="E" resnum="102" said="A" ent="1" seq="102" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-118.0" psi="143.0" rama="Favored" rota="mt" rsr="0.066" owab="20.570" NatomsEDS="8" rscc="0.944" OPIA="62.500" rsrz="-0.566" EDIAm="0.821" avgoccu="1.000" model="1" chain="E" resnum="103" said="A" ent="1" seq="103" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HG" dist="2.02" clashmag="0.41" cid="83"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-67.0" psi="155.3" rama="Favored" rota="OUTLIER" rsr="0.063" owab="23.790" NatomsEDS="7" rscc="0.951" OPIA="71.430" rsrz="-0.556" EDIAm="0.694" avgoccu="1.000" model="1" chain="E" resnum="104" said="A" ent="1" seq="104" icode=" " resname="VAL" altcode=" ">
+		<angle-outlier atom0="CB" atom1="CA" atom2="C" obs="101.606" z="-8.79" mean="111.450" stdev="1.120"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-98.2" psi="130.7" rama="Favored" rota="mtmt" rsr="0.085" owab="47.960" NatomsEDS="9" rscc="0.932" OPIA="33.330" rsrz="-0.569" EDIAm="0.402" avgoccu="1.000" model="1" chain="E" resnum="105" said="A" ent="1" seq="105" icode=" " resname="LYS" altcode=" ">
+		<clash atom="O" dist="2.20" clashmag="0.42" cid="137"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-96.0" psi="110.1" rama="Favored" rota="tp" rsr="0.059" owab="25.520" NatomsEDS="8" rscc="0.954" OPIA="75.000" rsrz="-0.753" EDIAm="0.409" avgoccu="1.000" model="1" chain="E" resnum="106" said="A" ent="1" seq="106" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-79.0" psi="-52.9" rama="Favored" rota="mm-30" rsr="0.112" owab="65.040" NatomsEDS="9" rscc="0.922" OPIA="22.220" rsrz="0.218" EDIAm="0.316" avgoccu="1.000" model="1" chain="E" resnum="107" said="A" ent="1" seq="107" icode=" " resname="GLU" altcode=" ">
+		<clash atom="N" dist="2.51" clashmag="0.41" cid="117"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-138.0" psi="164.5" rama="Favored" rota="OUTLIER" rsr="0.067" owab="29.780" NatomsEDS="11" rscc="0.944" OPIA="72.730" rsrz="-0.384" EDIAm="0.848" avgoccu="1.000" model="1" chain="E" resnum="108" said="A" ent="1" seq="108" icode=" " resname="PHE" altcode=" ">
+		<clash atom="HD1" dist="1.78" clashmag="0.49" cid="116"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-154.9" psi="138.9" rama="Favored" rota="p" rsr="0.089" owab="31.880" NatomsEDS="6" rscc="0.933" OPIA="83.330" rsrz="0.134" EDIAm="0.604" avgoccu="1.000" model="1" chain="E" resnum="109" said="A" ent="1" seq="109" icode=" " resname="SER" altcode=" ">
+		<clash atom="O" dist="2.20" clashmag="0.41" cid="53"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-168.0" psi="162.5" rama="Favored" rota="p90" rsr="0.085" owab="33.820" NatomsEDS="11" rscc="0.947" OPIA="63.640" rsrz="0.120" EDIAm="0.737" avgoccu="1.000" model="1" chain="E" resnum="110" said="A" ent="1" seq="110" icode=" " resname="PHE" altcode=" ">
+		<clash atom="HB2" dist="2.10" clashmag="0.67" cid="51"/>
+		<clash atom="HB2" dist="1.75" clashmag="0.51" cid="52"/>
+		<clash atom="CB" dist="2.81" clashmag="0.41" cid="54"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-131.6" psi="171.7" rama="Favored" rota="pttt" rsr="0.049" owab="27.780" NatomsEDS="9" rscc="0.959" OPIA="66.670" rsrz="-1.394" EDIAm="0.869" avgoccu="1.000" model="1" chain="E" resnum="111" said="A" ent="1" seq="111" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-144.7" psi="-174.4" rama="Favored" rota="p0" rsr="0.060" owab="28.970" NatomsEDS="8" rscc="0.922" OPIA="75.000" rsrz="-0.755" EDIAm="0.885" avgoccu="1.000" model="1" chain="E" resnum="112" said="A" ent="1" seq="112" icode=" " resname="ASP" altcode=" ">
+		<clash atom="O" dist="2.13" clashmag="0.47" cid="113"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="6" phi="-51.9" psi="-30.9" rama="Favored" rota="OUTLIER" rsr="0.082" owab="47.500" NatomsEDS="8" rscc="0.944" OPIA="62.500" rsrz="-0.124" EDIAm="0.553" avgoccu="1.000" model="1" chain="E" resnum="113" said="A" ent="1" seq="113" icode=" " resname="ASN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-118.7" psi="-19.9" rama="Favored" rota="m" rsr="0.073" owab="29.490" NatomsEDS="6" rscc="0.934" OPIA="66.670" rsrz="-0.296" EDIAm="0.790" avgoccu="1.000" model="1" chain="E" resnum="114" said="A" ent="1" seq="114" icode=" " resname="SER" altcode=" ">
+		<clash atom="O" dist="2.10" clashmag="0.51" cid="112"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-143.5" psi="171.8" rama="Favored" rota="m-40" rsr="0.073" owab="30.530" NatomsEDS="8" rscc="0.957" OPIA="50.000" rsrz="-0.361" EDIAm="0.172" avgoccu="1.000" model="1" chain="E" resnum="115" said="A" ent="1" seq="115" icode=" " resname="ASN" altcode=" ">
+		<clash atom="HA" dist="2.02" clashmag="0.41" cid="114"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="118.319" z="6.16" mean="109.140" stdev="1.490"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-113.3" psi="129.2" rama="Favored" rota="mt" rsr="0.067" owab="23.590" NatomsEDS="8" rscc="0.910" OPIA="87.500" rsrz="-0.539" EDIAm="0.886" avgoccu="1.000" model="1" chain="E" resnum="116" said="A" ent="1" seq="116" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-123.8" psi="144.4" rama="Favored" rota="m-80" rsr="0.069" owab="19.340" NatomsEDS="12" rscc="0.944" OPIA="75.000" rsrz="-0.303" EDIAm="0.739" avgoccu="1.000" model="1" chain="E" resnum="117" said="A" ent="1" seq="117" icode=" " resname="TYR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-131.5" psi="116.2" rama="Favored" rota="mtm" rsr="0.047" owab="25.750" NatomsEDS="8" rscc="0.979" OPIA="87.500" rsrz="-0.988" EDIAm="0.880" avgoccu="1.000" model="1" chain="E" resnum="118" said="A" ent="1" seq="118" icode=" " resname="MET" altcode=" ">
+		<clash atom="HE1" dist="2.30" clashmag="0.56" cid="99"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-100.0" psi="115.0" rama="Favored" rota="t" rsr="0.076" owab="31.200" NatomsEDS="7" rscc="0.946" OPIA="42.860" rsrz="-0.194" EDIAm="0.721" avgoccu="1.000" model="1" chain="E" resnum="119" said="A" ent="1" seq="119" icode=" " resname="VAL" altcode=" ">
+		<clash atom="HB" dist="1.78" clashmag="0.49" cid="116"/>
+		<clash atom="O" dist="2.51" clashmag="0.41" cid="117"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-117.2" psi="167.8" rama="Favored" rota="OUTLIER" rsr="0.052" owab="21.600" NatomsEDS="8" rscc="0.977" OPIA="50.000" rsrz="-0.865" EDIAm="0.749" avgoccu="1.000" model="1" chain="E" resnum="120" said="A" ent="1" seq="120" icode=" " resname="MET" altcode=" ">
+		<clash atom="HB3" dist="2.20" clashmag="0.42" cid="137"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-59.9" psi="143.0" rama="Favored" rota="tt0" rsr="0.072" owab="51.860" NatomsEDS="9" rscc="0.955" OPIA="88.890" rsrz="-0.741" EDIAm="0.697" avgoccu="1.000" model="1" chain="E" resnum="121" said="A" ent="1" seq="121" icode=" " resname="GLU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-87.2" psi="115.7" rama="Favored" rota="t80" rsr="0.071" owab="31.230" NatomsEDS="12" rscc="0.942" OPIA="66.670" rsrz="-0.245" EDIAm="0.832" avgoccu="1.000" model="1" chain="E" resnum="122" said="A" ent="1" seq="122" icode=" " resname="TYR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-96.6" psi="89.1" rama="Favored" rota="t" rsr="0.055" owab="25.730" NatomsEDS="7" rscc="0.957" OPIA="57.140" rsrz="-0.778" EDIAm="0.547" avgoccu="1.000" model="1" chain="E" resnum="123" said="A" ent="1" seq="123" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-56.1" psi="-30.1" rama="Favored" rsr="0.071" owab="28.590" NatomsEDS="5" rscc="0.952" rsrz="-0.212" EDIAm="0.608" OPIA="60.000" avgoccu="1.000" model="1" chain="E" resnum="124" said="A" ent="1" seq="124" icode=" " resname="ALA" altcode=" ">
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="120.732" z="7.84" mean="111.710" stdev="1.150"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="-49.5" psi="-25.2" rama="Favored" rsr="0.068" owab="35.810" NatomsEDS="4" rscc="0.960" OPIA="75.000" rsrz="-0.281" EDIAm="0.892" avgoccu="1.000" model="1" chain="E" resnum="125" said="A" ent="1" seq="125" icode=" " resname="GLY" altcode=" ">
+		<clash atom="HA3" dist="2.02" clashmag="0.59" cid="87"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="97.8" psi="-178.8" rama="Favored" rsr="0.053" owab="23.770" NatomsEDS="4" rscc="0.938" rsrz="-0.679" EDIAm="0.832" OPIA="75.000" avgoccu="1.000" model="1" chain="E" resnum="126" said="A" ent="1" seq="126" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-86.3" psi="149.1" rama="Favored" rota="mt-10" rsr="0.072" owab="31.640" NatomsEDS="9" rscc="0.970" OPIA="44.440" rsrz="-0.741" EDIAm="0.596" avgoccu="1.000" model="1" chain="E" resnum="127" said="A" ent="1" seq="127" icode=" " resname="GLU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-57.9" psi="-30.1" rama="Favored" rota="ttm" rsr="0.048" owab="17.050" NatomsEDS="8" rscc="0.979" OPIA="37.500" rsrz="-0.963" EDIAm="0.720" avgoccu="1.000" model="1" chain="E" resnum="128" said="A" ent="1" seq="128" icode=" " resname="MET" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-51.5" psi="-58.7" rama="Favored" rota="t80" rsr="0.073" owab="27.070" NatomsEDS="11" rscc="0.964" OPIA="63.640" rsrz="-0.216" EDIAm="0.620" avgoccu="1.000" model="1" chain="E" resnum="129" said="A" ent="1" seq="129" icode=" " resname="PHE" altcode=" ">
+		<clash atom="CE1" dist="2.80" clashmag="0.50" cid="47"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-56.1" psi="-40.5" rama="Favored" rota="p" rsr="0.079" owab="27.650" NatomsEDS="6" rscc="0.950" OPIA="50.000" rsrz="-0.134" EDIAm="0.577" avgoccu="1.000" model="1" chain="E" resnum="130" said="A" ent="1" seq="130" icode=" " resname="SER" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-71.9" psi="-48.1" rama="Favored" rota="m-70" rsr="0.056" owab="30.200" NatomsEDS="10" rscc="0.977" OPIA="60.000" rsrz="-0.708" EDIAm="0.634" avgoccu="1.000" model="1" chain="E" resnum="131" said="A" ent="1" seq="131" icode=" " resname="HIS" altcode=" ">
+		<clash atom="HA" dist="2.23" clashmag="0.52" cid="110"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-57.4" psi="-55.1" rama="Favored" rota="tp" rsr="0.064" owab="22.660" NatomsEDS="8" rscc="0.925" OPIA="87.500" rsrz="-0.619" EDIAm="0.792" avgoccu="1.000" model="1" chain="E" resnum="132" said="A" ent="1" seq="132" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-57.6" psi="-32.9" rama="Favored" rota="mmp80" rsr="0.078" owab="39.910" NatomsEDS="11" rscc="0.930" OPIA="63.640" rsrz="-0.519" EDIAm="0.728" avgoccu="1.000" model="1" chain="E" resnum="133" said="A" ent="1" seq="133" icode=" " resname="ARG" altcode=" ">
+		<clash atom="NH2" dist="2.26" clashmag="0.68" cid="46"/>
+		<clash atom="NH1" dist="2.80" clashmag="0.50" cid="47"/>
+		<clash atom="NH1" dist="2.43" clashmag="0.49" cid="48"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-60.3" psi="-61.7" rama="Favored" rota="OUTLIER" rsr="0.136" owab="49.200" NatomsEDS="11" rscc="0.860" OPIA="36.360" rsrz="0.836" EDIAm="0.384" avgoccu="1.000" model="1" chain="E" resnum="134" said="A" ent="1" seq="134" icode=" " resname="ARG" altcode=" ">
+		<chiral-outlier problem="PLANAR" atom="CA"/>
+		<clash atom="NH1" dist="2.23" clashmag="0.52" cid="110"/>
+		<angle-outlier atom0="CB" atom1="CA" atom2="C" obs="121.062" z="6.56" mean="110.960" stdev="1.540"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="118.457" z="6.87" mean="110.970" stdev="1.090"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="CB" obs="120.137" z="7.00" mean="109.910" stdev="1.460"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-69.7" psi="-29.1" rama="Favored" rota="mt" rsr="0.086" owab="39.400" NatomsEDS="8" rscc="0.933" OPIA="50.000" rsrz="0.005" EDIAm="0.651" avgoccu="1.000" model="1" chain="E" resnum="135" said="A" ent="1" seq="135" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="92.1" psi="-35.1" rama="Favored" rsr="0.050" owab="25.460" NatomsEDS="4" rscc="0.955" rsrz="-0.759" EDIAm="0.860" OPIA="75.000" avgoccu="1.000" model="1" chain="E" resnum="136" said="A" ent="1" seq="136" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-168.2" psi="154.8" rama="Favored" rota="ptt90" rsr="0.137" owab="54.400" NatomsEDS="11" rscc="0.900" OPIA="18.180" rsrz="0.860" EDIAm="0.184" avgoccu="1.000" model="1" chain="E" resnum="137" said="A" ent="1" seq="137" icode=" " resname="ARG" altcode=" ">
+		<clash atom="NH1" dist="2.53" clashmag="0.41" cid="142"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-107.1" psi="143.4" rama="Favored" rota="m-10" rsr="0.056" owab="21.560" NatomsEDS="11" rscc="0.949" OPIA="81.820" rsrz="-0.692" EDIAm="0.868" avgoccu="1.000" model="1" chain="E" resnum="138" said="A" ent="1" seq="138" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-72.2" psi="144.8" rama="Favored" rota="p" rsr="0.076" owab="39.880" NatomsEDS="6" rscc="0.954" OPIA="50.000" rsrz="-0.215" EDIAm="0.812" avgoccu="1.000" model="1" chain="E" resnum="139" said="A" ent="1" seq="139" icode=" " resname="SER" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-37.9" psi="-50.4" rama="Favored" rota="mt-10" rsr="0.098" owab="42.470" NatomsEDS="9" rscc="0.947" OPIA="44.440" rsrz="-0.118" EDIAm="0.356" avgoccu="1.000" model="1" chain="E" resnum="140" said="A" ent="1" seq="140" icode=" " resname="GLU" altcode=" ">
+		<clash atom="HB2" dist="1.93" clashmag="0.50" cid="115"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-65.7" psi="-39.3" rama="Favored" rota="Cg_exo" rsr="0.065" owab="32.330" NatomsEDS="7" rscc="0.951" OPIA="71.430" rsrz="-0.462" EDIAm="0.787" avgoccu="1.000" model="1" chain="E" resnum="141" said="A" ent="1" seq="141" icode=" " resname="PRO" altcode=" ">
+		<clash atom="HD3" dist="1.93" clashmag="0.50" cid="115"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-65.7" psi="-34.8" rama="Favored" rota="t-170" rsr="0.096" owab="30.450" NatomsEDS="10" rscc="0.928" OPIA="70.000" rsrz="0.272" EDIAm="0.689" avgoccu="1.000" model="1" chain="E" resnum="142" said="A" ent="1" seq="142" icode=" " resname="HIS" altcode=" ">
+		<clash atom="CD2" dist="3.06" clashmag="0.43" cid="133"/>
+		<clash atom="NE2" dist="2.87" clashmag="0.43" cid="134"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-74.1" psi="-41.6" rama="Favored" rsr="0.065" owab="27.560" NatomsEDS="5" rscc="0.956" rsrz="-0.376" EDIAm="0.747" OPIA="40.000" avgoccu="1.000" model="1" chain="E" resnum="143" said="A" ent="1" seq="143" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-58.1" psi="-28.6" rama="Favored" rota="OUTLIER" rsr="0.071" owab="29.570" NatomsEDS="11" rscc="0.941" OPIA="45.450" rsrz="-0.682" EDIAm="0.708" avgoccu="1.000" model="1" chain="E" resnum="144" said="A" ent="1" seq="144" icode=" " resname="ARG" altcode=" ">
+		<clash atom="HB2" dist="2.40" clashmag="0.56" cid="95"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-64.3" psi="-50.5" rama="Favored" rota="t80" rsr="0.064" owab="25.810" NatomsEDS="11" rscc="0.961" OPIA="63.640" rsrz="-0.468" EDIAm="0.689" avgoccu="1.000" model="1" chain="E" resnum="145" said="A" ent="1" seq="145" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-67.8" psi="-49.3" rama="Favored" rota="m-80" rsr="0.063" owab="32.030" NatomsEDS="12" rscc="0.955" OPIA="75.000" rsrz="-0.478" EDIAm="0.829" avgoccu="1.000" model="1" chain="E" resnum="146" said="A" ent="1" seq="146" icode=" " resname="TYR" altcode=" ">
+		<clash atom="CE2" dist="3.06" clashmag="0.43" cid="133"/>
+		<clash atom="CE2" dist="2.87" clashmag="0.43" cid="134"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-48.1" psi="-52.9" rama="Favored" rsr="0.087" owab="30.180" NatomsEDS="5" rscc="0.926" rsrz="0.228" EDIAm="0.722" OPIA="40.000" avgoccu="1.000" model="1" chain="E" resnum="147" said="A" ent="1" seq="147" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-51.4" psi="-39.1" rama="Favored" rsr="0.062" owab="21.130" NatomsEDS="5" rscc="0.957" rsrz="-0.459" EDIAm="0.995" OPIA="100.000" avgoccu="1.000" model="1" chain="E" resnum="148" said="A" ent="1" seq="148" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="8" phi="-72.5" psi="-33.4" rama="Favored" rota="mt0" rsr="0.050" owab="22.520" NatomsEDS="9" rscc="0.958" OPIA="66.670" rsrz="-1.134" EDIAm="0.830" avgoccu="1.000" model="1" chain="E" resnum="149" said="A" ent="1" seq="149" icode=" " resname="GLN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-72.1" psi="-36.0" rama="Favored" rota="mm" rsr="0.052" owab="19.240" NatomsEDS="8" rscc="0.956" OPIA="75.000" rsrz="-0.926" EDIAm="0.839" avgoccu="1.000" model="1" chain="E" resnum="150" said="A" ent="1" seq="150" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-54.1" psi="-53.9" rama="Favored" rota="t" rsr="0.058" owab="21.200" NatomsEDS="7" rscc="0.965" OPIA="100.000" rsrz="-0.694" EDIAm="0.974" avgoccu="1.000" model="1" chain="E" resnum="151" said="A" ent="1" seq="151" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-62.3" psi="-32.9" rama="Favored" rota="mt" rsr="0.065" owab="19.210" NatomsEDS="8" rscc="0.966" OPIA="62.500" rsrz="-0.592" EDIAm="0.789" avgoccu="1.000" model="1" chain="E" resnum="152" said="A" ent="1" seq="152" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-70.2" psi="-36.7" rama="Favored" rota="m" rsr="0.062" owab="26.720" NatomsEDS="7" rscc="0.953" OPIA="42.860" rsrz="-0.551" EDIAm="0.754" avgoccu="1.000" model="1" chain="E" resnum="153" said="A" ent="1" seq="153" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-73.8" psi="-41.5" rama="Favored" rota="m-10" rsr="0.074" owab="23.610" NatomsEDS="11" rscc="0.896" OPIA="63.640" rsrz="-0.188" EDIAm="0.874" avgoccu="1.000" model="1" chain="E" resnum="154" said="A" ent="1" seq="154" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-56.1" psi="-32.9" rama="Favored" rota="tt0" rsr="0.050" owab="26.550" NatomsEDS="9" rscc="0.947" OPIA="55.560" rsrz="-1.269" EDIAm="0.848" avgoccu="1.000" model="1" chain="E" resnum="155" said="A" ent="1" seq="155" icode=" " resname="GLU" altcode=" ">
+		<clash atom="HG3" dist="1.84" clashmag="0.59" cid="91"/>
+		<clash atom="O" dist="2.14" clashmag="0.47" cid="93"/>
+		<angle-outlier atom0="CA" atom1="C" atom2="O" obs="125.900" z="5.13" mean="120.100" stdev="1.130"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-76.6" psi="-53.4" rama="Favored" rota="t80" rsr="0.066" owab="24.880" NatomsEDS="12" rscc="0.938" OPIA="50.000" rsrz="-0.391" EDIAm="0.812" avgoccu="1.000" model="1" chain="E" resnum="156" said="A" ent="1" seq="156" icode=" " resname="TYR" altcode=" ">
+		<clash atom="CE2" dist="2.48" clashmag="0.48" cid="81"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-58.0" psi="-53.4" rama="Favored" rota="mt" rsr="0.077" owab="33.630" NatomsEDS="8" rscc="0.955" OPIA="37.500" rsrz="-0.271" EDIAm="0.458" avgoccu="1.000" model="1" chain="E" resnum="157" said="A" ent="1" seq="157" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="7" phi="-56.8" psi="-34.3" rama="Favored" rota="m-70" rsr="0.060" owab="25.990" NatomsEDS="10" rscc="0.963" OPIA="40.000" rsrz="-0.610" EDIAm="0.713" avgoccu="1.000" model="1" chain="E" resnum="158" said="A" ent="1" seq="158" icode=" " resname="HIS" altcode=" ">
+		<clash atom="HE1" dist="1.86" clashmag="0.58" cid="94"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-61.3" psi="-24.7" rama="Favored" rota="p" rsr="0.059" owab="33.510" NatomsEDS="6" rscc="0.967" OPIA="50.000" rsrz="-0.672" EDIAm="0.612" avgoccu="1.000" model="1" chain="E" resnum="159" said="A" ent="1" seq="159" icode=" " resname="SER" altcode=" ">
+		<clash atom="HB3" dist="2.14" clashmag="0.47" cid="93"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-95.1" psi="21.6" rama="Favored" rota="OUTLIER" rsr="0.077" owab="31.190" NatomsEDS="8" rscc="0.888" OPIA="50.000" rsrz="-0.271" EDIAm="0.637" avgoccu="1.000" model="1" chain="E" resnum="160" said="A" ent="1" seq="160" icode=" " resname="LEU" altcode=" ">
+		<clash atom="O" dist="2.04" clashmag="0.56" cid="96"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="4" phi="56.6" psi="22.9" rama="Favored" rota="OUTLIER" rsr="0.100" owab="25.980" NatomsEDS="8" rscc="0.911" OPIA="62.500" rsrz="0.297" EDIAm="0.492" avgoccu="1.000" model="1" chain="E" resnum="161" said="A" ent="1" seq="161" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-95.2" psi="152.7" rama="Favored" rota="OUTLIER" rsr="0.086" owab="22.130" NatomsEDS="8" rscc="0.923" OPIA="50.000" rsrz="-0.029" EDIAm="0.732" avgoccu="1.000" model="1" chain="E" resnum="162" said="A" ent="1" seq="162" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HD13" dist="2.04" clashmag="0.56" cid="96"/>
+		<clash atom="HD12" dist="1.91" clashmag="0.53" cid="97"/>
+		<bond-outlier atom0="C" atom1="N" obs="1.414" z="5.93" mean="1.331" stdev="0.014" link="yes"/>
+		<angle-outlier atom0="CA" atom1="C" atom2="N" obs="130.543" z="5.42" mean="123.060" stdev="1.380" link="yes"/>
+		<angle-outlier atom0="C" atom1="N" atom2="CA" obs="130.543" z="5.42" mean="123.060" stdev="1.380" link="yes"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-118.6" psi="136.3" rama="Favored" rota="mt" rsr="0.086" owab="24.490" NatomsEDS="8" rscc="0.927" OPIA="62.500" rsrz="0.005" EDIAm="0.721" avgoccu="1.000" model="1" chain="E" resnum="163" said="A" ent="1" seq="163" icode=" " resname="ILE" altcode=" ">
+		<clash atom="HG12" dist="1.71" clashmag="0.72" cid="28"/>
+		<clash atom="HG22" dist="1.83" clashmag="0.59" cid="29"/>
+		<clash atom="HG22" dist="2.41" clashmag="0.51" cid="30"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-88.3" psi="-43.6" rama="Favored" rota="t80" rsr="0.097" owab="28.040" NatomsEDS="12" rscc="0.914" OPIA="50.000" rsrz="0.513" EDIAm="0.710" avgoccu="1.000" model="1" chain="E" resnum="164" said="A" ent="1" seq="164" icode=" " resname="TYR" altcode=" ">
+		<clash atom="CE2" dist="2.73" clashmag="0.66" cid="57"/>
+		<clash atom="HE2" dist="2.25" clashmag="0.44" cid="63"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="51.8" psi="19.2" rama="Allowed" rota="mtm180" rsr="0.096" owab="21.330" NatomsEDS="11" rscc="0.907" OPIA="63.640" rsrz="-0.098" EDIAm="0.685" avgoccu="1.000" model="1" chain="E" resnum="165" said="A" ent="1" seq="165" icode=" " resname="ARG" altcode=" ">
+		<plane-outlier type="mainchain" improper="-10.44"/>
+		<clash atom="HG3" dist="1.83" clashmag="0.59" cid="29"/>
+		<clash atom="CG" dist="2.41" clashmag="0.51" cid="30"/>
+		<bond-outlier atom0="C" atom1="N" obs="1.137" z="-13.94" mean="1.332" stdev="0.014" link="yes"/>
+		<angle-outlier atom0="CA" atom1="C" atom2="N" obs="134.733" z="6.91" mean="121.540" stdev="1.910" link="yes"/>
+		<angle-outlier atom0="O" atom1="C" atom2="N" obs="96.901" z="-13.34" mean="122.110" stdev="1.890" link="yes"/>
+		<angle-outlier atom0="C" atom1="N" atom2="CA" obs="134.733" z="6.91" mean="121.540" stdev="1.910" link="yes"/>
+		<angle-outlier atom0="NE" atom1="CZ" atom2="NH2" obs="123.986" z="5.32" mean="119.200" stdev="0.900"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="-157.6" psi="76.0" rama="Allowed" rota="t0" rsr="0.102" owab="17.580" NatomsEDS="8" rscc="0.935" OPIA="50.000" rsrz="0.350" EDIAm="0.557" avgoccu="1.000" model="1" chain="E" resnum="166" said="A" ent="1" seq="166" icode=" " resname="ASP" altcode=" ">
+		<plane-outlier type="mainchain" improper="-23.89"/>
+		<clash atom="C" dist="2.73" clashmag="0.66" cid="57"/>
+		<clash atom="C" dist="2.25" clashmag="0.44" cid="63"/>
+		<bond-outlier atom0="C" atom1="N" obs="1.428" z="6.70" mean="1.330" stdev="0.015" link="yes"/>
+		<angle-outlier atom0="O" atom1="C" atom2="N" obs="114.801" z="-5.86" mean="122.590" stdev="1.330" link="yes"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-101.3" psi="119.9" rama="Favored" rota="tp" rsr="0.050" owab="18.730" NatomsEDS="8" rscc="0.955" OPIA="100.000" rsrz="-0.995" EDIAm="0.981" avgoccu="1.000" model="1" chain="E" resnum="167" said="A" ent="1" seq="167" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-166.8" psi="155.9" rama="Favored" rota="pttt" rsr="0.058" owab="17.360" NatomsEDS="9" rscc="0.948" OPIA="88.890" rsrz="-1.188" EDIAm="0.902" avgoccu="1.000" model="1" chain="E" resnum="168" said="A" ent="1" seq="168" icode=" " resname="LYS" altcode=" ">
+		<clash atom="O" dist="2.11" clashmag="0.51" cid="111"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-64.0" psi="-24.5" rama="Favored" rota="Cg_exo" rsr="0.063" owab="20.130" NatomsEDS="7" rscc="0.958" OPIA="57.140" rsrz="-0.514" EDIAm="0.797" avgoccu="1.000" model="1" chain="E" resnum="169" said="A" ent="1" seq="169" icode=" " resname="PRO" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-71.4" psi="-24.2" rama="Favored" rota="mp0" rsr="0.038" owab="17.530" NatomsEDS="9" rscc="0.983" OPIA="88.890" rsrz="-1.556" EDIAm="0.927" avgoccu="1.000" model="1" chain="E" resnum="170" said="A" ent="1" seq="170" icode=" " resname="GLU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-97.7" psi="2.7" rama="Favored" rota="m-40" rsr="0.060" owab="18.750" NatomsEDS="8" rscc="0.961" OPIA="75.000" rsrz="-0.703" EDIAm="0.833" avgoccu="1.000" model="1" chain="E" resnum="171" said="A" ent="1" seq="171" icode=" " resname="ASN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-112.9" psi="119.6" rama="Favored" rota="mt" rsr="0.066" owab="25.520" NatomsEDS="8" rscc="0.948" OPIA="50.000" rsrz="-0.566" EDIAm="0.582" avgoccu="1.000" model="1" chain="E" resnum="172" said="A" ent="1" seq="172" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HG" dist="2.11" clashmag="0.51" cid="111"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-106.4" psi="147.8" rama="Favored" rota="mt" rsr="0.072" owab="26.550" NatomsEDS="8" rscc="0.916" OPIA="62.500" rsrz="-0.405" EDIAm="0.821" avgoccu="1.000" model="1" chain="E" resnum="173" said="A" ent="1" seq="173" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-94.5" psi="123.1" rama="Favored" rota="mm" rsr="0.083" owab="37.600" NatomsEDS="8" rscc="0.943" OPIA="50.000" rsrz="-0.077" EDIAm="0.692" avgoccu="1.000" model="1" chain="E" resnum="174" said="A" ent="1" seq="174" icode=" " resname="ILE" altcode=" ">
+		<clash atom="O" dist="2.02" clashmag="0.59" cid="87"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="4" phi="-80.7" psi="175.9" rama="Favored" rota="p0" rsr="0.072" owab="33.320" NatomsEDS="8" rscc="0.966" OPIA="62.500" rsrz="-0.439" EDIAm="0.544" avgoccu="1.000" model="1" chain="E" resnum="175" said="A" ent="1" seq="175" icode=" " resname="ASP" altcode=" ">
+		<clash atom="OD2" dist="2.29" clashmag="0.55" cid="100"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="CB" obs="117.898" z="5.45" mean="110.380" stdev="1.380"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="8" phi="-65.1" psi="-2.2" rama="Favored" rota="mt0" rsr="0.098" owab="50.750" NatomsEDS="9" rscc="0.895" OPIA="55.560" rsrz="0.037" EDIAm="0.599" avgoccu="1.000" model="1" chain="E" resnum="176" said="A" ent="1" seq="176" icode=" " resname="GLN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="8" phi="-122.2" psi="11.3" rama="Favored" rota="tt0" rsr="0.086" owab="48.320" NatomsEDS="9" rscc="0.958" OPIA="22.220" rsrz="-0.256" EDIAm="0.087" avgoccu="1.000" model="1" chain="E" resnum="177" said="A" ent="1" seq="177" icode=" " resname="GLN" altcode=" ">
+		<clash atom="HG2" dist="2.53" clashmag="0.43" cid="135"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="85.7" psi="4.5" rama="Favored" rsr="0.055" owab="26.430" NatomsEDS="4" rscc="0.948" rsrz="-0.626" EDIAm="0.957" OPIA="100.000" avgoccu="1.000" model="1" chain="E" resnum="178" said="A" ent="1" seq="178" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-93.2" psi="164.1" rama="Favored" rota="m-80" rsr="0.093" owab="36.380" NatomsEDS="12" rscc="0.903" OPIA="66.670" rsrz="0.397" EDIAm="0.774" avgoccu="1.000" model="1" chain="E" resnum="179" said="A" ent="1" seq="179" icode=" " resname="TYR" altcode=" ">
+		<clash atom="CD1" dist="2.53" clashmag="0.43" cid="135"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-86.2" psi="135.5" rama="Favored" rota="mm" rsr="0.073" owab="37.520" NatomsEDS="8" rscc="0.947" OPIA="62.500" rsrz="-0.351" EDIAm="0.264" avgoccu="1.000" model="1" chain="E" resnum="180" said="A" ent="1" seq="180" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="8" phi="-124.3" psi="114.7" rama="Favored" rota="mm-40" rsr="0.079" owab="32.920" NatomsEDS="9" rscc="0.932" OPIA="55.560" rsrz="-0.427" EDIAm="0.667" avgoccu="1.000" model="1" chain="E" resnum="181" said="A" ent="1" seq="181" icode=" " resname="GLN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-90.5" psi="118.4" rama="Favored" rota="t" rsr="0.047" owab="18.830" NatomsEDS="7" rscc="0.967" OPIA="71.430" rsrz="-1.000" EDIAm="0.832" avgoccu="1.000" model="1" chain="E" resnum="182" said="A" ent="1" seq="182" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-105.3" psi="-165.6" rama="Allowed" rota="t" rsr="0.042" owab="16.700" NatomsEDS="7" rscc="0.973" OPIA="71.430" rsrz="-1.092" EDIAm="0.910" avgoccu="1.000" model="1" chain="E" resnum="183" said="A" ent="1" seq="183" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="48.7" psi="87.1" rama="OUTLIER" rota="t0" rsr="0.062" owab="19.530" NatomsEDS="8" rscc="0.968" OPIA="50.000" rsrz="-0.703" EDIAm="0.703" avgoccu="1.000" model="1" chain="E" resnum="184" said="A" ent="1" seq="184" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-105.1" psi="16.8" rama="Favored" rota="m-80" rsr="0.070" owab="27.550" NatomsEDS="11" rscc="0.934" OPIA="54.550" rsrz="-0.300" EDIAm="0.773" avgoccu="1.000" model="1" chain="E" resnum="185" said="A" ent="1" seq="185" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="-52.2" psi="-32.1" rama="Favored" rsr="0.082" owab="20.990" NatomsEDS="4" rscc="0.959" rsrz="0.090" EDIAm="0.762" OPIA="75.000" avgoccu="1.000" model="1" chain="E" resnum="186" said="A" ent="1" seq="186" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-103.0" psi="-6.0" rama="Favored" rota="m-10" rsr="0.062" owab="17.810" NatomsEDS="11" rscc="0.955" OPIA="81.820" rsrz="-0.524" EDIAm="0.922" avgoccu="1.000" model="1" chain="E" resnum="187" said="A" ent="1" seq="187" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-52.8" psi="139.1" rama="Favored" rsr="0.056" owab="17.740" NatomsEDS="5" rscc="0.936" rsrz="-0.624" EDIAm="0.897" OPIA="80.000" avgoccu="1.000" model="1" chain="E" resnum="188" said="A" ent="1" seq="188" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-146.3" psi="138.0" rama="Favored" rota="tttt" rsr="0.066" owab="26.250" NatomsEDS="9" rscc="0.954" OPIA="55.560" rsrz="-1.005" EDIAm="0.606" avgoccu="1.000" model="1" chain="E" resnum="189" said="A" ent="1" seq="189" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HD3" dist="2.31" clashmag="0.60" cid="84"/>
+		<clash atom="HD3" dist="1.86" clashmag="0.57" cid="85"/>
+		<clash atom="NZ" dist="2.49" clashmag="0.43" cid="86"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-96.4" psi="109.1" rama="Favored" rota="ttt-90" rsr="0.066" owab="26.220" NatomsEDS="11" rscc="0.941" OPIA="81.820" rsrz="-0.799" EDIAm="0.886" avgoccu="1.000" model="1" chain="E" resnum="190" said="A" ent="1" seq="190" icode=" " resname="ARG" altcode=" ">
+		<clash atom="HA" dist="1.91" clashmag="0.53" cid="97"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-150.4" psi="130.8" rama="Favored" rota="t" rsr="0.087" owab="44.970" NatomsEDS="7" rscc="0.936" OPIA="71.430" rsrz="0.111" EDIAm="0.817" avgoccu="1.000" model="1" chain="E" resnum="191" said="A" ent="1" seq="191" icode=" " resname="VAL" altcode=" ">
+		<clash atom="CG2" dist="2.31" clashmag="0.60" cid="84"/>
+		<clash atom="HG21" dist="1.86" clashmag="0.57" cid="85"/>
+		<angle-outlier atom0="CB" atom1="CA" atom2="C" obs="100.443" z="-5.80" mean="110.650" stdev="1.760"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-105.8" psi="99.2" rama="Favored" rota="mttt" rsr="0.083" owab="37.190" NatomsEDS="9" rscc="0.949" OPIA="66.670" rsrz="-0.615" EDIAm="0.392" avgoccu="1.000" model="1" chain="E" resnum="192" said="A" ent="1" seq="192" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="127.9" psi="-168.1" rama="Favored" rsr="0.081" owab="45.610" NatomsEDS="4" rscc="0.950" rsrz="0.064" EDIAm="0.399" OPIA="75.000" avgoccu="1.000" model="1" chain="E" resnum="193" said="A" ent="1" seq="193" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-88.2" psi="160.5" rama="Favored" rota="mtm180" rsr="0.083" owab="57.780" NatomsEDS="11" rscc="0.905" OPIA="54.550" rsrz="-0.402" EDIAm="0.554" avgoccu="1.000" model="1" chain="E" resnum="194" said="A" ent="1" seq="194" icode=" " resname="ARG" altcode=" ">
+		<clash atom="HE" dist="1.80" clashmag="0.41" cid="145"/>
+		<clash atom="HB2" dist="1.80" clashmag="0.41" cid="145"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-140.4" psi="160.5" rama="Favored" rota="t" rsr="0.076" owab="28.200" NatomsEDS="7" rscc="0.937" OPIA="71.430" rsrz="-0.173" EDIAm="0.822" avgoccu="1.000" model="1" chain="E" resnum="195" said="A" ent="1" seq="195" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="10" phi="-126.6" psi="-5.1" rama="Favored" rota="m-90" rsr="0.100" owab="31.920" NatomsEDS="14" rscc="0.910" OPIA="64.290" rsrz="0.730" EDIAm="0.640" avgoccu="1.000" model="1" chain="E" resnum="196" said="A" ent="1" seq="196" icode=" " resname="TRP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" rsr="0.065" mogul_bonds_rmsz="0.96" owab="28.090" NatomsEDS="11" mogul_rmsz_numbonds="8" rscc="0.978" mogul_angles_rmsz="1.28" EDIAm="0.434" OPIA="54.550" avgoccu="1.000" mogul_rmsz_numangles="10" model="1" chain="E" resnum="197" said="A" ent="1" seq="197" icode=" " resname="TPO" altcode=" ">
+		<mog-angle-outlier atoms="CG2,CB,CA" numobs="128" mean="113.26" stdev="1.95" mindiff="0.20" Zscore="-2.12" obsval="109.12"/>
+		<mog-angle-outlier atoms="P,OG1,CB" numobs="31" mean="123.33" stdev="2.72" mindiff="1.69" Zscore="-2.22" obsval="117.29"/>
+		<mog-torsion-outlier atoms="O,C,CA,CB" numobs="22" mean="55.31" stdev="19.04" mindiff="14.70" local_density="0.00" obsval="83.28"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-78.8" psi="97.9" rama="Favored" rota="OUTLIER" rsr="0.071" owab="37.300" NatomsEDS="8" rscc="0.949" OPIA="50.000" rsrz="-0.432" EDIAm="0.647" avgoccu="1.000" model="1" chain="E" resnum="198" said="A" ent="1" seq="198" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-135.2" psi="146.3" rama="Favored" rota="m" rsr="0.060" owab="17.490" NatomsEDS="6" rscc="0.947" OPIA="83.330" rsrz="-0.466" EDIAm="0.964" avgoccu="1.000" model="1" chain="E" resnum="199" said="A" ent="1" seq="199" icode=" " resname="CYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="146.1" psi="-156.2" rama="Favored" rsr="0.056" owab="16.570" NatomsEDS="4" rscc="0.949" OPIA="100.000" rsrz="-0.599" EDIAm="0.986" avgoccu="1.000" model="1" chain="E" resnum="200" said="A" ent="1" seq="200" icode=" " resname="GLY" altcode=" ">
+		<clash atom="HA3" dist="1.76" clashmag="0.66" cid="55"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-133.3" psi="119.8" rama="Favored" rota="m" rsr="0.045" owab="18.370" NatomsEDS="7" rscc="0.961" OPIA="71.430" rsrz="-1.011" EDIAm="0.837" avgoccu="1.000" model="1" chain="E" resnum="201" said="A" ent="1" seq="201" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-24.3" psi="-60.8" rama="OUTLIER" rota="Cg_exo" rsr="0.047" owab="23.350" NatomsEDS="7" rscc="0.971" OPIA="85.710" rsrz="-0.934" EDIAm="0.752" avgoccu="1.000" model="1" chain="E" resnum="202" said="A" ent="1" seq="202" icode=" " resname="PRO" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-65.7" psi="-15.8" rama="Favored" rota="mp0" rsr="0.051" owab="23.530" NatomsEDS="9" rscc="0.961" OPIA="88.890" rsrz="-1.245" EDIAm="0.864" avgoccu="1.000" model="1" chain="E" resnum="203" said="A" ent="1" seq="203" icode=" " resname="GLU" altcode=" ">
+		<clash atom="OE2" dist="1.91" clashmag="0.70" cid="45"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-104.3" psi="-3.8" rama="Favored" rota="m-80" rsr="0.065" owab="21.610" NatomsEDS="12" rscc="0.932" OPIA="66.670" rsrz="-0.420" EDIAm="0.836" avgoccu="1.000" model="1" chain="E" resnum="204" said="A" ent="1" seq="204" icode=" " resname="TYR" altcode=" ">
+		<clash atom="CE2" dist="2.37" clashmag="0.59" cid="88"/>
+		<clash atom="CE2" dist="3.01" clashmag="0.43" cid="89"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-65.4" psi="132.0" rama="Favored" rota="mt" rsr="0.063" owab="27.110" NatomsEDS="8" rscc="0.962" OPIA="75.000" rsrz="-0.646" EDIAm="0.839" avgoccu="1.000" model="1" chain="E" resnum="205" said="A" ent="1" seq="205" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HD21" dist="1.76" clashmag="0.66" cid="55"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-80.8" psi="147.8" rama="Favored" rsr="0.061" owab="32.840" NatomsEDS="5" rscc="0.953" rsrz="-0.486" EDIAm="0.726" OPIA="60.000" avgoccu="1.000" model="1" chain="E" resnum="206" said="A" ent="1" seq="206" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-44.0" psi="-54.5" rama="Favored" rota="Cg_exo" rsr="0.066" owab="14.700" NatomsEDS="7" rscc="0.934" OPIA="85.710" rsrz="-0.436" EDIAm="0.925" avgoccu="1.000" model="1" chain="E" resnum="207" said="A" ent="1" seq="207" icode=" " resname="PRO" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-58.0" psi="-21.1" rama="Favored" rota="OUTLIER" rsr="0.077" owab="32.450" NatomsEDS="9" rscc="0.950" OPIA="66.670" rsrz="-0.621" EDIAm="0.306" avgoccu="1.000" model="1" chain="E" resnum="208" said="A" ent="1" seq="208" icode=" " resname="GLU" altcode=" ">
+		<clash atom="HB3" dist="1.99" clashmag="0.45" cid="130"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-77.5" psi="-52.7" rama="Favored" rota="mt" rsr="0.047" owab="18.200" NatomsEDS="8" rscc="0.968" OPIA="100.000" rsrz="-1.063" EDIAm="0.992" avgoccu="1.000" model="1" chain="E" resnum="209" said="A" ent="1" seq="209" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-58.6" psi="-19.5" rama="Favored" rota="OUTLIER" rsr="0.067" owab="29.370" NatomsEDS="8" rscc="0.931" OPIA="75.000" rsrz="-0.515" EDIAm="0.797" avgoccu="1.000" model="1" chain="E" resnum="210" said="A" ent="1" seq="210" icode=" " resname="ILE" altcode=" ">
+		<angle-outlier atom0="CA" atom1="CB" atom2="CG2" obs="121.125" z="6.25" mean="110.500" stdev="1.700"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="CB" obs="122.507" z="5.92" mean="110.780" stdev="1.980"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-90.6" psi="0.7" rama="Favored" rota="mt" rsr="0.052" owab="34.480" NatomsEDS="8" rscc="0.964" OPIA="75.000" rsrz="-0.941" EDIAm="0.703" avgoccu="1.000" model="1" chain="E" resnum="211" said="A" ent="1" seq="211" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HD23" dist="1.75" clashmag="0.43" cid="132"/>
+		<clash atom="HA" dist="1.75" clashmag="0.43" cid="132"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="50.5" psi="42.0" rama="Favored" rota="m" rsr="0.072" owab="53.010" NatomsEDS="6" rscc="0.938" OPIA="50.000" rsrz="-0.323" EDIAm="0.606" avgoccu="1.000" model="1" chain="E" resnum="212" said="A" ent="1" seq="212" icode=" " resname="SER" altcode=" ">
+		<clash atom="HA" dist="2.20" clashmag="0.41" cid="141"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-105.2" psi="-0.9" rama="Favored" rota="pttt" rsr="0.144" owab="70.170" NatomsEDS="9" rscc="0.787" OPIA="0.000" rsrz="0.784" EDIAm="0.167" avgoccu="1.000" model="1" chain="E" resnum="213" said="A" ent="1" seq="213" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HG2" dist="1.99" clashmag="0.45" cid="130"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="121.361" z="6.02" mean="113.300" stdev="1.340"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="94.6" psi="130.6" rama="Favored" rsr="0.078" owab="33.110" NatomsEDS="4" rscc="0.890" rsrz="-0.016" EDIAm="0.846" OPIA="50.000" avgoccu="1.000" model="1" chain="E" resnum="214" said="A" ent="1" seq="214" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-148.9" psi="176.8" rama="Favored" rota="p90" rsr="0.063" owab="23.660" NatomsEDS="12" rscc="0.937" OPIA="83.330" rsrz="-0.478" EDIAm="0.842" avgoccu="1.000" model="1" chain="E" resnum="215" said="A" ent="1" seq="215" icode=" " resname="TYR" altcode=" ">
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="115.916" z="5.20" mean="108.740" stdev="1.380"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-143.4" psi="-160.2" rama="Allowed" rota="p0" rsr="0.061" owab="28.940" NatomsEDS="8" rscc="0.941" OPIA="62.500" rsrz="-0.676" EDIAm="0.804" avgoccu="1.000" model="1" chain="E" resnum="216" said="A" ent="1" seq="216" icode=" " resname="ASN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-52.4" psi="-28.6" rama="Favored" rota="mmtm" rsr="0.145" owab="57.150" NatomsEDS="9" rscc="0.929" OPIA="33.330" rsrz="0.807" EDIAm="0.137" avgoccu="1.000" model="1" chain="E" resnum="217" said="A" ent="1" seq="217" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HD3" dist="1.71" clashmag="0.72" cid="28"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-49.4" psi="-27.4" rama="Favored" rsr="0.087" owab="23.870" NatomsEDS="5" rscc="0.879" rsrz="0.228" EDIAm="0.751" OPIA="80.000" avgoccu="1.000" model="1" chain="E" resnum="218" said="A" ent="1" seq="218" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-63.2" psi="-33.1" rama="Favored" rota="m" rsr="0.060" owab="18.150" NatomsEDS="7" rscc="0.954" OPIA="71.430" rsrz="-0.639" EDIAm="0.877" avgoccu="1.000" model="1" chain="E" resnum="219" said="A" ent="1" seq="219" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-66.6" psi="-38.2" rama="Favored" rota="m-30" rsr="0.055" owab="19.690" NatomsEDS="8" rscc="0.962" OPIA="100.000" rsrz="-0.887" EDIAm="1.003" avgoccu="1.000" model="1" chain="E" resnum="220" said="A" ent="1" seq="220" icode=" " resname="ASP" altcode=" ">
+		<clash atom="OD2" dist="1.86" clashmag="0.58" cid="94"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="10" phi="-66.4" psi="-44.8" rama="Favored" rota="m100" rsr="0.053" owab="21.420" NatomsEDS="14" rscc="0.970" OPIA="78.570" rsrz="-0.682" EDIAm="0.742" avgoccu="1.000" model="1" chain="E" resnum="221" said="A" ent="1" seq="221" icode=" " resname="TRP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="10" phi="-55.7" psi="-52.6" rama="Favored" rota="t-100" rsr="0.055" owab="23.500" NatomsEDS="14" rscc="0.948" OPIA="85.710" rsrz="-0.622" EDIAm="0.932" avgoccu="1.000" model="1" chain="E" resnum="222" said="A" ent="1" seq="222" icode=" " resname="TRP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-56.4" psi="-25.0" rama="Favored" rsr="0.061" owab="18.710" NatomsEDS="5" rscc="0.948" rsrz="-0.486" EDIAm="0.822" OPIA="40.000" avgoccu="1.000" model="1" chain="E" resnum="223" said="A" ent="1" seq="223" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-72.2" psi="-41.2" rama="Favored" rota="tp" rsr="0.061" owab="22.490" NatomsEDS="8" rscc="0.963" OPIA="50.000" rsrz="-0.700" EDIAm="0.767" avgoccu="1.000" model="1" chain="E" resnum="224" said="A" ent="1" seq="224" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="-61.2" psi="-39.0" rama="Favored" rsr="0.059" owab="21.700" NatomsEDS="4" rscc="0.951" rsrz="-0.520" EDIAm="0.895" OPIA="100.000" avgoccu="1.000" model="1" chain="E" resnum="225" said="A" ent="1" seq="225" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-60.3" psi="-39.7" rama="Favored" rota="t" rsr="0.056" owab="15.910" NatomsEDS="7" rscc="0.968" OPIA="85.710" rsrz="-0.750" EDIAm="0.710" avgoccu="1.000" model="1" chain="E" resnum="226" said="A" ent="1" seq="226" icode=" " resname="VAL" altcode=" ">
+		<clash atom="HG12" dist="2.37" clashmag="0.59" cid="88"/>
+		<clash atom="CG1" dist="3.01" clashmag="0.43" cid="89"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-65.4" psi="-55.0" rama="Favored" rota="tp" rsr="0.061" owab="23.740" NatomsEDS="8" rscc="0.947" OPIA="75.000" rsrz="-0.700" EDIAm="0.870" avgoccu="1.000" model="1" chain="E" resnum="227" said="A" ent="1" seq="227" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-55.7" psi="-42.9" rama="Favored" rota="mt" rsr="0.055" owab="24.870" NatomsEDS="8" rscc="0.963" OPIA="75.000" rsrz="-0.844" EDIAm="0.878" avgoccu="1.000" model="1" chain="E" resnum="228" said="A" ent="1" seq="228" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-59.4" psi="-55.1" rama="Favored" rota="t80" rsr="0.058" owab="17.690" NatomsEDS="12" rscc="0.952" OPIA="100.000" rsrz="-0.624" EDIAm="0.975" avgoccu="1.000" model="1" chain="E" resnum="229" said="A" ent="1" seq="229" icode=" " resname="TYR" altcode=" ">
+		<clash atom="C" dist="2.98" clashmag="0.41" cid="140"/>
+		<clash atom="CD1" dist="2.98" clashmag="0.41" cid="140"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-55.8" psi="-46.9" rama="Favored" rota="tt0" rsr="0.070" owab="23.110" NatomsEDS="9" rscc="0.946" OPIA="66.670" rsrz="-0.789" EDIAm="0.748" avgoccu="1.000" model="1" chain="E" resnum="230" said="A" ent="1" seq="230" icode=" " resname="GLU" altcode=" ">
+		<clash atom="OE2" dist="2.26" clashmag="0.68" cid="46"/>
+		<clash atom="HA" dist="2.18" clashmag="0.43" cid="49"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-59.0" psi="-47.5" rama="Favored" rota="mtm" rsr="0.064" owab="25.670" NatomsEDS="8" rscc="0.969" OPIA="62.500" rsrz="-0.569" EDIAm="0.766" avgoccu="1.000" model="1" chain="E" resnum="231" said="A" ent="1" seq="231" icode=" " resname="MET" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-72.4" psi="-38.6" rama="Favored" rsr="0.101" owab="31.320" NatomsEDS="5" rscc="0.943" OPIA="60.000" rsrz="0.613" EDIAm="0.524" avgoccu="1.000" model="1" chain="E" resnum="232" said="A" ent="1" seq="232" icode=" " resname="ALA" altcode=" ">
+		<clash atom="O" dist="2.53" clashmag="0.41" cid="142"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-85.2" psi="-39.4" rama="Favored" rsr="0.088" owab="26.080" NatomsEDS="5" rscc="0.888" rsrz="0.255" EDIAm="0.819" OPIA="80.000" avgoccu="1.000" model="1" chain="E" resnum="233" said="A" ent="1" seq="233" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="102.7" psi="0.5" rama="Favored" rsr="0.060" owab="24.380" NatomsEDS="4" rscc="0.931" rsrz="-0.493" EDIAm="0.868" OPIA="75.000" avgoccu="1.000" model="1" chain="E" resnum="234" said="A" ent="1" seq="234" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-156.6" psi="167.5" rama="Favored" rota="p90" rsr="0.054" owab="29.350" NatomsEDS="12" rscc="0.955" OPIA="66.670" rsrz="-0.741" EDIAm="0.845" avgoccu="1.000" model="1" chain="E" resnum="235" said="A" ent="1" seq="235" icode=" " resname="TYR" altcode=" ">
+		<clash atom="O" dist="2.18" clashmag="0.43" cid="49"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-81.8" psi="156.0" rama="Favored" rota="Cg_exo" rsr="0.073" owab="29.340" NatomsEDS="7" rscc="0.956" OPIA="57.140" rsrz="-0.252" EDIAm="0.546" avgoccu="1.000" model="1" chain="E" resnum="236" said="A" ent="1" seq="236" icode=" " resname="PRO" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-64.8" psi="-35.0" rama="Favored" rota="Cg_endo" rsr="0.067" owab="33.920" NatomsEDS="7" rscc="0.951" OPIA="85.710" rsrz="-0.409" EDIAm="0.850" avgoccu="1.000" model="1" chain="E" resnum="237" said="A" ent="1" seq="237" icode=" " resname="PRO" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-128.0" psi="121.9" rama="Favored" rota="OUTLIER" rsr="0.059" owab="29.880" NatomsEDS="11" rscc="0.948" OPIA="81.820" rsrz="-0.608" EDIAm="0.854" avgoccu="1.000" model="1" chain="E" resnum="238" said="A" ent="1" seq="238" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-152.4" psi="152.2" rama="Favored" rota="p90" rsr="0.064" owab="28.280" NatomsEDS="11" rscc="0.919" OPIA="90.910" rsrz="-0.468" EDIAm="0.896" avgoccu="1.000" model="1" chain="E" resnum="239" said="A" ent="1" seq="239" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-160.1" psi="-174.1" rama="Favored" rsr="0.065" owab="23.190" NatomsEDS="5" rscc="0.936" rsrz="-0.376" EDIAm="0.882" OPIA="80.000" avgoccu="1.000" model="1" chain="E" resnum="240" said="A" ent="1" seq="240" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-84.0" psi="-27.1" rama="Favored" rota="m-30" rsr="0.082" owab="50.710" NatomsEDS="8" rscc="0.911" OPIA="50.000" rsrz="-0.176" EDIAm="0.727" avgoccu="1.000" model="1" chain="E" resnum="241" said="A" ent="1" seq="241" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="8" phi="-125.8" psi="154.1" rama="Favored" rota="OUTLIER" rsr="0.136" owab="70.970" NatomsEDS="9" rscc="0.891" OPIA="11.110" rsrz="0.963" EDIAm="0.071" avgoccu="1.000" model="1" chain="E" resnum="242" said="A" ent="1" seq="242" icode=" " resname="GLN" altcode=" ">
+		<clash atom="HG3" dist="1.96" clashmag="0.65" cid="65"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-53.2" psi="-50.3" rama="Favored" rota="Cg_exo" rsr="0.061" owab="23.190" NatomsEDS="7" rscc="0.928" OPIA="71.430" rsrz="-0.567" EDIAm="0.884" avgoccu="1.000" model="1" chain="E" resnum="243" said="A" ent="1" seq="243" icode=" " resname="PRO" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-51.4" psi="-41.1" rama="Favored" rota="pt" rsr="0.098" owab="51.780" NatomsEDS="8" rscc="0.954" OPIA="50.000" rsrz="0.334" EDIAm="0.156" avgoccu="1.000" model="1" chain="E" resnum="244" said="A" ent="1" seq="244" icode=" " resname="ILE" altcode=" ">
+		<clash atom="HG13" dist="2.33" clashmag="0.44" cid="66"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="8" phi="-63.8" psi="-35.7" rama="Favored" rota="OUTLIER" rsr="0.103" owab="57.860" NatomsEDS="9" rscc="0.920" OPIA="33.330" rsrz="0.159" EDIAm="0.163" avgoccu="1.000" model="1" chain="E" resnum="245" said="A" ent="1" seq="245" icode=" " resname="GLN" altcode=" ">
+		<clash atom="OE1" dist="1.96" clashmag="0.65" cid="65"/>
+		<clash atom="N" dist="2.33" clashmag="0.44" cid="66"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-63.9" psi="-52.1" rama="Favored" rota="mt" rsr="0.076" owab="23.130" NatomsEDS="8" rscc="0.961" OPIA="75.000" rsrz="-0.268" EDIAm="0.503" avgoccu="1.000" model="1" chain="E" resnum="246" said="A" ent="1" seq="246" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-50.4" psi="-35.5" rama="Favored" rota="m-10" rsr="0.057" owab="25.260" NatomsEDS="12" rscc="0.954" OPIA="100.000" rsrz="-0.653" EDIAm="0.981" avgoccu="1.000" model="1" chain="E" resnum="247" said="A" ent="1" seq="247" icode=" " resname="TYR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-71.0" psi="-40.2" rama="Favored" rota="tt0" rsr="0.093" owab="53.150" NatomsEDS="9" rscc="0.908" OPIA="44.440" rsrz="-0.237" EDIAm="0.654" avgoccu="1.000" model="1" chain="E" resnum="248" said="A" ent="1" seq="248" icode=" " resname="GLU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-71.1" psi="-43.6" rama="Favored" rota="mttp" rsr="0.098" owab="48.010" NatomsEDS="9" rscc="0.954" OPIA="22.220" rsrz="-0.271" EDIAm="0.191" avgoccu="1.000" model="1" chain="E" resnum="249" said="A" ent="1" seq="249" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-55.0" psi="-36.5" rama="Favored" rota="mt" rsr="0.069" owab="21.660" NatomsEDS="8" rscc="0.939" OPIA="37.500" rsrz="-0.460" EDIAm="0.599" avgoccu="1.000" model="1" chain="E" resnum="250" said="A" ent="1" seq="250" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-84.6" psi="-21.0" rama="Favored" rota="m" rsr="0.086" owab="43.460" NatomsEDS="7" rscc="0.939" OPIA="57.140" rsrz="0.083" EDIAm="0.440" avgoccu="1.000" model="1" chain="E" resnum="251" said="A" ent="1" seq="251" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-49.2" psi="-32.1" rama="Favored" rota="p" rsr="0.067" owab="50.550" NatomsEDS="6" rscc="0.957" OPIA="66.670" rsrz="-0.457" EDIAm="0.686" avgoccu="1.000" model="1" chain="E" resnum="252" said="A" ent="1" seq="252" icode=" " resname="SER" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="81.2" psi="20.3" rama="Favored" rsr="0.057" owab="45.180" NatomsEDS="4" rscc="0.958" rsrz="-0.573" EDIAm="0.655" OPIA="50.000" avgoccu="1.000" model="1" chain="E" resnum="253" said="A" ent="1" seq="253" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-114.7" psi="130.4" rama="Favored" rota="OUTLIER" rsr="0.101" owab="48.070" NatomsEDS="9" rscc="0.917" OPIA="22.220" rsrz="-0.202" EDIAm="0.275" avgoccu="1.000" model="1" chain="E" resnum="254" said="A" ent="1" seq="254" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-127.6" psi="141.8" rama="Favored" rota="t" rsr="0.066" owab="36.690" NatomsEDS="7" rscc="0.955" OPIA="14.290" rsrz="-0.472" EDIAm="0.588" avgoccu="1.000" model="1" chain="E" resnum="255" said="A" ent="1" seq="255" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-122.5" psi="132.0" rama="Favored" rota="OUTLIER" rsr="0.126" owab="58.290" NatomsEDS="11" rscc="0.858" OPIA="18.180" rsrz="0.603" EDIAm="0.283" avgoccu="1.000" model="1" chain="E" resnum="256" said="A" ent="1" seq="256" icode=" " resname="ARG" altcode=" ">
+		<clash atom="HB3" dist="2.40" clashmag="0.47" cid="122"/>
+		<clash atom="CZ" dist="2.40" clashmag="0.47" cid="122"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-106.3" psi="137.7" rama="Favored" rota="m-80" rsr="0.070" owab="30.090" NatomsEDS="11" rscc="0.957" OPIA="45.450" rsrz="-0.300" EDIAm="0.570" avgoccu="1.000" model="1" chain="E" resnum="257" said="A" ent="1" seq="257" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-58.8" psi="150.2" rama="Favored" rota="Cg_exo" rsr="0.076" owab="28.030" NatomsEDS="7" rscc="0.932" OPIA="57.140" rsrz="-0.173" EDIAm="0.771" avgoccu="1.000" model="1" chain="E" resnum="258" said="A" ent="1" seq="258" icode=" " resname="PRO" altcode=" ">
+		<clash atom="HG2" dist="2.49" clashmag="0.48" cid="119"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-59.8" psi="-29.1" rama="Favored" rota="OUTLIER" rsr="0.082" owab="57.670" NatomsEDS="6" rscc="0.893" OPIA="50.000" rsrz="-0.054" EDIAm="0.736" avgoccu="1.000" model="1" chain="E" resnum="259" said="A" ent="1" seq="259" icode=" " resname="SER" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-87.9" psi="17.7" rama="Favored" rota="p90" rsr="0.067" owab="45.360" NatomsEDS="10" rscc="0.956" OPIA="30.000" rsrz="-0.439" EDIAm="0.194" avgoccu="1.000" model="1" chain="E" resnum="260" said="A" ent="1" seq="260" icode=" " resname="HIS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-99.7" psi="110.5" rama="Favored" rota="m-10" rsr="0.081" owab="35.200" NatomsEDS="11" rscc="0.965" OPIA="45.450" rsrz="0.008" EDIAm="0.196" avgoccu="1.000" model="1" chain="E" resnum="261" said="A" ent="1" seq="261" icode=" " resname="PHE" altcode=" ">
+		<clash atom="CE1" dist="2.49" clashmag="0.48" cid="119"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-51.9" psi="151.4" rama="Favored" rota="p" rsr="0.056" owab="28.290" NatomsEDS="6" rscc="0.947" OPIA="66.670" rsrz="-0.753" EDIAm="0.881" avgoccu="1.000" model="1" chain="E" resnum="262" said="A" ent="1" seq="262" icode=" " resname="SER" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-55.1" psi="-35.2" rama="Favored" rota="OUTLIER" rsr="0.104" owab="50.170" NatomsEDS="6" rscc="0.897" OPIA="33.330" rsrz="0.538" EDIAm="0.546" avgoccu="1.000" model="1" chain="E" resnum="263" said="A" ent="1" seq="263" icode=" " resname="SER" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-61.9" psi="-44.8" rama="Favored" rota="m-30" rsr="0.107" owab="54.150" NatomsEDS="8" rscc="0.932" OPIA="37.500" rsrz="0.482" EDIAm="0.564" avgoccu="1.000" model="1" chain="E" resnum="264" said="A" ent="1" seq="264" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-63.5" psi="-49.5" rama="Favored" rota="tp" rsr="0.044" owab="24.610" NatomsEDS="8" rscc="0.976" OPIA="50.000" rsrz="-1.155" EDIAm="0.739" avgoccu="1.000" model="1" chain="E" resnum="265" said="A" ent="1" seq="265" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-51.6" psi="-45.5" rama="Favored" rota="mttp" rsr="0.106" owab="45.550" NatomsEDS="9" rscc="0.954" OPIA="55.560" rsrz="-0.087" EDIAm="0.114" avgoccu="1.000" model="1" chain="E" resnum="266" said="A" ent="1" seq="266" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-71.3" psi="-44.6" rama="Favored" rota="OUTLIER" rsr="0.108" owab="45.790" NatomsEDS="8" rscc="0.928" OPIA="37.500" rsrz="0.508" EDIAm="0.193" avgoccu="1.000" model="1" chain="E" resnum="267" said="A" ent="1" seq="267" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-56.0" psi="-44.4" rama="Favored" rota="OUTLIER" rsr="0.077" owab="32.930" NatomsEDS="8" rscc="0.946" OPIA="50.000" rsrz="-0.271" EDIAm="0.680" avgoccu="1.000" model="1" chain="E" resnum="268" said="A" ent="1" seq="268" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HD22" dist="1.99" clashmag="0.45" cid="124"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-61.9" psi="-31.8" rama="Favored" rota="OUTLIER" rsr="0.077" owab="36.010" NatomsEDS="8" rscc="0.945" OPIA="62.500" rsrz="-0.271" EDIAm="0.521" avgoccu="1.000" model="1" chain="E" resnum="269" said="A" ent="1" seq="269" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HD12" dist="1.85" clashmag="0.41" cid="139"/>
+		<clash atom="HA" dist="1.85" clashmag="0.41" cid="139"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-64.5" psi="-36.4" rama="Favored" rota="mtm-85" rsr="0.115" owab="50.270" NatomsEDS="11" rscc="0.921" OPIA="45.450" rsrz="0.346" EDIAm="0.200" avgoccu="1.000" model="1" chain="E" resnum="270" said="A" ent="1" seq="270" icode=" " resname="ARG" altcode=" "/>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="6" phi="-81.8" psi="-18.9" rama="Favored" rota="m110" rsr="0.082" owab="35.730" NatomsEDS="8" rscc="0.930" OPIA="62.500" rsrz="-0.124" EDIAm="0.774" avgoccu="1.000" model="1" chain="E" resnum="271" said="A" ent="1" seq="271" icode=" " resname="ASN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-92.6" psi="-36.3" rama="Favored" rota="OUTLIER" rsr="0.080" owab="34.870" NatomsEDS="8" rscc="0.947" OPIA="50.000" rsrz="-0.190" EDIAm="0.585" avgoccu="1.000" model="1" chain="E" resnum="272" said="A" ent="1" seq="272" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HD22" dist="1.99" clashmag="0.45" cid="124"/>
+		<clash atom="HD12" dist="1.87" clashmag="0.40" cid="126"/>
+		<clash atom="HA" dist="1.87" clashmag="0.40" cid="126"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-94.8" psi="45.1" rama="Allowed" rota="mt" rsr="0.056" owab="25.480" NatomsEDS="8" rscc="0.932" OPIA="62.500" rsrz="-0.834" EDIAm="0.876" avgoccu="1.000" model="1" chain="E" resnum="273" said="A" ent="1" seq="273" icode=" " resname="LEU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="8" phi="-91.2" psi="119.2" rama="Favored" rota="tp-100" rsr="0.099" owab="31.580" NatomsEDS="9" rscc="0.921" OPIA="44.440" rsrz="0.061" EDIAm="0.182" avgoccu="1.000" model="1" chain="E" resnum="274" said="A" ent="1" seq="274" icode=" " resname="GLN" altcode=" ">
+		<clash atom="HG2" dist="1.78" clashmag="0.64" cid="69"/>
+		<angle-outlier atom0="CB" atom1="CA" atom2="C" obs="121.084" z="6.51" mean="110.220" stdev="1.670"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-64.5" psi="-35.8" rama="Favored" rota="t" rsr="0.053" owab="30.240" NatomsEDS="7" rscc="0.953" OPIA="71.430" rsrz="-0.833" EDIAm="0.870" avgoccu="1.000" model="1" chain="E" resnum="275" said="A" ent="1" seq="275" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-85.2" psi="100.9" rama="Favored" rota="t0" rsr="0.101" owab="66.960" NatomsEDS="8" rscc="0.930" OPIA="37.500" rsrz="0.324" EDIAm="0.116" avgoccu="1.000" model="1" chain="E" resnum="276" said="A" ent="1" seq="276" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-55.8" psi="-2.7" rama="Allowed" rota="OUTLIER" rsr="0.123" owab="50.920" NatomsEDS="8" rscc="0.713" OPIA="25.000" rsrz="0.962" EDIAm="0.383" avgoccu="1.000" model="1" chain="E" resnum="277" said="A" ent="1" seq="277" icode=" " resname="LEU" altcode=" ">
+		<clash atom="O" dist="2.27" clashmag="0.68" cid="50"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-108.2" psi="7.8" rama="Favored" rota="OUTLIER" rsr="0.103" owab="79.050" NatomsEDS="7" rscc="0.873" OPIA="14.290" rsrz="0.557" EDIAm="0.129" avgoccu="1.000" model="1" chain="E" resnum="278" said="A" ent="1" seq="278" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-119.5" psi="-0.8" rama="Favored" rota="mtpt" rsr="0.112" owab="66.310" NatomsEDS="9" rscc="0.905" OPIA="33.330" rsrz="0.050" EDIAm="0.207" avgoccu="1.000" model="1" chain="E" resnum="279" said="A" ent="1" seq="279" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HB3" dist="1.78" clashmag="0.64" cid="69"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-81.8" psi="115.7" rama="Favored" rota="ttm170" rsr="0.070" owab="24.720" NatomsEDS="11" rscc="0.953" OPIA="72.730" rsrz="-0.706" EDIAm="0.661" avgoccu="1.000" model="1" chain="E" resnum="280" said="A" ent="1" seq="280" icode=" " resname="ARG" altcode=" ">
+		<angle-outlier atom0="CB" atom1="CA" atom2="C" obs="100.626" z="-5.89" mean="110.290" stdev="1.640"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="119.769" z="6.88" mean="109.250" stdev="1.530"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-49.9" psi="125.7" rama="Favored" rota="m-10" rsr="0.082" owab="38.030" NatomsEDS="11" rscc="0.943" OPIA="54.550" rsrz="0.036" EDIAm="0.405" avgoccu="1.000" model="1" chain="E" resnum="281" said="A" ent="1" seq="281" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="107.4" psi="-31.3" rama="Favored" rsr="0.045" owab="40.980" NatomsEDS="4" rscc="0.978" rsrz="-0.891" EDIAm="0.929" OPIA="75.000" avgoccu="1.000" model="1" chain="E" resnum="282" said="A" ent="1" seq="282" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-106.5" psi="19.0" rama="Favored" rota="t0" rsr="0.109" owab="56.040" NatomsEDS="8" rscc="0.891" OPIA="62.500" rsrz="0.587" EDIAm="0.417" avgoccu="1.000" model="1" chain="E" resnum="283" said="A" ent="1" seq="283" icode=" " resname="ASN" altcode=" ">
+		<clash atom="ND2" dist="2.27" clashmag="0.68" cid="50"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-109.0" psi="-171.7" rama="Allowed" rota="mt" rsr="0.100" owab="40.550" NatomsEDS="8" rscc="0.849" OPIA="37.500" rsrz="0.346" EDIAm="0.472" avgoccu="1.000" model="1" chain="E" resnum="284" said="A" ent="1" seq="284" icode=" " resname="LEU" altcode=" ">
+		<clash atom="HB3" dist="1.60" clashmag="0.82" cid="9"/>
+		<clash atom="CB" dist="2.36" clashmag="0.53" cid="15"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-53.7" psi="-55.8" rama="Favored" rota="OUTLIER" rsr="0.116" owab="65.180" NatomsEDS="9" rscc="0.747" OPIA="44.440" rsrz="0.142" EDIAm="0.095" avgoccu="1.000" model="1" chain="E" resnum="285" said="A" ent="1" seq="285" icode=" " resname="LYS" altcode=" ">
+		<clash atom="H" dist="1.40" clashmag="0.86" cid="8"/>
+		<clash atom="H" dist="2.15" clashmag="0.59" cid="13"/>
+		<clash atom="HD2" dist="1.40" clashmag="0.86" cid="8"/>
+		<clash atom="HD2" dist="1.60" clashmag="0.82" cid="9"/>
+		<clash atom="HD2" dist="2.04" clashmag="0.71" cid="10"/>
+		<clash atom="HD2" dist="2.36" clashmag="0.53" cid="15"/>
+		<clash atom="N" dist="2.04" clashmag="0.71" cid="10"/>
+		<clash atom="HG2" dist="2.07" clashmag="0.70" cid="11"/>
+		<clash atom="HG2" dist="1.60" clashmag="0.65" cid="12"/>
+		<clash atom="CD" dist="2.15" clashmag="0.59" cid="13"/>
+		<clash atom="CG" dist="2.79" clashmag="0.45" cid="16"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-74.7" psi="13.2" rama="Allowed" rota="m110" rsr="0.123" owab="72.480" NatomsEDS="8" rscc="0.866" OPIA="25.000" rsrz="0.955" EDIAm="0.246" avgoccu="1.000" model="1" chain="E" resnum="286" said="A" ent="1" seq="286" icode=" " resname="ASN" altcode=" ">
+		<clash atom="N" dist="2.07" clashmag="0.70" cid="11"/>
+		<clash atom="N" dist="2.79" clashmag="0.45" cid="16"/>
+		<clash atom="H" dist="1.60" clashmag="0.65" cid="12"/>
+		<clash atom="O" dist="2.04" clashmag="0.57" cid="14"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="45.6" psi="-138.8" rama="Favored" rsr="0.112" owab="36.720" NatomsEDS="4" rscc="0.864" rsrz="0.886" EDIAm="0.576" OPIA="25.000" avgoccu="1.000" model="1" chain="E" resnum="287" said="A" ent="1" seq="287" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-66.2" psi="-15.8" rama="Favored" rota="p" rsr="0.059" owab="34.220" NatomsEDS="7" rscc="0.957" OPIA="28.570" rsrz="-0.667" EDIAm="0.642" avgoccu="1.000" model="1" chain="E" resnum="288" said="A" ent="1" seq="288" icode=" " resname="VAL" altcode=" ">
+		<clash atom="HG11" dist="1.84" clashmag="0.59" cid="91"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-62.5" psi="-35.3" rama="Favored" rota="m-40" rsr="0.076" owab="49.670" NatomsEDS="8" rscc="0.943" OPIA="37.500" rsrz="-0.282" EDIAm="0.606" avgoccu="1.000" model="1" chain="E" resnum="289" said="A" ent="1" seq="289" icode=" " resname="ASN" altcode=" ">
+		<clash atom="HB2" dist="2.04" clashmag="0.57" cid="14"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="4" phi="-54.7" psi="-40.0" rama="Favored" rota="m-30" rsr="0.060" owab="39.390" NatomsEDS="8" rscc="0.963" OPIA="75.000" rsrz="-0.755" EDIAm="0.770" avgoccu="1.000" model="1" chain="E" resnum="290" said="A" ent="1" seq="290" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-76.0" psi="-55.6" rama="Favored" rota="mt" rsr="0.063" owab="36.860" NatomsEDS="8" rscc="0.960" OPIA="62.500" rsrz="-0.625" EDIAm="0.681" avgoccu="1.000" model="1" chain="E" resnum="291" said="A" ent="1" seq="291" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-52.2" psi="-38.3" rama="Favored" rota="mttt" rsr="0.064" owab="29.230" NatomsEDS="9" rscc="0.934" OPIA="66.670" rsrz="-1.050" EDIAm="0.780" avgoccu="1.000" model="1" chain="E" resnum="292" said="A" ent="1" seq="292" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-77.9" psi="-16.4" rama="Favored" rota="m-40" rsr="0.102" owab="56.130" NatomsEDS="8" rscc="0.946" OPIA="62.500" rsrz="0.403" EDIAm="0.309" avgoccu="1.000" model="1" chain="E" resnum="293" said="A" ent="1" seq="293" icode=" " resname="ASN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-52.1" psi="141.8" rama="Favored" rota="t-90" rsr="0.081" owab="35.890" NatomsEDS="10" rscc="0.915" OPIA="70.000" rsrz="-0.096" EDIAm="0.635" avgoccu="1.000" model="1" chain="E" resnum="294" said="A" ent="1" seq="294" icode=" " resname="HIS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-44.5" psi="-59.0" rama="Favored" rota="OUTLIER" rsr="0.111" owab="59.790" NatomsEDS="9" rscc="0.884" OPIA="55.560" rsrz="0.028" EDIAm="0.108" avgoccu="1.000" model="1" chain="E" resnum="295" said="A" ent="1" seq="295" icode=" " resname="LYS" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="10" phi="-42.3" psi="-25.9" rama="Allowed" rota="t60" rsr="0.090" owab="37.680" NatomsEDS="14" rscc="0.929" OPIA="35.710" rsrz="0.429" EDIAm="0.490" avgoccu="1.000" model="1" chain="E" resnum="296" said="A" ent="1" seq="296" icode=" " resname="TRP" altcode=" ">
+		<clash atom="CH2" dist="2.40" clashmag="0.56" cid="95"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-103.6" psi="18.1" rama="Favored" rota="m-80" rsr="0.065" owab="31.080" NatomsEDS="11" rscc="0.958" OPIA="81.820" rsrz="-0.440" EDIAm="0.695" avgoccu="1.000" model="1" chain="E" resnum="297" said="A" ent="1" seq="297" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-67.0" psi="-12.9" rama="Favored" rsr="0.073" owab="45.290" NatomsEDS="5" rscc="0.942" rsrz="-0.157" EDIAm="0.534" OPIA="40.000" avgoccu="1.000" model="1" chain="E" resnum="298" said="A" ent="1" seq="298" icode=" " resname="ALA" altcode=" ">
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="120.001" z="5.83" mean="113.010" stdev="1.200"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-109.4" psi="-8.1" rama="Favored" rota="OUTLIER" rsr="0.088" owab="58.110" NatomsEDS="7" rscc="0.928" OPIA="57.140" rsrz="0.151" EDIAm="0.398" avgoccu="1.000" model="1" chain="E" resnum="299" said="A" ent="1" seq="299" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-65.1" psi="124.5" rama="Favored" rota="m" rsr="0.094" owab="44.910" NatomsEDS="7" rscc="0.914" OPIA="42.860" rsrz="0.314" EDIAm="0.637" avgoccu="1.000" model="1" chain="E" resnum="300" said="A" ent="1" seq="300" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-99.6" psi="93.8" rama="Favored" rota="t0" rsr="0.097" owab="44.620" NatomsEDS="8" rscc="0.940" OPIA="62.500" rsrz="0.218" EDIAm="0.469" avgoccu="1.000" model="1" chain="E" resnum="301" said="A" ent="1" seq="301" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="10" phi="-47.8" psi="-43.9" rama="Favored" rota="m100" rsr="0.067" owab="31.100" NatomsEDS="14" rscc="0.950" OPIA="78.570" rsrz="-0.261" EDIAm="0.885" avgoccu="1.000" model="1" chain="E" resnum="302" said="A" ent="1" seq="302" icode=" " resname="TRP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-68.0" psi="-49.3" rama="Favored" rota="mp" rsr="0.133" owab="67.920" NatomsEDS="8" rscc="0.905" OPIA="50.000" rsrz="1.293" EDIAm="0.254" avgoccu="1.000" model="1" chain="E" resnum="303" said="A" ent="1" seq="303" icode=" " resname="ILE" altcode=" ">
+		<clash atom="O" dist="1.85" clashmag="0.76" cid="21"/>
+		<clash atom="HD12" dist="1.50" clashmag="0.75" cid="22"/>
+		<clash atom="HD12" dist="2.10" clashmag="0.65" cid="23"/>
+		<clash atom="H" dist="1.50" clashmag="0.75" cid="22"/>
+		<clash atom="H" dist="2.20" clashmag="0.54" cid="24"/>
+		<clash atom="N" dist="2.10" clashmag="0.65" cid="23"/>
+		<clash atom="CD1" dist="2.20" clashmag="0.54" cid="24"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-55.8" psi="-38.3" rama="Favored" rsr="0.118" owab="47.230" NatomsEDS="5" rscc="0.914" OPIA="20.000" rsrz="1.080" EDIAm="0.151" avgoccu="1.000" model="1" chain="E" resnum="304" said="A" ent="1" seq="304" icode=" " resname="ALA" altcode=" ">
+		<clash atom="HA" dist="1.83" clashmag="0.59" cid="90"/>
+		<clash atom="HB1" dist="1.86" clashmag="0.58" cid="92"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-67.4" psi="-49.9" rama="Favored" rota="OUTLIER" rsr="0.086" owab="36.980" NatomsEDS="8" rscc="0.919" OPIA="62.500" rsrz="0.005" EDIAm="0.172" avgoccu="1.000" model="1" chain="E" resnum="305" said="A" ent="1" seq="305" icode=" " resname="ILE" altcode=" ">
+		<clash atom="HG13" dist="1.23" clashmag="1.11" cid="0"/>
+		<clash atom="HG13" dist="2.10" clashmag="0.74" cid="2"/>
+		<clash atom="O" dist="2.59" clashmag="0.41" cid="7"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-54.7" psi="-32.7" rama="Favored" rota="t80" rsr="0.074" owab="41.710" NatomsEDS="12" rscc="0.932" OPIA="75.000" rsrz="-0.157" EDIAm="0.509" avgoccu="1.000" model="1" chain="E" resnum="306" said="A" ent="1" seq="306" icode=" " resname="TYR" altcode=" ">
+		<clash atom="C" dist="2.59" clashmag="0.41" cid="7"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="8" phi="-82.8" psi="-2.9" rama="Favored" rota="mt0" rsr="0.104" owab="56.110" NatomsEDS="9" rscc="0.895" OPIA="11.110" rsrz="0.183" EDIAm="0.292" avgoccu="1.000" model="1" chain="E" resnum="307" said="A" ent="1" seq="307" icode=" " resname="GLN" altcode=" ">
+		<clash atom="HG3" dist="1.85" clashmag="0.76" cid="21"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="63.9" psi="32.9" rama="Favored" rota="OUTLIER" rsr="0.093" owab="48.780" NatomsEDS="11" rscc="0.900" OPIA="36.360" rsrz="-0.168" EDIAm="0.319" avgoccu="1.000" model="1" chain="E" resnum="308" said="A" ent="1" seq="308" icode=" " resname="ARG" altcode=" ">
+		<clash atom="NH1" dist="2.29" clashmag="0.55" cid="100"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-101.4" psi="5.2" rama="Favored" rota="pttt" rsr="0.155" owab="64.420" NatomsEDS="9" rscc="0.828" OPIA="22.220" rsrz="1.037" EDIAm="0.066" avgoccu="1.000" model="1" chain="E" resnum="309" said="A" ent="1" seq="309" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HD3" dist="1.83" clashmag="0.59" cid="90"/>
+		<clash atom="HG2" dist="1.86" clashmag="0.58" cid="92"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-87.0" psi="156.1" rama="Favored" rota="t" rsr="0.071" owab="34.610" NatomsEDS="7" rscc="0.926" OPIA="57.140" rsrz="-0.333" EDIAm="0.706" avgoccu="1.000" model="1" chain="E" resnum="310" said="A" ent="1" seq="310" icode=" " resname="VAL" altcode=" ">
+		<clash atom="HG21" dist="1.23" clashmag="1.11" cid="0"/>
+		<clash atom="HG12" dist="1.50" clashmag="0.90" cid="1"/>
+		<clash atom="HG12" dist="2.33" clashmag="0.55" cid="3"/>
+		<clash atom="HG12" dist="2.23" clashmag="0.54" cid="4"/>
+		<clash atom="HG12" dist="1.84" clashmag="0.42" cid="5"/>
+		<clash atom="CG2" dist="2.10" clashmag="0.74" cid="2"/>
+		<clash atom="CG1" dist="2.35" clashmag="0.41" cid="6"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="116.797" z="5.29" mean="109.450" stdev="1.390"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-64.7" psi="99.6" rama="Allowed" rota="OUTLIER" rsr="0.099" owab="84.290" NatomsEDS="9" rscc="0.817" OPIA="33.330" rsrz="-0.094" EDIAm="0.131" avgoccu="1.000" model="1" chain="E" resnum="311" said="A" ent="1" seq="311" icode=" " resname="GLU" altcode=" ">
+		<clash atom="HG3" dist="1.50" clashmag="0.90" cid="1"/>
+		<clash atom="HG3" dist="2.35" clashmag="0.41" cid="6"/>
+		<clash atom="CG" dist="2.33" clashmag="0.55" cid="3"/>
+		<clash atom="N" dist="2.23" clashmag="0.54" cid="4"/>
+		<clash atom="H" dist="1.84" clashmag="0.42" cid="5"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-75.8" psi="106.5" rama="Favored" rsr="0.111" owab="54.750" NatomsEDS="5" rscc="0.954" OPIA="20.000" rsrz="0.887" EDIAm="0.092" avgoccu="1.000" model="1" chain="E" resnum="312" said="A" ent="1" seq="312" icode=" " resname="ALA" altcode=" ">
+		<clash atom="HA" dist="1.84" clashmag="0.45" cid="125"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-37.3" psi="-51.7" rama="Allowed" rota="Cg_exo" rsr="0.091" owab="55.800" NatomsEDS="7" rscc="0.919" OPIA="71.430" rsrz="0.220" EDIAm="0.689" avgoccu="1.000" model="1" chain="E" resnum="313" said="A" ent="1" seq="313" icode=" " resname="PRO" altcode=" ">
+		<clash atom="HD2" dist="1.84" clashmag="0.45" cid="125"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-132.8" psi="145.7" rama="Favored" rota="OUTLIER" rsr="0.082" owab="52.250" NatomsEDS="11" rscc="0.947" OPIA="27.270" rsrz="0.036" EDIAm="0.170" avgoccu="1.000" model="1" chain="E" resnum="314" said="A" ent="1" seq="314" icode=" " resname="PHE" altcode=" ">
+		<clash atom="C" dist="2.42" clashmag="0.45" cid="127"/>
+		<clash atom="C" dist="2.97" clashmag="0.42" cid="129"/>
+		<clash atom="CD1" dist="2.97" clashmag="0.42" cid="129"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-128.7" psi="116.9" rama="Favored" rota="OUTLIER" rsr="0.074" owab="40.680" NatomsEDS="8" rscc="0.962" OPIA="62.500" rsrz="-0.323" EDIAm="0.171" avgoccu="1.000" model="1" chain="E" resnum="315" said="A" ent="1" seq="315" icode=" " resname="ILE" altcode=" ">
+		<clash atom="HD13" dist="2.42" clashmag="0.45" cid="127"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-69.2" psi="137.7" rama="Favored" rota="Cg_endo" rsr="0.103" owab="57.660" NatomsEDS="7" rscc="0.879" OPIA="42.860" rsrz="0.535" EDIAm="0.157" avgoccu="1.000" model="1" chain="E" resnum="316" said="A" ent="1" seq="316" icode=" " resname="PRO" altcode=" ">
+		<clash atom="HA" dist="2.16" clashmag="0.46" cid="123"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-107.3" psi="131.6" rama="Favored" rota="OUTLIER" rsr="0.117" owab="85.170" NatomsEDS="9" rscc="0.849" OPIA="11.110" rsrz="0.165" EDIAm="0.088" avgoccu="1.000" model="1" chain="E" resnum="317" said="A" ent="1" seq="317" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HA" dist="1.44" clashmag="0.45" cid="128"/>
+		<clash atom="HD2" dist="1.44" clashmag="0.45" cid="128"/>
+		<angle-outlier atom0="CB" atom1="CA" atom2="C" obs="119.964" z="5.92" mean="109.720" stdev="1.730"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="CB" obs="121.876" z="7.20" mean="110.570" stdev="1.570"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-125.9" psi="135.8" rama="Favored" rota="OUTLIER" rsr="0.099" owab="70.460" NatomsEDS="11" rscc="0.913" OPIA="27.270" rsrz="0.513" EDIAm="0.096" avgoccu="1.000" model="1" chain="E" resnum="318" said="A" ent="1" seq="318" icode=" " resname="PHE" altcode=" ">
+		<clash atom="HB3" dist="2.19" clashmag="0.41" cid="144"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-98.5" psi="84.7" rama="Favored" rota="OUTLIER" rsr="0.119" owab="87.830" NatomsEDS="9" rscc="0.814" OPIA="11.110" rsrz="0.211" EDIAm="0.068" avgoccu="1.000" model="1" chain="E" resnum="319" said="A" ent="1" seq="319" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HD2" dist="1.52" clashmag="0.73" cid="25"/>
+		<clash atom="HD2" dist="2.28" clashmag="0.41" cid="27"/>
+		<clash atom="H" dist="1.52" clashmag="0.73" cid="25"/>
+		<clash atom="H" dist="2.26" clashmag="0.45" cid="26"/>
+		<clash atom="CD" dist="2.26" clashmag="0.45" cid="26"/>
+		<clash atom="N" dist="2.28" clashmag="0.41" cid="27"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="96.3" psi="138.3" rama="Favored" rsr="0.096" owab="44.330" NatomsEDS="4" rscc="0.881" rsrz="0.462" EDIAm="0.548" OPIA="0.000" avgoccu="1.000" model="1" chain="E" resnum="320" said="A" ent="1" seq="320" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-56.9" psi="138.3" rama="Favored" rota="Cg_endo" rsr="0.115" owab="79.130" NatomsEDS="7" rscc="0.898" OPIA="28.570" rsrz="0.850" EDIAm="0.049" avgoccu="1.000" model="1" chain="E" resnum="321" said="A" ent="1" seq="321" icode=" " resname="PRO" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="82.7" psi="7.6" rama="Favored" rsr="0.061" owab="30.470" NatomsEDS="4" rscc="0.947" rsrz="-0.467" EDIAm="0.766" OPIA="50.000" avgoccu="1.000" model="1" chain="E" resnum="322" said="A" ent="1" seq="322" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-76.5" psi="128.6" rama="Favored" rota="t0" rsr="0.084" owab="43.390" NatomsEDS="8" rscc="0.913" OPIA="37.500" rsrz="-0.124" EDIAm="0.729" avgoccu="1.000" model="1" chain="E" resnum="323" said="A" ent="1" seq="323" icode=" " resname="ASP" altcode=" ">
+		<bond-outlier atom0="C" atom1="O" obs="1.174" z="-5.01" mean="1.235" stdev="0.012"/>
+		<angle-outlier atom0="CA" atom1="CB" atom2="CG" obs="118.001" z="5.40" mean="112.600" stdev="1.000"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-114.5" psi="18.4" rama="Favored" rota="p" rsr="0.055" owab="34.910" NatomsEDS="7" rscc="0.976" OPIA="57.140" rsrz="-0.741" EDIAm="0.233" avgoccu="1.000" model="1" chain="E" resnum="324" said="A" ent="1" seq="324" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-55.3" psi="-20.1" rama="Favored" rota="p" rsr="0.080" owab="35.070" NatomsEDS="6" rscc="0.917" OPIA="50.000" rsrz="-0.108" EDIAm="0.833" avgoccu="1.000" model="1" chain="E" resnum="325" said="A" ent="1" seq="325" icode=" " resname="SER" altcode=" "/>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="6" phi="-87.7" psi="7.0" rama="Favored" rota="OUTLIER" rsr="0.052" owab="27.820" NatomsEDS="8" rscc="0.946" OPIA="75.000" rsrz="-0.913" EDIAm="0.807" avgoccu="1.000" model="1" chain="E" resnum="326" said="A" ent="1" seq="326" icode=" " resname="ASN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-118.5" psi="158.9" rama="Favored" rota="m-80" rsr="0.058" owab="28.480" NatomsEDS="11" rscc="0.947" OPIA="54.550" rsrz="-0.636" EDIAm="0.707" avgoccu="1.000" model="1" chain="E" resnum="327" said="A" ent="1" seq="327" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-76.1" psi="175.7" rama="Favored" rota="m-30" rsr="0.061" owab="37.400" NatomsEDS="8" rscc="0.941" OPIA="50.000" rsrz="-0.729" EDIAm="0.718" avgoccu="1.000" model="1" chain="E" resnum="328" said="A" ent="1" seq="328" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-94.5" psi="140.6" rama="Favored" rota="m-30" rsr="0.083" owab="47.690" NatomsEDS="8" rscc="0.919" OPIA="50.000" rsrz="-0.150" EDIAm="0.377" avgoccu="1.000" model="1" chain="E" resnum="329" said="A" ent="1" seq="329" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-125.9" psi="147.2" rama="Favored" rota="m-80" rsr="0.076" owab="31.480" NatomsEDS="12" rscc="0.894" OPIA="83.330" rsrz="-0.099" EDIAm="0.884" avgoccu="1.000" model="1" chain="E" resnum="330" said="A" ent="1" seq="330" icode=" " resname="TYR" altcode=" ">
+		<clash atom="CE1" dist="2.52" clashmag="0.44" cid="131"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-63.6" psi="132.4" rama="Favored" rota="OUTLIER" rsr="0.116" owab="62.130" NatomsEDS="9" rscc="0.935" OPIA="33.330" rsrz="0.314" EDIAm="0.099" avgoccu="1.000" model="1" chain="E" resnum="331" said="A" ent="1" seq="331" icode=" " resname="GLU" altcode=" ">
+		<clash atom="O" dist="2.04" clashmag="0.56" cid="98"/>
+		<clash atom="HG3" dist="2.04" clashmag="0.56" cid="98"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-84.5" psi="105.8" rama="Favored" rota="mm-30" rsr="0.088" owab="48.510" NatomsEDS="9" rscc="0.929" OPIA="33.330" rsrz="-0.357" EDIAm="0.481" avgoccu="1.000" model="1" chain="E" resnum="332" said="A" ent="1" seq="332" icode=" " resname="GLU" altcode=" ">
+		<clash atom="O" dist="2.33" clashmag="0.46" cid="39"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-76.3" psi="152.1" rama="Favored" rota="mp0" rsr="0.149" owab="75.570" NatomsEDS="9" rscc="0.868" OPIA="22.220" rsrz="1.106" EDIAm="0.227" avgoccu="1.000" model="1" chain="E" resnum="333" said="A" ent="1" seq="333" icode=" " resname="GLU" altcode=" ">
+		<clash atom="CD" dist="2.03" clashmag="0.66" cid="56"/>
+		<clash atom="O" dist="2.31" clashmag="0.63" cid="58"/>
+		<clash atom="OE1" dist="2.25" clashmag="0.59" cid="59"/>
+		<clash atom="HB2" dist="2.23" clashmag="0.52" cid="60"/>
+		<clash atom="HB2" dist="1.76" clashmag="0.51" cid="61"/>
+		<angle-outlier atom0="N" atom1="CA" atom2="C" obs="100.731" z="-6.59" mean="110.480" stdev="1.480"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-99.6" psi="153.9" rama="Favored" rota="mm-30" rsr="0.211" owab="83.610" NatomsEDS="9" rscc="0.818" OPIA="22.220" rsrz="2.592" EDIAm="0.065" avgoccu="1.000" model="1" chain="E" resnum="334" said="A" ent="1" seq="334" icode=" " resname="GLU" altcode=" ">
+		<clash atom="HB2" dist="1.58" clashmag="0.68" cid="32"/>
+		<clash atom="HB2" dist="2.24" clashmag="0.49" cid="38"/>
+		<clash atom="C" dist="2.33" clashmag="0.53" cid="36"/>
+		<clash atom="OE2" dist="2.33" clashmag="0.46" cid="39"/>
+		<clash atom="CB" dist="2.30" clashmag="0.42" cid="41"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-86.3" psi="139.3" rama="Favored" rota="OUTLIER" rsr="0.095" owab="54.340" NatomsEDS="8" rscc="0.906" OPIA="50.000" rsrz="0.252" EDIAm="0.266" avgoccu="1.000" model="1" chain="E" resnum="335" said="A" ent="1" seq="335" icode=" " resname="ILE" altcode=" ">
+		<clash atom="HD12" dist="1.89" clashmag="0.72" cid="31"/>
+		<clash atom="HD11" dist="2.27" clashmag="0.64" cid="33"/>
+		<clash atom="HD11" dist="1.93" clashmag="0.51" cid="37"/>
+		<clash atom="HD13" dist="2.12" clashmag="0.64" cid="34"/>
+		<clash atom="HD13" dist="2.33" clashmag="0.53" cid="36"/>
+		<clash atom="N" dist="2.12" clashmag="0.64" cid="34"/>
+		<clash atom="CD1" dist="2.49" clashmag="0.43" cid="40"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="13" phi="-141.4" psi="124.8" rama="Favored" rota="OUTLIER" rsr="0.157" owab="74.850" NatomsEDS="11" rscc="0.865" OPIA="18.180" rsrz="1.327" EDIAm="0.046" avgoccu="1.000" model="1" chain="E" resnum="336" said="A" ent="1" seq="336" icode=" " resname="ARG" altcode=" ">
+		<clash atom="HH12" dist="1.58" clashmag="0.68" cid="32"/>
+		<clash atom="HH12" dist="2.30" clashmag="0.42" cid="41"/>
+		<clash atom="NH1" dist="2.24" clashmag="0.49" cid="38"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="9" phi="-108.5" psi="133.8" rama="Favored" rota="OUTLIER" rsr="0.081" owab="45.930" NatomsEDS="7" rscc="0.957" OPIA="42.860" rsrz="-0.056" EDIAm="0.268" avgoccu="1.000" model="1" chain="E" resnum="337" said="A" ent="1" seq="337" icode=" " resname="VAL" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" rsr="0.077" mogul_bonds_rmsz="1.07" owab="53.480" NatomsEDS="10" mogul_rmsz_numbonds="8" rscc="0.958" mogul_angles_rmsz="4.88" EDIAm="0.418" OPIA="30.000" avgoccu="1.000" mogul_rmsz_numangles="7" model="1" chain="E" resnum="338" said="A" ent="1" seq="338" icode=" " resname="SEP" altcode=" ">
+		<clash atom="HB2" dist="2.00" clashmag="0.61" cid="77"/>
+		<clash atom="O2P" dist="2.33" clashmag="0.61" cid="78"/>
+		<clash atom="OG" dist="2.51" clashmag="0.44" cid="79"/>
+		<mog-angle-outlier atoms="O2P,P,O1P" numobs="523" mean="110.83" stdev="3.90" mindiff="15.93" Zscore="8.51" obsval="144.00"/>
+		<mog-angle-outlier atoms="O3P,P,O1P" numobs="523" mean="110.83" stdev="3.90" mindiff="12.62" Zscore="-9.61" obsval="73.39"/>
+		<mog-torsion-outlier atoms="N,CA,CB,OG" numobs="38" mean="109.45" stdev="17.38" mindiff="9.54" local_density="2.63" obsval="175.24"/>
+		<mog-torsion-outlier atoms="C,CA,CB,OG" numobs="22" mean="71.24" stdev="53.46" mindiff="11.34" local_density="0.00" obsval="46.94"/>
+		<mog-torsion-outlier atoms="CA,CB,OG,P" numobs="46" mean="43.55" stdev="15.23" mindiff="2.67" local_density="2.17" obsval="113.97"/>
+		<mog-torsion-outlier atoms="CB,OG,P,O1P" numobs="78" mean="85.82" stdev="59.91" mindiff="14.48" local_density="0.00" obsval="-17.00"/>
+		<mog-torsion-outlier atoms="CB,OG,P,O2P" numobs="52" mean="74.21" stdev="26.54" mindiff="18.24" local_density="0.00" obsval="147.63"/>
+		<mog-torsion-outlier atoms="CB,OG,P,O3P" numobs="52" mean="43.77" stdev="19.73" mindiff="16.51" local_density="0.00" obsval="-94.86"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="11" phi="-77.8" psi="-26.9" rama="Favored" rota="mt" rsr="0.092" owab="59.330" NatomsEDS="8" rscc="0.927" OPIA="50.000" rsrz="0.170" EDIAm="0.136" avgoccu="1.000" model="1" chain="E" resnum="339" said="A" ent="1" seq="339" icode=" " resname="ILE" altcode=" ">
+		<clash atom="N" dist="2.51" clashmag="0.44" cid="79"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-116.4" psi="148.7" rama="Favored" rota="OUTLIER" rsr="0.088" owab="60.130" NatomsEDS="8" rscc="0.890" OPIA="12.500" rsrz="0.034" EDIAm="0.519" avgoccu="1.000" model="1" chain="E" resnum="340" said="A" ent="1" seq="340" icode=" " resname="ASN" altcode=" ">
+		<clash atom="ND2" dist="2.33" clashmag="0.61" cid="78"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-67.0" psi="141.3" rama="Favored" rota="OUTLIER" rsr="0.079" owab="65.620" NatomsEDS="9" rscc="0.903" OPIA="33.330" rsrz="-0.573" EDIAm="0.365" avgoccu="1.000" model="1" chain="E" resnum="341" said="A" ent="1" seq="341" icode=" " resname="GLU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-91.0" psi="-60.8" rama="Allowed" rota="OUTLIER" rsr="0.106" owab="62.620" NatomsEDS="9" rscc="0.891" OPIA="44.440" rsrz="-0.087" EDIAm="0.548" avgoccu="1.000" model="1" chain="E" resnum="342" said="A" ent="1" seq="342" icode=" " resname="LYS" altcode=" ">
+		<clash atom="HG3" dist="2.13" clashmag="0.63" cid="72"/>
+		<clash atom="HG3" dist="2.40" clashmag="0.46" cid="73"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-136.2" psi="61.6" rama="Allowed" rota="m" rsr="0.077" owab="41.190" NatomsEDS="6" rscc="0.954" OPIA="16.670" rsrz="0.029" EDIAm="0.189" avgoccu="1.000" model="1" chain="E" resnum="343" said="A" ent="1" seq="343" icode=" " resname="CYS" altcode=" ">
+		<clash atom="N" dist="2.24" clashmag="0.41" cid="143"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="-52.1" psi="-56.0" rama="Favored" rsr="0.056" owab="26.010" NatomsEDS="4" rscc="0.955" rsrz="-0.599" EDIAm="0.714" OPIA="75.000" avgoccu="1.000" model="1" chain="E" resnum="344" said="A" ent="1" seq="344" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-58.9" psi="-40.5" rama="Favored" rota="OUTLIER" rsr="0.131" owab="63.180" NatomsEDS="9" rscc="0.867" OPIA="22.220" rsrz="0.486" EDIAm="0.058" avgoccu="1.000" model="1" chain="E" resnum="345" said="A" ent="1" seq="345" icode=" " resname="LYS" altcode=" ">
+		<clash atom="H" dist="1.47" clashmag="0.79" cid="17"/>
+		<clash atom="H" dist="2.06" clashmag="0.51" cid="19"/>
+		<clash atom="HD2" dist="1.47" clashmag="0.79" cid="17"/>
+		<clash atom="HD2" dist="2.20" clashmag="0.52" cid="18"/>
+		<clash atom="N" dist="2.20" clashmag="0.52" cid="18"/>
+		<clash atom="N" dist="2.78" clashmag="0.44" cid="20"/>
+		<clash atom="CD" dist="2.06" clashmag="0.51" cid="19"/>
+		<clash atom="CD" dist="2.78" clashmag="0.44" cid="20"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="6" phi="-64.5" psi="-27.4" rama="Favored" rota="mp0" rsr="0.073" owab="43.830" NatomsEDS="9" rscc="0.938" OPIA="44.440" rsrz="-0.717" EDIAm="0.459" avgoccu="1.000" model="1" chain="E" resnum="346" said="A" ent="1" seq="346" icode=" " resname="GLU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-114.6" psi="18.4" rama="Favored" rota="m-80" rsr="0.066" owab="25.500" NatomsEDS="11" rscc="0.941" OPIA="72.730" rsrz="-0.412" EDIAm="0.845" avgoccu="1.000" model="1" chain="E" resnum="347" said="A" ent="1" seq="347" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-45.8" psi="-25.8" rama="Allowed" rota="OUTLIER" rsr="0.071" owab="29.070" NatomsEDS="7" rscc="0.933" OPIA="57.140" rsrz="-0.308" EDIAm="0.689" avgoccu="1.000" model="1" chain="E" resnum="348" said="A" ent="1" seq="348" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" phi="-99.2" psi="-6.4" rama="Favored" rota="OUTLIER" rsr="0.054" owab="33.380" NatomsEDS="9" rscc="0.967" OPIA="77.780" rsrz="-1.173" EDIAm="0.895" avgoccu="1.000" model="1" chain="E" resnum="349" said="A" ent="1" seq="349" icode=" " resname="GLU" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" rota="t80" rsr="0.089" owab="28.660" NatomsEDS="12" rscc="0.914" OPIA="63.640" rsrz="0.232" EDIAm="0.763" avgoccu="1.000" model="1" chain="E" resnum="350" said="A" ent="1" seq="350" icode=" " resname="PHE" altcode=" ">
+		<clash atom="C" dist="2.14" clashmag="0.54" cid="103"/>
+		<clash atom="OXT" dist="2.13" clashmag="0.48" cid="104"/>
+		<clash atom="O" dist="2.46" clashmag="0.42" cid="105"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.984" rsr="0.030" EDIAm="0.951" OPIA="100.000" owab="23.670" avgoccu="1.000" NatomsEDS="1" mogul-ignore="yes" model="1" chain="E" resnum="351" said="C" ent="3" seq="." icode=" " resname="MN" altcode=" "/>
+	<ModelledSubgroup rscc="0.987" rsr="0.026" EDIAm="1.180" OPIA="100.000" owab="21.040" avgoccu="1.000" NatomsEDS="1" mogul-ignore="yes" model="1" chain="E" resnum="352" said="D" ent="3" seq="." icode=" " resname="MN" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="12" rsr="0.057" mogul_bonds_rmsz="1.05" owab="23.200" NatomsEDS="31" mogul_rmsz_numbonds="32" rscc="0.980" mogul_angles_rmsz="1.05" EDIAm="0.377" OPIA="61.290" avgoccu="1.000" mogul_rmsz_numangles="48" model="1" chain="E" resnum="355" said="E" ent="4" seq="." icode=" " resname="ATP" altcode=" ">
+		<mog-bond-outlier atoms="PG,O3G" numobs="524" mean="1.54" stdev="0.04" mindiff="0.01" Zscore="-3.06" obsval="1.43"/>
+		<mog-bond-outlier atoms="PB,O3A" numobs="23" mean="1.59" stdev="0.01" mindiff="0.01" Zscore="-2.69" obsval="1.56"/>
+		<mog-angle-outlier atoms="O2G,PG,O3B" numobs="24" mean="104.64" stdev="3.35" mindiff="2.33" Zscore="2.11" obsval="111.70"/>
+		<mog-angle-outlier atoms="O2B,PB,O3B" numobs="23" mean="107.27" stdev="2.70" mindiff="1.84" Zscore="2.01" obsval="112.71"/>
+		<mog-angle-outlier atoms="C1',N9,C8" numobs="255" mean="127.09" stdev="2.22" mindiff="0.48" Zscore="-2.93" obsval="120.60"/>
+		<mog-angle-outlier atoms="C4,N9,C1'" numobs="275" mean="126.63" stdev="2.34" mindiff="0.48" Zscore="3.19" obsval="134.08"/>
+		<mog-torsion-outlier atoms="PB,O3B,PG,O2G" numobs="51" mean="53.24" stdev="24.29" mindiff="9.81" local_density="1.96" obsval="-130.97"/>
+		<mog-torsion-outlier atoms="PB,O3B,PG,O3G" numobs="51" mean="85.13" stdev="48.45" mindiff="16.21" local_density="0.00" obsval="-13.01"/>
+		<mog-torsion-outlier atoms="O4',C4',C5',O5'" numobs="522" mean="32.03" stdev="27.36" mindiff="1.35" local_density="3.45" obsval="-40.63"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.877" rsr="0.096" EDIAm="0.993" OPIA="100.000" owab="37.010" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="400" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.961" rsr="0.080" EDIAm="0.805" OPIA="100.000" owab="18.240" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="402" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.903" rsr="0.188" EDIAm="0.000" OPIA="0.000" owab="18.550" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="403" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.965" rsr="0.067" EDIAm="0.651" OPIA="0.000" owab="39.290" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="404" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.877" rsr="0.147" EDIAm="0.048" OPIA="0.000" owab="68.370" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="405" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.877" rsr="0.199" EDIAm="0.105" OPIA="0.000" owab="39.860" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="406" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.907" rsr="0.101" EDIAm="0.674" OPIA="0.000" owab="20.570" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="407" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.961" rsr="0.047" EDIAm="0.986" OPIA="100.000" owab="16.610" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="408" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.955" rsr="0.086" EDIAm="0.547" OPIA="0.000" owab="25.400" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="410" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.919" rsr="0.081" EDIAm="0.715" OPIA="0.000" owab="37.620" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="411" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.958" rsr="0.045" EDIAm="1.053" OPIA="100.000" owab="35.220" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="412" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.866" rsr="0.060" EDIAm="0.922" OPIA="100.000" owab="27.240" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="414" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rsr="0.139" owab="65.780" NatomsEDS="1" rscc="0.909" EDIAm="0.000" OPIA="0.000" avgoccu="1.000" model="1" chain="E" resnum="415" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" ">
+		<clash atom="O" dist="2.20" clashmag="0.41" cid="141"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.740" rsr="0.131" EDIAm="0.000" OPIA="0.000" owab="74.890" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="416" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.978" rsr="0.044" EDIAm="0.962" OPIA="100.000" owab="27.140" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="417" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.834" rsr="0.121" EDIAm="0.303" OPIA="0.000" owab="30.640" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="419" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.892" rsr="0.064" EDIAm="0.678" OPIA="0.000" owab="33.880" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="420" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.877" rsr="0.083" EDIAm="0.405" OPIA="0.000" owab="31.520" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="423" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.941" rsr="0.304" EDIAm="0.138" OPIA="0.000" owab="53.420" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="424" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.716" rsr="0.125" EDIAm="0.141" OPIA="0.000" owab="43.820" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="425" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.793" rsr="0.128" EDIAm="0.501" OPIA="0.000" owab="45.970" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="427" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rsr="0.083" owab="35.170" NatomsEDS="1" rscc="0.854" EDIAm="0.823" OPIA="100.000" avgoccu="1.000" model="1" chain="E" resnum="428" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" ">
+		<clash atom="O" dist="2.49" clashmag="0.43" cid="86"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.816" rsr="0.105" EDIAm="0.606" OPIA="0.000" owab="25.460" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="429" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.946" rsr="0.059" EDIAm="0.797" OPIA="0.000" owab="39.260" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="430" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.959" rsr="0.107" EDIAm="0.923" OPIA="100.000" owab="17.360" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="431" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.907" rsr="0.061" EDIAm="0.540" OPIA="0.000" owab="61.450" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="432" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.938" rsr="0.101" EDIAm="0.279" OPIA="0.000" owab="31.410" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="434" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.898" rsr="0.096" EDIAm="0.627" OPIA="0.000" owab="41.160" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="439" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.955" rsr="0.090" EDIAm="0.409" OPIA="0.000" owab="27.770" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="440" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.755" rsr="0.263" EDIAm="0.000" OPIA="0.000" owab="91.920" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="442" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.887" rsr="0.087" EDIAm="0.496" OPIA="0.000" owab="34.590" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="443" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.383" rsr="0.162" EDIAm="0.141" OPIA="0.000" owab="86.300" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="444" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.903" rsr="0.143" EDIAm="0.210" OPIA="0.000" owab="46.030" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="445" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.795" rsr="0.138" EDIAm="0.669" OPIA="0.000" owab="49.230" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="446" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.916" rsr="0.125" EDIAm="0.214" OPIA="0.000" owab="23.180" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="447" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.663" rsr="0.180" EDIAm="0.654" OPIA="0.000" owab="38.310" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="449" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.903" rsr="0.124" EDIAm="0.496" OPIA="0.000" owab="30.770" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="450" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.968" rsr="0.046" EDIAm="1.097" OPIA="100.000" owab="27.400" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="458" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.941" rsr="0.103" EDIAm="0.275" OPIA="0.000" owab="54.570" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="462" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.908" rsr="0.058" EDIAm="0.727" OPIA="0.000" owab="36.790" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="463" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rsr="0.228" owab="55.630" NatomsEDS="1" rscc="0.800" EDIAm="0.000" OPIA="0.000" avgoccu="1.000" model="1" chain="E" resnum="464" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" ">
+		<clash atom="O" dist="2.36" clashmag="0.40" cid="146"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.717" rsr="0.104" EDIAm="0.106" OPIA="0.000" owab="59.230" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="465" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.898" rsr="0.050" EDIAm="1.088" OPIA="100.000" owab="26.950" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="466" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.939" rsr="0.045" EDIAm="0.895" OPIA="100.000" owab="34.010" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="467" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.831" rsr="0.161" EDIAm="0.780" OPIA="0.000" owab="58.550" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="468" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.949" rsr="0.090" EDIAm="0.161" OPIA="0.000" owab="46.010" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="469" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.898" rsr="0.137" EDIAm="0.202" OPIA="0.000" owab="59.210" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="470" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.917" rsr="0.097" EDIAm="0.315" OPIA="0.000" owab="44.050" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="473" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.987" rsr="0.049" EDIAm="0.903" OPIA="100.000" owab="10.900" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="477" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.856" rsr="0.116" EDIAm="0.502" OPIA="0.000" owab="57.550" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="478" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rsr="0.080" owab="19.650" NatomsEDS="1" rscc="0.946" EDIAm="0.827" OPIA="100.000" avgoccu="1.000" model="1" chain="E" resnum="480" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" ">
+		<clash atom="O" dist="2.43" clashmag="0.49" cid="48"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.808" rsr="0.077" EDIAm="0.791" OPIA="0.000" owab="30.620" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="489" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.931" rsr="0.065" EDIAm="0.703" OPIA="0.000" owab="19.820" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="492" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.853" rsr="0.094" EDIAm="0.449" OPIA="0.000" owab="43.460" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="510" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.807" rsr="0.125" EDIAm="0.373" OPIA="0.000" owab="73.000" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="514" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.785" rsr="0.087" EDIAm="0.109" OPIA="0.000" owab="46.050" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="524" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.920" rsr="0.053" EDIAm="0.889" OPIA="100.000" owab="31.580" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="527" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rsr="0.198" owab="73.650" NatomsEDS="1" rscc="0.617" EDIAm="0.000" OPIA="0.000" avgoccu="1.000" model="1" chain="E" resnum="535" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" ">
+		<clash atom="O" dist="2.16" clashmag="0.46" cid="123"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.912" rsr="0.099" EDIAm="0.473" OPIA="0.000" owab="44.230" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="539" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.808" rsr="0.065" EDIAm="0.663" OPIA="0.000" owab="55.240" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="548" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.815" rsr="0.135" EDIAm="0.000" OPIA="0.000" owab="90.220" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="561" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.922" rsr="0.042" EDIAm="1.078" OPIA="100.000" owab="30.680" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="568" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.862" rsr="0.074" EDIAm="0.989" OPIA="100.000" owab="27.340" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="569" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.941" rsr="0.073" EDIAm="0.563" OPIA="0.000" owab="38.790" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="570" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.851" rsr="0.138" EDIAm="0.753" OPIA="0.000" owab="58.650" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="571" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.941" rsr="0.088" EDIAm="0.452" OPIA="0.000" owab="34.870" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="573" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.970" rsr="0.050" EDIAm="0.820" OPIA="100.000" owab="22.560" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="576" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.924" rsr="0.052" EDIAm="0.934" OPIA="100.000" owab="26.040" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="579" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rsr="0.129" owab="76.480" NatomsEDS="1" rscc="0.974" EDIAm="0.000" OPIA="0.000" avgoccu="1.000" model="1" chain="E" resnum="586" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" ">
+		<clash atom="O" dist="2.00" clashmag="0.61" cid="77"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.802" rsr="0.105" EDIAm="0.577" OPIA="0.000" owab="39.510" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="587" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.930" rsr="0.057" EDIAm="0.776" OPIA="0.000" owab="35.040" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="588" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.900" rsr="0.100" EDIAm="1.039" OPIA="100.000" owab="23.740" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="589" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.903" rsr="0.094" EDIAm="0.157" OPIA="0.000" owab="69.370" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="590" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.932" rsr="0.066" EDIAm="0.265" OPIA="0.000" owab="31.850" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="593" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.896" rsr="0.141" EDIAm="0.047" OPIA="0.000" owab="42.840" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="595" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rsr="0.084" owab="57.880" NatomsEDS="1" rscc="0.832" EDIAm="0.141" OPIA="0.000" avgoccu="1.000" model="1" chain="E" resnum="596" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" ">
+		<clash atom="O" dist="1.89" clashmag="0.72" cid="31"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.935" rsr="0.069" EDIAm="0.838" OPIA="100.000" owab="29.720" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="597" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.352" rsr="0.221" EDIAm="0.000" OPIA="0.000" owab="57.950" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="598" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.566" rsr="0.355" EDIAm="0.000" OPIA="0.000" owab="71.800" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="599" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.677" rsr="0.420" EDIAm="0.083" OPIA="0.000" owab="47.030" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="605" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.898" rsr="0.067" EDIAm="0.317" OPIA="0.000" owab="31.640" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="626" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.856" rsr="0.085" EDIAm="0.525" OPIA="0.000" owab="10.430" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="635" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.629" rsr="0.228" EDIAm="0.000" OPIA="0.000" owab="90.640" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="658" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rsr="0.067" owab="33.120" NatomsEDS="1" rscc="0.917" EDIAm="0.724" OPIA="0.000" avgoccu="1.000" model="1" chain="E" resnum="659" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" ">
+		<clash atom="O" dist="2.24" clashmag="0.41" cid="143"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.914" rsr="0.128" EDIAm="0.180" OPIA="0.000" owab="44.790" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="675" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.859" rsr="0.071" EDIAm="0.860" OPIA="100.000" owab="35.230" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="681" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.848" rsr="0.137" EDIAm="0.000" OPIA="0.000" owab="58.980" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="683" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rsr="0.182" owab="50.420" NatomsEDS="1" rscc="0.678" EDIAm="0.067" OPIA="0.000" avgoccu="1.000" model="1" chain="E" resnum="684" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" ">
+		<clash atom="O" dist="2.19" clashmag="0.41" cid="144"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.881" rsr="0.067" EDIAm="0.556" OPIA="0.000" owab="39.670" avgoccu="1.000" NatomsEDS="1" model="1" chain="E" resnum="689" said="F" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="6" rota="p" rsr="0.059" owab="22.280" NatomsEDS="7" rscc="0.954" rsrz="-0.632" EDIAm="0.682" OPIA="71.430" avgoccu="1.000" model="1" chain="I" resnum="5" said="B" ent="2" seq="1" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="7" phi="-58.4" psi="-51.2" rama="Favored" rota="m" rsr="0.086" owab="38.310" NatomsEDS="7" rscc="0.897" OPIA="42.860" rsrz="0.097" EDIAm="0.692" avgoccu="1.000" model="1" chain="I" resnum="6" said="B" ent="2" seq="2" icode=" " resname="THR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-52.0" psi="-46.8" rama="Favored" rota="t80" rsr="0.080" owab="42.900" NatomsEDS="12" rscc="0.948" OPIA="75.000" rsrz="0.017" EDIAm="0.560" avgoccu="1.000" model="1" chain="I" resnum="7" said="B" ent="2" seq="3" icode=" " resname="TYR" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-61.6" psi="-39.1" rama="Favored" rsr="0.095" owab="29.380" NatomsEDS="5" rscc="0.913" rsrz="0.448" EDIAm="0.768" OPIA="60.000" avgoccu="1.000" model="1" chain="I" resnum="8" said="B" ent="2" seq="4" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="4" phi="-63.0" psi="-44.6" rama="Favored" rota="m-30" rsr="0.064" owab="24.180" NatomsEDS="8" rscc="0.930" OPIA="75.000" rsrz="-0.650" EDIAm="0.865" avgoccu="1.000" model="1" chain="I" resnum="9" said="B" ent="2" seq="5" icode=" " resname="ASP" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="9" phi="-62.3" psi="-50.6" rama="Favored" rota="t80" rsr="0.050" owab="19.980" NatomsEDS="11" rscc="0.969" OPIA="72.730" rsrz="-0.860" EDIAm="0.835" avgoccu="1.000" model="1" chain="I" resnum="10" said="B" ent="2" seq="6" icode=" " resname="PHE" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-58.6" psi="-16.5" rama="Favored" rota="OUTLIER" rsr="0.095" owab="37.310" NatomsEDS="8" rscc="0.941" OPIA="37.500" rsrz="0.252" EDIAm="0.137" avgoccu="1.000" model="1" chain="I" resnum="11" said="B" ent="2" seq="7" icode=" " resname="ILE" altcode=" ">
+		<clash atom="CD1" dist="2.44" clashmag="0.48" cid="120"/>
+		<clash atom="HD12" dist="2.03" clashmag="0.41" cid="121"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-106.7" psi="5.0" rama="Favored" rsr="0.072" owab="22.270" NatomsEDS="5" rscc="0.928" rsrz="-0.184" EDIAm="0.722" OPIA="80.000" avgoccu="1.000" model="1" chain="I" resnum="12" said="B" ent="2" seq="8" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="5" phi="-81.1" psi="170.8" rama="Favored" rota="p" rsr="0.056" owab="25.920" NatomsEDS="6" rscc="0.948" OPIA="83.330" rsrz="-0.753" EDIAm="0.864" avgoccu="1.000" model="1" chain="I" resnum="13" said="B" ent="2" seq="9" icode=" " resname="SER" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="3" phi="-88.1" psi="-0.8" rama="Favored" rsr="0.072" owab="26.930" NatomsEDS="4" rscc="0.969" rsrz="-0.175" EDIAm="0.423" OPIA="25.000" avgoccu="1.000" model="1" chain="I" resnum="14" said="B" ent="2" seq="10" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-112.5" psi="43.5" rama="Allowed" rota="mtp-110" rsr="0.079" owab="32.910" NatomsEDS="11" rscc="0.923" OPIA="63.640" rsrz="-0.495" EDIAm="0.766" avgoccu="1.000" model="1" chain="I" resnum="15" said="B" ent="2" seq="11" icode=" " resname="ARG" altcode=" ">
+		<clash atom="HD3" dist="1.91" clashmag="0.70" cid="45"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="7" phi="-92.3" psi="-23.5" rama="Favored" rota="p" rsr="0.051" owab="19.340" NatomsEDS="7" rscc="0.967" OPIA="85.710" rsrz="-0.849" EDIAm="0.913" avgoccu="1.000" model="1" chain="I" resnum="16" said="B" ent="2" seq="12" icode=" " resname="THR" altcode=" ">
+		<clash atom="HG21" dist="2.44" clashmag="0.48" cid="120"/>
+		<clash atom="HG21" dist="2.03" clashmag="0.41" cid="121"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="3" phi="-76.5" psi="-174.2" rama="Favored" rsr="0.047" owab="14.180" NatomsEDS="4" rscc="0.976" rsrz="-0.838" EDIAm="0.882" OPIA="75.000" avgoccu="1.000" model="1" chain="I" resnum="17" said="B" ent="2" seq="13" icode=" " resname="GLY" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-63.4" psi="133.9" rama="Favored" rota="mtp-110" rsr="0.067" owab="27.200" NatomsEDS="11" rscc="0.929" OPIA="72.730" rsrz="-0.776" EDIAm="0.847" avgoccu="1.000" model="1" chain="I" resnum="18" said="B" ent="2" seq="14" icode=" " resname="ARG" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="13" phi="-100.3" psi="125.5" rama="Favored" rota="mtm180" rsr="0.058" owab="20.450" NatomsEDS="11" rscc="0.961" OPIA="90.910" rsrz="-0.986" EDIAm="0.939" avgoccu="1.000" model="1" chain="I" resnum="19" said="B" ent="2" seq="15" icode=" " resname="ARG" altcode=" "/>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="6" phi="-81.8" psi="159.4" rama="Favored" rota="m110" rsr="0.059" owab="23.930" NatomsEDS="8" rscc="0.965" OPIA="50.000" rsrz="-0.729" EDIAm="0.708" avgoccu="1.000" model="1" chain="I" resnum="20" said="B" ent="2" seq="16" icode=" " resname="ASN" altcode=" ">
+		<clash atom="HB3" dist="1.98" clashmag="0.64" cid="70"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="5" phi="-75.1" psi="159.2" rama="Favored" rsr="0.066" owab="24.020" NatomsEDS="5" rscc="0.956" rsrz="-0.349" EDIAm="0.737" OPIA="60.000" avgoccu="1.000" model="1" chain="I" resnum="21" said="B" ent="2" seq="17" icode=" " resname="ALA" altcode=" "/>
+	<ModelledSubgroup num-H-reduce="11" phi="-90.9" psi="155.2" rama="Favored" rota="pt" rsr="0.075" owab="29.420" NatomsEDS="8" rscc="0.929" OPIA="50.000" rsrz="-0.296" EDIAm="0.780" avgoccu="1.000" model="1" chain="I" resnum="22" said="B" ent="2" seq="18" icode=" " resname="ILE" altcode=" "/>
+	<ModelledSubgroup flippable-sidechain="1" num-H-reduce="7" phi="-144.5" psi="-136.7" rama="Allowed" rota="p-80" rsr="0.080" owab="42.420" NatomsEDS="10" rscc="0.946" OPIA="40.000" rsrz="-0.120" EDIAm="0.550" avgoccu="1.000" model="1" chain="I" resnum="23" said="B" ent="2" seq="19" icode=" " resname="HIS" altcode=" ">
+		<clash atom="CD2" dist="2.77" clashmag="0.52" cid="106"/>
+		<clash atom="CD2" dist="2.31" clashmag="0.48" cid="107"/>
+		<clash atom="O" dist="2.33" clashmag="0.47" cid="108"/>
+		<clash atom="CG" dist="2.82" clashmag="0.45" cid="109"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup num-H-reduce="4" rota="t70" rsr="0.162" owab="86.330" NatomsEDS="9" rscc="0.742" OPIA="25.000" rsrz="1.929" EDIAm="0.096" avgoccu="1.000" model="1" chain="I" resnum="24" said="B" ent="2" seq="20" icode=" " resname="ASP" altcode=" ">
+		<clash atom="N" dist="2.77" clashmag="0.52" cid="106"/>
+		<clash atom="N" dist="2.82" clashmag="0.45" cid="109"/>
+		<clash atom="H" dist="2.31" clashmag="0.48" cid="107"/>
+		<clash atom="O" dist="2.33" clashmag="0.47" cid="108"/>
+		<angle-outlier atom0="CA" atom1="CB" atom2="CG" obs="106.979" z="-5.62" mean="112.600" stdev="1.000"/>
+	</ModelledSubgroup>
+	<ModelledSubgroup rscc="0.787" rsr="0.158" EDIAm="0.043" OPIA="0.000" owab="43.950" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="421" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.529" rsr="0.165" EDIAm="0.178" OPIA="0.000" owab="43.460" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="422" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.807" rsr="0.351" EDIAm="0.000" OPIA="0.000" owab="93.620" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="448" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.814" rsr="0.215" EDIAm="0.105" OPIA="0.000" owab="30.130" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="459" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.773" rsr="0.213" EDIAm="0.305" OPIA="0.000" owab="83.030" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="460" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.968" rsr="0.040" EDIAm="0.757" OPIA="0.000" owab="25.840" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="471" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.873" rsr="0.077" EDIAm="0.407" OPIA="0.000" owab="34.540" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="472" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.984" rsr="0.059" EDIAm="0.655" OPIA="0.000" owab="29.200" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="474" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.916" rsr="0.053" EDIAm="0.947" OPIA="100.000" owab="22.940" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="475" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.969" rsr="0.053" EDIAm="0.772" OPIA="0.000" owab="26.350" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="476" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.916" rsr="0.083" EDIAm="0.540" OPIA="0.000" owab="49.410" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="479" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.773" rsr="0.162" EDIAm="0.050" OPIA="0.000" owab="49.800" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="491" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.719" rsr="0.207" EDIAm="0.000" OPIA="0.000" owab="60.800" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="522" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledSubgroup rscc="0.662" rsr="0.190" EDIAm="0.000" OPIA="0.000" owab="72.000" avgoccu="1.000" NatomsEDS="1" model="1" chain="I" resnum="523" said="G" ent="5" seq="." icode=" " resname="HOH" altcode=" "/>
+	<ModelledEntityInstance bonds_rmsz="1.16" num_bonds_rmsz="2825" angles_rmsz="1.63" num_angles_rmsz="3804" absolute_sidechain_percentile="0.57" relative_sidechain_percentile="0.37" absolute_rama_percentile="14.01" relative_rama_percentile="13.52" relative_RSRZ_percentile="88.26" absolute_RSRZ_percentile="89.78" said="A" model="1" chain="E" ent="1"/>
+	<ModelledEntityInstance bonds_rmsz="1.11" num_bonds_rmsz="159" angles_rmsz="1.50" num_angles_rmsz="212" absolute_sidechain_percentile="14.62" relative_sidechain_percentile="17.33" absolute_rama_percentile="100.00" relative_rama_percentile="100.00" relative_RSRZ_percentile="100.00" absolute_RSRZ_percentile="100.00" said="B" model="1" chain="I" ent="2"/>
+	<programs>
+		<program name="validation-pipeline" version="2.49" properties="PDB-resolution,percentilebins,PDB-revision-number,attemptedValidationSteps,PDB-deposition-date,PDB-Rfree,pdbid,PDB-resolution-low,XMLcreationDate,PDB-revision-date,PDB-R,protein-DNA-RNA-entities,extended_pdbid"/>
+		<program name="validation-pack" version="unknown" properties="chiral-outlier,plane-outlier"/>
+		<program name="molprobity" version="4-5-2 with Phenix2.0" properties="angle-outlier,flippable-sidechain,absolute_rama_percentile,num_angles_rmsz,psi,RestypesNotcheckedForBondAngleGeometry,clash,num-H-reduce,rama,absolute_sidechain_percentile,bonds_rmsz,angles_rmsz,rota,relative_rama_percentile,relative_sidechain_percentile,percent-rota-outliers,phi,num_bonds_rmsz,percent-rama-outliers,bond-outlier,clashscore"/>
+		<program name="xtriage" version="2.0" properties="numMillerIndices,TwinL2,TwinFraction,TransNCS,acentric_outliers,centric_outliers,WilsonBestimate,xtriage_input_columns,TwinL,WilsonBaniso,DataAnisotropy,IoverSigma"/>
+		<program name="eds" version="3.0" properties="owab,NatomsEDS,rscc,Fo_Fc_correlation,absolute_RSRZ_percentile,bulk_solvent_b,EDS_resolution,relative_RSRZ_percentile,EDS_resolution_low,EDIAm,bulk_solvent_k,rsr,EDS_R,num-free-reflections,OPIA,DataCompleteness,CCP4version,percent-RSRZ-outliers,rsrz,density-fitnessVersion,avgoccu,percent-free-reflections"/>
+		<program name="mogul" version="2022.3.0, CSD as543be (2022)" properties="mogul_bonds_rmsz,mogul-ring-outlier,mogul_rmsz_numbonds,mogul-bond-outlier,mogul-ignore,mogul-angle-outlier,mogul-torsion-outlier,mogul_angles_rmsz,mogul_rmsz_numangles"/>
+		<program name="dcc" version="&quot;2.31  (2025-03-10))&quot;" properties="DCC_Rfree,B_factor_type,DCC_refinement_program,DCC_R"/>
+		<program name="buster-report" version="wwPDB partial adaption of 1.1.7 (2018)" properties="ligands-for-buster-report"/>
+		<program name="percentiles" version="20250101.v01 (using entries in the PDB archive January 1st 2025)" properties="absolute-percentile-percent-RSRZ-outliers,high-resol-relative-percentile-percent-RSRZ-outliers,numPDBids-relative-percentile-clashscore,high-resol-relative-percentile-clashscore,numPDBids-absolute-percentile-clashscore,numPDBids-absolute-percentile-percent-rama-outliers,numPDBids-relative-percentile-percent-rama-outliers,low-resol-relative-percentile-percent-rota-outliers,absolute-percentile-percent-rama-outliers,numPDBids-absolute-percentile-percent-rota-outliers,numPDBids-relative-percentile-percent-rota-outliers,numPDBids-relative-percentile-percent-RSRZ-outliers,high-resol-relative-percentile-percent-rota-outliers,numPDBids-absolute-percentile-percent-RSRZ-outliers,relative-percentile-percent-RSRZ-outliers,relative-percentile-clashscore,relative-percentile-percent-rama-outliers,low-resol-relative-percentile-percent-rama-outliers,absolute-percentile-clashscore,absolute-percentile-percent-rota-outliers,high-resol-relative-percentile-percent-rama-outliers,relative-percentile-percent-rota-outliers,low-resol-relative-percentile-clashscore,low-resol-relative-percentile-percent-RSRZ-outliers"/>
+	</programs>
+</wwPDB-validation-information>

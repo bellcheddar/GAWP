@@ -298,6 +298,33 @@ public enum Connectors {
         licence: "CC0 1.0", version: "2026-11")
 
     /// SIFTS — the keystone of the resolver (`DATASOURCES.md` §1.4).
+    /// **PDBe's VALIDATION REPORT**, for the experimental half of Marc's
+    /// matrix tab: real-space R-factor Z-score per residue, which is the
+    /// wwPDB's own per-residue fit-to-density measure.
+    ///
+    /// Same host as SIFTS and Pfam, which GAWP already uses, and the same
+    /// accession egress class: a four-character entry id carries none of
+    /// the user's data.
+    public static let pdbeValidation = ConnectorManifest(
+        id: "pdbe-validation", name: "PDBe validation", host: "www.ebi.ac.uk",
+        endpoints: [
+            Endpoint(id: "residue",
+                     path: "/pdbe/api/validation/residuewise_outlier_summary/entry/{accession}",
+                     kind: "json", egress: .accession),
+            Endpoint(id: "summary",
+                     path: "/pdbe/api/validation/summary_quality_scores/entry/{accession}",
+                     kind: "json", egress: .accession),
+            // **THE VALUES, NOT ONLY THE FLAGS.** The API above says WHICH
+            // residues are RSRZ outliers and not what their RSRZ is, so a
+            // plot built from it is a sparse set of ticks rather than the
+            // curve Marc asked for. The wwPDB validation report carries
+            // the number on every modelled residue.
+            Endpoint(id: "report",
+                     path: "/pdbe/entry-files/download/{accession}_validation.xml",
+                     kind: "xml", egress: .accession),
+        ],
+        licence: "CC0 1.0", version: "2026-11")
+
     public static let sifts = ConnectorManifest(
         id: "sifts", name: "PDBe SIFTS", host: "www.ebi.ac.uk",
         endpoints: [
@@ -391,6 +418,17 @@ public enum Connectors {
         endpoints: [
             Endpoint(id: "prediction", path: "/files/AF-{accession}-F1-model_v6.cif",
                      kind: "mmcif", egress: .accession),
+            // **THE PAE MATRIX, which the coordinate file does not carry.**
+            //
+            // `ColourScheme.MissingInput` has refused `colour by PAE` since
+            // Phase 2 with "needs the pairwise PAE matrix, which AlphaFold
+            // ships beside the model … v1 cannot read it yet". It ships it
+            // here, under the same accession and the same egress class as
+            // the model itself, so reading it closes that refusal as well
+            // as drawing Marc's matrix tab.
+            Endpoint(id: "pae",
+                     path: "/files/AF-{accession}-F1-predicted_aligned_error_v6.json",
+                     kind: "json", egress: .accession),
         ],
         licence: "CC-BY 4.0", version: "v6")
 
@@ -441,8 +479,8 @@ public enum Connectors {
         hasLocalEquivalent: true)
 
     public static let all: [ConnectorManifest] =
-        [rcsb, rcsbModels, sifts, uniprot, pfam, klifs, gpcrdb,
-         alphafold, ccd, emdb,
+        [rcsb, rcsbModels, sifts, pdbeValidation, uniprot, pfam, klifs,
+         gpcrdb, alphafold, ccd, emdb,
          localFilesystem]
 
     /// `DATASOURCES.md` §4's v1 shipping set: "RCSB · PDBe + SIFTS ·
