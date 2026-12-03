@@ -118,10 +118,26 @@ public enum RamachandranPlot {
     /// so the overlay must not imply validation-grade contours. A reader who
     /// takes this for MolProbity would report an outlier count that nobody
     /// else can reproduce.
-    public static func caption(_ placed: [Placed]) -> String {
+    /// **A POINT PER RESIDUE PER MODEL, said as such when there is more
+    /// than one model.**
+    ///
+    /// 1D3Z is ubiquitin solved by NMR: 76 residues, ten models, and this
+    /// read *"740 residues"*. Plotting every model is the right thing — an
+    /// ensemble's spread is what the plot is for, and MolProbity does the
+    /// same — but a reader seeing "740 residues" takes it for the size of
+    /// the protein, which is wrong by a factor of ten.
+    ///
+    /// `ValidationReport` already takes model 1 alone for the RSRZ trace,
+    /// because twenty overlapping curves called one curve is a different
+    /// kind of lie. The two surfaces disagree on purpose: a scatter shows
+    /// an ensemble honestly and a trace does not.
+    public static func caption(_ placed: [Placed], models: Int = 1) -> String {
         let outliers = placed.filter { $0.region == .outlier }.count
         let favoured = placed.filter { $0.region == .favoured }.count
-        return "\(placed.count) residues · \(favoured) favoured · "
+        let what = models > 1
+            ? "\(placed.count) points from \(models) models"
+            : "\(placed.count) residues"
+        return "\(what) · \(favoured) favoured · "
             + "\(outliers) outlier\(outliers == 1 ? "" : "s") · "
             + "\(Ramachandran.basis)"
     }

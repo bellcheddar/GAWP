@@ -5189,6 +5189,9 @@ struct ShellView: View {
             // working". Resolving it a second time here is how the plot
             // and the ruler would come to disagree about what is chosen.
             ramaSelected: selectedSpan,
+            ramaModels: structure.map {
+                Set($0.modelNumbers).count
+            } ?? 1,
             // **THE LIGAND CARD.** The ranking is local; the dictionary
             // entry behind the depiction is a fetch, kicked off by the
             // `.task` below rather than from inside `body`.
@@ -13913,6 +13916,9 @@ struct RamachandranOverlay: View {
     /// Drawn with its own heading and ground, as an overlay. False inside
     /// the margin panel, which supplies both.
     var chrome: Bool = true
+    /// How many models the file holds. An NMR ensemble puts a point per
+    /// residue PER MODEL on the plot, and the caption has to say so.
+    var models: Int = 1
     /// Overrides the square's side. The margin panel is 304 pt wide and
     /// the plot has to fit what is left after its padding.
     var sideOverride: CGFloat? = nil
@@ -13953,7 +13959,7 @@ struct RamachandranOverlay: View {
             // `Ramachandran.isMolProbityEquivalent` is false, and a reader
             // who took these for MolProbity contours would report an outlier
             // count nobody else can reproduce.
-            Text(RamachandranPlot.caption(placed))
+            Text(RamachandranPlot.caption(placed, models: models))
                 .font(.system(size: CGFloat(TypeScale.size(.caption))))
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
                 .fixedSize(horizontal: false, vertical: true)

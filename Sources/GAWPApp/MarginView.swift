@@ -168,6 +168,9 @@ struct MarginView: View {
     /// Residue indices selected in the figure, drawn filled, so the plot
     /// and the molecule agree about what is chosen.
     var ramaSelected: Set<Int> = []
+    /// How many models the file holds, for the plot's caption: an
+    /// ensemble puts a point per residue PER MODEL on it.
+    var ramaModels: Int = 1
 
     // **THE LIGAND CARD.** Marc: *"an annotated RDKit panel showing the
     // main ligand or cofactor (not crystallisation artifacts, use
@@ -1077,7 +1080,18 @@ struct MarginView: View {
                 ligandTab
             }
         case .rama:
-            if let s = ramaStructure, !ramaPoints.isEmpty {
+            if let s = ramaStructure, ramaPoints.isEmpty {
+                // **R2 AGAIN: AN EMPTY PLOT IS NOT AN ANSWER.**
+                //
+                // 1BNA and 1EHZ put ZERO points on this plot, because a
+                // Ramachandran plot is about the protein backbone's phi
+                // and psi and a nucleotide has neither. The tab drew an
+                // empty square under "0 residues · 0 favoured · 0
+                // outliers", which is true and reads exactly like a plot
+                // that has failed — the same defect the matrix tab had
+                // for a cryo-EM entry, found the same way, an hour apart.
+                noRamachandran(s)
+            } else if let s = ramaStructure, !ramaPoints.isEmpty {
                 // **THE SQUARE FITS THE SPACE, OR IT IS NOT A PLOT.**
                 //
                 // Sized to the margin's width alone, the plot was 264 pt
@@ -1127,6 +1141,7 @@ struct MarginView: View {
                         },
                         // The panel supplies the heading and the glass.
                         chrome: false,
+                        models: ramaModels,
                         sideOverride: side)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -1209,6 +1224,28 @@ struct MarginView: View {
         .background(
             RoundedRectangle(cornerRadius: 6)
                 .fill(swiftUIColour(theme.secondaryText).opacity(0.10)))
+    }
+
+    /// Why there is nothing on the Ramachandran plot. Split out of the
+    /// `switch` because the ternary inside a `Text` defeated the type
+    /// checker, which is its own small lesson about view builders.
+    @ViewBuilder
+    private func noRamachandran(_ s: Structure) -> some View {
+        let kinds = Set(s.residues.compactMap {
+            s.entities[$0.entityID]?.polymerKind
+        })
+        let nucleic = kinds.contains(.dna) || kinds.contains(.rna)
+            || kinds.contains(.hybrid)
+        let reason: String = nucleic
+            ? "no phi or psi to plot: a Ramachandran plot is about the "
+              + "protein backbone, and this structure is a nucleic acid."
+            : "no residue here has the N, CA and C atoms a phi/psi pair "
+              + "is measured from."
+        Text(reason)
+            .font(.system(size: CGFloat(TypeScale.size(.caption))))
+            .foregroundStyle(swiftUIColour(theme.secondaryText))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// **THE LIGAND CARD.** A depiction, the numbers under it, and the

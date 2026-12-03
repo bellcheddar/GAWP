@@ -370,6 +370,47 @@ struct FeaturePanelTests {
                 "the method is never passed, so the card cannot explain itself")
     }
 
+    /// **A NUCLEIC ACID HAS NO PHI OR PSI, AND THE TAB HAS TO SAY SO.**
+    ///
+    /// 1BNA and 1EHZ put ZERO points on the Ramachandran plot: it is
+    /// about the protein backbone and a nucleotide has neither angle. The
+    /// tab drew an empty square under "0 residues · 0 favoured · 0
+    /// outliers" — true, and indistinguishable from a plot that failed.
+    /// The same defect the matrix tab had for a cryo-EM entry, found the
+    /// same way an hour later.
+    @Test("an empty Ramachandran says why it is empty")
+    func emptyPlotExplainsItself() throws {
+        let margin = try Self.source("MarginView.swift")
+        #expect(margin.contains("noRamachandran"),
+                "an empty plot is drawn rather than explained")
+        #expect(margin.contains("is a nucleic acid"),
+                "the tab does not name the reason a DNA structure has no plot")
+        #expect(margin.contains("N, CA and C atoms"),
+                "the non-nucleic case does not say what is missing")
+    }
+
+    /// **TEN MODELS IS NOT SEVEN HUNDRED AND FORTY RESIDUES.**
+    ///
+    /// 1D3Z is ubiquitin by NMR: 76 residues, ten models. The plot put a
+    /// point per residue per model — which is right, an ensemble's spread
+    /// is what it is for — and the caption read "740 residues", which a
+    /// reader takes for the size of the protein and is wrong by a factor
+    /// of ten.
+    @Test("an ensemble's caption counts points, not residues")
+    func ensembleCaption() throws {
+        let plot = try String(contentsOf: Self.root.appendingPathComponent(
+            "Sources/GAWPStyle/RamachandranPlot.swift"), encoding: .utf8)
+        // Searched as two literals: writing the interpolation itself
+        // here would make Swift interpolate it in the test.
+        #expect(plot.contains("points from ") && plot.contains(" models"),
+                "the caption calls points residues for an ensemble")
+        #expect(plot.contains("models: Int = 1"),
+                "the caption cannot tell an ensemble from a single model")
+        let app = try Self.source("GAWPApp.swift")
+        #expect(app.contains("Set($0.modelNumbers).count"),
+                "the model count is never computed, so the caption cannot use it")
+    }
+
     /// **THE HOUSE RULES APPLY HERE TOO.** `AppSurfaceTests` greps the
     /// whole app target for literals and behaviour, so this file is
     /// already inside that sweep; this names the two that matter for a
