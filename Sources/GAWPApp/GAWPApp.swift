@@ -2729,6 +2729,8 @@ struct ShellView: View {
                 Connectors.pfam, endpointID: "entries", accession: accession,
                 reason: "Pfam domains for \(accession)")
             let domains = try Pfam.parse(data)
+            // Kept, not just mined for chips: see `pfamDomains`.
+            pfamDomains = domains
             return MarginPanels.pfamChips(domains, accession: accession,
                                           mapping: mapping, in: s,
                                           authorChain: chain)
@@ -4665,6 +4667,7 @@ struct ShellView: View {
         uniprotState = .pending
         uniprotResult = nil
         uniprotEntry = nil
+        pfamDomains = []
         // The ligand card resets with everything else: a second load must
         // never show the previous structure's ligand while the new one
         // is still being ranked.
@@ -4715,7 +4718,11 @@ struct ShellView: View {
         if let question = ProcessInfo.processInfo.environment["GAWP_ASK"],
            !question.isEmpty {
             Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2))
+                // Long enough that the database fetches have landed:
+                // a screenshot taken before them photographs a refusal
+                // about a source that was on its way, which is a picture
+                // of the harness rather than of the panel.
+                try? await Task.sleep(for: .seconds(12))
                 ask(question)
             }
         }
@@ -5210,6 +5217,10 @@ struct ShellView: View {
     /// is one of the four questions Marc listed, and it is the only one
     /// no local computation can answer.
     @State private var uniprotEntry: UniProtEntry?
+    /// **THE PFAM DOMAINS, which were going the same way.** Marc named
+    /// Pfam as one of the chat tab's sources; the app has fetched it
+    /// since Phase 2, made chips from the domains and dropped them.
+    @State private var pfamDomains: [PfamDomain] = []
 
     private var marginAnnotationChips: [MarginPanels.Chip] {
         guard let s = structure else { return [] }
@@ -6327,8 +6338,18 @@ struct ShellView: View {
                     source: nil))
                 return
             }
+            // **WHAT IS STILL IN FLIGHT.** `uniprotState` is the one
+            // place that knows, and the chat has to say "still arriving"
+            // rather than "not loaded" for a fetch that lands a second
+            // later — a reader told a source is missing stops asking.
+            var pending: [String] = []
+            if uniprotState == .pending {
+                if uniprotEntry == nil { pending.append("UniProt") }
+                if pfamDomains.isEmpty { pending.append("Pfam") }
+            }
             let facts = StructureFacts.build(
-                structure: s, header: s.header, uniprot: uniprotEntry)
+                structure: s, header: s.header, uniprot: uniprotEntry,
+                pfam: pfamDomains, pending: pending)
             if let answer = facts.answer(question) {
                 chatLog.append(ChatExchange(
                     id: chatCounter, asked: question,

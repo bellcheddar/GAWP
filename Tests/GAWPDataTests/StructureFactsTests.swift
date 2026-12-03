@@ -338,6 +338,62 @@ struct StructureFactsTests {
         }
     }
 
+    /// **A CITATION MUST NAME THE RIGHT DATABASE.**
+    ///
+    /// `PfamDomain.accession` is the FAMILY accession — `PF00001` is the
+    /// rhodopsin-family 7TM receptor — and the first version printed it
+    /// as "Pfam, for UniProt PF00001". The domain was right and the trail
+    /// led to a UniProt entry that does not exist. In a file whose whole
+    /// purpose is that an answer traces to whoever said it, a citation
+    /// pointing at the wrong database is the worst defect available.
+    @Test("a Pfam fact cites Pfam, under the family accession")
+    func pfamIsCitedToPfam() throws {
+        let s = try Self.structure("2rh1.cif")
+        let domain = PfamDomain(
+            accession: "PF00001",
+            name: "7 transmembrane receptor (rhodopsin family)",
+            type: "Family", integrated: nil, fragments: [51...306])
+        let facts = StructureFacts.build(structure: s, header: s.header,
+                                         pfam: [domain])
+        let answer = try #require(
+            facts.answer("what domains does this protein have"))
+        #expect(answer.fact.source == StructureFacts.Source.pfam("PF00001"))
+        #expect(answer.fact.source.label == "Pfam PF00001",
+                "the domain is cited to '\(answer.fact.source.label)'")
+        #expect(!answer.fact.source.label.contains("UniProt"),
+                "a Pfam accession is labelled as a UniProt one")
+    }
+
+    /// **STILL ARRIVING IS NOT MISSING.**
+    ///
+    /// Asked three seconds after a load, the panel answered "not loaded
+    /// at all: a UniProt entry" about a fetch that was in flight and
+    /// landed a moment later. True of that instant and misleading as an
+    /// answer: a reader told a source is missing stops asking. R2 is not
+    /// only about wrong numbers — a refusal that misdescribes WHY is a
+    /// plausible wrong answer too.
+    @Test("a source still being fetched is reported as arriving, not absent")
+    func pendingIsNotAbsent() throws {
+        let s = try Self.structure("1atp.cif")
+        let facts = StructureFacts.build(structure: s, header: s.header,
+                                         pending: ["UniProt", "Pfam"])
+        #expect(facts.pending == ["UniProt", "Pfam"])
+        let said = facts.missing(for: "what is the function of this protein")
+        #expect(said.contains("Still arriving"),
+                "a fetch in flight is not reported: \(said)")
+        #expect(said.contains("ask again in a moment"),
+                "the reader is not told to wait: \(said)")
+        // And it is NOT also listed as absent, which would be the same
+        // misdescription with extra words.
+        #expect(!facts.absent.contains { $0.contains("UniProt") },
+                "a pending source is also listed as absent: \(facts.absent)")
+        // With nothing pending, the absent list is unchanged.
+        let quiet = StructureFacts.build(structure: s, header: s.header)
+        #expect(quiet.pending.isEmpty)
+        #expect(quiet.absent.contains { $0.contains("UniProt") },
+                "a genuinely absent source stopped being reported")
+    }
+
     /// **R2: A QUESTION WITH NO SOURCE GETS NOTHING, NOT THE NEAREST
     /// FACT.** An index that always finds something is one that is
     /// sometimes wrong and never says so.

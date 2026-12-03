@@ -35,6 +35,16 @@ public struct StructureFacts: Sendable, Equatable {
         case header
         /// UniProt, under this accession.
         case uniprot(String)
+        /// **PFAM, UNDER ITS OWN FAMILY ACCESSION.**
+        ///
+        /// `PfamDomain.accession` is the FAMILY — `PF00001` is the
+        /// rhodopsin-family 7TM receptor — and the first version labelled
+        /// it "Pfam, for UniProt PF00001", which names the wrong database
+        /// for the identifier it prints. A citation to the wrong source is
+        /// the worst defect available in a file whose purpose is that an
+        /// answer traces to whoever said it: the number was right and the
+        /// trail led somewhere that does not exist.
+        case pfam(String)
         /// The chemical component dictionary entry for this code.
         case dictionary(String)
 
@@ -43,6 +53,7 @@ public struct StructureFacts: Sendable, Equatable {
             case .coordinates: "this structure's coordinates"
             case .header: "the deposited header"
             case .uniprot(let a): "UniProt \(a)"
+            case .pfam(let a): a.isEmpty ? "Pfam" : "Pfam \(a)"
             case .dictionary(let c): "the chemical component dictionary, \(c)"
             }
         }
@@ -73,10 +84,20 @@ public struct StructureFacts: Sendable, Equatable {
     /// Sources that were NOT available when this index was built, named so
     /// a refusal can say which one to fetch rather than "I don't know".
     public let absent: [String]
+    /// **SOURCES STILL ARRIVING, which is a different fact from absent.**
+    ///
+    /// Asked three seconds after a load, the panel answered *"not loaded
+    /// at all: a UniProt entry"* about a fetch that was in flight and
+    /// landed a moment later. True of that instant and misleading as an
+    /// answer: a reader told a source is missing stops asking, and this
+    /// one was about to arrive. R2 is not only about wrong numbers — a
+    /// refusal that misdescribes WHY is a plausible wrong answer too.
+    public let pending: [String]
 
-    public init(facts: [Fact], absent: [String]) {
+    public init(facts: [Fact], absent: [String], pending: [String] = []) {
         self.facts = facts
         self.absent = absent
+        self.pending = pending
     }
 
     public func fact(_ key: String) -> Fact? {
@@ -93,7 +114,12 @@ public struct StructureFacts: Sendable, Equatable {
     /// producing a smaller index that looks complete.
     public static func build(structure: Structure,
                              header: PDBHeader? = nil,
-                             uniprot: UniProtEntry? = nil) -> StructureFacts {
+                             uniprot: UniProtEntry? = nil,
+                             pfam: [PfamDomain] = [],
+                             /// Sources whose fetch is in flight. Named
+                             /// so a refusal can say "still arriving"
+                             /// rather than "not loaded".
+                             pending: [String] = []) -> StructureFacts {
         var facts: [Fact] = []
         var absent: [String] = []
 
@@ -637,7 +663,53 @@ public struct StructureFacts: Sendable, Equatable {
                           + "and the gene")
         }
 
-        return StructureFacts(facts: facts, absent: absent)
+        // ---- from Pfam ------------------------------------------------
+
+        // **MARC NAMED PFAM AS A SOURCE AND IT WAS NOT ONE.**
+        //
+        // *"the PDB header, PDB, UniProt, Pfam, and sequence will be the
+        // main data sources"*. The app has fetched Pfam since Phase 2,
+        // turned the domains into chips for the annotations panel, and
+        // dropped them — the same thing it did with the UniProt entry,
+        // two sources running at once.
+        if !pfam.isEmpty {
+            let accession = pfam.first?.accession ?? ""
+            let names = pfam.map(\.name)
+            facts.append(Fact(
+                key: "domains",
+                value: names.joined(separator: ", "),
+                source: .pfam(accession),
+                terms: ["domain", "domains", "pfam", "family", "fold",
+                        "architecture"]))
+        }
+
+        // ---- the sequence ---------------------------------------------
+
+        // Marc's last named source. One fact per polymer chain, because
+        // "the sequence" of a two-chain structure is two answers and
+        // joining them would invent a chain that does not exist.
+        for chain in chainNames {
+            guard let residue = polymer.first(where: {
+                $0.chainIndex < structure.chains.count
+                    && structure.chains[$0.chainIndex].authAsymID == chain
+            }), let text = structure.entities[residue.entityID]?.sequence,
+                !text.isEmpty else { continue }
+            facts.append(Fact(
+                key: "sequence.\(chain)",
+                value: text,
+                source: .coordinates,
+                terms: ["sequence", "sequence of chain \(chain.lowercased())",
+                        "residues of chain \(chain.lowercased())"]))
+        }
+
+        // A source that is still arriving is not absent, so it is taken
+        // out of that list and reported as what it is.
+        let stillComing = Set(pending.map { $0.lowercased() })
+        let reallyAbsent = absent.filter { line in
+            !stillComing.contains(where: { line.lowercased().contains($0) })
+        }
+        return StructureFacts(facts: facts, absent: reallyAbsent,
+                              pending: pending)
     }
 
     // MARK: - answering
@@ -765,6 +837,13 @@ public struct StructureFacts: Sendable, Equatable {
             line += ", from \(kinds.joined(separator: " and "))"
         }
         line += "."
+        // **STILL ARRIVING IS NOT MISSING.** Said first, because it is
+        // the one a reader should act on by waiting rather than by
+        // giving up.
+        if !pending.isEmpty {
+            line += " Still arriving: " + pending.joined(separator: ", ")
+                  + " — ask again in a moment."
+        }
         if !absent.isEmpty {
             // Stated as a separate fact about this session, NOT as an
             // answer to the question that was asked.
