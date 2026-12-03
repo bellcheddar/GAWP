@@ -17133,9 +17133,17 @@ against the committed fixtures, with no network in any test (R7).
 * `gawp-cli count` agrees with the fact index on cysteines (2), tryptophans
   (6) and waters (103) by a completely separate path.
 
-**Not measured, and worth saying so.** Whether the depiction's layout is
-*good* rather than merely correct: every assertion it passes was also passed
-by four versions that drew dasatinib wrongly. The suite says this in writing.
+**One part of "not measured" turned out to be measurable.** The entry above
+said nothing checked whether the drawing was *good* rather than merely
+correct. That was true of taste and false of **crossing bonds**, which is
+exactly what the wrong caffeine layout had: two fused rings drawn one on top
+of the other with bonds through the middle, while every bond length was
+uniform, both rings were regular and no atom overlapped. Measured over all
+**39 committed components: zero crossings**, and it is now an assertion.
+
+**Still not measured.** Whether a layout a chemist would call *well drawn* —
+ring systems laid out along a sensible axis, substituents not bunched on one
+side. That is taste, and no number here stands in for looking.
 `gawp-cli component <f> --depict out.json` is how the drawing gets looked at.
 
 **Found only by looking at all six tabs at once.** `StructureFacts` had 46

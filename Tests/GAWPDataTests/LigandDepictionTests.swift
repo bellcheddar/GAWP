@@ -27,6 +27,15 @@ import Foundation
 /// note is that passing it is necessary and not sufficient: the drawing
 /// still has to be looked at. `gawp-cli component <file> --depict out.json`
 /// is how.
+///
+/// **ONE PART OF "GOOD" TURNED OUT TO BE MEASURABLE AFTER ALL**, and it
+/// is the part caffeine failed: `noCrossings` below. Defect (3) drew two
+/// fused rings one on top of the other with bonds running through the
+/// middle, and every other assertion here passed on that picture —
+/// uniform bonds, regular rings, no overlapping atoms. A crossing bond
+/// is not a matter of taste, so it did not belong in the "has to be
+/// looked at" bucket where it sat for a day. Zero crossings over all 39
+/// components.
 @Suite("a ligand drawn flat")
 struct LigandDepictionTests {
 
@@ -119,6 +128,63 @@ struct LigandDepictionTests {
                              + (a.y - b.y) * (a.y - b.y)).squareRoot()
                     #expect(d / unit > 0.7,
                             "\(name): \(a.element)\(a.atom) and \(b.element)\(b.atom) are \(d / unit) bonds apart")
+                }
+            }
+        }
+    }
+
+    /// **NO TWO BONDS CROSS, which is the thing caffeine failed.**
+    ///
+    /// This suite opened by saying that passing it is necessary and not
+    /// sufficient, because four defects passed every assertion in it —
+    /// and it named the honest reason: nothing here measured whether the
+    /// drawing was GOOD rather than merely correct.
+    ///
+    /// A crossing bond is the part of "good" that is measurable. It is
+    /// exactly what made the caffeine layout wrong — its two fused rings
+    /// sat one on top of the other with bonds running through the middle,
+    /// while every bond length was uniform, both rings were perfectly
+    /// regular and no atom overlapped. Every assertion above passed on
+    /// that picture. This one would not have.
+    ///
+    /// Measured over all 39 committed components: **zero crossings**.
+    @Test("no two bonds cross in any committed component")
+    func noCrossings() throws {
+        /// Proper intersection: segments that genuinely cross, not ones
+        /// meeting at a shared atom, which every pair of bonded atoms
+        /// does by construction.
+        func crosses(_ p1: (Double, Double), _ p2: (Double, Double),
+                     _ p3: (Double, Double), _ p4: (Double, Double)) -> Bool {
+            func side(_ a: (Double, Double), _ b: (Double, Double),
+                      _ c: (Double, Double)) -> Int {
+                let v = (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+                return abs(v) < 1e-9 ? 0 : (v > 0 ? 1 : -1)
+            }
+            let a = side(p1, p2, p3), b = side(p1, p2, p4)
+            let c = side(p3, p4, p1), d = side(p3, p4, p2)
+            guard a != 0, b != 0, c != 0, d != 0 else { return false }
+            return a != b && c != d
+        }
+
+        for (name, component) in try Self.all() {
+            let layout = LigandDepiction.place(component)
+            guard layout.refusal == nil, layout.bonds.count > 1 else { continue }
+            var at: [Int: LigandDepiction.Placed] = [:]
+            for p in layout.atoms { at[p.atom] = p }
+            let bonds = layout.bonds.filter {
+                at[$0.a] != nil && at[$0.b] != nil
+            }
+            for i in bonds.indices {
+                for j in (i + 1)..<bonds.count {
+                    let one = bonds[i], two = bonds[j]
+                    // Bonds sharing an atom meet there by construction.
+                    let atoms = Set([one.a, one.b, two.a, two.b])
+                    guard atoms.count == 4 else { continue }
+                    let p1 = at[one.a]!, p2 = at[one.b]!
+                    let p3 = at[two.a]!, p4 = at[two.b]!
+                    #expect(!crosses((p1.x, p1.y), (p2.x, p2.y),
+                                     (p3.x, p3.y), (p4.x, p4.y)),
+                            "\(name): the bond \(one.a)-\(one.b) crosses \(two.a)-\(two.b)")
                 }
             }
         }
