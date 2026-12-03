@@ -1,50 +1,30 @@
-Sharper while you turn it, and a click now takes you to what you clicked.
+A new panel in the right margin, with six functions behind one row of tabs.
+It replaces the command list, which has moved into the first tab.
 
-FULL RESOLUTION WHILE YOU TURN THE FIGURE
+Chat — ask about the structure in plain English. "How many chains are
+there", "what is the resolution", "who deposited this", "what is the
+molecular weight". Every answer names the source it came from, and a
+question nothing can answer says so rather than guessing. The same box
+still takes statements, so you can drive the figure from it as before.
 
-Dragging used to draw the picture at seven tenths of its size and stretch it
-back up, with a line in the corner explaining why. Stretching a ray-traced
-image turns every outline into a staircase, and no amount of filtering mends
-that, because what is missing is resolution rather than smoothness.
+Ramachandran — the plot, with every point clickable. A click selects the
+residue and takes the view there.
 
-So a drag now renders every pixel, and the line that apologised for it is
-gone. What it costs is measured instead of traded away: a kinase of three
-thousand atoms drawn as a cartoon with sticks turns at sixty frames a second
-and spends 15.5 ms of a 60 Hz display's 16.7.
+Matrix — the predicted aligned error for an AlphaFold model, or real-space
+R-factor Z-scores per residue for a deposited structure, with the wwPDB's
+own outlier threshold drawn and the worst residues listed.
 
-CLICKING A RESIDUE TAKES YOU TO IT
+PDB header — the deposited header, laid out. Title, method, resolution,
+R-factors, depositors and the primary citation.
 
-Click a residue on the structure, on the sequence ruler, or on an annotation
-in the right-hand column, and the view now zooms and centres on it as well as
-opening its atoms. It is written into the script as "look at", so it saves,
-reloads and undoes like anything else you type.
+Ligands — the main ligand or cofactor drawn from its connection table, with
+molecular weight, cLogP and TPSA under it and the published method named
+beside each. Crystallisation additives are ranked last rather than hidden.
+Navigation if more than one thing is bound.
 
-STICKS ARE COLOURED BY ELEMENT
+Contacts — every interaction between the ligand and the protein around it:
+type, both atoms, the distance, and whether a real hydrogen was available
+or the heavy-atom fallback was used. Clicking a row opens both residues.
 
-A residue or a ligand shown as sticks now reads the way every structural
-biologist expects: carbons keep the colour the figure gave them, nitrogen is
-blue, oxygen red, sulfur yellow. Anything you say yourself still wins.
-
-THE READOUT NAMES THE RESIDUE
-
-The line above the command bar showed "residue 170 of chain E", which is what
-the grammar selects by and says nothing about which residue it is. It now
-reads "Residue GLU 170 of chain E".
-
-DARK AND LIGHT SWITCH STRAIGHT AWAY
-
-A finished ray-traced picture is held rather than redrawn, and the background
-was part of what had been drawn, so changing the appearance repainted every
-panel and left the structure on the old background until you clicked
-something. Changing it now starts the picture again.
-
-SELECTION HALOES AND THE PANELS
-
-The pink outline around a selection is thicker, is drawn solid on anything
-too small to carry a band — a water seen from across the structure — and now
-appears in figures exported from the command line, where it had never been
-drawn at all.
-
-The right-hand column reaches the top of the window, its corners are round
-instead of square, and the sequence panel and the command bar are far enough
-apart to read as two panels.
+Also: chain counts now mean the author's chains, as they should, and the
+molecular weight that was derived from them is correspondingly corrected.
