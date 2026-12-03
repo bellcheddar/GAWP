@@ -190,6 +190,42 @@ struct LigandDepictionTests {
         }
     }
 
+    /// **THE DRAWING CHECKS ITSELF, and haem is why.**
+    ///
+    /// HEM is in thousands of PDB entries — haemoglobin, the
+    /// cytochromes, every P450 — and it came out with EIGHT crossing
+    /// bonds. It is a porphyrin: four pyrroles fused into a
+    /// sixteen-membered macrocycle, past `largestRing`, with an iron
+    /// bonded to all four nitrogens at once. The ring finder sees four
+    /// separate five-rings joined by bridges and the layout cannot
+    /// satisfy the constraint.
+    ///
+    /// **IT WAS FOUND BY LOOKING AT A REAL STRUCTURE, not by this
+    /// suite.** `noCrossings` passes on all 40 committed components and
+    /// HEM was not one of them until now — the corpus was dictionary
+    /// entries chosen to exercise cLogP, not the ligands people actually
+    /// open. A tangled picture is a wrong answer about connectivity with
+    /// nothing on it to say so, so the layout now measures its own
+    /// crossings and refuses rather than shipping one.
+    @Test("a molecule that cannot be laid out cleanly is refused, not drawn")
+    func refusesATangle() throws {
+        let hem = try Self.component("fixtures/ccd/HEM.cif")
+        let layout = LigandDepiction.place(hem)
+        let refusal = try #require(layout.refusal,
+                                   "haem was drawn despite its bonds crossing")
+        #expect(refusal.contains("bonds cross"),
+                "the refusal does not say what is wrong: \(refusal)")
+        #expect(refusal.contains("porphyrin"),
+                "the refusal does not name the likely cause: \(refusal)")
+        // The atoms are still returned, so a caller can show the tangle
+        // for diagnosis — `gawp-cli component --depict` does.
+        #expect(!layout.atoms.isEmpty,
+                "a refused layout returned no atoms to diagnose with")
+        // And the count in the message is the real one.
+        #expect(LigandDepiction.countCrossings(layout.atoms, layout.bonds) > 0,
+                "the refusal fired with no crossings")
+    }
+
     /// **A RING IS A REGULAR POLYGON**, which is the first thing a
     /// chemist's eye checks. Every atom of a ring equidistant from the
     /// ring's own centroid.

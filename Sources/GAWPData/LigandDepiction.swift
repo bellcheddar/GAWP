@@ -518,7 +518,65 @@ public enum LigandDepiction {
             lines.append(Line(a: a, b: z, order: b.order,
                               isAromatic: b.isAromatic))
         }
+        // **THE DRAWING CHECKS ITSELF, because a crossing bond is
+        // measurable and a tangled picture is a wrong answer.**
+        //
+        // HEM — haem, in thousands of PDB entries — came out with EIGHT
+        // crossings. It is a porphyrin: four pyrroles fused into a
+        // sixteen-membered macrocycle, which is past `largestRing`, so
+        // the ring finder sees four separate five-rings joined by bridges
+        // and an iron bonded to all four nitrogens. The layout cannot
+        // satisfy that, and what it produced was a picture a reader would
+        // take for the molecule's connectivity and be wrong about.
+        //
+        // R2: a drawing that misrepresents a structure is worse than no
+        // drawing, because nothing on it says it is wrong. So the layout
+        // measures its own crossings and refuses rather than shipping
+        // one. The atoms and bonds are still returned, so a caller that
+        // wants to show the tangle for diagnosis can.
+        let crossings = countCrossings(placed, lines)
+        guard crossings == 0 else {
+            return Layout(
+                atoms: placed, bonds: lines,
+                refusal: "GAWP cannot lay this molecule out cleanly: "
+                       + "\(crossings) of its bonds cross. That is usually a "
+                       + "macrocycle larger than \(MolecularRings.largestRing) "
+                       + "atoms, or a metal bonded to several ring nitrogens "
+                       + "at once, as in a porphyrin.")
+        }
         return Layout(atoms: placed, bonds: lines, refusal: nil)
+    }
+
+    /// Bonds that properly cross — sharing an atom does not count, since
+    /// every pair of bonded atoms meets at one by construction.
+    static func countCrossings(_ placed: [Placed], _ lines: [Line]) -> Int {
+        var at: [Int: Placed] = [:]
+        for p in placed { at[p.atom] = p }
+        let usable = lines.filter { at[$0.a] != nil && at[$0.b] != nil }
+        func side(_ a: (Double, Double), _ b: (Double, Double),
+                  _ c: (Double, Double)) -> Int {
+            let v = (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+            return abs(v) < 1e-9 ? 0 : (v > 0 ? 1 : -1)
+        }
+        var count = 0
+        for i in usable.indices {
+            for j in (i + 1)..<usable.count {
+                let one = usable[i], two = usable[j]
+                guard Set([one.a, one.b, two.a, two.b]).count == 4 else {
+                    continue
+                }
+                let p1 = at[one.a]!, p2 = at[one.b]!
+                let p3 = at[two.a]!, p4 = at[two.b]!
+                let a = side((p1.x, p1.y), (p2.x, p2.y), (p3.x, p3.y))
+                let b = side((p1.x, p1.y), (p2.x, p2.y), (p4.x, p4.y))
+                let c = side((p3.x, p3.y), (p4.x, p4.y), (p1.x, p1.y))
+                let d = side((p3.x, p3.y), (p4.x, p4.y), (p2.x, p2.y))
+                if a != 0, b != 0, c != 0, d != 0, a != b, c != d {
+                    count += 1
+                }
+            }
+        }
+        return count
     }
 
     /// **SKELETAL: a carbon is a corner, everything else is written.**

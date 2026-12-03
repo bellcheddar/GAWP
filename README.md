@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 26 verbs, **2,533 tests green**, and acceptance checks
+**How it is tested.** 26 verbs, **2,534 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **73 on the language** and the data, **82 on the figures**. Sixteen of
@@ -192,21 +192,115 @@ meter shows.
 
 ---
 
-## 🗂 The margin panels
+## 🔭 The multifunction panel
 
-The right-hand column is four panels, each a quarter of its height, each
-scrolling inside its own quarter. **Everything in them is clickable, and a
-click writes a sentence** — the same one the sequence ruler writes, so a
-residue opened from a panel is the same open residue as one opened from the
-ruler. Clicking it again closes it; undo reaches it; ⌘S saves it.
+The top of the right-hand column is one panel with six functions behind a row
+of tabs. It replaced the script list, which did not go anywhere: it is the
+chat tab's content now.
+
+**Everything in all six is clickable, and a click takes the sequence ruler's
+own path** — sticks, selection, and `look at`, written as sentences into the
+script. So a residue opened from a contact row *is* the same open residue as
+one opened from the ruler: clicking it there closes it, undo reaches it, ⌘S
+saves it.
+
+### 💬 Chat — ask about the structure, in its own words
+
+Ask `how many chains are there`, `who deposited this`, `what is the molecular
+weight`, `is the DFG in or out`. **Every answer names the source it came
+from**, and a question nothing can answer says so rather than guessing. The
+same box still takes statements, so it drives the figure as the command bar
+does — a line beginning with one of the 26 verbs is a statement, anything
+else is a question, and a trailing `?` settles the ambiguity.
+
+*How it works.* An index of citable facts is built from the coordinates, the
+deposited header, UniProt, Pfam and KLIFS; each fact carries its source as a
+field, so "answer only what you can cite" is enforced by the type rather than
+remembered. Questions phrased in words the index has no term for are routed
+by **Apple's on-device Foundation Models**, which is shown the index's *keys*
+and never its values: it chooses which stored fact answers, and never writes
+an answer. Naming what each key means took paraphrase routing from one in
+four to four in four.
+
+### 📐 Ramachandran — φ/ψ for every residue, clickable
+
+Clicking a point selects that residue and takes the view to it. Outliers are
+marked by shape and luminance as well as hue, because about 8% of men have
+red–green colour vision deficiency and an outlier nobody can see is the one
+finding the plot exists for.
+
+*How it works.* Dihedrals computed from the coordinates; the regions are the
+**published broad φ/ψ boundaries, not MolProbity's smoothed contours**, and
+the caption says so — a reader who took these for MolProbity would report an
+outlier count nobody else could reproduce. An NMR ensemble puts a point per
+residue *per model*, and the caption counts points rather than calling them
+residues.
+
+### 🔲 Matrix — predicted aligned error, or fit to density
+
+For a predicted model, AlphaFold's **PAE matrix**: for every ordered pair of
+residues, how far one would sit from its true position if the structure were
+aligned on the other. Dark is confident. For a deposited structure, **RSRZ
+per residue** with the wwPDB's own outlier threshold drawn and the worst
+residues listed and clickable.
+
+*How it works.* The PAE comes from **AlphaFold DB**'s
+`*_predicted_aligned_error_v6.json`; the RSRZ from the **wwPDB validation
+report**, because PDBe's API gives RSRZ as an outlier *flag* and not a value.
+Which is fetched is decided by the structure's own method. A cryo-EM or NMR
+entry has neither, since an RSRZ measures fit to a density from diffraction,
+and the tab says exactly that instead of drawing an empty plot.
+
+### 📄 PDB header — what the depositors said
+
+Title, entry, method, resolution, R-factors, dates, classification, keywords,
+depositors and the primary citation, laid out and selectable.
+
+*How it works.* Read from the mmCIF header categories as the file states
+them. R-work is reported even where there is no R-free — a pre-1995 entry has
+none, and that absence dates the refinement and says the model was never
+tested against held-out reflections, which is worth knowing rather than
+hiding.
+
+### ⚛️ Ligands — the bound molecule, drawn
+
+The main ligand or cofactor, drawn flat from its connection table, with
+molecular weight, cLogP and TPSA under it. Crystallisation additives are
+ranked last rather than hidden, and copies of one component are one entry
+with a count rather than sixty-three steps through the same sugar.
+
+*How it works.* The connection table is the **Chemical Component
+Dictionary**. The depiction is GAWP's own layout — rings placed as regular
+polygons, everything hung off them — because a fetched picture is black on
+white and has no atoms to click. TPSA is **Ertl 2000**, counting nitrogen and
+oxygen, with the sulfur-and-phosphorus variant in brackets; cLogP is
+**Wildman–Crippen 1999**, validated against 37 reference compounds. Each
+figure names its method, and a molecule the layout cannot draw cleanly is
+refused with the reason rather than drawn tangled.
+
+### 🔗 Contacts — every interaction with the ligand
+
+Type, both atoms, the distance, and whether a real hydrogen was available or
+the heavy-atom fallback was used. Clicking a row opens both residues.
+
+*How it works.* Computed from the atoms in front of you, never posted to a
+web service. Hydrogen bonds use the existing angle test; hydrophobic contacts
+and salt bridges follow **PLIP's collapsing rules**, so a residue pair is one
+contact rather than one per atom pair. The ligand is always the first column,
+decided from the structure rather than from which side the geometry happened
+to return.
+
+---
+
+## 🗂 The other margin panels
+
+Below the multifunction panel are three more, each a quarter of the column's
+height, each scrolling inside its own quarter.
 
 **A click also frames what it opens.** Clicking a residue — on the molecule,
 on the sequence ruler, or on an annotation chip — writes `look at` beside the
 selection, so the view zooms and centres on it. That is a sentence in the
 script like any other, which is why it survives a save and a reload.
-
-**The script**, at the top, which is the figure's definition rather than a log
-of it.
 
 **Annotations**, grouped by source with a live count on every row, so you can
 see what each one found without expanding it:
