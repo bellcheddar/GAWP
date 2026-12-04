@@ -17470,3 +17470,44 @@ Where a source check IS the only handle — the app's wiring cannot be
 exercised without a window — pin the smallest thing that would really
 change: a call's name rather than its arguments, an identifier rather
 than a sentence, an order rather than a distance.
+
+## 2026-12-04 — the porphyrin macrocycle generalises; the periphery does not
+
+I wrote the macrocycle template against haem, which is how a layout comes
+to work for exactly one molecule, so I tried three it had never seen:
+chlorophyll a (CLA, a CHLORIN — one pyrrole reduced, a fifth isocyclic
+ring fused on, magnesium not iron), haem C (HEC) and sirohaem (SRM).
+
+**The macrocycle is right on all three.** Metal offset from the centroid
+of its four nitrogens: 0.000 on every one. Nitrogen angles about the
+metal: 90, 90, 90, 90 on every one. Ring perception is right too —
+chlorophyll's six rings include its isocyclic ring.
+
+**And I reported that as "the template generalises", which it does not.**
+
+Committing CLA and SRM as fixtures enrolled them in the invariant sweep
+every other ligand goes through, and two of those invariants fail:
+
+| molecule | bond lengths | ratio |
+|---|---|---|
+| CLA | 0.0523 … 0.1425 | **2.72** |
+| SRM | 0.0771 … 0.1115 | 1.45 |
+
+and `no two atoms are closer than the relaxation allows` fails four
+times. The macrocycle is a clean square of pyrroles and the PERIPHERY —
+chlorophyll's isocyclic ring E, fused to a pyrrole rather than to the
+macrocycle, and its twenty-carbon phytyl tail — is distorted.
+
+**I checked two properties and called it general.** The metal and the
+nitrogens were the two things the template is most obviously about, and
+they were the two things I measured. It is the same error as "zero
+crossings is not enough", one week and one feature later.
+
+The fixtures are backed out rather than committed with the invariants
+loosened to accommodate them: weakening `every bond is the same length`
+to let two molecules through would spend a real check to hide a real
+defect. The porphyrin work is verified for haem, and for the MACROCYCLE
+of a chlorin; the periphery of a fused-ring macrocycle is open.
+
+Not fixed on 2026-12-04 because Marc had asked for a build to be cut, and
+a layout rewrite is not something to start with a release in flight.
