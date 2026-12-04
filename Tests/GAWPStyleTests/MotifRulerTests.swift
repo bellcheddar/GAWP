@@ -2,6 +2,7 @@ import Testing
 import Foundation
 @testable import GAWPStyle
 import GAWPData
+import GAWPGrammar
 
 /// **THE MOTIFS BUTTON, AND THE KEY THAT LISTS EVERY MOTIF.**
 ///
@@ -149,5 +150,60 @@ struct MissingColourInputTests {
                 "the list offered to a typo omits a real colouring")
         #expect(unicorn.contains("chemistry"),
                 "the list offered to a typo omits a real colouring")
+    }
+}
+
+/// **THE HEADER MUST NOT CLAIM A COLOURING THE FIGURE DOES NOT HAVE.**
+///
+/// Pressing Motifs on a ubiquitin wrote `colour the protein by motif`
+/// into the script — correctly, because §1 keeps the ask and the figure
+/// follows if the lookup answers later — and the `in force` box then
+/// stated it flatly beside a figure in one colour.
+@Suite("in force says only what was drawn")
+struct InForceHonestyTests {
+
+    static func ubiquitin() throws -> Structure {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/1ubq.cif")
+        return try StructureFile.read(contentsOf: url)
+    }
+
+    @Test("a scheme with no data is marked, not asserted")
+    func undrawableIsMarked() throws {
+        let s = try Self.ubiquitin()
+        var scene = SceneState()
+        scene.apply(try Canon.parse("colour the protein by motif"))
+        let rows = MarginState.rows(of: scene, in: s)
+        let colour = try #require(rows.first { $0.label == "colour" },
+                                  "no colour row at all")
+        #expect(colour.detail.contains("not drawn"),
+                "the header asserts a colouring the figure has not got: \(colour.detail)")
+    }
+
+    /// And one that DID draw is stated plainly — the mark must not become
+    /// decoration on every row.
+    @Test("a scheme with data is stated plainly")
+    func drawableIsPlain() throws {
+        let s = try Self.ubiquitin()
+        var scene = SceneState()
+        scene.apply(try Canon.parse("colour the protein by B-factor"))
+        let rows = MarginState.rows(of: scene, in: s)
+        let colour = try #require(rows.first { $0.label == "colour" })
+        #expect(!colour.detail.contains("not drawn"),
+                "B-factor is drawable and was marked anyway: \(colour.detail)")
+    }
+
+    /// With no structure open there is nothing to check against, and a
+    /// header that guessed would be worse than one that does not.
+    @Test("with no structure the header makes no claim either way")
+    func noStructure() throws {
+        var scene = SceneState()
+        scene.apply(try Canon.parse("colour the protein by motif"))
+        let rows = MarginState.rows(of: scene)
+        let colour = rows.first { $0.label == "colour" }
+        #expect(colour?.detail.contains("not drawn") == false,
+                "the header guessed with nothing to check against")
     }
 }

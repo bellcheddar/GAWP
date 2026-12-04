@@ -1,4 +1,5 @@
 // MarginState.swift — INTERFACE.md item 10, option E.
+import GAWPData
 //
 // **THE MARGIN SHOWS HISTORY; THIS IS THE STATE.**
 //
@@ -39,7 +40,21 @@ public enum MarginState {
     /// Empty when the scene says nothing is — an empty header is absent
     /// rather than a box containing the word "none", which is furniture
     /// claiming to be information.
-    public static func rows(of s: SceneState) -> [Row] {
+    /// **`in` IS THE STRUCTURE THE SCHEMES ARE CLAIMED OVER**, so a
+    /// scheme that cannot be drawn on it is not reported as in force.
+    ///
+    /// The scene journals `colour the protein by motif` whether or not
+    /// anything can colour by motif, which is right -- §1 keeps the ask,
+    /// and if the KLIFS lookup answers a moment later the figure follows
+    /// it. What was wrong is that the header then stated it flatly: a
+    /// ubiquitin with the Motifs button pressed read `colour · the
+    /// protein by motif` beside a figure in one colour. The reader is
+    /// told the figure is coloured by something it is not.
+    ///
+    /// Optional because a header with no structure open has nothing to
+    /// check against and nothing to claim either.
+    public static func rows(of s: SceneState,
+                            in structure: Structure? = nil) -> [Row] {
         var out: [Row] = []
 
         // Shown: each subject with the style in force on it. Sorted, so
@@ -65,7 +80,17 @@ public enum MarginState {
             // it reads "chain B B-factor", which is not a sentence and not
             // what the user typed.
             let ramp = v.hasPrefix("by ") ? v : "by \(v)"
-            colour.append("\(k) \(ramp)")
+            // **SAID ONLY IF IT DREW.** `ColourScheme.indices` is what
+            // the renderer itself asks, so the header cannot reach a
+            // different answer from the figure beside it.
+            let bare = v.hasPrefix("by ")
+                ? String(v.dropFirst(3)) : v
+            if let structure,
+               ColourScheme.indices(for: bare, in: structure) == nil {
+                colour.append("\(k) \(ramp) · not drawn")
+            } else {
+                colour.append("\(k) \(ramp)")
+            }
         }
         if !colour.isEmpty {
             out.append(Row(label: "colour", detail: colour.joined(separator: " · ")))

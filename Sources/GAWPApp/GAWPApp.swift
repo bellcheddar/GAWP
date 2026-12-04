@@ -5288,7 +5288,7 @@ struct ShellView: View {
             // because a stored summary is a second copy of the truth and
             // disagrees the first time something changes without going
             // through it.
-            state: MarginState.rows(of: shownScene),
+            state: MarginState.rows(of: shownScene, in: structure),
             filter: marginFilter,
             subjects: MarginState.subjects(in: shownScene.script),
             onFilter: { marginFilter = $0 },
