@@ -76,24 +76,26 @@ figures cannot be either.
 
 <sup>What GAWP opens to. Three ways in — a deposited structure by accession, a
 predicted model by UniProt accession, or a file on this Mac — and four
-sentences you can click to see what one does. Thirteen structures ship inside
+sentences you can click to see what one does. Fourteen structures ship inside
 the app, so it works with the network off.</sup>
-
-<img src="docs/images/gawp-1atp.png" alt="GAWP showing 1ATP — the catalytic subunit of cAMP-dependent protein kinase with ATP, two manganese ions and the inhibitor peptide. The protein is a cartoon coloured by chain, the small molecules are element-coloured sticks and the waters are hidden. The multifunction panel is on the chat tab, showing the six sentences that made the figure; the annotations and interactions panels sit below it, and the sequence ruler runs along the bottom." width="100%">
 </p>
 
 <p align="center">
-<img src="docs/images/gawp-haemoglobin.png" alt="GAWP showing haemoglobin as a cartoon coloured by chain, with the haem groups as spheres coloured by element and the waters hidden. The script margin on the right lists the seven sentences that made the figure; the sequence panel along the bottom shows the ruler, sites, sequence, secondary structure and B-factor tracks." width="100%">
+<img src="docs/images/gawp-1atp.png" alt="GAWP showing protein kinase A (1ATP) as a cartoon, N-lobe at the top, coloured by its KLIFS motifs with the legend bottom left. The ATP is drawn as sticks and the residues within 4 angstroms of it carry a continuous selection outline. The right margin shows the multifunction panel on its chat tab, the annotations GAWP found, and the interaction counts; the sequence panel along the bottom shows the ruler, sites, sequence, secondary structure and B-factor tracks." width="100%">
 
-<sup>Haemoglobin (1HHO), waters hidden, after seven sentences. Top right is the
-on-device model, idle and ready; under it, what is in force. The margin below
-them is the script — it *is* the figure's definition, not a log of it —
-and the box above it lists what is in force. Read the margin top to bottom and
-you have the figure: it is the same text you would send someone else to get the
-same picture. The panel along the bottom is the sequence, with the ruler,
-the sites GAWP found by itself, the secondary structure and the B-factors;
-the glass is doing its job, which is to let the structure show through the
-things written over it.</sup>
+<sup>Protein kinase A (1ATP), waters hidden, after four sentences. **It came
+up like this.** GAWP asked KLIFS what this entry is, and a kinase loads with
+its N-lobe at the top and its pocket motifs coloured — the legend bottom left
+names them. The pink outline is the selection: every residue within 4 Å of the
+ATP, drawn as a continuous line round the atoms *and* their bonds.
+
+Top right is the on-device model, idle and ready; under it, what is in force.
+The margin below them is the script — it *is* the figure's definition, not a
+log of it. Read it top to bottom and you have the figure: it is the same text
+you would send someone else to get the same picture. The panel along the
+bottom is the sequence, with the ruler, the sites GAWP found by itself, the
+secondary structure and the B-factors; the glass is doing its job, which is to
+let the structure show through the things written over it.</sup>
 
 ---
 
@@ -184,6 +186,7 @@ meter shows.
 | | |
 |---|---|
 | **Open a structure** | From the PDB, from AlphaFold DB, or a local file. Drop it on the window, press ⌘O, or type `load 1ubq` |
+| **Opens it the right way up** | A kinase loads with its N-lobe at the top and its KLIFS motifs coloured; a GPCR with its transmembrane helices vertical and the extracellular side up, coloured by GPCRdb segment. Both from the database's own assignment, so a structure neither knows about keeps the deposited frame rather than being turned on a guess |
 | **Say what you want to see** | `show the ligand as sticks`, `colour the protein by B-factor`, `hide water`, `show only the binding site` |
 | **Select by meaning** | `the hydrophobic residues`, `residues in contact with the ATP`, `the cofactor`, `the disulfides`, `waters within 4 Å of chain B` |
 | **Ask questions** | `how many waters are near the ligand`, `measure the distance between the ATP and Lys72` |
@@ -193,6 +196,7 @@ meter shows.
 | **Export a figure** | At a journal's preset: 300 dpi, vector where it can be, with the script inside the file |
 | **Save the session** | ⌘S writes the script. Opening it brings the session back |
 | **Undo** | ⌘Z removes the last line and replays the rest, which is exactly what undo means here |
+| **Tells you what it understands** | The blue `help` link opens one page: all 26 verbs with a worked example of each, the chat tab explained, and the six margin panels. The list is generated from the grammar — it enumerates the verbs and finds each example by parsing, so it cannot drift from what the parser accepts |
 
 ---
 
@@ -211,7 +215,7 @@ saves it.
 ### 💬 Chat — ask about the structure, in its own words
 
 <p align="center">
-<img src="docs/images/panels/chat.png" alt="The chat tab on 1ATP: the six sentences that built the figure, and the box that takes a question or a statement." width="300">
+<img src="docs/images/panels/chat.png" alt="The chat tab on 1ATP: the sentences that built the figure, then the question is the DFG in or out, its answer DFG-in, and the source it came from, KLIFS structure 5902." width="300">
 </p>
 
 Ask `how many chains are there`, `who deposited this`, `what is the molecular
