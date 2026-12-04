@@ -113,6 +113,7 @@ public enum ColourScheme {
         // a sequential quantity, *"but reviewers sometimes want it"*.
         case "rainbow": return byRainbow(structure)
         case "hydrophobicity": return byHydrophobicity(structure)
+        case "chemistry":   return byChemistry(structure)
         case "secondary structure": return bySecondaryStructure(structure)
         default:            return nil
         }
@@ -122,7 +123,8 @@ public enum ColourScheme {
     /// drawn wrong.
     public static let supported = ["chain", "element", "b-factor", "occupancy", "rmsf",
                                    "charge", "plddt", "hydrophobicity",
-                                   "secondary structure", "rainbow"]
+                                   "secondary structure", "rainbow",
+                                   "chemistry"]
 
     /// Kyte–Doolittle, the scale every reader of a hydrophobicity figure
     /// already knows.
@@ -130,6 +132,26 @@ public enum ColourScheme {
     /// Banded rather than continuous: the eye cannot rank twenty hues, and
     /// the question a hydrophobicity figure answers is "which face is
     /// greasy", not "is this −3.2 or −3.5".
+    /// **THE SEQUENCE RULER'S OWN PALETTE, on the molecule.**
+    ///
+    /// Marc, 2026-12-03: *"clicking the 'chemistry' and 'Figure color'
+    /// buttons on the ruler should update the structure color to match"*.
+    /// "Match" is the whole requirement, so this reads the same table the
+    /// ruler reads — `ResidueColouring.chemistry(of:)` — rather than a
+    /// second scheme that happens to look similar. A ruler and a figure
+    /// disagreeing about what colour a tryptophan is would be worse than
+    /// either being wrong alone.
+    static func byChemistry(_ s: Structure) -> [UInt8] {
+        var out = [UInt8](repeating: 0, count: s.atomCount)
+        for i in 0..<s.atomCount {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, r < s.residues.count else { continue }
+            let kind = ResidueColouring.chemistry(of: s.residues[r].compID)
+            out[i] = nearestPaletteIndex(ResidueColouring.colour(kind))
+        }
+        return out
+    }
+
     static func byHydrophobicity(_ s: Structure) -> [UInt8] {
         var out = [UInt8](repeating: 0, count: s.atomCount)
         for i in 0..<s.atomCount {
@@ -148,6 +170,21 @@ public enum ColourScheme {
         return out
     }
 
+    /// **ONE SECONDARY-STRUCTURE PALETTE, FOR THE FIGURE AND THE RULER.**
+    ///
+    /// The figure drew helices red and loops teal; the sequence row drew
+    /// them magenta and grey. Only the strands agreed. With Marc's third
+    /// ruler button putting both into this scheme at once, the two sat
+    /// side by side under the same heading disagreeing about what a helix
+    /// looks like — which is worse than either being wrong alone, because
+    /// a reader assumes the difference means something.
+    ///
+    /// The names are hues from the palette, so the ruler can ask for the
+    /// same three without importing the renderer.
+    public static let helixHue = "red"
+    public static let strandHue = "yellow"
+    public static let loopHue = "teal"
+
     /// DSSP's assignment, reduced to the three classes a cartoon shows.
     static func bySecondaryStructure(_ s: Structure) -> [UInt8] {
         let ss = DSSP.assign(s)
@@ -158,9 +195,9 @@ public enum ColourScheme {
             let kind = ss.kind(r)
             let hue: String
             switch kind {
-            case .alphaHelix, .helix310, .piHelix: hue = "red"
-            case .betaStrand, .isolatedBridge:     hue = "yellow"
-            default:                               hue = "teal"
+            case .alphaHelix, .helix310, .piHelix: hue = Self.helixHue
+            case .betaStrand, .isolatedBridge:     hue = Self.strandHue
+            default:                               hue = Self.loopHue
             }
             if let c = Palette.colour(hue: hue) {
                 out[i] = nearestPaletteIndex(c)

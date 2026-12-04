@@ -2404,6 +2404,29 @@ struct ShellView: View {
             requests.statementRequested = nil
             submit(line)
         }
+        // **THE RULER'S COLOUR BUTTONS PUT THE FIGURE IN THE SAME
+        // SCHEME.**
+        //
+        // Marc, 2026-12-03: *"clicking the 'chemistry' and 'Figure color'
+        // buttons on the ruler should update the structure colour to
+        // match"*. They changed the ruler alone, so two rows of colour
+        // under the figure described a scheme the figure was not using.
+        //
+        // An observer rather than the picker's setter, because
+        // `--seqcolour` assigns the state directly: a submit in the
+        // setter would work for a click and not for the flag, and the
+        // harness would then photograph a ruler and a figure in
+        // different schemes and call it correct.
+        //
+        // Through `submit`, so it is a script line — §1 makes the script
+        // the state, and a colour that vanished on reload would be
+        // chrome pretending to be a figure. `.figure` writes nothing: it
+        // means "mirror what the script already says".
+        .onChange(of: requests.sequenceColouring) { _, mode in
+            guard structure != nil,
+                  let line = mode.structureStatement else { return }
+            submit(line)
+        }
         .onChange(of: requests.workspaceRequested) { _, w in
             guard let w else { return }
             requests.workspaceRequested = nil
@@ -4930,6 +4953,18 @@ struct ShellView: View {
                 Spacer(minLength: 0)
                 Picker("", selection: Binding(
                     get: { requests.sequenceColouring },
+                    // **THE FIGURE FOLLOWS FROM AN `onChange`, NOT FROM
+                    // HERE.**
+                    //
+                    // Submitting in the picker's setter works for a
+                    // click and not for `--seqcolour`, which assigns the
+                    // state directly — so the harness would photograph a
+                    // ruler in one scheme and a figure in another and
+                    // report it as correct. That is the shape of
+                    // `--storeshot --script`, which took a path nobody
+                    // could reach and measured nothing for a week.
+                    //
+                    // One observer, below, catches both.
                     set: { requests.sequenceColouring = $0 })) {
                     ForEach(SequenceColouring.allCases, id: \.self) { c in
                         Text(c.label).tag(c)
@@ -4937,10 +4972,11 @@ struct ShellView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: CGFloat(IconMetrics.gridUnit * 28))
-                .help("What the sequence row's colours mean: residue "
-                      + "chemistry, or the colours the figure itself is "
-                      + "using. Neither changes the figure.")
+                .frame(width: CGFloat(IconMetrics.gridUnit * 36))
+                .help("What the sequence row's colours mean, and what the "
+                      + "figure is put into: residue chemistry, secondary "
+                      + "structure, or the colours the figure is already "
+                      + "using.")
             }
         }
     }
@@ -12242,6 +12278,18 @@ struct CanvasWorkspace: View {
                     .padding(.trailing, trailingInset)
             }
             .overlay(alignment: .bottomTrailing) {
+                // **NO BAR WITHOUT A STRUCTURE TO MEASURE.**
+                //
+                // Marc, 2026-12-03: *"remove the scale bar from the
+                // splash screen; it should only show on the main canvas
+                // when a structure is loaded"*. The bar is an overlay on
+                // the canvas and the canvas is there before anything is
+                // loaded, so the opening window carried `10 Å` beside
+                // three doors and no molecule — a dimension of nothing.
+                //
+                // The same condition the splash itself uses, so the two
+                // cannot disagree about whether a structure is open.
+                if structure != nil || GAWPApp.snapshotFigure != nil {
                 GeometryReader { geo in
                     // **INSIDE A `TimelineView`, OR IT NEVER UPDATES.**
                     //
@@ -12296,6 +12344,7 @@ struct CanvasWorkspace: View {
                 // corner.
                 .padding(.trailing,
                          GAWPApp.isRenderingSnapshot ? 0 : trailingInset)
+                }
             }
             // **THERE IS NO "TURNING AT 70% RESOLUTION" NOTICE, because a
             // drag no longer drops resolution.** Marc, 2026-12-02: *"remove
@@ -13527,6 +13576,28 @@ struct RibbonView: View {
 
 /// One track, drawn column by column.
 struct TrackRow: View {
+    /// **ONE PLACE FOR THE THREE SECONDARY-STRUCTURE COLOURS.**
+    ///
+    /// The track drew them and the sequence row now can too, so they were
+    /// about to be written twice — and a helix that is magenta on one row
+    /// and something else on the row above it is the kind of thing nobody
+    /// reports because they assume it means something.
+    func secondaryColour(_ code: Character?) -> Color {
+        // **THE FIGURE'S OWN THREE HUES.** See `ColourScheme.helixHue`:
+        // the row drew helices magenta and loops grey while the molecule
+        // drew them red and teal, and with the new button putting both
+        // into this scheme at once they sat side by side disagreeing
+        // about what a helix looks like.
+        let hue: String
+        switch code {
+        case "H": hue = ColourScheme.helixHue
+        case "E": hue = ColourScheme.strandHue
+        default:  hue = ColourScheme.loopHue
+        }
+        return swiftUIColour(
+            Palette.colour(hue: hue, step: .base) ?? theme.text)
+    }
+
 
     /// The author-numbering ruler along the top of the sequence row.
     static func drawRuler(context: GraphicsContext, size: CGSize, w: CGFloat,
@@ -13873,19 +13944,20 @@ struct TrackRow: View {
                 let i = Int(indices[r])
                 if i >= 0, i < table.count { return swiftUIColour(table[i]) }
             }
+            // **OR BY SECONDARY STRUCTURE**, which Marc asked for as a
+            // third button. The sequence row then carries the same three
+            // classes the track below it does and the same ones the
+            // figure is put into, so all three agree.
+            if colouring == .secondary {
+                return secondaryColour(column.secondary)
+            }
             // **BY CHEMISTRY**, using the grammar's own classes so the panel
             // and `show the hydrophobic residues as sticks` cannot disagree.
             // See `ResidueColouring` for why this is not BLOSUM.
             return swiftUIColour(ResidueColouring.colour(
                 ResidueColouring.chemistry(ofOneLetter: column.oneLetter)))
         case .secondary:
-            switch column.secondary {
-            case "H": return swiftUIColour(
-                Palette.colour(hue: "magenta", step: .base) ?? theme.text)
-            case "E": return swiftUIColour(
-                Palette.colour(hue: "yellow", step: .base) ?? theme.text)
-            default: return swiftUIColour(theme.secondaryText)
-            }
+            return secondaryColour(column.secondary)
         // LAYER ④, drawn where the user asserted something and left as the
         // ground everywhere else. A lane that filled the whole width in the
         // accent would claim the entire chain had been annotated, which is

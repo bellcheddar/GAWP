@@ -47,12 +47,37 @@ import GAWPData
 /// figure is, so by the scene-versus-chrome test it writes no sentence: the
 /// exported figure and the reloaded session are identical either way.
 public enum SequenceColouring: String, Sendable, CaseIterable {
-    case chemistry, figure
+    case chemistry, secondary, figure
 
     public var label: String {
         switch self {
         case .chemistry: "Chemistry"
+        case .secondary: "Secondary Structure"
         case .figure: "Figure Colours"
+        }
+    }
+
+    /// **THE SENTENCE THAT MAKES THE FIGURE MATCH THE RULER.**
+    ///
+    /// Marc, 2026-12-03: *"clicking the 'chemistry' and 'Figure color'
+    /// buttons on the ruler should update the structure color to match;
+    /// also add a 'Secondary Structure' button which colours the sequence
+    /// ruler and the structure"*.
+    ///
+    /// The buttons changed the ruler alone, so the two rows of colour
+    /// under the figure described a scheme the figure was not using.
+    /// Each mode now carries the statement that puts the molecule in the
+    /// same scheme — a script line, because §1 makes the script the
+    /// state and a colour that vanished on reload would be chrome
+    /// pretending to be a figure.
+    ///
+    /// `figure` writes nothing by design: it means "mirror whatever the
+    /// script already says", so there is nothing to impose.
+    public var structureStatement: String? {
+        switch self {
+        case .chemistry: "colour the protein by chemistry"
+        case .secondary: "colour the protein by secondary structure"
+        case .figure: nil
         }
     }
 }

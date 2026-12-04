@@ -153,8 +153,20 @@ public enum MarginPanels {
     public static let sourceOrder =
         ["structure", "PDB", "UniProt", "Pfam", "KLIFS", "GPCRdb"]
 
-    /// Which sources open expanded. The structure's own, and nothing else.
-    public static let expandedByDefault: Set<String> = ["structure"]
+    /// **EVERY SOURCE OPENS EXPANDED.**
+    ///
+    /// Marc, 2026-12-03: *"the annotations panel item should be
+    /// non-collapsed on load; use a small icon to indicate it is
+    /// collapsible"*. It opened with the structure's own findings showing
+    /// and the four databases as one line each, on the reasoning that a
+    /// pending lookup has nothing to show yet — but a row that says `21
+    /// of 24` and shows none of them reads as a panel that has not
+    /// finished, and the gesture to open it is not discoverable from a
+    /// text triangle.
+    ///
+    /// They are all open now, and the chevron beside each heading says it
+    /// can be closed.
+    public static let expandedByDefault = Set(sourceOrder)
 
     /// The chips grouped for the panel, in `sourceOrder`, with anything
     /// unrecognised kept at the end rather than dropped.

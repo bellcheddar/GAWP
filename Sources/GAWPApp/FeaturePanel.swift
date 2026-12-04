@@ -152,6 +152,21 @@ public struct FeaturePanel: View {
             // this panel every row in it was a single line of text.
             content(tab)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // **THE SCROLLBARS LINE UP WITH THE PANELS BELOW.**
+                //
+                // Marc, 2026-12-03: *"align scroll bars in the right
+                // margin panel"*. The annotations, interactions and model
+                // panels each sit in an `entryWell`, which insets its
+                // content by `Chrome.inner`; this one has no well, so its
+                // scroll view ran to the column's edge and its scrollbar
+                // stood about twelve points right of the other three.
+                //
+                // The inset is matched rather than the well adopted: the
+                // multifunction panel is deliberately not a recessed box
+                // — it is the column's head, not one of its rows — and
+                // giving it one would change the thing he did not ask
+                // about to fix the thing he did.
+                .padding(.horizontal, Chrome.inner)
                 .clipped()
         }
     }

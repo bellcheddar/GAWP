@@ -249,10 +249,20 @@ struct SequenceColouringTests {
                 "the sequence row's default colouring has changed; Marc reversed this to chemistry on 2026-11-25 because a freshly loaded structure is one colour and a figure-coloured row then says nothing")
     }
 
-    /// Both modes must exist and be reachable.
+    /// **EVERY MODE MUST EXIST AND BE REACHABLE** — counted by name, not
+    /// by number.
+    ///
+    /// This asserted `count == 2`, which is a fact about the enum's size
+    /// rather than about the row's behaviour, so adding the third mode
+    /// Marc asked for broke a test that had nothing to say about it. A
+    /// count fights an addition; a list of required cases does not, and
+    /// still fails if one is removed.
     @Test("both modes exist and the row honours them")
     func bothModes() throws {
-        #expect(SequenceColouring.allCases.count == 2)
+        for mode in [SequenceColouring.chemistry, .secondary, .figure] {
+            #expect(SequenceColouring.allCases.contains(mode),
+                    "\(mode.rawValue) is no longer offered")
+        }
         let app = try Self.app()
         #expect(app.contains("if colouring == .figure,"),
                 "the row ignores the toggle")

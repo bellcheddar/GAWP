@@ -572,8 +572,17 @@ struct MarginView: View {
                             }
                         } label: {
                             HStack(spacing: 6) {
-                                Text(open ? "▾" : "▸")
-                                    .font(.system(size: 8))
+                                // **AN ICON, NOT A TYPED TRIANGLE.** Marc
+                                // asked for "a small icon to indicate it
+                                // is collapsible": a chevron is the
+                                // system's own word for that, and it
+                                // turns with the fold rather than being
+                                // two different characters.
+                                Image(systemName: "chevron.right")
+                                    .font(.system(
+                                        size: CGFloat(TypeScale.size(.caption)) - 2,
+                                        weight: .semibold))
+                                    .rotationEffect(.degrees(open ? 90 : 0))
                                 Text(group.source)
                                     .font(.system(
                                         size: CGFloat(TypeScale.size(.caption)),

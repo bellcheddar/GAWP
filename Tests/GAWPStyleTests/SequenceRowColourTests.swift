@@ -64,10 +64,23 @@ struct SequenceRowColourTests {
     /// with one position.
     @Test("both colouring modes exist and are reachable")
     func bothModes() throws {
-        #expect(SequenceColouring.allCases.count == 2,
+        // Named, not counted: a `count == 2` here broke when Marc asked
+        // for a third button, which is a test fighting an addition
+        // rather than protecting anything.
+        #expect(SequenceColouring.allCases.contains(.chemistry),
                 "got \(SequenceColouring.allCases.map(\.rawValue))")
-        #expect(SequenceColouring.allCases.contains(.chemistry))
+        #expect(SequenceColouring.allCases.contains(.secondary),
+                "the secondary-structure mode is not offered")
         #expect(SequenceColouring.allCases.contains(.figure))
+        // **AND EACH ONE SAYS WHAT IT DOES TO THE FIGURE.** The buttons
+        // changed the ruler alone until 2026-12-03; `figure` is the one
+        // that writes nothing, because it mirrors what the script says.
+        #expect(SequenceColouring.chemistry.structureStatement
+                == "colour the protein by chemistry")
+        #expect(SequenceColouring.secondary.structureStatement
+                == "colour the protein by secondary structure")
+        #expect(SequenceColouring.figure.structureStatement == nil,
+                "mirroring the figure imposed a colour on it")
         let src = try Self.app()
         // A control, not only a command-line flag: `--seqcolour` is how the
         // instrument drives it and is no use to somebody using the app.
