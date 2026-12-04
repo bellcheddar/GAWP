@@ -1,51 +1,52 @@
-GAWP 1.60 (60) — recent changes
+GAWP 1.61 (61) — recent changes
 
-Build 60. Structures that open the way you would draw them, and haem.
+Build 61. Figures that tell the truth about themselves.
 
 WHAT TO TRY FIRST
 
-Open 1ATP, or any kinase. It should come up with the N-lobe at the top and
-the KLIFS pocket motifs coloured, with a legend at the bottom left naming
-each one. Open 6CM4, or another GPCR: the transmembrane helices should be
-vertical with the extracellular side up, coloured by GPCRdb segment.
+Zoom into a binding site, or say `look at the ligand`, then export with
+⌘E. The figure should be the one you were looking at. Before this build
+the traced export quietly re-framed on the whole structure while the
+scale bar kept describing your zoom, so an exported figure could carry a
+5 Å bar across a 20 Å view. Check the bar against the scale you expect.
 
-Nothing else should be turned at all. Open 1UBQ or 1CRN and the view should
-be the one you are used to. If a structure that is neither a kinase nor a
-GPCR comes up rotated, that is a bug worth reporting.
+THE KEY
 
-THE SELECTION OUTLINE
+Open a kinase and look at the colour key at the bottom left. Every motif
+should be listed, in as many columns as it takes. It used to show eight
+and say that eleven more were only visible in an export.
 
-Select a few residues and look at the outline closely. It should be one
-continuous line round the atoms and the bonds between them. Before this
-build it was drawn only where atoms were, so it broke at every stick and
-looked like marks at the corners. Rotate the structure and check it stays
-continuous in every orientation.
+Now export that figure. The key should be in the file too, complete. On a
+structure with many chains it was not merely shortened in the export, it
+was dropped: a spike protein coloured by chain exported with eighteen
+colours on it and nothing to read them by. Try 6VXX coloured by chain in
+both PNG and PDF; the two should agree.
 
-Selected residues now also carry element colours, as ligands always have:
-oxygen red, nitrogen blue, sulphur yellow.
+THE MOTIFS BUTTON
 
-HAEM
+A fourth button on the sequence ruler, to the left of Chemistry. It
+colours the row and the structure by KLIFS motif for a kinase, or GPCRdb
+segment for a GPCR. Press it within a second of opening a kinase, before
+the lookup has answered, and it should still come good when the answer
+lands.
 
-Open 1MBO or 1HHO and look at the ligands tab. The haem should be drawn as
-a porphyrin, four rings round the iron. It refused to draw at all before,
-because the iron is listed as bonded to all four ring nitrogens and that
-made the ring finder report rings that are not there.
+Press it on something that is neither. The figure should stay as it was
+and the header should say `by motif · not drawn` rather than claiming a
+colouring the figure has not got.
 
-THE HELP PAGE
+ASKING ABOUT MOTIFS
 
-Click the blue help link, on the opening screen or at the top left of the
-canvas. It should list all 26 verbs with a worked example of each. Click an
-example and it should run on what is loaded.
+In the chat tab, ask what motifs this kinase has. It should name them and
+cite KLIFS. It used to answer with the kinase's name.
 
-THE RULER'S COLOUR BUTTONS
+WHEN SOMETHING CANNOT BE DRAWN
 
-Chemistry, Secondary Structure and Figure Colours. Each should recolour the
-structure as well as the sequence row, and the two should agree about what
-colour a residue is.
+Ask for a colouring a structure has no data for: motifs on a ubiquitin,
+or chemistry on a DNA duplex. It should say what is missing rather than that
+the colouring does not exist, and a genuine typo should still get the
+list of what GAWP does know.
 
-SMALLER THINGS WORTH A LOOK
+PORPHYRINS, BEYOND HAEM
 
-The picture should settle sooner after you stop dragging. A selected water
-should not change size. The annotations panel should open expanded, with a
-chevron showing it folds. The opening screen should not show a scale bar.
-The scrollbars down the right margin should line up.
+Open a chlorophyll or a sirohaem and look at the ligands tab. Both should
+draw as macrocycles with the metal in the middle, as haem did in 1.60.
