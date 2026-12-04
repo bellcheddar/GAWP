@@ -717,6 +717,35 @@ public struct StructureFacts: Sendable, Equatable {
                 key: "kinase", value: klifs.kinase,
                 source: .klifs(klifs.structureID),
                 terms: ["kinase", "which kinase", "what kinase"]))
+            // **AND THE MOTIFS THEMSELVES, which the figure is coloured
+            // by and the chat could not name.**
+            //
+            // Asked *"what motifs does this kinase have"* on 1ATP, the
+            // router matched `kinase` and answered `PKACa` — a different
+            // question answered correctly, which is the failure this
+            // design accepts. It is only acceptable while the right
+            // answer does not exist; by 2026-12-04 GAWP held nineteen
+            // KLIFS motifs for that entry, coloured the figure by them
+            // and printed a key listing all of them, and still could not
+            // say what they were.
+            //
+            // Read from `structure.motifs` rather than re-derived, so the
+            // sentence names exactly the motifs the figure is painted in.
+            if let motifs = structure.motifs, !motifs.isEmpty {
+                var order: [String] = []
+                for r in 0..<structure.residues.count {
+                    guard let m = motifs[r] else { continue }
+                    if !order.contains(m) { order.append(m) }
+                }
+                facts.append(Fact(
+                    key: "motifs",
+                    value: "\(order.count): " + order.joined(separator: ", "),
+                    source: .klifs(klifs.structureID),
+                    terms: ["motif", "motifs", "klifs", "pocket",
+                            "which motifs", "what motifs", "regions",
+                            "subpockets", "glycine-rich loop", "hinge",
+                            "gatekeeper"]))
+            }
             if let dfg = klifs.dfg, !dfg.isEmpty {
                 facts.append(Fact(
                     key: "dfg", value: "DFG-\(dfg)",
