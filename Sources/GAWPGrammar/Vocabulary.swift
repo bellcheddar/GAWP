@@ -12,6 +12,17 @@ public enum ColourProperty {
         "chain", "element", "B-factor", "occupancy", "charge", "rainbow",
         "hydrophobicity", "secondary structure", "pLDDT", "RMSF",
         "PAE", "conservation", "electrostatics", "local resolution",
+        // **ADDED LATE AND MISSING FROM HERE UNTIL 2026-12-04.**
+        //
+        // Both work -- `chemistry` arrived with the sequence ruler's
+        // buttons and `motif` with the KLIFS colouring -- and both were
+        // absent from this list, which is what `known` prints when it
+        // does not recognise a property. So `colour the protein by
+        // motif` on a structure KLIFS has never heard of answered "is
+        // not a colouring GAWP knows" and then listed fourteen
+        // properties that did not include the two it had just been
+        // asked for.
+        "chemistry", "motif",
     ]
 
     /// Longest first, so `secondary structure` is matched before any single

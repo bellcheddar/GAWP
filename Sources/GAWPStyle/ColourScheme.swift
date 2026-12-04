@@ -142,15 +142,30 @@ public enum ColourScheme {
     /// second scheme that happens to look similar. A ruler and a figure
     /// disagreeing about what colour a tryptophan is would be worse than
     /// either being wrong alone.
-    static func byChemistry(_ s: Structure) -> [UInt8] {
+    /// **NIL WHEN NOTHING HAS A SIDE-CHAIN CHEMISTRY.**
+    ///
+    /// `colour the nucleic acid by chemistry` painted all 486 atoms of a
+    /// B-DNA duplex the `.other` grey and reported `1 distinct over 486
+    /// atoms` — a success line for a figure in one colour. Every base is
+    /// `.other` because the classes ARE side-chain classes, so there was
+    /// nothing wrong with the arithmetic and nothing right about the
+    /// answer.
+    ///
+    /// Returning nil puts it on the same loud path as a property this
+    /// version cannot compute, where `MissingInput.reason` says what is
+    /// actually missing. R2: a figure that looks deliberate and means
+    /// nothing is worse than a refusal.
+    static func byChemistry(_ s: Structure) -> [UInt8]? {
         var out = [UInt8](repeating: 0, count: s.atomCount)
+        var classified = false
         for i in 0..<s.atomCount {
             let r = Int(s.atoms.residueIndex[i])
             guard r >= 0, r < s.residues.count else { continue }
             let kind = ResidueColouring.chemistry(of: s.residues[r].compID)
+            if kind != .other { classified = true }
             out[i] = nearestPaletteIndex(ResidueColouring.colour(kind))
         }
-        return out
+        return classified ? out : nil
     }
 
     static func byHydrophobicity(_ s: Structure) -> [UInt8] {
@@ -882,6 +897,22 @@ public enum MissingInput {
         case "local resolution":
             return "needs a local-resolution map from cryo-EM processing, "
                  + "a separate volume from the one being displayed"
+        case "motif":
+            // **"NO DATA FOR THIS STRUCTURE" IS NOT "NO SUCH FEATURE".**
+            //
+            // This fell through to the default below, so asking for
+            // motifs on a structure KLIFS and GPCRdb do not know was told
+            // that motif colouring is not something GAWP does -- a
+            // plausible wrong answer of the kind R2 exists to stop, and
+            // the worse for being told to somebody whose kinase lookup
+            // had merely failed.
+            return "needs a motif assignment, which comes from KLIFS for "
+                 + "a kinase and GPCRdb for a GPCR. Neither recognises "
+                 + "this entry, or the lookup has not answered yet"
+        case "chemistry":
+            return "needs a polymer with amino acids in it: the classes "
+                 + "are side-chain chemistry, and a nucleic acid or a "
+                 + "lone ligand has none"
         default:
             // **A TYPO IS NOT A FEATURE AWAITING DATA.**
             //

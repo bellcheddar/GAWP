@@ -99,3 +99,55 @@ struct MotifRulerTests {
                 "the key is not flowed into columns, so a long one will run off the viewport")
     }
 }
+
+/// **"NO DATA FOR THIS STRUCTURE" IS NOT "NO SUCH FEATURE".**
+///
+/// Found on 2026-12-04 by asking for the Motifs button's own colouring on
+/// a structure KLIFS has never heard of. The answer was *"is not a
+/// colouring GAWP knows"*, followed by a list of fourteen properties that
+/// did not include `motif` or `chemistry` — both of which work. A reader
+/// whose kinase lookup had merely failed would have been told the feature
+/// does not exist.
+@Suite("a colouring that has no data says which data")
+struct MissingColourInputTests {
+
+    /// The grammar's own list is what the refusal prints, and both of the
+    /// late arrivals were missing from it.
+    @Test("every supported colouring is a name the grammar knows")
+    func listsAgree() {
+        for property in ColourScheme.supported {
+            // `b-factor` is spelled `B-factor` in the grammar's list; the
+            // comparison is on the word, not its capitals.
+            let known = MissingInput.known.map { $0.lowercased() }
+            #expect(known.contains(property.lowercased()),
+                    "`\(property)` is supported and the refusal's list does not mention it")
+        }
+    }
+
+    /// Each names what is missing rather than denying the feature.
+    @Test("motif and chemistry explain themselves")
+    func explanations() {
+        let motif = MissingInput.reason(for: "motif")
+        #expect(motif.contains("KLIFS"), "the motif refusal: \(motif)")
+        #expect(motif.contains("GPCRdb"), "the motif refusal: \(motif)")
+        #expect(!motif.contains("not a colouring GAWP knows"),
+                "motif is still reported as an unknown property")
+        let chemistry = MissingInput.reason(for: "chemistry")
+        #expect(chemistry.contains("amino acids"),
+                "the chemistry refusal: \(chemistry)")
+        #expect(!chemistry.contains("not a colouring GAWP knows"),
+                "chemistry is still reported as an unknown property")
+    }
+
+    /// And a genuine typo still gets the list, which is the whole point
+    /// of keeping that branch.
+    @Test("a word GAWP has never heard of still gets the list")
+    func typosStillListed() {
+        let unicorn = MissingInput.reason(for: "unicorn")
+        #expect(unicorn.contains("not a colouring GAWP knows"))
+        #expect(unicorn.contains("motif"),
+                "the list offered to a typo omits a real colouring")
+        #expect(unicorn.contains("chemistry"),
+                "the list offered to a typo omits a real colouring")
+    }
+}
