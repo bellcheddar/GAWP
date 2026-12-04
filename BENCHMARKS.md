@@ -17434,3 +17434,39 @@ all filed it under "empty in the repo", which would send a reader looking
 for a file that was already written. `listing.sh` now reports the two
 reasons separately and writes the other fields rather than dying on the
 one it cannot.
+
+## 2026-12-04 — four tests that measured how the code is written
+
+In one day, four tests failed on changes that did not touch what they
+protect. None found a defect; each cost a gate run.
+
+| Test | What it matched | What it meant to assert |
+|---|---|---|
+| `ResidueColouringTests` | `SequenceColouring.allCases.count == 2` | that every mode the row offers is reachable |
+| `ResidueColouringTests` | the next **1200 characters** after a branch | that the figure branch falls back to chemistry |
+| `MotifRulerTests` (mine) | the sentence `more — export to see them all` | that the key no longer truncates |
+| `MarginStateTests` | `MarginState.rows(of: shownScene)`, closing paren and all | that the header is derived and not stored |
+
+**THE SHAPE IS THE SAME EVERY TIME: a test that pins the SOURCE when it
+means to pin the BEHAVIOUR.** A count where a list of required cases was
+meant. A character window where "comes after" was meant. A sentence where
+a statement was meant — that one is the worst, because deleting the
+comment that explains the fix would have satisfied it. A whole call
+expression where "called here" was meant.
+
+They are cheap to write and they are green for months, which is what
+makes them look like good tests. The cost arrives later and lands on
+somebody editing nearby code for an unrelated reason: a twenty-minute
+gate run, a failure that reads like a real defect, and a fix that is
+nothing but the test.
+
+The rule this file can offer: **if a test would still pass when the
+behaviour broke, or would fail when the behaviour held, it is measuring
+the wrong thing.** A count passes when a mode is renamed and fails when
+one is added — both backwards. Ask what a reader of the product would
+notice, and assert that.
+
+Where a source check IS the only handle — the app's wiring cannot be
+exercised without a window — pin the smallest thing that would really
+change: a call's name rather than its arguments, an identifier rather
+than a sentence, an order rather than a distance.
