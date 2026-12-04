@@ -6644,6 +6644,26 @@ struct ShellView: View {
         s.motifs = motifMap
         s.motifSource = source
         structure = s
+        // **AND THE RULER'S ROW GETS THEM TOO**, so Marc's Motifs button
+        // has something to colour by. The ribbon was built from the
+        // sequence at load, before the lookup returned.
+        if let r = ribbon {
+            ribbon = r.withMotifs(motifMap,
+                                  colours: ColourScheme.motifColours(s))
+        }
+        // **THE FIGURE IS RE-APPLIED, because the structure really did
+        // change** — it has an assignment now that it did not have a
+        // moment ago, and `colour the protein by motif` means something
+        // different as a result.
+        //
+        // Without this, asking for motifs BEFORE the lookup returned left
+        // the figure grey for good: the statement was applied against a
+        // structure with no motifs, coloured nothing, and the guard below
+        // then saw a protein colour already in the script and declined to
+        // ask again. Reproduced with `--seqcolour motif`, which requests
+        // it at launch; the Motifs button does the same thing to anyone
+        // who clicks it inside the first second or two.
+        structureRevision += 1
         // A colour the USER chose is left alone; the load's own default
         // is not, because that is what this is a better default than.
         for card in script.cards where card.statement.verb == .colour {
@@ -14296,6 +14316,21 @@ struct TrackRow: View {
             if colouring == .secondary {
                 return secondaryColour(column.secondary)
             }
+            // **OR BY MOTIF**, Marc's fourth button, 2026-12-04. The
+            // colour comes from `ColourScheme.motifColours` — the one
+            // table the figure and the legend read — so the row cannot
+            // disagree with the molecule about what colour the DFG is.
+            //
+            // A residue in no motif keeps the default grey, exactly as
+            // it does on the figure: most of a kinase is outside the
+            // KLIFS pocket, and colouring the rest would claim a
+            // membership the database did not assert.
+            if colouring == .motif {
+                guard let c = column.motifColour else {
+                    return swiftUIColour(theme.secondaryText)
+                }
+                return swiftUIColour(c)
+            }
             // **BY CHEMISTRY**, using the grammar's own classes so the panel
             // and `show the hydrophobic residues as sticks` cannot disagree.
             // See `ResidueColouring` for why this is not BLOSUM.
@@ -15146,37 +15181,64 @@ struct ViewportLegendOverlay: View {
     let legend: Legend
     let theme: Theme
 
-    /// At most this many entries before the rest are summarised. A 60-chain
-    /// capsid coloured by chain would otherwise paper the viewport.
-    static let maximumEntries = 8
+    /// **EVERY ENTRY, ALWAYS.**
+    ///
+    /// Marc, 2026-12-04: *"all eleven should be visible at all times"*.
+    ///
+    /// This showed eight and wrote `+11 more — export to see them all`
+    /// underneath. On a kinase that meant eleven KLIFS motifs painted on
+    /// the figure with nothing on screen able to name any of them, and
+    /// the instruction to go and export the file to find out. A key that
+    /// lists some of its own entries is not a key; §4 rule ② is not
+    /// satisfied by a promise that the information exists elsewhere.
+    ///
+    /// The old cap was there because "a 60-chain capsid coloured by chain
+    /// would otherwise paper the viewport", which is true of ONE COLUMN.
+    /// Flowed into columns it is not: nineteen motifs take two short
+    /// columns in the corner, and sixty chains take six narrow ones,
+    /// because a chain's label is a single letter.
+    static let rowsPerColumn = 10
+
+    private func row(_ entry: Legend.Entry, unit: CGFloat) -> some View {
+        HStack(spacing: unit / 2) {
+            RoundedRectangle(cornerRadius: unit / 4)
+                .fill(swiftUIColour(entry.colour))
+                .frame(width: unit * 1.5, height: unit)
+            Text(entry.label)
+                .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                              design: .monospaced))
+                .foregroundStyle(swiftUIColour(theme.text))
+                .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    /// The entries in column order, each column at most `rowsPerColumn`
+    /// long. Down one column and on to the next, which is how a reader
+    /// expects a list to run.
+    private var columns: [[Legend.Entry]] {
+        stride(from: 0, to: legend.entries.count, by: Self.rowsPerColumn)
+            .map { start in
+                Array(legend.entries[start ..<
+                    min(start + Self.rowsPerColumn, legend.entries.count)])
+            }
+    }
 
     var body: some View {
         let unit = CGFloat(IconMetrics.gridUnit)
-        let shown = Array(legend.entries.prefix(Self.maximumEntries))
-        let hidden = legend.entries.count - shown.count
         VStack(alignment: .leading, spacing: unit / 2) {
             Text(legend.title)
                 .font(.system(size: CGFloat(TypeScale.size(.secondary)),
                               weight: .semibold))
                 .foregroundStyle(swiftUIColour(theme.text))
-            ForEach(Array(shown.enumerated()), id: \.offset) { _, entry in
-                HStack(spacing: unit / 2) {
-                    RoundedRectangle(cornerRadius: unit / 4)
-                        .fill(swiftUIColour(entry.colour))
-                        .frame(width: unit * 1.5, height: unit)
-                    Text(entry.label)
-                        .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                                      design: .monospaced))
-                        .foregroundStyle(swiftUIColour(theme.text))
+            HStack(alignment: .top, spacing: unit * 2) {
+                ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
+                    VStack(alignment: .leading, spacing: unit / 2) {
+                        ForEach(Array(column.enumerated()), id: \.offset) {
+                            _, entry in
+                            row(entry, unit: unit)
+                        }
+                    }
                 }
-            }
-            // SAYS SO rather than truncating in silence: a legend that
-            // quietly lists eight of sixty is a scale that lies about its own
-            // completeness.
-            if hidden > 0 {
-                Text("+\(hidden) more — export to see them all")
-                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
             }
             if let note = legend.note {
                 Text(note)

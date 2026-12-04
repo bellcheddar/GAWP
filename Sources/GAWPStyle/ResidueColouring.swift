@@ -47,10 +47,18 @@ import GAWPData
 /// figure is, so by the scene-versus-chrome test it writes no sentence: the
 /// exported figure and the reloaded session are identical either way.
 public enum SequenceColouring: String, Sendable, CaseIterable {
-    case chemistry, secondary, figure
+    /// **`motif` FIRST, because Marc asked for it to the LEFT of
+    /// Chemistry** and `allCases` is what draws the row.
+    ///
+    /// Marc, 2026-12-04: *"add a 'Motifs' button to the left of the
+    /// 'Chemistry' button which loads this view and color"*. It is the
+    /// scheme a kinase already opens in, so the button is the way back
+    /// to it after reading the sequence by chemistry.
+    case motif, chemistry, secondary, figure
 
     public var label: String {
         switch self {
+        case .motif: "Motifs"
         case .chemistry: "Chemistry"
         case .secondary: "Secondary Structure"
         case .figure: "Figure Colours"
@@ -75,6 +83,7 @@ public enum SequenceColouring: String, Sendable, CaseIterable {
     /// script already says", so there is nothing to impose.
     public var structureStatement: String? {
         switch self {
+        case .motif: "colour the protein by motif"
         case .chemistry: "colour the protein by chemistry"
         case .secondary: "colour the protein by secondary structure"
         case .figure: nil

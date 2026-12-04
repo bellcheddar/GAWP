@@ -219,6 +219,23 @@ public struct RibbonColumn: Sendable, Equatable {
     /// so the claim arrives with its basis rather than on its own.
     public let siteLabel: String?
 
+    /// **WHICH MOTIF THIS RESIDUE IS IN**, where a database said so.
+    ///
+    /// Marc, 2026-12-04 asked for a Motifs button on the ruler. The row
+    /// needs the same assignment the figure is coloured by, and the
+    /// ribbon is where the row's other per-residue facts already live —
+    /// the one-letter code, the secondary structure, the site. Nil for
+    /// every structure KLIFS and GPCRdb have no opinion about, which is
+    /// most of them.
+    public var motif: String? = nil
+
+    /// The colour that motif takes on the figure, carried beside the name
+    /// so the row does not have to be handed a table of its own. It comes
+    /// from `ColourScheme.motifColours`, which the figure and the legend
+    /// also read.
+    public var motifColour: Colour? = nil
+
+
     /// **WHAT TO SAY WHEN THE POINTER IS ON THIS COLUMN.**
     ///
     /// Marc's fifth ruling of 2026-11-25: pointing beats the selection, so
@@ -293,7 +310,27 @@ public struct RibbonSpan: Sendable, Equatable {
 }
 
 public struct AnnotationRibbon: Sendable {
-    public let columns: [RibbonColumn]
+    public var columns: [RibbonColumn]
+
+    /// **THE SAME RIBBON WITH ITS MOTIFS FILLED IN.**
+    ///
+    /// The ribbon is built from the sequence; the motif assignment comes
+    /// from KLIFS or GPCRdb a second or two later, over the network. So
+    /// it arrives afterwards rather than being a parameter, and this is
+    /// where it lands — keyed by residue index, which is what
+    /// `Structure.motifs` is keyed by and what a column already carries.
+    public func withMotifs(_ map: [Int: String],
+                           colours: [String: Colour]) -> AnnotationRibbon {
+        var copy = self
+        copy.columns = columns.map { column in
+            var c = column
+            let name = column.residueIndex.flatMap { map[$0] }
+            c.motif = name
+            c.motifColour = name.flatMap { colours[$0] }
+            return c
+        }
+        return copy
+    }
     /// Which tracks have data, and which are declared missing.
     public let availableTracks: Set<RibbonTrack>
     /// Which quantity the confidence row carries, so the row names it and

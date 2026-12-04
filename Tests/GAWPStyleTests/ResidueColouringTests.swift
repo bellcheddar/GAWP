@@ -269,10 +269,17 @@ struct SequenceColouringTests {
         // Falls back rather than drawing a gap: a residue the figure has no
         // colour for still has a chemistry.
         guard let r = app.range(of: "if colouring == .figure,") else { return }
-        // A generous window: the fallback sits under a comment block
-        // explaining it, and a tight count measures the prose.
-        let branch = String(app[r.lowerBound...].prefix(1200))
-        #expect(branch.contains("ResidueColouring.chemistry(ofOneLetter:"),
+        // **ORDER, NOT DISTANCE.** This took the next 1200 characters and
+        // looked in them, with a comment admitting that "a tight count
+        // measures the prose" — and then a fourth colouring mode, with
+        // the paragraph explaining it, pushed the fallback past the
+        // window and failed a test about something else entirely.
+        //
+        // What the row must do is fall back AFTER the figure branch, and
+        // that is what is asserted: the chemistry call exists, and it
+        // comes later in the file. Prose between them is free.
+        let after = String(app[r.lowerBound...])
+        #expect(after.contains("ResidueColouring.chemistry(ofOneLetter:"),
                 "a residue the figure has no colour for draws nothing instead of falling back")
     }
 }

@@ -1543,6 +1543,35 @@ SCRIPT
 grep -qE "^legend    B-factor" /tmp/gawp-ci-ramp.log || {
   echo "a ramp applied last lost its legend — §4 rule 2 is now off"
   grep -E "^legend" /tmp/gawp-ci-ramp.log; exit 1; }
+# **AND A KEYLESS SCHEME ON OTHER ATOMS LEAVES THE KEY ALONE.**
+#
+# `colour the ligand by element` has no legend and never could: element
+# colours are a convention, not a scale. It was still clearing the one on
+# screen, so a protein coloured by B-factor with its ligand coloured by
+# element afterwards drew a ramped figure with nothing to read it by. Seen
+# first on 1ATP, where a kinase in eight KLIFS motif colours lost the
+# legend naming them.
+#
+# The rule above still holds: a flat repaint OVER THE LEGEND'S OWN ATOMS
+# drops it. This is the other case — different atoms, so the key still
+# describes what it always described.
+cat > /tmp/gawp-ci-keyless.gawp <<'SCRIPT'
+load 1atp
+hide water
+show the protein as cartoon
+colour the protein by B-factor
+show the ligand as sticks
+colour the ligand by element
+SCRIPT
+./.build/release/gawp-cli run /tmp/gawp-ci-keyless.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-keyless.png \
+  > /tmp/gawp-ci-keyless.log 2>&1 \
+  || { echo "the keyless-colour script failed"; exit 1; }
+grep -qE "^legend    B-factor" /tmp/gawp-ci-keyless.log || {
+  echo "colouring the ligand by element took away the protein's B-factor key"
+  grep -E "^legend" /tmp/gawp-ci-keyless.log; exit 1; }
+echo "legend    a keyless scheme on other atoms leaves the key standing"
+
 # THE SECOND STAGE AND THE SECOND SHEET. `Press` is `Ink`'s sibling: the
 # press idiom rather than the pen, on the halftone pass rather than the hatch
 # one. Checked the same way, and for the same reason the Ink check exists —

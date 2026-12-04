@@ -186,18 +186,44 @@ public enum ColourScheme {
     /// **A RESIDUE IN NO MOTIF KEEPS THE DEFAULT GREY.** Most of a kinase
     /// is not in the KLIFS pocket, and colouring the remainder would
     /// claim a membership the database did not assert.
-    static func byMotif(_ s: Structure) -> [UInt8]? {
-        guard let motifs = s.motifs, !motifs.isEmpty else { return nil }
+    /// **THE MOTIFS IN ORDER, AND THE COLOUR EACH ONE GETS — one table,
+    /// read by the figure, the legend and the sequence ruler.**
+    ///
+    /// The ordering rule was written out three times once the ruler
+    /// gained a Motifs button, and a rule written three times is a rule
+    /// that gets repaired once: the figure and the ruler would have
+    /// drifted into disagreeing about what colour the DFG motif is,
+    /// which is the same defect as the secondary-structure palettes on
+    /// 2026-12-03 and the chemistry table before them.
+    public static func motifOrder(_ s: Structure) -> [String] {
+        guard let motifs = s.motifs, !motifs.isEmpty else { return [] }
         var order: [String] = []
         for r in 0..<s.residues.count {
             guard let m = motifs[r] else { continue }
             if !order.contains(m) { order.append(m) }
         }
-        var hueOf: [String: UInt8] = [:]
-        for (i, m) in order.enumerated() {
-            hueOf[m] = PaletteSlots.hue(i % Palette.hueAngles.count,
-                                        step: .base)
+        return order
+    }
+
+    /// The palette slot a motif takes, by its place in that order.
+    public static func motifSlot(_ index: Int) -> UInt8 {
+        PaletteSlots.hue(index % Palette.hueAngles.count, step: .base)
+    }
+
+    /// Motif name to colour, for anything drawing beside the figure.
+    public static func motifColours(_ s: Structure) -> [String: Colour] {
+        var out: [String: Colour] = [:]
+        for (i, m) in motifOrder(s).enumerated() {
+            out[m] = Palette.all[Int(motifSlot(i))].colour
         }
+        return out
+    }
+
+    static func byMotif(_ s: Structure) -> [UInt8]? {
+        guard let motifs = s.motifs, !motifs.isEmpty else { return nil }
+        let order = motifOrder(s)
+        var hueOf: [String: UInt8] = [:]
+        for (i, m) in order.enumerated() { hueOf[m] = motifSlot(i) }
         var out = [UInt8](repeating: 0, count: s.atomCount)
         for i in 0..<s.atomCount {
             let r = Int(s.atoms.residueIndex[i])
@@ -238,17 +264,11 @@ public enum ColourScheme {
     /// The legend Marc asked to have back: one row per motif, in the same
     /// order and the same colours the figure uses.
     public static func motifLegend(_ s: Structure) -> Legend? {
-        guard let motifs = s.motifs, !motifs.isEmpty else { return nil }
-        var order: [String] = []
-        for r in 0..<s.residues.count {
-            guard let m = motifs[r] else { continue }
-            if !order.contains(m) { order.append(m) }
-        }
+        let order = motifOrder(s)
+        guard !order.isEmpty else { return nil }
         let entries = order.enumerated().map { i, m in
-            Legend.Entry(
-                label: m,
-                colour: Palette.all[Int(PaletteSlots.hue(
-                    i % Palette.hueAngles.count, step: .base))].colour)
+            Legend.Entry(label: m,
+                         colour: Palette.all[Int(motifSlot(i))].colour)
         }
         return Legend(
             title: s.motifSource.map { "\($0) motifs" } ?? "motifs",

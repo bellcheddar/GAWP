@@ -652,6 +652,9 @@ public enum SceneRenderer {
                 }
             }
             do {
+                // What is on screen now, so a statement that has no
+                // legend of its own can leave it there. See below.
+                let previousLegend = pendingLegend
                 // A CHAIN legend must come from the chains that exist, not
                 // from the ramp's twelve fixed stops. Everything else —
                 // B-factor, pLDDT, charge — is a real ramp whose own legend
@@ -683,7 +686,33 @@ public enum SceneRenderer {
                 }
                 // The atoms this legend speaks for, so a later `hide` can be
                 // checked against it.
-                legendAtoms = Set((0..<total).filter(sel.contains))
+                let speaksFor = Set((0..<total).filter(sel.contains))
+                // **A SCHEME WITH NO KEY MUST NOT TAKE AWAY SOMEBODY
+                // ELSE'S.**
+                //
+                // `colour the ligand by element` has no legend and never
+                // could: element colours are a convention, not a scale.
+                // It was still clearing the one on screen — so a kinase
+                // coloured by its KLIFS motifs, with a ligand coloured by
+                // element afterwards, drew a figure in eight motif
+                // colours with nothing to say what any of them meant.
+                // Measured on 1ATP: the motifs on the protein, the
+                // legend gone.
+                //
+                // §4 rule ② is that a property-coloured figure without a
+                // key is uninterpretable, and the figure here was still
+                // property-coloured — the new statement had not touched
+                // those atoms. `legendAtoms` already records which atoms
+                // the standing legend speaks for, so the question is
+                // answerable rather than guessable: if this statement
+                // leaves any of them alone, their legend stands.
+                if pendingLegend == nil, previousLegend != nil,
+                   !legendAtoms.isEmpty,
+                   !legendAtoms.isSubset(of: speaksFor) {
+                    pendingLegend = previousLegend
+                } else {
+                    legendAtoms = speaksFor
+                }
             }
             notify("colour    by \(property) → "
                    + "\(Set(indices.prefix(total)).count) distinct over "
