@@ -1,33 +1,49 @@
-Fixes to the margin panel that shipped in 1.58, and more the chat can answer.
+Build 60. Structures that open the way you would draw them, and haem.
 
-Two things made the window stall and no longer do. Opening a large structure
-with many bound components — a viral spike, a glycosylated receptor — froze
-the window while the ligand card worked out what was bound. And reading a
-structure's databases parsed them on the main thread, so the window could not
-draw during a load. Both are off the main thread now, and the ranking is
-eighteen times faster.
+WHAT TO TRY FIRST
 
-The chat answers more, and still only what it can cite. It now knows the
-protein's domains from Pfam, its sequence chain by chain, and — for a kinase
-— which kinase it is and whether the DFG motif is in or out. A question
-phrased in words the panel does not have a term for is routed by the
-on-device model, which chooses which stored fact answers it and never writes
-an answer itself: every reply still carries the source it came from.
+Open 1ATP, or any kinase. It should come up with the N-lobe at the top and
+the KLIFS pocket motifs coloured, with a legend at the bottom left naming
+each one. Open 6CM4, or another GPCR: the transmembrane helices should be
+vertical with the extracellular side up, coloured by GPCRdb segment.
 
-Several panels said nothing useful where there was nothing to say, and now
-explain themselves. A cryo-EM or NMR structure has no real-space R-factor
-Z-score, because that measures fit to a density from diffraction; the matrix
-tab says so instead of drawing an empty plot. A DNA or RNA structure has no
-backbone phi and psi, so the Ramachandran tab says that rather than showing
-an empty square. An NMR ensemble's plot now counts points across its models
-instead of calling them residues.
+Nothing else should be turned at all. Open 1UBQ or 1CRN and the view should
+be the one you are used to. If a structure that is neither a kinase nor a
+GPCR comes up rotated, that is a bug worth reporting.
 
-The ligand card groups copies: a spike with the same sugar at sixty-three
-glycosylation sites is one thing to look at with a count, not sixty-three
-steps through identical molecules. A long sequence gives its length and ends
-and points at the sequence panel, rather than filling the chat with thirteen
-hundred letters.
+THE SELECTION OUTLINE
 
-Also: chain counts mean the author's chains for nucleic acids as well as
-proteins, and a DNA or RNA structure's net charge is counted from its
-backbone phosphates.
+Select a few residues and look at the outline closely. It should be one
+continuous line round the atoms and the bonds between them. Before this
+build it was drawn only where atoms were, so it broke at every stick and
+looked like marks at the corners. Rotate the structure and check it stays
+continuous in every orientation.
+
+Selected residues now also carry element colours, as ligands always have:
+oxygen red, nitrogen blue, sulphur yellow.
+
+HAEM
+
+Open 1MBO or 1HHO and look at the ligands tab. The haem should be drawn as
+a porphyrin, four rings round the iron. It refused to draw at all before,
+because the iron is listed as bonded to all four ring nitrogens and that
+made the ring finder report rings that are not there.
+
+THE HELP PAGE
+
+Click the blue help link, on the opening screen or at the top left of the
+canvas. It should list all 26 verbs with a worked example of each. Click an
+example and it should run on what is loaded.
+
+THE RULER'S COLOUR BUTTONS
+
+Chemistry, Secondary Structure and Figure Colours. Each should recolour the
+structure as well as the sequence row, and the two should agree about what
+colour a residue is.
+
+SMALLER THINGS WORTH A LOOK
+
+The picture should settle sooner after you stop dragging. A selected water
+should not change size. The annotations panel should open expanded, with a
+chevron showing it folds. The opening screen should not show a scale bar.
+The scrollbars down the right margin should line up.

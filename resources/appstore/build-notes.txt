@@ -1,4 +1,4 @@
-GAWP 1.59 (59) — recent changes
+GAWP 1.60 (60) — recent changes
 
 Fixes to the margin panel that shipped in 1.58, and more the chat can answer.
 
